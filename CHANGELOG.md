@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.34
+- New Mail app: inbox and folders, reading with attachments, reply, reply all, forward, write. Gmail (with an app password), iCloud, Yahoo, Libero, Virgilio, Aruba, Tiscali and any IMAP mailbox. It talks only to your mail server and only while it is open
+- Browser, YouTube: home and search are a light page of their own (results in about 2 seconds), and videos start in under a second. YouTube had started refusing most videos to the player Cheip OS used, so the browser waited for the slow fallback and stayed on "Opening the video". If a video really cannot play, a page says so with a Try again button
+- Browser: smoother pages. The browser was freeing its caches and collecting memory all the time on the phone, then decoding the same pictures again
+- More free RAM with nothing open: Android no longer starts by itself after boot and the browser is no longer kept loaded in the background (about 400 MB together). Settings, Android apps, Ready at start brings the old behaviour back for whoever wants Android apps to open faster
+- Battery with the screen off: the processor stays at its lowest speed with the extra cores off, the graphics chip at its lowest step
+- Fixed: the system could think the screen was still off after turning it on, which kept Wi-Fi in power save and made pages stop loading
+
 ## 0.6.33
 - Android apps open and stay usable: the shell no longer shut Android down when the fixed graphics memory was full (the kernel takes the rest from the reserve since 0.6.31), and no longer paused Android under an app that was opening again
 - Android in pause keeps its memory for 3 minutes, so going back to an app is quick; after that its memory goes to the compressed swap
