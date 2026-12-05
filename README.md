@@ -53,7 +53,7 @@ Something else in a drawer? [Ask for it](https://github.com/cheipstudio-cmyk/che
 
 ## What works on the Lumia 735
 
-Current stable version: **0.6.31**. On the test channel (Settings, Developer options): **0.6.34**, with Mail.
+Current stable version: **0.6.34**.
 
 **Works**
 

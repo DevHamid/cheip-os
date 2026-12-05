@@ -16,6 +16,9 @@ import re
 import sys
 from html.parser import HTMLParser
 
+# the version phones get over the air (the STABLE file)
+STABLE_VER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "STABLE")).read().strip()
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 SRC = os.path.join(ROOT, "src")
 DEVICES = json.load(open(os.path.join(ROOT, "devices.json")))["devices"]
@@ -231,7 +234,7 @@ def index(p):
         <a class="btn solid" href="install.html">{t('Install it', 'Installalo')}</a>
         <a class="btn ghost" href="{p.up}demo/">{t('Try it in your browser', 'Provalo nel browser')}</a>
       </div>
-      <p class="meta">{t('Free and open source. Version', 'Libero e open source. Versione')} <span id="ver">0.6.31</span>.</p>
+      <p class="meta">{t('Free and open source. Version', 'Libero e open source. Versione')} <span id="ver">{STABLE_VER}</span>.</p>
     </div>
     <div class="pair">
       <img class="front" src="{p.up}img/r/hero-devices.webp" alt="{t('Cheip OS on a tablet and on four phones, upright and turned', 'Cheip OS su un tablet e su quattro telefoni, dritti e girati')}" width="1900" height="1276" fetchpriority="high">

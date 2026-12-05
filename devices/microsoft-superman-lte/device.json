@@ -5,7 +5,7 @@
   "pmos_device": "qcom-msm8226",
   "status": "ready",
   "maintainer": "cheipstudio-cmyk",
-  "tested": "0.6.31",
+  "tested": "0.6.34",
   "works": ["display", "touch", "wifi", "bluetooth", "charging", "gpu", "rotation", "usb", "vibration"],
   "missing": ["audio", "modem", "camera", "suspend"],
   "install": "lumia-sd",
