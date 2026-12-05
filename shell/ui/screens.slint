@@ -2446,28 +2446,28 @@ export component SwitcherScreen inherits Rectangle {
         y: root.height * 0.42; width: root.width;
         text: "No recent apps"; color: #ffffffcc; font-family: Theme.body; font-size: 16px; horizontal-alignment: center;
     }
-    // the RAM bar: system and Android over the RAM only, the swap in its
-    // own line under it (RAM plus swap in one bar read as nonsense); it shrinks
-    // as soon as an app is closed
+    // the memory bar: system, Android and swap over RAM plus swap, as the
+    // user wants it (a thin line marks where the RAM ends); it shrinks as soon
+    // as an app is closed
     ram := Rectangle {
         z: 300;
         x: 28px; width: root.width - 56px; height: 50px;
         y: root.height - root.bottom-pad - (root.n > 0 ? 138px : 96px);
-        property <int> all: max(1, Sys.mem-total);
+        property <int> all: max(1, Sys.mem-total + Sys.swap-total);
         property <int> andr: min(Sys.mem-android, Sys.mem-used);
         property <int> sysmb: max(0, Sys.mem-used - self.andr);
-        property <float> frac: min(1, Sys.mem-used / self.all);
+        property <float> frac: min(1, (Sys.mem-used + Sys.swap-used) / self.all);
         property <color> tone: self.frac > 0.90 ? #ff6b5e : self.frac > 0.70 ? #f9c74f : Theme.primary;
         animate tone { duration: 400ms; }
         Text {
             x: 2px; y: 0; height: 16px;
-            text: Shell.mem-freed > 0 ? Shell.mem-freed + " MB freed" : "RAM " + Sys.mem-used + " of " + Sys.mem-total + " MB";
+            text: Shell.mem-freed > 0 ? Shell.mem-freed + " MB freed" : (Sys.mem-used + Sys.swap-used) + " MB used";
             color: Shell.mem-freed > 0 ? #9df0b4 : #ffffff; font-family: Theme.body; font-size: 13px; font-weight: 600;
             animate color { duration: 300ms; }
         }
         Text {
             x: parent.width - self.width - 2px; y: 0; height: 16px;
-            text: max(0, Sys.mem-total - Sys.mem-used) + " MB free";
+            text: max(0, ram.all - Sys.mem-used - Sys.swap-used) + " MB free";
             color: #ffffffb0; font-family: Theme.body; font-size: 13px;
         }
         bar := Rectangle {
@@ -2480,6 +2480,14 @@ export component SwitcherScreen inherits Rectangle {
                 x: s1.width; height: parent.height; width: parent.width * ram.andr / ram.all; background: ram.tone.mix(#9df0b4, 0.45);
                 animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
             }
+            // the swap in its own colour, never thinner than a sliver when used
+            Rectangle {
+                x: s1.width + s2.width; height: parent.height;
+                width: Sys.swap-used > 0 ? max(3px, parent.width * Sys.swap-used / ram.all) : 0;
+                background: Theme.tertiary;
+                animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+            }
+            Rectangle { x: parent.width * Sys.mem-total / ram.all - 1px; width: 2px; background: #00000080; }
         }
         HorizontalLayout {
             y: 38px; height: 12px; spacing: 12px; alignment: start;
@@ -2493,10 +2501,14 @@ export component SwitcherScreen inherits Rectangle {
     }
     // the swap on its own, at the right of the legend: three items on one
     // line did not fit a 360 px screen and the swap was cut away (0.6.31)
-    Text {
+    Rectangle {
+        z: 300; width: 8px; height: 8px; border-radius: 4px; background: Theme.tertiary;
+        x: swapt.x - 12px; y: ram.y + 40px;
+    }
+    swapt := Text {
         z: 300;
         x: ram.x + ram.width - self.width - 2px; y: ram.y + 38px; height: 12px;
-        text: "Swap " + Sys.swap-used + " / " + Sys.swap-total + " MB";
+        text: "Swap " + Sys.swap-used + " MB";
         color: #ffffffb0; font-family: Theme.body; font-size: 11px;
     }
     if root.n > 0: PillButton {
