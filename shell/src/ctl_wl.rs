@@ -735,8 +735,18 @@ fn android_freeze(freeze: bool) {
 /// 0.6.29, so opening an app again only unpacks it). Without this a frozen
 /// Android kept about 250 MB of the 737 and the shell crawled (05/12)
 fn android_sleep_empty() {
+    // an Android app opened again while this was on its way (closing apps
+    // takes seconds): Android stays awake. It froze under a reopened NewPipe,
+    // which showed its first screen and never answered a touch (05/12)
+    if ANDROID_SHOWN.load(Ordering::Relaxed) || android_pending() {
+        return;
+    }
     ANDROID_FROZEN.store(true, Ordering::Relaxed);
     crate::system::helper(&["android", "freeze"]);
+    if ANDROID_SHOWN.load(Ordering::Relaxed) || android_pending() {
+        android_freeze(false);
+        return;
+    }
     // its memory into the compressed swap only after 3 minutes asleep: done
     // at once, every return to an Android app had to unpack all of it and
     // the app froze for a long time (0.6.32, 05/12)
