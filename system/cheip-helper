@@ -711,8 +711,11 @@ PY
 		[ "$top" -gt 0 ] && [ "$max" -gt "$top" ] && max=$top
 		cores=on
 		if [ -e /var/lib/cheip/saver ]; then max=787200; cores=off; fi
-		# screen off: two cores are enough for calls, messages and alarms
-		[ -e /run/cheip-screen-off ] && cores=off
+		# screen off: two cores are enough for calls, messages and alarms.
+		# And a low clock: with no deep idle the cores sit in WFI at the
+		# speed they last had, and measured on the 735 (05/12) they spent
+		# half of the screen-off time between 1.0 and 1.4 GHz, idle
+		[ -e /run/cheip-screen-off ] && { cores=off; max=600000; }
 		for n in 2 3; do
 			f=/sys/devices/system/cpu/cpu$n/online
 			[ -w "$f" ] || continue
@@ -726,7 +729,10 @@ PY
 			case "$(cat "$d/name" 2>/dev/null)$d" in *gpu*|*kgsl*|*adreno*) ;; *) continue ;; esac
 			fr=$(tr ' ' '\n' < "$d/available_frequencies" 2>/dev/null | grep -E '^[0-9]+$' | sort -n)
 			[ -n "$fr" ] || continue
-			if [ $cores = off ] && [ ! -e /run/cheip-screen-off ]; then
+			if [ -e /run/cheip-screen-off ]; then
+				# screen off: nothing to draw, the lowest step (it was the top)
+				g=$(echo "$fr" | head -n 1)
+			elif [ $cores = off ]; then
 				# second step from the bottom (the lowest one stutters scrolling)
 				g=$(echo "$fr" | sed -n 2p); [ -n "$g" ] || g=$(echo "$fr" | head -n 1)
 			else
