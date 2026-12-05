@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.jpg" alt="Cheip OS on a grey Lumia 735: lock screen, widgets, colourful icons, and the back of the phone" width="100%">
+  <img src="docs/banner.jpg" alt="Cheip OS on a tablet and two phones: the home with its widgets and the Mail app" width="100%">
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ Any phone or tablet whose bootloader can be unlocked can run it. The Lumia 735 r
   <img src="site/img/wp1.webp" width="19%" alt="Home on the Lagoon wallpaper">
   <img src="site/img/pack1-wp4.webp" width="19%" alt="Colourful icons">
   <img src="site/img/store-android.webp" width="19%" alt="Store, Android apps">
-  <img src="site/img/store-linux.webp" width="19%" alt="Store, Linux apps">
+  <img src="site/img/mail.webp" width="19%" alt="Mail, the inbox">
 </p>
 
 ## What you get

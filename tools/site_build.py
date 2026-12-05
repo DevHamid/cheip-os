@@ -237,7 +237,7 @@ def index(p):
       <p class="meta">{t('Free and open source. Version', 'Libero e open source. Versione')} <span id="ver">{STABLE_VER}</span>.</p>
     </div>
     <div class="pair">
-      <img class="front" src="{p.up}img/r/hero-devices.webp" alt="{t('Cheip OS on a tablet and on four phones, upright and turned', 'Cheip OS su un tablet e su quattro telefoni, dritti e girati')}" width="1900" height="1276" fetchpriority="high">
+      <img class="front" src="{p.up}img/r/hero-devices.webp" alt="{t('Cheip OS on a tablet and two phones: the home with its widgets and the new Mail app', 'Cheip OS su un tablet e due telefoni: la home con i widget e la nuova app Mail')}" width="1900" height="1276" fetchpriority="high">
     </div>
   </div>
 </section>
