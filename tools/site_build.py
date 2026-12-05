@@ -224,7 +224,7 @@ def index(p):
   <div class="wrap">
     <div>
       <h1>{t('<span>Recycle</span><span>your old</span><span>phone.</span>', '<span>Ricicla</span><span>il tuo vecchio</span><span>telefono.</span>')}</h1>
-      <p class="lede">{t('A new system for phones their makers stopped updating. Fast on 1 GB, private, updated over the air.', 'Un sistema nuovo per i telefoni che il produttore ha smesso di aggiornare. Veloce con 1 GB, privato, aggiornato via rete.')}</p>
+      <p class="lede">{t('A new system for the phones and tablets their makers stopped updating: old Lumias and Android devices with an unlockable bootloader. Fast on 1 GB, private, updated over the air.', 'Un sistema nuovo per i telefoni e i tablet che il produttore ha smesso di aggiornare: i vecchi Lumia e i dispositivi Android con il bootloader sbloccabile. Veloce con 1 GB, privato, aggiornato via rete.')}</p>
       <div class="btns">
         <a class="btn solid" href="install.html">{t('Install it', 'Installalo')}</a>
         <a class="btn ghost" href="{p.up}demo/">{t('Try it in your browser', 'Provalo nel browser')}</a>
@@ -232,8 +232,7 @@ def index(p):
       <p class="meta">{t('Free and open source. Version', 'Libero e open source. Versione')} <span id="ver">0.6.31</span>.</p>
     </div>
     <div class="pair">
-      <img class="back" src="{p.up}img/r/out-back.webp" alt="" width="1000" height="1700">
-      <img class="front" src="{p.up}img/r/out-hero.webp" alt="{t('A grey Lumia 735 running Cheip OS', 'Un Lumia 735 grigio con Cheip OS')}" width="1000" height="1700" fetchpriority="high">
+      <img class="front" src="{p.up}img/r/hero-devices.webp" alt="{t('Cheip OS on a tablet and on four phones, upright and turned', 'Cheip OS su un tablet e su quattro telefoni, dritti e girati')}" width="1900" height="1276" fetchpriority="high">
     </div>
   </div>
 </section>

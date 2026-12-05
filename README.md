@@ -47,7 +47,7 @@ Any phone or tablet whose bootloader can be unlocked can run it. The Lumia 735 r
 | Lumia 830, 640 and 640 XL | Next |
 | Lumia 550, 650 and 930, Moto G (2013, 2014, 4G), Galaxy S3 Neo and Grand 2, HTC One mini 2, Galaxy Tab 4 | Planned |
 
-Want one ready to go? The **Cheip 735** (a refurbished Lumia 735 with Cheip OS) is in the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop); the Cheip 650 and Cheip 930 are coming.
+Want one ready to go? The **Cheip 735** is a refurbished Lumia 735 with a new battery and a new display, Windows 10 Mobile and Cheip OS side by side: the **Founder Edition** in grey, or the **VIP Edition** with a coloured cover and the Cheip OS logo. Both are in the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop).
 
 Something else in a drawer? [Ask for it](https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml), or port it yourself.
 
