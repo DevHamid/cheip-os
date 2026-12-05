@@ -81,7 +81,8 @@ WORKS = [
     ]),
     (("Apps", "App"), [
         ("Store with Android and Linux apps", "Store con app Android e Linux"),
-        ("Web browser with tabs", "Browser web con schede"),
+        ("Web browser with tabs, light YouTube", "Browser web con schede, YouTube leggero"),
+        ("Mail: Gmail, iCloud, Libero, any IMAP mailbox", "Mail: Gmail, iCloud, Libero, ogni casella IMAP"),
         ("Files: photos, videos, PDF and Word documents", "File: foto, video, PDF e documenti Word"),
         ("Music, Radio and Podcasts", "Musica, Radio e Podcast"),
         ("Clock: alarms, timer, stopwatch, world clock", "Orologio: sveglie, timer, cronometro, fusi orari"),

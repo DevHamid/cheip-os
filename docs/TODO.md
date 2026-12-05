@@ -1,6 +1,6 @@
 # Cheip OS: what's next
 
-Order = priority. Updated with every release (last: 0.6.31).
+Order = priority. Updated with every release (last: 0.6.34).
 
 ## 1. Lumia 735 hardware
 - [ ] Modem: decrypt the Windows modem image (per-segment IVs), boot it, then SIM, SMS, calls, mobile data, GPS. Cheip OS side ready: SIM PIN screen, Phone, Messages, call audio (`kernel/q6voice`), APN, Location tile
@@ -15,9 +15,12 @@ Order = priority. Updated with every release (last: 0.6.31).
 
 ## 2. Apps on the phone
 - [ ] Browser: smooth scrolling on the GPU on every page, a new tabs menu
-- [ ] Android: one app at a time runs smoothly on 737 MB (GPU drawing, RAM given back when no Android app is open: 0.6.31)
+- [ ] Android: one app at a time runs smoothly on 737 MB (GPU drawing, RAM given back when no Android app is open: 0.6.31; nothing started at boot unless Ready at start is on: 0.6.34). Next: a faster cold start
 - [ ] Linux apps: every app in the Store opens and takes touch
-- [ ] New system apps: Maps and Mail
+- [ ] New system apps: Maps, a native YouTube app
+- [ ] Mail: Outlook and Hotmail (Microsoft sign-in), new mail notifications
+- [x] Mail: Gmail, iCloud, Yahoo, Libero, any IMAP mailbox (0.6.34)
+- [x] YouTube in the browser: light home and search, videos in under a second (0.6.34)
 - [ ] Telegram client (TDLib, own api_id), Signal (linked device), WhatsApp and Reddit over their web versions
 
 ## 3. The system

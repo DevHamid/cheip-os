@@ -53,14 +53,14 @@ Something else in a drawer? [Ask for it](https://github.com/cheipstudio-cmyk/che
 
 ## What works on the Lumia 735
 
-Current stable version: **0.6.31**.
+Current stable version: **0.6.31**. On the test channel (Settings, Developer options): **0.6.34**, with Mail.
 
 **Works**
 
 - Screen and home: widgets, folders, a big clock, portrait and landscape with auto-rotate, every app laid out for a turned phone and for tablets, eleven wallpapers, four icon styles, five icon shapes, light and dark, Night Light, adaptive brightness, gestures or three buttons, smooth GPU graphics, screenshots
 - System: quick settings, notifications, lock screen with PIN or pattern, app switcher with memory per app, Do Not Disturb, airplane mode, Detox (one big clock and only the apps you choose), keyboard with copy, paste and clipboard, battery page, compressed swap, signed updates over the air, Windows 10 Mobile kept next to Cheip OS
 - Connections and sound: Wi-Fi, Bluetooth (headphones, speakers, cars), USB file transfer, microSD, loudspeaker, earpiece, wired headphones, volume keys, ringtones, alarms, system sounds, vibration, charging
-- Apps: Store with Android and Linux apps, web browser with tabs, Files (photos, videos, PDF, Word), Music, Radio and Podcasts, Clock, Calendar, Notes, Calculator, Weather, Sudoku, 2048, Mines
+- Apps: Store with Android and Linux apps, web browser with tabs (YouTube as a light page, videos in under a second), Mail (Gmail, iCloud, Libero, any IMAP mailbox), Files (photos, videos, PDF, Word), Music, Radio and Podcasts, Clock, Calendar, Notes, Calculator, Weather, Sudoku, 2048, Mines
 
 **Almost there:** calls, SMS, mobile data and GPS all go through the modem: the call audio is already in place, what is left is starting the modem (its Windows firmware is encrypted). Then camera, NFC and deep sleep. Every update changes this list: see the [changelog](CHANGELOG.md).
 
