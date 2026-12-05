@@ -363,7 +363,27 @@ case "${1:-}" in
 				# lxc-attach directly: "waydroid shell" is Python and costs a
 				# second of CPU each time, polled every few seconds it lagged
 				# the whole phone while Android started
-				[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] ;;
+				if [ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
+					# once per Android data, in the background: its own apps that
+					# Cheip OS does the job of (launcher, clock, gallery, contacts,
+					# camera...) and the services that only woke up at start and
+					# stayed in RAM (updater, backups, ads, themes...) are turned
+					# off, and at most 3 apps are kept cached. Tried on the
+					# Lumia 735 (05/12): Android with NewPipe open 110 MB lighter.
+					# Undo: pm enable <package>
+					if [ ! -e /var/lib/cheip/android-lean1 ]; then
+						touch /var/lib/cheip/android-lean1
+						( A="lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/sh -c"
+						  for p in com.android.launcher3 com.android.deskclock org.lineageos.etar com.android.contacts com.android.gallery3d org.lineageos.eleven org.lineageos.aperture org.lineageos.jelly org.lineageos.recorder com.android.printspooler com.android.bips com.android.egg com.android.wallpaper.livepicker com.android.dreams.basic com.android.dreams.phototable com.android.backupconfirm com.android.sharedstoragebackup com.android.emergency org.lineageos.profiles com.android.htmlviewer com.android.bookmarkprovider org.lineageos.waydroidupdater com.android.statementservice org.calyxos.backup.contacts com.android.onetimeinitializer com.android.dynsystem com.android.managedprovisioning com.android.calculator2 com.android.cameraextensions com.android.companiondevicemanager com.android.printservice.recommendation com.android.ondevicepersonalization.services com.android.adservices.api com.android.nearby.halfsheet com.android.hotspot2.osulogin com.android.customization.themes com.android.providers.calendar com.android.mms.service com.android.se com.android.wallpaperbackup org.lineageos.lineageparts com.android.smspush com.android.simappdialog com.android.carrierdefaultapp com.android.vpndialogs com.android.providers.blockednumber com.android.calllogbackup com.android.providers.userdictionary; do
+							timeout 30 $A "pm disable-user --user 0 $p" >/dev/null 2>&1
+						  done
+						  timeout 30 $A "device_config put activity_manager max_cached_processes 3; am kill-all" >/dev/null 2>&1
+						  echo "$(date) android: lean, its unused apps off" >> /var/log/cheip-android.txt ) &
+					fi
+					true
+				else
+					false
+				fi ;;
 			ime)
 				# Android's own keyboard opens by itself on a text field (Waydroid
 				# reports a hardware keyboard, so Android hid it)
