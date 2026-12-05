@@ -15,6 +15,7 @@ import re
 import socket
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 
@@ -124,6 +125,11 @@ YT_WAIT = """<!doctype html><meta name=viewport content="width=device-width">
 <body style="margin:0;background:#000;color:#fff;font:16px sans-serif;display:grid;place-items:center;height:100vh">
 <div style="text-align:center"><div style="width:36px;height:36px;margin:0 auto 14px;border:4px solid #9fe0cf;border-top-color:transparent;border-radius:50%;animation:r 1s linear infinite"></div>Opening the video…</div>
 <style>@keyframes r{to{transform:rotate(1turn)}}</style>"""
+YT_FAIL = """<!doctype html><meta name=viewport content="width=device-width">
+<body style="margin:0;background:#000;color:#fff;font:16px sans-serif;display:grid;place-items:center;height:100vh">
+<div style="text-align:center;padding:24px">YouTube did not give this video.<br><br>
+<a href="https://www.youtube.com/watch?v={vid}" style="color:#000;background:#9fe0cf;padding:12px 22px;border-radius:22px;text-decoration:none;display:inline-block">Try again</a><br><br>
+<a href="https://www.youtube.com/watch?v={vid}#cheip-full" style="color:#9fe0cf">Open YouTube's page</a></div>"""
 YT_PAGE = """<!doctype html><meta name=viewport content="width=device-width">
 <title>{title}</title>
 <body style="margin:0;background:#000;color:#eee;font:15px sans-serif">
@@ -146,14 +152,61 @@ YT_ITEM = """<a href="https://www.youtube.com/watch?v={vid}" style="display:flex
 <div style="color:#aaa;font-size:13px;margin-top:4px">{ch}</div><div style="color:#aaa;font-size:13px">{views}</div></div></a>"""
 
 
-def yt_api(endpoint, body, client=None):
+YT_VD = {"v": None, "t": 0.0}
+YT_VR = {"clientName": "ANDROID_VR", "clientVersion": "1.65.10", "deviceMake": "Oculus", "deviceModel": "Quest 3",
+         "androidSdkVersion": 32, "osName": "Android", "osVersion": "12L", "hl": "en", "gl": "US"}
+YT_VR_UA = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+YT_IOS = {"clientName": "IOS", "clientVersion": "20.10.4", "deviceMake": "Apple", "deviceModel": "iPhone16,2",
+          "osName": "iPhone", "osVersion": "18.3.2.22D82", "hl": "en", "gl": "US"}
+YT_IOS_UA = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+
+
+def yt_api(endpoint, body, client=None, ua=None, vd=None):
     """One request to YouTube's own data API (what its apps use)"""
-    ctx = client or {"clientName": "WEB", "clientVersion": "2.20251201.00.00", "hl": "en", "gl": "US"}
+    ctx = dict(client or {"clientName": "WEB", "clientVersion": "2.20251201.00.00", "hl": "en", "gl": "US"})
+    headers = {"Content-Type": "application/json", "User-Agent": ua or UA}
+    if vd:
+        ctx["visitorData"] = vd
+        headers["X-Goog-Visitor-Id"] = vd
     data = json.dumps(dict(body, context={"client": ctx})).encode()
-    req = urllib.request.Request("https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false", data=data,
-                                 headers={"Content-Type": "application/json", "User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.loads(r.read().decode())
+    req = urllib.request.Request("https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false", data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=12) as r:
+        out = json.loads(r.read().decode())
+    v = (out.get("responseContext") or {}).get("visitorData")
+    if v and endpoint != "player":
+        yt_keep_vd(v)
+    return out
+
+
+def yt_keep_vd(v):
+    YT_VD["v"], YT_VD["t"] = v, time.time()
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(os.path.join(CACHE, "yt-visitor"), "w") as f:
+            f.write(v)
+    except OSError:
+        pass
+
+
+def yt_visitor():
+    """YouTube's visitor id: with it the VR client gets the video file for
+    almost every video (without it most were LOGIN_REQUIRED, 05/12)"""
+    if YT_VD["v"] and time.time() - YT_VD["t"] < 6 * 3600:
+        return YT_VD["v"]
+    try:
+        f = os.path.join(CACHE, "yt-visitor")
+        if time.time() - os.path.getmtime(f) < 6 * 3600:
+            with open(f) as fh:
+                YT_VD["v"], YT_VD["t"] = fh.read().strip() or None, os.path.getmtime(f)
+                if YT_VD["v"]:
+                    return YT_VD["v"]
+    except OSError:
+        pass
+    try:
+        yt_api("search", {"query": "music"})
+    except Exception as e:
+        print("cheip-web: youtube visitor", e, file=sys.stderr)
+    return YT_VD["v"]
 
 
 def yt_videos(o, out):
@@ -178,16 +231,31 @@ def yt_text(t):
 
 
 def yt_direct(vid):
-    """The 360p file (itag 18) straight from YouTube's VR app client: one
-    request, no scripts to run. None when YouTube does not give it"""
-    try:
-        r = yt_api("player", {"videoId": vid}, {"clientName": "ANDROID_VR", "clientVersion": "1.62.27", "deviceMake": "Oculus", "deviceModel": "Quest 3", "androidSdkVersion": 32, "osName": "Android", "osVersion": "12L", "hl": "en", "gl": "US"})
+    """The video without YouTube's scripts: the 360p file (itag 18) from the
+    VR app client with a visitor id, else the iPhone client's HLS stream.
+    (title, url) or None. Measured on the Lumia: 0.3-0.5 s"""
+    vd = yt_visitor()
+    tries = [(YT_VR, YT_VR_UA, vd), (YT_IOS, YT_IOS_UA, vd)]
+    if vd:
+        tries.insert(1, (YT_VR, YT_VR_UA, None))
+    for ctx, ua, v in tries:
+        t0 = time.time()
+        try:
+            r = yt_api("player", {"videoId": vid, "contentCheckOk": True, "racyCheckOk": True}, ctx, ua, v)
+        except Exception as e:
+            print("cheip-web: youtube player", ctx["clientName"], e, file=sys.stderr)
+            continue
+        status = (r.get("playabilityStatus") or {}).get("status")
         title = (r.get("videoDetails") or {}).get("title", "")
-        for f in (r.get("streamingData") or {}).get("formats", []):
+        sd = r.get("streamingData") or {}
+        for f in sd.get("formats", []):
             if f.get("itag") == 18 and f.get("url"):
+                print("cheip-web: youtube", vid, ctx["clientName"], "file in %.1f s" % (time.time() - t0), file=sys.stderr)
                 return title, f["url"]
-    except Exception as e:
-        print("cheip-web: youtube player", e, file=sys.stderr)
+        if sd.get("hlsManifestUrl"):
+            print("cheip-web: youtube", vid, ctx["clientName"], "hls in %.1f s" % (time.time() - t0), file=sys.stderr)
+            return title, sd["hlsManifestUrl"]
+        print("cheip-web: youtube", vid, ctx["clientName"], status, file=sys.stderr)
     return None
 
 
@@ -402,19 +470,22 @@ class Engine(Gtk.ApplicationWindow):
     # ---- memory ----
     @staticmethod
     def memory_pressure():
-        """WebKit frees caches by itself as a process grows: from about 105
+        """WebKit frees caches by itself as a process grows: from about 200
         MB (conservative: dead resources, unused decoded images) and harder
-        from 160 MB (strict), checked every 10 s instead of every 30. WebKit
-        sizes these from the whole RAM otherwise, far too late on 738 MB.
-        Nothing is ever killed (no kill threshold)"""
+        from 300 MB (strict), checked every 20 s. The old 105/160 MB marks
+        were below what a normal page uses on the phone, so WebKit was
+        purging caches and collecting garbage all the time and pages
+        stuttered while it decoded the same pictures again (0.6.34). With
+        Android and the browser no longer kept running in the background
+        there is the room for it. Nothing is ever killed"""
         if not LOW_MEMORY:
             return None
         try:
             m = WebKit.MemoryPressureSettings.new()
-            m.set_memory_limit(320)
-            m.set_conservative_threshold(0.33)
-            m.set_strict_threshold(0.5)
-            m.set_poll_interval(10.0)
+            m.set_memory_limit(400)
+            m.set_conservative_threshold(0.5)
+            m.set_strict_threshold(0.75)
+            m.set_poll_interval(20.0)
             return m
         except (AttributeError, TypeError, GLib.Error) as e:
             print("cheip-web: memory settings", e, file=sys.stderr)
@@ -464,7 +535,6 @@ class Engine(Gtk.ApplicationWindow):
         s.set_enable_media_stream(False)
         s.set_enable_developer_extras(False)
         s.set_enable_page_cache(False)
-        s.set_enable_dns_prefetching(True)
         s.set_media_playback_requires_user_gesture(self.lite)
         s.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.ALWAYS if GPU else WebKit.HardwareAccelerationPolicy.NEVER)
         v.set_vexpand(True)
@@ -547,6 +617,7 @@ class Engine(Gtk.ApplicationWindow):
         v.yt_list = None
         page = "https://www.youtube.com/watch?v=" + vid
         v.load_html(YT_WAIT, page)
+        started = time.time()
 
         def direct():
             got = yt_direct(vid)
@@ -555,12 +626,25 @@ class Engine(Gtk.ApplicationWindow):
                 if getattr(v, "yt_vid", None) != vid:
                     return False
                 if got:
+                    v.yt_state = "shown"
+                    # a video you tapped plays at once (Lite blocks autoplay)
+                    v.get_settings().set_media_playback_requires_user_gesture(False)
                     v.load_html(YT_PAGE.format(title=html.escape(got[0]), src=html.escape(got[1], quote=True), vid=vid), page)
                 else:
                     self.yt_dlp(v, vid, page)
                 return False
             GLib.idle_add(show)
         threading.Thread(target=direct, daemon=True).start()
+
+        # never a spinner for ever: after 40 s a page that says so, with a retry
+        def watchdog():
+            if getattr(v, "yt_vid", None) == vid and getattr(v, "yt_state", "") != "shown" and time.time() - started >= 39:
+                print("cheip-web: youtube", vid, "no video after 40 s", file=sys.stderr)
+                v.yt_vid = None
+                v.load_html(YT_FAIL.format(vid=vid), page + "#cheip-full")
+            return False
+        v.yt_state = ""
+        GLib.timeout_add_seconds(40, watchdog)
 
     def yt_dlp(self, v, vid, page):
         try:
@@ -581,10 +665,14 @@ class Engine(Gtk.ApplicationWindow):
             if getattr(v, "yt_vid", None) != vid:
                 return
             if len(lines) < 2 or not lines[-1].startswith("http"):
-                print("cheip-web: yt-dlp found no file, YouTube's page instead", file=sys.stderr)
-                v.load_uri(page + "#cheip-full")
+                print("cheip-web: yt-dlp found no file", file=sys.stderr)
+                v.yt_state = "shown"
+                v.yt_vid = None
+                v.load_html(YT_FAIL.format(vid=vid), page + "#cheip-full")
                 return
             title = html.escape(lines[0])
+            v.yt_state = "shown"
+            v.get_settings().set_media_playback_requires_user_gesture(False)
             v.load_html(YT_PAGE.format(title=title, src=html.escape(lines[-1], quote=True), vid=vid), page)
         proc.communicate_utf8_async(None, None, done)
 
