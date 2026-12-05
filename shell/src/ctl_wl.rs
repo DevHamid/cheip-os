@@ -133,12 +133,14 @@ static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 /// (CHEIP_WL_GPU=1), which may then draw with the GPU
 static GPU_IMPORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Android ready before you need it: when it is set up and has apps, it
-/// starts two minutes after boot at low priority, then sleeps (frozen, its
-/// memory can go to swap). Opening an Android app then takes a second
-/// instead of a cold start of several minutes
+/// "Ready at start" (Settings, Android apps; off by default since 0.6.34):
+/// Android starts two minutes after boot, then sleeps frozen and its memory
+/// goes to swap after three minutes. The first Android app then opens in
+/// seconds instead of a cold start, at the price of memory kept busy
+pub const ANDROID_WARM: &str = "/var/lib/cheip/android-warm";
+
 fn prewarm_android() {
-    if !std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() || std::path::Path::new("/var/lib/cheip/android-cold").exists() {
+    if !std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() || !std::path::Path::new(ANDROID_WARM).exists() {
         return;
     }
     std::thread::spawn(|| {
@@ -311,17 +313,12 @@ pub fn start(ui: &AppWindow) {
     }
     let socket_now = h.as_ref().map(|h| h.socket.clone());
     WL.with(|w| w.borrow_mut().handle = h);
-    prewarm_android();
-    // The browser engine ready ahead of time, with no page loaded and paused
-    // (no CPU): opening the browser is instant. Kept warm with pages it used
-    // about 370 MB and a quarter of a core all the time (0.4.x): standby
-    // has neither
+    // Nothing starts on its own any more (0.6.34): Android started two
+    // minutes after boot and the browser kept ready in standby held about
+    // 400 MB with nothing open. Both start when you open them, Android ahead
+    // of time only with "Ready at start" on
     let _ = socket_now;
-    // only for people who use the browser: it costs about 90 MB kept ready
-    let used = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local/share/cheip-web/tabs.json").exists()).unwrap_or(false);
-    if used {
-        preload_browser(45);
-    }
+    prewarm_android();
     let g = ui.global::<Shell>();
     #[cfg(feature = "device")]
     i_slint_backend_linuxkms::set_touch_hook(touch_hook);
@@ -764,8 +761,6 @@ static SLEEP_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 
 /// The screen is off (locked): nothing new starts
 static SCREEN_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// A browser preload skipped while the screen was off, done at the unlock
-static PRELOAD_AFTER_UNLOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// What the screen going off paused, given back when it comes on
 static STANDBY_PAUSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 static STANDBY_ANDROID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -823,9 +818,6 @@ pub fn standby_leave() {
         std::thread::spawn(|| android_freeze(false));
     } else if android_shown && ANDROID_FROZEN.load(Ordering::Relaxed) {
         std::thread::spawn(|| android_freeze(false));
-    }
-    if PRELOAD_AFTER_UNLOCK.swap(false, Ordering::Relaxed) {
-        preload_browser(15);
     }
 }
 
@@ -903,38 +895,6 @@ fn gpu_pressure_free(free_mb: u64) {
         }
         std::thread::sleep(std::time::Duration::from_secs(30));
         BUSY.store(false, Ordering::Relaxed);
-    });
-}
-
-/// Start Cheip Web in standby `delay` seconds from now, if it is not running,
-/// Android is not starting and there is memory to spare
-fn preload_browser(delay: u64) {
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(delay));
-        // with the screen off nothing starts: it waits for the unlock
-        if SCREEN_OFF.load(Ordering::Relaxed) {
-            PRELOAD_AFTER_UNLOCK.store(true, Ordering::Relaxed);
-            return;
-        }
-        if android_session() || android_pending() || mem_available_mb() < 300 {
-            return;
-        }
-        let _ = slint::invoke_from_event_loop(|| {
-            let running = WL.with(|w| w.borrow().windows.contains_key("browser"))
-                || PIDS.lock().map(|p| p.iter().any(|(a, _)| a == "browser")).unwrap_or(false);
-            if running {
-                return;
-            }
-            let Some(prog) = program("browser") else { return };
-            let Some(socket) = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone())) else { return };
-            if let Ok(mut p) = PRELOAD.lock() {
-                *p = Some("browser");
-            }
-            BROWSER_STANDBY.store(true, Ordering::Relaxed);
-            eprintln!("wayland: browser started in standby");
-            spawn_app("browser", prog, &[], &socket);
-            crate::ctl_browser::connect();
-        });
     });
 }
 
@@ -1095,10 +1055,6 @@ pub fn kill_app(app: &str) {
     WL.with(|w| {
         w.borrow_mut().windows.remove(app);
     });
-    // closed from the recent apps: ready again in standby a little later
-    if app == "browser" {
-        preload_browser(20);
-    }
 }
 
 /// An Android app is being opened (Android may still be starting)
