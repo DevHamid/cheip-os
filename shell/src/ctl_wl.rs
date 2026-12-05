@@ -737,6 +737,12 @@ fn android_freeze(freeze: bool) {
 fn android_sleep_empty() {
     ANDROID_FROZEN.store(true, Ordering::Relaxed);
     crate::system::helper(&["android", "freeze", "reclaim"]);
+    // its memory into the compressed swap, a little after it froze
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    if ANDROID_FROZEN.load(Ordering::Relaxed) {
+        let mb = crate::system::page_out_android();
+        eprintln!("android: asleep, {mb} MB of its memory sent to the compressed swap");
+    }
 }
 
 /// The screen is off (locked): nothing new starts

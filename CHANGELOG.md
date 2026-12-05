@@ -2,6 +2,13 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.32
+- RAM: a sleeping Android (no Android app open) now really gives its memory back: it goes into the compressed swap instead of staying in RAM
+- RAM: 64 MB more for apps. The graphics memory reserved at start is 128 MB again; what Android or the browser need beyond it is taken only while they use it
+- Recent apps: the RAM bar shows Android again, and the swap has its own line that is never cut
+- Volume: the lowest steps are really quiet. Browser, Android and Linux apps followed the ring volume when it was higher than the media volume
+- Site: one system for every old phone and tablet, the devices first
+
 ## 0.6.31
 - Closing an app: the home icons stay still while the window flies back into its icon (they jumped a few pixels at the end)
 - App icons sink when pressed and spring back with a small bounce

@@ -116,7 +116,8 @@ def works_html(p):
 
 <section class="works" id="works">
   <div class="wrap">
-    <h2>{t('What works on the Lumia 735.', 'Cosa funziona sul Lumia 735.')}</h2>
+    <h2>{t('What works today.', 'Cosa funziona oggi.')}</h2>
+    <p class="lede">{t('On the Lumia 735, the first device with official support. Every device gets its own list as it arrives.', 'Sul Lumia 735, il primo dispositivo supportato ufficialmente. Ogni dispositivo avrà la sua lista quando arriva.')}</p>
     <div class="wgrid">{groups}</div>
     <div class="soon">
       <h3>{t('Almost there', 'Quasi pronto')}</h3>
@@ -237,10 +238,21 @@ def index(p):
   </div>
 </section>
 
+<section id="devices">
+  <div class="wrap">
+    <h2>{t('One system for many old devices.', 'Un sistema per tanti vecchi dispositivi.')}</h2>
+    <p class="lede">{t('Any phone or tablet with an unlockable bootloader can run Cheip OS. Each one gets its own build, and the installer finds yours on the cable.', 'Qualsiasi telefono o tablet con il bootloader sbloccabile può far girare Cheip OS. Ognuno ha la sua build, e l’installer riconosce il tuo dal cavo.')}</p>
+    <ul class="devs">
+        {device_list(p)}
+    </ul>
+    <p class="devnote">{t('Yours is not here?', 'Il tuo non c’è?')} <a href="{GH}/issues/new?template=device.yml">{t('Ask for it', 'Chiedilo')}</a>{t(', or', ', oppure')} <a href="{GH}/blob/main/docs/{t('PORT-WITH-CLAUDE.md', 'PORT-WITH-CLAUDE.it.md')}">{t('port it yourself with Claude', 'portalo tu con Claude')}</a>.</p>
+  </div>
+</section>
+
 <section class="looks dark" id="looks">
   <div class="wrap">
     <h2>{t('It looks like this.', 'Ecco com’è.')}</h2>
-    <p class="lede">{t('Real screens from a Lumia 735. Eleven wallpapers, four icon styles, light and dark.', 'Schermate vere da un Lumia 735. Undici sfondi, quattro stili di icone, chiaro e scuro.')}</p>
+    <p class="lede">{t('The same system on every phone and tablet. Eleven wallpapers, four icon styles, light and dark.', 'Lo stesso sistema su ogni telefono e tablet. Undici sfondi, quattro stili di icone, chiaro e scuro.')}</p>
   </div>
   <div class="strip">
       {strip}
@@ -265,16 +277,7 @@ def index(p):
 </section>
 
 {works_html(p)}
-<section id="devices">
-  <div class="wrap">
-    <h2>{t('One system for many old devices.', 'Un sistema per tanti vecchi dispositivi.')}</h2>
-    <p class="lede">{t('Any phone or tablet with an unlockable bootloader can run Cheip OS. Each one gets its own build, and the installer finds yours on the cable.', 'Qualsiasi telefono o tablet con il bootloader sbloccabile può far girare Cheip OS. Ognuno ha la sua build, e l’installer riconosce il tuo dal cavo.')}</p>
-    <ul class="devs">
-        {device_list(p)}
-    </ul>
-    <p class="devnote">{t('Yours is not here?', 'Il tuo non c’è?')} <a href="{GH}/issues/new?template=device.yml">{t('Ask for it', 'Chiedilo')}</a>{t(', or', ', oppure')} <a href="{GH}/blob/main/docs/{t('PORT-WITH-CLAUDE.md', 'PORT-WITH-CLAUDE.it.md')}">{t('port it yourself with Claude', 'portalo tu con Claude')}</a>.</p>
-  </div>
-</section>
+
 
 <section class="shop dark" id="shop">
   <div class="wrap intro">

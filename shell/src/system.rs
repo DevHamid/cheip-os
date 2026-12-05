@@ -557,7 +557,85 @@ pub fn android_memory() -> i32 {
     let get = |k: &str| -> i64 {
         stat.lines().find(|l| l.split_whitespace().next() == Some(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap_or(0)
     };
-    ((get("anon") + get("shmem") + get("kernel")) / 1048576) as i32
+    let mb = ((get("anon") + get("shmem") + get("kernel")) / 1048576) as i32;
+    if mb > 0 {
+        return mb;
+    }
+    // the container's group has no memory controller (lxc could not enable
+    // it on the phone, 05/12): add up each Android process's proportional
+    // share instead (PSS: shared pages split between the processes using them)
+    let mut kb: i64 = 0;
+    if let Ok(it) = fs::read_dir("/proc") {
+        for e in it.flatten() {
+            let name = e.file_name();
+            let Some(pid) = name.to_str() else { continue };
+            if !pid.bytes().all(|b| b.is_ascii_digit()) {
+                continue;
+            }
+            let pcg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
+            if !pcg.contains("waydroid") {
+                continue;
+            }
+            let r = fs::read_to_string(e.path().join("smaps_rollup")).unwrap_or_default();
+            if let Some(v) = r.lines().find(|l| l.starts_with("Pss:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<i64>().ok()) {
+                kb += v;
+            }
+        }
+    }
+    (kb / 1024) as i32
+}
+
+/// Android asleep with no app open: push the memory of its processes into
+/// the compressed swap (MADV_PAGEOUT through process_madvise). The container's
+/// group has no memory controller on the phone, so "memory.reclaim" on it did
+/// nothing and a sleeping Android kept 300 MB (05/12). Returns the MB asked
+#[cfg(feature = "native")]
+pub fn page_out_android() -> i64 {
+    const MADV_PAGEOUT: libc::c_int = 21;
+    let mut asked: i64 = 0;
+    let Ok(it) = fs::read_dir("/proc") else { return 0 };
+    for e in it.flatten() {
+        let name = e.file_name();
+        let Some(pid) = name.to_str() else { continue };
+        let Ok(pid_n) = pid.parse::<libc::c_int>() else { continue };
+        let cg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
+        if !cg.contains("waydroid") {
+            continue;
+        }
+        let maps = fs::read_to_string(e.path().join("maps")).unwrap_or_default();
+        // private writable memory with no file behind it: heaps, stacks,
+        // the Java heap ([anon:dalvik-...])
+        let mut iov: Vec<libc::iovec> = Vec::new();
+        for l in maps.lines() {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            if f.len() < 5 || !f[1].starts_with("rw") || !f[1].ends_with('p') {
+                continue;
+            }
+            if f.len() >= 6 && !(f[5].starts_with("[heap") || f[5].starts_with("[anon") || f[5].starts_with("[stack")) {
+                continue;
+            }
+            let Some((a, b)) = f[0].split_once('-') else { continue };
+            let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else { continue };
+            if b > a {
+                asked += (b - a) as i64;
+                iov.push(libc::iovec { iov_base: a as *mut libc::c_void, iov_len: b - a });
+            }
+        }
+        if iov.is_empty() {
+            continue;
+        }
+        unsafe {
+            let fd = libc::syscall(libc::SYS_pidfd_open, pid_n, 0) as libc::c_int;
+            if fd < 0 {
+                continue;
+            }
+            for chunk in iov.chunks(512) {
+                libc::syscall(libc::SYS_process_madvise, fd, chunk.as_ptr(), chunk.len(), MADV_PAGEOUT, 0);
+            }
+            libc::close(fd);
+        }
+    }
+    asked / 1048576
 }
 
 pub fn model() -> String {

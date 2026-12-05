@@ -602,9 +602,12 @@ thread_local! {
 /// hardware is set to the louder one, each stream plays at its share of it
 pub fn apply_volumes(ui: &AppWindow) {
     let sys = ui.global::<Sys>();
-    let ring = if sys.get_ringer() == 0 { sys.get_volume() } else { 0.0 };
+    // the hardware follows the media volume: the browser, Android and Linux
+    // apps play straight through it, so with the ring volume higher their
+    // sound stayed loud at the lowest media step (05/12). System sounds lift
+    // it only while they play (play_system)
     let media = sys.get_media_volume();
-    let hw = ring.max(media);
+    let hw = media;
     HW_LEVEL.with(|h| h.set(hw));
     if LIVE_AUDIO.with(|l| l.get()) {
         sys_set_volume(hw);
@@ -630,6 +633,16 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
             let media = ui.global::<Sys>().get_media_volume();
             crate::player::set_media_gain(media / hw);
         }
+        // back to the media level once the sound is over (a ringtone or an
+        // alarm plays again every cycle and lifts it again)
+        let raised = hw;
+        slint::Timer::single_shot(std::time::Duration::from_millis(3000), move || {
+            if HW_LEVEL.with(|h| (h.get() - raised).abs() < 0.0001) {
+                if let Some(ui) = ui_handle() {
+                    apply_volumes(&ui);
+                }
+            }
+        });
     }
     crate::feedback::play(sound, v / hw);
 }
