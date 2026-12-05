@@ -202,6 +202,36 @@ fn main() {
     let set = ui.global::<Settings>();
     let open = |id: &str| shell.invoke_open_app(id.into(), 152.0, 300.0, 56.0);
 
+    // CHEIP_ONLY=mail: just the Mail app (setup, list, folders, reading, writing)
+    if std::env::var("CHEIP_ONLY").map(|v| v == "mail").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("mail");
+        ctx.advance(900);
+        ui.global::<cheip_shell::MailG>().invoke_email_typed("eugenio@gmail.com".into());
+        ctx.advance(300);
+        ctx.shot("mail-setup");
+        cheip_shell::ctl_mail::preview(&ui);
+        ctx.advance(900);
+        ctx.shot("mail");
+        ui.global::<cheip_shell::MailG>().set_drawer(true);
+        ctx.advance(700);
+        ctx.shot("mail-folders");
+        ui.global::<cheip_shell::MailG>().set_drawer(false);
+        ctx.advance(500);
+        cheip_shell::ctl_mail::preview_read(&ui);
+        ctx.advance(160);
+        ctx.shot("mail-opening");
+        ctx.advance(700);
+        ctx.shot("mail-read");
+        ui.global::<cheip_shell::MailG>().invoke_compose();
+        ctx.advance(160);
+        ctx.shot("mail-compose-in");
+        ctx.advance(700);
+        ctx.shot("mail-compose");
+        return;
+    }
     // CHEIP_FIRST: first start home, its edit state, the big clock's
     // Customize sheet, the widget picker, small widgets with the big one,
     // a widget held and dragged, and the calendar's new event sheet

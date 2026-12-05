@@ -42,7 +42,7 @@ device = [
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
-native = ["dep:smithay", "dep:sha2", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc"]
+native = ["dep:smithay", "dep:sha2", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
 web = ["slint/backend-winit", "slint/renderer-femtovg", "dep:wasm-bindgen", "dep:web-sys", "chrono/wasmbind"]
 # Screenshot headless delle schermate
@@ -74,6 +74,10 @@ lofty = { version = "0.25", optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 web-sys = { version = "0.3", optional = true, features = ["Window", "Navigator", "AudioContext", "BaseAudioContext", "AudioNode", "AudioParam", "AudioDestinationNode", "OscillatorNode", "OscillatorType", "GainNode", "AudioScheduledSourceNode"] }
 libc = { version = "0.2", optional = true }
+# Mail (IMAP and SMTP over TLS): the same rustls ureq already brings
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+webpki-roots = { version = "0.26", optional = true }
+mailparse = { version = "0.16", optional = true }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 once_cell = "1"
 material-colors = { version = "0.5.0", features = ["quantize"] }

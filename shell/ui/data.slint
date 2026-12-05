@@ -241,6 +241,8 @@ export global Sys {
     callback check-update();
     callback install-update();
     callback android-toggle();
+    in property <bool> android-warm: false;
+    callback android-warm-set(bool);
 }
 
 export struct WlLayer { x: length, y: length, w: length, h: length, img: image }
@@ -551,6 +553,68 @@ export global Weather {
     callback select(int);
     callback remove(int);
     callback opened();
+}
+
+export struct MailRow { uid: int, from: string, subject: string, snippet: string, when: string, unread: bool, attach: bool, initial: string }
+export struct MailBox { label: string, kind: string }
+export struct MailAtt { name: string, size: string }
+// Mail: IMAP and SMTP straight to the mail server, only while the app is open
+export global MailG {
+    in property <bool> ready: false;
+    in property <bool> has-account: false;
+    in property <string> account: "";
+    in property <[MailBox]> boxes;
+    in property <int> box: 0;
+    in property <string> box-label: "Inbox";
+    in property <[MailRow]> rows;
+    in property <bool> loading: false;
+    in property <bool> more-left: false;
+    in property <string> error: "";
+    in property <string> toast: "";
+    in-out property <bool> drawer: false;
+    // reading
+    in-out property <bool> reading: false;
+    in property <bool> r-loading: false;
+    in property <string> r-from: "";
+    in property <string> r-initial: "";
+    in property <string> r-addr: "";
+    in property <string> r-to: "";
+    in property <string> r-when: "";
+    in property <string> r-subject: "";
+    in property <string> r-body: "";
+    in property <bool> r-html: false;
+    in property <[MailAtt]> r-atts;
+    // writing
+    in-out property <bool> composing: false;
+    in property <string> c-to: "";
+    in property <string> c-subject: "";
+    in property <string> c-body: "";
+    in property <int> c-gen: 0;
+    in property <bool> sending: false;
+    // setup
+    in property <bool> s-busy: false;
+    in property <string> s-error: "";
+    in property <string> s-hint: "";
+    in property <string> s-imap: "";
+    in property <string> s-smtp: "";
+    in-out property <bool> s-advanced: false;
+    callback opened();
+    callback refresh();
+    callback load-more();
+    callback open-box(int);
+    callback open(int);
+    callback close-reading();
+    callback delete-open();
+    callback unread-open();
+    callback reply(bool);
+    callback forward();
+    callback compose();
+    callback send(string, string, string);
+    callback save-att(int);
+    callback view-html();
+    callback email-typed(string);
+    callback setup(string, string, string, string, string);
+    callback sign-out();
 }
 
 export struct MediaRow { id: string, title: string, sub: string, art: image, has-art: bool, letter: string, playing: bool }

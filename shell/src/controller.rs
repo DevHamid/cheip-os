@@ -130,7 +130,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 17] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -148,6 +148,7 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 17] = [
     ("weather", "Weather", false),
     ("music", "Music", false),
     ("radio", "Radio & Podcasts", false),
+    ("mail", "Mail", false),
 ];
 
 /// Cheip apps that start out of the home: installed from the Store
@@ -164,6 +165,8 @@ pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
         "calendar" => d.events.clear(),
         "browser" => d.bookmarks.clear(),
         "weather" => d.cities.clear(),
+        #[cfg(feature = "native")]
+        "mail" => crate::mail::forget_account(),
         _ => {}
     }
     let pre = format!("{id}_");
@@ -222,6 +225,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "weather" => i.get_app_weather(),
         "music" => i.get_app_music(),
         "radio" => i.get_app_radio(),
+        "mail" => i.get_app_mail(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -3011,6 +3015,20 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
         }
     }));
+    #[cfg(feature = "native")]
+    {
+        sysg.set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists());
+        sysg.on_android_warm_set(with!(ui, st, |ui, s, on| {
+            if s.live {
+                let _ = std::fs::create_dir_all("/var/lib/cheip");
+                let ok = if on { std::fs::write(crate::ctl_wl::ANDROID_WARM, b"").is_ok() } else { std::fs::remove_file(crate::ctl_wl::ANDROID_WARM).is_ok() };
+                if !ok {
+                    toast(&ui, "Could not change it");
+                }
+            }
+            ui.global::<Sys>().set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists() || (!s.live && on));
+        }));
+    }
     sysg.on_android_toggle(with!(ui, st, |ui, s| {
         if !s.live || !sys::waydroid_installed() {
             toast(&ui, "Android is not part of this system image");
@@ -3795,6 +3813,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_games::wire(ui, &st);
     crate::ctl_appopts::wire(ui, &st);
     crate::ctl_weather::wire(ui, &st);
+    #[cfg(feature = "native")]
+    crate::ctl_mail::wire(ui, &st);
     crate::ctl_audio::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_browser::wire(ui);

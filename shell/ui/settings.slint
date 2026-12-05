@@ -756,6 +756,14 @@ export component SettingsApp inherits Rectangle {
                 clicked => { Sys.android-toggle(); }
             }
         }
+        Rectangle { height: 12px; }
+        SwitchItem {
+            first: true; last: true;
+            label: "Ready at start";
+            detail: "Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy";
+            on: Sys.android-warm;
+            toggled(v) => { Sys.android-warm-set(v); }
+        }
     }
 
     Page {
