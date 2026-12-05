@@ -15,6 +15,24 @@ fn main() -> Result<(), slint::PlatformError> {
         if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE | 4) != 0 {
             eprintln!("cheip-shell: mlockall failed, the shell may be swapped out");
         }
+        // except Mesa's shader compiler (LLVM, 20 MB): used when shaders are
+        // built at the start, then never, and it stayed locked in RAM (05/12)
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+            let mut freed = 0usize;
+            for l in maps.lines() {
+                if !l.contains("libLLVM") {
+                    continue;
+                }
+                let Some((a, b)) = l.split_whitespace().next().and_then(|r| r.split_once('-')) else { continue };
+                let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else { continue };
+                if libc::munlock(a as *const libc::c_void, b - a) == 0 {
+                    freed += b - a;
+                }
+            }
+            eprintln!("cheip-shell: {} MB of LLVM unlocked", freed >> 20);
+        });
     }
     let ui = AppWindow::new()?;
     // Which renderer really runs: SLINT_BACKEND asks, the GPU adapter answers

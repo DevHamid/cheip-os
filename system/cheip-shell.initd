@@ -181,7 +181,6 @@ start_pre() {
 			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0
 			[ "$ZMB" -gt 0 ] && echo "${ZMB}M" > /sys/block/zram0/disksize
 			[ "$ZMB" -gt 0 ] && mkswap /dev/zram0 && swapon -p 100 /dev/zram0
-			echo 100 > /proc/sys/vm/swappiness
 			echo "zram: $(cat /sys/block/zram0/comp_algorithm)"
 		  fi
 		  # no swap file on storage any more (0.6.29): the slider stops at
@@ -194,6 +193,13 @@ start_pre() {
 		  fi
 		  # read ahead one page at a time from swap (zram has no seek cost)
 		  echo 0 > /proc/sys/vm/page-cluster
+		  # 0.6.33, measured with Android starting (05/12): idle app memory goes
+		  # to the compressed swap before the files Android runs from are
+		  # dropped (read back from the microSD they kept the CPU waiting 20 to
+		  # 50% of the time), and the kernel frees memory earlier in the
+		  # background instead of stalling the app that asks for it
+		  echo 180 > /proc/sys/vm/swappiness
+		  echo 125 > /proc/sys/vm/watermark_scale_factor
 		  cat /proc/swaps ) > /var/log/cheip-zram.txt 2>&1
 	fi
 	# Log page for the PC over the USB network: http://172.16.42.1
