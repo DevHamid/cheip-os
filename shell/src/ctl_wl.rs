@@ -736,14 +736,21 @@ fn android_freeze(freeze: bool) {
 /// Android kept about 250 MB of the 737 and the shell crawled (05/12)
 fn android_sleep_empty() {
     ANDROID_FROZEN.store(true, Ordering::Relaxed);
-    crate::system::helper(&["android", "freeze", "reclaim"]);
-    // its memory into the compressed swap, a little after it froze
-    std::thread::sleep(std::time::Duration::from_secs(2));
-    if ANDROID_FROZEN.load(Ordering::Relaxed) {
-        let mb = crate::system::page_out_android();
-        eprintln!("android: asleep, {mb} MB of its memory sent to the compressed swap");
-    }
+    crate::system::helper(&["android", "freeze"]);
+    // its memory into the compressed swap only after 3 minutes asleep: done
+    // at once, every return to an Android app had to unpack all of it and
+    // the app froze for a long time (0.6.32, 05/12)
+    let epoch = SLEEP_EPOCH.fetch_add(1, Ordering::Relaxed) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(180));
+        if ANDROID_FROZEN.load(Ordering::Relaxed) && SLEEP_EPOCH.load(Ordering::Relaxed) == epoch {
+            let mb = crate::system::page_out_android();
+            eprintln!("android: asleep for 3 minutes, its memory ({mb} MB of mappings) sent to the compressed swap");
+        }
+    });
 }
+
+static SLEEP_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The screen is off (locked): nothing new starts
 static SCREEN_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -852,6 +859,12 @@ fn gpu_free_mb() -> Option<u64> {
 fn gpu_pressure_free(free_mb: u64) {
     static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if BUSY.load(Ordering::Relaxed) {
+        return;
+    }
+    // kernel 0011: buffers that do not fit in the carveout come from CMA, so
+    // a full carveout is normal and not a reason to stop Android (0.6.32 shut
+    // it down while NewPipe was open: the app froze and restarted, 05/12)
+    if std::fs::read_to_string("/sys/module/msm/parameters/vram_overflow").map(|v| v.trim() == "Y").unwrap_or(false) {
         return;
     }
     // Low for a moment is normal while switching apps: Android goes only when
