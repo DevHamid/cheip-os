@@ -2,6 +2,16 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.33
+- Android apps open and stay usable: the shell no longer shut Android down when the fixed graphics memory was full (the kernel takes the rest from the reserve since 0.6.31), and no longer paused Android under an app that was opening again
+- Android in pause keeps its memory for 3 minutes, so going back to an app is quick; after that its memory goes to the compressed swap
+- More free RAM: graphics memory reserved at start 64 MB (it was 192 MB in 0.6.30). On the Lumia 735, free RAM at the home went from 130 to over 400 MB
+- Memory rules for the compressed swap, as on Android and ChromeOS: idle app memory is compressed before the files apps run from are dropped (reading them back from the microSD kept the processor waiting)
+- Mesa's shader compiler is no longer locked in RAM by the shell (20 MB)
+- Browser: YouTube videos play straight from their file with the system player, without YouTube's scripts (they kept the processor busy for two minutes)
+- Recent apps: the memory bar is RAM plus swap again, with Android and the swap shown
+- Volume: the lowest steps are really quiet for the browser, Android and Linux apps too
+
 ## 0.6.32
 - RAM: a sleeping Android (no Android app open) now really gives its memory back: it goes into the compressed swap instead of staying in RAM
 - RAM: 64 MB more for apps. The graphics memory reserved at start is 128 MB again; what Android or the browser need beyond it is taken only while they use it
