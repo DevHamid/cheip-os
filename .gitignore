@@ -17,3 +17,4 @@ kernel/*/modules.order
 kernel/*/Module.symvers
 kernel/*/.tmp_versions/
 kernel/*/.*.d
+__pycache__/
