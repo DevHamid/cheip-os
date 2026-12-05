@@ -1774,6 +1774,18 @@ fn push_hw(ui: &AppWindow) {
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
     #[cfg(feature = "native")]
     crate::ctl_wl::gpu_pressure();
+    // the helper's screen flag must match the screen: an "off" that finished
+    // after a quick "on" left it set with the screen on, and Wi-Fi power save
+    // (and the screen-off CPU cap) stayed on: pages stopped loading (05/12)
+    {
+        let off = ui.global::<Shell>().get_screen_off();
+        let flag = std::path::Path::new("/run/cheip-screen-off").exists();
+        if off != flag {
+            std::thread::spawn(move || {
+                sys::helper(&["ui", if off { "off" } else { "on" }]);
+            });
+        }
+    }
     s.set_mem_android(hw.mem_android);
     {
         // swap counted with the RAM on the recent apps bar and the widgets
