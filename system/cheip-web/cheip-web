@@ -14,6 +14,9 @@ import os
 import re
 import socket
 import sys
+import threading
+import urllib.parse
+import urllib.request
 
 os.environ.setdefault("GTK_A11Y", "none")
 os.environ.setdefault("NO_AT_BRIDGE", "1")
@@ -127,6 +130,66 @@ YT_PAGE = """<!doctype html><meta name=viewport content="width=device-width">
 <video src="{src}" controls autoplay playsinline style="width:100%;max-height:70vh;background:#000;display:block"></video>
 <div style="padding:14px 16px"><div style="font-size:18px;font-weight:600;line-height:1.3">{title}</div>
 <a href="https://www.youtube.com/watch?v={vid}#cheip-full" style="color:#9fe0cf;display:inline-block;margin-top:14px">Open YouTube's page</a></div>"""
+
+# YouTube's home and search: our own light page (search box and results from
+# YouTube's own data API) instead of its app of scripts
+YT_HOME_RE = re.compile(r"^https?://(?:www\.|m\.)?youtube\.com/(?:$|\?|#|results\?(?:.*&)?search_query=([^&#]*)|feed/)")
+YT_LIST = """<!doctype html><meta name=viewport content="width=device-width"><title>YouTube</title>
+<body style="margin:0;background:#0f0f0f;color:#f1f1f1;font:15px sans-serif">
+<form action="https://www.youtube.com/results" style="position:sticky;top:0;display:flex;gap:8px;padding:10px;background:#0f0f0f">
+<input name=search_query value="{q}" placeholder="Search YouTube" style="flex:1;font-size:16px;padding:11px 16px;border-radius:22px;border:0;background:#272727;color:#fff">
+</form>{items}</body>"""
+YT_ITEM = """<a href="https://www.youtube.com/watch?v={vid}" style="display:flex;gap:10px;padding:8px 10px;color:inherit;text-decoration:none">
+<div style="position:relative;flex:none"><img src="https://i.ytimg.com/vi/{vid}/mqdefault.jpg" loading=lazy width=168 height=94 style="border-radius:10px;display:block;background:#222">
+<span style="position:absolute;right:4px;bottom:4px;background:#000c;font-size:12px;padding:1px 4px;border-radius:4px">{dur}</span></div>
+<div style="min-width:0"><div style="font-size:15px;line-height:1.3;max-height:3.9em;overflow:hidden">{title}</div>
+<div style="color:#aaa;font-size:13px;margin-top:4px">{ch}</div><div style="color:#aaa;font-size:13px">{views}</div></div></a>"""
+
+
+def yt_api(endpoint, body, client=None):
+    """One request to YouTube's own data API (what its apps use)"""
+    ctx = client or {"clientName": "WEB", "clientVersion": "2.20251201.00.00", "hl": "en", "gl": "US"}
+    data = json.dumps(dict(body, context={"client": ctx})).encode()
+    req = urllib.request.Request("https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false", data=data,
+                                 headers={"Content-Type": "application/json", "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode())
+
+
+def yt_videos(o, out):
+    if isinstance(o, dict):
+        v = o.get("videoRenderer")
+        if isinstance(v, dict) and v.get("videoId"):
+            out.append(v)
+        else:
+            for x in o.values():
+                yt_videos(x, out)
+    elif isinstance(o, list):
+        for x in o:
+            yt_videos(x, out)
+
+
+def yt_text(t):
+    if not isinstance(t, dict):
+        return ""
+    if "simpleText" in t:
+        return t["simpleText"]
+    return "".join(r.get("text", "") for r in t.get("runs", []))
+
+
+def yt_direct(vid):
+    """The 360p file (itag 18) straight from YouTube's VR app client: one
+    request, no scripts to run. None when YouTube does not give it"""
+    try:
+        r = yt_api("player", {"videoId": vid}, {"clientName": "ANDROID_VR", "clientVersion": "1.62.27", "deviceMake": "Oculus", "deviceModel": "Quest 3", "androidSdkVersion": 32, "osName": "Android", "osVersion": "12L", "hl": "en", "gl": "US"})
+        title = (r.get("videoDetails") or {}).get("title", "")
+        for f in (r.get("streamingData") or {}).get("formats", []):
+            if f.get("itag") == 18 and f.get("url"):
+                return title, f["url"]
+    except Exception as e:
+        print("cheip-web: youtube player", e, file=sys.stderr)
+    return None
+
 
 HOME = "https://html.duckduckgo.com/html/"
 SEARCH_LITE = "https://html.duckduckgo.com/html/?q="
@@ -428,12 +491,45 @@ class Engine(Gtk.ApplicationWindow):
             uri = decision.get_navigation_action().get_request().get_uri() or ""
         except Exception:
             return False
+        if "cheip-full" not in uri and getattr(v, "yt_list", None) != uri:
+            h = YT_HOME_RE.match(uri)
+            if h:
+                decision.ignore()
+                self.yt_list(v, uri, urllib.parse.unquote_plus(h.group(1) or ""))
+                return True
         m = YT_RE.match(uri)
         if not m or "cheip-full" in uri or getattr(v, "yt_vid", None) == m.group(1):
             return False
         decision.ignore()
         self.yt_play(v, m.group(1))
         return True
+
+    def yt_list(self, v, uri, q):
+        v.yt_list = uri
+        v.yt_vid = None
+        v.load_html(YT_LIST.format(q=html.escape(q, quote=True), items='<div style="padding:30px;text-align:center;color:#aaa">Loading…</div>' if q else ""), uri)
+        if not q:
+            q = "music"
+
+        def work():
+            items = ""
+            try:
+                vids = []
+                yt_videos(yt_api("search", {"query": q}), vids)
+                for x in vids[:30]:
+                    items += YT_ITEM.format(vid=x["videoId"], title=html.escape(yt_text(x.get("title"))), ch=html.escape(yt_text(x.get("ownerText"))),
+                                            views=html.escape(yt_text(x.get("viewCountText"))), dur=html.escape(yt_text(x.get("lengthText")) or "LIVE"))
+            except Exception as e:
+                print("cheip-web: youtube search", e, file=sys.stderr)
+                items = '<div style="padding:30px;text-align:center;color:#aaa">No connection to YouTube. <a style="color:#9fe0cf" href="https://m.youtube.com/#cheip-full">Open its page</a></div>'
+            page = YT_LIST.format(q=html.escape(q if uri.find("search_query") >= 0 else "", quote=True), items=items)
+
+            def show():
+                if getattr(v, "yt_list", None) == uri:
+                    v.load_html(page, uri)
+                return False
+            GLib.idle_add(show)
+        threading.Thread(target=work, daemon=True).start()
 
     def on_uri_yt(self, v, *_):
         # YouTube's own pages move to a video without a new page load
@@ -448,8 +544,25 @@ class Engine(Gtk.ApplicationWindow):
 
     def yt_play(self, v, vid):
         v.yt_vid = vid
+        v.yt_list = None
         page = "https://www.youtube.com/watch?v=" + vid
         v.load_html(YT_WAIT, page)
+
+        def direct():
+            got = yt_direct(vid)
+
+            def show():
+                if getattr(v, "yt_vid", None) != vid:
+                    return False
+                if got:
+                    v.load_html(YT_PAGE.format(title=html.escape(got[0]), src=html.escape(got[1], quote=True), vid=vid), page)
+                else:
+                    self.yt_dlp(v, vid, page)
+                return False
+            GLib.idle_add(show)
+        threading.Thread(target=direct, daemon=True).start()
+
+    def yt_dlp(self, v, vid, page):
         try:
             proc = Gio.Subprocess.new(
                 ["yt-dlp", "--no-playlist", "--no-warnings", "-f", YT_FORMAT, "-e", "-g", page],
