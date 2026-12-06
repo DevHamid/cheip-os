@@ -33,6 +33,7 @@ STAR = ("<svg viewBox='0 0 100 100' aria-hidden='true'><path fill='#9fe0cf' d='"
 STATUS = {
     "ready": ("Ready", "Pronto"),
     "preview": ("Preview", "Anteprima"),
+    "progress": ("In progress", "In corso"),
     "next": ("Next", "Il prossimo"),
     "planned": ("Planned", "In programma"),
 }
@@ -472,7 +473,9 @@ def install(p):
         body = "".join(tr.out)
     devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing")} for d in DEVICES])
     st = json.dumps({k: t(*v) for k, v in STATUS.items()})
-    pick = "".join(f'<button type="button" data-id="{d["id"]}">{html.escape(d["name"])}</button>' for d in DEVICES)
+    pick = "".join(f'<button type="button" data-id="{d["id"]}">{html.escape(d["name"])}'
+                   + ("" if d["status"] == "ready" else f' <span class="st {d["status"]}">{t(*STATUS[d["status"]])}</span>')
+                   + '</button>' for d in DEVICES)
     out = head(p, t("Install Cheip OS", "Installa Cheip OS"),
                t("Connect your phone: the installer finds it and puts Cheip OS on it from the browser.", "Collega il telefono: l’installer lo riconosce e ci mette Cheip OS dal browser."),
                f'<link rel="stylesheet" href="{p.up}install.css">\n')

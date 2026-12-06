@@ -31,6 +31,28 @@
         "en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep",
         "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l’audio delle chiamate è pronto, manca il modem), fotocamera, NFC, sospensione profonda"
       }
+    },
+    {
+      "id": "yoga-tab-3",
+      "name": "Lenovo Yoga Tab 3",
+      "maker": "Lenovo",
+      "status": "progress",
+      "install": null,
+      "match": {
+        "usb": [
+          "YT3-850F",
+          "YT3-850L",
+          "YT3-850M",
+          "YT3-X50F",
+          "YT3-X50L"
+        ],
+        "fastboot": [
+          "p5100",
+          "lxf"
+        ]
+      },
+      "works": null,
+      "missing": null
     }
   ]
 }
