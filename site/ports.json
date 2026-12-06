@@ -11,8 +11,15 @@
    "id": "yoga-tab-3",
    "name": "Lenovo Yoga Tab 3",
    "maker": "Lenovo",
-   "status": "progress",
+   "status": "testing",
    "maintainer": "android-a5y7lte"
+  },
+  {
+   "id": "motorola-backflip",
+   "name": "Motorola Backflip",
+   "maker": "Motorola",
+   "status": "testing",
+   "maintainer": "gitmanbloggus"
   }
  ]
 }

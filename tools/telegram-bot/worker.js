@@ -6,19 +6,23 @@ const tg=(e,m,b)=>fetch("https://api.telegram.org/bot"+e.BOT_TOKEN+"/"+m,{method
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const last=new Map();
 async function sec(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("cheip:"+t));return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,40)}
-async function devices(A){
-  let s=A.devices_intro+"\n\n";
-  try{for(const d of (await get("https://cheipstudio-cmyk.github.io/cheip-os/ports.json")).devices)s+=(d.status=="ready"?"✅ ":"🔧 ")+"<b>"+esc(d.name)+"</b>: "+(d.status=="ready"?"ready":"in progress")+(d.maintainer?" by "+esc(d.maintainer):"")+"\n"}catch(e){}
-  try{const p=(await get(API+"pulls?state=open&per_page=50")).filter(p=>/^devices?:/i.test(p.title)||p.labels.some(l=>l.name=="device"));
-    if(p.length){s+="\n<b>Ports being worked on</b>\n";for(const x of p)s+="• <a href=\""+x.html_url+"\">"+esc(x.title)+"</a> by "+esc(x.user.login)+"\n"}}catch(e){}
-  try{const i=await get(API+"issues?state=open&labels="+encodeURIComponent("port: in progress")+"&per_page=50");
-    for(const x of i.filter(x=>!x.pull_request))s+="• <a href=\""+x.html_url+"\">"+esc(x.title)+"</a> ("+esc((x.assignee||x.user).login)+")\n"}catch(e){}
-  return s+"\n"+A.devices_outro}
+async function ports(){
+  let s="",L={ready:"✅ ready",testing:"🧪 testing"}
+  try{for(const d of (await get("https://cheipstudio-cmyk.github.io/cheip-os/ports.json")).devices)s+="<b>"+esc(d.name)+"</b>: "+(L[d.status]||"🔧 in progress")+(d.maintainer?" by "+esc(d.maintainer):"")+"\n"}catch(e){}
+  try{const p=(await get(API+"pulls?state=open&per_page=50")).filter(p=>/^devices?:/i.test(p.title)||p.labels.some(l=>l.name=="device"))
+    if(p.length){s+="\n<b>Pull requests open now</b>\n"
+      for(const x of p)s+="🔧 <a href=\""+x.html_url+"\">"+esc(x.title)+"</a> by "+esc(x.user.login)+"\n"}}catch(e){}
+  try{const i=(await get(API+"issues?state=open&labels="+encodeURIComponent("port: in progress")+"&per_page=50")).filter(x=>!x.pull_request)
+    if(i.length){s+="\n<b>Ports announced</b>\n"
+      for(const x of i)s+="• <a href=\""+x.html_url+"\">"+esc(x.title)+"</a> ("+esc((x.assignee||x.user).login)+")\n"}}catch(e){}
+  return s}
+async function devices(A){return A.devices_intro+"\n\n"+await ports()+"\n"+A.devices_outro}
 async function news(v){
-  const c=await get(R+"CHANGELOG.md",0),parts=c.split(/^## /m).slice(1);
-  const p=(v&&parts.find(x=>x.startsWith(v)))||parts[0];if(!p)return"";
-  const [h,...b]=p.split("\n");
-  return("🆕 <b>Cheip OS "+esc(h.trim())+"</b>\n\n"+esc(b.join("\n").trim()).replace(/^- /gm,"• ")).slice(0,3800)}
+  const c=await get(R+"CHANGELOG.md",0),parts=c.split(/^## /m).slice(1)
+  const p=(v&&parts.find(x=>x.startsWith(v)))||parts[0]
+  if(!p)return""
+  const [h,...b]=p.split("\n")
+  return("🆕 <b>Cheip OS "+esc(h.trim())+"</b>\n\n"+esc(b.join("\n").trim().slice(0,2500)).replace(/^- /gm,"• "))+"\n\n<b>Devices and ports</b>\n"+await ports()}
 const RULES=[["news",/\b(news|new|novit|changelog|what'?s new|cosa c'è di nuovo)|\b0\.\d+\.\d+/i],
  ["devices",/\b(samsung|galaxy|xiaomi|redmi|poco|realme|oppo|huawei|motorola|moto|lg|nokia|oneplus|pixel|htc|sony|lenovo|tablet|lumia|device|port|support|rom|dispositiv|quando)\b/i],
  ["install",/\b(install|flash|installer|download)/i],["android",/\b(android|waydroid|whatsapp|apk|play store)/i],["status",/\b(calls?|sms|mobile data|4g|camera|modem|chiamat)/i]];

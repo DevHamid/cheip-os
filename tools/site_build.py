@@ -66,10 +66,13 @@ def ports_in_progress():
                 found[code] = json.load(open(f))
             except ValueError:
                 pass
+    # merged into Cheip OS: "Testing" until the owner marks it ready
     for d in DEVICES:
         if d.get("folder") in found and d["status"] != "ready":
             d["maintainer"] = _clean(found[d["folder"]].get("maintainer"), 40)
-    out = [_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40)} for c, i in found.items() if c not in known]
+            d["status"] = "testing"
+    prs = {}
+    out = [_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing"} for c, i in found.items() if c not in known]
     # the Telegram bot reads this list from the site: devices and merged ports
     json.dump({"devices": [{k: d.get(k) for k in ("id", "name", "maker", "status", "maintainer")} for d in DEVICES + out]},
               open(os.path.join(ROOT, "ports.json"), "w"), ensure_ascii=False, indent=1)
@@ -80,7 +83,7 @@ def ports_in_progress():
             files = [f["filename"] for f in _gh(f"pulls/{pr['number']}/files?per_page=100")]
             codes = {f.split("/")[1] for f in files if f.startswith("devices/") and f.count("/") >= 2}
             for code in codes:
-                if CODE.fullmatch(code) and code not in found:
+                if CODE.fullmatch(code) and code not in found and code not in prs:
                     info = {}
                     try:
                         import base64
@@ -89,10 +92,10 @@ def ports_in_progress():
                             info = json.loads(base64.b64decode(c["content"]))
                     except Exception:
                         pass
-                    found[code] = info if isinstance(info, dict) else {}
+                    prs[code] = info if isinstance(info, dict) else {}
     except Exception as e:
         print("open pull requests not read:", e, file=sys.stderr)
-    return [_port(c, i) for c, i in found.items() if c not in known]
+    return out + [_port(c, i) for c, i in prs.items() if c not in known]
 
 
 DEVICES += ports_in_progress()
@@ -108,6 +111,7 @@ STATUS = {
     "ready": ("Ready", "Pronto"),
     "preview": ("Preview", "Anteprima"),
     "progress": ("In progress", "In corso"),
+    "testing": ("Testing", "In test"),
     "next": ("Next", "Il prossimo"),
     "planned": ("Planned", "In programma"),
 }

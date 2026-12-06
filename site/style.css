@@ -97,7 +97,7 @@ section { padding: clamp(72px, 10vw, 128px) 0; }
 .devs li .m { color: var(--ink2); font-size: 14px; font-weight: 500; }
 .devs li .st { margin-left: auto; font-size: 13px; font-weight: 650; padding: 5px 12px; border-radius: 99px; white-space: nowrap; }
 .st.ready { background: #d4f0dc; color: var(--ok); }
-.st.preview { background: #e3ecff; color: #2b5ea7; }
+.st.preview, .st.testing { background: #e3ecff; color: #2b5ea7; }
 .st.next, .st.progress { background: #fbe9cf; color: var(--wip); }
 .st.planned { background: #e3ebe8; color: var(--plan); }
 .devnote { margin-top: 24px; color: var(--ink2); max-width: 62ch; }
