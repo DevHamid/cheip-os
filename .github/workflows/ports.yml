@@ -1,0 +1,54 @@
+# Every device pull request, with no work for the owner: it gets the "device"
+# label (so the Telegram bot and the site list it as in progress), a comment
+# when it changes files outside its own folder, and the site is rebuilt.
+# Runs on the main branch's copy of this file and never checks out or runs
+# the pull request: it only reads the list of changed files from the API.
+# It also sets the "Own folder only" status on every pull request: a pull
+# request cannot fake it, because it comes from this copy and not theirs.
+name: Ports
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed, labeled]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: write
+  statuses: write
+jobs:
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label, explain, update the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -e
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          dirs=$(echo "$files" | awk -F/ '$1=="devices" && NF>=3 {print $2}' | sort -u)
+          outside=$(echo "$files" | awk -F/ '!($1=="devices" && NF>=3)' | grep . || true)
+          n=$(echo "$dirs" | grep -c . || true)
+          if [ "$n" = 0 ]; then st=success; msg="No device files"
+          elif [ -z "$outside" ] && [ "$n" = 1 ]; then st=success; msg="Only devices/${dirs:0:80}/"
+          else st=failure; msg="Changes files outside its device folder"; fi
+          gh api -X POST "repos/$REPO/statuses/$SHA" -f state=$st -f context="Own folder only" -f description="$msg" >/dev/null
+          if [ -n "$dirs" ] && [ "$ACTION" != closed ]; then
+            gh api -X POST "repos/$REPO/issues/$PR/labels" -f 'labels[]=device' >/dev/null
+            if [ -n "$outside" ] || [ "$n" -gt 1 ]; then
+              marker="<!-- ports-outside -->"
+              seen=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$marker\"))] | length")
+              if [ "$seen" = 0 ]; then
+                list=$(printf '%s\n' "$outside" | grep . | head -20 | sed 's/^/- `/; s/$/`/')
+                body=$(printf '%s\nThanks for the port! A device pull request can only change its own folder, `devices/<codename>/`, so it can'"'"'t be merged as it is.\n\nPlease move these into your device folder or drop them from this pull request:\n\n%s\n\nIf you need a change to the shared system, open a separate pull request for it. The guide: docs/OFFICIAL-PORTS.md\n' "$marker" "$list")
+                [ "$n" -gt 1 ] && body="$body"$'\n'"It also touches more than one device folder: one device per pull request, please."
+                gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
+              fi
+            fi
+          fi
+          if [ -n "$dirs" ] && [ "$ACTION" != synchronize ]; then
+            gh workflow run pages.yml -R "$REPO" --ref main
+          fi

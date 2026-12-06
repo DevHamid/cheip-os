@@ -3,7 +3,7 @@ name: Sito installer
 on:
   push:
     branches: [main]
-    paths: ["site/**", "shell/**", "web-demo/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "shell/**", "web-demo/**", "devices/**", "tools/site_build.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
   # A new release puts its image chunks on the site
   workflow_run:
@@ -115,6 +115,12 @@ jobs:
           rm -rf site/os && tar -C site -xf /tmp/stable/dist-cheip-os-web.tar --exclude=os/boot
           echo "stable: $STABLE, test: $(grep -o '"version": *"[^"]*"' site/ota/test/manifest.json 2>/dev/null)"
       - uses: actions/configure-pages@v5
+      # Ports in progress: device folders on main and open pull requests
+      # labelled "device" (read through the API, nothing of theirs is run)
+      - name: Site pages with the ports in progress
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/site_build.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

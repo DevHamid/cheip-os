@@ -30,7 +30,8 @@
       "missing": {
         "en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep",
         "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l’audio delle chiamate è pronto, manca il modem), fotocamera, NFC, sospensione profonda"
-      }
+      },
+      "folder": "microsoft-superman-lte"
     },
     {
       "id": "yoga-tab-3",
@@ -52,25 +53,8 @@
         ]
       },
       "works": null,
-      "missing": null
-    },
-    {
-      "id": "motorola-backflip",
-      "name": "Motorola Backflip",
-      "maker": "Motorola",
-      "status": "progress",
-      "install": null,
-      "match": {
-        "usb": [
-          "MB300",
-          "Backflip"
-        ],
-        "fastboot": [
-          "motus"
-        ]
-      },
-      "works": null,
-      "missing": null
+      "missing": null,
+      "folder": "lenovo-lxf-p5100"
     }
   ]
 }

@@ -2,12 +2,14 @@
 # does it touch anything else? Runs the PR's files without any secret.
 name: Device check
 on:
+  # every pull request, so the check can be required on main: one that does
+  # not touch devices/ passes at once
   pull_request:
-    paths: ["devices/**"]
 permissions:
   contents: read
 jobs:
   check:
+    name: Device check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +30,7 @@ jobs:
             [ -d "devices/$d" ] && python3 tools/device_check.py "devices/$d"
           done
       - name: Ports change only their own device folder
+        if: steps.what.outputs.devices != ''
         run: |
           if [ "${{ steps.what.outputs.only }}" != yes ] || [ "${{ steps.what.outputs.one }}" != yes ]; then
             echo "::error::A device pull request changes only its own folder, devices/<codename>/. Build scripts and install steps go there too: see docs/OFFICIAL-PORTS.md. Changes to the shared system go in a separate pull request."

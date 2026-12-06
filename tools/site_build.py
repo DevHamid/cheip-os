@@ -22,6 +22,73 @@ STABLE_VER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 SRC = os.path.join(ROOT, "src")
 DEVICES = json.load(open(os.path.join(ROOT, "devices.json")))["devices"]
+
+
+# Ports are listed by themselves, nobody edits devices.json for them: every
+# devices/<codename>/ folder on main and every open pull request labelled
+# "device" shows up as "In progress" until site/devices.json lists it as
+# ready. Pull request files are someone else's text: only short, cleaned
+# strings are taken from them, and nothing of theirs is run.
+CODE = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}")
+
+
+def _clean(v, n=60):
+    return re.sub(r"[^\w ()./+'-]", "", str(v), flags=re.ASCII)[:n].strip() if isinstance(v, str) else ""
+
+
+def _port(code, info):
+    name = _clean(info.get("name")).split(" (")[0] or code
+    maker = name.split()[0] if " " in name else ""
+    m = info.get("match") if isinstance(info.get("match"), dict) else {}
+    match = {k: [_clean(x, 30) for x in (m.get(k) or [])[:8] if _clean(x, 30)] for k in ("usb", "fastboot")}
+    match["fastboot"] = match["fastboot"] or [code]
+    return {"id": code, "folder": code, "name": name, "maker": maker, "status": "progress",
+            "install": None, "match": match, "works": None, "missing": None}
+
+
+def _gh(path):
+    import urllib.request
+    req = urllib.request.Request("https://api.github.com/repos/cheipstudio-cmyk/cheip-os/" + path,
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "cheip-site"})
+    if os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", "Bearer " + os.environ["GITHUB_TOKEN"])
+    return json.load(urllib.request.urlopen(req, timeout=20))
+
+
+def ports_in_progress():
+    known = {d.get("folder") or d["id"] for d in DEVICES}
+    found = {}
+    top = os.path.join(ROOT, "..", "devices")
+    for code in sorted(os.listdir(top)):
+        f = os.path.join(top, code, "device.json")
+        if CODE.fullmatch(code) and os.path.isfile(f):
+            try:
+                found[code] = json.load(open(f))
+            except ValueError:
+                pass
+    try:
+        for pr in _gh("pulls?state=open&per_page=100"):
+            if not any(l["name"] == "device" for l in pr["labels"]):
+                continue
+            files = [f["filename"] for f in _gh(f"pulls/{pr['number']}/files?per_page=100")]
+            codes = {f.split("/")[1] for f in files if f.startswith("devices/") and f.count("/") >= 2}
+            for code in codes:
+                if CODE.fullmatch(code) and code not in found:
+                    info = {}
+                    try:
+                        import base64
+                        c = _gh(f"contents/devices/{code}/device.json?ref={pr['head']['sha']}")
+                        if c.get("size", 0) < 20000:
+                            info = json.loads(base64.b64decode(c["content"]))
+                    except Exception:
+                        pass
+                    found[code] = info if isinstance(info, dict) else {}
+    except Exception as e:
+        print("open pull requests not read:", e, file=sys.stderr)
+    return [_port(c, i) for c, i in found.items() if c not in known]
+
+
+DEVICES += ports_in_progress()
 IT = json.load(open(os.path.join(SRC, "it.json")))
 GH = "https://github.com/cheipstudio-cmyk/cheip-os"
 TG = "https://t.me/cheipos"
@@ -471,9 +538,9 @@ def install(p):
             print("Missing Italian for:\n  " + "\n  ".join(sorted(set(tr.missing))), file=sys.stderr)
             sys.exit(1)
         body = "".join(tr.out)
-    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing")} for d in DEVICES])
+    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing")} for d in DEVICES]).replace("<", "\\u003c")
     st = json.dumps({k: t(*v) for k, v in STATUS.items()})
-    pick = "".join(f'<button type="button" data-id="{d["id"]}">{html.escape(d["name"])}'
+    pick = "".join(f'<button type="button" data-id="{html.escape(d["id"])}">{html.escape(d["name"])}'
                    + ("" if d["status"] == "ready" else f' <span class="st {d["status"]}">{t(*STATUS[d["status"]])}</span>')
                    + '</button>' for d in DEVICES)
     out = head(p, t("Install Cheip OS", "Installa Cheip OS"),
