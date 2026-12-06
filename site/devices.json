@@ -55,6 +55,28 @@
       "works": null,
       "missing": null,
       "folder": "lenovo-lxf-p5100"
+    },
+    {
+      "id": "galaxy-s4",
+      "name": "Samsung Galaxy S4 (GT-I9505)",
+      "maker": "Samsung",
+      "status": "progress",
+      "install": null,
+      "match": {
+        "usb": [
+          "GT-I9505",
+          "GT_I9505",
+          "jfltexx",
+          "jflte"
+        ],
+        "fastboot": [
+          "lk2nd-msm8960",
+          "jflte"
+        ]
+      },
+      "works": null,
+      "missing": null,
+      "folder": "samsung-jflte"
     }
   ]
 }

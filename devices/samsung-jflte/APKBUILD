@@ -1,0 +1,27 @@
+# Device fixes for Cheip OS on the Samsung Galaxy S4 (GT-I9505, jflte)
+pkgname=cheip-device-samsung-jflte
+pkgver=0.1
+pkgrel=0
+pkgdesc="Cheip OS: Galaxy S4 (samsung-jflte) device fixes"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell"
+options="!check"
+source="
+	brcmfmac-s4.conf
+	50-s4-wifi.conf
+	s4-backlight.start
+	shell.env
+"
+
+package() {
+	# BCM4335 (2013 firmware): its in-firmware WPA supplicant fails the
+	# 4-way handshake on WPA2 networks with a TKIP group cipher, which shows
+	# up as "wrong password". Let wpa_supplicant do it (FWSUP + SAE off).
+	install -Dm644 "$srcdir"/brcmfmac-s4.conf "$pkgdir"/etc/modprobe.d/brcmfmac-s4.conf
+	install -Dm644 "$srcdir"/50-s4-wifi.conf "$pkgdir"/etc/NetworkManager/conf.d/50-s4-wifi.conf
+	# The shell's screen-on path is Lumia-specific: bl_power stays 4
+	install -Dm755 "$srcdir"/s4-backlight.start "$pkgdir"/etc/local.d/s4-backlight.start
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+}
