@@ -1,0 +1,18 @@
+{
+ "devices": [
+  {
+   "id": "lumia-735",
+   "name": "Lumia 735",
+   "maker": "Microsoft / Nokia",
+   "status": "ready",
+   "maintainer": null
+  },
+  {
+   "id": "yoga-tab-3",
+   "name": "Lenovo Yoga Tab 3",
+   "maker": "Lenovo",
+   "status": "progress",
+   "maintainer": "android-a5y7lte"
+  }
+ ]
+}

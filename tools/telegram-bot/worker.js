@@ -8,7 +8,7 @@ const last=new Map();
 async function sec(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("cheip:"+t));return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,40)}
 async function devices(A){
   let s=A.devices_intro+"\n\n";
-  try{for(const d of (await get(R+"site/devices.json")).devices)s+=(d.status=="ready"?"✅ ":"🔧 ")+"<b>"+esc(d.name)+"</b>: "+(d.status=="ready"?"ready":"in progress")+"\n"}catch(e){}
+  try{for(const d of (await get("https://cheipstudio-cmyk.github.io/cheip-os/ports.json")).devices)s+=(d.status=="ready"?"✅ ":"🔧 ")+"<b>"+esc(d.name)+"</b>: "+(d.status=="ready"?"ready":"in progress")+(d.maintainer?" by "+esc(d.maintainer):"")+"\n"}catch(e){}
   try{const p=(await get(API+"pulls?state=open&per_page=50")).filter(p=>/^devices?:/i.test(p.title)||p.labels.some(l=>l.name=="device"));
     if(p.length){s+="\n<b>Ports being worked on</b>\n";for(const x of p)s+="• <a href=\""+x.html_url+"\">"+esc(x.title)+"</a> by "+esc(x.user.login)+"\n"}}catch(e){}
   try{const i=await get(API+"issues?state=open&labels="+encodeURIComponent("port: in progress")+"&per_page=50");

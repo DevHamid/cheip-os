@@ -66,6 +66,13 @@ def ports_in_progress():
                 found[code] = json.load(open(f))
             except ValueError:
                 pass
+    for d in DEVICES:
+        if d.get("folder") in found and d["status"] != "ready":
+            d["maintainer"] = _clean(found[d["folder"]].get("maintainer"), 40)
+    out = [_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40)} for c, i in found.items() if c not in known]
+    # the Telegram bot reads this list from the site: devices and merged ports
+    json.dump({"devices": [{k: d.get(k) for k in ("id", "name", "maker", "status", "maintainer")} for d in DEVICES + out]},
+              open(os.path.join(ROOT, "ports.json"), "w"), ensure_ascii=False, indent=1)
     try:
         for pr in _gh("pulls?state=open&per_page=100"):
             if not any(l["name"] == "device" for l in pr["labels"]):
