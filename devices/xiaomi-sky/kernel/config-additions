@@ -4,13 +4,20 @@ CONFIG_PINCTRL_SM4450=y
 CONFIG_SM_GCC_4450=y
 CONFIG_SERIAL_QCOM_GENI=y
 CONFIG_SERIAL_QCOM_GENI_CONSOLE=y
+# Internal storage (UFS), built in so the initramfs finds the root partition
+CONFIG_SCSI_UFS_QCOM=y
+CONFIG_PHY_QCOM_QMP=y
+CONFIG_PHY_QCOM_QMP_UFS=y
 # Kernel log kept in RAM across a reset; read it with `fastboot oem lkmsg`
 CONFIG_PSTORE=y
 CONFIG_PSTORE_RAM=y
 CONFIG_PSTORE_CONSOLE=y
 CONFIG_PSTORE_PMSG=y
 # The screen is the bootloader's splash framebuffer until MDSS is upstream
-CONFIG_DRM_SIMPLEDRM=y
+# simplefb, built in: defconfig has DRM=m, which would turn DRM_SIMPLEDRM into a module
+CONFIG_FB=y
+CONFIG_FB_SIMPLE=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_VT=y
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds dtbo-empty.img: one overlay that matches the phone's board IDs and
-# changes nothing. ABL applies the dtbo overlay that matches the board on top
+# only adds a marker property to /. ABL refuses ("BootLinux Fail") an overlay
+# with no fragment at all, so it needs that one harmless fragment. ABL applies the dtbo overlay that matches the board on top
 # of the boot DTB; the vendor ones target nodes mainline doesn't have, the
 # overlay fails and ABL stops with a black screen. Flash this one to the
 # dtbo of the active slot to boot mainline; flash the ROM's dtbo.img back
@@ -11,13 +12,23 @@ OUT=$(realpath -m "${1:-dtbo-empty.img}")
 T=$(mktemp -d)
 cat > "$T/empty.dts" <<'EOF'
 /dts-v1/;
+/plugin/;
 / {
-	/* same ids as sm4450-xiaomi-sky.dts and the stock "Ravelin QRD" overlays */
-	qcom,msm-id = <568 0x10000>;
-	qcom,board-id = <0x1000b 0x600>, <0x1000b 0x0>;
+	/* root props copied from the stock "Ravelin QRD 4GB DDR" overlay ABL picks */
+	model = "Qualcomm Technologies, Inc. Ravelin QRD 4GB DDR";
+	compatible = "qcom,ravelin-qrd", "qcom,ravelin", "qcom,qrd";
+	qcom,msm-id = <0x25a 0x10000>, <568 0x10000>;
+	qcom,board-id = <0x1000b 0x600>;
+
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			cheipos,dtbo = "empty";
+		};
+	};
 };
 EOF
-dtc -q -I dts -O dtb -o "$T/empty.dtbo" "$T/empty.dts"
+dtc -q -@ -I dts -O dtb -o "$T/empty.dtbo" "$T/empty.dts"
 python3 - "$T/empty.dtbo" "$OUT" <<'EOF'
 import struct, sys
 dt = open(sys.argv[1], "rb").read()
