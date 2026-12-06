@@ -74,7 +74,7 @@
  "links": "🌐 <a href=\"https://cheipstudio-cmyk.github.io/cheip-os/\">Website</a>\n📥 <a href=\"https://cheipstudio-cmyk.github.io/cheip-os/install.html\">Installer</a>\n💻 <a href=\"https://github.com/cheipstudio-cmyk/cheip-os\">GitHub</a>\n🗳 <a href=\"https://github.com/cheipstudio-cmyk/cheip-os/issues/15\">Vote the next device</a>\n🔧 <a href=\"https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/OFFICIAL-PORTS.md\">Porting guide</a>\n📝 <a href=\"https://github.com/cheipstudio-cmyk/cheip-os/blob/main/CHANGELOG.md\">Changelog</a>",
  "support": "☕ Cheip OS is free and made by one developer. A coffee pays for test devices: <a href=\"https://buymeacoffee.com/M12oPyJwty\">buymeacoffee.com</a>\n⭐ A star on <a href=\"https://github.com/cheipstudio-cmyk/cheip-os\">GitHub</a> helps too.",
  "device_ready": "✅ Official: install it with the <a href=\"https://cheipstudio-cmyk.github.io/cheip-os/install.html\">web installer</a>.",
- "device_testing": "🧪 It's in Cheip OS and its maintainer is testing it. It joins the installer once the install steps are tested and it's marked ready.",
+ "device_testing": "🧪 It's in Cheip OS and whoever ports it is working on it. It joins the installer once it's ready and its install steps are tested.",
  "device_progress": "🔧 Work in progress, not installable yet.",
  "device_pr": "🔧 Pull request open, not installable yet: follow it on GitHub.",
  "device_none": "I don't know that device yet. Full list: /devices\nWant it? <a href=\"https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml\">Request it</a> or port it yourself: /port",
@@ -114,7 +114,12 @@
   "keyboard": "keyboard",
   "video-decode": "video decoding",
   "gps": "GPS",
-  "nfc": "NFC"
+  "nfc": "NFC",
+  "usb-networking": "USB networking",
+  "sensors": "sensors",
+  "storage": "storage",
+  "microsd": "microSD",
+  "emmc": "internal storage"
  },
  "question": "^(when|how|can|will|does|do|is|are|any|what|which|where|why|quando|come|cosa|quale|funziona|novit)",
  "rules": [

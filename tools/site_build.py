@@ -38,7 +38,8 @@ FEATURES = {
     "camera": ("Camera", "Fotocamera"), "suspend": ("Deep sleep", "Sospensione profonda"),
     "ambient-light": ("Light sensor", "Sensore di luce"), "proximity": ("Proximity sensor", "Sensore di prossimità"),
     "compass": ("Compass", "Bussola"), "backlight": ("Backlight", "Retroilluminazione"), "keyboard": ("Keyboard", "Tastiera"),
-    "video-decode": ("Video decoding", "Decodifica video"), "gps": ("GPS", "GPS"), "nfc": ("NFC", "NFC"),
+    "video-decode": ("Video decoding", "Decodifica video"), "usb-networking": ("USB networking", "Rete via USB"), "sensors": ("Sensors", "Sensori"),
+    "storage": ("Storage", "Memoria"), "microsd": ("microSD", "microSD"), "emmc": ("Internal storage", "Memoria interna"), "gps": ("GPS", "GPS"), "nfc": ("NFC", "NFC"),
 }
 
 
@@ -619,8 +620,8 @@ def install(p):
     <h2 id="other-name"></h2>
     <p class="lede" id="other-text"></p>
     <div class="lists" id="other-lists" hidden>
-      <div><h3>{t('Works', 'Funziona')}</h3><p id="other-works"></p></div>
-      <div><h3>{t('Not yet', 'Non ancora')}</h3><p id="other-missing"></p></div>
+      <div id="other-w"><h3>{t('Works', 'Funziona')}</h3><p id="other-works"></p></div>
+      <div id="other-m"><h3>{t('Not yet', 'Non ancora')}</h3><p id="other-missing"></p></div>
     </div>
     <div class="btns">
       <a class="btn ink" href="{GH}/issues/new?template=device.yml">{t('Ask for this phone', 'Chiedi questo telefono')}</a>
@@ -654,7 +655,7 @@ window.CHEIP_LANG = "{p.lang}";
   const $ = (s) => document.getElementById(s);
   const say = {{
     soon: {json.dumps(t('Cheip OS is not ready for this phone yet. Ask for it and you hear first when it is, or help bring it there.', 'Cheip OS non è ancora pronto per questo telefono. Chiedilo e lo saprai per primo, oppure aiuta a portarlo.'))},
-    testing: {json.dumps(t('Cheip OS runs on this device and its maintainer is testing it. It joins the installer once the install steps are tested.', 'Cheip OS gira su questo dispositivo e chi lo porta lo sta testando. Arriva nell’installer quando i passaggi di installazione sono provati.'))},
+    testing: {json.dumps(t('This port is in Cheip OS and whoever ports it is working on it. It joins the installer once it is ready and its install steps are tested.', 'Questo port è dentro Cheip OS e chi lo porta ci sta lavorando. Arriva nell’installer quando è pronto e i passaggi di installazione sono provati.'))},
     ready: {json.dumps(t('Cheip OS is ready for this phone. Follow the steps below.', 'Cheip OS è pronto per questo telefono. Segui i passaggi qui sotto.'))},
     unknown: {json.dumps(t('This phone is not in the list yet. Ask for it: any phone with an unlockable bootloader can get Cheip OS.', 'Questo telefono non è ancora nella lista. Chiedilo: qualsiasi telefono con bootloader sbloccabile può avere Cheip OS.'))},
     nousb: {json.dumps(t('This browser cannot see USB devices. Open the page in Chrome or Edge on a PC.', 'Questo browser non vede i dispositivi USB. Apri la pagina in Chrome o Edge su un PC.'))},
@@ -684,6 +685,8 @@ window.CHEIP_LANG = "{p.lang}";
       $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
       $("other-lists").hidden = !(d.works || d.missing);
       $("other-works").textContent = d.works ? d.works[L] : "";
+      $("other-w").hidden = !d.works;
+      $("other-m").hidden = !d.missing;
       $("other-missing").textContent = d.missing ? d.missing[L] : "";
       setTimeout(() => $("other").scrollIntoView({{ behavior: "smooth" }}), 60);
     }}
