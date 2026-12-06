@@ -108,13 +108,15 @@ def phy_patch(src, t):
 
 
 def regulator_patch(src):
-    data = """/* shortcut: only the PM6450 LDOs UFS and the SD card use; add the rest with their types later */
+    data = """/* shortcut: only the PM6450 LDOs UFS, the SD card and USB use; add the rest with their types later */
 static const struct rpmh_vreg_init_data pm6450_vreg_data[] = {
 	RPMH_VREG("ldo5",   "ldo%s5",  &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo13",  "ldo%s13", &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo16",  "ldo%s16", &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo19",  "ldo%s19", &pmic5_pldo,      NULL),
+	RPMH_VREG("ldo23",  "ldo%s23", &pmic5_pldo,      NULL),
 	RPMH_VREG("ldo24",  "ldo%s24", &pmic5_pldo,      NULL),
+	RPMH_VREG("ldo25",  "ldo%s25", &pmic5_pldo,      NULL),
 	RPMH_VREG("ldo28",  "ldo%s28", &pmic5_pldo,      NULL),
 	/* PBS switches: the SD card LDOs (L24B, L28B) only turn on through these */
 	RPMH_VREG("pbs-sd",  "vrm.sd", &pmic5_pbs,       NULL),
