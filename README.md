@@ -12,6 +12,10 @@
   <a href="https://buymeacoffee.com/M12oPyJwty">Buy me a coffee</a>
 </p>
 
+<p align="center">
+  <a href="https://buymeacoffee.com/M12oPyJwty"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support%20Cheip%20OS-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
+
 **Recycle your old phone.** Cheip OS is an operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.
 
 Any phone or tablet whose bootloader can be unlocked can run it. The Lumia 735 runs it today; each new device gets its own firmware, installed from a web page.
