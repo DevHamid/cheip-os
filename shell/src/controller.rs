@@ -731,6 +731,15 @@ pub fn on_key(k: crate::keys::Key) {
                 g.invoke_close_app();
             }
         }
+        // Touch keys beside Home (Galaxy S4): they do not wake the screen,
+        // a brush in the pocket must not turn it on
+        crate::keys::Key::Back | crate::keys::Key::Recents => {
+            if s.screen_off {
+                return;
+            }
+            drop(s);
+            if k == crate::keys::Key::Back { ui.invoke_hw_back() } else { ui.invoke_hw_recents() }
+        }
         crate::keys::Key::PowerLong => {
             if s.ring_timer.is_some() {
                 stop_ring(&mut s);
