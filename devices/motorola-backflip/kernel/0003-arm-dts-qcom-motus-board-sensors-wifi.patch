@@ -1,9 +1,9 @@
 diff --git a/arch/arm/boot/dts/qcom/qcom-msm7201a-motorola-motus.dts b/arch/arm/boot/dts/qcom/qcom-msm7201a-motorola-motus.dts
 new file mode 100644
-index 000000000..2469d9cbc
+index 000000000..71a7fcd61
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm7201a-motorola-motus.dts
-@@ -0,0 +1,276 @@
+@@ -0,0 +1,300 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Motorola Backflip (MB300, "motus")
@@ -69,6 +69,20 @@ index 000000000..2469d9cbc
 +};
 +
 +&uart3 {
++	status = "okay";
++};
++
++/*
++ * HS USB gadget.  Like the Dream, motus uses the integrated PHY; the
++ * stock usb_config_gpio() muxes the ULPI bus on gpios 111-121 to
++ * function 1 at init (pull-downs in sleep: not modeled yet).  The
++ * phy-init-sequence raises the TX amplitude to 400 mV (eye-diagram
++ * compliance, same workaround in both stock hsusb and the Dream).
++ */
++&usb {
++	qcom,phy-init-sequence = <0x40 0x31>, <0x1d 0x0d>, <0x1d 0x10>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&motus_ulpi_default>;
 +	status = "okay";
 +};
 +
@@ -278,5 +292,15 @@ index 000000000..2469d9cbc
 +			drive-strength = <8>;
 +			output-enable;
 +		};
++	};
++
++	/* usb_gpio_lpm_config: the ULPI bus (111-121) at function 1 */
++	motus_ulpi_default: motus-ulpi-default-state {
++		pins = "gpio111", "gpio112", "gpio113", "gpio114",
++		       "gpio115", "gpio116", "gpio117", "gpio118",
++		       "gpio119", "gpio120", "gpio121";
++		function = "alt1";
++		bias-disable;
++		drive-strength = <8>;
 +	};
 +};
