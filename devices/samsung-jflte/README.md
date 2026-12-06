@@ -57,6 +57,10 @@ Back to Android: restore the TWRP backup or flash a ROM from TWRP
     `hw_params`. ALSA's default converts in two steps (format, then rate
     into `dmix`). The shell's `/etc/asound.conf` still switches to
     Bluetooth headphones.
+  - `s4-cpufreq.start`: `ondemand` instead of the shell's `schedutil`.
+    Without frequency invariance on Krait, schedutil kept all four cores
+    at 1.89 GHz while 98% idle and the phone got too hot to hold;
+    ondemand rests at 384 MHz and speeds up on real load.
   - `s4-backlight.start`: the backlight stays at `bl_power=4` after the
     shell starts (its screen-on path is Lumia-specific); this turns it on
     once after boot. To be replaced by a proper fix.

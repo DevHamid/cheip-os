@@ -70,6 +70,11 @@ kernel még nem ismeri őket), kamera és zseblámpa, rezgés, mobilhálózat
   rendszer lejátszás előtt átalakítja a hangot. A kísérleti hardveres
   videódekódert kikapcsoltuk, mert nem működött; a processzor bírja
   helyette.
+- **Melegedés:** a Cheip OS alapbeállításával a processzor mind a négy
+  magja akkor is maximális sebességen pörgött, amikor a telefon semmit sem
+  csinált, ezért a telefon kellemetlenül felmelegedett. Itt egy másik
+  szabályozó fut, amely pihenéskor a legkisebb sebességre vált, és csak
+  valódi terhelésnél gyorsít.
 - **Háttérvilágítás:** indulás után magától nem kapcsolt be, ezt egy kis
   indítószkript pótolja, amíg nincs rá rendes javítás.
 - **Kernel:** az [apq8064-mainline](https://github.com/apq8064-mainline/linux)
