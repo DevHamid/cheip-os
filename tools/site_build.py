@@ -724,6 +724,34 @@ window.CHEIP_LANG = "{p.lang}";
     return out
 
 
+def devices_svg():
+    """the device list as a picture for the GitHub README: published with the site, so it is always current"""
+    W, x = 860, 28
+    mark = {"ready": ("Official", "#1f7a46", "#d4f0dc"), "testing": ("Testing", "#2b5ea7", "#e3ecff"), "progress": ("In progress", "#9a5a00", "#fbe9cf")}
+    rows, y = [], 70
+    for d in DEVICES:
+        label, fg, bg = mark.get(d["status"], mark["progress"])
+        name = html.escape(d["name"])
+        by = html.escape(" by " + d["maintainer"]) if d.get("maintainer") else ""
+        hw = d.get("hw") or {}
+        works = _hw_text(hw.get("works", []), "en")
+        miss = _hw_text(hw.get("missing", []), "en")
+        cut = lambda s, n: html.escape(s if len(s) <= n else s[:n - 1].rsplit(", ", 1)[0] + ", ...")
+        rows.append(f'<text x="{x}" y="{y}" font-size="19" font-weight="700" fill="#14201e">{name}<tspan font-weight="400" fill="#4d615c" font-size="15">{by}</tspan></text>'
+                    f'<rect x="{W - 150}" y="{y - 19}" width="122" height="26" rx="13" fill="{bg}"/><text x="{W - 89}" y="{y - 1}" font-size="14" font-weight="700" fill="{fg}" text-anchor="middle">{label}</text>')
+        y += 26
+        if works:
+            rows.append(f'<text x="{x}" y="{y}" font-size="14" fill="#1f7a46">Works: {cut(works, 100)}</text>'); y += 22
+        if miss:
+            rows.append(f'<text x="{x}" y="{y}" font-size="14" fill="#9a5a00">Not yet: {cut(miss, 98)}</text>'); y += 22
+        y += 26
+    H = y
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">'
+            f'<rect width="{W}" height="{H}" rx="18" fill="#f1f7f5"/>'
+            f'<text x="{x}" y="38" font-size="13" font-weight="700" fill="#4d615c">CHEIP OS DEVICES · UPDATED BY ITSELF</text>'
+            + "".join(rows) + "</svg>\n")
+
+
 def main():
     for lang in ("en", "it"):
         p = Page(lang)
@@ -731,6 +759,7 @@ def main():
         os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "index.html"), "w").write(index(p))
         open(os.path.join(d, "install.html"), "w").write(install(p))
+    open(os.path.join(ROOT, "devices.svg"), "w").write(devices_svg())
     print("site built")
 
 
