@@ -24,6 +24,10 @@ jobs:
   ports:
     runs-on: ubuntu-latest
     steps:
+      # main's copy of tools/device_check.py, run on the pull request's
+      # device.json and file names (data only, nothing of theirs is run)
+      - uses: actions/checkout@v4
+        with: { ref: main }
       - name: Status, label and comment for each open pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,6 +59,21 @@ jobs:
                 list=$(printf '%s\n' "$outside" | grep . | head -20 | sed 's/^/- `/; s/$/`/' || true)
                 body=$(printf '%s\nThanks for the port! A device pull request can only change its own folder, `devices/<codename>/`, and only one device, so it can'"'"'t be merged as it is.\n\nPlease move these into your device folder or drop them from this pull request:\n\n%s\n\nIf you need a change to the shared system, open a separate pull request for it. The guide: docs/OFFICIAL-PORTS.md\n' "$marker" "$list")
                 gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
+              fi
+            fi
+            # what is wrong in the folder, said to the porter in plain words
+            if [ "$st" = success ]; then
+              rm -rf /tmp/pr && mkdir -p "/tmp/pr/devices/$dirs"
+              echo "$files" | while read -r f; do mkdir -p "/tmp/pr/$(dirname "$f")"; : > "/tmp/pr/$f"; done
+              gh api "repos/$REPO/contents/devices/$dirs/device.json?ref=$SHA" --jq .content 2>/dev/null | base64 -d > "/tmp/pr/devices/$dirs/device.json" || true
+              if ! out=$(python3 -I tools/device_check.py "/tmp/pr/devices/$dirs" 2>&1); then
+                marker="<!-- device-check $SHA -->"
+                seen=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$marker\"))] | length")
+                if [ "$seen" = 0 ]; then
+                  list=$(echo "$out" | grep '^  - ' | sed 's/^  - /- /; s|/tmp/pr/||' | head -20)
+                  body=$(printf '%s\nThe device check found a few things to fix in your folder:\n\n%s\n\nPush the fixes to this pull request and the check runs again. The guide: docs/OFFICIAL-PORTS.md\n' "$marker" "$list")
+                  gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
+                fi
               fi
             fi
           done
