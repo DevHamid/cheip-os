@@ -6,12 +6,13 @@ pkgdesc="Cheip OS: Galaxy S4 (samsung-jflte) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell"
+depends="cheip-shell alsa-lib"
 options="!check"
 source="
 	brcmfmac-s4.conf
 	50-s4-wifi.conf
 	s4-backlight.start
+	60-s4-audio.conf
 	shell.env
 "
 
@@ -23,5 +24,7 @@ package() {
 	install -Dm644 "$srcdir"/50-s4-wifi.conf "$pkgdir"/etc/NetworkManager/conf.d/50-s4-wifi.conf
 	# The shell's screen-on path is Lumia-specific: bl_power stays 4
 	install -Dm755 "$srcdir"/s4-backlight.start "$pkgdir"/etc/local.d/s4-backlight.start
+	# WCD9310 plays only 48 kHz S16 in 8192-frame periods: convert + mix
+	install -Dm644 "$srcdir"/60-s4-audio.conf "$pkgdir"/etc/alsa/conf.d/60-s4-audio.conf
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 }
