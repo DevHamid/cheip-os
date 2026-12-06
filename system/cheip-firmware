@@ -16,6 +16,10 @@ partdev() {
 	done
 }
 
+# Not a Lumia (no Windows Phone partition, e.g. the Galaxy S4): nothing to
+# copy, and the Wi-Fi and DSP cores handled below do not belong to the phone
+[ -n "$(partdev MainOS)" ] || { echo "no MainOS partition: not a Lumia, nothing to do"; exit 0; }
+
 # 0.4.57 copied Windows' qcwlan8626cfg.dat (10458 bytes) as the NV: the chip
 # refuses it (hal_load_nv err=5). The real one is DPP/QCOM/WLAN_CLPC.PROVISION
 [ -s "$NV" ] && [ "$(stat -c %s "$NV")" = 10458 ] && rm -f "$NV" && echo "removed the wrong NV file"

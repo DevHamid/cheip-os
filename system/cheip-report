@@ -9,7 +9,9 @@ cp /lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin /run/cheip-www/files/ 2>/dev/
 cp /var/lib/cheip/wlan-mac.provision /run/cheip-www/files/ 2>/dev/null
 # Only while a PC is on the cable and the screen is on: on battery it woke
 # the phone every 20 s for nothing (04/12, battery audit)
-pc() { [ "$(cat /sys/class/power_supply/smbb-usbin/online 2>/dev/null)" = 1 ] && [ ! -e /run/cheip-screen-off ]; }
+# (any charger input that is online: the Lumia calls it smbb-usbin, the
+# Galaxy S4 max77693-charger, so the S4 never wrote a report)
+pc() { [ ! -e /run/cheip-screen-off ] && cat /sys/class/power_supply/*/online 2>/dev/null | grep -qx 1; }
 while :; do
 	if ! pc; then sleep 60; continue; fi
 	{
