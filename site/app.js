@@ -7,11 +7,6 @@ const REPO = "cheipstudio-cmyk/cheip-os";
 
 const DEVICES = [
   { id: "735", name: "Lumia 735", code: "Windows Phone · dual boot", soc: "Snapdragon 400", status: "ok", label: "Available", fill: "#006b5f" },
-  { id: "830", name: "Lumia 830", code: "Windows Phone · dual boot", soc: "Snapdragon 400", status: "soon", label: "Next", fill: "#1f6b3c" },
-  { id: "640", name: "Lumia 640 / 640 XL", code: "Windows Phone · dual boot", soc: "Snapdragon 400", status: "soon", label: "Next", fill: "#7a5900" },
-  { id: "650", name: "Lumia 650 / 550", code: "Windows 10 Mobile · dual boot", soc: "Snapdragon 212 / 210", status: "soon", label: "Coming", fill: "#3b4a5c" },
-  { id: "android", name: "Android phones", code: "Cheip OS as a ROM", soc: "Snapdragon 400 / 410 / 210 / 212", status: "soon", label: "Later", fill: "#a1410f" },
-  { id: "tablet", name: "Android tablets", code: "tablet interface", soc: "Snapdragon 400 / 410 / 210 / 212", status: "soon", label: "Later", fill: "#2b5ea7" },
 ];
 
 // The Italian pages (it/) get these messages in Italian

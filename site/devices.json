@@ -2,38 +2,35 @@
   "_": "Every device Cheip OS knows. The site lists them, the installer finds the phone on the cable by these rules. status: ready (stable build), preview (test build), next, planned",
   "devices": [
     {
-      "id": "lumia-735", "name": "Lumia 735", "maker": "Microsoft / Nokia", "status": "ready",
-      "codename": "microsoft-superman-lte", "arch": "armv7", "soc": "Snapdragon 400",
+      "id": "lumia-735",
+      "name": "Lumia 735",
+      "maker": "Microsoft / Nokia",
+      "status": "ready",
+      "codename": "microsoft-superman-lte",
+      "arch": "armv7",
+      "soc": "Snapdragon 400",
       "install": "lumia-sd",
-      "match": { "usb": ["Lumia 735", "RM-1038", "RM-1039", "superman"], "fastboot": ["superman", "msm8226", "lk2nd"] },
-      "works": { "en": "Touch, home with widgets and folders, portrait and landscape with auto-rotate, Wi-Fi, Bluetooth (headphones, speakers, cars), USB file transfer, microSD, charging, GPU graphics, loudspeaker, earpiece and headphones, volume keys, ringtones and alarms, vibration, screenshots, quick settings, notifications, lock screen with PIN, Detox, Night Light, adaptive brightness, keyboard with clipboard, browser, Store with Android and Linux apps, Files, Music, Radio, Clock, Calendar, Notes, Calculator, Weather, games, updates over the air, Windows 10 Mobile kept on the phone", "it": "Touch, home con widget e cartelle, verticale e orizzontale con rotazione automatica, Wi-Fi, Bluetooth (cuffie, casse, auto), trasferimento file USB, microSD, ricarica, grafica GPU, altoparlante, capsula e cuffie, tasti volume, suonerie e sveglie, vibrazione, screenshot, impostazioni rapide, notifiche, blocco con PIN, Detox, luce notturna, luminosità adattiva, tastiera con appunti, browser, Store con app Android e Linux, File, Musica, Radio, Orologio, Calendario, Note, Calcolatrice, Meteo, giochi, aggiornamenti via rete, Windows 10 Mobile resta sul telefono" },
-      "missing": { "en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep", "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l’audio delle chiamate è pronto, manca il modem), fotocamera, NFC, sospensione profonda" }
-    },
-    { "id": "lumia-830", "name": "Lumia 830", "maker": "Microsoft / Nokia", "status": "next", "soc": "Snapdragon 400",
-      "match": { "usb": ["Lumia 830", "RM-983", "RM-984", "RM-985"] } },
-    { "id": "lumia-640", "name": "Lumia 640", "maker": "Microsoft", "status": "next", "soc": "Snapdragon 400",
-      "match": { "usb": ["Lumia 640", "RM-1072", "RM-1073", "RM-1074", "RM-1075", "RM-1077", "dempsey"] } },
-    { "id": "lumia-640xl", "name": "Lumia 640 XL", "maker": "Microsoft", "status": "next", "soc": "Snapdragon 400",
-      "match": { "usb": ["Lumia 640 XL", "RM-1062", "RM-1063", "RM-1064", "RM-1065", "RM-1066", "RM-1067", "makepeace"] } },
-    { "id": "lumia-550", "name": "Lumia 550", "maker": "Microsoft", "status": "planned", "soc": "Snapdragon 210",
-      "match": { "usb": ["Lumia 550", "RM-1127"] } },
-    { "id": "lumia-650", "name": "Lumia 650", "maker": "Microsoft", "status": "planned", "soc": "Snapdragon 212",
-      "match": { "usb": ["Lumia 650", "RM-1152", "RM-1154"] } },
-    { "id": "lumia-930", "name": "Lumia 930", "maker": "Microsoft / Nokia", "status": "planned", "soc": "Snapdragon 800",
-      "match": { "usb": ["Lumia 930", "RM-1045", "martini"] } },
-    { "id": "moto-g-2013", "name": "Moto G (2013)", "maker": "Motorola", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["XT1032", "XT1033", "falcon"], "fastboot": ["falcon"] } },
-    { "id": "moto-g-2014", "name": "Moto G (2014)", "maker": "Motorola", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["XT1068", "XT1063", "XT1064", "titan"], "fastboot": ["titan", "thea"] } },
-    { "id": "moto-g-4g", "name": "Moto G 4G", "maker": "Motorola", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["XT1039", "peregrine"], "fastboot": ["peregrine"] } },
-    { "id": "galaxy-s3-neo", "name": "Galaxy S3 Neo", "maker": "Samsung", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["GT-I9301I", "s3ve3g"] } },
-    { "id": "galaxy-grand-2", "name": "Galaxy Grand 2", "maker": "Samsung", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["SM-G7102", "SM-G7105", "ms013g"] } },
-    { "id": "htc-one-mini-2", "name": "HTC One mini 2", "maker": "HTC", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["One mini 2", "memul"], "fastboot": ["memul"] } },
-    { "id": "galaxy-tab-4", "name": "Galaxy Tab 4", "maker": "Samsung", "status": "planned", "soc": "Snapdragon 400",
-      "match": { "usb": ["SM-T530", "SM-T535", "SM-T230", "matisse"] } }
+      "match": {
+        "usb": [
+          "Lumia 735",
+          "RM-1038",
+          "RM-1039",
+          "superman"
+        ],
+        "fastboot": [
+          "superman",
+          "msm8226",
+          "lk2nd"
+        ]
+      },
+      "works": {
+        "en": "Touch, home with widgets and folders, portrait and landscape with auto-rotate, Wi-Fi, Bluetooth (headphones, speakers, cars), USB file transfer, microSD, charging, GPU graphics, loudspeaker, earpiece and headphones, volume keys, ringtones and alarms, vibration, screenshots, quick settings, notifications, lock screen with PIN, Detox, Night Light, adaptive brightness, keyboard with clipboard, browser, Store with Android and Linux apps, Files, Music, Radio, Clock, Calendar, Notes, Calculator, Weather, games, updates over the air, Windows 10 Mobile kept on the phone",
+        "it": "Touch, home con widget e cartelle, verticale e orizzontale con rotazione automatica, Wi-Fi, Bluetooth (cuffie, casse, auto), trasferimento file USB, microSD, ricarica, grafica GPU, altoparlante, capsula e cuffie, tasti volume, suonerie e sveglie, vibrazione, screenshot, impostazioni rapide, notifiche, blocco con PIN, Detox, luce notturna, luminosità adattiva, tastiera con appunti, browser, Store con app Android e Linux, File, Musica, Radio, Orologio, Calendario, Note, Calcolatrice, Meteo, giochi, aggiornamenti via rete, Windows 10 Mobile resta sul telefono"
+      },
+      "missing": {
+        "en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep",
+        "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l’audio delle chiamate è pronto, manca il modem), fotocamera, NFC, sospensione profonda"
+      }
+    }
   ]
 }
