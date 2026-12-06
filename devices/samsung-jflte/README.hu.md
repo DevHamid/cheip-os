@@ -2,6 +2,11 @@
 
 [English](README.md)
 
+> **Ez egy alap, amire lehet építeni.** A port elindul, és a Cheip OS
+> használható rajta, de nem lesz aktívan karbantartva. Rendszeres
+> frissítésekre ne számíts. Ha szeretnéd továbbvinni, nyugodtan folytasd:
+> forkold, javítsd ki, ami hiányzik, és küldj pull requestet.
+
 A GT-I9505 típusról van szó, vagyis az S4 Snapdragonos változatáról:
 APQ8064 (Snapdragon 600, négy Krait mag, legfeljebb 1,89 GHz), 2 GB RAM,
 Adreno 320, 1080×1920-as Super AMOLED kijelző, BCM4335 Wi-Fi. Az Exynos
@@ -32,12 +37,23 @@ ROM-ot.
 
 ## Mi működik
 
-Működik: kijelző, érintés, grafikus gyorsítás (GPU), Wi-Fi, hang
-(hangszóró), töltés és akkumulátor, USB-hálózat, bekapcsoló-, hangerő- és
-Home gomb, a processzor órajelének szabályozása.
+GT-I9505-ön kipróbálva (2026. december).
 
-Még nem működik: automatikus forgatás, kamera és zseblámpa, Bluetooth
-(nincs kipróbálva), mobilhálózat, mély alvás.
+Működik: kijelző (60 Hz), érintés, grafikus gyorsítás (GPU), Wi-Fi, hang
+(hangszóró, egyszerre több program is szólhat), a fülhallgató
+csatlakoztatásának érzékelése, Bluetooth (bekapcsolás, keresés), töltés
+és akkumulátor, USB-hálózat, bekapcsoló-, hangerő- és Home gomb, a
+processzor órajelének szabályozása (legfeljebb 1,89 GHz), böngésző,
+YouTube a böngészőben (360p).
+
+Részben működik: a videó akadozik (kb. 15 képkocka/s; nem a processzor
+kevés, hanem a képkockák kijelzőre jutásán kell még dolgozni); csak
+könnyű alvás van; az értesítési LED a rendszerben megvan, de a felület
+még nem használja; a felület saját képernyőképei feketék.
+
+Még nem működik: automatikus forgatás, fény- és közelségérzékelő (a
+kernel még nem ismeri őket), kamera és zseblámpa, rezgés, mobilhálózat
+(hívás, SMS, mobilnet), GPS, mély alvás.
 
 ## Mit javít ez a mappa
 
@@ -49,6 +65,11 @@ Még nem működik: automatikus forgatás, kamera és zseblámpa, Bluetooth
 - **Kijelző:** a Cheip OS a Lumia kijelzővezérlőjének címére írná a képet.
   Az S4-en ott más hardver van, ezért a képernyő elsötétült. Itt a
   szabványos Linux-kijelzőkezelés (KMS) fut, GPU-gyorsítással, 60 Hz-en.
+- **Videó és hang:** a hangkártya csak 48 kHz-es hangot fogad el, a
+  YouTube viszont 44,1 kHz-eset küld, ezért a videó el sem indult. Most a
+  rendszer lejátszás előtt átalakítja a hangot. A kísérleti hardveres
+  videódekódert kikapcsoltuk, mert nem működött; a processzor bírja
+  helyette.
 - **Háttérvilágítás:** indulás után magától nem kapcsolt be, ezt egy kis
   indítószkript pótolja, amíg nincs rá rendes javítás.
 - **Kernel:** az [apq8064-mainline](https://github.com/apq8064-mainline/linux)
