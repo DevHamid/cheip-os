@@ -12,7 +12,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION: &str = env!("CHEIP_VERSION");
 
 /// Esegue un blocco con ui e stato, ignorando la chiamata se la finestra non esiste più
 #[macro_export]

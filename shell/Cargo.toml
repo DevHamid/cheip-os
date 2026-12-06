@@ -1,6 +1,6 @@
 [package]
 name = "cheip-shell"
-version = "0.3.0"
+version = "0.0.0"
 edition = "2021"
 description = "Shell di Cheip OS per i Lumia MSM8x26"
 license = "GPL-3.0-or-later"
