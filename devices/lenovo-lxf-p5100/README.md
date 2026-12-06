@@ -1,11 +1,35 @@
-# Lenovo Yoga Tab 3 10 LTE (`lenovo-lxf-p5100`)
+# Lenovo Yoga Tab 3 (`lenovo-lxf-p5100`)
 
 MSM8909 (Snapdragon 210) tablet, 1 GB RAM, Adreno 304, 1280×800 landscape.
+Port scope covers both variants (shared DT in the msm8916-mainline tree):
+
+- **YT3-850F** — 8" WiFi (pmOS codename `lenovo-lxf-p5000`)
+- **YT3-X50F** — 10" LTE (pmOS codename `lenovo-lxf-p5100`)
+
+## Install
+
+The tablet runs Cheip OS **from a microSD card** — the Android bootloader
+chainloads [`lk2nd`](https://github.com/msm8916-mainline/lk2nd) via
+fastboot, and lk2nd then boots Cheip OS from the SD. The eMMC (and
+whatever OS is on it) is never touched; remove the card to go back.
+
+Install steps are in [`install.json`](install.json). The short form:
+
+1. Write the Cheip OS image onto a microSD (16 GB or more).
+2. Reboot the tablet into fastboot (Power + Volume Down from off).
+3. `fastboot boot lk2nd-msm8909.img` — RAM-boot only, nothing is written.
+
+Needs an unlocked bootloader (Lenovo ships retail units unlocked) and
+`fastboot` on the computer.
 
 ## What's here
 
-- `device.json` — status/metadata (per `docs/PORTING.md`).
-- `kernel/*.patch` — nine working patches on the pmaports
+- [`device.json`](device.json) — metadata.
+- [`build.sh`](build.sh) — builds `lk2nd-msm8909.img` from upstream
+  `msm8916-mainline/lk2nd` + `lk/cheip-sd.patch`. The release matrix
+  calls this.
+- [`install.json`](install.json) — the install flow for the web installer.
+- `kernel/*.patch` — nine patches on the pmaports
   `linux-postmarketos-qcom-msm8916` aport, carried over from the upstream
   Nura port at <https://github.com/android-a5y7lte/yt3-850f-nura>:
   - `0001` GCC audio clocks (LPASS adapted from msm8916)
@@ -20,25 +44,6 @@ MSM8909 (Snapdragon 210) tablet, 1 GB RAM, Adreno 304, 1280×800 landscape.
 - `kernel/config-additions` — CONFIG_SND_SOC_* for LPASS/WCD, battery
   (bq27500), charger (SMB347 via SMB358), BMC150, EPL2102, DRM_MSM.
 - `ucm/*.conf` — ALSA UCM for the WCD codec + AW8736 speaker amp pair.
-
-## What still needs to be done to boot Cheip OS
-
-- [ ] Fork lk2nd (msm8916-mainline/lk2nd) and verify or re-base
-      `lk/cheip-sd.patch` against the msm8909 build target. Build with:
-      `make LK2ND_COMPATIBLE="lenovo,lxf-p5100" LK2ND_DTB_HINT="qcom-msm8909-lenovo-lxf-p5100"`
-      (The tablet already boots lk2nd for the n72-ui release, so the
-      bootloader side is known-working; only the SD boot-source patch
-      needs validation.)
-- [ ] Extend `.github/workflows/release.yml` to also build:
-      - the armv7 image with `pmbootstrap install --device=qcom-msm8909`
-        + `--ui=cheip`
-      - lk2nd-msm8909 with the SD patch above
-- [ ] Add YT3 USB IDs to `site/devices.json` so the installer recognises
-      the tablet. VID:PID TBD — pulled from `lsusb` on first attach.
-- [ ] First-boot smoke test on microSD (never eMMC until it works on SD).
-- [ ] Once the shell starts, confirm `/dev/dri/renderD128` is used (the
-      Adreno 304 driver was only verified headless under Nura's Phosh
-      stack; Slint's direct-render path is new territory here).
 
 ## What is already working on this device under mainline
 
