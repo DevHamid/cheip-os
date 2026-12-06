@@ -64,6 +64,52 @@ jobs:
           name: boot
           path: boot/
 
+  lk2nd-msm8909:
+    # Second-stage bootloader for the Lenovo Yoga Tab 3 (YT3-850F 8" WiFi and
+    # YT3-X50F 10" LTE, both MSM8909). The Android bootloader fastboot-flashes
+    # or fastboot-boots this image; it then hands off to Cheip OS. Built from
+    # upstream msm8916-mainline/lk2nd (which already carries the msm8909
+    # project target); the cheip-sd patch is portable — the fastboot-first
+    # auto-boot behaviour is generic, nothing msm8226-specific in the hunks.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build lk2nd-msm8909
+        id: build
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-arm-none-eabi device-tree-compiler
+          git clone --depth 1 https://github.com/msm8916-mainline/lk2nd lk2nd
+          cd lk2nd
+          git apply ../lk/cheip-sd.patch
+          make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8909 \
+            LK2ND_COMPATIBLE="lenovo,lxf-p5100" \
+            LK2ND_DTB_HINT="qcom-msm8909-lenovo-lxf-p5100" \
+            LK2ND_DISPLAY=cont-splash \
+            LK2ND_RAMOOPS_DEFAULT="1" \
+            CHEIP_FASTBOOT_WINDOW=6000 \
+            -j"$(nproc)"
+          mkdir -p ../boot-msm8909 && cp build-lk2nd-msm8909/lk2nd.img ../boot-msm8909/lk2nd-msm8909.img
+      - name: Reuse the last lk2nd-msm8909
+        if: steps.build.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "::warning::lk2nd-msm8909 build did not finish, reusing the one from the last release"
+          mkdir -p boot-msm8909
+          for t in $(gh release list -R "$GITHUB_REPOSITORY" -L 15 --json tagName -q '.[].tagName'); do
+            if gh release download "$t" -R "$GITHUB_REPOSITORY" -D boot-msm8909 --clobber -p lk2nd-msm8909.img 2>/dev/null && [ -s boot-msm8909/lk2nd-msm8909.img ]; then
+              echo "lk2nd-msm8909 from $t"; break
+            fi
+          done
+          [ -s boot-msm8909/lk2nd-msm8909.img ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot-msm8909
+          path: boot-msm8909/
+
   shell:
     # The shell for the phone, cross-compiled here with the Skia renderer
     # (minutes, cached) instead of under emulation inside pmbootstrap
