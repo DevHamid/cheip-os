@@ -717,6 +717,20 @@ pub fn on_key(k: crate::keys::Key) {
         }
         crate::keys::Key::VolumeUp => volume_step(&ui, &mut s, 1),
         crate::keys::Key::VolumeDown => volume_step(&ui, &mut s, -1),
+        crate::keys::Key::Home => {
+            // Screen off: wake it like a short press of power
+            if s.screen_off {
+                drop(s);
+                on_key(crate::keys::Key::Power);
+                return;
+            }
+            drop(s);
+            let g = ui.global::<Shell>();
+            g.set_controls_open(false);
+            if g.get_app_open() {
+                g.invoke_close_app();
+            }
+        }
         crate::keys::Key::PowerLong => {
             if s.ring_timer.is_some() {
                 stop_ring(&mut s);
