@@ -5,21 +5,82 @@
    "name": "Lumia 735",
    "maker": "Microsoft / Nokia",
    "status": "ready",
-   "maintainer": null
+   "maintainer": null,
+   "folder": "microsoft-superman-lte",
+   "works": [
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "charging",
+    "gpu",
+    "rotation",
+    "usb",
+    "vibration"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "suspend"
+   ]
   },
   {
    "id": "yoga-tab-3",
    "name": "Lenovo Yoga Tab 3",
    "maker": "Lenovo",
    "status": "testing",
-   "maintainer": "android-a5y7lte"
+   "maintainer": "android-a5y7lte",
+   "folder": "lenovo-lxf-p5100",
+   "works": [
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "charging",
+    "battery",
+    "gpu",
+    "rotation",
+    "usb",
+    "audio-speaker",
+    "ambient-light"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "suspend",
+    "video-decode"
+   ]
   },
   {
    "id": "motorola-backflip",
    "name": "Motorola Backflip",
    "maker": "Motorola",
    "status": "testing",
-   "maintainer": "gitmanbloggus"
+   "maintainer": "gitmanbloggus",
+   "folder": "motorola-backflip",
+   "works": [
+    "display",
+    "keyboard",
+    "usb"
+   ],
+   "missing": [
+    "touch",
+    "rotation",
+    "compass",
+    "proximity",
+    "ambient-light",
+    "battery",
+    "backlight",
+    "wifi",
+    "bluetooth",
+    "modem",
+    "audio",
+    "camera",
+    "suspend",
+    "gpu",
+    "gpu-ui"
+   ]
   }
  ]
 }

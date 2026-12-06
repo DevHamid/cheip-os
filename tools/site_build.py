@@ -73,9 +73,15 @@ def ports_in_progress():
             d["status"] = "testing"
     prs = {}
     out = [_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing"} for c, i in found.items() if c not in known]
-    # the Telegram bot reads this list from the site: devices and merged ports
-    json.dump({"devices": [{k: d.get(k) for k in ("id", "name", "maker", "status", "maintainer")} for d in DEVICES + out]},
-              open(os.path.join(ROOT, "ports.json"), "w"), ensure_ascii=False, indent=1)
+
+    # the Telegram bot reads this list from the site: devices, merged ports,
+    # what works on each (feature names from its device.json)
+    def feats(code, k):
+        v = found.get(code, {}).get(k)
+        return [_clean(x, 30) for x in v[:40] if _clean(x, 30)] if isinstance(v, list) else []
+    bot = [{k: d.get(k) for k in ("id", "name", "maker", "status", "maintainer", "folder")}
+           | {"works": feats(d.get("folder"), "works"), "missing": feats(d.get("folder"), "missing")} for d in DEVICES + out]
+    json.dump({"devices": bot}, open(os.path.join(ROOT, "ports.json"), "w"), ensure_ascii=False, indent=1)
     try:
         for pr in _gh("pulls?state=open&per_page=100"):
             if not any(l["name"] == "device" for l in pr["labels"]):
