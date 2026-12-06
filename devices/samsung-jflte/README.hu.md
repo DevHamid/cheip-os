@@ -53,7 +53,10 @@ még nem használja; a felület saját képernyőképei feketék.
 
 Még nem működik: automatikus forgatás, fény- és közelségérzékelő (a
 kernel még nem ismeri őket), kamera és zseblámpa, rezgés, mobilhálózat
-(hívás, SMS, mobilnet), GPS, mély alvás.
+(hívás, SMS, mobilnet), GPS, mély alvás, valamint a Home gomb melletti
+Menü és Vissza érintőgomb. Ezeket egy külön Cypress-chip kezeli, amelyhez
+a hivatalos kernelben még nincs leírás. A felület már kezeli a két
+gombot, csak a kernelnek kell majd továbbítania a lenyomásukat.
 
 ## Mit javít ez a mappa
 

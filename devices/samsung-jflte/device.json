@@ -29,6 +29,7 @@
     "camera",
     "flashlight",
     "vibration",
+    "touch-keys",
     "modem",
     "gps",
     "suspend",

@@ -91,4 +91,9 @@ fine).
 Missing: rotation, light and proximity sensors (not in the kernel device
 tree yet), camera and flashlight (kernel support is in `s4_staging`, the
 shell side is Lumia-specific), vibration, modem (calls, SMS, mobile
-data), GPS, deep sleep.
+data), GPS, deep sleep, the Menu and Back touch keys beside Home. Those
+sit on a separate Cypress touchkey chip, as in Samsung's own kernel: the
+`rmi4-f1a` node in the mainline device tree does not match this phone
+(its Synaptics controller reports F01, F12, F34, F51, F54 and F55, no
+F1A). The shell already handles `KEY_BACK` and `KEY_MENU` once a driver
+sends them.
