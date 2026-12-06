@@ -177,7 +177,7 @@ dialog .btn.ghost { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line)
 
 /* landscape and what works */
 .strip.land img { height: auto; width: clamp(320px, 62vw, 760px); }
-.works .wgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 44px; border-top: 1.5px solid var(--ink); padding-top: 26px; }
+.works .wgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 44px; border-top: 1.5px solid var(--ink); padding-top: 26px; }
 .works h3 { font-size: 20px; font-weight: 650; font-variation-settings: "ROND" 100; }
 .works ul { list-style: none; padding: 0; margin-top: 12px; }
 .works li { padding: 9px 0 9px 28px; border-bottom: 1px solid var(--line); font-size: 16px; position: relative; }
@@ -225,3 +225,16 @@ dialog .btn.ghost { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line)
   .ed img.swap { opacity: 0; transform: translateY(12px) rotate(3deg); }
 }
 .ed img.swap { opacity: 0; }
+
+/* what works, one card per device (from each device.json) */
+.works .dcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 36px; }
+.works .dcards article { padding: 24px 26px; border-radius: 28px; background: var(--mist); }
+.works .dcards h3 { margin: 0; }
+.works .dcards .meta { margin: 8px 0 14px; display: flex; gap: 10px; align-items: center; color: var(--ink2); font-size: 15px; }
+.works .dcards ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.works .dcards li { border: 0; padding: 6px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; background: #fff; }
+.works .dcards li.ok { color: var(--ok); }
+.works .dcards li.no { color: var(--wip); }
+.works .dcards p.lbl { margin: 14px 0 8px; font-size: 13px; font-weight: 650; color: var(--ink2); }
+.works .dcards p { color: var(--ink2); font-size: 16px; }
+.works h2.every { margin-top: 72px; }

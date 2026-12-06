@@ -29,6 +29,41 @@ DEVICES = json.load(open(os.path.join(ROOT, "devices.json")))["devices"]
 # "device" shows up as "In progress" until site/devices.json lists it as
 # ready. Pull request files are someone else's text: only short, cleaned
 # strings are taken from them, and nothing of theirs is run.
+FEATURES = {
+    "display": ("Display", "Schermo"), "touch": ("Touch", "Touch"), "wifi": ("Wi-Fi", "Wi-Fi"),
+    "bluetooth": ("Bluetooth", "Bluetooth"), "audio": ("Sound", "Audio"), "audio-speaker": ("Speaker", "Altoparlante"),
+    "charging": ("Charging", "Ricarica"), "battery": ("Battery level", "Livello batteria"), "gpu": ("GPU graphics", "Grafica GPU"),
+    "gpu-ui": ("GPU interface", "Interfaccia su GPU"), "rotation": ("Rotation", "Rotazione"), "usb": ("USB", "USB"),
+    "vibration": ("Vibration", "Vibrazione"), "modem": ("Calls, SMS and data", "Chiamate, SMS e dati"),
+    "camera": ("Camera", "Fotocamera"), "suspend": ("Deep sleep", "Sospensione profonda"),
+    "ambient-light": ("Light sensor", "Sensore di luce"), "proximity": ("Proximity sensor", "Sensore di prossimità"),
+    "compass": ("Compass", "Bussola"), "backlight": ("Backlight", "Retroilluminazione"), "keyboard": ("Keyboard", "Tastiera"),
+    "video-decode": ("Video decoding", "Decodifica video"), "gps": ("GPS", "GPS"), "nfc": ("NFC", "NFC"),
+}
+
+
+def _hw(info):
+    """works and missing of a device.json: feature ids, cleaned"""
+    def f(k):
+        v = info.get(k) if isinstance(info, dict) else None
+        return [x for x in (_clean(i, 30) for i in v[:40]) if x] if isinstance(v, list) else []
+    return {"works": f("works"), "missing": f("missing")}
+
+
+def _hw_text(ids, lang):
+    return ", ".join(FEATURES[i][lang == "it"] if i in FEATURES else i.replace("-", " ") for i in ids)
+
+
+def _hw_fill(d):
+    """the installer shows works and missing as text: from the feature lists when the device has none written"""
+    hw = d.get("hw") or {}
+    if not d.get("works") and hw.get("works"):
+        d["works"] = {"en": _hw_text(hw["works"], "en"), "it": _hw_text(hw["works"], "it")}
+    if not d.get("missing") and hw.get("missing"):
+        d["missing"] = {"en": _hw_text(hw["missing"], "en"), "it": _hw_text(hw["missing"], "it")}
+    return d
+
+
 CODE = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}")
 
 
@@ -71,8 +106,11 @@ def ports_in_progress():
         if d.get("folder") in found and d["status"] != "ready":
             d["maintainer"] = _clean(found[d["folder"]].get("maintainer"), 40)
             d["status"] = "testing"
+        if d.get("folder") in found:
+            d["hw"] = _hw(found[d["folder"]])
+            _hw_fill(d)
     prs = {}
-    out = [_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing"} for c, i in found.items() if c not in known]
+    out = [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing", "hw": _hw(i)}) for c, i in found.items() if c not in known]
 
     # the Telegram bot reads this list from the site: devices, merged ports,
     # what works on each (feature names from its device.json)
@@ -101,7 +139,7 @@ def ports_in_progress():
                     prs[code] = info if isinstance(info, dict) else {}
     except Exception as e:
         print("open pull requests not read:", e, file=sys.stderr)
-    return out + [_port(c, i) for c, i in prs.items() if c not in known]
+    return out + [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "hw": _hw(i)}) for c, i in prs.items() if c not in known]
 
 
 DEVICES += ports_in_progress()
@@ -156,16 +194,6 @@ WORKS = [
         ("Keyboard with copy, paste and a clipboard", "Tastiera con copia, incolla e appunti"),
         ("Battery page, RAM and compressed swap", "Pagina batteria, RAM e swap compresso"),
         ("Updates over the air, signed", "Aggiornamenti via rete, firmati"),
-        ("Windows 10 Mobile stays on the phone, next to Cheip OS", "Windows 10 Mobile resta sul telefono, accanto a Cheip OS"),
-    ]),
-    (("Connections and sound", "Connessioni e audio"), [
-        ("Wi-Fi", "Wi-Fi"),
-        ("Bluetooth: headphones, speakers, cars", "Bluetooth: cuffie, casse, auto"),
-        ("USB file transfer to a PC, microSD", "Trasferimento file USB col PC, microSD"),
-        ("Loudspeaker, earpiece, wired headphones", "Altoparlante, capsula, cuffie col filo"),
-        ("Volume keys, ringtones, alarms, system sounds", "Tasti volume, suonerie, sveglie, suoni di sistema"),
-        ("Vibration", "Vibrazione"),
-        ("Charging with its own sounds", "Ricarica con i suoi suoni"),
     ]),
     (("Apps", "App"), [
         ("Store with Android and Linux apps", "Store con app Android e Linux"),
@@ -190,7 +218,16 @@ def works_html(p):
     groups = "".join(
         f'<div><h3>{t(*g)}</h3><ul>' + "".join(f"<li>{t(*i)}</li>" for i in items) + "</ul></div>"
         for g, items in WORKS)
-    soon = "".join(f"<li>{t(*i)}</li>" for i in SOON)
+    def card(d):
+        hw = d.get("hw") or {}
+        chips = lambda ids, c: "".join(f'<li class="{c}">{html.escape(FEATURES[i][p.lang == "it"] if i in FEATURES else i.replace("-", " "))}</li>' for i in ids)
+        by = f' <span class="by">{t("by", "di")} {html.escape(d["maintainer"])}</span>' if d.get("maintainer") else ""
+        body = ((f'<p class="lbl">{t("Works", "Funziona")}</p><ul>{chips(hw["works"], "ok")}</ul>' if hw.get("works") else "")
+                + (f'<p class="lbl">{t("Not yet", "Non ancora")}</p><ul>{chips(hw["missing"], "no")}</ul>' if hw.get("missing") else "")
+                if hw.get("works") or hw.get("missing")
+                else f'<p>{t("The list arrives with the port.", "La lista arriva col port.")}</p>')
+        return (f'<article><h3>{html.escape(d["name"])}</h3><p class="meta"><span class="st {d["status"]}">{t(*STATUS[d["status"]])}</span>{by}</p>{body}</article>')
+    cards = "".join(card(d) for d in DEVICES)
     land = "".join(f'<figure><img src="{p.up}img/r/{f}.webp" alt="{t(en, it)}" loading="lazy" width="1400" height="800"><figcaption>{t(en, it)}</figcaption></figure>' for f, en, it in LAND)
     return f"""
 <section class="side dark" id="landscape">
@@ -205,14 +242,12 @@ def works_html(p):
 
 <section class="works" id="works">
   <div class="wrap">
-    <h2>{t('What works today.', 'Cosa funziona oggi.')}</h2>
-    <p class="lede">{t('On the Lumia 735, the first device with official support. Every device gets its own list as it arrives.', 'Sul Lumia 735, il primo dispositivo supportato ufficialmente. Ogni dispositivo avrà la sua lista quando arriva.')}</p>
+    <h2>{t('What works, device by device.', 'Cosa funziona, dispositivo per dispositivo.')}</h2>
+    <p class="lede">{t('The hardware changes from device to device: whoever ports one keeps its list up to date.', 'L’hardware cambia da dispositivo a dispositivo: chi lo porta tiene aggiornata la sua lista.')}</p>
+    <div class="dcards">{cards}</div>
+    <h2 class="every">{t('On every device.', 'Su ogni dispositivo.')}</h2>
+    <p class="lede">{t('The system and the apps are the same everywhere.', 'Il sistema e le app sono uguali ovunque.')}</p>
     <div class="wgrid">{groups}</div>
-    <div class="soon">
-      <h3>{t('Almost there', 'Quasi pronto')}</h3>
-      <ul>{soon}</ul>
-      <p>{t('Calls, SMS, data and GPS all go through the modem. The call audio is already in place: what is left is starting the modem.', 'Chiamate, SMS, dati e GPS passano tutti dal modem. L’audio delle chiamate è già pronto: manca l’avvio del modem.')}</p>
-    </div>
   </div>
 </section>
 """
@@ -583,6 +618,10 @@ def install(p):
   <div class="wrap">
     <h2 id="other-name"></h2>
     <p class="lede" id="other-text"></p>
+    <div class="lists" id="other-lists" hidden>
+      <div><h3>{t('Works', 'Funziona')}</h3><p id="other-works"></p></div>
+      <div><h3>{t('Not yet', 'Non ancora')}</h3><p id="other-missing"></p></div>
+    </div>
     <div class="btns">
       <a class="btn ink" href="{GH}/issues/new?template=device.yml">{t('Ask for this phone', 'Chiedi questo telefono')}</a>
       <a class="btn ghost" style="color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)" href="{GH}/blob/main/docs/{t('PORT-WITH-CLAUDE.md', 'PORT-WITH-CLAUDE.it.md')}">{t('Port it yourself with Claude', 'Portalo tu con Claude')}</a>
@@ -615,6 +654,7 @@ window.CHEIP_LANG = "{p.lang}";
   const $ = (s) => document.getElementById(s);
   const say = {{
     soon: {json.dumps(t('Cheip OS is not ready for this phone yet. Ask for it and you hear first when it is, or help bring it there.', 'Cheip OS non è ancora pronto per questo telefono. Chiedilo e lo saprai per primo, oppure aiuta a portarlo.'))},
+    testing: {json.dumps(t('Cheip OS runs on this device and its maintainer is testing it. It joins the installer once the install steps are tested.', 'Cheip OS gira su questo dispositivo e chi lo porta lo sta testando. Arriva nell’installer quando i passaggi di installazione sono provati.'))},
     ready: {json.dumps(t('Cheip OS is ready for this phone. Follow the steps below.', 'Cheip OS è pronto per questo telefono. Segui i passaggi qui sotto.'))},
     unknown: {json.dumps(t('This phone is not in the list yet. Ask for it: any phone with an unlockable bootloader can get Cheip OS.', 'Questo telefono non è ancora nella lista. Chiedilo: qualsiasi telefono con bootloader sbloccabile può avere Cheip OS.'))},
     nousb: {json.dumps(t('This browser cannot see USB devices. Open the page in Chrome or Edge on a PC.', 'Questo browser non vede i dispositivi USB. Apri la pagina in Chrome o Edge su un PC.'))},
@@ -641,7 +681,10 @@ window.CHEIP_LANG = "{p.lang}";
       setTimeout(() => $("lumia-735-panel").scrollIntoView({{ behavior: "smooth" }}), 60);
     }} else {{
       $("other-name").textContent = d.name;
-      $("other-text").textContent = say.soon;
+      $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
+      $("other-lists").hidden = !(d.works || d.missing);
+      $("other-works").textContent = d.works ? d.works[L] : "";
+      $("other-missing").textContent = d.missing ? d.missing[L] : "";
       setTimeout(() => $("other").scrollIntoView({{ behavior: "smooth" }}), 60);
     }}
     history.replaceState(null, "", "#" + d.id);

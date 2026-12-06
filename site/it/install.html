@@ -53,6 +53,10 @@
   <div class="wrap">
     <h2 id="other-name"></h2>
     <p class="lede" id="other-text"></p>
+    <div class="lists" id="other-lists" hidden>
+      <div><h3>Funziona</h3><p id="other-works"></p></div>
+      <div><h3>Non ancora</h3><p id="other-missing"></p></div>
+    </div>
     <div class="btns">
       <a class="btn ink" href="https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml">Chiedi questo telefono</a>
       <a class="btn ghost" style="color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)" href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/PORT-WITH-CLAUDE.it.md">Portalo tu con Claude</a>
@@ -228,12 +232,13 @@
 <script>
 window.CHEIP_LANG = "it";
 (() => {
-  const DEV = [{"id": "lumia-735", "name": "Lumia 735", "maker": "Microsoft / Nokia", "status": "ready", "install": "lumia-sd", "match": {"usb": ["Lumia 735", "RM-1038", "RM-1039", "superman"], "fastboot": ["superman", "msm8226", "lk2nd"]}, "works": {"en": "Touch, home with widgets and folders, portrait and landscape with auto-rotate, Wi-Fi, Bluetooth (headphones, speakers, cars), USB file transfer, microSD, charging, GPU graphics, loudspeaker, earpiece and headphones, volume keys, ringtones and alarms, vibration, screenshots, quick settings, notifications, lock screen with PIN, Detox, Night Light, adaptive brightness, keyboard with clipboard, browser, Store with Android and Linux apps, Files, Music, Radio, Clock, Calendar, Notes, Calculator, Weather, games, updates over the air, Windows 10 Mobile kept on the phone", "it": "Touch, home con widget e cartelle, verticale e orizzontale con rotazione automatica, Wi-Fi, Bluetooth (cuffie, casse, auto), trasferimento file USB, microSD, ricarica, grafica GPU, altoparlante, capsula e cuffie, tasti volume, suonerie e sveglie, vibrazione, screenshot, impostazioni rapide, notifiche, blocco con PIN, Detox, luce notturna, luminosit\u00e0 adattiva, tastiera con appunti, browser, Store con app Android e Linux, File, Musica, Radio, Orologio, Calendario, Note, Calcolatrice, Meteo, giochi, aggiornamenti via rete, Windows 10 Mobile resta sul telefono"}, "missing": {"en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep", "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l\u2019audio delle chiamate \u00e8 pronto, manca il modem), fotocamera, NFC, sospensione profonda"}}, {"id": "yoga-tab-3", "name": "Lenovo Yoga Tab 3", "maker": "Lenovo", "status": "testing", "install": null, "match": {"usb": ["YT3-850F", "YT3-850L", "YT3-850M", "YT3-X50F", "YT3-X50L"], "fastboot": ["p5100", "lxf"]}, "works": null, "missing": null}, {"id": "motorola-backflip", "name": "Motorola Backflip", "maker": "Motorola", "status": "testing", "install": null, "match": {"usb": [], "fastboot": ["motorola-backflip"]}, "works": null, "missing": null}];
+  const DEV = [{"id": "lumia-735", "name": "Lumia 735", "maker": "Microsoft / Nokia", "status": "ready", "install": "lumia-sd", "match": {"usb": ["Lumia 735", "RM-1038", "RM-1039", "superman"], "fastboot": ["superman", "msm8226", "lk2nd"]}, "works": {"en": "Touch, home with widgets and folders, portrait and landscape with auto-rotate, Wi-Fi, Bluetooth (headphones, speakers, cars), USB file transfer, microSD, charging, GPU graphics, loudspeaker, earpiece and headphones, volume keys, ringtones and alarms, vibration, screenshots, quick settings, notifications, lock screen with PIN, Detox, Night Light, adaptive brightness, keyboard with clipboard, browser, Store with Android and Linux apps, Files, Music, Radio, Clock, Calendar, Notes, Calculator, Weather, games, updates over the air, Windows 10 Mobile kept on the phone", "it": "Touch, home con widget e cartelle, verticale e orizzontale con rotazione automatica, Wi-Fi, Bluetooth (cuffie, casse, auto), trasferimento file USB, microSD, ricarica, grafica GPU, altoparlante, capsula e cuffie, tasti volume, suonerie e sveglie, vibrazione, screenshot, impostazioni rapide, notifiche, blocco con PIN, Detox, luce notturna, luminosit\u00e0 adattiva, tastiera con appunti, browser, Store con app Android e Linux, File, Musica, Radio, Orologio, Calendario, Note, Calcolatrice, Meteo, giochi, aggiornamenti via rete, Windows 10 Mobile resta sul telefono"}, "missing": {"en": "Almost there: calls, SMS, mobile data and GPS (the call audio is ready, the modem is next), camera, NFC, deep sleep", "it": "Quasi pronto: chiamate, SMS, dati mobili e GPS (l\u2019audio delle chiamate \u00e8 pronto, manca il modem), fotocamera, NFC, sospensione profonda"}}, {"id": "yoga-tab-3", "name": "Lenovo Yoga Tab 3", "maker": "Lenovo", "status": "testing", "install": null, "match": {"usb": ["YT3-850F", "YT3-850L", "YT3-850M", "YT3-X50F", "YT3-X50L"], "fastboot": ["p5100", "lxf"]}, "works": {"en": "Display, Touch, Wi-Fi, Bluetooth, Charging, Battery level, GPU graphics, Rotation, USB, Speaker, Light sensor", "it": "Schermo, Touch, Wi-Fi, Bluetooth, Ricarica, Livello batteria, Grafica GPU, Rotazione, USB, Altoparlante, Sensore di luce"}, "missing": {"en": "Calls, SMS and data, Camera, Deep sleep, Video decoding", "it": "Chiamate, SMS e dati, Fotocamera, Sospensione profonda, Decodifica video"}}, {"id": "motorola-backflip", "name": "Motorola Backflip", "maker": "Motorola", "status": "testing", "install": null, "match": {"usb": [], "fastboot": ["motorola-backflip"]}, "works": {"en": "Display, Keyboard, USB", "it": "Schermo, Tastiera, USB"}, "missing": {"en": "Touch, Rotation, Compass, Proximity sensor, Light sensor, Battery level, Backlight, Wi-Fi, Bluetooth, Calls, SMS and data, Sound, Camera, Deep sleep, GPU graphics, GPU interface", "it": "Touch, Rotazione, Bussola, Sensore di prossimit\u00e0, Sensore di luce, Livello batteria, Retroilluminazione, Wi-Fi, Bluetooth, Chiamate, SMS e dati, Audio, Fotocamera, Sospensione profonda, Grafica GPU, Interfaccia su GPU"}}];
   const ST = {"ready": "Pronto", "preview": "Anteprima", "progress": "In corso", "testing": "In test", "next": "Il prossimo", "planned": "In programma"};
   const L = "it";
   const $ = (s) => document.getElementById(s);
   const say = {
     soon: "Cheip OS non \u00e8 ancora pronto per questo telefono. Chiedilo e lo saprai per primo, oppure aiuta a portarlo.",
+    testing: "Cheip OS gira su questo dispositivo e chi lo porta lo sta testando. Arriva nell\u2019installer quando i passaggi di installazione sono provati.",
     ready: "Cheip OS \u00e8 pronto per questo telefono. Segui i passaggi qui sotto.",
     unknown: "Questo telefono non \u00e8 ancora nella lista. Chiedilo: qualsiasi telefono con bootloader sbloccabile pu\u00f2 avere Cheip OS.",
     nousb: "Questo browser non vede i dispositivi USB. Apri la pagina in Chrome o Edge su un PC.",
@@ -260,7 +265,10 @@ window.CHEIP_LANG = "it";
       setTimeout(() => $("lumia-735-panel").scrollIntoView({ behavior: "smooth" }), 60);
     } else {
       $("other-name").textContent = d.name;
-      $("other-text").textContent = say.soon;
+      $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
+      $("other-lists").hidden = !(d.works || d.missing);
+      $("other-works").textContent = d.works ? d.works[L] : "";
+      $("other-missing").textContent = d.missing ? d.missing[L] : "";
       setTimeout(() => $("other").scrollIntoView({ behavior: "smooth" }), 60);
     }
     history.replaceState(null, "", "#" + d.id);
