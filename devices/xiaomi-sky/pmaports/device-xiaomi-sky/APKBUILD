@@ -1,0 +1,23 @@
+# Maintainer: Eugenio Casale <cheipstudio@gmail.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-xiaomi-sky
+pkgdesc="Xiaomi Redmi 12 5G"
+pkgver=1
+pkgrel=2
+url="https://cheipstudio.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="postmarketos-base linux-postmarketos-qcom-sm4450 mkbootimg"
+makedepends="devicepkg-dev"
+source="deviceinfo"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="SKIP"

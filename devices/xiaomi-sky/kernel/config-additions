@@ -1,0 +1,23 @@
+# Merged on top of the arm64 defconfig by linux-postmarketos-qcom-sm4450
+CONFIG_ARCH_QCOM=y
+CONFIG_PINCTRL_SM4450=y
+CONFIG_SM_GCC_4450=y
+CONFIG_SERIAL_QCOM_GENI=y
+CONFIG_SERIAL_QCOM_GENI_CONSOLE=y
+# Kernel log kept in RAM across a reset; read it with `fastboot oem lkmsg`
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
+# The screen is the bootloader's splash framebuffer until MDSS is upstream
+CONFIG_DRM_SIMPLEDRM=y
+CONFIG_VT=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+# Waydroid (Store, Android apps)
+CONFIG_ANDROID_BINDER_IPC=y
+CONFIG_ANDROID_BINDERFS=y
+CONFIG_PSI=y
+# Compressed swap, as on the Lumia
+CONFIG_ZRAM=y
+CONFIG_ZSTD_COMPRESS=y
