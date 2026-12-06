@@ -1,0 +1,114 @@
+# LG G8X ThinQ (`lg-mh2lm`)
+
+Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
+(`aarch64`). Tested on the LM-G850UM.
+
+Status: **port**. Plain postmarketOS boots from its rootfs on the phone
+(`fastboot boot`, nothing flashed to `boot`), with SSH over USB and stable
+UFS storage. No display driver yet, and Cheip OS is not on it yet.
+
+## Files
+
+| Path | Goes to |
+|---|---|
+| `kernel/0001-arm64-dts-qcom-add-LG-G8X-mh2lm.patch` | `device/testing/linux-postmarketos-qcom-sm8150/` in pmaports, after the package's own patches (it is `0004` there), listed in `source=` |
+| `device-lg-mh2lm/` | `device/testing/device-lg-mh2lm/` in pmaports |
+
+The kernel is `linux-postmarketos-qcom-sm8150` (mainline fork shared with
+the OnePlus 7 series and others), with the device tree from the patch.
+
+## Build
+
+`PMOS_PASSWORD=... sh build.sh` does this and leaves `boot.img` and
+`lg-mh2lm.img` in `$CHEIP_OUT` (default `out/lg-mh2lm/` at the repo root):
+
+```sh
+cp -r device-lg-mh2lm "$(pmbootstrap config aports)/device/testing/"
+cp kernel/0001-*.patch "$(pmbootstrap config aports)/device/testing/linux-postmarketos-qcom-sm8150/0004-arm64-dts-qcom-add-LG-G8X-mh2lm.patch"
+# add the patch to source= in that APKBUILD, then:
+pmbootstrap checksum linux-postmarketos-qcom-sm8150 device-lg-mh2lm
+pmbootstrap init                      # device lg-mh2lm
+pmbootstrap install
+pmbootstrap export
+```
+
+## Install
+
+Slot a is used, slot b (LineageOS here) is never written. Back up `dtbo_a`
+and `OP_a` first if you want slot a back later.
+
+1. Phone off, hold Vol Down and plug in USB: fastboot.
+2. Empty dtbo on slot a, so LG's bootloader does not lay its overlays over
+   the mainline device tree, and make slot a active:
+
+   ```sh
+   head -c 4096 /dev/zero > emptydtbo.img
+   fastboot flash dtbo_a emptydtbo.img
+   fastboot set_active a
+   ```
+
+3. Rootfs to `OP_a` (LG's operator partition, unused by LineageOS). Without
+   `-S` fastboot reports success but writes nothing:
+
+   ```sh
+   fastboot -S 256M flash OP_a lg-mh2lm.img
+   ```
+
+4. Boot it from RAM (`boot_a` is not written). LG's bootloader needs
+   `reboot bootloader` before every `fastboot boot`:
+
+   ```sh
+   fastboot reboot bootloader
+   fastboot boot boot.img
+   ssh user@172.16.42.1
+   ```
+
+Back to LineageOS: `fastboot set_active b`.
+
+## What we learned
+
+- **UFS.** The chip is a WDC SDINDDH4 (UFS 2.1). The device tree runs its
+  VCC (`l10a`) at 2.95 V and limits the host to HS-G3. With the mainline
+  defaults (2.504 V, PHY set up for G4 first) the link logs PA/DL errors.
+  Runtime PM, clock gating, clock scaling and auto-hibern8 all work at their
+  defaults. Do not set `rpm_lvl` to 0: the host then gates its clocks with
+  the link still in HS, and I/O hangs on the first resume.
+- **A UFS hang wedges the chip.** After a boot where UFS hung, the next boot
+  may fail link startup. A cold start clears it: unplug, hold Power 10 s,
+  wait 30 s, then hold Vol Down while plugging in.
+- **Getting out of a hung boot without keys.** When I/O hangs, `reboot`
+  blocks in device shutdown, but by then the bootloader reason is already
+  written. `echo b > /proc/sysrq-trigger` afterwards lands in fastboot.
+- **Watchdog.** LG's bootloader leaves the SoC watchdog running, so
+  `qcom-wdt` is in `modules-initfs` (otherwise it bites about 35 s in).
+- **GPIOs.** All TLMM GPIOs are reserved in the device tree: TrustZone owns
+  some of them and reading one is a NOC error. To narrow down later.
+- **Display.** The panel is a command-mode DSI panel: it keeps the last
+  frame (LG logo with a white dotted line) until a real display driver runs.
+  Vol Down + Power forces a reset.
+- **Don't use `adb root` on LineageOS** on this phone: it drops the USB
+  connection.
+
+## Bring-up, in order
+
+1. Collect data from LineageOS. Done (kept outside the repo).
+2. Plain postmarketOS, booted not flashed. Done: SSH over USB works.
+3. Rootfs on the phone. Done: `OP_a`, boots and stays up.
+4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md): display
+   and touch, USB, battery, Wi-Fi, GPU (`/dev/dri/renderD128`, freedreno
+   a640), sensors, Bluetooth, then audio, modem, camera, suspend.
+5. **Cheip OS on top** (`pmbootstrap config ui cheip`).
+   Done when: the phone starts into the Cheip OS lock screen.
+
+## Data to collect (LineageOS)
+
+```sh
+adb shell getprop > getprop.txt
+adb shell getprop ro.product.model          # exact variant, e.g. LM-G850UM
+adb shell ls -l /dev/block/by-name > partitions.txt
+adb pull /sys/firmware/fdt stock.dtb        # live device tree (needs root)
+```
+
+LG's GPL kernel source has the downstream device tree (regulators, memory
+map, board ids). Keep dumps outside the repository (`../lg-mh2lm-dump/`):
+vendor blobs are not redistributable.
