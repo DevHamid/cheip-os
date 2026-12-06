@@ -27,7 +27,15 @@ jobs:
           for d in ${{ steps.what.outputs.devices }}; do
             [ -d "devices/$d" ] && python3 tools/device_check.py "devices/$d"
           done
+      - name: Ports change only their own device folder
+        run: |
+          if [ "${{ steps.what.outputs.only }}" != yes ] || [ "${{ steps.what.outputs.one }}" != yes ]; then
+            echo "::error::A device pull request changes only its own folder, devices/<codename>/. Build scripts and install steps go there too: see docs/OFFICIAL-PORTS.md. Changes to the shared system go in a separate pull request."
+            grep -v "^devices/${{ steps.what.outputs.devices }}" /tmp/changed | sed 's/^/outside the folder: /' || true
+            exit 1
+          fi
       - name: Summary
+        if: always()
         run: |
           {
             echo "### Device check"
