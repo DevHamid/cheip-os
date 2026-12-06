@@ -53,6 +53,24 @@
       },
       "works": null,
       "missing": null
+    },
+    {
+      "id": "motorola-backflip",
+      "name": "Motorola Backflip",
+      "maker": "Motorola",
+      "status": "progress",
+      "install": null,
+      "match": {
+        "usb": [
+          "MB300",
+          "Backflip"
+        ],
+        "fastboot": [
+          "motus"
+        ]
+      },
+      "works": null,
+      "missing": null
     }
   ]
 }
