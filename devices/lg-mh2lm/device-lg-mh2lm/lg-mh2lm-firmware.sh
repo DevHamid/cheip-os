@@ -54,6 +54,49 @@ link_split() {
 	link "$1.mdt" "$PREFIX/${1##*/}.mbn"
 }
 
+# Little-endian 32-bit number, and zero padding to the next 4 bytes
+le32() {
+	printf "$(printf '\\%03o\\%03o\\%03o\\%03o' $(($1 & 255)) \
+		$(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)))"
+}
+pad4() {
+	n=$(((4 - $1 % 4) % 4))
+	[ "$n" -gt 0 ] && head -c "$n" /dev/zero
+	return 0
+}
+
+# One board element: name and data, in ath10k's board-2.bin layout
+board_ie() {
+	nlen=${#1}
+	dlen=$(wc -c < "$2")
+	le32 0 # ATH10K_BD_IE_BOARD
+	le32 $((8 + nlen + (4 - nlen % 4) % 4 + 8 + dlen))
+	le32 0 # ATH10K_BD_IE_BOARD_NAME
+	le32 "$nlen"
+	printf '%s' "$1"
+	pad4 "$nlen"
+	le32 1 # ATH10K_BD_IE_BOARD_DATA
+	le32 "$dlen"
+	cat "$2"
+	pad4 "$dlen"
+}
+
+# The WLAN firmware needs LG's board data (bdwlan.bin on the modem
+# partition, what LG's own driver leaves the firmware to load). ath10k
+# sends one itself and looks in board-2.bin first; the one from
+# linux-firmware has no entry for this chip and falls back to a generic
+# one, which the firmware cannot bring the radio up with: "SRPLL lock
+# failed", then a modem crash. Build a board-2.bin with LG's under the
+# names ath10k asks for; the firmware path set below comes first.
+make_board2() {
+	mkdir -p "$(dirname "$2")"
+	{
+		printf 'QCA-ATH10K-BOARD\0\0\0\0'
+		board_ie "bus=snoc,qmi-board-id=ff,qmi-chip-id=30224" "$1"
+		board_ie "bus=snoc,qmi-board-id=ff" "$1"
+	} > "$2"
+}
+
 link_all() {
 	mountpoint -q "$BASE" ||
 		{ mkdir -p "$BASE" && mount -t tmpfs -o mode=755,nodev,noexec,nosuid none "$BASE"; }
@@ -77,9 +120,9 @@ link_all() {
 			link "$vfw/$f" "$TARGET/qcom/$f"
 	done
 
-	# Wi-Fi board data. ath10k uses board.bin when board-2.bin from
-	# linux-firmware has no entry for this board.
-	link "$img/bdwlan.bin" "$TARGET/ath10k/WCN3990/hw1.0/board.bin"
+	# Wi-Fi board data: LG's own, see make_board2
+	[ -e "$img/bdwlan.bin" ] && make_board2 "$img/bdwlan.bin" \
+		"$TARGET/ath10k/WCN3990/hw1.0/board-2.bin"
 
 	# Bluetooth patch and NV data matched to this phone
 	link "$vfw/crbtfw21.tlv" "$TARGET/qca/crbtfw21.tlv"

@@ -86,6 +86,19 @@ Back to LineageOS: `fastboot set_active b`.
 - **Display.** The panel is a command-mode DSI panel: it keeps the last
   frame (LG logo with a white dotted line) until a real display driver runs.
   Vol Down + Power forces a reset.
+- **Panel.** The Tianma R66456 ignores its init sequence if it comes less
+  than about 120 ms after reset, and the screen stays black. Never read
+  DCS registers while the panel is being prepared: it crashed the phone.
+- **Touch.** Synaptics TouchComm on I2C. The input node only appears with
+  `CONFIG_INPUT_EVDEV=y`.
+- **Wi-Fi needs LG's board data.** ath10k sends the WCN3990 a board file
+  (BDF) from `board-2.bin`. The one in linux-firmware has no entry for this
+  chip (`qmi-chip-id=30224`) and falls back to a generic one. With that
+  BDF, the firmware in the modem cannot start the radio
+  (`WCSS_WLAN1_GDSCR.PWR_ON`, then `SRPLL lock failed`), the modem crashes
+  in a loop and the phone ends in a watchdog reset. LG's own driver sends
+  no BDF; the firmware loads `bdwlan.bin` from the modem partition. So the
+  firmware script builds a `board-2.bin` from that file at boot, in RAM.
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 

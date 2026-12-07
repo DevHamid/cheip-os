@@ -3,7 +3,7 @@ maintainer="Cheip OS <noreply@cheipstudio.org>"
 pkgname=device-lg-mh2lm
 pkgdesc="LG G8X ThinQ"
 pkgver=1
-pkgrel=2
+pkgrel=3
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -29,7 +29,6 @@ source="
 	lg-mh2lm-firmware.initd
 	lg-mh2lm-firmware.service
 	lg-mh2lm-firmware.sh
-	lg-mh2lm-wifi.conf
 	modules-initfs
 "
 
@@ -43,8 +42,6 @@ package() {
 	# Firmware stays on the phone's partitions, see the script
 	install -Dm755 "$srcdir"/lg-mh2lm-firmware.sh \
 		"$pkgdir"/usr/libexec/lg-mh2lm-firmware
-	install -Dm644 "$srcdir"/lg-mh2lm-wifi.conf \
-		"$pkgdir"/etc/modprobe.d/lg-mh2lm-wifi.conf
 }
 
 openrc() {
