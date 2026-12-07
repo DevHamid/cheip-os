@@ -1,0 +1,33 @@
+From: Cheip OS <noreply@cheipos>
+Subject: [PATCH] Bluetooth: hci_qca: keep the WCN3988 host IBS side awake
+
+On the Redmi 12 5G (SM4450) the WCN3988 sets up fine, but once the host
+side of in-band sleep goes to sleep (2 s after the last command), the
+chip no longer acks the host's HCI_IBS_WAKE_IND: debugfs shows 21 wakes
+sent and 2 acks received, and the next command (LE Set Random Address
+when a scan starts) times out and the controller is crashed for a dump.
+Pin pulls (Fairphone 4 and stock) made no difference.
+
+Never let the host side sleep on WCN3988. The kernel this goes into is
+only built for SM4450 devices.
+
+How tested: Redmi 12 5G (XIG03): with tx_idle_delay raised through
+debugfs before the first sleep, btmgmt find lists nearby LE devices and
+no command times out; with the 2 s default it fails every time.
+---
+--- a/drivers/bluetooth/hci_qca.c	2026-12-08 03:37:14.942405117 +0900
++++ b/drivers/bluetooth/hci_qca.c	2026-12-08 03:37:16.298835285 +0900
+@@ -645,6 +645,13 @@
+ 
+ 	timer_setup(&qca->tx_idle_timer, hci_ibs_tx_idle_timeout, 0);
+ 	qca->tx_idle_delay = IBS_HOST_TX_IDLE_TIMEOUT_MS;
++	/*
++	 * shortcut: the WCN3988 on the Redmi 12 5G never acks the host's wake
++	 * once the host side has gone to sleep, so the host side never sleeps.
++	 * Costs some idle power; find the real wake problem and drop this.
++	 */
++	if (hu->serdev && qcadev->btsoc_type == QCA_WCN3988)
++		qca->tx_idle_delay = UINT_MAX;
+ 
+ 	BT_DBG("HCI_UART_QCA open, tx_idle_delay=%u, wake_retrans=%u",
+ 	       qca->tx_idle_delay, qca->wake_retrans);
