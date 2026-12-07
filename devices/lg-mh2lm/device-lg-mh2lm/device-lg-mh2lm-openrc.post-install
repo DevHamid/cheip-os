@@ -1,0 +1,3 @@
+#!/bin/sh
+rc-update add lg-mh2lm-firmware boot
+rc-update add rmtfs default

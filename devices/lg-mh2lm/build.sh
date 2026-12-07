@@ -1,15 +1,19 @@
 #!/bin/sh
-# Build postmarketOS for the LG G8X ThinQ (lg-mh2lm, SM8150) with this
-# folder's device tree patch and device package.
+# Build the LG G8X ThinQ (lg-mh2lm, SM8150) image: this folder's kernel
+# patches and config on top of linux-postmarketos-qcom-sm8150, its device
+# package, and the Cheip OS shell when the shared system is already built.
 #
 # Inputs:
 #   CHEIP_OUT       directory to write artifacts into. Defaults to
 #                   <repo root>/out/lg-mh2lm/ when unset.
-#   PMOS_PASSWORD   password for the user "user" in the image (required).
+#   PMOS_PASSWORD   password for the phone's user in the image (required).
 #   PMB             pmbootstrap command. Defaults to pmbootstrap.
 #
 # Expects pmbootstrap already set up for the device (pmbootstrap init,
-# device lg-mh2lm) and GNU sed.
+# device lg-mh2lm) and GNU sed. When $APORTS/cheip/ holds the shared
+# system's packages (cheip-shell, postmarketos-ui-cheip, as the release
+# puts them there), the image gets the Cheip OS shell; otherwise it is
+# plain postmarketOS with the UI pmbootstrap is set to.
 #
 # Output:
 #   $CHEIP_OUT/boot.img       kernel + device tree + initramfs, for
@@ -17,8 +21,11 @@
 #   $CHEIP_OUT/lg-mh2lm.img   rootfs, for fastboot -S 256M flash OP_a
 #
 # Notes:
-#   - The device tree patch goes into linux-postmarketos-qcom-sm8150 after
-#     the package's own patches, as 0004.
+#   - kernel/*.patch go into linux-postmarketos-qcom-sm8150 after the
+#     package's own patches, numbered from 0004 in their order here.
+#   - kernel/config-additions are set in the package's config.
+#   - Firmware is not in the image: the device package loads it from the
+#     phone's own modem and vendor partitions at boot, read-only.
 #   - Install steps: README.md and install.json.
 set -eu
 
@@ -30,16 +37,35 @@ PMB=${PMB:-pmbootstrap}
 
 APORTS=$($PMB config aports)
 K="$APORTS/device/testing/linux-postmarketos-qcom-sm8150"
-P=0004-arm64-dts-qcom-add-LG-G8X-mh2lm.patch
+CONFIG="$K/config-postmarketos-qcom-sm8150.aarch64"
 
 rm -rf "$APORTS/device/testing/device-lg-mh2lm"
 cp -r "$HERE/device-lg-mh2lm" "$APORTS/device/testing/"
-cp "$HERE/kernel/0001-arm64-dts-qcom-add-LG-G8X-mh2lm.patch" "$K/$P"
-# List the patch once in source=, before the closing quote
-grep -q "$P" "$K/APKBUILD" ||
-	sed -i "/^source=\"/,/^\"/ s|^\"\$|\t$P\n\"|" "$K/APKBUILD"
+
+# Patches, each listed once in source= before the closing quote
+n=4
+for f in "$HERE"/kernel/*.patch; do
+	p=$(printf '%04d-%s' "$n" "$(basename "$f" | cut -d- -f2-)")
+	cp "$f" "$K/$p"
+	grep -q "$p" "$K/APKBUILD" ||
+		sed -i "/^source=\"/,/^\"/ s|^\"\$|\t$p\n\"|" "$K/APKBUILD"
+	n=$((n + 1))
+done
+
+# Config: each option replaces the line that sets or unsets it
+while IFS= read -r line; do
+	case "$line" in CONFIG_*=*) ;; *) continue ;; esac
+	opt=${line%%=*}
+	sed -i "/^$opt=/d; /^# $opt is not set/d" "$CONFIG"
+	echo "$line" >> "$CONFIG"
+done < "$HERE/kernel/config-additions"
 
 $PMB checksum linux-postmarketos-qcom-sm8150 device-lg-mh2lm
+
+if [ -d "$APORTS/cheip/postmarketos-ui-cheip" ]; then
+	$PMB config ui cheip
+	$PMB build --arch aarch64 cheip-shell postmarketos-ui-cheip
+fi
 $PMB -y install --password "$PMOS_PASSWORD"
 
 mkdir -p "$OUT"

@@ -3,18 +3,35 @@ maintainer="Cheip OS <noreply@cheipstudio.org>"
 pkgname=device-lg-mh2lm
 pkgdesc="LG G8X ThinQ"
 pkgver=1
-pkgrel=1
+pkgrel=2
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
+	firmware-qcom-adreno-a640
+	linux-firmware-ath10k
 	linux-postmarketos-qcom-sm8150
 	mkbootimg
 	postmarketos-base
+	rmtfs
+	soc-qcom
 "
 makedepends="devicepkg-dev"
-source="deviceinfo kernel-cmdline.conf modules-initfs"
+subpackages="
+	$pkgname-openrc
+	$pkgname-systemd
+"
+install="$pkgname-openrc.post-install"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	lg-mh2lm-firmware.initd
+	lg-mh2lm-firmware.service
+	lg-mh2lm-firmware.sh
+	lg-mh2lm-wifi.conf
+	modules-initfs
+"
 
 build() {
 	devicepkg_build $startdir $pkgname
@@ -22,9 +39,25 @@ build() {
 
 package() {
 	devicepkg_package $startdir $pkgname
+
+	# Firmware stays on the phone's partitions, see the script
+	install -Dm755 "$srcdir"/lg-mh2lm-firmware.sh \
+		"$pkgdir"/usr/libexec/lg-mh2lm-firmware
+	install -Dm644 "$srcdir"/lg-mh2lm-wifi.conf \
+		"$pkgdir"/etc/modprobe.d/lg-mh2lm-wifi.conf
 }
-sha512sums="
-b1f4c366f954c2ac06cacf8303ed4ce71854c5cfb244fea910b9664625ac359808e499dc2dafcadcf0cb8c87c3727b3da4e3f9474448b14e03a1844dfd6265cb  deviceinfo
-059ec03ee9440f1673248ca3ca3ad0390d6f1dc1d7885705bca6daec3495de7b3da522192a0de7679c2a10c75998e14fca463f2dd537fe6b58cb0a22d7189ca8  kernel-cmdline.conf
-bd1a8edf5aa31b6aa6fa742b0dbd24ca2f0716ccefc1eb2ce6179e1eeaac894c6e43749451300218a1fdf0729c0b6a4173098a7de4309b575565674edb68d9d8  modules-initfs
-"
+
+openrc() {
+	install_if="$pkgname=$pkgver-r$pkgrel openrc"
+	install -Dm755 "$srcdir"/lg-mh2lm-firmware.initd \
+		"$subpkgdir"/etc/init.d/lg-mh2lm-firmware
+}
+
+systemd() {
+	install_if="$pkgname=$pkgver-r$pkgrel systemd"
+	install -Dm644 "$srcdir"/lg-mh2lm-firmware.service \
+		-t "$subpkgdir"/usr/lib/systemd/system
+	mkdir -p "$subpkgdir"/usr/lib/systemd/system-preset
+	echo "enable lg-mh2lm-firmware.service" \
+		> "$subpkgdir"/usr/lib/systemd/system-preset/80-device-lg-mh2lm.preset
+}
