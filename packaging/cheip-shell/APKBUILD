@@ -108,9 +108,11 @@ package() {
 	# Voice calls: q6voice for the Lumia kernel (kernel/q6voice, built out of
 	# tree against 6.16.12), loaded by alias from the DT. cheip-voice holds
 	# the CS-Voice PCM open while a call runs
-	for f in kernel/prebuilt/6.16.12/*.ko; do
-		install -Dm644 "$f" "$pkgdir"/lib/modules/6.16.12/extra/cheip/"$(basename "$f")"
-	done
+	if [ "$CARCH" = armv7 ]; then
+		for f in kernel/prebuilt/6.16.12/*.ko; do
+			install -Dm644 "$f" "$pkgdir"/lib/modules/6.16.12/extra/cheip/"$(basename "$f")"
+		done
+	fi
 	install -Dm755 system/cheip-voice "$pkgdir"/usr/libexec/cheip-voice
 	# Adreno 305B microcode (the A305B uses the A330 one). In firmware/updates so
 	# it never clashes with a linux-firmware package in the image
