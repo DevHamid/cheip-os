@@ -5,8 +5,8 @@ Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
 
 Status: **port**. Cheip OS boots from its rootfs on the phone (`fastboot
 boot`, nothing flashed to `boot`). Display, touch, Wi-Fi, Bluetooth, the
-speakers, the handset mic and charging work; SSH over USB, stable UFS
-storage.
+speakers, the handset mic, charging and the GPU work; SSH over USB,
+stable UFS storage.
 
 ## Files
 
@@ -142,6 +142,10 @@ Back to LineageOS: `fastboot set_active b`.
   charger as DCP. The charger's own JEITA compensation stays on: above
   about 35 °C it charges slower. LG turns it off and limits charging in
   software instead.
+- **GPU.** The Adreno 640 runs with freedreno (OpenGL 4.6, OpenGL ES
+  3.2): `a630_sqe.fw` and `a640_gmu.bin` from
+  linux-firmware, the zap shader from the phone's vendor partition
+  (`lg-mh2lm-firmware` links it).
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 
@@ -152,8 +156,8 @@ Back to LineageOS: `fastboot set_active b`.
 3. Rootfs on the phone. Done: `OP_a`, boots and stays up.
 4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md). Done:
    display and touch, USB, Wi-Fi, Bluetooth, speakers and handset mic,
-   charging and battery. Next: GPU (`/dev/dri/renderD128`, freedreno
-   a640), sensors, headset jack, modem, camera, suspend.
+   charging and battery, GPU. Next: camera, sensors, headset jack, modem,
+   suspend.
 5. **Cheip OS on top** (`pmbootstrap config ui cheip`). Done: the phone
    starts into the Cheip OS lock screen.
 
