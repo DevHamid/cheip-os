@@ -8,11 +8,11 @@ Tested on a XIG03 (au, Japan), mainline 6.18.
 
 pmOS boots from the microSD card on slot a, next to Android on slot b, to a
 login with USB networking (`ssh user@172.16.42.1`) and Wi-Fi. The screen
-shows the text console through the bootloader framebuffer; touch, the panel
-driver and the GPU are not there yet.
+shows the text console through the bootloader framebuffer; touch works, the
+panel driver and the GPU are not there yet.
 
 Works: UFS, microSD, USB peripheral mode, Wi-Fi, battery and charger (ADSP),
-buttons, reboot to bootloader, switching to Android and back.
+touch, buttons, reboot to bootloader, switching to Android and back.
 Partial: Bluetooth (starts, scanning crashes the chip), screen (console only).
 Per component, with the reasons: [STATUS.md](STATUS.md).
 

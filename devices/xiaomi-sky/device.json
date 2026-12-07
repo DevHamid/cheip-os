@@ -12,11 +12,11 @@
     "usb",
     "wifi",
     "charging",
+    "touch",
     "buttons"
   ],
   "missing": [
     "display",
-    "touch",
     "gpu",
     "audio",
     "modem",

@@ -2,12 +2,12 @@
 
 Tested on a XIG03 (au), pmOS from microSD on slot a, mainline 6.18.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 | Component | Model | Status | Notes |
 |---|---|---|---|
 | Screen | Xiaomi m19 panels (42_03_0b/0c), 1080x2460, DSC video | Partial | Bootloader framebuffer only (simpledrm): console shows, no brightness or blanking |
-| Touchscreen | Novatek NT36672C (SPI, Tianma panel) | Not working | Driver + GPI DMA added; the first SPI read freezes the phone. Kept off with `/etc/modprobe.d/no-touch.conf` |
+| Touchscreen | Novatek NT36672C (SPI, Tianma panel) | Works | Loads at boot, uploads `/lib/firmware/novatek/xiaomi-sky/novatek_ts_fw.bin` (from the phone, not in git), 10 fingers, full 1080x2460 range. Nothing uses it yet: there is no graphical shell without a panel driver. The SPI runs on GPI DMA only; QUP wrapper 1 needs its stock SID 0x403 in the DTS, without it the first transfer deadlocks the bus |
 | Internal storage | UFS, `qcom,sm4450-qmp-ufs-phy` (our patch) | Works | |
 | microSD | sdhc_2 @ 0x8804000 | Works | pmOS rootfs |
 | Buttons | PMIC pwrkey + resin (volume down), GPIO 53 (volume up) | Works | |

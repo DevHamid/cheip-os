@@ -11,6 +11,8 @@
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 #include <dt-bindings/dma/qcom-gpi.h>
 #include <dt-bindings/input/input.h>
+#include <dt-bindings/interconnect/qcom,icc.h>
+#include <dt-bindings/interconnect/qcom,sm4450.h>
 #include <dt-bindings/mailbox/qcom-ipcc.h>
 #include <dt-bindings/power/qcom,rpmhpd.h>
 #include "sm4450.dtsi"
@@ -630,6 +632,13 @@
 	/* this wrapper (0xac0000) is QUP wrapper 1: sm4450.dtsi gives it wrapper 0 clocks */
 	clocks = <&gcc GCC_QUPV3_WRAP_1_M_AHB_CLK>,
 		 <&gcc GCC_QUPV3_WRAP_1_S_AHB_CLK>;
+	/*
+	 * Stock SID. spi-geni maps GPI transfer buffers with this device: without
+	 * it the buffers get physical addresses, the unmatched SID 0x403 access
+	 * deadlocks the bus and the SoC hangs on the first SPI transfer.
+	 */
+	iommus = <&apps_smmu 0x403 0x0>;
+	dma-coherent;
 
 	/* stock qupv3_se6_spi (QUP wrapper 1, SE1), not in sm4450.dtsi yet */
 	spi_se6: spi@a84000 {
@@ -644,6 +653,11 @@
 		dmas = <&gpi_dma1 0 1 QCOM_GPI_SPI>,
 		       <&gpi_dma1 1 1 QCOM_GPI_SPI>;
 		dma-names = "tx", "rx";
+		interconnects = <&clk_virt MASTER_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS
+				 &clk_virt SLAVE_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS>,
+				<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ALWAYS
+				 &cnoc2 SLAVE_QUP_1 QCOM_ICC_TAG_ALWAYS>;
+		interconnect-names = "qup-core", "qup-config";
 		#address-cells = <1>;
 		#size-cells = <0>;
 
@@ -654,8 +668,6 @@
 		 */
 		touchscreen@0 {
 			compatible = "novatek,nt36xxx-spi";
-			/* the first SPI read hard-freezes the SoC (QUP->DDR vote missing?) */
-			status = "disabled";
 			reg = <0>;
 			spi-max-frequency = <8000000>;
 			reset-gpio = <&tlmm 12 GPIO_ACTIVE_HIGH>;
@@ -960,7 +972,8 @@
 			     <GIC_SPI 297 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 298 IRQ_TYPE_LEVEL_HIGH>;
 		dma-channels = <12>;
-		dma-channel-mask = <0x3f>;
+		/* GPII 0 left out: tested with SE1 on GPII 1; GPII 0 was not retried after the wrapper SID fix */
+		dma-channel-mask = <0x3e>;
 		iommus = <&apps_smmu 0x416 0x0>;
 		dma-coherent;
 		#dma-cells = <3>;
@@ -973,10 +986,107 @@
 
 &ufs_mem_hc {
 	iommus = <&apps_smmu 0x580 0x0>;
+	interconnects = <&aggre2_noc MASTER_UFS_MEM QCOM_ICC_TAG_ALWAYS
+			 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
+			<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ALWAYS
+			 &cnoc2 SLAVE_UFS_MEM_CFG QCOM_ICC_TAG_ALWAYS>;
+	interconnect-names = "ufs-ddr", "cpu-ufs";
 };
 
 &sdhc_2 {
 	iommus = <&apps_smmu 0x140 0x0>;
+	interconnects = <&aggre1_noc MASTER_SDCC_2 QCOM_ICC_TAG_ALWAYS
+			 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
+			<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ALWAYS
+			 &cnoc2 SLAVE_SDCC_2 QCOM_ICC_TAG_ALWAYS>;
+	interconnect-names = "sdhc-ddr", "cpu-sdhc";
+};
+
+/* NoC providers (kernel/0009); addresses from the stock DTB's qcom,ravelin-* nodes */
+&soc {
+	/* no watchdog@17410000: the hypervisor owns the APSS watchdog, touching it hangs the boot */
+
+	clk_virt: interconnect-0 {
+		compatible = "qcom,sm4450-clk-virt";
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	mc_virt: interconnect-1 {
+		compatible = "qcom,sm4450-mc-virt";
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	cnoc2: interconnect@1500000 {
+		compatible = "qcom,sm4450-cnoc2";
+		reg = <0x0 0x01500000 0x0 0x6200>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	cnoc3: interconnect@1510000 {
+		compatible = "qcom,sm4450-cnoc3";
+		reg = <0x0 0x01510000 0x0 0xf200>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	system_noc: interconnect@1680000 {
+		compatible = "qcom,sm4450-system-noc";
+		reg = <0x0 0x01680000 0x0 0x19080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	pcie_anoc: interconnect@16c0000 {
+		compatible = "qcom,sm4450-pcie-anoc";
+		reg = <0x0 0x016c0000 0x0 0x7080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	aggre1_noc: interconnect@16e0000 {
+		compatible = "qcom,sm4450-aggre1-noc";
+		reg = <0x0 0x016e0000 0x0 0x13080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	aggre2_noc: interconnect@1700000 {
+		compatible = "qcom,sm4450-aggre2-noc";
+		reg = <0x0 0x01700000 0x0 0x1b080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	mmss_noc: interconnect@1740000 {
+		compatible = "qcom,sm4450-mmss-noc";
+		reg = <0x0 0x01740000 0x0 0x19080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	video_aggre_noc: interconnect@1760000 {
+		compatible = "qcom,sm4450-video-aggre-noc";
+		reg = <0x0 0x01760000 0x0 0x1100>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	lpass_ag_noc: interconnect@3c40000 {
+		compatible = "qcom,sm4450-lpass-ag-noc";
+		reg = <0x0 0x03c40000 0x0 0x17200>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
+
+	gem_noc: interconnect@19100000 {
+		compatible = "qcom,sm4450-gem-noc";
+		reg = <0x0 0x19100000 0x0 0xbc080>;
+		#interconnect-cells = <2>;
+		qcom,bcm-voters = <&apps_bcm_voter>;
+	};
 };
 
 &usb_1 {

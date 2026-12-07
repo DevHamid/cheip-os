@@ -7,7 +7,15 @@ sm7125-mainline kernel (sm7125-6.14.7-r2; AngeloGioacchino Del Regno,
 NT36672C chip IDs that use the NT36675 memory map in the Xiaomi driver,
 and reads the trim ID at 0x3F004 (NT36672C) as well as 0x1F64E. Reads are one
 full-duplex transfer from heap buffers, as in the Xiaomi driver: the GPI-only
-QUP never fills the receive-only transfer of spi_write_then_read().
+QUP never fills the receive-only transfer of spi_write_then_read(). Reads keep
+the dummy byte in front of the data, as the original driver expects. Touch
+reports are parsed in the format the Xiaomi firmware sends (stock
+NVT_SUPER_RESOLUTION_N 10): 108 bytes, 16-bit coordinates at 10x the screen
+resolution.
+
+How tested: Redmi 12 5G (XIG03), NT36672C trim ID found at 0x3F004, firmware
+upload ok, evtest: edges read X 11..1066 on the 1080 wide screen, one contact
+per finger, held finger stays put.
 ---
 diff -ruN a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
 --- a/drivers/input/touchscreen/Kconfig	2026-12-07 13:50:19.984701412 +0900
@@ -80,7 +88,7 @@ diff -ruN a/drivers/input/touchscreen/nt36xxx.h b/drivers/input/touchscreen/nt36
 +#define TOUCH_MAX_PRESSURE	 1000
 +
 +/* Point data length */
-+#define POINT_DATA_LEN		65
++#define POINT_DATA_LEN		108	/* 10x super resolution report, as the Xiaomi firmware sends */
 +
 +/* Misc */
 +#define NT36XXX_NUM_SUPPLIES	 2
@@ -607,25 +615,25 @@ diff -ruN a/drivers/input/touchscreen/nt36xxx_core.c b/drivers/input/touchscreen
 +
 +		if (((point[ppos] & 0x07) == 0x01) ||
 +		    ((point[ppos] & 0x07) == 0x02)) {
-+			obj->x = (point[ppos + 1] << 4) +
-+				 (point[ppos + 3] >> 4);
-+			obj->y = (point[ppos + 2] << 4) +
-+				 (point[ppos + 3] & 0xf);
++			/*
++			 * The Xiaomi firmware reports 16-bit coordinates at 10x the
++			 * screen resolution (stock NVT_SUPER_RESOLUTION_N 10).
++			 * shortcut: fixed to that layout, the 12-bit packed one of
++			 * other NT36xxx firmwares is not handled.
++			 */
++			obj->x = ((point[ppos + 1] << 8) | point[ppos + 2]) / 10;
++			obj->y = ((point[ppos + 3] << 8) | point[ppos + 4]) / 10;
 +
 +			if ((obj->x > ts->prop.max_x) ||
 +			    (obj->y > ts->prop.max_y))
 +				continue;
 +
-+			obj->tm = point[ppos + 4];
++			obj->tm = point[ppos + 5];
 +			if (obj->tm == 0)
 +				obj->tm = 1;
 +
-+			obj->z = point[ppos + 5];
-+			if (i < 2) {
-+				obj->z += point[i + 63] << 8;
-+				if (obj->z > TOUCH_MAX_PRESSURE)
-+					obj->z = TOUCH_MAX_PRESSURE;
-+			}
++			obj->z = min_t(unsigned int, point[1 + 98 + i],
++				       TOUCH_MAX_PRESSURE);
 +
 +			if (obj->z == 0)
 +				obj->z = 1;
@@ -1544,7 +1552,7 @@ diff -ruN a/drivers/input/touchscreen/nt36xxx_spi.c b/drivers/input/touchscreen/
 +		goto out;
 +	}
 +
-+	/* full duplex: addr[6:0], a dummy byte, then the data comes back */
++	/* full duplex: addr[6:0], then dummy + data, as spi_write_then_read() returned it */
 +	memset(tx, 0, val_size + 2);
 +	tx[0] = reg & 0x7f;
 +	xfer.tx_buf = tx;
@@ -1555,7 +1563,7 @@ diff -ruN a/drivers/input/touchscreen/nt36xxx_spi.c b/drivers/input/touchscreen/
 +		dev_err(dev, "read failed: %d\n", ret);
 +		goto out;
 +	}
-+	memcpy(val_buf, rx + 2, val_size);
++	memcpy(val_buf, rx + 1, val_size);	/* keep the dummy byte first, as callers expect */
 +out:
 +	kfree(tx);
 +	kfree(rx);
