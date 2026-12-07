@@ -79,6 +79,9 @@ section { padding: clamp(72px, 10vw, 128px) 0; }
 .strip figure { flex: 0 0 auto; scroll-snap-align: center; text-align: center; }
 .strip img { height: clamp(300px, 40vw, 440px); width: auto; filter: drop-shadow(0 26px 30px rgba(0, 0, 0, .4)); }
 .strip figcaption { margin-top: 10px; font-size: 15px; color: #a9cbc3; }
+/* a mouse drags the strip (index script); snapping waits until it lets go */
+@media (pointer: fine) { .strip { cursor: grab; } }
+.strip.drag { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 
 /* apps */
 .apps .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
