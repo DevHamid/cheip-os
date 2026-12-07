@@ -13,6 +13,8 @@
     "wifi",
     "charging",
     "touch",
+    "vibration",
+    "backlight",
     "buttons"
   ],
   "missing": [

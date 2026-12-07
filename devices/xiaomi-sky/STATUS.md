@@ -6,7 +6,7 @@ Last updated: 2026-12-08
 
 | Component | Model | Status | Notes |
 |---|---|---|---|
-| Screen | Xiaomi m19 panels (42_03_0b/0c), 1080x2460, DSC video | Partial | Bootloader framebuffer only (simpledrm): console shows, no brightness or blanking |
+| Screen | Tianma m19_36_02_0a (NT36672C), 1080x2460, DSC video; KTD3136 backlight | Partial | Bootloader framebuffer only (simpledrm): console shows. Brightness works through `/sys/class/backlight/0-0036` (KTD3136 on I2C, kernel/0010; dimming tested); no panel driver, so the panel itself is never blanked |
 | Touchscreen | Novatek NT36672C (SPI, Tianma panel) | Works | Loads at boot, uploads `/lib/firmware/novatek/xiaomi-sky/novatek_ts_fw.bin` (from the phone, not in git), 10 fingers, full 1080x2460 range. Nothing uses it yet: there is no graphical shell without a panel driver. The SPI runs on GPI DMA only; QUP wrapper 1 needs its stock SID 0x403 in the DTS, without it the first transfer deadlocks the bus |
 | Internal storage | UFS, `qcom,sm4450-qmp-ufs-phy` (our patch) | Works | |
 | microSD | sdhc_2 @ 0x8804000 | Works | pmOS rootfs |
@@ -21,7 +21,7 @@ Last updated: 2026-12-08
 | GPU | Adreno 613 | Not working | not in mainline |
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
-| Haptics | not identified yet | Not working | |
+| Haptics | PM7250B LDO vibrator (SPMI SID 9, 0x5300) | Works | Mainline pm8xxx-vibrator (`qcom,pmi632-vib`, same registers); force-feedback input device `pm8xxx_vib_ffmemless` |
 | Flash LED | PMIC flash | Not working | |
 | Fingerprint | Goodix | Not working | |
 | NFC | not identified yet | Unknown | |
