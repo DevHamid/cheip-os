@@ -1,4 +1,4 @@
-# Maintainer: Eugenio Casale <cheipstudio@gmail.com>
+# Maintainer: manjuu08 <manjuu08@users.noreply.github.com>
 # Reference: <https://postmarketos.org/devicepkg>
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"

@@ -2,61 +2,83 @@
 
 Also sold as Redmi Note 12R and POCO M6 Pro 5G. Snapdragon 4 Gen 2
 (SM4450), arm64, 1080x2460 screen, UFS storage, microSD.
+Tested on a XIG03 (au, Japan), mainline 6.18.
 
 ## Status
 
-pmOS boots from the microSD card to a login with USB networking and Wi-Fi.
-What works, per component: [STATUS.md](STATUS.md).
+pmOS boots from the microSD card on slot a, next to Android on slot b, to a
+login with USB networking (`ssh user@172.16.42.1`) and Wi-Fi. The screen
+shows the text console through the bootloader framebuffer; touch, the panel
+driver and the GPU are not there yet.
 
-What is in this folder:
+Works: UFS, microSD, USB peripheral mode, Wi-Fi, battery and charger (ADSP),
+buttons, reboot to bootloader, switching to Android and back.
+Partial: Bluetooth (starts, scanning crashes the chip), screen (console only).
+Per component, with the reasons: [STATUS.md](STATUS.md).
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `kernel/sm4450-xiaomi-sky.dts` | device tree on top of upstream `sm4450.dtsi`: serial console, splash framebuffer (disabled until its address is known) |
+| `kernel/sm4450-xiaomi-sky.dts` | device tree on top of upstream `sm4450.dtsi` |
+| `kernel/*.patch` | kernel patches, each with what, why and how tested |
 | `kernel/config-additions` | merged on top of the arm64 `defconfig` |
 | `pmaports/linux-postmarketos-qcom-sm4450` | mainline kernel package |
-| `pmaports/device-xiaomi-sky` | device package and `deviceinfo` |
+| `pmaports/device-xiaomi-sky` | device package: `deviceinfo`, ADSP and USB services, charge limit, slot switching |
 | `build.sh` | copies both into pmaports and builds them |
+| `tools/` | bring-up helpers; `gpt-slots.py` checks a partition table dump, `magisk-switch-cheipos/` is the Android side of slot switching, `sd-writer/` writes the image to the card on phones with no card reader |
 
-There is no `install.json` yet: the installer offers a device once it boots
-to Cheip OS.
-
-## Next, in order
-
-1. **Splash framebuffer.** Done in the DTS from the stock XIG03 firmware
-   (`0xb8000000`): the boot log should show on screen through simpledrm,
-   which is also how the Lumia draws. Not seen on a phone yet.
-2. **PMIC and SPMI** (PM4450 / PM7250B family in the vendor tree):
-   regulators, power key, volume keys, charger.
-3. **UFS** and **USB** (`dwc3`, peripheral mode): rootfs on internal storage
-   and `ssh user@172.16.42.1`. This is where the port becomes usable.
-4. **SDHC 2** (microSD), then **touch** (check the vendor DTS: the panel
-   ships with more than one touch IC).
-5. **MDSS + DSI panel**, **Adreno 613** (freedreno), Wi-Fi (WCN3988 via
-   ath10k), audio, modem.
-
-From the stock XIG03 firmware (V14.0.2.0): SoC id 568 (SM4450, "Ravelin"),
-panels `xiaomi_m19_42_03_0b` / `0c` (DSC video mode, I2C backlight), Focaltech
-touch, Goodix fingerprint, FourSemi FS15xx speaker amplifier, TrustZone GPIOs
-0–3 and 18–21.
-
-The vendor kernel source is on Xiaomi's GitHub
-(`MiCode/Xiaomi_Kernel_OpenSource`, branch for `sky`): the board DTS there
-holds the register addresses, GPIOs and regulators for each step.
-
-## Install (by hand, for porting)
+## Install (by hand)
 
 You need: Mi Unlock (the waiting period applies), a Linux PC with
-pmbootstrap, and a backup of `boot`, `vendor_boot` and `dtbo` made while the
-stock system works.
+pmbootstrap, a microSD card of 16 GB or more, and Android working on slot b.
+
+Things this phone does differently:
+
+- **`fastboot boot` does not work** on this bootloader: images have to be
+  flashed. Cheip OS uses slot a (`boot_a`, `dtbo_a`); Android on slot b is
+  not touched.
+- **`dtbo_a` must be erased.** The bootloader applies the vendor overlay on
+  top of the boot DTB; it does not fit mainline and the phone stays black.
+- **The boot LUN has to match the slot.** `fastboot --set-active` handles it.
 
 ```sh
 sh devices/xiaomi-sky/build.sh
-pmbootstrap init                 # device: xiaomi-sky, ui: cheip (see docs/PORTING.md step 3)
-pmbootstrap install
-# reboot the phone to fastboot (power + volume down), then:
-pmbootstrap flasher boot         # fastboot boot: writes nothing to the phone
+pmbootstrap init                      # device: xiaomi-sky (see docs/PORTING.md step 3)
+pmbootstrap install --sdcard=/dev/sdX # the microSD card in a card reader
+# phone in fastboot (power + volume down):
+fastboot flash boot_a <work>/chroot_rootfs_xiaomi-sky/boot/boot.img
+fastboot erase dtbo_a
+fastboot --set-active=a
+fastboot reboot
 ```
 
-`fastboot boot` leaves the stock system as it was: a reboot goes back to
-MIUI / HyperOS. Don't `fastboot flash` anything until UFS works.
+After the first boot, copy the firmware from the phone's own partitions
+(ADSP from `modem_a` for battery and charging, Wi-Fi, Bluetooth): which file
+goes where is in [STATUS.md](STATUS.md). It is not in git.
+
+No card reader: `tools/sd-writer/` builds a one-off boot image that copies
+`pmos.img.gz` from the card's FAT partition into RAM and writes it to the
+card.
+
+Back to Android: `fastboot --set-active=b`. Once Cheip OS runs, switching
+needs no PC:
+
+- **Cheip OS to Android:** hold Volume Up for 3 s and release, or run
+  `switch-crdroid`.
+- **Android to Cheip OS** (rooted Android): install
+  `tools/magisk-switch-cheipos` as a Magisk module and press its Action
+  button.
+
+Both do what Android's boot HAL does: swap the type GUIDs of every A/B
+partition and set the UFS boot LUN. Do not use `qbootctl -s` on this
+phone: it swaps only part of the partitions and the bootloader then refuses
+both slots. If that ever happens, a GPT backup flashed with
+`fastboot flash partition:N gpt_bothN.bin` brings it back, so dump the
+partition tables (first and last MiB of each `/dev/block/sdX`) before
+experimenting.
+
+## Notes
+
+The vendor kernel source is on Xiaomi's GitHub
+(`MiCode/Xiaomi_Kernel_OpenSource`, branch `sky-t-oss`); the board DTS there
+holds the register addresses, GPIOs and regulators. Firmware (ADSP, Wi-Fi,
+Bluetooth, touch) comes from the phone's own partitions and is not in git.

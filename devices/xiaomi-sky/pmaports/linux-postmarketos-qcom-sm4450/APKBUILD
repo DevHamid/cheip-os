@@ -1,4 +1,4 @@
-# Maintainer: Eugenio Casale <cheipstudio@gmail.com>
+# Maintainer: manjuu08 <manjuu08@users.noreply.github.com>
 # Mainline kernel for the Snapdragon 4 Gen 2 (SM4450), Cheip OS bring-up.
 # build.sh copies the DTS, config-additions and kernel/*.patch next to this file.
 _flavor=postmarketos-qcom-sm4450

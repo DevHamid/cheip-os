@@ -6,20 +6,23 @@
   "ram": "4 GB or more",
   "pmos_device": "xiaomi-sky",
   "status": "port",
-  "maintainer": "cheipstudio-cmyk",
-  "works": [],
-  "missing": [
-    "display",
-    "touch",
+  "maintainer": "manjuu08",
+  "works": [
     "storage",
     "usb",
     "wifi",
     "charging",
+    "buttons"
+  ],
+  "missing": [
+    "display",
+    "touch",
     "gpu",
     "audio",
     "modem",
     "camera",
-    "suspend"
+    "suspend",
+    "bluetooth"
   ],
   "install": "fastboot"
 }

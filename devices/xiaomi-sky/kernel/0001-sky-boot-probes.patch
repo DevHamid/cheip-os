@@ -1,4 +1,4 @@
-From: Cheip OS <cheipstudio@gmail.com>
+From: Cheip OS <noreply@cheipos>
 Subject: [PATCH] init: sky_probe=N bring-up checkpoints (xiaomi-sky)
 
 Not for upstream. The Redmi 12 5G has no reachable serial port and the
