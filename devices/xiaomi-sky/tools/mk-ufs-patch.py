@@ -108,10 +108,12 @@ def phy_patch(src, t):
 
 
 def regulator_patch(src):
-    data = """/* shortcut: only the PM6450 LDOs UFS, the SD card and USB use; add the rest with their types later */
+    data = """/* shortcut: only the PM6450 LDOs UFS, SD card, USB and Wi-Fi use; add the rest with their types later */
 static const struct rpmh_vreg_init_data pm6450_vreg_data[] = {
 	RPMH_VREG("ldo5",   "ldo%s5",  &pmic5_nldo,      NULL),
+	RPMH_VREG("ldo11",  "ldo%s11", &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo13",  "ldo%s13", &pmic5_nldo,      NULL),
+	RPMH_VREG("ldo14",  "ldo%s14", &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo16",  "ldo%s16", &pmic5_nldo,      NULL),
 	RPMH_VREG("ldo19",  "ldo%s19", &pmic5_pldo,      NULL),
 	RPMH_VREG("ldo23",  "ldo%s23", &pmic5_pldo,      NULL),

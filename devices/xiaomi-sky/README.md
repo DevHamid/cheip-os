@@ -3,12 +3,10 @@
 Also sold as Redmi Note 12R and POCO M6 Pro 5G. Snapdragon 4 Gen 2
 (SM4450), arm64, 1080x2460 screen, UFS storage, microSD.
 
-## Status: port, stage 1
+## Status
 
-Cheip OS does not run on this phone yet. Mainline Linux knows only the
-core of the SM4450: CPUs, clocks, interrupts and one serial port. Storage,
-USB, the PMIC, the screen and the GPU have no upstream nodes, so the
-kernel can reach the initramfs and stop there.
+pmOS boots from the microSD card to a login with USB networking and Wi-Fi.
+What works, per component: [STATUS.md](STATUS.md).
 
 What is in this folder:
 

@@ -3,14 +3,16 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=5
+pkgrel=6
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="postmarketos-base linux-postmarketos-qcom-sm4450 mkbootimg"
 makedepends="devicepkg-dev"
-source="deviceinfo"
+source="deviceinfo
+	90-xiaomi-sky-wpss.rules
+	"
 
 build() {
 	devicepkg_build $startdir $pkgname
@@ -18,6 +20,8 @@ build() {
 
 package() {
 	devicepkg_package $startdir $pkgname
+	install -Dm644 "$srcdir"/90-xiaomi-sky-wpss.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/90-xiaomi-sky-wpss.rules
 }
 
 sha512sums="SKIP"
