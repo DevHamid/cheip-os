@@ -14,7 +14,7 @@ Last updated: 2026-12-07
 | USB (peripheral) | dwc3 + femto PHY | Works | USB networking + SSH at 172.16.42.1. The ADSP's charger detection drops it on start and on every plug-in; `xiaomi-sky-usb-fix` rebinds the controller (~7 s) |
 | USB OTG / host | Type-C | Not working | |
 | Wi-Fi | Qualcomm WCN3988 on WPSS (ath10k_snoc) | Works | 2.4 + 5 GHz; WPSS started by a udev rule at boot, NetworkManager reconnects; random MAC each boot |
-| Bluetooth | WCN3988 | Not working | |
+| Bluetooth | WCN3988 on UART (QUP wrapper 0 SE2) | Partial | Chip starts, firmware `cmbtfw13.tlv` + `cmnv13_jp.bin` loads, address from `bootmac`, BlueZ sees it. Commands sent after the chip's IBS sleep get no answer (22 wakes sent, 3 acks), so scanning crashes it |
 | Battery / fuel gauge | ADSP battery manager (pmic-glink, qcom_battmgr) | Works | Level, voltage, temperature, health. Needs the ADSP firmware from `modem_a` in `/lib/firmware/qcom/sm4450/xiaomi/sky/` |
 | Charger | ADSP (pmic-glink, ucsi) | Works | Plug-in detected (USB type, online, current) |
 | GPU | Adreno 613 | Not working | not in mainline |

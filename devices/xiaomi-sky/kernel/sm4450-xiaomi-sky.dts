@@ -254,6 +254,7 @@
 
 	aliases {
 		serial0 = &uart7;
+		serial1 = &uart2;
 	};
 
 	chosen {
@@ -387,6 +388,14 @@
 			regulator-name = "vreg_l14b_1p304";
 			regulator-min-microvolt = <1304000>;
 			regulator-max-microvolt = <1304000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		/* Bluetooth vddio; stock range 1.7-1.9 V */
+		vreg_l21b_1p8: ldo21 {
+			regulator-name = "vreg_l21b_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
@@ -725,6 +734,64 @@
 	};
 
 
+	/* Bluetooth UART: CTS, RFR, TX, RX; pulls as on the Fairphone 4 (WCN3988) */
+	qup_uart2_default: qup-uart2-default-state {
+		cts-pins {
+			pins = "gpio14";
+			function = "qup0_se2";
+			drive-strength = <2>;
+			bias-bus-hold;
+		};
+
+		rts-pins {
+			pins = "gpio15";
+			function = "qup0_se2";
+			drive-strength = <2>;
+			bias-disable;
+		};
+
+		tx-pins {
+			pins = "gpio16";
+			function = "qup0_se2";
+			drive-strength = <2>;
+			bias-disable;
+		};
+
+		rx-pins {
+			pins = "gpio17";
+			function = "qup0_se2";
+			drive-strength = <2>;
+			bias-pull-up;
+		};
+	};
+
+	/* RX as a GPIO so the controller can wake the host through it */
+	qup_uart2_sleep: qup-uart2-sleep-state {
+		cts-pins {
+			pins = "gpio14";
+			function = "gpio";
+			bias-bus-hold;
+		};
+
+		rts-pins {
+			pins = "gpio15";
+			function = "gpio";
+			bias-pull-down;
+		};
+
+		tx-pins {
+			pins = "gpio16";
+			function = "gpio";
+			bias-pull-up;
+		};
+
+		rx-pins {
+			pins = "gpio17";
+			function = "gpio";
+			bias-pull-up;
+		};
+	};
+
 	qup_spi_se6_default: qup-spi-se6-default-state {
 		pins = "gpio26", "gpio27", "gpio50", "gpio51";
 		function = "qup1_se1";
@@ -914,4 +981,43 @@
 
 &usb_1 {
 	iommus = <&apps_smmu 0x540 0x0>;
+};
+
+/* QUP wrapper 0 (stock qupv3_0_geni_se@9c0000), not in sm4450.dtsi yet */
+&soc {
+	qupv3_id_1: geniqup@9c0000 {
+		compatible = "qcom,geni-se-qup";
+		reg = <0x0 0x009c0000 0x0 0x2000>;
+		clocks = <&gcc GCC_QUPV3_WRAP_0_M_AHB_CLK>,
+			 <&gcc GCC_QUPV3_WRAP_0_S_AHB_CLK>;
+		clock-names = "m-ahb", "s-ahb";
+		iommus = <&apps_smmu 0x163 0x0>;
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* stock qupv3_se2_4uart (hsuart0), RX wakeup on GPIO 17 */
+		uart2: serial@988000 {
+			compatible = "qcom,geni-uart";
+			reg = <0x0 0x00988000 0x0 0x4000>;
+			clocks = <&gcc GCC_QUPV3_WRAP0_S2_CLK>;
+			clock-names = "se";
+			interrupts-extended = <&intc GIC_SPI 603 IRQ_TYPE_LEVEL_HIGH>,
+					      <&tlmm 17 IRQ_TYPE_EDGE_FALLING>;
+			pinctrl-0 = <&qup_uart2_default>;
+			pinctrl-1 = <&qup_uart2_sleep>;
+			pinctrl-names = "default", "sleep";
+
+			/* WCN3988 Bluetooth; supplies as the stock bt_wcn3990 node */
+			bluetooth {
+				compatible = "qcom,wcn3988-bt";
+				vddio-supply = <&vreg_l21b_1p8>;
+				vddxo-supply = <&vreg_l23b_1p8>;
+				vddrf-supply = <&vreg_l14b_1p304>;
+				vddch0-supply = <&vreg_l7e_3p0>;
+				swctrl-gpios = <&tlmm 56 GPIO_ACTIVE_HIGH>;
+				max-speed = <3200000>;
+			};
+		};
+	};
 };
