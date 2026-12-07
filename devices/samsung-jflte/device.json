@@ -19,6 +19,7 @@
     "power-key",
     "volume-keys",
     "home-key",
+    "touch-keys",
     "cpufreq",
     "browser",
     "youtube"
@@ -29,7 +30,6 @@
     "camera",
     "flashlight",
     "vibration",
-    "touch-keys",
     "modem",
     "gps",
     "suspend",

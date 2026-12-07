@@ -43,6 +43,7 @@ Működik: kijelző (60 Hz), érintés, grafikus gyorsítás (GPU), Wi-Fi, hang
 (hangszóró, egyszerre több program is szólhat), a fülhallgató
 csatlakoztatásának érzékelése, Bluetooth (bekapcsolás, keresés), töltés
 és akkumulátor, USB-hálózat, bekapcsoló-, hangerő- és Home gomb, a
+Menü és a Vissza érintőgomb (a világításukkal együtt), a
 processzor órajelének szabályozása (legfeljebb 1,89 GHz), böngésző,
 YouTube a böngészőben (360p).
 
@@ -53,10 +54,7 @@ még nem használja; a felület saját képernyőképei feketék.
 
 Még nem működik: automatikus forgatás, fény- és közelségérzékelő (a
 kernel még nem ismeri őket), kamera és zseblámpa, rezgés, mobilhálózat
-(hívás, SMS, mobilnet), GPS, mély alvás, valamint a Home gomb melletti
-Menü és Vissza érintőgomb. Ezeket egy külön Cypress-chip kezeli, amelyhez
-a hivatalos kernelben még nincs leírás. A felület már kezeli a két
-gombot, csak a kernelnek kell majd továbbítania a lenyomásukat.
+(hívás, SMS, mobilnet), GPS, mély alvás.
 
 ## Mit javít ez a mappa
 
