@@ -121,6 +121,16 @@ Back to LineageOS: `fastboot set_active b`.
   the card is up. `lg-mh2lm-alsa.conf` makes them the default device, with
   a software `Master` volume for the shell. Through `dmix` the DSP never
   took a sample, so one stream plays at a time.
+- **One stopped stream broke sound until reboot.** Mainline `q6asm-dai`
+  only closed the previous DSP stream on prepare when it was running.
+  After a stop (an underrun, or GStreamer's alsasink, which the shell plays
+  its sounds with, dropping and preparing again) the DSP refused the second
+  open (EALREADY), the client was freed with its session still open, and
+  every later playback failed with "Memory_map_regions failed". Patch 0006
+  closes it whenever it was opened, and starts it again from the top of
+  the buffer: with the old queue position kept, nothing was sent to the
+  DSP after the new prepare and the stream stalled. Do not stop the ADSP
+  to recover: the stop hung and the phone stopped answering.
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 
