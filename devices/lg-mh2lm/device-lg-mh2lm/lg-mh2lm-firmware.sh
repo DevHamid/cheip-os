@@ -132,8 +132,57 @@ link_all() {
 	log "firmware from modem$slot and vendor$slot"
 }
 
+# The sound card comes up once the ADSP runs. Route the first front end to
+# the two CS35L41 amplifiers on SEC MI2S (bottom speaker left, earpiece
+# right) and the handset mic (AMIC1 on the WCD9340) to the second, with the
+# levels of LG's audio HAL for its paths that bypass the amplifiers' DSP:
+# AMP PCM Gain 17, Digital PCM Volume 817 (0 dB), ADC1 Volume 6. Then open
+# the softvol of lg-mh2lm-alsa.conf once, which creates "Master".
+audio() {
+	i=0
+	until grep -q ThinQ /proc/asound/cards 2>/dev/null; do
+		i=$((i + 1))
+		[ "$i" -gt 60 ] && { log "no sound card"; return 1; }
+		sleep 1
+	done
+	set_ctl() { amixer -q -c ThinQ cset name="$1" "$2" || log "audio: $1 failed"; }
+
+	set_ctl "SEC_MI2S_RX Audio Mixer MultiMedia1" on
+	for s in L R; do
+		set_ctl "$s PCM Source" ASP
+		set_ctl "$s Analog PCM Volume" 17
+		set_ctl "$s Digital PCM Volume" 817
+	done
+
+	set_ctl "AMIC MUX0" ADC1
+	set_ctl "ADC MUX0" AMIC
+	set_ctl "CDC_IF TX0 MUX" DEC0
+	set_ctl "AIF1_CAP Mixer SLIM TX0" on
+	set_ctl "ADC1 Volume" 6
+	set_ctl "MultiMedia2 Mixer SLIMBUS_0_TX" on
+
+	aplay -q -D lg_play -t raw -f S16_LE -r 48000 -c 2 -s 4800 /dev/zero ||
+		log "audio: no Master volume"
+	# softvol starts at its top, 0 dB: start halfway instead
+	amixer -q -c ThinQ -M set Master 50%
+	log "audio: speakers and mic routed"
+}
+
+# Bluetooth asked for its patch at probe, before it was linked here, and
+# gave up: probe it again now
+bt_reprobe() {
+	drv=/sys/bus/serial/drivers/hci_uart_qca
+	for d in "$drv"/serial*; do
+		[ -e "$d" ] || continue
+		echo "${d##*/}" > "$drv/unbind"
+		echo "${d##*/}" > "$drv/bind" || log "bluetooth did not probe again"
+	done
+}
+
 start() {
 	link_all
+	bt_reprobe
+	audio </dev/null >/dev/null 2>&1 &
 
 	# The DSPs tried to boot at probe, before the firmware was here
 	for r in /sys/class/remoteproc/remoteproc*; do
@@ -151,5 +200,6 @@ start() {
 case "${1:-start}" in
 	start) start ;;
 	link) link_all ;; # firmware in place, nothing started
-	*) echo "usage: $0 [start|link]" >&2; exit 1 ;;
+	audio) audio ;;
+	*) echo "usage: $0 [start|link|audio]" >&2; exit 1 ;;
 esac

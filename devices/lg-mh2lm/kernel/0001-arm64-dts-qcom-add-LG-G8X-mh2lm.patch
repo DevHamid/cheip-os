@@ -21,6 +21,11 @@ Wi-Fi: the four WCN3990 rails stay on. ath10k enables them only once
 the firmware is ready, but the firmware powers up the WLAN core before
 that and crashes when the rails were switched off as unused.
 
+Bluetooth: the WCN3990's UART on QUP13, with the Wi-Fi rails. Audio: the
+two Cirrus CS35L41 amplifiers (bottom speaker and earpiece) on I2C4 and
+SEC MI2S, the WCD9340 on SLIMbus for the microphones and the headset
+jack, as in LG's sound device tree; their GPIOs are no longer reserved.
+
 Firmware names follow qcom/sm8150/LG/mh2lm/; the blobs stay on the
 phone's own partitions. rmtfs moves after cdsp_mem, since LG's tz_mem
 covers mainline's fixed rmtfs place.
@@ -39,10 +44,10 @@ index 2121fd8..cd64029 100644
  dtb-$(CONFIG_ARCH_QCOM)	+= sm8150-mtp.dtb
 diff --git a/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts b/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts
 new file mode 100644
-index 0000000..4e66e7f
+index 0000000..f6353a8
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,1071 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * LG G8X ThinQ (mh2lm), Snapdragon 855 (SM8150).
@@ -63,7 +68,9 @@ index 0000000..4e66e7f
 +#include <dt-bindings/interrupt-controller/irq.h>
 +#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 +#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/sound/qcom,q6asm.h>
 +#include "sm8150.dtsi"
++#include "sm8150-wcd9340.dtsi"
 +#include "pm8150.dtsi"
 +#include "pm8150b.dtsi"
 +#include "pm8150l.dtsi"
@@ -95,6 +102,7 @@ index 0000000..4e66e7f
 +
 +	aliases {
 +		display0 = &framebuffer;
++		hsuart0 = &uart13;
 +	};
 +
 +	/* LG BL-T42 */
@@ -587,6 +595,60 @@ index 0000000..4e66e7f
 +	status = "okay";
 +};
 +
++/*
++ * Two Cirrus CS35L41 amplifiers on SEC MI2S, as in LG's
++ * sm8150-mh2lm_common-sound-cs35l41.dtsi: the bottom speaker (left) and
++ * the earpiece (right), which LG also plays as the second speaker.
++ */
++&i2c4 {
++	clock-frequency = <400000>;
++
++	status = "okay";
++
++	cs35l41_l: speaker-amp@40 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x40>;
++
++		interrupts-extended = <&tlmm 26 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 36 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-0 = <&cs35l41_l_int_default &cs35l41_reset_default>;
++		pinctrl-names = "default";
++
++		#sound-dai-cells = <1>;
++		sound-name-prefix = "L";
++
++		cirrus,boost-peak-milliamp = <4500>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-src-select = <4>;
++		cirrus,gpio2-output-enable;
++	};
++
++	cs35l41_r: speaker-amp@41 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x41>;
++
++		interrupts-extended = <&tlmm 125 IRQ_TYPE_LEVEL_LOW>;
++		/* shared with the left amplifier, which drives it */
++		reset-gpios = <&tlmm 36 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-0 = <&cs35l41_r_int_default>;
++		pinctrl-names = "default";
++
++		#sound-dai-cells = <1>;
++		sound-name-prefix = "R";
++
++		cirrus,boost-peak-milliamp = <4500>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-src-select = <4>;
++		cirrus,gpio2-output-enable;
++	};
++};
++
 +&i2c17 {
 +	clock-frequency = <400000>;
 +
@@ -695,6 +757,28 @@ index 0000000..4e66e7f
 +	status = "okay";
 +};
 +
++&q6afedai {
++	dai@18 {
++		reg = <SECONDARY_MI2S_RX>;
++		/* SD1 out to the amplifiers (SD0 is their feedback) */
++		qcom,sd-lines = <1>;
++	};
++};
++
++&q6asmdai {
++	dai@0 {
++		reg = <0>;
++	};
++
++	dai@1 {
++		reg = <1>;
++	};
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
 +&qupv3_id_2 {
 +	status = "okay";
 +};
@@ -719,16 +803,178 @@ index 0000000..4e66e7f
 +	status = "okay";
 +};
 +
++&sound {
++	compatible = "qcom,sm8150-sndcard";
++	model = "LG G8X ThinQ";
++
++	pinctrl-0 = <&sec_mi2s_active &sec_mi2s_sd0_active &sec_mi2s_sd1_active>;
++	pinctrl-names = "default";
++
++	/* Microphones as in LG's sound-tavil routing */
++	/*
++	 * The codec's digital core runs from MCLK: capture needs it too, or
++	 * the decimators send nothing but zeros
++	 */
++	audio-routing = "RX_BIAS", "MCLK",
++			"AIF1 CAP", "MCLK",
++			"AIF2 CAP", "MCLK",
++			"AIF3 CAP", "MCLK",
++			"AMIC1", "MIC BIAS1",
++			"AMIC2", "MIC BIAS2",
++			"AMIC3", "MIC BIAS3",
++			"AMIC4", "MIC BIAS4";
++
++	mm1-dai-link {
++		link-name = "MultiMedia1";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
++		};
++	};
++
++	mm2-dai-link {
++		link-name = "MultiMedia2";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
++		};
++	};
++
++	speaker-dai-link {
++		link-name = "Speaker Playback";
++
++		cpu {
++			sound-dai = <&q6afedai SECONDARY_MI2S_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&cs35l41_l 0>, <&cs35l41_r 0>;
++		};
++	};
++
++	slim-dai-link {
++		link-name = "SLIM Playback";
++
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&wcd9340 0>; /* AIF1_PB */
++		};
++	};
++
++	slimcap-dai-link {
++		link-name = "SLIM Capture";
++
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_TX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&wcd9340 1>; /* AIF1_CAP */
++		};
++	};
++};
++
 +&tlmm {
 +	/*
 +	 * LG's TrustZone owns an unknown set of GPIOs: reading any of them
 +	 * (gpiolib does at probe) is a NOC error and a crash. Reserve all but
-+	 * the ones LG's kernel drives itself: panel reset (6), TE (8), touch
-+	 * reset (54), I2C17 (55, 56), touch VCL (59), touch interrupt (122)
-+	 * and touch VDD (152). UFS reset (175) is not a GPIO here.
++	 * the ones LG's kernel drives itself: panel reset (6), TE (8),
++	 * amplifier interrupt (26), amplifier reset (36), Bluetooth UART
++	 * (43-46), I2C4 (51, 52), touch reset (54), I2C17 (55, 56), touch VCL
++	 * (59), touch interrupt (122), codec interrupt (123), amplifier
++	 * interrupt (125), SEC MI2S (126-129), codec reset (143) and touch
++	 * VDD (152). UFS reset (175) is not a GPIO here.
 +	 */
-+	gpio-reserved-ranges = <0 6>, <7 1>, <9 45>, <57 2>, <60 62>,
-+			       <123 29>, <153 22>;
++	gpio-reserved-ranges = <0 6>, <7 1>, <9 17>, <27 9>, <37 6>,
++			       <47 4>, <53 1>, <57 2>, <60 62>, <124 1>,
++			       <130 13>, <144 8>, <153 22>;
++
++	cs35l41_l_int_default: cs35l41-l-int-default-state {
++		pins = "gpio26";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	cs35l41_r_int_default: cs35l41-r-int-default-state {
++		pins = "gpio125";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	cs35l41_reset_default: cs35l41-reset-default-state {
++		pins = "gpio36";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	qup_uart13_default: qup-uart13-default-state {
++		pins = "gpio43", "gpio44", "gpio45", "gpio46";
++		function = "qup13";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	qup_uart13_sleep: qup-uart13-sleep-state {
++		pinmux {
++			pins = "gpio43", "gpio44", "gpio45", "gpio46";
++			function = "gpio";
++		};
++
++		/* CTS and RTS pulled down, as the Bluetooth chip expects */
++		pinconf-cts-rts {
++			pins = "gpio43", "gpio44";
++			bias-pull-down;
++		};
++
++		pinconf-tx {
++			pins = "gpio45";
++			bias-pull-up;
++		};
++
++		pinconf-rx {
++			pins = "gpio46";
++			bias-pull-up;
++		};
++	};
++
++	sec_mi2s_active: sec-mi2s-active-state {
++		pins = "gpio126", "gpio127";
++		function = "sec_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	sec_mi2s_sd0_active: sec-mi2s-sd0-active-state {
++		pins = "gpio128";
++		function = "sec_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	sec_mi2s_sd1_active: sec-mi2s-sd1-active-state {
++		pins = "gpio129";
++		function = "sec_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
 +
 +	panel_reset_default: panel-reset-default-state {
 +		pins = "gpio6";
@@ -770,6 +1016,31 @@ index 0000000..4e66e7f
 +		function = "gpio";
 +		drive-strength = <2>;
 +		bias-disable;
++	};
++};
++
++/* WCN3990 Bluetooth, on the same rails as its Wi-Fi */
++&uart13 {
++	/delete-property/ interrupts;
++	interrupts-extended = <&intc GIC_SPI 585 IRQ_TYPE_LEVEL_HIGH>,
++			      <&tlmm 46 IRQ_TYPE_EDGE_FALLING>;
++
++	pinctrl-0 = <&qup_uart13_default>;
++	pinctrl-1 = <&qup_uart13_sleep>;
++	pinctrl-names = "default", "sleep";
++
++	status = "okay";
++
++	bluetooth: bluetooth {
++		compatible = "qcom,wcn3990-bt";
++
++		vddio-supply = <&vreg_l1a_0p75>;
++		vddxo-supply = <&vreg_l7a_1p8>;
++		vddrf-supply = <&vreg_l2c_1p3>;
++		vddch0-supply = <&vreg_l11c_3p3>;
++		max-speed = <3200000>;
++		/* LG's patch and NV data, under the names LG gave them */
++		firmware-name = "crnv21.bin", "crbtfw21.tlv";
 +	};
 +};
 +
@@ -822,6 +1093,23 @@ index 0000000..4e66e7f
 +	vdda-pll-supply = <&vdda_usb_ss_dp_core_1>;
 +
 +	status = "okay";
++};
++
++/* WCD9340 on SLIMbus: microphones and the headset jack */
++&wcd9340 {
++	reset-gpios = <&tlmm 143 GPIO_ACTIVE_HIGH>;
++
++	vdd-buck-sido-supply = <&vreg_s4a_1p8>;
++	vdd-buck-supply = <&vreg_s4a_1p8>;
++	vdd-tx-supply = <&vreg_s4a_1p8>;
++	vdd-rx-supply = <&vreg_s4a_1p8>;
++	vdd-io-supply = <&vreg_s4a_1p8>;
++
++	qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000
++						  500000 500000 500000 500000>;
++	qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
++	qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
++	qcom,hphl-jack-type-normally-open;
 +};
 +
 +&wifi {

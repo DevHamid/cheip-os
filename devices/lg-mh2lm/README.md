@@ -3,15 +3,16 @@
 Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
 (`aarch64`). Tested on the LM-G850UM.
 
-Status: **port**. Plain postmarketOS boots from its rootfs on the phone
-(`fastboot boot`, nothing flashed to `boot`), with SSH over USB and stable
-UFS storage. No display driver yet, and Cheip OS is not on it yet.
+Status: **port**. Cheip OS boots from its rootfs on the phone (`fastboot
+boot`, nothing flashed to `boot`). Display, touch, Wi-Fi, Bluetooth, the
+speakers and the handset mic work; SSH over USB, stable UFS storage.
 
 ## Files
 
 | Path | Goes to |
 |---|---|
-| `kernel/0001-arm64-dts-qcom-add-LG-G8X-mh2lm.patch` | `device/testing/linux-postmarketos-qcom-sm8150/` in pmaports, after the package's own patches (it is `0004` there), listed in `source=` |
+| `kernel/*.patch` | `device/testing/linux-postmarketos-qcom-sm8150/` in pmaports, after the package's own patches (numbered from `0004` there), listed in `source=` |
+| `kernel/config-additions` | options set in that package's config |
 | `device-lg-mh2lm/` | `device/testing/device-lg-mh2lm/` in pmaports |
 
 The kernel is `linux-postmarketos-qcom-sm8150` (mainline fork shared with
@@ -81,8 +82,11 @@ Back to LineageOS: `fastboot set_active b`.
   written. `echo b > /proc/sysrq-trigger` afterwards lands in fastboot.
 - **Watchdog.** LG's bootloader leaves the SoC watchdog running, so
   `qcom-wdt` is in `modules-initfs` (otherwise it bites about 35 s in).
-- **GPIOs.** All TLMM GPIOs are reserved in the device tree: TrustZone owns
-  some of them and reading one is a NOC error. To narrow down later.
+- **GPIOs.** TrustZone owns some TLMM GPIOs and touching one is a NOC
+  error, so the device tree reserves every pin except those LG's own kernel
+  uses: the Bluetooth UART (43–46), the amplifiers' interrupts and reset
+  (26, 36, 125) and SEC MI2S (126–129). Other SM8150 boards reserve
+  126–129; here they carry the speaker audio.
 - **Display.** The panel is a command-mode DSI panel: it keeps the last
   frame (LG logo with a white dotted line) until a real display driver runs.
   Vol Down + Power forces a reset.
@@ -99,6 +103,24 @@ Back to LineageOS: `fastboot set_active b`.
   in a loop and the phone ends in a watchdog reset. LG's own driver sends
   no BDF; the firmware loads `bdwlan.bin` from the modem partition. So the
   firmware script builds a `board-2.bin` from that file at boot, in RAM.
+- **Bluetooth.** WCN3990 on UART 13. From its ROM version btqca would ask
+  for `crbtfw01.tlv`/`crnv01.bin`; LG ships `crbtfw21.tlv`/`crnv21.bin`
+  on the vendor partition, so the device tree names those
+  (`firmware-name`) and the firmware script links them.
+- **Speakers.** Two Cirrus CS35L41 amplifiers on I2C 4 (0x40 bottom
+  speaker, 0x41 earpiece, which LG also uses as the second speaker), fed
+  over SEC MI2S. The amplifiers play without their DSP (`PCM Source` ASP),
+  at the level LG's audio HAL uses for its paths that bypass it; LG's
+  speaker protection firmware is not loaded yet.
+- **Mics.** The WCD9340 codec on SLIMbus. Its digital core runs from MCLK,
+  and the stock routing only turns MCLK on for playback: recording then
+  gives exact zeros. The device tree routes MCLK to the capture interfaces
+  too. Handset mic: AMIC1 on ADC1, the second front end (MultiMedia2),
+  because one front end cannot play and record at once.
+- **Sound setup.** `lg-mh2lm-firmware` routes the speakers and the mic once
+  the card is up. `lg-mh2lm-alsa.conf` makes them the default device, with
+  a software `Master` volume for the shell. Through `dmix` the DSP never
+  took a sample, so one stream plays at a time.
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 
@@ -107,11 +129,12 @@ Back to LineageOS: `fastboot set_active b`.
 1. Collect data from LineageOS. Done (kept outside the repo).
 2. Plain postmarketOS, booted not flashed. Done: SSH over USB works.
 3. Rootfs on the phone. Done: `OP_a`, boots and stays up.
-4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md): display
-   and touch, USB, battery, Wi-Fi, GPU (`/dev/dri/renderD128`, freedreno
-   a640), sensors, Bluetooth, then audio, modem, camera, suspend.
-5. **Cheip OS on top** (`pmbootstrap config ui cheip`).
-   Done when: the phone starts into the Cheip OS lock screen.
+4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md). Done:
+   display and touch, USB, Wi-Fi, Bluetooth, speakers and handset mic. Next:
+   battery, GPU (`/dev/dri/renderD128`, freedreno a640), sensors, headset
+   jack, modem, camera, suspend.
+5. **Cheip OS on top** (`pmbootstrap config ui cheip`). Done: the phone
+   starts into the Cheip OS lock screen.
 
 ## Data to collect (LineageOS)
 

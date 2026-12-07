@@ -3,12 +3,13 @@ maintainer="Cheip OS <noreply@cheipstudio.org>"
 pkgname=device-lg-mh2lm
 pkgdesc="LG G8X ThinQ"
 pkgver=1
-pkgrel=3
+pkgrel=4
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
 depends="
+	alsa-utils
 	firmware-qcom-adreno-a640
 	linux-firmware-ath10k
 	linux-postmarketos-qcom-sm8150
@@ -26,6 +27,7 @@ install="$pkgname-openrc.post-install"
 source="
 	deviceinfo
 	kernel-cmdline.conf
+	lg-mh2lm-alsa.conf
 	lg-mh2lm-firmware.initd
 	lg-mh2lm-firmware.service
 	lg-mh2lm-firmware.sh
@@ -42,6 +44,10 @@ package() {
 	# Firmware stays on the phone's partitions, see the script
 	install -Dm755 "$srcdir"/lg-mh2lm-firmware.sh \
 		"$pkgdir"/usr/libexec/lg-mh2lm-firmware
+
+	# Default sound device and its Master volume
+	install -Dm644 "$srcdir"/lg-mh2lm-alsa.conf \
+		"$pkgdir"/etc/alsa/conf.d/50-lg-mh2lm.conf
 }
 
 openrc() {
