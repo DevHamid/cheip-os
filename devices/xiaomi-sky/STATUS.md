@@ -13,10 +13,11 @@ Last updated: 2026-12-07
 | Buttons | PMIC pwrkey + resin (volume down), GPIO 53 (volume up) | Works | |
 | USB (peripheral) | dwc3 + femto PHY | Works | USB networking + SSH at 172.16.42.1. The ADSP's charger detection drops it on start and on every plug-in; `xiaomi-sky-usb-fix` rebinds the controller (~7 s) |
 | USB OTG / host | Type-C | Not working | |
-| Wi-Fi | Qualcomm WCN3988 on WPSS (ath10k_snoc) | Works | 2.4 + 5 GHz; WPSS started by a udev rule at boot, NetworkManager reconnects; random MAC each boot |
+| Wi-Fi | Qualcomm WCN3988 on WPSS (ath10k_snoc) | Works | 2.4 + 5 GHz; WPSS started by a udev rule at boot, NetworkManager reconnects. The chip has no MAC of its own (random each boot), but NetworkManager uses a stable one per network |
 | Bluetooth | WCN3988 on UART (QUP wrapper 0 SE2) | Partial | Chip starts, firmware `cmbtfw13.tlv` + `cmnv13_jp.bin` loads, address from `bootmac`, BlueZ sees it. Commands sent after the chip's IBS sleep get no answer (22 wakes sent, 3 acks), so scanning crashes it |
 | Battery / fuel gauge | ADSP battery manager (pmic-glink, qcom_battmgr) | Works | Level, voltage, temperature, health. Needs the ADSP firmware from `modem_a` in `/lib/firmware/qcom/sm4450/xiaomi/sky/` |
 | Charger | ADSP (pmic-glink, ucsi) | Works | Plug-in detected (USB type, online, current) |
+| Charge limit | ADSP `BATT_CHG_CTRL_EN` (kernel/0007) | Untested | `xiaomi-sky-charge-limit` stops charging at 80 % and resumes at 75 % (`/etc/charge-limit.conf`). The firmware accepts the on/off command; whether it really stops charging is not yet checked on a battery below full. The firmware's own charge limit (opcode 0x48) gets no answer |
 | GPU | Adreno 613 | Not working | not in mainline |
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
@@ -27,4 +28,5 @@ Last updated: 2026-12-07
 | Sensors | ADSP-managed | Not working | |
 | Cameras | not identified yet | Not working | |
 | Reboot to bootloader | nvmem reboot-mode (PMK8350 SDAM 0x7148) | Works | `sudo reboot bootloader`; needs kernel/0003 patch. Never use warm reset (hangs) |
+| Slot switching | crDroid boot HAL / `xiaomi-sky-set-slot` | Works | crDroid -> Cheip OS: Magisk module `tools/magisk-switch-cheipos` (action button calls `IBootControl` setActiveBootSlot(0)). Cheip OS -> crDroid: hold Volume Up 3 s and release (`xiaomi-sky-hotkey.service`) or run `switch-crdroid`: `xiaomi-sky-set-slot b` does what the HAL does (swaps the type GUIDs of every A/B pair, 0x3f on the new side, clears the active bit on the old one, both GPT copies) and sets UFS bBootLunEn (1 = slot a, 2 = slot b; ABL refuses a LUN/slot mismatch). Byte-identical to the HAL output (`--test`), refuses a mixed table, writes everything back on failure. Never `qbootctl -s`: it swaps only its sdm845 list and ABL then refuses both slots (`ValidateSlotGuids`); recovered with `fastboot flash partition:4` from a GPT backup |
 | SMMU | apps_smmu @ 0x15000000 | Works | needed by Wi-Fi |
