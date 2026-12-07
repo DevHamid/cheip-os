@@ -15,6 +15,7 @@
     "touch",
     "vibration",
     "backlight",
+    "flashlight",
     "buttons"
   ],
   "missing": [

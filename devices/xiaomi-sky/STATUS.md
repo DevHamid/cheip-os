@@ -22,7 +22,7 @@ Last updated: 2026-12-08
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
 | Haptics | PM7250B LDO vibrator (SPMI SID 9, 0x5300) | Works | Mainline pm8xxx-vibrator (`qcom,pmi632-vib`, same registers); force-feedback input device `pm8xxx_vib_ffmemless` |
-| Flash LED | PMIC flash | Not working | |
+| Flash LED | GPIO-switched flash chip (PM7250B GPIO 5 torch, GPIO 3 flash) | Partial | Torch works as `/sys/class/leds/white:flash` (gpio-leds); the flash pulse is not wired, it would need a timeout |
 | Fingerprint | Goodix | Not working | |
 | NFC | not identified yet | Unknown | |
 | Sensors | ADSP-managed | Not working | |

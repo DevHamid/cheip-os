@@ -10,6 +10,7 @@
 
 #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 #include <dt-bindings/dma/qcom-gpi.h>
+#include <dt-bindings/leds/common.h>
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/interconnect/qcom,icc.h>
 #include <dt-bindings/interconnect/qcom,sm4450.h>
@@ -1195,6 +1196,54 @@
 		iommus = <&apps_smmu 0x176 0x0>;
 		dma-coherent;
 		#dma-cells = <3>;
+	};
+};
+
+/* PM7250B first SID: only its GPIOs (the charger parts are run by the ADSP) */
+&spmi_bus {
+	pmic@8 {
+		compatible = "qcom,pm7250b", "qcom,spmi-pmic";
+		reg = <8 SPMI_USID>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		pm7250b_gpios: gpio@c000 {
+			compatible = "qcom,pm7250b-gpio", "qcom,spmi-gpio";
+			reg = <0xc000>;
+			gpio-controller;
+			gpio-ranges = <&pm7250b_gpios 0 0 12>;
+			#gpio-cells = <2>;
+			interrupt-controller;
+			#interrupt-cells = <2>;
+
+			torch_default: torch-default-state {
+				pins = "gpio5";
+				function = "normal";
+				power-source = <0>;
+				output-low;
+			};
+		};
+	};
+};
+
+/*
+ * Rear flash: a GPIO-switched flash chip (stock qcom,camera-flash with
+ * cam_torch_on = PM7250B GPIO 5 high, cam_flash_on = GPIO 3 high).
+ * shortcut: torch only; the flash pin has no timeout here, add it with
+ * leds-sgm3140 style handling when the camera needs it.
+ */
+/ {
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&torch_default>;
+		pinctrl-names = "default";
+
+		led-0 {
+			function = LED_FUNCTION_FLASH;
+			color = <LED_COLOR_ID_WHITE>;
+			gpios = <&pm7250b_gpios 5 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
 	};
 };
 

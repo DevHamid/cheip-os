@@ -12,7 +12,7 @@ shows the text console through the bootloader framebuffer; touch works, the
 panel driver and the GPU are not there yet.
 
 Works: UFS, microSD, USB peripheral mode, Wi-Fi, battery and charger (ADSP),
-touch, vibration, backlight brightness, buttons, reboot to bootloader, switching to Android and back.
+touch, vibration, backlight brightness, torch, buttons, reboot to bootloader, switching to Android and back.
 Partial: Bluetooth (starts, scanning crashes the chip), screen (console only).
 Per component, with the reasons: [STATUS.md](STATUS.md).
 
