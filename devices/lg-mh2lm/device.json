@@ -6,8 +6,8 @@
   "soc": "Snapdragon 855 (SM8150)",
   "status": "port",
   "maintainer": "Mrrobi",
-  "works": ["usb", "display", "touch", "wifi", "bluetooth", "audio"],
-  "missing": ["charging", "gpu", "rotation", "vibration", "headset jack", "modem", "camera", "suspend"],
+  "works": ["usb", "display", "touch", "wifi", "bluetooth", "audio", "charging"],
+  "missing": ["gpu", "rotation", "vibration", "headset jack", "modem", "camera", "suspend"],
   "install": "fastboot",
   "files": "Kernel: linux-postmarketos-qcom-sm8150 from pmaports with the device tree patch in kernel/. Device package in device-lg-mh2lm/. Bring-up notes in README.md."
 }

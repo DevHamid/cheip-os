@@ -5,7 +5,8 @@ Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
 
 Status: **port**. Cheip OS boots from its rootfs on the phone (`fastboot
 boot`, nothing flashed to `boot`). Display, touch, Wi-Fi, Bluetooth, the
-speakers and the handset mic work; SSH over USB, stable UFS storage.
+speakers, the handset mic and charging work; SSH over USB, stable UFS
+storage.
 
 ## Files
 
@@ -131,6 +132,16 @@ Back to LineageOS: `fastboot set_active b`.
   the buffer: with the old queue position kept, nothing was sent to the
   DSP after the new prepare and the stream stalled. Do not stop the ADSP
   to recover: the stop hung and the phone stopped answering.
+- **Charging.** The PM8150B charger (SMB5) and fuel gauge run with the
+  battery node of the device tree (BL-T42, 4000 mAh, 2 A, 4.4 V where LG
+  allows 4.43 V and 3.3 A with a second charger chip mainline has no
+  driver for). The mainline charger driver programmed SMB5 with the
+  PMI8998 steps: float voltage 4.82 V for a 4.4 V battery, 3.9 A for
+  1.95 A, input limits doubled. Patch 0007 uses the PM8150B steps (50 mA,
+  10 mV from 3.6 V). The PC's port is detected as SDP (500 mA), a wall
+  charger as DCP. The charger's own JEITA compensation stays on: above
+  about 35 °C it charges slower. LG turns it off and limits charging in
+  software instead.
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 
@@ -140,9 +151,9 @@ Back to LineageOS: `fastboot set_active b`.
 2. Plain postmarketOS, booted not flashed. Done: SSH over USB works.
 3. Rootfs on the phone. Done: `OP_a`, boots and stays up.
 4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md). Done:
-   display and touch, USB, Wi-Fi, Bluetooth, speakers and handset mic. Next:
-   battery, GPU (`/dev/dri/renderD128`, freedreno a640), sensors, headset
-   jack, modem, camera, suspend.
+   display and touch, USB, Wi-Fi, Bluetooth, speakers and handset mic,
+   charging and battery. Next: GPU (`/dev/dri/renderD128`, freedreno
+   a640), sensors, headset jack, modem, camera, suspend.
 5. **Cheip OS on top** (`pmbootstrap config ui cheip`). Done: the phone
    starts into the Cheip OS lock screen.
 
