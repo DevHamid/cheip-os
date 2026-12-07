@@ -197,6 +197,11 @@ fn tick() {
     turn(&ui, want);
 }
 
+/// Degrees the interface is turned now (0, 90, 270)
+pub fn current() -> u32 {
+    NOW.with(|n| n.get())
+}
+
 /// The rotate button: portrait to landscape and back, whatever the sensor says
 pub fn rotate_by_hand(ui: &AppWindow) {
     let now = NOW.with(|n| n.get());

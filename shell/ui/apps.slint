@@ -505,37 +505,58 @@ export component NotesApp inherits Rectangle {
 
 // ---------- Fotocamera ----------
 export component CameraApp inherits Rectangle {
-    background: Theme.bg;
-    property <int> mode: 0;
-    property <bool> rec: false;
+    background: #000;
     // landscape (a turned phone, a tablet on its side): the picture on the
     // left, the controls in a column on the right, like a real camera
     property <bool> land: root.width > root.height;
     // portrait: controls under the picture, anchored to the bottom
     property <length> ctl-h: 150px;
+    property <bool> video: Cam.mode == 1;
 
-    RoundButton { x: 12px; y: 30px; icon: Icons.flash; outlined: false; }
+    if Cam.has-flash && !Cam.recording: RoundButton {
+        x: 12px; y: 30px; tint: #fff; outlined: false;
+        icon: Cam.flash == 0 ? Icons.flash-off : Cam.flash == 1 ? Icons.flash : Icons.torch-f;
+        clicked => { Cam.flash-mode(); }
+    }
     AppGear { x: root.land ? root.width - 56px - 112px : root.width - 56px; y: 30px; app: "camera"; }
-    Text { y: 30px; height: 44px; width: root.land ? parent.width - 112px : parent.width; text: "5 MP · 4:3"; color: Theme.muted; font-family: Theme.body; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+    Text {
+        y: 30px; height: 44px; width: root.land ? parent.width - 112px : parent.width;
+        text: Cam.recording ? "" : root.video ? "1280×960 · H.264" : Cam.label;
+        color: #bbb; font-family: Theme.body; font-size: 12px;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
 
-    Rectangle {
+    pic := Rectangle {
         x: 8px; y: root.land ? 78px : 80px;
         width: root.land ? parent.width - 16px - 112px : parent.width - 16px;
         height: root.land ? parent.height - 78px - 16px : parent.height - 80px - root.ctl-h - 12px;
-        border-radius: 12px; background: #161616; clip: true;
-        Rectangle { x: parent.width / 3; width: 1px; background: #2c2c2c; }
-        Rectangle { x: parent.width * 2 / 3; width: 1px; background: #2c2c2c; }
-        Rectangle { y: parent.height / 3; height: 1px; background: #2c2c2c; }
-        Rectangle { y: parent.height * 2 / 3; height: 1px; background: #2c2c2c; }
-        Rectangle { width: 64px; height: 64px; border-width: 1.5px; border-color: Theme.accent; border-radius: 10px; }
-        if !Cam.available: Text {
+        border-radius: 12px; background: #111; clip: true;
+        if Cam.live: Image {
+            width: parent.width; height: parent.height;
+            source: Cam.frame; image-fit: contain;
+        }
+        if !Cam.available || Cam.message != "" || !Cam.live: Text {
             y: parent.height - (root.land ? 84px : 40px); width: parent.width;
-            text: Cam.message; color: Theme.muted; font-family: Theme.body; font-size: 12px;
+            text: !Cam.available || Cam.message != "" ? Cam.message : "Starting camera…";
+            color: #999; font-family: Theme.body; font-size: 12px;
             horizontal-alignment: center;
         }
-        if root.rec: Rectangle {
-            y: 12px; width: 70px; height: 24px; border-radius: 12px; background: Theme.on-primary;
-            Text { text: "● REC"; color: #ff3b30; font-family: Theme.body; font-size: 12px; font-weight: 600; }
+        if Cam.recording: Rectangle {
+            y: 12px; width: 86px; height: 26px; border-radius: 13px; background: #000a;
+            Text { text: "● " + Cam.rec-time; color: #ff3b30; font-family: Theme.body; font-size: 13px; font-weight: 600; }
+        }
+        // the shutter's blink while the photo is taken
+        Rectangle {
+            background: #000;
+            opacity: Cam.busy ? 0.55 : 0;
+            animate opacity { duration: 120ms; }
+        }
+        if Cam.busy: CheipLoader { width: 40px; height: 40px; }
+        if Cam.lens != "" && !Cam.recording: Rectangle {
+            y: parent.height - 52px; width: 44px; height: 44px; border-radius: 22px;
+            background: #000a; border-width: 1px; border-color: #ffffff40;
+            Text { text: Cam.lens; color: #ffd60a; font-family: Theme.body; font-size: 13px; font-weight: 600; }
+            TouchArea { clicked => { Cam.next-lens(); } }
         }
     }
 
@@ -543,46 +564,56 @@ export component CameraApp inherits Rectangle {
     property <length> cx: root.land ? root.width - 56px : root.width / 2;
     property <length> cy: root.land ? root.height / 2 + 14px : root.height - root.ctl-h + 92px;
 
-    if !root.land: HorizontalLayout {
-        y: root.height - root.ctl-h + 4px; height: 32px;
-        alignment: center; spacing: 4px;
-        PillButton { label: "Photo"; solid: root.mode == 0; clicked => { root.mode = 0; root.rec = false; } }
-        PillButton { label: "Video"; solid: root.mode == 1; clicked => { root.mode = 1; root.rec = false; } }
-        PillButton { label: "Portrait"; solid: root.mode == 2; clicked => { root.mode = 2; root.rec = false; } }
-    }
-    // landscape: the modes along the bottom of the picture, the right column
-    // keeps last photo (top), shutter (middle) and flip (bottom) apart
-    if root.land: HorizontalLayout {
-        x: 8px; width: root.width - 16px - 112px; y: root.height - 16px - 48px; height: 36px;
+    if !Cam.recording: HorizontalLayout {
+        x: root.land ? 8px : 0px;
+        width: root.land ? root.width - 16px - 112px : root.width;
+        y: root.land ? root.height - 16px - 48px - 52px : root.height - root.ctl-h + 4px;
+        height: 32px;
         alignment: center; spacing: 6px;
-        PillButton { label: "Photo"; solid: root.mode == 0; clicked => { root.mode = 0; root.rec = false; } }
-        PillButton { label: "Video"; solid: root.mode == 1; clicked => { root.mode = 1; root.rec = false; } }
-        PillButton { label: "Portrait"; solid: root.mode == 2; clicked => { root.mode = 2; root.rec = false; } }
+        PillButton { label: "Photo"; solid: Cam.mode == 0; clicked => { Cam.set-mode(0); } }
+        PillButton { label: "Video"; solid: Cam.mode == 1; clicked => { Cam.set-mode(1); } }
     }
 
-    // last photo
+    // last photo or video
     Rectangle {
         x: root.land ? root.cx - 22px : 32px;
         y: root.land ? 86px : root.cy - 22px;
-        width: 44px; height: 44px; border-radius: 10px;
+        width: 44px; height: 44px; border-radius: 10px; clip: true;
         background: #262626; border-width: 1px; border-color: #3a3a3a;
+        visible: !Cam.recording;
+        if Cam.has-last: Image { width: parent.width; height: parent.height; source: Cam.last; image-fit: cover; }
+        TouchArea { enabled: Cam.has-last; clicked => { Cam.open-last(); } }
     }
     shutter := Rectangle {
         x: root.cx - 36px; y: root.land ? max(140px, (root.height - 72px) / 2 + 20px) : root.cy - 36px; width: 72px; height: 72px;
-        border-radius: 36px; border-width: 3px; border-color: Theme.text;
+        border-radius: 36px; border-width: 3px; border-color: #fff;
+        opacity: Cam.live || Cam.recording ? 1 : 0.4;
         core := Rectangle {
-            width: root.rec ? 26px : (sh.pressed ? 50px : 58px);
+            width: Cam.recording ? 26px : (sh.pressed ? 50px : 58px);
             height: self.width;
-            border-radius: root.rec ? 6px : self.width / 2;
-            background: root.mode == 1 ? #ff3b30 : Theme.text;
+            border-radius: Cam.recording ? 6px : self.width / 2;
+            background: root.video ? #ff3b30 : #fff;
             animate width, border-radius { duration: 220ms; easing: Theme.ease; }
         }
-        sh := TouchArea { clicked => { if (root.mode == 1) { root.rec = !root.rec; } } }
+        sh := TouchArea { enabled: Cam.live || Cam.recording; clicked => { Cam.shutter(); } }
     }
-    RoundButton {
+    if Cam.can-flip && !Cam.recording: RoundButton {
         x: root.land ? root.cx - 22px : root.width - 76px;
         y: root.land ? root.height - 16px - 44px : root.cy - 22px;
-        icon: Icons.flip;
+        icon: Icons.flip; tint: #fff;
+        clicked => { Cam.flip(); }
+    }
+
+    // the last photo or video, full screen: a tap closes it
+    if Cam.review: Rectangle {
+        background: #000;
+        Image { y: 30px; width: parent.width; height: parent.height - 30px - 56px; source: Cam.review-image; image-fit: contain; }
+        Text {
+            y: parent.height - 48px; height: 32px; width: parent.width;
+            text: Cam.review-title; color: #ccc; font-family: Theme.body; font-size: 12px;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+        TouchArea { clicked => { Cam.close-review(); } }
     }
 }
 

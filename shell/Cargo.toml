@@ -24,6 +24,10 @@ required-features = ["screens"]
 name = "wltest"
 required-features = ["native"]
 
+[[bin]]
+name = "camtest"
+required-features = ["native"]
+
 [features]
 default = ["desktop"]
 # Sviluppo su PC: finestra 360x640

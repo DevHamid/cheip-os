@@ -7,6 +7,9 @@ pub mod night;
 pub mod theme_file;
 pub mod ctl_appopts;
 pub mod calc;
+pub mod camera;
+#[cfg(feature = "native")]
+pub mod ctl_camera;
 pub mod calendar;
 pub mod controller;
 pub mod ctl_comm;
