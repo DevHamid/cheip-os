@@ -26,5 +26,5 @@ Last updated: 2026-12-07
 | NFC | not identified yet | Unknown | |
 | Sensors | ADSP-managed | Not working | |
 | Cameras | not identified yet | Not working | |
-| Reboot to bootloader | nvmem reboot-mode | Broken | SDAM write fails; use power + volume down |
+| Reboot to bootloader | nvmem reboot-mode (PMK8350 SDAM 0x7148) | Works | `sudo reboot bootloader`; needs kernel/0003 patch. Never use warm reset (hangs) |
 | SMMU | apps_smmu @ 0x15000000 | Works | needed by Wi-Fi |
