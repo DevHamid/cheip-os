@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=6
+pkgrel=8
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -12,6 +12,11 @@ depends="postmarketos-base linux-postmarketos-qcom-sm4450 mkbootimg"
 makedepends="devicepkg-dev"
 source="deviceinfo
 	90-xiaomi-sky-wpss.rules
+	xiaomi-sky-adsp
+	xiaomi-sky-adsp.service
+	xiaomi-sky-usb-fix
+	xiaomi-sky-usb-fix.service
+	91-xiaomi-sky-usb-fix.rules
 	"
 
 build() {
@@ -22,6 +27,19 @@ package() {
 	devicepkg_package $startdir $pkgname
 	install -Dm644 "$srcdir"/90-xiaomi-sky-wpss.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/90-xiaomi-sky-wpss.rules
+	install -Dm755 "$srcdir"/xiaomi-sky-adsp \
+		"$pkgdir"/usr/libexec/xiaomi-sky-adsp
+	install -Dm644 "$srcdir"/xiaomi-sky-adsp.service \
+		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-adsp.service
+	install -Dm755 "$srcdir"/xiaomi-sky-usb-fix \
+		"$pkgdir"/usr/libexec/xiaomi-sky-usb-fix
+	install -Dm644 "$srcdir"/xiaomi-sky-usb-fix.service \
+		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-usb-fix.service
+	install -Dm644 "$srcdir"/91-xiaomi-sky-usb-fix.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/91-xiaomi-sky-usb-fix.rules
+	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
+	ln -s ../xiaomi-sky-adsp.service \
+		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/xiaomi-sky-adsp.service
 }
 
 sha512sums="SKIP"

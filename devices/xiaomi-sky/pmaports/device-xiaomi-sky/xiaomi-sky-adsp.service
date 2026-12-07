@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the ADSP (battery and charger) and reattach USB
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/xiaomi-sky-adsp
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
