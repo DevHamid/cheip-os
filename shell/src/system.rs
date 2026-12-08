@@ -1335,7 +1335,9 @@ pub fn pick_control(names: &[String]) -> Option<String> {
     // The Lumia codec card has no Master: its speaker path ends in RX4
     // (WCD9306) or RX3 (WCD9302, the Lumia 735)
     for want in ["Master", "A2DP", "RX4 Digital", "RX3 Digital", "Speaker", "PCM"] {
-        if let Some(n) = names.iter().find(|n| n.contains(want)) {
+        // the codec names are exact: "Digital RX3 Digital" (PM660L) is not
+        // the Lumia's "RX3 Digital" and does not drive a speaker there
+        if let Some(n) = names.iter().find(|n| if want.starts_with("RX") { n.starts_with(want) } else { n.contains(want) }) {
             return Some(n.clone());
         }
     }
