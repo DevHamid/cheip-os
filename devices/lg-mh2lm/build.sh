@@ -26,6 +26,8 @@
 #   - kernel/config-additions are set in the package's config.
 #   - Firmware is not in the image: the device package loads it from the
 #     phone's own modem and vendor partitions at boot, read-only.
+#   - hexagonrpcd/ replaces Alpine's package of that name (two fixes for
+#     the sensor DSP); pmbootstrap builds it as a dependency.
 #   - Install steps: README.md and install.json.
 set -eu
 
@@ -39,15 +41,18 @@ APORTS=$($PMB config aports)
 K="$APORTS/device/testing/linux-postmarketos-qcom-sm8150"
 CONFIG="$K/config-postmarketos-qcom-sm8150.aarch64"
 
-rm -rf "$APORTS/device/testing/device-lg-mh2lm"
+rm -rf "$APORTS/device/testing/device-lg-mh2lm" "$APORTS/device/testing/hexagonrpcd"
 cp -r "$HERE/device-lg-mh2lm" "$APORTS/device/testing/"
+# hexagonrpcd with the fixes the sensor DSP needs, see its APKBUILD
+cp -r "$HERE/hexagonrpcd" "$APORTS/device/testing/"
 
 # Patches, each listed once in source= before the closing quote
 n=4
 for f in "$HERE"/kernel/*.patch; do
 	p=$(printf '%04d-%s' "$n" "$(basename "$f" | cut -d- -f2-)")
 	cp "$f" "$K/$p"
-	grep -q "$p" "$K/APKBUILD" ||
+	# a source= entry, not the patch's line in sha512sums=
+	grep -qxF "$(printf '\t%s' "$p")" "$K/APKBUILD" ||
 		sed -i "/^source=\"/,/^\"/ s|^\"\$|\t$p\n\"|" "$K/APKBUILD"
 	n=$((n + 1))
 done
@@ -60,7 +65,7 @@ while IFS= read -r line; do
 	echo "$line" >> "$CONFIG"
 done < "$HERE/kernel/config-additions"
 
-$PMB checksum linux-postmarketos-qcom-sm8150 device-lg-mh2lm
+$PMB checksum linux-postmarketos-qcom-sm8150 device-lg-mh2lm hexagonrpcd
 
 if [ -d "$APORTS/cheip/postmarketos-ui-cheip" ]; then
 	$PMB config ui cheip

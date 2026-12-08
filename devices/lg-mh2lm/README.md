@@ -5,8 +5,10 @@ Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
 
 Status: **port**. Cheip OS boots from its rootfs on the phone (`fastboot
 boot`, nothing flashed to `boot`). Display, touch, Wi-Fi, Bluetooth, the
-speakers, the handset mic, charging and the GPU work; SSH over USB,
-stable UFS storage.
+speakers, the handset mic, charging, the GPU, vibration, the flash LED and
+the Camera app (all three cameras: preview, photos, video with sound)
+and the sensors (accelerometer, light, proximity, compass, read from the
+sensor DSP) work; SSH over USB, stable UFS storage.
 
 ## Files
 
@@ -15,6 +17,7 @@ stable UFS storage.
 | `kernel/*.patch` | `device/testing/linux-postmarketos-qcom-sm8150/` in pmaports, after the package's own patches (numbered from `0004` there), listed in `source=` |
 | `kernel/config-additions` | options set in that package's config |
 | `device-lg-mh2lm/` | `device/testing/device-lg-mh2lm/` in pmaports |
+| `hexagonrpcd/` | `device/testing/hexagonrpcd/` in pmaports, in place of Alpine's package |
 
 The kernel is `linux-postmarketos-qcom-sm8150` (mainline fork shared with
 the OnePlus 7 series and others), with the device tree from the patch.
@@ -146,6 +149,64 @@ Back to LineageOS: `fastboot set_active b`.
   3.2): `a630_sqe.fw` and `a640_gmu.bin` from
   linux-firmware, the zap shader from the phone's vendor partition
   (`lg-mh2lm-firmware` links it).
+- **Vibration.** A Dongwoon DW7800 on I2C 4 (0x59), which mainline has no
+  driver for. Patch 0010 adds a small force-feedback driver: while a
+  rumble effect plays it keeps the chip's FIFO fed with a sine at the
+  actuator's resonance.
+- **Cameras.** Three sensors on the two CCI buses: a Sony IMX363 (12 MP,
+  rear main, CCI0 0x10 on CSIPHY0), a Samsung S5K3M3 (13 MP, rear wide,
+  CCI0 master 1 0x10 on CSIPHY1) and a Samsung S5KGD1 (32 MP, front, CCI1
+  0x2d on CSIPHY2). Patches 0008 and 0009 bring up the SM8150 camera
+  subsystem (Titan 175, the SDM845 code paths), 0011 to 0013 the three
+  sensors. Each streams raw Bayer frames from a CSID to a VFE RDI:
+  IMX363 4032x3024 or 1920x1080 (`SBGGR10`), S5K3M3 4160x3120
+  (`SGRBG10`), S5KGD1 3264x2448, its 2x2 binned mode (`SGRBG10`). The
+  S5KGD1 is reset through its reset line before each stream: a software
+  reset of a sensor still powered from the last stream left the bus held
+  and the first writes timed out.
+  The sensors answer the crop selection targets libcamera reads, and
+  the IMX363 streams with both flips off (its Bayer order is BGGR there).
+  There is no ISP: libcamera's soft ISP (debayer on the GPU) turns the
+  raw frames into pictures, which the device package pulls in
+  (`libcamera`, `libcamera-gstreamer`, `libcamera-ipa`). The Camera app
+  previews at 1280x960 (about 30 fps, 23 on the IMX363, which has no
+  smaller mode at that size) and takes photos at full size, sensor width
+  minus 8 (4024x3024, 4152x3120, 3256x2448) in about 1.5 s. Video is
+  960x1280 H.264 with AAC from the handset mic.
+- **CMA.** A full-size frame for the soft ISP comes from the CMA heap
+  (`/dev/dma_heap/reserved`); the default 48 MB failed the allocation at
+  full size, so the kernel command line sets `cma=512M`.
+- **The camera NoC clock.** Left at XO (19.2 MHz) by the driver, the
+  camera NoC caps what the VFE can write. 1080p and the S5K3M3 got
+  through; the IMX363 at full size (four lanes, interleaved embedded data
+  lines) overflowed the RDI input on its first frame (VFE `IRQ_STATUS_1`
+  bit 2) and its write master never wrote again, with no error anywhere
+  else. Patch 0009 gives `camnoc_axi` 400 MHz.
+- **Flash.** The PM8150L flash block drives the two LEDs by the rear
+  cameras together, as one `white:flash` LED (torch up to 200 mA, flash up
+  to 1.6 A).
+- **Sensors.** They sit behind the sensor DSP (SLPI): Qualcomm's sensor
+  core, no IIO devices in sysfs. iio-sensor-proxy reads them through
+  libssc, so the shell's auto-rotate and auto-brightness get them over
+  D-Bus. The DSP loads its sensor setup from Linux through hexagonrpcd
+  (`hexagonrpcd-sdsp`): LG's registry is on the `sns` partition, the
+  config on vendor. `lg-mh2lm-firmware` builds the tree hexagonrpcd
+  serves, in RAM, from read-only mounts: a copy of the registry (Android
+  keeps it mode 600, and hexagonrpcd runs as its own user; the DSP's
+  writes to it are refused), and links to the DSP libraries, ACDB and
+  config. Two fixes in `hexagonrpcd/`, until a release has them: the
+  DSP opens an empty path first thing, which hexagonrpcd answered with
+  its root directory under a second file number, and freed it when the
+  DSP closed that one (0001); and LG's registry path (0002, upstream
+  after 0.4.0). A udev rule names the sensors for iio-sensor-proxy and
+  gives the accelerometer's mount matrix: the DSP reports Android axes
+  (lying face up, Z is +9.8 m/s²), the opposite sign of every axis
+  iio-sensor-proxy expects. The light sensor (APDS-9169) reports on
+  change only: in a dark room nothing comes after it starts, and
+  iio-sensor-proxy holds the answer to a claim until a first reading.
+- **Mobile data (IPA).** The IPA loads its firmware at probe, before
+  `lg-mh2lm-firmware` has linked it; the script probes it again before
+  rmtfs starts the modem.
 - **Don't use `adb root` on LineageOS** on this phone: it drops the USB
   connection.
 
@@ -156,8 +217,8 @@ Back to LineageOS: `fastboot set_active b`.
 3. Rootfs on the phone. Done: `OP_a`, boots and stays up.
 4. **Hardware**, in the order of [PORTING.md](../../docs/PORTING.md). Done:
    display and touch, USB, Wi-Fi, Bluetooth, speakers and handset mic,
-   charging and battery, GPU. Next: camera, sensors, headset jack, modem,
-   suspend.
+   charging and battery, GPU, vibration, the three cameras and the flash
+   LED, the Camera app, the sensors. Next: headset jack, modem, suspend.
 5. **Cheip OS on top** (`pmbootstrap config ui cheip`). Done: the phone
    starts into the Cheip OS lock screen.
 

@@ -6,7 +6,8 @@
 # without replaying its journal, link the blobs under the names the device
 # tree asks for, point the kernel's firmware loader there and start the
 # DSPs. Nothing is written to the phone's partitions. rmtfs starts the
-# modem itself (-s), after this has run.
+# modem itself (-s), after this has run; hexagonrpcd-sdsp serves the sensor
+# DSP the tree sensors() builds.
 
 BASE=/run/lg-mh2lm-firmware
 TARGET=$BASE/target
@@ -130,6 +131,34 @@ link_all() {
 
 	printf '%s' "$TARGET" > /sys/module/firmware_class/parameters/path
 	log "firmware from modem$slot and vendor$slot"
+
+	sensors
+}
+
+# The sensor DSP (SLPI) asks hexagonrpcd for its libraries (dsp_X), its
+# configuration (vendor_X) and its registry (the sns partition). Build the
+# tree hexagonrpcd serves (hexagonrpcd-sdsp.conf points there). hexagonrpcd
+# runs as its own user and the registry belongs to Android's system user,
+# mode 600: serve a copy in RAM. The DSP's writes to it are refused.
+sensors() {
+	mount_ro "dsp$slot" ext4 noload
+	mount_ro sns ext4 noload
+
+	root=$BASE/hexagonrpc
+	etc=$BASE/vendor$slot/etc
+	rm -rf "$root"
+	mkdir -p "$root/sensors"
+	if [ -d "$BASE/sns/sensors/registry/registry" ]; then
+		cp -r "$BASE/sns/sensors/registry/registry" "$root/sensors/registry"
+		chmod -R a+rX "$root/sensors/registry"
+	else
+		log "no sensor registry on sns"
+	fi
+	link "$BASE/dsp$slot" "$root/dsp"
+	link "$etc/acdbdata" "$root/acdb"
+	link "$etc/sensors/registry/config" "$root/sensors/config"
+	link "$etc/sensors/sns_reg_config" "$root/sensors/sns_reg.conf"
+	link /sys/devices/soc0 "$root/socinfo"
 }
 
 # The sound card comes up once the ADSP runs. Route the first front end to
@@ -179,8 +208,21 @@ bt_reprobe() {
 	done
 }
 
+# The IPA (mobile data) loads its firmware at probe, which failed before
+# it was linked here. Probe it again before rmtfs starts the modem.
+ipa_reprobe() {
+	drv=/sys/bus/platform/drivers/ipa
+	[ -d "$drv" ] || return 0
+	for d in /sys/bus/platform/devices/*.ipa; do
+		[ -e "$d" ] || continue
+		[ -e "$d/driver" ] && continue
+		echo "${d##*/}" > "$drv/bind" || log "IPA did not probe again"
+	done
+}
+
 start() {
 	link_all
+	ipa_reprobe
 	bt_reprobe
 	audio </dev/null >/dev/null 2>&1 &
 

@@ -31,7 +31,7 @@ phone's own partitions. rmtfs moves after cdsp_mem, since LG's tz_mem
 covers mainline's fixed rmtfs place.
 ---
 diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
-index 2121fd8..cd64029 100644
+index 2121fd848..cd640299e 100644
 --- a/arch/arm64/boot/dts/qcom/Makefile
 +++ b/arch/arm64/boot/dts/qcom/Makefile
 @@ -303,6 +303,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm7125-xiaomi-joyeuse.dtb
@@ -44,10 +44,10 @@ index 2121fd8..cd64029 100644
  dtb-$(CONFIG_ARCH_QCOM)	+= sm8150-mtp.dtb
 diff --git a/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts b/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts
 new file mode 100644
-index 0000000..f6353a8
+index 000000000..4a30e7cf6
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8150-lg-mh2lm.dts
-@@ -0,0 +1,1071 @@
+@@ -0,0 +1,1456 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * LG G8X ThinQ (mh2lm), Snapdragon 855 (SM8150).
@@ -66,6 +66,7 @@ index 0000000..f6353a8
 +#include <dt-bindings/input/input.h>
 +#include <dt-bindings/input/gpio-keys.h>
 +#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/leds/common.h>
 +#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 +#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
 +#include <dt-bindings/sound/qcom,q6asm.h>
@@ -183,6 +184,97 @@ index 0000000..f6353a8
 +		pinctrl-names = "default";
 +	};
 +
++	cam_rear_n_avdd: regulator-camera-rear-n-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_rear_n_avdd";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&pm8150l_gpios 1 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_bob>;
++		pinctrl-0 = <&cam_rear_n_avdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_rear_n_dvdd: regulator-camera-rear-n-dvdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_rear_n_dvdd";
++		regulator-min-microvolt = <1050000>;
++		regulator-max-microvolt = <1050000>;
++		gpio = <&pm8150l_gpios 3 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_s4a_1p8>;
++		pinctrl-0 = <&cam_rear_n_dvdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_rear_w_avdd: regulator-camera-rear-w-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_rear_w_avdd";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&pm8150l_gpios 6 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_bob>;
++		pinctrl-0 = <&cam_rear_w_avdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_rear_w_dvdd: regulator-camera-rear-w-dvdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_rear_w_dvdd";
++		regulator-min-microvolt = <1000000>;
++		regulator-max-microvolt = <1000000>;
++		gpio = <&pm8150l_gpios 8 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_s4a_1p8>;
++		pinctrl-0 = <&cam_rear_w_dvdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_front_avdd: regulator-camera-front-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_front_avdd";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&pm8150l_gpios 10 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_bob>;
++		pinctrl-0 = <&cam_front_avdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_front_dvdd: regulator-camera-front-dvdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_front_dvdd";
++		regulator-min-microvolt = <1050000>;
++		regulator-max-microvolt = <1050000>;
++		gpio = <&pm8150l_gpios 11 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_s8c_1p3>;
++		pinctrl-0 = <&cam_front_dvdd_en>;
++		pinctrl-names = "default";
++	};
++
++	cam_front_iovdd: regulator-camera-front-iovdd {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_front_iovdd";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		gpio = <&pm8150l_gpios 12 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <1000>;
++		vin-supply = <&vreg_bob>;
++		pinctrl-0 = <&cam_front_iovdd_en>;
++		pinctrl-names = "default";
++	};
++
 +	reserved-memory {
 +		tz_mem: memory@86200000 {
 +			reg = <0x0 0x86200000 0x0 0x5500000>;
@@ -256,6 +348,18 @@ index 0000000..f6353a8
 +		cdsp_sec_mem: memory@a4c00000 {
 +			reg = <0x0 0xa4c00000 0x0 0x3c00000>;
 +			no-map;
++		};
++
++		/*
++		 * Shared with the SLPI when the sensors attach, as LG's adsp_mem
++		 * for its adsprpc driver
++		 */
++		fastrpc_mem: fastrpc {
++			compatible = "shared-dma-pool";
++			alloc-ranges = <0x0 0x00000000 0x0 0xffffffff>;
++			alignment = <0x0 0x400000>;
++			size = <0x0 0x1000000>;
++			reusable;
 +		};
 +
 +		/* Same place as LG's ramoops: the last kernel log survives a reset */
@@ -577,6 +681,142 @@ index 0000000..f6353a8
 +	};
 +};
 +
++&camss {
++	vdda-phy-supply = <&vreg_l5a_0p875>;
++	vdda-pll-supply = <&vreg_l3c_1p2>;
++
++	status = "okay";
++
++	ports {
++		/* Rear main camera */
++		port@0 {
++			camss_csiphy0_ep: endpoint {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&cam_rear_n_ep>;
++			};
++		};
++
++		/* Rear wide camera */
++		port@1 {
++			camss_csiphy1_ep: endpoint {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&cam_rear_w_ep>;
++			};
++		};
++
++		/* Front camera */
++		port@2 {
++			camss_csiphy2_ep: endpoint {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&cam_front_ep>;
++			};
++		};
++	};
++};
++
++&cci0 {
++	status = "okay";
++};
++
++&cci0_i2c0 {
++	/* Rear main camera, Sony IMX363 */
++	camera@10 {
++		compatible = "sony,imx363";
++		reg = <0x10>;
++		clocks = <&camcc CAM_CC_MCLK0_CLK>;
++		clock-frequency = <24000000>;
++		assigned-clocks = <&camcc CAM_CC_MCLK0_CLK>;
++		assigned-clock-rates = <24000000>;
++		reset-gpios = <&tlmm 28 GPIO_ACTIVE_LOW>;
++		vif-supply = <&vreg_l1c_1p8>;
++		vana-supply = <&cam_rear_n_avdd>;
++		vdig-supply = <&cam_rear_n_dvdd>;
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++		pinctrl-0 = <&cam_mclk0_default>, <&cam_rear_n_reset_default>;
++		pinctrl-names = "default";
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			cam_rear_n_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <636000000>;
++				remote-endpoint = <&camss_csiphy0_ep>;
++			};
++		};
++	};
++};
++
++&cci0_i2c1 {
++	/* Rear wide camera, Samsung S5K3M3 */
++	camera@10 {
++		compatible = "samsung,s5k3m3";
++		reg = <0x10>;
++		clocks = <&camcc CAM_CC_MCLK1_CLK>;
++		reset-gpios = <&tlmm 30 GPIO_ACTIVE_LOW>;
++		vio-supply = <&vreg_l1c_1p8>;
++		vana-supply = <&cam_rear_w_avdd>;
++		vdig-supply = <&cam_rear_w_dvdd>;
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++		pinctrl-0 = <&cam_mclk1_default>, <&cam_rear_w_reset_default>;
++		pinctrl-names = "default";
++
++		assigned-clocks = <&camcc CAM_CC_MCLK1_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			cam_rear_w_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <595200000>;
++				remote-endpoint = <&camss_csiphy1_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	pinctrl-0 = <&cci1_i2c0_default>;
++	pinctrl-1 = <&cci1_i2c0_sleep>;
++
++	status = "okay";
++};
++
++&cci1_i2c0 {
++	/* Front camera, Samsung S5KGD1 */
++	camera@2d {
++		compatible = "samsung,s5kgd1";
++		reg = <0x2d>;
++		clocks = <&camcc CAM_CC_MCLK2_CLK>;
++		reset-gpios = <&tlmm 9 GPIO_ACTIVE_LOW>;
++		vio-supply = <&cam_front_iovdd>;
++		vana-supply = <&cam_front_avdd>;
++		vdig-supply = <&cam_front_dvdd>;
++		power-domains = <&camcc TITAN_TOP_GDSC>;
++		pinctrl-0 = <&cam_mclk2_default>, <&cam_front_reset_default>;
++		pinctrl-names = "default";
++
++		assigned-clocks = <&camcc CAM_CC_MCLK2_CLK>;
++		assigned-clock-rates = <19200000>;
++
++		orientation = <0>;
++		rotation = <270>;
++
++		port {
++			cam_front_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <380800000>;
++				remote-endpoint = <&camss_csiphy2_ep>;
++			};
++		};
++	};
++};
++
 +&gmu {
 +	status = "okay";
 +};
@@ -647,6 +887,19 @@ index 0000000..f6353a8
 +		cirrus,gpio2-src-select = <4>;
 +		cirrus,gpio2-output-enable;
 +	};
++
++	haptics@59 {
++		compatible = "dongwoon,dw7800";
++		reg = <0x59>;
++	};
++};
++
++/* Mobile data: the IPA loads its firmware itself, from the modem partition */
++&ipa {
++	qcom,gsi-loader = "self";
++	memory-region = <&ipa_fw_mem>;
++	firmware-name = "qcom/sm8150/LG/mh2lm/ipa_fws.mbn";
++	status = "okay";
 +};
 +
 +&i2c17 {
@@ -743,6 +996,71 @@ index 0000000..f6353a8
 +	};
 +};
 +
++&pm8150l_flash {
++	status = "okay";
++
++	/* Two LEDs by the rear cameras, driven together */
++	led-0 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_WHITE>;
++		led-sources = <1>, <2>;
++		led-max-microamp = <200000>;
++		flash-max-microamp = <1600000>;
++		flash-max-timeout-us = <500000>;
++	};
++};
++
++&pm8150l_gpios {
++	cam_rear_n_avdd_en: cam-rear-n-avdd-en-state {
++		pins = "gpio1";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_rear_n_dvdd_en: cam-rear-n-dvdd-en-state {
++		pins = "gpio3";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_rear_w_avdd_en: cam-rear-w-avdd-en-state {
++		pins = "gpio6";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_rear_w_dvdd_en: cam-rear-w-dvdd-en-state {
++		pins = "gpio8";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_front_avdd_en: cam-front-avdd-en-state {
++		pins = "gpio10";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_front_dvdd_en: cam-front-dvdd-en-state {
++		pins = "gpio11";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++
++	cam_front_iovdd_en: cam-front-iovdd-en-state {
++		pins = "gpio12";
++		function = "normal";
++		power-source = <0>;
++		bias-disable;
++	};
++};
++
 +&pon {
 +	mode-bootloader = <0x2>;
 +	mode-recovery = <0x1>;
@@ -801,6 +1119,30 @@ index 0000000..f6353a8
 +&remoteproc_slpi {
 +	firmware-name = "qcom/sm8150/LG/mh2lm/slpi.mbn";
 +	status = "okay";
++
++	glink-edge {
++		fastrpc {
++			qcom,vmids = <QCOM_SCM_VMID_HLOS QCOM_SCM_VMID_MSS_MSA
++				      QCOM_SCM_VMID_SSC_Q6 QCOM_SCM_VMID_ADSP_Q6>;
++			memory-region = <&fastrpc_mem>;
++
++			/*
++			 * The SLPI firmware does not strip the session ID that
++			 * fastrpc puts above bit 31 of the addresses it hands
++			 * over: through a context bank of the SMMU (session
++			 * 1-3) its first access faults and the sensor process
++			 * crashes. One session without the SMMU, as on SDM845.
++			 */
++			/delete-node/ compute-cb@1;
++			/delete-node/ compute-cb@2;
++			/delete-node/ compute-cb@3;
++
++			compute-cb@0 {
++				compatible = "qcom,fastrpc-compute-cb";
++				reg = <0>;
++			};
++		};
++	};
 +};
 +
 +&sound {
@@ -900,9 +1242,52 @@ index 0000000..f6353a8
 +	 * interrupt (125), SEC MI2S (126-129), codec reset (143) and touch
 +	 * VDD (152). UFS reset (175) is not a GPIO here.
 +	 */
-+	gpio-reserved-ranges = <0 6>, <7 1>, <9 17>, <27 9>, <37 6>,
++	gpio-reserved-ranges = <0 6>, <7 1>, <10 3>, <16 1>, <21 5>,
++			       <27 1>, <29 1>, <33 3>, <37 6>,
 +			       <47 4>, <53 1>, <57 2>, <60 62>, <124 1>,
 +			       <130 13>, <144 8>, <153 22>;
++
++	cam_mclk0_default: cam-mclk0-default-state {
++		pins = "gpio13";
++		function = "cam_mclk";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_mclk1_default: cam-mclk1-default-state {
++		pins = "gpio14";
++		function = "cam_mclk";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_mclk2_default: cam-mclk2-default-state {
++		pins = "gpio15";
++		function = "cam_mclk";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_front_reset_default: cam-front-reset-default-state {
++		pins = "gpio9";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_rear_n_reset_default: cam-rear-n-reset-default-state {
++		pins = "gpio28";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_rear_w_reset_default: cam-rear-w-reset-default-state {
++		pins = "gpio30";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
 +
 +	cs35l41_l_int_default: cs35l41-l-int-default-state {
 +		pins = "gpio26";

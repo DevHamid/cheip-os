@@ -6,7 +6,7 @@ command="/usr/libexec/lg-mh2lm-firmware"
 depend() {
 	need localmount udev
 	after udev-settle
-	before rmtfs tqftpserv networkmanager bluetooth
+	before rmtfs tqftpserv networkmanager bluetooth hexagonrpcd-sdsp
 }
 
 start() {
