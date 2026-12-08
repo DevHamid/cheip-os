@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=20
+pkgrel=21
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
