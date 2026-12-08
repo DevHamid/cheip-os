@@ -10,6 +10,18 @@ the Camera app (all three cameras: preview, photos, video with sound)
 and the sensors (accelerometer, light, proximity, compass, read from the
 sensor DSP) work; SSH over USB, stable UFS storage.
 
+## Screenshots
+
+Taken on the phone (power and volume down), scaled to half size.
+
+| Lock screen | Home | Quick settings | Settings |
+| --- | --- | --- | --- |
+| ![Lock screen](screenshots/01-lock.jpg) | ![Home](screenshots/02-home.jpg) | ![Quick settings](screenshots/03-quick-settings.jpg) | ![Settings](screenshots/04-settings.jpg) |
+
+| About phone | Camera | Recent apps |
+| --- | --- | --- |
+| ![About phone](screenshots/05-about.jpg) | ![Camera](screenshots/06-camera.jpg) | ![Recent apps](screenshots/07-recents.jpg) |
+
 ## Files
 
 | Path | Goes to |
