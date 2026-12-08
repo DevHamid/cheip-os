@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=19
+pkgrel=20
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -29,6 +29,7 @@ source="deviceinfo
 	xiaomi-sky-gpu-load.conf
 	xiaomi-sky-rtc
 	xiaomi-sky-rtc.service
+	xiaomi-sky-sleep
 	"
 
 build() {
@@ -73,6 +74,8 @@ package() {
 		"$pkgdir"/usr/libexec/xiaomi-sky-rtc
 	install -Dm644 "$srcdir"/xiaomi-sky-rtc.service \
 		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-rtc.service
+	install -Dm755 "$srcdir"/xiaomi-sky-sleep \
+		"$pkgdir"/usr/lib/systemd/system-sleep/xiaomi-sky-sleep
 	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
 	ln -s ../xiaomi-sky-rtc.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/xiaomi-sky-rtc.service
