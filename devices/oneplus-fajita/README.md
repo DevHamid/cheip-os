@@ -58,19 +58,24 @@ that gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
 ## Status
 
 Works: display, touch, GPU (freedreno, FemtoVG), USB network, battery,
-Wi-Fi, speaker, Bluetooth (on, scan), s2idle sleep with `fajita-sleepd`.
+Wi-Fi, speaker, Bluetooth (on, scan), s2idle sleep with `fajita-sleepd`
+(a night with Wi-Fi on), mobile data on LTE (MTN Nigeria, from the
+shell's own switch), SMS arrive, flashlight, volume keys, vibration.
 
 Partly: camera. libcamera finds three cameras and both the front and the
 main back camera give pictures, but the back one is out of focus and the
 colours are off (no tuning files). The Cheip camera app does not use
 them yet.
 
-Not tested: calls, SMS, mobile data (no SIM), microphones, headphones,
-Bluetooth pairing and sound, volume keys, sensors, rotation.
+Not tested: calls, sending SMS, microphones, headphones, Bluetooth
+pairing and sound, sensors, rotation.
 
 Known issues:
 
 - The Wi-Fi MAC address is different at every start.
+- A SIM put in while the phone is on is not seen: restart the phone.
+- A roaming SIM was rejected by every network on LTE; with the modes
+  set to 2G and 3G it registered.
 - The shell is built with FemtoVG: there is no Skia cross-build for
   aarch64 musl yet.
 - As a normal user the shell cannot write some files in
