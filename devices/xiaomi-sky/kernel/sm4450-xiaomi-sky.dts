@@ -17,6 +17,7 @@
 #include <dt-bindings/mailbox/qcom-ipcc.h>
 #include <dt-bindings/power/qcom,rpmhpd.h>
 #include <dt-bindings/clock/qcom,sm4450-gpucc.h>
+#include <dt-bindings/thermal/thermal.h>
 #include "sm4450.dtsi"
 
 /*
@@ -1382,8 +1383,9 @@
  * Temperature sensors (stock thermal-sensor@c263000/c265000, tsens v2) and
  * the stock zone names. Readings only: each zone has the lowest stock
  * passive trip and no cooling map, so the kernel never acts on them; the
- * CPU's own LMh throttling is separate. shortcut: no cooling maps or
- * critical trips yet, add them once the sensors are checked on the phone.
+ * CPU's own LMh throttling is separate. The GPU zone is the exception: it
+ * throttles the GPU and has a critical trip. shortcut: other zones have no
+ * cooling maps or critical trips yet.
  */
 &soc {
 	tsens0: thermal-sensor@c263000 {
@@ -1567,14 +1569,29 @@
 			};
 		};
 
+		/* the GPU steps down its OPPs past the stock 95 C trip */
 		gpuss-thermal {
+			polling-delay-passive = <10>;
 			thermal-sensors = <&tsens0 13>;
 
 			trips {
-				gpuss-alert {
+				gpuss_alert: gpuss-alert {
 					temperature = <95000>;
 					hysteresis = <2000>;
 					type = "passive";
+				};
+
+				gpuss-crit {
+					temperature = <115000>;
+					hysteresis = <0>;
+					type = "critical";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&gpuss_alert>;
+					cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 				};
 			};
 		};
