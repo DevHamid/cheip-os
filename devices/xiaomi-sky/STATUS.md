@@ -24,7 +24,7 @@ Last updated: 2026-12-08
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
 | Haptics | PM7250B LDO vibrator (SPMI SID 9, 0x5300) | Works | Mainline pm8xxx-vibrator (`qcom,pmi632-vib`, same registers); force-feedback input device `pm8xxx_vib_ffmemless` |
-| IR blaster | LED on SPI (QUP wrapper 1 SE4, CS 1) | Works | Mainline ir-spi, `/dev/lirc0` (raw transmitter); signals sent without errors, the light itself not checked yet |
+| IR blaster | LED on SPI (QUP wrapper 1 SE4, CS 1) | Works | Mainline ir-spi, `/dev/lirc0` (raw transmitter); the LED lights up (seen through a phone camera while sending) |
 | Flash LED | GPIO-switched flash chip (PM7250B GPIO 5 torch, GPIO 3 flash) | Partial | Torch works as `/sys/class/leds/white:flash` (gpio-leds); the flash pulse is not wired, it would need a timeout |
 | Fingerprint | Goodix | Not working | |
 | NFC | NXP NCI 2.0 controller (stock `qcom,sn-nci`), I2C 0x28 on QUP wrapper 0 SE0 | Partial | Mainline nxp-nci; `nfc0` powers on and the chip answers reset and init (NCI 2.0, manufacturer 0x04 = NXP), polling starts. Reading a tag not tested yet; needs neard or similar. Its supply (L21B, shared with Bluetooth) is kept always on |
