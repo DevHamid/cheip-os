@@ -16,6 +16,7 @@
     "vibration",
     "backlight",
     "flashlight",
+    "infrared",
     "buttons"
   ],
   "missing": [

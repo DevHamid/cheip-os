@@ -14,7 +14,7 @@ Last updated: 2026-12-08
 | USB (peripheral) | dwc3 + femto PHY | Works | USB networking + SSH at 172.16.42.1. The ADSP's charger detection drops it on start and on every plug-in; `xiaomi-sky-usb-fix` rebinds the controller (~7 s) |
 | USB OTG / host | Type-C | Not working | |
 | Wi-Fi | Qualcomm WCN3988 on WPSS (ath10k_snoc) | Works | 2.4 + 5 GHz; WPSS started by a udev rule at boot, NetworkManager reconnects. The chip has no MAC of its own (random each boot), but NetworkManager uses a stable one per network |
-| Bluetooth | WCN3988 on UART (QUP wrapper 0 SE2) | Partial | Chip starts, firmware `cmbtfw13.tlv` + `cmnv13_jp.bin` loads, address from `bootmac`, BlueZ sees it. Scanning works (`btmgmt find` lists nearby LE devices). The chip never acks a wake once the host side of IBS sleeps, so kernel/0011 keeps the host side awake (some idle power). Pairing works (bonded with an iPhone); audio untested. `bootmac` (address from the serial) waits for the first setup to finish: setting the address mid-setup left the chip dead |
+| Bluetooth | WCN3988 on UART (QUP wrapper 0 SE2) | Partial | Chip starts, firmware `cmbtfw13.tlv` + `cmnv13_jp.bin` loads, address from `bootmac`, BlueZ sees it. Scanning works (`btmgmt find` lists nearby LE devices). The chip never acks a wake once the host side of IBS sleeps, so kernel/0011 keeps the host side awake (some idle power). Pairing works (bonded with an iPhone); audio untested. Comes up on about 3 boots in 5: `bootmac` setting the address power-cycles the chip, and the power-off pulse (0xC0 at 2400 baud, shared rails stay on) often does not reset it, so the second setup fails ("TLV response size mismatch"). Turning Bluetooth off and on hits the same problem |
 | Battery / fuel gauge | ADSP battery manager (pmic-glink, qcom_battmgr) | Works | Level, voltage, temperature, health. Needs the ADSP firmware from `modem_a` in `/lib/firmware/qcom/sm4450/xiaomi/sky/` |
 | Charger | ADSP (pmic-glink, ucsi) | Works | Plug-in detected (USB type, online, current) |
 | Charge limit | ADSP `BATT_CHG_CTRL_EN` (kernel/0007) | Untested | `xiaomi-sky-charge-limit` stops charging at 80 % and resumes at 75 % (`/etc/charge-limit.conf`). The firmware accepts the on/off command; whether it really stops charging is not yet checked on a battery below full. The firmware's own charge limit (opcode 0x48) gets no answer |
@@ -22,6 +22,7 @@ Last updated: 2026-12-08
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
 | Haptics | PM7250B LDO vibrator (SPMI SID 9, 0x5300) | Works | Mainline pm8xxx-vibrator (`qcom,pmi632-vib`, same registers); force-feedback input device `pm8xxx_vib_ffmemless` |
+| IR blaster | LED on SPI (QUP wrapper 1 SE4, CS 1) | Works | Mainline ir-spi, `/dev/lirc0` (raw transmitter); signals sent without errors, the light itself not checked yet |
 | Flash LED | GPIO-switched flash chip (PM7250B GPIO 5 torch, GPIO 3 flash) | Partial | Torch works as `/sys/class/leds/white:flash` (gpio-leds); the flash pulse is not wired, it would need a timeout |
 | Fingerprint | Goodix | Not working | |
 | NFC | not identified yet | Unknown | |

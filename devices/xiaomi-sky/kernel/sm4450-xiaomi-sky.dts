@@ -678,6 +678,35 @@
 			touchscreen-size-y = <2460>;
 		};
 	};
+
+	/* stock qupv3_se9_spi (QUP wrapper 1, SE4), not in sm4450.dtsi yet */
+	spi_se9: spi@a90000 {
+		compatible = "qcom,geni-spi";
+		reg = <0x0 0x00a90000 0x0 0x4000>;
+		clocks = <&gcc GCC_QUPV3_WRAP1_S4_CLK>;
+		clock-names = "se";
+		interrupts = <GIC_SPI 357 IRQ_TYPE_LEVEL_HIGH>;
+		pinctrl-0 = <&qup_spi_se9_default>;
+		pinctrl-names = "default";
+		dmas = <&gpi_dma1 0 4 QCOM_GPI_SPI>,
+		       <&gpi_dma1 1 4 QCOM_GPI_SPI>;
+		dma-names = "tx", "rx";
+		interconnects = <&clk_virt MASTER_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS
+				 &clk_virt SLAVE_QUP_CORE_1 QCOM_ICC_TAG_ALWAYS>,
+				<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ALWAYS
+				 &cnoc2 SLAVE_QUP_1 QCOM_ICC_TAG_ALWAYS>;
+		interconnect-names = "qup-core", "qup-config";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* IR blaster LED, driven by MOSI (stock spi_ir@1, ir-spi-led) */
+		irled@1 {
+			compatible = "ir-spi-led";
+			reg = <1>;
+			spi-max-frequency = <50000000>;
+			spi-cpol;
+		};
+	};
 };
 
 &tlmm {
@@ -817,6 +846,23 @@
 		function = "qup1_se1";
 		drive-strength = <6>;
 		bias-pull-down;
+	};
+
+	/* stock qupv3_se9_spi: MISO 91, MOSI 90 (drives the IR LED), CLK 48, CS 43 */
+	qup_spi_se9_default: qup-spi-se9-default-state {
+		miso-clk-cs-pins {
+			pins = "gpio91", "gpio48", "gpio43";
+			function = "qup1_se4";
+			drive-strength = <6>;
+			bias-pull-down;
+		};
+
+		mosi-pins {
+			pins = "gpio90";
+			function = "qup1_se4";
+			drive-strength = <12>;
+			bias-pull-down;
+		};
 	};
 };
 
