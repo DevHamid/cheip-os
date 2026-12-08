@@ -38,3 +38,6 @@ deviceinfo_flash_offset_tags="0x00000100"
 deviceinfo_flash_offset_dtb="0x05000000"
 # 512: the rootfs image goes on the microSD card (UFS would need 4096)
 deviceinfo_rootfs_image_sector_size="512"
+
+# zram is built in with only LZO (CONFIG_ZRAM_BACKEND_LZO); the default zstd fails
+deviceinfo_zram_swap_algo="lzo-rle"
