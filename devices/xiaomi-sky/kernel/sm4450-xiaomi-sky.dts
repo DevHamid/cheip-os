@@ -16,6 +16,7 @@
 #include <dt-bindings/interconnect/qcom,sm4450.h>
 #include <dt-bindings/mailbox/qcom-ipcc.h>
 #include <dt-bindings/power/qcom,rpmhpd.h>
+#include <dt-bindings/clock/qcom,sm4450-gpucc.h>
 #include "sm4450.dtsi"
 
 /*
@@ -1671,6 +1672,121 @@
 					hysteresis = <2000>;
 					type = "passive";
 				};
+			};
+		};
+	};
+};
+
+/*
+ * GPU: Adreno 613 (stock qcom,kgsl-3d0, chip ID 0x06010300), run like the
+ * A610 through a GMU wrapper (kernel/0013). Its GX GDSC is fed from CX, so
+ * the GPU votes CX levels (the stock qcom,level per frequency).
+ */
+&soc {
+	gpucc: clock-controller@3d90000 {
+		compatible = "qcom,sm4450-gpucc";
+		reg = <0x0 0x03d90000 0x0 0xa000>;
+		clocks = <&rpmhcc RPMH_CXO_CLK>,
+			 <&gcc GCC_GPU_GPLL0_CLK_SRC>,
+			 <&gcc GCC_GPU_GPLL0_DIV_CLK_SRC>;
+		/* stock: both GPU GDSCs are fed from CX */
+		power-domains = <&rpmhpd RPMHPD_CX>;
+		#clock-cells = <1>;
+		#reset-cells = <1>;
+		#power-domain-cells = <1>;
+	};
+
+	gmu_wrapper: gmu@3d6a000 {
+		compatible = "qcom,adreno-gmu-wrapper";
+		/* mainline GMU register offsets count from GPU + 0x6a000 (as SM6115) */
+		reg = <0x0 0x03d6a000 0x0 0x30000>;
+		reg-names = "gmu";
+		power-domains = <&gpucc GPU_CC_CX_GDSC>,
+				<&gpucc GPU_CC_GX_GDSC>;
+		power-domain-names = "cx", "gx";
+	};
+
+	adreno_smmu: iommu@3da0000 {
+		compatible = "qcom,sm4450-smmu-500", "qcom,adreno-smmu",
+			     "qcom,smmu-500", "arm,mmu-500";
+		reg = <0x0 0x03da0000 0x0 0x10000>;
+		interrupts = <GIC_SPI 674 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 678 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 679 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 680 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 681 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 682 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 683 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 684 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 685 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 686 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 687 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 688 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&gcc GCC_GPU_MEMNOC_GFX_CLK>,
+			 <&gcc GCC_GPU_SNOC_DVM_GFX_CLK>,
+			 <&gpucc GPU_CC_AHB_CLK>,
+			 <&gpucc GPU_CC_HUB_CX_INT_CLK>,
+			 <&gpucc GPU_CC_CX_GMU_CLK>;
+		clock-names = "mem", "iface", "ahb", "hub", "gmu";
+		power-domains = <&gpucc GPU_CC_CX_GDSC>;
+		#global-interrupts = <1>;
+		#iommu-cells = <2>;
+	};
+
+	gpu: gpu@3d00000 {
+		compatible = "qcom,adreno-613.0", "qcom,adreno";
+		reg = <0x0 0x03d00000 0x0 0x40000>;
+		reg-names = "kgsl_3d0_reg_memory";
+
+		/* no (real) GMU, so the GPU handles its clocks itself */
+		clocks = <&gpucc GPU_CC_GX_GFX3D_CLK>,
+			 <&gpucc GPU_CC_AHB_CLK>,
+			 <&gcc GCC_GPU_MEMNOC_GFX_CLK>,
+			 <&gcc GCC_GPU_SNOC_DVM_GFX_CLK>,
+			 <&gpucc GPU_CC_CX_GMU_CLK>,
+			 <&gpucc GPU_CC_HUB_CX_INT_CLK>,
+			 <&gpucc GPU_CC_CXO_CLK>;
+		clock-names = "core", "iface", "mem_iface", "alt_mem_iface",
+			      "gmu", "hub", "xo";
+
+		interrupts = <GIC_SPI 300 IRQ_TYPE_LEVEL_HIGH>;
+		iommus = <&adreno_smmu 0 0x400>;
+		operating-points-v2 = <&gpu_opp_table>;
+		power-domains = <&rpmhpd RPMHPD_CX>;
+		qcom,gmu = <&gmu_wrapper>;
+		#cooling-cells = <2>;
+
+		zap-shader {
+			memory-region = <&gpu_microcode_mem>;
+			firmware-name = "qcom/sm4450/xiaomi/sky/a613_zap.mbn";
+		};
+
+		/*
+		 * shortcut: only the speeds every stock speed bin has (bin 162
+		 * stops at 765 MHz; others reach 955 or 1010). Read the fuse
+		 * (qfprom 0x119, bits 5-12) to unlock the rest.
+		 */
+		gpu_opp_table: opp-table {
+			compatible = "operating-points-v2";
+
+			opp-340000000 {
+				opp-hz = /bits/ 64 <340000000>;
+				required-opps = <&rpmhpd_opp_low_svs>;
+			};
+
+			opp-500000000 {
+				opp-hz = /bits/ 64 <500000000>;
+				required-opps = <&rpmhpd_opp_svs>;
+			};
+
+			opp-605000000 {
+				opp-hz = /bits/ 64 <605000000>;
+				required-opps = <&rpmhpd_opp_svs_l1>;
+			};
+
+			opp-765000000 {
+				opp-hz = /bits/ 64 <765000000>;
+				required-opps = <&rpmhpd_opp_nom>;
 			};
 		};
 	};
