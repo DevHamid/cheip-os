@@ -3,12 +3,12 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=11
+pkgrel=12
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
 options="!check !archcheck"
-depends="postmarketos-base linux-postmarketos-qcom-sm4450 mkbootimg soc-qcom-qbootctl python3 evtest"
+depends="postmarketos-base linux-postmarketos-qcom-sm4450 mkbootimg soc-qcom-qbootctl python3 evtest bluez bootmac"
 makedepends="devicepkg-dev"
 source="deviceinfo
 	90-xiaomi-sky-wpss.rules
@@ -24,6 +24,7 @@ source="deviceinfo
 	xiaomi-sky-switch-crdroid
 	xiaomi-sky-hotkey
 	xiaomi-sky-hotkey.service
+	bootmac-bluetooth-wait.conf
 	"
 
 build() {
@@ -58,6 +59,8 @@ package() {
 		"$pkgdir"/usr/libexec/xiaomi-sky-hotkey
 	install -Dm644 "$srcdir"/xiaomi-sky-hotkey.service \
 		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-hotkey.service
+	install -Dm644 "$srcdir"/bootmac-bluetooth-wait.conf \
+		"$pkgdir"/usr/lib/systemd/system/bootmac@bluetooth.service.d/50-xiaomi-sky-wait-for-setup.conf
 	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
 	ln -s ../xiaomi-sky-adsp.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/xiaomi-sky-adsp.service
