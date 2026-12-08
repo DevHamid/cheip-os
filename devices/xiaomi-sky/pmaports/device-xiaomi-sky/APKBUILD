@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=13
+pkgrel=16
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -25,6 +25,8 @@ source="deviceinfo
 	xiaomi-sky-hotkey
 	xiaomi-sky-hotkey.service
 	bootmac-bluetooth-wait.conf
+	xiaomi-sky-gpu.conf
+	xiaomi-sky-gpu-load.conf
 	"
 
 build() {
@@ -61,6 +63,10 @@ package() {
 		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-hotkey.service
 	install -Dm644 "$srcdir"/bootmac-bluetooth-wait.conf \
 		"$pkgdir"/usr/lib/systemd/system/bootmac@bluetooth.service.d/50-xiaomi-sky-wait-for-setup.conf
+	install -Dm644 "$srcdir"/xiaomi-sky-gpu.conf \
+		"$pkgdir"/usr/lib/modprobe.d/xiaomi-sky-gpu.conf
+	install -Dm644 "$srcdir"/xiaomi-sky-gpu-load.conf \
+		"$pkgdir"/usr/lib/modules-load.d/xiaomi-sky-gpu.conf
 	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
 	ln -s ../xiaomi-sky-adsp.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/xiaomi-sky-adsp.service
