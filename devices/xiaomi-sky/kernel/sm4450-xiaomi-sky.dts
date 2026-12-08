@@ -908,6 +908,15 @@
  * range (e.g. volume up, GPIO 53 -> PDC 114) ever delivers an interrupt.
  * shortcut: fix it in sm4450.dtsi when upstreaming.
  */
+/*
+ * The EPSS frequency table counts in steps of the 19.2 MHz XO (stock gives
+ * it rpmhcc CXO); bi_tcxo_div2 is 9.6 MHz on SM4450, so every frequency was
+ * reported at half (979 MHz instead of 1958). shortcut: fix sm4450.dtsi.
+ */
+&cpufreq_hw {
+	clocks = <&rpmhcc RPMH_CXO_CLK>, <&gcc GCC_GPLL0>;
+};
+
 &pdc {
 	qcom,pdc-ranges = <0 480 94>, <94 609 31>, <125 63 1>, <126 716 12>;
 };
