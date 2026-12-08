@@ -1376,3 +1376,302 @@
 		};
 	};
 };
+
+/*
+ * Temperature sensors (stock thermal-sensor@c263000/c265000, tsens v2) and
+ * the stock zone names. Readings only: each zone has the lowest stock
+ * passive trip and no cooling map, so the kernel never acts on them; the
+ * CPU's own LMh throttling is separate. shortcut: no cooling maps or
+ * critical trips yet, add them once the sensors are checked on the phone.
+ */
+&soc {
+	tsens0: thermal-sensor@c263000 {
+		compatible = "qcom,tsens-v2";
+		reg = <0x0 0x0c263000 0x0 0x1ff>,
+		      <0x0 0x0c222000 0x0 0x1ff>;
+		interrupts = <GIC_SPI 506 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 508 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "uplow", "critical";
+		#qcom,sensors = <16>;
+		#thermal-sensor-cells = <1>;
+	};
+
+	tsens1: thermal-sensor@c265000 {
+		compatible = "qcom,tsens-v2";
+		reg = <0x0 0x0c265000 0x0 0x1ff>,
+		      <0x0 0x0c223000 0x0 0x1ff>;
+		interrupts = <GIC_SPI 507 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 509 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "uplow", "critical";
+		#qcom,sensors = <16>;
+		#thermal-sensor-cells = <1>;
+	};
+};
+
+/ {
+	thermal-zones {
+		aoss-0-thermal {
+			thermal-sensors = <&tsens0 0>;
+
+			trips {
+				aoss-0-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-0-thermal {
+			thermal-sensors = <&tsens0 1>;
+
+			trips {
+				cpu-0-0-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-1-thermal {
+			thermal-sensors = <&tsens0 2>;
+
+			trips {
+				cpu-0-1-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-2-thermal {
+			thermal-sensors = <&tsens0 3>;
+
+			trips {
+				cpu-0-2-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-3-thermal {
+			thermal-sensors = <&tsens0 4>;
+
+			trips {
+				cpu-0-3-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-4-thermal {
+			thermal-sensors = <&tsens0 5>;
+
+			trips {
+				cpu-0-4-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-0-5-thermal {
+			thermal-sensors = <&tsens0 6>;
+
+			trips {
+				cpu-0-5-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpuss-0-thermal {
+			thermal-sensors = <&tsens0 7>;
+
+			trips {
+				cpuss-0-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpuss-1-thermal {
+			thermal-sensors = <&tsens0 8>;
+
+			trips {
+				cpuss-1-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-1-0-thermal {
+			thermal-sensors = <&tsens0 9>;
+
+			trips {
+				cpu-1-0-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-1-1-thermal {
+			thermal-sensors = <&tsens0 10>;
+
+			trips {
+				cpu-1-1-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-1-2-thermal {
+			thermal-sensors = <&tsens0 11>;
+
+			trips {
+				cpu-1-2-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		cpu-1-3-thermal {
+			thermal-sensors = <&tsens0 12>;
+
+			trips {
+				cpu-1-3-alert {
+					temperature = <110000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		gpuss-thermal {
+			thermal-sensors = <&tsens0 13>;
+
+			trips {
+				gpuss-alert {
+					temperature = <95000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		camera-thermal {
+			thermal-sensors = <&tsens0 14>;
+
+			trips {
+				camera-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		video-thermal {
+			thermal-sensors = <&tsens0 15>;
+
+			trips {
+				video-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		aoss-1-thermal {
+			thermal-sensors = <&tsens1 0>;
+
+			trips {
+				aoss-1-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		ddr-thermal {
+			thermal-sensors = <&tsens1 1>;
+
+			trips {
+				ddr-alert {
+					temperature = <90000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		mdmss-0-thermal {
+			thermal-sensors = <&tsens1 2>;
+
+			trips {
+				mdmss-0-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		mdmss-1-thermal {
+			thermal-sensors = <&tsens1 3>;
+
+			trips {
+				mdmss-1-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		mdmss-2-thermal {
+			thermal-sensors = <&tsens1 4>;
+
+			trips {
+				mdmss-2-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+
+		mdmss-3-thermal {
+			thermal-sensors = <&tsens1 5>;
+
+			trips {
+				mdmss-3-alert {
+					temperature = <115000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+		};
+	};
+};

@@ -19,6 +19,7 @@ Last updated: 2026-12-08
 | Charger | ADSP (pmic-glink, ucsi) | Works | Plug-in detected (USB type, online, current) |
 | Charge limit | ADSP `BATT_CHG_CTRL_EN` (kernel/0007) | Untested | `xiaomi-sky-charge-limit` stops charging at 80 % and resumes at 75 % (`/etc/charge-limit.conf`). The firmware accepts the on/off command; whether it really stops charging is not yet checked on a battery below full. The firmware's own charge limit (opcode 0x48) gets no answer |
 | CPU frequency | EPSS (qcom-cpufreq-hw), 6x A55 + 2x A78 | Works | 499-1958 MHz and 691-2208 MHz, schedutil. sm4450.dtsi gives EPSS the 9.6 MHz `bi_tcxo_div2`, so every frequency read half; the DTS points it at the 19.2 MHz CXO like stock. Top/bottom speed ratio checked with a benchmark |
+| Thermal | tsens v2 x2 (stock thermal-sensor@c263000/c265000) | Partial | 22 zones with the stock names (6 little-core, 4 big-core, CPU subsystem, GPU, DDR, camera, video, modem, AOSS) read about 30 C idle; loading the big cores warms the big-core sensors most. Readings only: no cooling maps or critical trips yet (the CPU's LMh throttling works on its own) |
 | GPU | Adreno 613 | Not working | not in mainline |
 | Modem | MPSS + IPA | Not working | |
 | Audio | FourSemi FS15xx amp, Qualcomm codec | Not working | |
