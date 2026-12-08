@@ -658,12 +658,13 @@ fn iio_has(prefix: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// In sysfs (IIO) or behind iio-sensor-proxy (a DSP's sensors)
 pub fn has_light_sensor() -> bool {
-    iio_has("in_illuminance")
+    iio_has("in_illuminance") || crate::sensorproxy::has("HasAmbientLight")
 }
 
 pub fn has_accelerometer() -> bool {
-    iio_has("in_accel")
+    iio_has("in_accel") || crate::sensorproxy::has("HasAccelerometer")
 }
 
 /// A GNSS receiver the kernel exposes
