@@ -27,7 +27,7 @@ Last updated: 2026-12-08
 | IR blaster | LED on SPI (QUP wrapper 1 SE4, CS 1) | Works | Mainline ir-spi, `/dev/lirc0` (raw transmitter); the LED lights up (seen through a phone camera while sending) |
 | Flash LED | GPIO-switched flash chip (PM7250B GPIO 5 torch, GPIO 3 flash) | Partial | Torch works as `/sys/class/leds/white:flash` (gpio-leds); the flash pulse is not wired, it would need a timeout |
 | Fingerprint | Goodix | Not working | |
-| NFC | NXP NCI 2.0 controller (stock `qcom,sn-nci`), I2C 0x28 on QUP wrapper 0 SE0 | Partial | Mainline nxp-nci; `nfc0` powers on and the chip answers reset and init (NCI 2.0, manufacturer 0x04 = NXP), polling starts. Reading a tag not tested yet; needs neard or similar. Its supply (L21B, shared with Bluetooth) is kept always on |
+| NFC | NXP NCI 2.0 controller (stock `qcom,sn-nci`), I2C 0x28 on QUP wrapper 0 SE0 | Partial | Mainline nxp-nci; `nfc0` powers on and the chip answers reset and init (NCI 2.0, manufacturer 0x04 = NXP), a FeliCa card (Suica/PASMO) held to the back is detected and activated (needs kernel/0014: mainline drops the activation notification as too short). Reading its data not tested yet. Its supply (L21B, shared with Bluetooth) is kept always on |
 | Sensors | ADSP-managed | Not working | |
 | Cameras | not identified yet | Not working | |
 | Reboot to bootloader | nvmem reboot-mode (PMK8350 SDAM 0x7148) | Works | `sudo reboot bootloader`; needs kernel/0003 patch. Never use warm reset (hangs) |
