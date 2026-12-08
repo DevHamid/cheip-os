@@ -3,8 +3,8 @@
 Snapdragon 855 (SM8150), Adreno 640, 6 GB RAM, A/B partitions, 64-bit
 (`aarch64`). Tested on the LM-G850UM.
 
-Status: **port**. Cheip OS boots from its rootfs on the phone (`fastboot
-boot`, nothing flashed to `boot`). Display, touch, Wi-Fi, Bluetooth, the
+Status: **port**. Cheip OS boots on its own from `boot_a` and its rootfs on
+the phone, with no PC attached. Display, touch, Wi-Fi, Bluetooth, the
 speakers, the handset mic, charging, the GPU, vibration, the flash LED and
 the Camera app (all three cameras: preview, photos, video with sound)
 and the sensors (accelerometer, light, proximity, compass, read from the
@@ -51,8 +51,8 @@ pmbootstrap export
 
 ## Install
 
-Slot a is used, slot b (LineageOS here) is never written. Back up `dtbo_a`
-and `OP_a` first if you want slot a back later.
+Slot a is used, slot b (LineageOS here) is never written. Back up `boot_a`,
+`dtbo_a` and `OP_a` first if you want slot a back later.
 
 1. Phone off, hold Vol Down and plug in USB: fastboot.
 2. Empty dtbo on slot a, so LG's bootloader does not lay its overlays over
@@ -71,7 +71,7 @@ and `OP_a` first if you want slot a back later.
    fastboot -S 256M flash OP_a lg-mh2lm.img
    ```
 
-4. Boot it from RAM (`boot_a` is not written). LG's bootloader needs
+4. Try it from RAM first (`boot_a` is not written). LG's bootloader needs
    `reboot bootloader` before every `fastboot boot`:
 
    ```sh
@@ -80,7 +80,14 @@ and `OP_a` first if you want slot a back later.
    ssh user@172.16.42.1
    ```
 
-Back to LineageOS: `fastboot set_active b`.
+5. Once it works, flash it so the phone starts Cheip OS by itself:
+
+   ```sh
+   fastboot flash boot_a boot.img
+   fastboot reboot
+   ```
+
+Back to LineageOS: `fastboot set_active b` (slot b is never touched).
 
 ## What we learned
 
