@@ -75,6 +75,18 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
         "weather" => vec![choice("wx_unit", "Temperature", "", &["Celsius", "Fahrenheit"], num("wx_unit", 0))],
         "calendar" => vec![
             switch("notif", "Event reminders", "A notification before each event", notif_on("calendar")),
+            choice("cal_remind", "Reminder for new events", "", &["None", "30 min", "1 hour", "2 hours"], num("cal_remind", 1)),
+        ],
+        "clock" => vec![
+            choice("clock_snooze", "Snooze", "How long an alarm waits before ringing again", &["5 minutes", "10 minutes", "15 minutes"], num("clock_snooze", 1)),
+        ],
+        "mail" => vec![
+            switch("mail_sig", "Signature", "Adds \"Sent from Cheip OS\" under what you write", pref("mail_sig").as_deref() == Some("1")),
+            choice("mail_count", "Messages to load", "More takes longer to open a folder", &["20", "40", "80"], num("mail_count", 1)),
+            action("mail_signout", "Sign out", "Removes the account and its password from this device"),
+        ],
+        "notes" => vec![
+            choice("notes_sort", "Sort notes by", "Pinned notes always stay first", &["Last changed", "Title"], num("notes_sort", 0)),
         ],
         "music" => vec![action("rescan", "Look for new songs", "Music, Downloads and Documents")],
         _ => vec![],
@@ -157,6 +169,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                     }
                 }
             }
+            "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
             "detox_night" => {
                 ui.global::<crate::DetoxG>().set_night_auto(on);
                 save("detox_night", if on { "1".into() } else { "0".into() });
@@ -172,6 +185,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 save("cal_remind", i.to_string());
                 ui.global::<crate::Cal>().set_default_remind(i);
             }
+            "clock_snooze" | "mail_count" => save(key.as_str(), i.to_string()),
+            "notes_sort" => {
+                save("notes_sort", i.to_string());
+                crate::controller::notes_resort(&ui);
+            }
             "wx_unit" => {
                 save("wx_unit", i.to_string());
                 crate::ctl_weather::reapply(&ui);
@@ -183,6 +201,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
     g.on_run(|key| {
         let Some(ui) = controller::ui_handle() else { return };
         match key.as_str() {
+            "mail_signout" => {
+                #[cfg(feature = "native")]
+                ui.global::<crate::MailG>().invoke_sign_out();
+                ui.global::<AppOpts>().set_open(false);
+            }
             "clear_history" => {
                 #[cfg(feature = "native")]
                 crate::ctl_browser::clear_history();

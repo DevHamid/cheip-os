@@ -138,6 +138,10 @@ fn push_rows(ui: &AppWindow) {
     });
 }
 
+fn pref(key: &str) -> Option<String> {
+    crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get(key).cloned()))
+}
+
 fn toast(ui: &AppWindow, t: &str) {
     let g = ui.global::<MailG>();
     g.set_toast(t.into());
@@ -202,10 +206,12 @@ fn refresh(ui: &AppWindow, more: bool) {
     let need_boxes = V.with(|v| v.borrow().boxes.len() <= 1);
     let before = if more { V.with(|v| Some(v.borrow().oldest)) } else { None };
     let gen = V.with(|v| v.borrow().gen);
+    // 20, 40 or 80 at a time: the app's own setting
+    let page_size = [20u32, 40, 80][pref("mail_count").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).min(2)];
     crate::bg(move || {
         let r = with_imap(&acc, |m| {
             let boxes = if need_boxes { mail::folders(m)? } else { Vec::new() };
-            let (rows, lo) = mail::list(m, &folder, 40, before)?;
+            let (rows, lo) = mail::list(m, &folder, page_size, before)?;
             Ok((boxes, rows, lo))
         });
         let err = r.as_ref().err().map(|e| mail::explain(e, &acc));
@@ -439,6 +445,8 @@ fn send(ui: &AppWindow, to: String, subject: String, body: String) {
     g.set_sending(true);
     let (irt, refs) = V.with(|v| (v.borrow().reply_id.clone(), v.borrow().reply_refs.clone()));
     let sent_box = V.with(|v| v.borrow().boxes.iter().find(|f| f.kind == "sent").map(|f| f.raw.clone()));
+    // the signature, when turned on in the app's settings
+    let body = if pref("mail_sig").as_deref() == Some("1") { format!("{}\n\n-- \nSent from Cheip OS", body.trim_end()) } else { body };
     crate::bg(move || {
         let out = mail::Outgoing { to: rcpt.clone(), subject, body, in_reply_to: irt, references: refs };
         let raw = mail::build(&acc, &out);

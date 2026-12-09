@@ -2300,8 +2300,21 @@ fn calendar_reminders(ui: &AppWindow) {
     }
 }
 
+/// The Notes app's "Sort notes by" changed: the list again, in the new order
+pub fn notes_resort(ui: &AppWindow) {
+    if let Some(st) = shared() {
+        if let Ok(s) = st.try_borrow() {
+            push_notes(ui, &s);
+        }
+    }
+}
+
 fn push_notes(ui: &AppWindow, st: &State) {
-    let list = st.store.sorted_notes(st.note_filter == 1);
+    let mut list = st.store.sorted_notes(st.note_filter == 1);
+    // by title when chosen in the app's settings; pinned notes stay first
+    if st.store.data.prefs.get("notes_sort").map(|v| v == "1").unwrap_or(false) {
+        list.sort_by(|a, b| b.pinned.cmp(&a.pinned).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
+    }
     let rows = list.len().div_ceil(2) as i32;
     let v = list
         .into_iter()

@@ -687,8 +687,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             });
             ensure_ticker();
         } else {
-            C.with(|c| c.borrow_mut().snooze_at = Some((now_ms() + 10 * 60_000, label)));
-            crate::controller::toast(&ui, "Snoozed for 10 minutes");
+            // 5, 10 or 15 minutes: the Clock's own setting
+            let mins = crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get("clock_snooze").and_then(|v| v.parse::<usize>().ok())))
+                .map(|i| [5i64, 10, 15][i.min(2)]).unwrap_or(10);
+            C.with(|c| c.borrow_mut().snooze_at = Some((now_ms() + mins * 60_000, label)));
+            crate::controller::toast(&ui, &format!("Snoozed for {mins} minutes"));
         }
     });
 }
