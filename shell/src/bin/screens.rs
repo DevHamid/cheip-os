@@ -247,6 +247,23 @@ fn main() {
         ctx.shot("detoxpick-end");
         return;
     }
+    // CHEIP_ONLY=browser: the browser's own bars over the sample page
+    if std::env::var("CHEIP_ONLY").map(|v| v == "browser").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        let t = |title: &str, host: &str| cheip_shell::WebTab { title: title.into(), url: format!("https://{host}/").into(), host: host.into() };
+        let w = ui.global::<cheip_shell::WebG>();
+        w.set_tabs(slint::ModelRc::new(slint::VecModel::from(vec![t("Cheip OS", "cheipos.org"), t("Wikipedia, the free encyclopedia", "en.wikipedia.org"), t("DuckDuckGo", "duckduckgo.com")])));
+        w.set_cur(0);
+        w.set_url("https://cheipos.org/".into());
+        w.set_host("cheipos.org".into());
+        w.set_title("Cheip OS".into());
+        open("browser");
+        ctx.advance(1200);
+        ctx.shot("browser-bars");
+        return;
+    }
     // CHEIP_ONLY=novagram: the Telegram client with sample chats
     if std::env::var("CHEIP_ONLY").map(|v| v == "novagram").unwrap_or(false) {
         ctx.advance(1500);

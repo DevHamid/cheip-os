@@ -841,8 +841,11 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
                 }
                 .into(),
             );
+            // already among the Android apps: this file updates it
+            let have = crate::controller::catalog().iter().any(|(id, _, android, _)| *android && id == &info.package);
+            f.set_apk_installed(have);
             f.set_apk_state("ready".into());
-            f.set_apk_msg("".into());
+            f.set_apk_msg(if have { "Already installed: this updates it and keeps its data".into() } else { "".into() });
             st.fx.apk = Some((path.to_path_buf(), info));
             f.set_apk_shown(true);
         }
@@ -852,6 +855,7 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_version("".into());
             f.set_apk_details("".into());
             f.set_apk_compat(false);
+            f.set_apk_installed(false);
             f.set_apk_note(format!("Can't read this APK: {e}").into());
             f.set_apk_state("error".into());
             f.set_apk_msg("".into());
@@ -879,7 +883,7 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
         let Some((path, info)) = s.fx.apk.clone() else { return };
         let f = ui.global::<Files>();
         f.set_apk_state("installing".into());
-        f.set_apk_msg("Installing…".into());
+        f.set_apk_msg(if f.get_apk_installed() { "Updating…" } else { "Installing…" }.into());
         if !s.live {
             // Demo: installazione simulata, l'app compare nella home
             let t = slint::Timer::default();
@@ -894,9 +898,11 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
             f.set_apk_msg("Starting Android, then installing. This can take a few minutes".into());
         }
         let label = info.label.clone();
+        let update = f.get_apk_installed();
         std::thread::spawn(move || {
             let res = crate::system::install_apk(&path);
             let _ = slint::invoke_from_event_loop(move || match res {
+                Ok(()) if update => apk_result(true, format!("{label} is updated.")),
                 Ok(()) => apk_result(true, format!("{label} is installed. You'll find it on the home screen.")),
                 Err(e) => apk_result(false, e),
             });

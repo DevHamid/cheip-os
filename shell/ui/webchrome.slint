@@ -55,6 +55,70 @@ export component WebBar inherits Rectangle {
     BarButton { x: parent.width - 52px; y: 8px; icon: Icons.more; clicked => { WebG.menu-open = true; } }
 }
 
+// A tablet (or any wide screen): the browser as on a computer. A strip of
+// tabs on top, each with its close button, then back, forward, reload, the
+// address and the menu. The page gets everything under it
+export component WebTop inherits Rectangle {
+    height: 92px;
+    background: Theme.container;
+    // widest a tab gets; they shrink together when many are open
+    property <length> tw: max(96px, min(240px, (root.width - 16px - 52px) / max(1, WebG.tabs.length)));
+    Flickable {
+        x: 8px; y: 6px; width: root.width - 16px - 48px; height: 38px;
+        viewport-width: max(self.width, WebG.tabs.length * root.tw);
+        for t[i] in WebG.tabs: Rectangle {
+            x: i * root.tw; width: root.tw - 4px; height: 38px;
+            border-top-left-radius: 14px; border-top-right-radius: 14px;
+            background: i == WebG.cur ? Theme.surface : (tt.pressed ? Theme.container-highest : Theme.container-high);
+            Text {
+                x: 14px; width: parent.width - 14px - 36px; height: parent.height;
+                text: t.title != "" ? t.title : (t.host != "" ? t.host : "New tab");
+                color: i == WebG.cur ? Theme.on-surface : Theme.on-surface-variant;
+                font-family: Theme.body; font-size: 13px; font-weight: i == WebG.cur ? 600 : 400;
+                vertical-alignment: center; overflow: elide;
+            }
+            tt := TouchArea { clicked => { WebG.select(i); } }
+            Rectangle {
+                x: parent.width - 34px; y: 4px; width: 30px; height: 30px; border-radius: 15px;
+                background: tx.pressed ? Theme.on-surface.with-alpha(0.12) : transparent;
+                Icon { d: Icons.close; size: 14px; tint: Theme.on-surface-variant; }
+                tx := TouchArea { clicked => { WebG.close(i); } }
+            }
+        }
+    }
+    Rectangle {
+        x: root.width - 48px; y: 5px; width: 40px; height: 40px; border-radius: 20px;
+        background: np.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+        Icon { d: Icons.plus; size: 20px; tint: Theme.on-surface; }
+        np := TouchArea { clicked => { WebG.new-tab(); } }
+    }
+    // the toolbar, on the page's own colour so the chosen tab joins it
+    Rectangle {
+        y: 44px; height: 48px; background: Theme.surface;
+        BarButton { x: 4px; y: 0px; icon: Icons.back; enabled: WebG.can-back; clicked => { WebG.back(); } }
+        BarButton { x: 52px; y: 0px; icon: Icons.forward; enabled: WebG.can-forward; clicked => { WebG.forward(); } }
+        BarButton { x: 100px; y: 0px; icon: WebG.loading ? Icons.close : Icons.refresh; clicked => { if (WebG.loading) { WebG.stop(); } else { WebG.reload(); } } }
+        Rectangle {
+            x: 152px; y: 5px; width: parent.width - 152px - 60px; height: 38px; border-radius: 19px;
+            background: ad.pressed ? Theme.container-highest : Theme.container-high;
+            Icon { x: 14px; d: WebG.secure ? Icons.lock-f : Icons.info; size: 15px; tint: Theme.on-surface-variant; }
+            Text {
+                x: 38px; width: parent.width - 52px; height: parent.height;
+                text: WebG.loading && WebG.title == "" ? "Loading…" : (WebG.url != "" ? WebG.url : "Search or type an address");
+                color: WebG.url != "" ? Theme.on-surface : Theme.on-surface-variant;
+                font-family: Theme.body; font-size: 14px; vertical-alignment: center; overflow: elide;
+            }
+            ad := TouchArea { clicked => { WebG.editing = true; } }
+        }
+        BarButton { x: parent.width - 52px; y: 0px; icon: Icons.more; clicked => { WebG.menu-open = true; } }
+        Rectangle {
+            y: parent.height - 2px; height: 2px; width: parent.width * (WebG.loading ? max(0.05, WebG.progress) : 0);
+            background: Theme.primary;
+            animate width { duration: 250ms; easing: Theme.ease; }
+        }
+    }
+}
+
 // Typing an address: the field on top, suggestions under it
 export component WebAddress inherits Rectangle {
     background: Theme.surface;

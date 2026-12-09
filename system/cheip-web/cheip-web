@@ -462,6 +462,14 @@ UA = (
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 )
+# On a tablet (CHEIP_WEB_DESK=1, set by the shell, which then draws tabs on
+# top as a computer's browser does): Chrome on Linux, so sites send the
+# pages they make for computers
+UA_DESK = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+DESK = os.environ.get("CHEIP_WEB_DESK") == "1"
 DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
 CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")
 SELECT_JS = r"""
@@ -720,7 +728,7 @@ class Engine(Gtk.ApplicationWindow):
     def make_view(self):
         v = WebKit.WebView(network_session=self.session, web_context=self.ctx, user_content_manager=self.ucm)
         s = v.get_settings()
-        s.set_user_agent(UA)
+        s.set_user_agent(UA_DESK if DESK else UA)
         s.set_enable_smooth_scrolling(False)
         s.set_enable_back_forward_navigation_gestures(False)
         s.set_enable_webgl(False)
@@ -958,7 +966,23 @@ class Engine(Gtk.ApplicationWindow):
                 path = os.path.join(folder, f"{stem} ({n}){ext}")
                 n += 1
             d.set_destination(path)
-            self.send({"download": {"name": os.path.basename(path), "done": False}})
+            self.send({"download": {"id": aid, "name": os.path.basename(path), "done": False}})
+            # progress for the card in the shade: once a second while it runs
+            state = {"last": -1.0}
+
+            def tick():
+                if getattr(d, "cheip_over", False):
+                    return False
+                try:
+                    pr = d.get_estimated_progress()
+                    got = d.get_received_data_length()
+                except Exception:
+                    return False
+                if pr != state["last"]:
+                    state["last"] = pr
+                    self.send({"download": {"id": aid, "name": os.path.basename(path), "progress": pr, "bytes": got}})
+                return True
+            GLib.timeout_add(1000, tick)
 
         def destination(d, name):
             print("cheip-web: download asks where to go:", name, "shell listening:", bool(self.clients), file=sys.stderr)
@@ -980,13 +1004,15 @@ class Engine(Gtk.ApplicationWindow):
             dest = d.get_destination() or ""
             if dest.startswith("file://"):
                 dest = GLib.filename_from_uri(dest)[0]
+            d.cheip_over = True
             if dest:
-                self.send({"download": {"name": os.path.basename(dest), "path": dest, "done": True}})
+                self.send({"download": {"id": aid, "name": os.path.basename(dest), "path": dest, "done": True}})
 
         def failed(d, err):
             msg = str(err.message if hasattr(err, "message") else err)[:80]
+            d.cheip_over = True
             if "cancel" not in msg.lower():
-                self.send({"download": {"name": "", "failed": msg}})
+                self.send({"download": {"id": aid, "name": "", "failed": msg}})
 
         download.connect("decide-destination", destination)
         download.connect("finished", finished)

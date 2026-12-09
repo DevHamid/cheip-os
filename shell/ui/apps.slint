@@ -623,7 +623,10 @@ export component CameraApp inherits Rectangle {
 // status bar; touch goes back to the app
 export component WlView inherits Rectangle {
     background: Theme.surface;
-    property <length> top: 28px;
+    // room kept over the app, under the status bar (the tablet browser's
+    // tabs and toolbar)
+    in property <length> top-extra: 0px;
+    property <length> top: 28px + root.top-extra;
     // room kept under the app (the browser's own bar)
     in property <length> bottom: 0px;
     // the app area in points, told to the compositor so the app fits it

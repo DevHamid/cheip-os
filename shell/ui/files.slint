@@ -717,7 +717,7 @@ export component FilesApp inherits Rectangle {
             if Files.apk-state == "done": PillButton { height: 52px; pad: 28px; label: "Open"; solid: true; clicked => { Files.apk-shown = false; Files.apk-open(); } }
             if Files.apk-state != "done": PillButton {
                 height: 52px; pad: 28px;
-                label: Files.apk-state == "installing" ? "Installing…" : (Files.apk-state == "error" ? "Try again" : "Install");
+                label: Files.apk-state == "installing" ? (Files.apk-installed ? "Updating…" : "Installing…") : (Files.apk-state == "error" ? "Try again" : (Files.apk-installed ? "Update" : "Install"));
                 solid: true;
                 clicked => { if (Files.apk-state != "installing") { Files.apk-install(); } }
             }

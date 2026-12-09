@@ -996,6 +996,8 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     // read-back of every page tile
     if app == "browser" {
         c.env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" });
+        // a tablet: the pages sites make for computers (the shell draws tabs on top)
+        c.env("CHEIP_WEB_DESK", if crate::system::TABLET.load(Ordering::Relaxed) { "1" } else { "0" });
         if BROWSER_STANDBY.swap(false, Ordering::Relaxed) {
             c.env("CHEIP_WEB_STANDBY", "1");
         }

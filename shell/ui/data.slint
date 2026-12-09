@@ -838,6 +838,8 @@ export global Files {
     in property <string> apk-version: "";
     in property <string> apk-details: "";
     in property <bool> apk-compat: true;
+    // this package is already on the phone: installing it is an update
+    in property <bool> apk-installed: false;
     in property <string> apk-note: "";
     // "ready", "installing", "done", "error"
     in property <string> apk-state: "ready";
