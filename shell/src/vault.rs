@@ -256,8 +256,11 @@ mod tests {
         let f = wrapped(&k, "4821", true, BTreeMap::new()).unwrap();
         assert_eq!(unwrap(&f, "4821"), Some(k));
         assert_eq!(unwrap(&f, "4822"), None);
-        // the code is nowhere in the file
-        assert!(!serde_json::to_string(&f).unwrap().contains("4821"));
+        // the code is nowhere in the file (a long code: four digits can turn
+        // up by chance inside the random bytes written as text)
+        let long = "pin-code-never-stored-48213579";
+        let h = wrapped(&k, long, true, BTreeMap::new()).unwrap();
+        assert!(!serde_json::to_string(&h).unwrap().contains(long));
         // a new lock: the same key under another code
         let g = wrapped(&k, "pattern-0124", true, f.items.clone()).unwrap();
         assert_eq!(unwrap(&g, "pattern-0124"), Some(k));
