@@ -627,6 +627,15 @@ case "${1:-}" in
 		shift
 		exec bluetoothctl "$@"
 		;;
+	modem)
+		# reprobe: ModemManager looks at the modem again (a SIM put in
+		# while the phone is on); it never does on its own once it found
+		# the modem without a SIM
+		case "${2:-}" in
+			reprobe) rc-service modemmanager restart >/dev/null 2>&1 & ;;
+			*) echo "uso: modem reprobe" >&2; exit 2 ;;
+		esac
+		;;
 	airplane)
 		# every radio off (on) or back on (off)
 		case "${2:-}" in

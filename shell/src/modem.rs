@@ -41,6 +41,36 @@ pub struct Status {
     pub retries: i32,
     /// D-Bus path of the SIM
     pub sim: String,
+    /// why the modem is "failed" ("sim-missing" with no SIM in)
+    pub failed: String,
+}
+
+/// Airplane mode on: the modem is never switched on by keep_up
+pub static AIRPLANE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Called every few seconds with the modem status, on the modem thread.
+/// ModemManager leaves the modem off ("disabled") after the PIN and never
+/// looks again at a modem it found without a SIM: switch it on once the SIM
+/// is ready, and look for a SIM put in while the phone is on
+pub fn keep_up(st: &Status) {
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::sync::Mutex;
+    static LAST: Mutex<(u64, u64)> = Mutex::new((0, 0));
+    if !st.present {
+        return;
+    }
+    let now = crate::keys::mono_secs();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if st.state == "disabled" && st.lock.is_empty() && !AIRPLANE.load(Relaxed) && now.saturating_sub(last.0) >= 20 {
+        last.0 = now;
+        let _ = mmcli(&["-m", "any", "-e"]);
+    }
+    // no SIM: ModemManager probes again (a SIM slid in shows its PIN screen
+    // or joins the network within a minute), at most once a minute
+    if st.state == "failed" && st.failed == "sim-missing" && now.saturating_sub(last.1) >= 60 {
+        last.1 = now;
+        crate::system::helper(&["modem", "reprobe"]);
+    }
 }
 
 pub fn status() -> Status {
@@ -73,6 +103,7 @@ pub fn status_from(kv: &HashMap<String, String>) -> Status {
             })
             .unwrap_or(-1),
         sim: get("modem.generic.sim"),
+        failed: get("modem.generic.state-failed-reason"),
     }
 }
 

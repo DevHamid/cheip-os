@@ -3,6 +3,11 @@
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
 ## 0.6.35
+- Lumia 735: the modem starts. Its firmware, locked by Windows Phone, is unlocked on the phone itself and the modem comes up with its IMEI. Calls, texts and mobile data still to be tried with a SIM
+- A SIM put in while the phone is on is found within a minute (its PIN screen comes up), and after the PIN the phone joins the network by itself
+- Detox: Phone and Messages always on its screen, no longer in the list to choose from; all its apps the same size
+- Lock screen: the PIN pad and the pattern in the middle of the screen
+- Browser: a video in full screen hides the address bar and the status bar; YouTube videos start sooner
 - Every ported device gets this update, each with its own packages: the shell and the apps are the same for all, the kernel and the fixes of a device come from its own folder. 64-bit phones get their own build
 - Novagram, a Telegram client made for Cheip OS: sign in, chats, groups and channels, messages, photos, sending, notifications, the system's colours and fonts. In the Store, to add. First version
 - Mail 1.1: search in a folder, stars, move to a folder, Cc and Bcc, a draft is kept when you close, a notification for new mail if you turn it on in the app's settings, clearer words when something goes wrong

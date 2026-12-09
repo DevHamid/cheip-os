@@ -1373,6 +1373,7 @@ pub fn start_hw_thread() {
     // after the start, not half a minute later
     let _ = std::thread::Builder::new().name("modem".into()).spawn(|| loop {
         if let Ok(modem) = std::panic::catch_unwind(crate::modem::status) {
+            let _ = std::panic::catch_unwind(|| crate::modem::keep_up(&modem));
             SLOW.lock().unwrap_or_else(|e| e.into_inner()).1 = Some(modem);
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
@@ -3128,6 +3129,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                         });
                     }
                     "airplane" => {
+                        crate::modem::AIRPLANE.store(t.on, std::sync::atomic::Ordering::Relaxed);
                         sys::radio("all", !t.on);
                     }
                     "gps" => {
@@ -4139,7 +4141,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 match id.as_str() {
                     "bt" => sys::radio("bluetooth", on),
                     "dati" => sys::radio("wwan", on),
-                    "airplane" if on => sys::radio("all", false),
+                    "airplane" if on => {
+                        crate::modem::AIRPLANE.store(true, std::sync::atomic::Ordering::Relaxed);
+                        sys::radio("all", false)
+                    }
                     "gps" if on => {
                         std::thread::spawn(|| {
                             // the modem comes up a while after the shell
