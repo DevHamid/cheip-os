@@ -69,6 +69,9 @@ fn mmss(s: u64) -> String {
 
 #[cfg(feature = "native")]
 fn get_json(url: &str) -> Option<Value> {
+    if !crate::perms::allowed("radio", "net") {
+        return None;
+    }
     ureq::get(url).set("User-Agent", "CheipOS/0.5 (radio)").timeout(std::time::Duration::from_secs(20)).call().ok()?.into_json().ok()
 }
 #[cfg(not(feature = "native"))]

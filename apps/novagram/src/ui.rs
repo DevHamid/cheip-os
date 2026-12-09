@@ -309,10 +309,18 @@ pub fn demo(ui: &Win) {
 }
 
 
+/// Asked before going online; not set (the standalone program): always yes
+pub static NET_OK: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
+
 /// Telegram starts (once): at the first opening, or with the shell when
 /// an account is already signed in, so that messages are announced
 pub fn start(ui: &Win, notify: fn(&Win, &str, &str)) {
     if TX.with(|t| t.borrow().is_some()) {
+        return;
+    }
+    // the host may keep the app offline (Cheip OS: Settings > Apps > Network)
+    if NET_OK.get().is_some_and(|ok| !ok()) {
+        ui.global::<Nova>().set_error("Network is turned off for Novagram in Settings > Apps".into());
         return;
     }
     let weak = ui.as_weak();

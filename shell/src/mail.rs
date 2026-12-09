@@ -177,6 +177,7 @@ fn lit_len(s: &str) -> Option<usize> {
 
 impl Imap {
     pub fn connect(acc: &Account) -> io::Result<Imap> {
+        net_allowed()?;
         let s = tcp(&acc.imap_host, acc.imap_port)?;
         let t = wrap(&acc.imap_host, s)?;
         Imap::start(Box::new(t), acc)
@@ -1021,7 +1022,17 @@ fn smtp_cmd<S: Read + Write>(s: &mut S, c: &str, ok: &[u16]) -> io::Result<Strin
     }
 }
 
+/// Settings > Apps > Mail > Network
+fn net_allowed() -> io::Result<()> {
+    if crate::perms::allowed("mail", "net") {
+        Ok(())
+    } else {
+        Err(io::Error::other("Network is turned off for Mail in Settings > Apps"))
+    }
+}
+
 pub fn send(acc: &Account, to: &[String], msg: &[u8]) -> io::Result<()> {
+    net_allowed()?;
     let mut plain = tcp(&acc.smtp_host, acc.smtp_port)?;
     if acc.smtp_port == 465 {
         return smtp_session(Box::new(wrap(&acc.smtp_host, plain)?), true, acc, to, msg);

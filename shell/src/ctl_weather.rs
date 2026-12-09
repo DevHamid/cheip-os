@@ -170,6 +170,9 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
 
 #[cfg(feature = "native")]
 fn get(url: &str) -> Result<Value, String> {
+    if !crate::perms::allowed("weather", "net") {
+        return Err("Network is turned off for Weather in Settings > Apps".into());
+    }
     ureq::get(url).timeout(std::time::Duration::from_secs(20)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string())
 }
 

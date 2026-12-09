@@ -59,6 +59,7 @@ pub mod media;
 pub mod modem;
 pub mod voice;
 pub mod player;
+pub mod perms;
 pub mod store;
 pub mod style;
 pub mod ctl_style;

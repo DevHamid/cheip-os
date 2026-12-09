@@ -1056,11 +1056,19 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     let boxed = if app.starts_with("linux.") {
         // camera and microphone only for the apps allowed in their Store page
         sandbox_args("").map(|mut a| {
-            a.extend(denied_devices(!crate::ctl_store::perm(app, "cam"), !crate::ctl_store::perm(app, "mic")));
+            a.extend(denied_devices(!crate::perms::allowed(app, "cam"), !crate::perms::allowed(app, "mic")));
+            if !crate::perms::allowed(app, "net") {
+                a.push("--unshare-net".into());
+            }
             a
         })
     } else if app == "browser" {
-        sandbox_args("cheip-web")
+        sandbox_args("cheip-web").map(|mut a| {
+            if !crate::perms::allowed("browser", "net") {
+                a.push("--unshare-net".into());
+            }
+            a
+        })
     } else {
         None
     };

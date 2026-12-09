@@ -1098,6 +1098,68 @@ pub fn go(ui: &AppWindow, page: &str) {
     ui.global::<Settings>().set_page(page.into());
 }
 
+fn perm_row(key: &str, label: &str, hint: &str, on: bool) -> crate::OptRow {
+    crate::OptRow { key: key.into(), label: label.into(), hint: hint.into(), kind: 0, on, choices: slint::ModelRc::default(), sel: 0 }
+}
+
+/// What an Android app can be given, as Android names it to people
+const ANDROID_PERMS: [(&str, &str); 8] = [
+    ("cam", "Camera"),
+    ("mic", "Microphone"),
+    ("loc", "Location"),
+    ("contacts", "Contacts"),
+    ("files", "Photos and files"),
+    ("notif", "Notifications"),
+    ("phone", "Phone"),
+    ("sms", "SMS"),
+];
+
+/// The permissions of the app on the App info page. A Linux app: camera,
+/// microphone and network, kept by the sandbox it starts in. An Android
+/// app: what it asks for, read from Android (which has to be running) and
+/// switched there
+fn app_perms(ui: &AppWindow, id: &str, android: bool) {
+    let set = ui.global::<Settings>();
+    if !android {
+        let rows: Vec<crate::OptRow> = crate::perms::of(id).into_iter().map(|(k, name, hint)| perm_row(k, name, hint, crate::perms::allowed(id, k))).collect();
+        set.set_info_perm_note(if rows.is_empty() { "" } else { "A change counts the next time the app starts" }.into());
+        set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
+        return;
+    }
+    set.set_info_perms(slint::ModelRc::default());
+    #[cfg(feature = "native")]
+    {
+        if !crate::system::android_booted() {
+            set.set_info_perm_note("Start Android (open any Android app) to see and change what this app may use".into());
+            return;
+        }
+        set.set_info_perm_note("Reading from Android…".into());
+        let pkg = id.to_string();
+        std::thread::spawn(move || {
+            let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
+            let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = crate::controller::ui_handle() else { return };
+                let set = ui.global::<Settings>();
+                // the page may show another app by now
+                if set.get_info_id().as_str() != pkg {
+                    return;
+                }
+                let Some(text) = text else {
+                    set.set_info_perm_note("Android did not answer. Open the app once and come back".into());
+                    return;
+                };
+                let has = |w: &str, k: &str| text.lines().any(|l| l.trim() == format!("{w} {k}"));
+                let rows: Vec<crate::OptRow> = ANDROID_PERMS.iter().filter(|(k, _)| has("req", k)).map(|(k, name)| perm_row(k, name, "", has("on", k))).collect();
+                set.set_info_perm_note(if rows.is_empty() { "This app asks for nothing" } else { "Network cannot be switched for one Android app" }.into());
+                set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
+            });
+        });
+    }
+    #[cfg(not(feature = "native"))]
+    set.set_info_perm_note("".into());
+}
+
 /// The name this device goes by: About, Bluetooth, the network
 pub fn device_name(st: &State) -> String {
     st.store.data.prefs.get("devname").cloned().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| crate::system::dev_text("Cheip phone"))
@@ -1111,6 +1173,33 @@ fn clean_name(t: &str) -> String {
 }
 
 pub fn wire(ui: &AppWindow, st: &Shared) {
+    ui.global::<Settings>().on_info_perm(|key, on| {
+        let Some(ui) = crate::controller::ui_handle() else { return };
+        let set = ui.global::<Settings>();
+        let id = set.get_info_id().to_string();
+        let android = set.get_info_android();
+        if !android {
+            crate::perms::set(&id, key.as_str(), on);
+            app_perms(&ui, &id, false);
+            return;
+        }
+        #[cfg(feature = "native")]
+        {
+            let key = key.to_string();
+            std::thread::spawn(move || {
+                let ok = crate::system::helper(&["android", "perm", &id, &key, if on { "on" } else { "off" }]);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(ui) = crate::controller::ui_handle() else { return };
+                    if !ok {
+                        toast(&ui, "Android did not change it");
+                    }
+                    if ui.global::<Settings>().get_info_id().as_str() == id {
+                        app_perms(&ui, &id, true);
+                    }
+                });
+            });
+        }
+    });
     ui.global::<Settings>().on_name_done({
         let w = ui.as_weak();
         move |t| {
@@ -1266,6 +1355,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             set.set_info_android(android);
             set.set_info_kind((if android { "Android app" } else if id.starts_with("linux.") { "Linux app" } else { "System app" }).into());
             set.set_info_glyph(glyph(&ui, id));
+            app_perms(&ui, id, android);
             push_page(&ui, &s, "appinfo");
         } else if let Some(k) = key.strip_prefix("opt:") {
             // a list to choose from, as a sheet (was: tap to cycle)

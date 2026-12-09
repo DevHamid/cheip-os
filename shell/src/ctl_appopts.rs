@@ -102,6 +102,24 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
     }
 }
 
+/// The app's own options, then what it may use (Settings > Apps shows the
+/// same page): camera, microphone, network, notifications
+fn rows(ui: &AppWindow, id: &str) -> Vec<OptRow> {
+    let mut v = options(ui, id);
+    for (key, name, hint) in crate::perms::of(id) {
+        // notifications: one switch, the same as in Settings > Notifications
+        // (apps that already list it among their options keep that one)
+        if key == "notif" {
+            if !v.iter().any(|r| r.key == "notif") {
+                v.push(switch("notif", name, hint, notif_on(id)));
+            }
+            continue;
+        }
+        v.push(switch(&format!("perm:{key}"), &format!("{name} access"), hint, crate::perms::allowed(id, key)));
+    }
+    v
+}
+
 /// Fill the page for this app and slide it in
 pub fn show(ui: &AppWindow, id: &str) {
     let Some((_, name, _)) = SYSTEM_APPS.iter().find(|a| a.0 == id) else { return };
@@ -124,13 +142,13 @@ pub fn show(ui: &AppWindow, id: &str) {
     g.set_removable(!fixed);
     g.set_installed(!controller::removed(id));
     g.set_has_update(up.is_some());
-    g.set_options(ModelRc::new(VecModel::from(options(ui, id))));
+    g.set_options(ModelRc::new(VecModel::from(rows(ui, id))));
     g.set_open(true);
 }
 
 fn refresh(ui: &AppWindow) {
     let id = ui.global::<AppOpts>().get_id().to_string();
-    ui.global::<AppOpts>().set_options(ModelRc::new(VecModel::from(options(ui, &id))));
+    ui.global::<AppOpts>().set_options(ModelRc::new(VecModel::from(rows(ui, &id))));
 }
 
 pub fn wire(ui: &AppWindow, _st: &Shared) {
@@ -179,6 +197,18 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 }
             }
             "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
+            k if k.starts_with("perm:") => {
+                let what = &k[5..];
+                crate::perms::set(&id, what, on);
+                // the browser is its own program: it starts again to lose or get the network
+                #[cfg(feature = "native")]
+                if id == "browser" && what == "net" {
+                    crate::ctl_wl::kill_app("browser");
+                }
+                if what == "net" && matches!(id.as_str(), "novagram") {
+                    controller::toast(&ui, "Applied when the phone starts again");
+                }
+            }
             "cam_level" => {
                 ui.global::<crate::Cam>().set_level(on);
                 save("cam_level", (on as i32).to_string());

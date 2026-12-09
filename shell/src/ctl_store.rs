@@ -398,8 +398,9 @@ fn refresh(ui: &AppWindow) {
         return;
     }
     g.set_loading(true);
-    std::thread::spawn(|| {
-        let cat: Option<Catalog> = ureq::get(CATALOG).timeout(std::time::Duration::from_secs(20)).call().ok().and_then(|r| r.into_json().ok());
+    let online = crate::perms::allowed("store", "net");
+    std::thread::spawn(move || {
+        let cat: Option<Catalog> = if !online { None } else { ureq::get(CATALOG).timeout(std::time::Duration::from_secs(20)).call().ok().and_then(|r| r.into_json().ok()) };
         let Some(cat) = cat else {
             with_ui(|ui| {
                 let g = ui.global::<StoreG>();
@@ -723,53 +724,6 @@ fn install_blocking(app: App) {
 
 /// The app page: everything about it, its screenshots loaded from the card
 /// cache (fetched once in the background)
-/// Apps allowed the camera and the microphone, as in the preferences
-/// ("perm_cam", "perm_mic": lists of app ids). Kept here too, so starting
-/// an app never has to wait for the preferences
-static PERMS: std::sync::Mutex<(String, String)> = std::sync::Mutex::new((String::new(), String::new()));
-
-fn load_perms() {
-    let Some(st) = controller::shared() else { return };
-    let Ok(s) = st.try_borrow() else { return };
-    let get = |k: &str| s.store.data.prefs.get(k).cloned().unwrap_or_default();
-    *PERMS.lock().unwrap_or_else(|e| e.into_inner()) = (get("perm_cam"), get("perm_mic"));
-    PERMS_READ.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
-static PERMS_READ: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// May this Linux app use the camera ("cam") or the microphone ("mic")?
-/// Off until allowed in its Store page
-pub fn perm(id: &str, what: &str) -> bool {
-    if !PERMS_READ.load(std::sync::atomic::Ordering::Relaxed) {
-        load_perms();
-    }
-    let p = PERMS.lock().unwrap_or_else(|e| e.into_inner());
-    let l = if what == "cam" { &p.0 } else { &p.1 };
-    l.split(',').any(|x| x == id)
-}
-
-fn set_perm(id: &str, what: &str, on: bool) {
-    if !PERMS_READ.load(std::sync::atomic::Ordering::Relaxed) {
-        load_perms();
-    }
-    {
-        let mut p = PERMS.lock().unwrap_or_else(|e| e.into_inner());
-        let cur = if what == "cam" { &mut p.0 } else { &mut p.1 };
-        let mut l: Vec<String> = cur.split(',').filter(|x| !x.is_empty() && *x != id).map(String::from).collect();
-        if on {
-            l.push(id.into());
-        }
-        *cur = l.join(",");
-    }
-    let Some(st) = controller::shared() else { return };
-    let Ok(mut s) = st.try_borrow_mut() else { return };
-    let p = PERMS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    s.store.data.prefs.insert("perm_cam".into(), p.0);
-    s.store.data.prefs.insert("perm_mic".into(), p.1);
-    s.store.save();
-}
-
 pub fn open_detail(ui: &AppWindow, id: &str) {
     let g = ui.global::<StoreG>();
     g.set_detail_perms(false);
@@ -801,8 +755,8 @@ pub fn open_detail(ui: &AppWindow, id: &str) {
         let Some(item) = g.get_linux().iter().find(|a| a.id.as_str() == id) else { return };
         g.set_detail(item);
         g.set_detail_perms(true);
-        g.set_perm_cam(perm(id, "cam"));
-        g.set_perm_mic(perm(id, "mic"));
+        g.set_perm_cam(crate::perms::allowed(id, "cam"));
+        g.set_perm_mic(crate::perms::allowed(id, "mic"));
         g.set_detail_desc(c.about.into());
         g.set_detail_meta(format!("Linux app  ·  {}  ·  from the Alpine repositories, signed", c.pkg).into());
         g.set_detail_shots(ModelRc::default());
@@ -1099,16 +1053,15 @@ pub fn wire(ui: &AppWindow) {
         push(&ui);
     });
     let w = ui.as_weak();
-    load_perms();
     g.on_set_perm(|id, what, on| {
         let Some(ui) = controller::ui_handle() else { return };
         if !matches!(what.as_str(), "cam" | "mic") {
             return;
         }
-        set_perm(id.as_str(), what.as_str(), on);
+        crate::perms::set(id.as_str(), what.as_str(), on);
         let g = ui.global::<StoreG>();
-        g.set_perm_cam(perm(id.as_str(), "cam"));
-        g.set_perm_mic(perm(id.as_str(), "mic"));
+        g.set_perm_cam(crate::perms::allowed(id.as_str(), "cam"));
+        g.set_perm_mic(crate::perms::allowed(id.as_str(), "mic"));
     });
     g.on_open_detail(move |id| {
         let Some(ui) = w.upgrade() else { return };

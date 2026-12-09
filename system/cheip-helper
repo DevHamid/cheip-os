@@ -462,6 +462,46 @@ case "${1:-}" in
 					acmd 15 package disable-user --user 0 "$p" >/dev/null 2>&1
 				done
 				touch $F ;;
+			perms|perm)
+				# What an Android app may use, for Settings > Apps: read from
+				# Android itself and changed there (it has to be running)
+				case "${3:-}" in
+					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
+				esac
+				names() {
+					case "$1" in
+						cam) echo "android.permission.CAMERA" ;;
+						mic) echo "android.permission.RECORD_AUDIO" ;;
+						loc) echo "android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION" ;;
+						contacts) echo "android.permission.READ_CONTACTS android.permission.WRITE_CONTACTS" ;;
+						notif) echo "android.permission.POST_NOTIFICATIONS" ;;
+						files) echo "android.permission.READ_EXTERNAL_STORAGE android.permission.WRITE_EXTERNAL_STORAGE android.permission.READ_MEDIA_IMAGES android.permission.READ_MEDIA_VIDEO android.permission.READ_MEDIA_AUDIO" ;;
+						phone) echo "android.permission.READ_PHONE_STATE android.permission.CALL_PHONE" ;;
+						sms) echo "android.permission.READ_SMS android.permission.SEND_SMS android.permission.RECEIVE_SMS" ;;
+					esac
+				}
+				if [ "$2" = perms ]; then
+					# "req KEY" for what the app asks for, "on KEY" for what it has
+					d=$(timeout 20 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/dumpsys package "$3" 2>/dev/null) || exit 1
+					[ -n "$d" ] || exit 1
+					for k in cam mic loc contacts notif files phone sms; do
+						for n in $(names $k); do
+							if echo "$d" | grep -q "^ *$n\b"; then echo "req $k"; break; fi
+						done
+						for n in $(names $k); do
+							if echo "$d" | grep -q "$n: granted=true"; then echo "on $k"; break; fi
+						done
+					done
+				else
+					ns=$(names "${4:-}"); [ -n "$ns" ] || { echo "bad permission" >&2; exit 2; }
+					case "${5:-}" in on) act=grant ;; off) act=revoke ;; *) echo "uso: android perm PKG KEY on|off" >&2; exit 2 ;; esac
+					ok=1
+					for n in $ns; do
+						acmd 15 package $act "$3" "$n" >/dev/null 2>&1 && ok=0
+					done
+					exit $ok
+				fi
+				;;
 			has|uninstall|force-stop)
 				case "${3:-}" in
 					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
@@ -472,7 +512,7 @@ case "${1:-}" in
 					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop|perms|perm" >&2; exit 2 ;;
 		esac
 		;;
 	browser)

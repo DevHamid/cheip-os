@@ -854,6 +854,29 @@ export component SettingsApp inherits Rectangle {
         }
         InfoItem { first: true; label: "Storage"; value: Settings.info-android ? "Managed by Android" : Settings.info-kind == "Linux app" ? "Installed from the Linux repositories" : "Part of Cheip OS"; }
         InfoItem { last: true; label: "Version"; value: Settings.info-android ? "From Android" : Settings.info-kind == "Linux app" ? "Updated with the system" : Sys.version; }
+        // what the app may use, each with its switch
+        if Settings.info-perms.length > 0 || Settings.info-perm-note != "": Text {
+            height: 44px; text: "      Permissions"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; vertical-alignment: bottom;
+        }
+        for p[i] in Settings.info-perms: Rectangle {
+            height: 68px;
+            Rectangle {
+                x: 16px; y: 2px; width: parent.width - 32px; height: 64px;
+                border-top-left-radius: i == 0 ? 24px : 6px; border-top-right-radius: i == 0 ? 24px : 6px;
+                border-bottom-left-radius: i == Settings.info-perms.length - 1 ? 24px : 6px; border-bottom-right-radius: i == Settings.info-perms.length - 1 ? 24px : 6px;
+                background: Theme.container;
+                VerticalLayout {
+                    x: 20px; width: parent.width - 20px - 84px; alignment: center; spacing: 2px;
+                    Text { text: p.label; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; overflow: elide; }
+                    if p.hint != "": Text { text: p.hint; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+                }
+                Switch { x: parent.width - 68px; y: 16px; on: p.on; toggled(v) => { Settings.info-perm(p.key, v); } }
+            }
+        }
+        if Settings.info-perm-note != "": Text {
+            x: 24px; width: parent.width - 48px; height: self.preferred-height + 16px;
+            text: Settings.info-perm-note; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+        }
     }
 
     // Sfondo e stile, come sui Pixel

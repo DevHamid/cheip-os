@@ -881,6 +881,7 @@ export global Files {
     callback stop-audio();
 }
 
+export struct OptRow { key: string, label: string, hint: string, kind: int, on: bool, choices: [string], sel: int }
 export global Settings {
     // rows still applying a change (CPU speed, RAM boost...): a spinning wheel
     in property <string> busy-key: "";
@@ -927,6 +928,10 @@ export global Settings {
     in property <string> info-id: "";
     in property <string> info-glyph: "";
     in property <bool> info-android: false;
+    // what this app may use (camera, microphone, network...): switches
+    in property <[OptRow]> info-perms;
+    in property <string> info-perm-note: "";
+    callback info-perm(string, bool);
     in property <[SRow]> rows;
     in property <string> title: "Settings";
     in property <int> depth: 0;
@@ -1134,7 +1139,6 @@ export global StoreG {
 }
 // The options and info page of a Cheip app (gear at the top right of each app)
 // kind: 0 switch, 1 choice (Segmented), 2 action (a row to tap)
-export struct OptRow { key: string, label: string, hint: string, kind: int, on: bool, choices: [string], sel: int }
 export global AppOpts {
     in-out property <bool> open: false;
     in property <string> id: "";

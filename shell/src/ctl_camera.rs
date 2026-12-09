@@ -97,6 +97,12 @@ fn stop_all(ui: &AppWindow, s: &mut St) {
 
 fn start_preview(ui: &AppWindow, s: &mut St) {
     let Some(cam) = s.cams.get(s.idx).cloned() else { return };
+    // Settings > Apps > Camera: the camera itself can be turned off
+    if !crate::perms::allowed("camera", "cam") {
+        ui.global::<Cam>().set_message("The camera is turned off for this app in Settings > Apps".into());
+        s.retry_at = Some(Instant::now() + Duration::from_secs(3));
+        return;
+    }
     s.ui_rot = crate::ctl_rotate::current();
     let rot = total_rot(&cam, s.ui_rot);
     match Preview::start(&cam, rot, cam.front, None, on_frame) {
@@ -123,7 +129,7 @@ fn start_recording(ui: &AppWindow, s: &mut St) {
     let path = camera::new_path("Videos", "VID", "mp4");
     s.ui_rot = crate::ctl_rotate::current();
     let rot = total_rot(&cam, s.ui_rot);
-    let audio = REC_AUDIO.load(Ordering::Relaxed);
+    let audio = REC_AUDIO.load(Ordering::Relaxed) && crate::perms::allowed("camera", "mic");
     let rec = Rec { path: &path, rot, audio };
     match Preview::start(&cam, rot, cam.front, Some(rec), on_frame) {
         Ok(p) => {

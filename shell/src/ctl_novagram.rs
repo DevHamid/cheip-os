@@ -26,6 +26,7 @@ pub fn wire(ui: &Win) {
     // The session file (the keys of the account) is sealed with the vault's
     // key: readable only once the phone has been unlocked
     let _ = session::CODEC.set(session::Codec { seal: crate::vault::seal_bytes, open: crate::vault::open_bytes });
+    let _ = ui::NET_OK.set(|| crate::perms::allowed("novagram", "net"));
     ui::wire(ui, notify);
     // signed in already: Telegram starts a little after the shell, so new
     // messages are announced without opening the app first. Behind a PIN it
