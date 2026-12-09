@@ -147,7 +147,6 @@ fn sw_fmt(ms: i64) -> String {
     }
 }
 
-const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 fn days_label(mask: u8) -> String {
     match mask {
@@ -155,7 +154,7 @@ fn days_label(mask: u8) -> String {
         0x7f => "Every day".into(),
         0x1f => "Weekdays".into(),
         0x60 => "Weekends".into(),
-        m => (0..7).filter(|i| m & (1 << i) != 0).map(|i| DAYS[i]).collect::<Vec<_>>().join(", "),
+        m => (0..7).filter(|i| m & (1 << i) != 0).map(|i| crate::i18n::tr(crate::calendar::WEEKDAYS[i]).chars().take(3).collect::<String>()).collect::<Vec<_>>().join(", "),
     }
 }
 
@@ -213,7 +212,7 @@ pub fn push_alarms(ui: &AppWindow, alarms: &[Alarm]) {
             if t.date() == now.date() {
                 format!("{:02}:{:02}", t.hour(), t.minute())
             } else {
-                format!("{} {:02}:{:02}", DAYS[wd], t.hour(), t.minute())
+                format!("{} {:02}:{:02}", crate::i18n::tr(crate::calendar::WEEKDAYS[wd]).chars().take(3).collect::<String>(), t.hour(), t.minute())
             }
         })
         .unwrap_or_default()

@@ -120,8 +120,8 @@ pub fn web_main() {
     std::mem::forget(controller::start_timers(&ui, &st));
     let w = ui.global::<Weather>();
     w.set_temp("8°".into());
-    w.set_place("Sesto Calende".into());
-    w.set_desc("Mostly sunny".into());
+    w.set_place(crate::i18n::tr("Sesto Calende").into());
+    w.set_desc(crate::i18n::tr("Mostly sunny").into());
     // Straight to the home, as after the first unlock
     ui.global::<Shell>().invoke_unlock();
     ui.run().expect("event loop");

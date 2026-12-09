@@ -99,7 +99,7 @@ fn start_preview(ui: &AppWindow, s: &mut St) {
     let Some(cam) = s.cams.get(s.idx).cloned() else { return };
     // Settings > Apps > Camera: the camera itself can be turned off
     if !crate::perms::allowed("camera", "cam") {
-        ui.global::<Cam>().set_message("The camera is turned off for this app in Settings > Apps".into());
+        ui.global::<Cam>().set_message(crate::i18n::tr("The camera is turned off for this app in Settings > Apps").into());
         s.retry_at = Some(Instant::now() + Duration::from_secs(3));
         return;
     }
@@ -149,7 +149,7 @@ fn start_recording(ui: &AppWindow, s: &mut St) {
                 REC_AUDIO.store(false, Ordering::Relaxed);
                 start_recording(ui, s);
             } else {
-                ui.global::<Cam>().set_message("Video recording is not available".into());
+                ui.global::<Cam>().set_message(crate::i18n::tr("Video recording is not available").into());
             }
         }
     }
@@ -215,7 +215,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
                 }
                 Err(e) => {
                     eprintln!("camera: photo failed: {e}");
-                    c.set_message("The photo could not be taken".into());
+                    c.set_message(crate::i18n::tr("The photo could not be taken").into());
                 }
             }
             if torch {
@@ -318,7 +318,7 @@ fn tick() {
                         stop_recording(&ui, &mut s);
                     }
                     stop_preview(&mut s);
-                    c.set_message("Camera stopped".into());
+                    c.set_message(crate::i18n::tr("Camera stopped").into());
                     s.retry_at = Some(Instant::now() + Duration::from_secs(3));
                 }
                 return;

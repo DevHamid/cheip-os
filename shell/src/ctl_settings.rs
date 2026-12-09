@@ -445,6 +445,7 @@ fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
             let Some(ui) = w.upgrade() else { return };
             if let Some(st) = shared() {
                 if let Ok(s) = st.try_borrow() {
+                    crate::controller::push_all(&ui, &s);
                     show(&ui, &s);
                 }
             }
@@ -485,7 +486,7 @@ pub fn shortcut_target(ui: &AppWindow, label: &str) -> String {
         "Flashlight" => "torcia".into(),
         "Camera" => "camera".into(),
         "None" | "Off" | "" => String::new(),
-        name => ui.global::<Shell>().get_apps().iter().find(|a| a.name.as_str() == name).map(|a| a.id.to_string()).unwrap_or_default(),
+        name => ui.global::<Shell>().get_apps().iter().find(|a| a.name.as_str() == name || a.name.as_str() == crate::i18n::tr(name)).map(|a| a.id.to_string()).unwrap_or_default(),
     }
 }
 
@@ -1162,10 +1163,10 @@ fn app_perms(ui: &AppWindow, id: &str, android: bool) {
     #[cfg(feature = "native")]
     {
         if !crate::system::android_booted() {
-            set.set_info_perm_note("Start Android (open any Android app) to see and change what this app may use".into());
+            set.set_info_perm_note(crate::i18n::tr("Start Android (open any Android app) to see and change what this app may use").into());
             return;
         }
-        set.set_info_perm_note("Reading from Android…".into());
+        set.set_info_perm_note(crate::i18n::tr("Reading from Android…").into());
         let pkg = id.to_string();
         std::thread::spawn(move || {
             let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
@@ -1178,7 +1179,7 @@ fn app_perms(ui: &AppWindow, id: &str, android: bool) {
                     return;
                 }
                 let Some(text) = text else {
-                    set.set_info_perm_note("Android did not answer. Open the app once and come back".into());
+                    set.set_info_perm_note(crate::i18n::tr("Android did not answer. Open the app once and come back").into());
                     return;
                 };
                 let has = |w: &str, k: &str| text.lines().any(|l| l.trim() == format!("{w} {k}"));
@@ -1409,7 +1410,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             }
         } else if key == "act:devname" {
             let g = ui.global::<Settings>();
-            g.set_name_title("Device name".into());
+            g.set_name_title(crate::i18n::tr("Device name").into());
             g.set_name_text(device_name(&s).into());
             g.set_name_open(true);
         } else if key == "act:build" {

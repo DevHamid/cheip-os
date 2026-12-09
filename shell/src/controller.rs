@@ -469,7 +469,7 @@ thread_local! {
 /// Messaggio breve in basso (snackbar)
 pub fn toast(ui: &AppWindow, text: &str) {
     let sh = ui.global::<Shell>();
-    sh.set_toast(text.into());
+    sh.set_toast(crate::i18n::tr(text).into());
     sh.set_toast_shown(true);
     let t = slint::Timer::default();
     t.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(2800), || {
@@ -1893,7 +1893,7 @@ pub fn push_toggles(ui: &AppWindow, st: &State) {
             "detox" => ui.global::<crate::DetoxG>().get_active(),
             _ => t.on,
         };
-        ToggleItem { id: t.id.into(), label: t.label.into(), glyph: glyph(ui, t.id), on }
+        ToggleItem { id: t.id.into(), label: crate::i18n::tr(t.label).into(), glyph: glyph(ui, t.id), on }
     };
     let order = qs_order(st);
     let v: Vec<ToggleItem> = order.iter().filter_map(|id| st.toggles.iter().find(|t| t.id == id)).map(item).collect();
@@ -1949,6 +1949,9 @@ fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: 
         };
     }
     let picture = icon.as_deref().and_then(|p| Image::load_from_path(p).ok());
+    // system apps in the current language (Android, Linux and web apps keep their own name)
+    let shown = if SYSTEM_APPS.iter().any(|(a, _, _)| *a == id) { crate::i18n::tr(name) } else { name.to_string() };
+    let name = shown.as_str();
     AppEntry {
         folder: false,
         kids: Default::default(),
@@ -2226,7 +2229,8 @@ fn push_calendar(ui: &AppWindow, st: &State) {
         .collect();
     let c = ui.global::<Cal>();
     // "November" this year, "Jan 2027" another year (always fits)
-    let label = if y == st.today.year() { cal::MONTHS[(m - 1) as usize].to_string() } else { format!("{} {}", &cal::MONTHS[(m - 1) as usize][..3], y) };
+    let mname = crate::i18n::tr(cal::MONTHS[(m - 1) as usize]);
+    let label = if y == st.today.year() { mname } else { format!("{} {}", mname.chars().take(3).collect::<String>(), y) };
     c.set_month_label(label.into());
     c.set_cells(model(cells));
     if let Some(date) = NaiveDate::from_ymd_opt(y, m, sel) {

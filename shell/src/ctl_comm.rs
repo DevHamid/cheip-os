@@ -566,7 +566,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             return;
         }
         if s.live && !s.modem_ok {
-            ui.global::<Msg>().set_status("Modem not available, message not sent".into());
+            ui.global::<Msg>().set_status(crate::i18n::tr("Modem not available, message not sent").into());
             return;
         }
         let ts = now_ts();
@@ -588,7 +588,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     }
                     s.store.save();
                     if !ok {
-                        ui.global::<Msg>().set_status("Sending failed".into());
+                        ui.global::<Msg>().set_status(crate::i18n::tr("Sending failed").into());
                     }
                     push_threads(&ui, &s);
                     push_conversation(&ui, &s);

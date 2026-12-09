@@ -108,7 +108,7 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
     w.set_place(place.into());
     w.set_day(day);
     w.set_temp(t(&c["temperature_2m"]).into());
-    w.set_desc(desc.into());
+    w.set_desc(crate::i18n::tr(desc).into());
     w.set_glyph(glyph);
     w.set_feels(format!("Feels like {}", t(&c["apparent_temperature"])).into());
     w.set_humidity(c["relative_humidity_2m"].as_f64().map(|h| format!("{}%", h.round())).unwrap_or_default().into());
@@ -135,7 +135,6 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
         });
     }
     w.set_hours(ModelRc::new(VecModel::from(hours)));
-    let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     let mut days = Vec::new();
     let (mut lo_all, mut hi_all) = (i32::MAX, i32::MIN);
     for k in 0..d["time"].as_array().map(|a| a.len()).unwrap_or(0) {
@@ -151,12 +150,12 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
         let (desc, g) = sky(ui, d["weather_code"][k].as_i64().unwrap_or(-1), true);
         let rain = d["precipitation_probability_max"][k].as_i64().unwrap_or(0);
         days.push(WxDay {
-            day: if k == 0 { "Today".into() } else { wd.map(|i| names[i]).unwrap_or("").into() },
+            day: if k == 0 { crate::i18n::tr("Today").into() } else { wd.map(|i| crate::i18n::tr(crate::calendar::WEEKDAYS[(i + 6) % 7]).chars().take(3).collect::<String>()).unwrap_or_default().into() },
             glyph: g,
             lo,
             hi,
             rain: if rain >= 20 { format!("{rain}%").into() } else { "".into() },
-            desc: desc.into(),
+            desc: crate::i18n::tr(desc).into(),
         });
     }
     if lo_all <= hi_all {
@@ -209,7 +208,7 @@ fn refresh(ui: &AppWindow) {
                     w.set_error("".into());
                     apply(&ui, &p.name, &j);
                 }
-                Err(_) => w.set_error("No connection to the weather service. Showing the last forecast".into()),
+                Err(_) => w.set_error(crate::i18n::tr("No connection to the weather service. Showing the last forecast").into()),
             }
         });
     });
@@ -386,7 +385,7 @@ fn locate(ui: &AppWindow) {
             let w = ui.global::<Weather>();
             w.set_locating(false);
             let Some((lat, lon)) = fix else {
-                w.set_error("No GPS signal yet. Try outside or near a window, then tap again".into());
+                w.set_error(crate::i18n::tr("No GPS signal yet. Try outside or near a window, then tap again").into());
                 return;
             };
             let (name, sub) = named.unwrap_or_else(|| ("My location".into(), format!("{lat:.3}, {lon:.3}")));

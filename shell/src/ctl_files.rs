@@ -660,7 +660,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let cwd = s.cwd.clone();
         let name = name.trim().to_string();
         if !files::valid_name(&name) {
-            ui.global::<Files>().set_status("That name can't be used".into());
+            ui.global::<Files>().set_status(crate::i18n::tr("That name can't be used").into());
             return;
         }
         if cwd.join(&name).exists() {

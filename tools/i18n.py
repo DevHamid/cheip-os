@@ -72,6 +72,8 @@ def strings():
                 # as Slint reads it: \u{201c} is the character, {{ }} are braces
                 k = re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda u: chr(int(u.group(1), 16)), m.group(1)).replace("{{", "{").replace("}}", "}")
                 seen.setdefault(k, []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
+    for w in FIXED:
+        seen.setdefault(w, []).append("shell/src/calendar.rs")
     return rust_strings(seen)
 
 RUST = [os.path.join(ROOT, "shell", "src", "ctl_settings.rs")]
@@ -108,10 +110,21 @@ def rust_strings(seen):
                 if pre.endswith(("format!(", "==", "!=")):
                     continue
                 seen.setdefault(t, []).append("%s:%d" % (os.path.relpath(f, ROOT), line))
+        # toasts, quick setting tiles, system app names, device-word titles
+        for rx in (r'toast(?:_any)?\([^,()]*,?\s*"((?:[^"\\]|\\.)*)"', r'label: "((?:[^"\\]|\\.)*)", on:', r'^\s*\("[a-z0-9]+", "([A-Z][^"]*)", (?:true|false)\),', r'dev_text\("((?:[^"\\]|\\.)*)"\)'):
+            for m in re.finditer(rx, src, re.M):
+                t = m.group(1)
+                if visible(t) and "{" not in t and "\n" not in t and ");" not in t:
+                    seen.setdefault(t, []).append("%s:%d" % (os.path.relpath(f, ROOT), src.count("\n", 0, m.start()) + 1))
         if settings:
             for m in re.finditer(r'=> \("((?:[^"\\]|\\.)*)"\.into\(\)', src):
                 seen.setdefault(m.group(1), []).append("%s:%d" % (os.path.relpath(f, ROOT), src.count("\n", 0, m.start()) + 1))
     return seen
+
+# Words the Rust code picks from tables (dates, the weather): always in the template
+FIXED = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+         "Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Heavy rain", "Snow", "Showers", "Heavy showers", "Snow showers", "Thunderstorm"]
 
 def po_escape(s):
     return s  # the .slint escapes are the .po escapes (\" and \\)
