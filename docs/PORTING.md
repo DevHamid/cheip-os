@@ -105,18 +105,15 @@ Useful while debugging:
 ### 3. Add Cheip OS
 
 ```sh
-mkdir -p "$(pmbootstrap config aports)/cheip"
-cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$(pmbootstrap config aports)/cheip/"
-git archive --format=tar.gz --prefix="cheip-os-$(cat RELEASE)/" \
-    -o "$(pmbootstrap config aports)/cheip/cheip-shell/cheip-os-$(cat RELEASE).tar.gz" HEAD
-pmbootstrap checksum cheip-shell postmarketos-ui-cheip
-pmbootstrap config ui cheip
+sh scripts/pmaports-cheip.sh     # the Cheip OS packages into pmaports, at the version in RELEASE
 pmbootstrap install --zap
 ```
 
-`.github/workflows/release.yml` does the same and is the reference when
-something differs. armv7 is built today; aarch64 needs its own build job,
-which is welcome as a pull request.
+The script copies the packages, makes the source tarball from your last
+commit, sets the version and the checksums and picks the `cheip` UI. An
+image built this way is signed by you: it is for testing your port and
+gets no official updates. The official image for a device is built by this
+repository's release.
 
 Done when: the phone starts into the Cheip OS lock screen.
 
