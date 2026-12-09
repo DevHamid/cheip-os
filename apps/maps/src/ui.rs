@@ -26,6 +26,49 @@ pub struct Host {
     pub lang: fn() -> String,
     pub tr: fn(&str) -> String,
     pub net_ok: fn() -> bool,
+    /// a saved setting of the app (Settings > Apps > Maps)
+    pub pref: fn(&str) -> Option<String>,
+    /// the app's settings page
+    pub settings: fn(&Win),
+    /// the system's Share sheet: title, text
+    pub share: fn(&Win, &str, &str),
+}
+
+fn pref(k: &str) -> Option<String> {
+    HOST.get().and_then(|h| (h.pref)(k))
+}
+
+/// The map's colours: the system's, or always light, or always dark
+fn want_dark(ui: &Win) -> bool {
+    match pref("maps_look").as_deref() {
+        Some("1") => false,
+        Some("2") => true,
+        _ => ui.global::<Maps>().get_system_dark(),
+    }
+}
+
+/// The settings, applied: voice, the way of travel, the colours
+pub fn apply_prefs(ui: &Win) {
+    let m = ui.global::<Maps>();
+    m.set_voice(pref("maps_voice").as_deref() != Some("0"));
+    if !m.get_route_shown() {
+        m.set_mode(pref("maps_mode").and_then(|v| v.parse().ok()).unwrap_or(0));
+    }
+    let dark = want_dark(ui);
+    m.set_dark(dark);
+    let changed = {
+        let sw = st();
+        let mut s = sw.borrow_mut();
+        let c = s.dark != dark;
+        if c {
+            s.dark = dark;
+            s.cache.clear();
+        }
+        c
+    };
+    if changed {
+        refresh(ui, true);
+    }
 }
 
 pub static HOST: std::sync::OnceLock<Host> = std::sync::OnceLock::new();
@@ -732,7 +775,7 @@ pub fn wire(ui: &Win) {
     {
         let sw = st();
         let mut s = sw.borrow_mut();
-        s.dark = m.get_dark();
+        s.dark = want_dark(ui);
         if s.tiles.is_none() {
             let w = ui.as_weak();
             s.tiles = Some(Tiles::start(move |d| {
@@ -748,15 +791,7 @@ pub fn wire(ui: &Win) {
     let w = ui.as_weak();
     m.on_opened(move || {
         let Some(ui) = w.upgrade() else { return };
-        let dark = ui.global::<Maps>().get_dark();
-        {
-            let sw = st();
-            let mut s = sw.borrow_mut();
-            if s.dark != dark {
-                s.dark = dark;
-                s.cache.clear();
-            }
-        }
+        apply_prefs(&ui);
         ALIVE.store(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
         let w2 = ui.as_weak();
         LOOP.call_once(|| {
@@ -970,6 +1005,22 @@ pub fn wire(ui: &Win) {
     m.on_stop(move || {
         if let Some(ui) = w.upgrade() {
             stop_nav(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    m.on_settings(move || {
+        if let (Some(ui), Some(h)) = (w.upgrade(), HOST.get()) {
+            (h.settings)(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    m.on_share(move || {
+        let (Some(ui), Some(h)) = (w.upgrade(), HOST.get()) else { return };
+        let p = { let s = st(); let s = s.borrow(); s.pin.clone().or_else(|| s.dest.clone()) };
+        if let Some(p) = p {
+            let link = format!("https://www.openstreetmap.org/?mlat={:.6}&mlon={:.6}#map=17/{:.6}/{:.6}", p.lat, p.lon, p.lat, p.lon);
+            let text = if p.sub.is_empty() { format!("{}\n{link}", p.name) } else { format!("{}, {}\n{link}", p.name, p.sub) };
+            (h.share)(&ui, &p.name, &text);
         }
     });
     let w = ui.as_weak();

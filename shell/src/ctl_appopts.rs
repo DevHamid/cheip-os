@@ -98,6 +98,17 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             choice("notes_sort", "Sort notes by", "Pinned notes always stay first", &["Last changed", "Title"], num("notes_sort", 0)),
         ],
         "music" => vec![action("rescan", "Look for new songs", "Music, Downloads and Documents")],
+        "maps" => {
+            #[allow(unused_mut)]
+            let mut v = vec![
+                switch("maps_voice", "Voice guidance", "Each turn said out loud while you are guided", pref("maps_voice").as_deref() != Some("0")),
+                choice("maps_mode", "Way of travel", "What Directions uses first", &["Car", "On foot", "Bike"], num("maps_mode", 0)),
+                choice("maps_look", "Map colours", "", &["Like the system", "Light", "Dark"], num("maps_look", 0)),
+            ];
+            #[cfg(feature = "native")]
+            v.push(action("maps_clear", "Delete the saved map", &format!("{} MB {}", crate::ctl_maps::cache_mb(), crate::i18n::tr("of map kept on the phone for when there is no network"))));
+            v
+        }
         _ => vec![],
     }
 }
@@ -197,6 +208,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 }
             }
             "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
+            "maps_voice" => {
+                save("maps_voice", if on { "1".into() } else { "0".into() });
+                #[cfg(feature = "native")]
+                crate::ctl_maps::reapply(&ui);
+            }
             k if k.starts_with("perm:") => {
                 let what = &k[5..];
                 crate::perms::set(&id, what, on);
@@ -238,6 +254,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 save("notes_sort", i.to_string());
                 crate::controller::notes_resort(&ui);
             }
+            "maps_mode" | "maps_look" => {
+                save(key.as_str(), i.to_string());
+                #[cfg(feature = "native")]
+                crate::ctl_maps::reapply(&ui);
+            }
             "wx_unit" => {
                 save("wx_unit", i.to_string());
                 crate::ctl_weather::reapply(&ui);
@@ -253,6 +274,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 #[cfg(feature = "native")]
                 ui.global::<crate::MailG>().invoke_sign_out();
                 ui.global::<AppOpts>().set_open(false);
+            }
+            "maps_clear" => {
+                #[cfg(feature = "native")]
+                crate::ctl_maps::forget();
+                controller::toast(&ui, "Saved map deleted");
             }
             "nova_signout" => {
                 #[cfg(feature = "native")]

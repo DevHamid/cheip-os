@@ -77,7 +77,10 @@ export global Maps {
     in-out property <string> toast;
     // the look of the system, light or dark, when the app opens
     in-out property <bool> dark;
+    in-out property <bool> system-dark;
     callback opened();
+    callback settings();
+    callback share();
     callback alive();
     callback moved();
     callback settle();
@@ -141,7 +144,7 @@ component Pill inherits Rectangle {
 // moves it, two zoom it, a double tap zooms in, a long press drops a pin
 component MapView inherits Rectangle {
     clip: true;
-    background: Theme.dark ? #1a1d22 : #f3efe7;
+    background: Maps.dark ? #1a1d22 : #f3efe7;
     changed width => { Maps.view-w = self.width / 1px; }
     changed height => { Maps.view-h = self.height / 1px; }
     init => { Maps.view-w = self.width / 1px; Maps.view-h = self.height / 1px; }
@@ -165,7 +168,7 @@ component MapView inherits Rectangle {
         viewbox-width: root.width / root.s / 1px;
         viewbox-height: root.height / root.s / 1px;
         fill: transparent;
-        stroke: Theme.dark ? #0b2a55 : #ffffff;
+        stroke: Maps.dark ? #0b2a55 : #ffffff;
         stroke-width: 11px;
         stroke-line-cap: round;
         stroke-line-join: round;
@@ -187,8 +190,8 @@ component MapView inherits Rectangle {
         x: root.cx + (l.ax - Maps.pan-x) * root.s * 1px - self.width / 2;
         y: root.cy + (l.ay - Maps.pan-y) * root.s * 1px - self.height / 2;
         text: l.text;
-        color: l.kind == 4 ? (Theme.dark ? #c9ccd2 : #5b5f66) : l.kind == 5 ? (Theme.dark ? #d9b98a : #8a5a1e) : (Theme.dark ? #f1f1f3 : #22252a);
-        stroke: Theme.dark ? #1a1d22d0 : #ffffffd8;
+        color: l.kind == 4 ? (Maps.dark ? #c9ccd2 : #5b5f66) : l.kind == 5 ? (Maps.dark ? #d9b98a : #8a5a1e) : (Maps.dark ? #f1f1f3 : #22252a);
+        stroke: Maps.dark ? #1a1d22d0 : #ffffffd8;
         stroke-width: 3px;
         stroke-style: outside;
         font-family: Theme.body;
@@ -272,6 +275,32 @@ component Sheet inherits Rectangle {
     Rectangle { y: 8px; width: 32px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
 }
 
+// Kinds of places, one tap away (under the search bar, and in the search)
+component Kinds inherits Flickable {
+    in property <bool> raised: true;
+    height: 40px;
+    viewport-width: row.preferred-width + 24px;
+    row := HorizontalLayout {
+        x: 12px; spacing: 8px; height: 36px;
+        for k in [
+            { icon: MapIcons.restaurant, label: @tr("Restaurants") },
+            { icon: MapIcons.local-cafe, label: @tr("Cafés") },
+            { icon: MapIcons.shopping-cart, label: @tr("Supermarkets") },
+            { icon: MapIcons.local-gas-station, label: @tr("Fuel") },
+            { icon: MapIcons.local-pharmacy, label: @tr("Pharmacies") },
+            { icon: MapIcons.local-parking, label: @tr("Parking") },
+            { icon: MapIcons.hotel, label: @tr("Hotels") },
+        ]: Rectangle {
+            width: kt.preferred-width + 50px; height: 36px; border-radius: 18px;
+            background: kta.pressed ? Theme.container-highest : Theme.container-high;
+            drop-shadow-blur: root.raised ? 6px : 0px; drop-shadow-offset-y: 1px; drop-shadow-color: #00000035;
+            Ic { x: 12px; d: k.icon; size: 18px; tint: Theme.on-surface-variant; }
+            kt := Text { x: 36px; text: k.label; color: Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 500; vertical-alignment: center; }
+            kta := TouchArea { clicked => { Maps.query = k.label; Maps.searching = true; Maps.search(k.label); } }
+        }
+    }
+}
+
 component ModeChip inherits Rectangle {
     in property <int> k;
     in property <string> icon;
@@ -289,7 +318,7 @@ export component MapsApp inherits Rectangle {
     property <bool> wide: (root.width > root.height && root.width >= 560px) || root.width >= 840px;
     property <length> pw: root.wide ? min(400px, max(300px, root.width * 0.42)) : root.width;
     property <length> px: root.wide ? 12px : 0px;
-    init => { Maps.dark = Theme.dark; Maps.opened(); }
+    init => { Maps.system-dark = Theme.dark; Maps.dark = Theme.dark; Maps.opened(); }
     MapView { }
 
     // the search bar on top (not while guiding)
@@ -308,8 +337,16 @@ export component MapsApp inherits Rectangle {
         if Maps.place-open || Maps.route-shown: Rectangle {
             x: parent.width - 48px; width: 44px; height: 44px; border-radius: 22px; background: cl.pressed ? Theme.container-highest : transparent;
             Ic { d: MapIcons.close; size: 22px; tint: Theme.on-surface-variant; }
-            cl := TouchArea { clicked => { Maps.clear(); } }
+            cl := TouchArea { clicked => { Maps.clear(); Maps.query = ""; } }
         }
+        if !(Maps.place-open || Maps.route-shown): Rectangle {
+            x: parent.width - 48px; width: 44px; height: 44px; border-radius: 22px; background: st.pressed ? Theme.container-highest : transparent;
+            Ic { d: MapIcons.settings; size: 22px; tint: Theme.on-surface-variant; }
+            st := TouchArea { clicked => { Maps.settings(); } }
+        }
+    }
+    if !Maps.navigating && !Maps.searching && !Maps.place-open && !Maps.route-shown: Kinds {
+        y: 100px; x: 0; width: root.wide ? root.pw + 24px : parent.width;
     }
 
     // the buttons on the right
@@ -342,7 +379,11 @@ export component MapsApp inherits Rectangle {
         border-bottom-left-radius: root.wide ? 28px : 0px; border-bottom-right-radius: root.wide ? 28px : 0px;
         Text { x: 24px; y: 28px; width: parent.width - 48px; text: Maps.place-name; overflow: elide; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; }
         Text { x: 24px; y: 62px; width: parent.width - 48px; text: Maps.place-sub + (Maps.place-dist != "" ? (Maps.place-sub != "" ? "  ·  " : "") + Maps.place-dist : ""); overflow: elide; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
-        Pill { x: 24px; y: 104px; icon: MapIcons.directions; label: Maps.routing ? @tr("Finding the way…") : @tr("Directions"); clicked => { Maps.directions(); } }
+        HorizontalLayout {
+            x: 24px; y: 104px; height: 44px; spacing: 10px; alignment: start;
+            Pill { icon: MapIcons.directions; label: Maps.routing ? @tr("Finding the way…") : @tr("Directions"); clicked => { Maps.directions(); } }
+            Pill { solid: false; icon: MapIcons.share; label: @tr("Share"); clicked => { Maps.share(); } }
+        }
     }
 
     // the way: how long by car, on foot, by bike, then Start
@@ -365,8 +406,11 @@ export component MapsApp inherits Rectangle {
             text: Maps.routing ? "" : Maps.route-dist + "  ·  " + @tr("arrival ") + Maps.route-eta;
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
         }
-        Pill { x: 24px; y: 148px; icon: MapIcons.navigation; label: @tr("Start"); clicked => { Maps.start(); } }
-        Pill { x: 24px + 130px; y: 148px; solid: false; icon: MapIcons.route; label: Maps.steps-open ? @tr("Hide steps") : @tr("Steps"); clicked => { Maps.steps-open = !Maps.steps-open; } }
+        HorizontalLayout {
+            x: 24px; y: 148px; height: 44px; spacing: 10px; alignment: start;
+            Pill { icon: MapIcons.navigation; label: @tr("Start"); clicked => { Maps.start(); } }
+            Pill { solid: false; icon: MapIcons.route; label: Maps.steps-open ? @tr("Hide steps") : @tr("Steps"); clicked => { Maps.steps-open = !Maps.steps-open; } }
+        }
         if Maps.steps-open: Flickable {
             y: 204px; height: parent.height - 204px;
             viewport-height: Maps.steps.length * 64px + 16px;
@@ -417,17 +461,25 @@ export component MapsApp inherits Rectangle {
                 bk := TouchArea { clicked => { Maps.searching = false; } }
             }
             Text { x: 56px; text: @tr("Places, addresses, streets"); visible: q.text == ""; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px; vertical-alignment: center; }
+            // the X empties the box, ready to write again
+            if Maps.query != "": Rectangle {
+                x: parent.width - 48px; width: 44px; height: 44px; y: 4px; border-radius: 22px; background: qx.pressed ? Theme.container-highest : transparent;
+                Ic { d: MapIcons.close; size: 22px; tint: Theme.on-surface-variant; }
+                qx := TouchArea { clicked => { Maps.query = ""; q.focus(); } }
+            }
             q := TextInput {
-                x: 56px; width: parent.width - 72px; height: parent.height;
+                x: 56px; width: parent.width - 108px; height: parent.height;
                 text <=> Maps.query; single-line: true; vertical-alignment: center;
                 color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
                 init => { self.focus(); }
                 accepted => { Maps.search(self.text); }
             }
         }
+        if Maps.query == "" && !Maps.busy: Kinds { y: 104px; width: parent.width; raised: false; }
         if Maps.busy: Text { y: 110px; width: parent.width; horizontal-alignment: center; text: @tr("Searching…"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
         if !Maps.busy && Maps.no-results: Text { y: 110px; width: parent.width; horizontal-alignment: center; text: @tr("Nothing found. Try with the town too"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
         rl := Flickable {
+            visible: Maps.query != "" || Maps.busy;
             y: 104px; height: parent.height - 104px;
             viewport-height: Maps.results.length * 72px + 24px;
             for p[i] in Maps.results: Rectangle {

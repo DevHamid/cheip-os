@@ -43,6 +43,10 @@ jobs:
           workspaces: shell
           key: armv7-dev
       - name: Build
+        env:
+          # Novagram's Telegram key (my.telegram.org), from the repository secrets
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         working-directory: shell
         run: |
           set -e
@@ -89,6 +93,10 @@ jobs:
           shared-key: armv7-skia
           cache-on-failure: true
       - name: Build
+        env:
+          # Novagram's Telegram key (my.telegram.org), from the repository secrets
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: |
           sh scripts/cross-shell.sh sysroot cheip-shell-skia
           sha256sum cheip-shell-skia > cheip-shell-skia.sha256
@@ -118,6 +126,9 @@ jobs:
           key: aarch64-dev
       - name: Build
         env:
+          # Novagram's Telegram key (my.telegram.org), from the repository secrets
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
           CHEIP_FEATURES: device
         run: |
           sh scripts/cross-shell.sh sysroot cheip-shell-aarch64

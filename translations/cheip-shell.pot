@@ -1898,7 +1898,7 @@ msgstr ""
 msgid "Suspend"
 msgstr ""
 
-#: shell/ui/settings.slint:777 apps/maps/ui/app.slint:368
+#: shell/ui/settings.slint:777 apps/maps/ui/app.slint:411
 msgid "Start"
 msgstr ""
 
@@ -2042,7 +2042,7 @@ msgstr ""
 msgid "Your home is almost here"
 msgstr ""
 
-#: shell/ui/share.slint:20 shell/ui/webchrome.slint:273
+#: shell/ui/share.slint:20 shell/ui/webchrome.slint:273 apps/maps/ui/app.slint:385
 msgid "Share"
 msgstr ""
 
@@ -2222,7 +2222,7 @@ msgstr ""
 msgid "   Your places"
 msgstr ""
 
-#: shell/ui/weather.slint:192 apps/maps/ui/app.slint:451
+#: shell/ui/weather.slint:192 apps/maps/ui/app.slint:503
 msgid "Turn on location?"
 msgstr ""
 
@@ -2230,7 +2230,7 @@ msgstr ""
 msgid "Weather uses the GPS to find where you are. You can turn it off again from the quick settings."
 msgstr ""
 
-#: shell/ui/weather.slint:194 apps/maps/ui/app.slint:453
+#: shell/ui/weather.slint:194 apps/maps/ui/app.slint:505
 msgid "Turn on"
 msgstr ""
 
@@ -2498,59 +2498,87 @@ msgstr ""
 msgid "End-to-end encrypted"
 msgstr ""
 
-#: apps/maps/ui/app.slint:303
-msgid "Search here"
+#: apps/maps/ui/app.slint:286
+msgid "Restaurants"
+msgstr ""
+
+#: apps/maps/ui/app.slint:287
+msgid "Cafés"
+msgstr ""
+
+#: apps/maps/ui/app.slint:288
+msgid "Supermarkets"
+msgstr ""
+
+#: apps/maps/ui/app.slint:289
+msgid "Fuel"
+msgstr ""
+
+#: apps/maps/ui/app.slint:290
+msgid "Pharmacies"
+msgstr ""
+
+#: apps/maps/ui/app.slint:291
+msgid "Parking"
+msgstr ""
+
+#: apps/maps/ui/app.slint:292
+msgid "Hotels"
 msgstr ""
 
 #: apps/maps/ui/app.slint:332
+msgid "Search here"
+msgstr ""
+
+#: apps/maps/ui/app.slint:369
 msgid "© OpenStreetMap · OpenFreeMap"
 msgstr ""
 
-#: apps/maps/ui/app.slint:336
+#: apps/maps/ui/app.slint:373
 msgid "The map needs the network the first time. The places you see stay on the phone for later."
 msgstr ""
 
-#: apps/maps/ui/app.slint:345 apps/maps/ui/app.slint:360
+#: apps/maps/ui/app.slint:384 apps/maps/ui/app.slint:401
 msgid "Finding the way…"
 msgstr ""
 
-#: apps/maps/ui/app.slint:345
+#: apps/maps/ui/app.slint:384
 msgid "Directions"
 msgstr ""
 
-#: apps/maps/ui/app.slint:365
+#: apps/maps/ui/app.slint:406
 msgid "arrival "
 msgstr ""
 
-#: apps/maps/ui/app.slint:369
+#: apps/maps/ui/app.slint:412
 msgid "Hide steps"
 msgstr ""
 
-#: apps/maps/ui/app.slint:369
+#: apps/maps/ui/app.slint:412
 msgid "Steps"
 msgstr ""
 
-#: apps/maps/ui/app.slint:391
+#: apps/maps/ui/app.slint:435
 msgid "Then: "
 msgstr ""
 
-#: apps/maps/ui/app.slint:419
+#: apps/maps/ui/app.slint:463
 msgid "Places, addresses, streets"
 msgstr ""
 
-#: apps/maps/ui/app.slint:428 shell/src/ctl_settings.rs:652
+#: apps/maps/ui/app.slint:479 shell/src/ctl_settings.rs:652
 msgid "Searching…"
 msgstr ""
 
-#: apps/maps/ui/app.slint:429
+#: apps/maps/ui/app.slint:480
 msgid "Nothing found. Try with the town too"
 msgstr ""
 
-#: apps/maps/ui/app.slint:452
+#: apps/maps/ui/app.slint:504
 msgid "Maps shows where you are and guides you from there. The position stays on the phone."
 msgstr ""
 
-#: apps/maps/ui/app.slint:454
+#: apps/maps/ui/app.slint:506
 msgid "Not now"
 msgstr ""
 
@@ -2630,7 +2658,7 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
-#: shell/src/calendar.rs apps/maps/src/ui.rs:681 shell/src/ctl_clock.rs:184
+#: shell/src/calendar.rs apps/maps/src/ui.rs:728 shell/src/ctl_clock.rs:184
 msgid "In"
 msgstr ""
 
@@ -2706,43 +2734,43 @@ msgstr ""
 msgid "Thunderstorm"
 msgstr ""
 
-#: apps/maps/src/ui.rs:516
+#: apps/maps/src/ui.rs:563
 msgid "Waiting for your position: turn on the location and step outside"
 msgstr ""
 
-#: apps/maps/src/ui.rs:562
+#: apps/maps/src/ui.rs:609
 msgid "No way found between these two points"
 msgstr ""
 
-#: apps/maps/src/ui.rs:562
+#: apps/maps/src/ui.rs:609
 msgid "Directions are not available now. Check the connection"
 msgstr ""
 
-#: apps/maps/src/ui.rs:622
+#: apps/maps/src/ui.rs:669
 msgid "Finding a new way…"
 msgstr ""
 
-#: apps/maps/src/ui.rs:625
+#: apps/maps/src/ui.rs:672
 msgid "Recalculating"
 msgstr ""
 
-#: apps/maps/src/ui.rs:651 apps/maps/src/ui.rs:656 apps/maps/src/ui.rs:660
+#: apps/maps/src/ui.rs:698 apps/maps/src/ui.rs:703 apps/maps/src/ui.rs:707
 msgid "You have arrived"
 msgstr ""
 
-#: apps/maps/src/ui.rs:764
+#: apps/maps/src/ui.rs:803
 msgid "Network is turned off for Maps in Settings > Apps"
 msgstr ""
 
-#: apps/maps/src/ui.rs:832
+#: apps/maps/src/ui.rs:871
 msgid "Finding your position. Outdoors it takes less"
 msgstr ""
 
-#: apps/maps/src/ui.rs:878
+#: apps/maps/src/ui.rs:917
 msgid "Search is not available now. Check the connection"
 msgstr ""
 
-#: apps/maps/src/ui.rs:908
+#: apps/maps/src/ui.rs:947
 msgid "Dropped pin"
 msgstr ""
 
@@ -2842,7 +2870,7 @@ msgstr ""
 msgid "%1 joined Telegram"
 msgstr ""
 
-#: apps/novagram/src/tg.rs:330 shell/src/ctl_appopts.rs:265
+#: apps/novagram/src/tg.rs:330 shell/src/ctl_appopts.rs:291
 msgid "History cleared"
 msgstr ""
 
@@ -3190,31 +3218,39 @@ msgstr ""
 msgid "Maps"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:178 shell/src/ctl_appopts.rs:189
+#: shell/src/ctl_appopts.rs:109
+msgid "of map kept on the phone for when there is no network"
+msgstr ""
+
+#: shell/src/ctl_appopts.rs:189 shell/src/ctl_appopts.rs:200
 msgid "Applied the next time the browser opens"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:209
+#: shell/src/ctl_appopts.rs:225
 msgid "Applied when the phone starts again"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:269
+#: shell/src/ctl_appopts.rs:281
+msgid "Saved map deleted"
+msgstr ""
+
+#: shell/src/ctl_appopts.rs:295
 msgid "Best score reset"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:273
+#: shell/src/ctl_appopts.rs:299
 msgid "Best height reset"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:277
+#: shell/src/ctl_appopts.rs:303
 msgid "Looking for songs"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:282
+#: shell/src/ctl_appopts.rs:308
 msgid "Checking for updates"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:325
+#: shell/src/ctl_appopts.rs:351
 msgid "Updating with Cheip OS"
 msgstr ""
 
