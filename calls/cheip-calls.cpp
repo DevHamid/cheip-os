@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstring>
 #include <cstdio>
 #include <iostream>
 #include <mutex>
@@ -100,8 +101,11 @@ std::unique_ptr<tgcalls::Instance> start(const json11::Json &j) {
 	}
 	std::copy(k.begin(), k.end(), key->begin());
 
-	tgcalls::Descriptor d;
-	d.version = j["version"].string_value();
+	// the key has no empty form: the descriptor is made with it
+	tgcalls::Descriptor d = {
+		.version = j["version"].string_value(),
+		.encryptionKey = tgcalls::EncryptionKey(std::move(key), j["outgoing"].bool_value()),
+	};
 	d.config.initializationTimeout = 30.;
 	d.config.receiveTimeout = 20.;
 	d.config.dataSaving = tgcalls::DataSaving::Never;
@@ -112,7 +116,6 @@ std::unique_ptr<tgcalls::Instance> start(const json11::Json &j) {
 	d.config.enableVolumeControl = true;
 	d.config.maxApiLayer = j["max_layer"].int_value() ? j["max_layer"].int_value() : 92;
 	d.config.customParameters = j["custom"].string_value();
-	d.encryptionKey = tgcalls::EncryptionKey(std::move(key), j["outgoing"].bool_value());
 	d.mediaDevicesConfig.inputVolume = 1.f;
 	d.mediaDevicesConfig.outputVolume = 1.f;
 
