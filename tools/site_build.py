@@ -219,16 +219,6 @@ def works_html(p):
     groups = "".join(
         f'<div><h3>{t(*g)}</h3><ul>' + "".join(f"<li>{t(*i)}</li>" for i in items) + "</ul></div>"
         for g, items in WORKS)
-    def card(d):
-        hw = d.get("hw") or {}
-        chips = lambda ids, c: "".join(f'<li class="{c}">{html.escape(FEATURES[i][p.lang == "it"] if i in FEATURES else i.replace("-", " "))}</li>' for i in ids)
-        by = f' <span class="by">{t("by", "di")} {html.escape(d["maintainer"])}</span>' if d.get("maintainer") else ""
-        body = ((f'<p class="lbl">{t("Works", "Funziona")}</p><ul>{chips(hw["works"], "ok")}</ul>' if hw.get("works") else "")
-                + (f'<p class="lbl">{t("Not yet", "Non ancora")}</p><ul>{chips(hw["missing"], "no")}</ul>' if hw.get("missing") else "")
-                if hw.get("works") or hw.get("missing")
-                else f'<p>{t("The list arrives with the port.", "La lista arriva col port.")}</p>')
-        return (f'<article><h3>{html.escape(d["name"])}</h3><p class="meta"><span class="st {d["status"]}">{t(*STATUS[d["status"]])}</span>{by}</p>{body}</article>')
-    cards = "".join(card(d) for d in DEVICES)
     land = "".join(f'<figure><img src="{p.up}img/r/{f}.webp" alt="{t(en, it)}" loading="lazy" width="1400" height="800"><figcaption>{t(en, it)}</figcaption></figure>' for f, en, it in LAND)
     return f"""
 <section class="side dark" id="landscape">
@@ -243,11 +233,8 @@ def works_html(p):
 
 <section class="works" id="works">
   <div class="wrap">
-    <h2>{t('What works, device by device.', 'Cosa funziona, dispositivo per dispositivo.')}</h2>
-    <p class="lede">{t('The hardware changes from device to device: whoever ports one keeps its list up to date.', 'L’hardware cambia da dispositivo a dispositivo: chi lo porta tiene aggiornata la sua lista.')}</p>
-    <div class="dcards">{cards}</div>
-    <h2 class="every">{t('On every device.', 'Su ogni dispositivo.')}</h2>
-    <p class="lede">{t('The system and the apps are the same everywhere.', 'Il sistema e le app sono uguali ovunque.')}</p>
+    <h2>{t('On every device.', 'Su ogni dispositivo.')}</h2>
+    <p class="lede">{t('The system and the apps are the same everywhere. What works of the hardware is in the device list: tap a device.', 'Il sistema e le app sono uguali ovunque. Cosa funziona dell’hardware è nella lista dei dispositivi: tocca un dispositivo.')}</p>
     <div class="wgrid">{groups}</div>
   </div>
 </section>
@@ -317,12 +304,29 @@ try {
 """
 
 
+def _pct(d):
+    """how far a port is: working features over all the ones its maintainer lists"""
+    hw = d.get("hw") or {}
+    w, m = len(hw.get("works", [])), len(hw.get("missing", []))
+    return round(100 * w / (w + m)) if w + m else None
+
+
 def device_list(p):
+    t = p.t
     rows = []
-    for d in DEVICES:
-        st = d["status"]
-        rows.append(f'<li>{html.escape(d["name"])} <span class="m">{html.escape(d["maker"])}</span>'
-                    f'<span class="st {st}">{p.t(*STATUS[st])}</span></li>')
+    for d in sorted(DEVICES, key=lambda d: (["ready", "testing", "progress"].index(d["status"]) if d["status"] in ("ready", "testing", "progress") else 3, d["name"].lower())):
+        st, hw, pct = d["status"], d.get("hw") or {}, _pct(d)
+        chips = lambda ids, c: "".join(f'<li class="{c}">{html.escape(FEATURES[i][p.lang == "it"] if i in FEATURES else i.replace("-", " "))}</li>' for i in ids)
+        bar = f'<span class="pbar" title="{pct}%"><i style="width:{pct}%"></i></span><span class="pc">{pct}%</span>' if pct is not None else ""
+        by = f'<p class="by">{t("Ported by", "Portato da")} {html.escape(d["maintainer"])}</p>' if d.get("maintainer") else ""
+        body = ((f'<p class="lbl">{t("Works", "Funziona")}</p><ul class="fx">{chips(hw["works"], "ok")}</ul>' if hw.get("works") else "")
+                + (f'<p class="lbl">{t("Not yet", "Non ancora")}</p><ul class="fx">{chips(hw["missing"], "no")}</ul>' if hw.get("missing") else "")
+                or f'<p class="by">{t("The list arrives with the port.", "La lista arriva col port.")}</p>')
+        go = (f'<a class="btn ink" href="install.html#{html.escape(d["id"])}">{t("Install", "Installa")}</a>' if st == "ready"
+              else f'<a class="btn ghost" style="color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)" href="install.html#{html.escape(d["id"])}">{t("Details", "Dettagli")}</a>')
+        rows.append(f'<li><details><summary><span class="n">{html.escape(d["name"])}</span>'
+                    f'{bar}<span class="st {st}">{t(*STATUS[st])}</span></summary>'
+                    f'<div class="dv">{by}{body}{go}</div></details></li>')
     return "\n        ".join(rows)
 
 
@@ -591,11 +595,12 @@ def install(p):
             print("Missing Italian for:\n  " + "\n  ".join(sorted(set(tr.missing))), file=sys.stderr)
             sys.exit(1)
         body = "".join(tr.out)
-    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing")} for d in DEVICES]).replace("<", "\\u003c")
+    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing", "maintainer")} | {"pct": _pct(d)} for d in DEVICES]).replace("<", "\\u003c")
     st = json.dumps({k: t(*v) for k, v in STATUS.items()})
-    pick = "".join(f'<button type="button" data-id="{html.escape(d["id"])}">{html.escape(d["name"])}'
-                   + ("" if d["status"] == "ready" else f' <span class="st {d["status"]}">{t(*STATUS[d["status"]])}</span>')
-                   + '</button>' for d in DEVICES)
+    makers = sorted({d["maker"] or "Other" for d in DEVICES}, key=str.lower)
+    pick = (f'<label>{t("Brand", "Marca")}<select id="pick-maker"><option value="">{t("All brands", "Tutte le marche")}</option>'
+            + "".join(f'<option>{html.escape(m)}</option>' for m in makers) + '</select></label>'
+            f'<label>{t("Model", "Modello")}<select id="pick-model"></select></label>')
     out = head(p, t("Install Cheip OS", "Installa Cheip OS"),
                t("Connect your phone: the installer finds it and puts Cheip OS on it from the browser.", "Collega il telefono: l’installer lo riconosce e ci mette Cheip OS dal browser."),
                f'<link rel="stylesheet" href="{p.up}install.css">\n')
@@ -610,7 +615,7 @@ def install(p):
       <span id="find-msg" class="m"></span>
     </div>
     <div class="found" id="found"><h3 id="found-name"></h3><p id="found-text"></p><span class="st" id="found-st"></span></div>
-    <p class="lede" style="margin-top:36px">{t('Or pick it:', 'Oppure sceglilo:')}</p>
+    <p class="lede" style="margin-top:36px">{t('Or pick it from the list:', 'Oppure sceglilo dalla lista:')}</p>
     <div class="picker" id="picker">{pick}</div>
   </div>
 </section>
@@ -618,7 +623,9 @@ def install(p):
 <section class="devpanel" id="other" hidden>
   <div class="wrap">
     <h2 id="other-name"></h2>
+    <p class="pmeta"><span class="st" id="other-st"></span> <span id="other-by"></span></p>
     <p class="lede" id="other-text"></p>
+    <div class="prog" id="other-prog" hidden><span class="lbl">{t('Hardware working', 'Hardware che funziona')}</span><span class="pbar"><i id="other-bar"></i></span><span class="pc" id="other-pc"></span></div>
     <div class="lists" id="other-lists" hidden>
       <div id="other-w"><h3>{t('Works', 'Funziona')}</h3><p id="other-works"></p></div>
       <div id="other-m"><h3>{t('Not yet', 'Non ancora')}</h3><p id="other-missing"></p></div>
@@ -662,7 +669,7 @@ window.CHEIP_LANG = "{p.lang}";
     none: {json.dumps(t('No phone picked. Connect it with a data cable, unlock it and try again.', 'Nessun telefono scelto. Collegalo con un cavo dati, sbloccalo e riprova.'))},
   }};
   function show(d, how) {{
-    document.querySelectorAll("#picker button").forEach((b) => b.classList.toggle("on", d && b.dataset.id === d.id));
+    if (d) {{ $("pick-maker").value = d.maker || "Other"; models(); $("pick-model").value = d.id; }}
     $("lumia-735-panel").hidden = !(d && d.install === "lumia-sd");
     $("other").hidden = !d || d.install === "lumia-sd";
     if (!d) return;
@@ -683,6 +690,10 @@ window.CHEIP_LANG = "{p.lang}";
     }} else {{
       $("other-name").textContent = d.name;
       $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
+      $("other-st").textContent = ST[d.status]; $("other-st").className = "st " + d.status;
+      $("other-by").textContent = d.maintainer ? {json.dumps(t("Ported by", "Portato da"))} + " " + d.maintainer : "";
+      $("other-prog").hidden = d.pct === null;
+      $("other-bar").style.width = (d.pct || 0) + "%"; $("other-pc").textContent = (d.pct || 0) + "%";
       $("other-lists").hidden = !(d.works || d.missing);
       $("other-works").textContent = d.works ? d.works[L] : "";
       $("other-w").hidden = !d.works;
@@ -696,7 +707,15 @@ window.CHEIP_LANG = "{p.lang}";
     const s = (text || "").toLowerCase();
     return DEV.find((d) => [...(d.match.usb || []), ...(d.match.fastboot || [])].some((m) => s.includes(m.toLowerCase())));
   }}
-  document.querySelectorAll("#picker button").forEach((b) => b.onclick = () => show(DEV.find((d) => d.id === b.dataset.id)));
+  function models() {{
+    const m = $("pick-maker").value, sel = $("pick-model");
+    sel.innerHTML = "";
+    sel.add(new Option({json.dumps(t("Pick the model", "Scegli il modello"))}, ""));
+    DEV.filter((d) => !m || (d.maker || "Other") === m).forEach((d) => sel.add(new Option(d.name + (d.status === "ready" ? "" : " (" + ST[d.status] + ")"), d.id)));
+  }}
+  models();
+  $("pick-maker").onchange = () => {{ models(); const o = $("pick-model").options; if (o.length === 2) {{ $("pick-model").selectedIndex = 1; $("pick-model").onchange(); }} }};
+  $("pick-model").onchange = () => {{ const d = DEV.find((d) => d.id === $("pick-model").value); if (d) show(d); }};
   $("find").onclick = async () => {{
     if (!navigator.usb) {{ $("find-msg").textContent = say.nousb; return; }}
     try {{

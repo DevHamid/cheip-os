@@ -62,17 +62,17 @@
    "works": [
     "display",
     "keyboard",
-    "usb"
-   ],
-   "missing": [
-    "touch",
-    "rotation",
-    "compass",
-    "proximity",
-    "ambient-light",
+    "usb",
     "battery",
     "backlight",
-    "wifi",
+    "compass",
+    "touch",
+    "proximity",
+    "wifi"
+   ],
+   "missing": [
+    "rotation",
+    "ambient-light",
     "bluetooth",
     "modem",
     "audio",
@@ -80,6 +80,44 @@
     "suspend",
     "gpu",
     "gpu-ui"
+   ]
+  },
+  {
+   "id": "samsung-jflte",
+   "name": "Samsung Galaxy S4",
+   "maker": "Samsung",
+   "status": "testing",
+   "maintainer": "Pacuka",
+   "folder": "samsung-jflte",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "audio",
+    "headphone-jack",
+    "bluetooth",
+    "charging",
+    "battery",
+    "usb",
+    "power-key",
+    "volume-keys",
+    "home-key",
+    "touch-keys",
+    "flashlight",
+    "cpufreq",
+    "browser",
+    "youtube"
+   ],
+   "missing": [
+    "rotation",
+    "sensors",
+    "camera",
+    "vibration",
+    "modem",
+    "gps",
+    "suspend",
+    "smooth-video"
    ]
   }
  ]

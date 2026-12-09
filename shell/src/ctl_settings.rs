@@ -675,7 +675,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                         let steps = cpu_steps(st);
                         let k = cpu_khz(st, &steps);
                         let i = steps.iter().position(|x| *x == k).unwrap_or(0);
-                        sl("sl:cpu", &format!("CPU top speed: {}{}", khz_label(k), if oc_on(st) && k > 1190400 { " (overclock)" } else { "" }), i as f32 / (steps.len().max(2) - 1) as f32)
+                        sl("sl:cpu", &format!("CPU top speed: {}{}", khz_label(k), if oc_on(st) && k > khz_list("scaling_available_frequencies").into_iter().max().unwrap_or(1190400) { " (overclock)" } else { "" }), i as f32 / (steps.len().max(2) - 1) as f32)
                     }
                 },
                 if oc_available() || !st.live {
@@ -686,11 +686,20 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 // both lived in the device tree and could stop the phone from
                 // starting before any guard ran (03/12): off until they are
                 // made safe, with the reason
-                off("Graphics overclock", "Not safe on this phone yet: it could stop it from starting"),
-                off("Deep sleep", "Not safe on this phone yet: it could stop it from starting"),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
+            ]);
+            // the Lumia 735's own two switches (both lived in its device tree
+            // and could stop it from starting before any guard ran, 03/12):
+            // shown there only, off, with the reason. Other phones never see them
+            if gpu_oc_available() || !st.live {
+                v.extend([
+                    off("Graphics overclock", "Not safe on this phone yet: it could stop it from starting"),
+                    off("Deep sleep", "Not safe on this phone yet: it could stop it from starting"),
+                ]);
+            }
+            v.extend([
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
             ]);
