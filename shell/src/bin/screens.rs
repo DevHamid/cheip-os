@@ -211,7 +211,7 @@ fn main() {
         ctx.advance(700);
         ctx.shot("settings");
         for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "style,display,about,system".into()).split(',') {
-            if p == "about" { set.invoke_open_page(p.into()); } else { set.set_page(p.into()); }
+            if p == "about" || p == "notifications" { set.invoke_open_page(p.into()); } else { set.set_page(p.into()); }
             ctx.advance(500);
             ctx.shot(&format!("settings-{p}"));
         }
@@ -289,6 +289,12 @@ fn main() {
         open("camera");
         ctx.advance(1200);
         ctx.shot("camera-photo");
+        c.set_level(true);
+        c.set_roll(4.0);
+        c.set_roll_ok(true);
+        ctx.advance(500);
+        ctx.shot("camera-level");
+        c.set_level(false);
         c.set_aspect(1);
         c.set_grid(true);
         c.set_timer(3);

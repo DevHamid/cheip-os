@@ -605,9 +605,22 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 .collect();
             ("All apps".into(), v)
         }
-        "notifications" => ("Notifications".into(), vec![
-            sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")),
-        ]),
+        "notifications" => {
+            // Do Not Disturb, then every app with its own switch
+            let mut v = vec![sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")), h("Apps")];
+            for (id, name, _) in crate::controller::SYSTEM_APPS.iter().filter(|a| !crate::controller::removed(a.0)) {
+                let on = !crate::controller::notif_off(st, id);
+                // Settings speaks for the system: updates of Cheip OS, Android starting
+                let (name, what) = match *id {
+                    "settings" => ("System and updates", "Updates of Cheip OS, Android"),
+                    "store" => (*name, "App updates"),
+                    "files" => (*name, "Downloads"),
+                    _ => (*name, ""),
+                };
+                v.push(row(2, &format!("n:{id}"), name, if on { what } else { "Off" }, crate::controller::glyph(ui, id), on, 0.0));
+            }
+            ("Notifications".into(), v)
+        }
         // The Display page on screen is drawn by hand in settings.slint: these
         // rows mirror it, so that search finds its entries
         "display" => ("Display & touch".into(), vec![
@@ -1335,6 +1348,18 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let key = key.to_string();
         if let Some(id) = key.strip_prefix("t:") {
             ui.global::<Sys>().invoke_toggle(id.into());
+        } else if let Some(id) = key.strip_prefix("n:") {
+            // notifications of one app: the same list the app's own options use
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                let mut l: Vec<String> = s.store.data.prefs.get("notif_off").cloned().unwrap_or_default().split(',').filter(|x| !x.is_empty() && *x != id).map(String::from).collect();
+                if !on {
+                    l.push(id.to_string());
+                }
+                s.store.data.prefs.insert("notif_off".into(), l.join(","));
+                s.store.save();
+                show(&ui, &s);
+            }
         } else if key == "ch:test" {
             // the update channel lives in the system (helper): apk repository and manifest
             let live = shared().map(|st| st.borrow().live).unwrap_or(false);

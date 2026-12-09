@@ -532,30 +532,39 @@ export component CameraApp inherits Rectangle {
     property <bool> video: Cam.mode == 1;
     property <length> side: root.land ? 112px : 0px;
 
-    // top bar
-    HorizontalLayout {
-        x: 10px; y: 32px; height: 44px; spacing: 6px; alignment: start;
-        visible: !Cam.recording;
-        if Cam.has-flash: CamChip {
-            icon: Cam.flash == 0 ? Icons.flash-off : Cam.flash == 1 ? Icons.flash : Icons.torch-f;
-            lit: Cam.flash != 0;
-            clicked => { Cam.flash-mode(); }
-        }
-        CamChip {
-            icon: Icons.timer; label: Cam.timer > 0 ? Cam.timer + "s" : "";
-            lit: Cam.timer > 0;
-            clicked => { Cam.timer-next(); }
-        }
-        CamChip { label: Cam.aspect == 1 ? "16:9" : "4:3"; clicked => { Cam.aspect-next(); } }
-        CamChip { icon: Icons.apps; lit: Cam.grid; clicked => { Cam.grid-toggle(); } }
+    // the chips: a row on top, or a column on the left when the phone is on
+    // its side (the picture then takes the whole height)
+    property <int> f: Cam.has-flash ? 1 : 0;
+    property <length> step: 50px;
+    if !Cam.recording && Cam.has-flash: CamChip {
+        x: 10px; y: 32px;
+        icon: Cam.flash == 0 ? Icons.flash-off : Cam.flash == 1 ? Icons.flash : Icons.torch-f;
+        lit: Cam.flash != 0;
+        clicked => { Cam.flash-mode(); }
     }
-    AppGear { x: root.width - 54px - root.side; y: 32px; app: "camera"; tint: #fff; }
+    if !Cam.recording: CamChip {
+        x: root.land ? 10px : 10px + root.f * root.step; y: root.land ? 32px + root.f * root.step : 32px;
+        icon: Icons.timer; label: Cam.timer > 0 ? Cam.timer + "s" : "";
+        lit: Cam.timer > 0;
+        clicked => { Cam.timer-next(); }
+    }
+    if !Cam.recording: CamChip {
+        x: root.land ? 10px : 10px + (root.f + 1) * root.step; y: root.land ? 32px + (root.f + 1) * root.step : 32px;
+        label: Cam.aspect == 1 ? "16:9" : "4:3";
+        clicked => { Cam.aspect-next(); }
+    }
+    if !Cam.recording: CamChip {
+        x: root.land ? 10px : 10px + (root.f + 2) * root.step; y: root.land ? 32px + (root.f + 2) * root.step : 32px;
+        icon: Icons.apps; lit: Cam.grid;
+        clicked => { Cam.grid-toggle(); }
+    }
+    AppGear { x: root.land ? root.cx - 22px : root.width - 54px; y: 32px; app: "camera"; tint: #fff; }
 
     // room for the picture
-    property <length> ax: 8px;
-    property <length> ay: 84px;
-    property <length> aw: root.width - 16px - root.side;
-    property <length> ah: root.land ? root.height - 84px - 12px : root.height - 84px - root.ctl-h - 8px;
+    property <length> ax: root.land ? 62px : 8px;
+    property <length> ay: root.land ? 34px : 84px;
+    property <length> aw: root.land ? root.width - 62px - 8px - root.side : root.width - 16px;
+    property <length> ah: root.land ? root.height - 34px - 14px : root.height - 84px - root.ctl-h - 8px;
     // its shape: 3:4 or 9:16 upright, the other way round on the side
     property <float> ratio: root.land ? (Cam.aspect == 1 ? 16 / 9 : 4 / 3) : (Cam.aspect == 1 ? 9 / 16 : 3 / 4);
     property <length> pw: min(root.aw, root.ah * root.ratio);
@@ -582,6 +591,21 @@ export component CameraApp inherits Rectangle {
             text: !Cam.available || Cam.message != "" ? Cam.message : "Starting camera…";
             color: #999; font-family: Theme.body; font-size: 13px; wrap: word-wrap;
             horizontal-alignment: center;
+        }
+        // the level: a line that stays with the horizon, lit when the
+        // phone is straight
+        if Cam.level && Cam.roll-ok && !Cam.recording: Rectangle {
+            property <bool> flat: abs(Cam.roll) < 1.2;
+            x: parent.width * 0.3; y: parent.height / 2 - 1px; width: parent.width * 0.4; height: 2px; border-radius: 1px;
+            background: self.flat ? Theme.primary : #ffffffc0;
+            transform-rotation: -Cam.roll * 1deg;
+            animate transform-rotation { duration: 220ms; }
+        }
+        if Cam.level && Cam.roll-ok && !Cam.recording: Rectangle {
+            x: parent.width * 0.3 - 22px; y: parent.height / 2 - 1px; width: 14px; height: 2px; border-radius: 1px; background: #ffffff80;
+        }
+        if Cam.level && Cam.roll-ok && !Cam.recording: Rectangle {
+            x: parent.width * 0.7 + 8px; y: parent.height / 2 - 1px; width: 14px; height: 2px; border-radius: 1px; background: #ffffff80;
         }
         // self-timer
         if Cam.counting > 0: Text {
@@ -620,7 +644,7 @@ export component CameraApp inherits Rectangle {
     if !Cam.recording: HorizontalLayout {
         x: root.land ? root.width - 112px : 0px;
         width: root.land ? 112px : root.width;
-        y: root.land ? 84px : root.height - root.ctl-h + 6px;
+        y: root.land ? 86px : root.height - root.ctl-h + 6px;
         height: 34px;
         alignment: center; spacing: root.land ? 2px : 10px;
         for m[i] in ["Photo", "Video"]: Rectangle {

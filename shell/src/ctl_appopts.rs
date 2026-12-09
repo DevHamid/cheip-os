@@ -86,6 +86,10 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             choice("mail_count", "Messages to load", "More takes longer to open a folder", &["20", "40", "80"], num("mail_count", 1)),
             action("mail_signout", "Sign out", "Removes the account and its password from this device"),
         ],
+        "camera" => vec![
+            switch("cam_level", "Level", "A line over the picture that turns with the phone and lights up when it is straight", ui.global::<crate::Cam>().get_level()),
+            switch("cam_grid", "Grid", "Lines at the thirds of the picture", ui.global::<crate::Cam>().get_grid()),
+        ],
         "novagram" => vec![
             switch("notif", "Notifications", "For new messages in chats that are not muted", notif_on("novagram")),
             action("nova_signout", "Sign out", "Removes the account from this device"),
@@ -175,6 +179,12 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 }
             }
             "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
+            "cam_level" => crate::ctl_camera::set_level(&ui, on),
+            "cam_grid" => {
+                if ui.global::<crate::Cam>().get_grid() != on {
+                    ui.global::<crate::Cam>().invoke_grid_toggle();
+                }
+            }
             "detox_night" => {
                 ui.global::<crate::DetoxG>().set_night_auto(on);
                 save("detox_night", if on { "1".into() } else { "0".into() });

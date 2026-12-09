@@ -40,6 +40,23 @@ fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
     [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]]
 }
 
+/// How far the phone leans from level, in degrees (0 = upright or exactly
+/// on its side), for the camera's level line. None with no accelerometer
+/// file or when the phone lies flat
+pub fn roll_deg() -> Option<f32> {
+    static DIR: std::sync::OnceLock<Option<(std::path::PathBuf, [[f32; 3]; 3])>> = std::sync::OnceLock::new();
+    let (dir, m) = DIR.get_or_init(|| accel_dir().map(|d| { let m = mount_matrix(&d); (d, m) })).as_ref()?;
+    let (rx, ry, rz) = (read(dir, "x")?, read(dir, "y")?, read(dir, "z")?);
+    let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
+    let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
+    let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
+    if (x * x + y * y).sqrt() < z.abs() * 0.5 {
+        return None;
+    }
+    let roll = x.atan2(y).to_degrees();
+    Some((roll + 45.0).rem_euclid(90.0) - 45.0)
+}
+
 /// How the phone is held, from one reading: None when flat or unsure
 fn orientation(x: f32, y: f32, z: f32) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());

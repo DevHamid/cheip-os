@@ -219,6 +219,12 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
     });
 }
 
+/// The level line, from the app's options
+pub fn set_level(ui: &AppWindow, on: bool) {
+    ui.global::<Cam>().set_level(on);
+    set_pref_i("cam_level", on as i32);
+}
+
 fn pref_i(key: &str) -> i32 {
     crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get(key).and_then(|v| v.parse().ok()))).unwrap_or(0)
 }
@@ -282,6 +288,16 @@ fn tick() {
                 c.set_review(false);
             }
             return;
+        }
+        if c.get_level() {
+            match crate::ctl_rotate::roll_deg() {
+                Some(r) => {
+                    // a little smoothing: the sensor is read four times a second
+                    c.set_roll(if c.get_roll_ok() { c.get_roll() * 0.4 + r * 0.6 } else { r });
+                    c.set_roll_ok(true);
+                }
+                None => c.set_roll_ok(false),
+            }
         }
         let running = s.preview.as_ref().map(|p| (p.error(), p.recording, p.elapsed()));
         if let Some((err, recording, elapsed)) = running {
@@ -396,6 +412,7 @@ pub fn wire(ui: &AppWindow, live: bool) {
     c.set_timer(match pref_i("cam_timer") { 3 => 3, 10 => 10, _ => 0 });
     c.set_aspect(pref_i("cam_aspect").clamp(0, 1));
     c.set_grid(pref_i("cam_grid") == 1);
+    c.set_level(pref_i("cam_level") == 1);
     c.on_timer_next(|| {
         let Some(ui) = ui_handle() else { return };
         let c = ui.global::<Cam>();

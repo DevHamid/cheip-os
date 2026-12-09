@@ -465,6 +465,10 @@ export global Cam {
     callback aspect-next();
     in property <bool> grid: false;
     callback grid-toggle();
+    // the level line (an option of the app): on, and how far the phone leans
+    in property <bool> level: false;
+    in property <float> roll: 0;
+    in property <bool> roll-ok: false;
     callback shutter();
     callback flip();
     callback next-lens();
