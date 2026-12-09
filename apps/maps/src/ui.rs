@@ -130,6 +130,8 @@ struct St {
     dark: bool,
     alive: Option<std::time::Instant>,
     located_once: bool,
+    /// the tiles the last look needed
+    last_want: Vec<Key>,
 }
 
 impl Default for St {
@@ -153,6 +155,7 @@ impl Default for St {
             dark: false,
             alive: None,
             located_once: false,
+            last_want: Vec::new(),
         }
     }
 }
@@ -277,6 +280,7 @@ fn refresh(ui: &Win, anchor: bool) {
     out.extend(under);
     let mut labels: Vec<(f32, f32, String, i32)> = Vec::new();
     let keys: Vec<Key> = want.iter().map(|w| w.1).collect();
+    s.last_want = keys.clone();
     for key in &keys {
         let wrap = tile_wrap(cx, key.x, n) as f64;
         let (ax, ay, size) = place(key.z, key.x, key.y, wrap);
@@ -988,6 +992,29 @@ pub fn wire(ui: &Win) {
     });
 }
 
+/// The tiles of the view drawn here and now, without the threads (the
+/// pictures made without an event loop)
+fn fill_now(ui: &Win) {
+    let Some((url, max)) = net::tile_source() else { return };
+    let keys = st().borrow().last_want.clone();
+    for key in keys {
+        if st().borrow().cache.contains_key(&key) {
+            continue;
+        }
+        let sz = key.z.min(max);
+        let sh = key.z - sz;
+        let Some(data) = net::tile(&url, sz, key.x >> sh, key.y >> sh) else { continue };
+        if let Some((rgba, labels)) = super::render::draw(&data, key.z, key.x, key.y, sz, key.dark) {
+            let img = slint::Image::from_rgba8_premultiplied(slint::SharedPixelBuffer::clone_from_slice(&rgba, super::render::PX, super::render::PX));
+            let sw = st();
+            let mut s = sw.borrow_mut();
+            let t = s.tick;
+            s.cache.insert(key, (img, labels, t));
+        }
+    }
+    refresh(ui, true);
+}
+
 /// The view for the pictures: a city, a place picked and the way to it
 pub fn demo(ui: &Win, mode: &str) {
     let m = ui.global::<Maps>();
@@ -1032,6 +1059,7 @@ pub fn demo(ui: &Win, mode: &str) {
             }
             drop(sw);
             go_to(ui, 45.7285, 8.6325, Some(16.0));
+            fill_now(ui);
         }
         "search" => {
             m.set_searching(true);
@@ -1050,6 +1078,7 @@ pub fn demo(ui: &Win, mode: &str) {
         _ => {
             drop(sw);
             go_to(ui, 45.7255, 8.6290, Some(15.0));
+            fill_now(ui);
         }
     }
 }
