@@ -400,33 +400,33 @@ export component DetoxHome inherits Rectangle {
         StatusBar { y: 0; width: parent.width; }
         Text { x: 24px; y: 40px; width: parent.width - 48px; text: DetoxG.since; color: Theme.on-surface-variant.with-alpha(0.7); font-family: Theme.body; font-size: 13px; horizontal-alignment: center; }
         // the clock takes all the room the apps leave, never under them
-        property <length> apps-top: root.height - 150px - 56px - DetoxG.chosen.length * 60px;
+        property <int> rows: floor((DetoxG.fixed.length + DetoxG.chosen.length + 1) / 2);
+        property <length> apps-top: root.height - 150px - self.rows * 60px;
         property <length> room: self.apps-top - 70px - 44px;
         property <length> cw: min(root.width * 0.84, self.room / 1.1);
         clock := DetoxClock { x: (root.width - self.width) / 2; y: 66px + (parent.room - self.height) / 2; width: parent.cw; }
         Text { y: clock.y + clock.height + 2px; width: root.width; text: Sys.date; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px; horizontal-alignment: center; }
-        VerticalLayout {
-            x: 20px; width: root.width - 40px; y: parent.apps-top;
-            spacing: 8px;
-            // Phone and Messages: always there, side by side
-            HorizontalLayout {
-                height: 48px; spacing: 8px;
-                for a in DetoxG.fixed: Rectangle {
-                    border-radius: 24px;
-                    background: ft.pressed ? #161616 : transparent;
-                    animate background { duration: Theme.fast; }
-                    Icon { x: 10px; d: a.glyph; size: 24px; tint: Theme.primary; }
-                    Text { x: 46px; width: parent.width - 52px; text: a.name; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; vertical-alignment: center; overflow: elide; }
-                    ft := TouchArea { clicked => { DetoxG.open(a.id); } }
-                }
+        // Phone, Messages and the chosen apps: one grid, two per row, all
+        // the same size (big quiet words, no cards)
+        Rectangle {
+            x: 20px; width: root.width - 40px; y: parent.apps-top; height: parent.rows * 60px;
+            property <length> cw: (self.width - 8px) / 2;
+            for a[i] in DetoxG.fixed: Rectangle {
+                x: mod(i, 2) * (parent.cw + 8px); y: floor(i / 2) * 60px; width: parent.cw; height: 52px;
+                border-radius: 26px;
+                background: ft.pressed ? #161616 : transparent;
+                animate background { duration: Theme.fast; }
+                Icon { x: 10px; d: a.glyph; size: 24px; tint: Theme.primary; }
+                Text { x: 46px; width: parent.width - 52px; text: a.name; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+                ft := TouchArea { clicked => { DetoxG.open(a.id); } }
             }
-            for a in DetoxG.chosen: Rectangle {
-                // big quiet words, no cards: a list you read, not a launcher
-                height: 52px; border-radius: 26px;
+            for a[i] in DetoxG.chosen: Rectangle {
+                x: mod(i + DetoxG.fixed.length, 2) * (parent.cw + 8px); y: floor((i + DetoxG.fixed.length) / 2) * 60px; width: parent.cw; height: 52px;
+                border-radius: 26px;
                 background: at.pressed ? #161616 : transparent;
                 animate background { duration: Theme.fast; }
                 Icon { x: 10px; d: a.glyph != "" ? a.glyph : Icons.android-f; size: 24px; tint: Theme.primary; }
-                Text { x: 52px; width: parent.width - 64px; text: a.name; color: Theme.on-surface; font-family: Theme.display; font-size: 26px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+                Text { x: 46px; width: parent.width - 52px; text: a.name; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; vertical-alignment: center; overflow: elide; }
                 at := TouchArea { clicked => { DetoxG.open(a.id); } }
             }
         }
