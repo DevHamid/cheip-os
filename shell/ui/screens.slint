@@ -1413,7 +1413,7 @@ export component HomeScreen inherits Rectangle {
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide;
         }
         Flickable {
-            y: 86px; height: parent.height - 86px;
+            y: 86px; height: picker.panel-h - 86px;
             // room at the end for the navigation bar: the last row was cut
             content-height: 16px + 276px + ceil(root.wkinds.length / 2) * 168px + 140px;
             // the big clock first, at full width
@@ -1462,14 +1462,14 @@ export component HomeScreen inherits Rectangle {
         { id: "calendar", name: "Next event", icon: Icons.calendar-f },
         { id: "music", name: "Now playing", icon: Icons.music-f },
     ];
-    BottomSheet {
+    herosheet := BottomSheet {
         width: root.width; height: root.height;
         open: Sys.hero-sheet;
         sheet-height: root.height * 0.9;
         closed => { Sys.hero-sheet = false; }
         Text { x: 24px; y: 26px; text: "Customize big clock"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
         Flickable {
-            y: 64px; height: parent.height - 64px;
+            y: 64px; height: herosheet.panel-h - 64px;
             // room under the buttons for the navigation bar and the gesture handle
             content-height: 524px + root.hkinds.length * 52px + 150px;
             // live preview on the wallpaper, so glass is seen as it will be
@@ -1550,14 +1550,14 @@ export component HomeScreen inherits Rectangle {
         return k == "w_sub_weather" ? Sys.w-sub-weather : k == "w_sub_calendar" ? Sys.w-sub-calendar : k == "w_sub_music" ? Sys.w-sub-music
             : k == "w_sub_ram" ? Sys.w-sub-ram : k == "w_bar_ram" ? Sys.w-bar-ram : k == "w_bar_bat" ? Sys.w-bar-bat : Sys.w-bar-disk;
     }
-    BottomSheet {
+    wstylesheet := BottomSheet {
         width: root.width; height: root.height;
         open: Sys.w-style-sheet;
         sheet-height: root.height * 0.9;
         closed => { Sys.w-style-sheet = false; }
         Text { x: 24px; y: 26px; text: "Customize " + root.wedit-name; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
         Flickable {
-            y: 64px; height: parent.height - 64px;
+            y: 64px; height: wstylesheet.panel-h - 64px;
             // room under the buttons for the navigation bar and the gesture handle
             content-height: 500px + root.wshow.length * 56px + 150px;
             // live preview on the wallpaper
@@ -1721,8 +1721,8 @@ export component HomeScreen inherits Rectangle {
     // as plain leaves (no layer for the whole screen), the card grows
     property <float> ft: root.fopen ? 1 : 0;
     // Pixel-like: the card grows out of the folder icon and folds back into
-    // it. Opening decelerates (380 ms), closing eases in and out (320 ms)
-    animate ft { duration: root.fopen ? 380ms : 320ms; easing: root.fopen ? Theme.decel : cubic-bezier(0.3, 0.0, 0.0, 1.0); }
+    // it. Opening decelerates (320 ms), closing eases in and out (240 ms)
+    animate ft { duration: root.fopen ? 320ms : 240ms; easing: root.fopen ? Theme.decel : cubic-bezier(0.3, 0.0, 0.0, 1.0); }
     // centre of the folder icon that was tapped (the middle of the screen
     // when opened another way)
     property <length> fox: root.width / 2;
@@ -1773,10 +1773,11 @@ export component HomeScreen inherits Rectangle {
                 x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2 + (self.held ? root.fdx : 0px);
                 y: 84px + floor(i / fov.cols) * 96px + (self.held ? root.fdy : 0px);
                 width: root.icon; height: root.icon;
-                // each icon comes in a few ms after the one before
-                property <float> k: max(0, min(1, (root.ft - 0.45 - i * 0.03) / 0.5));
-                opacity: self.k;
-                transform-scale: self.held ? 1.12 : 0.7 + 0.3 * self.k;
+                // The icons grow with the card, as the small ones in the folder
+                // icon they came from. No fade of their own: an opacity on each
+                // one (icon, badge and name) was a layer per app per frame, and
+                // a folder of Android apps opened in jerks on the Adreno 305
+                transform-scale: self.held ? 1.12 : 1;
                 AppIcon { app: a; size: root.icon; interactive: false; pressed: fa.pressed && !fa.long; }
                 Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
                 Text {

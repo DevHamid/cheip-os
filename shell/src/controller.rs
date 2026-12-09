@@ -1984,11 +1984,7 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
     let mut v: Vec<_> = SYSTEM_APPS
         .iter()
         .filter(|(id, _, _)| !removed(id))
-        .map(|(id, n, _)| {
-            // Novagram keeps its own icon, the one people know
-            let icon = (*id == "novagram").then(|| PathBuf::from("/usr/share/cheip/apps/novagram.png")).filter(|p| p.exists());
-            (id.to_string(), n.to_string(), false, icon)
-        })
+        .map(|(id, n, _)| (id.to_string(), n.to_string(), false, None))
         .collect();
     DEMO_ANDROID.with(|d| {
         for (id, n) in d.borrow().iter() {

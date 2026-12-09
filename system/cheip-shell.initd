@@ -72,6 +72,10 @@ start_pre() {
 	# phone uses. Allow 1 A from USB/wall and 1 A into the 2220 mAh battery (0.45 C)
 	# The PMIC goes back to its low default limit every time the cable is plugged
 	# in, so the limits are applied again every 10 s, not only at boot
+	# (these two loops once per boot: a restart of the service started a new
+	# copy of each every time, 09/12: three of each after two restarts)
+	if [ ! -e /run/cheip-loops-started ]; then
+	touch /run/cheip-loops-started
 	( sleep 8
 	  while :; do
 		for p in smbb-usbin smbb-dcin; do
@@ -105,8 +109,11 @@ start_pre() {
 			ip route 2>/dev/null | grep -q "^default" && timeout 20 busybox ntpd -n -q -p pool.ntp.org && date +%s > "$f"
 		fi
 		[ $((n % 30)) -eq 0 ] && [ "$(date +%Y)" -ge 2026 ] && date +%s > "$f"
-		n=$((n + 1)); sleep 10
+		# screen off: once a minute (the saved time is then up to half an
+		# hour old, fine for a phone that is asleep)
+		n=$((n + 1)); if [ -e /run/cheip-screen-off ]; then sleep 60; else sleep 10; fi
 	  done ) >/dev/null 2>&1 &
+	fi
 	# Fastest CPU clock available: the UI renders on the CPU. cpufreq-dt may load
 	# late, so try again in the background for a minute
 	( for i in 1 2 3 4 5 6; do

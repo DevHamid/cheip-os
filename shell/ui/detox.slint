@@ -324,7 +324,7 @@ export component DetoxApp inherits Rectangle {
         // a plain list with room at the end: the last app was cut off by
         // the Done button (04/12)
         Flickable {
-            y: 72px; height: parent.height - 72px - 96px;
+            y: 72px; height: sheet.panel-h - 72px - 96px;
             viewport-height: DetoxG.apps.length * 60px + 16px;
             for a[i] in DetoxG.apps: Rectangle {
                 y: i * 60px; width: parent.width;
@@ -347,7 +347,7 @@ export component DetoxApp inherits Rectangle {
             }
         }
         Rectangle {
-            x: 20px; y: parent.height - 80px; width: parent.width - 40px; height: 52px; border-radius: 26px;
+            x: 20px; y: sheet.panel-h - 80px; width: parent.width - 40px; height: 52px; border-radius: 26px;
             background: dn.pressed ? Theme.primary.darker(0.15) : Theme.primary;
             Text { text: "Done"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
             dn := TouchArea { clicked => { DetoxG.picking = false; } }

@@ -708,7 +708,7 @@ export component FilesApp inherits Rectangle {
             }
         }
         HorizontalLayout {
-            y: parent.height - 84px; height: 52px; padding-left: 24px; padding-right: 24px; spacing: 10px; alignment: end;
+            y: apk.panel-h - 84px; height: 52px; padding-left: 24px; padding-right: 24px; spacing: 10px; alignment: end;
             PillButton {
                 height: 52px;
                 label: Files.apk-state == "done" ? "Done" : "Cancel";

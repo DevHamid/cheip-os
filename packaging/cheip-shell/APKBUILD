@@ -65,7 +65,6 @@ package() {
 	fi
 	install -Dm755 system/cheip-session "$pkgdir"/usr/libexec/cheip/cheip-session
 	install -Dm755 system/cheip-helper "$pkgdir"/usr/libexec/cheip/cheip-helper
-	install -Dm644 apps/novagram/ui/icon.png "$pkgdir"/usr/share/cheip/apps/novagram.png
 	install -Dm755 system/cheip-user-migrate "$pkgdir"/usr/libexec/cheip/cheip-user-migrate
 	# Cheip Web, the browser (WebKit; dependencies in postmarketos-ui-cheip)
 	install -Dm755 system/cheip-web/cheip-web "$pkgdir"/usr/bin/cheip-web

@@ -20,7 +20,7 @@ import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay, CityPicker } from "clock.slint";
 import { CalculatorApp } from "calculator.slint";
 import { SetupScreen } from "setup.slint";
-import { Icon, Icons, StatusBar, Shapes, PillButton, CheipLoader } from "components.slint";
+import { Icon, Icons, StatusBar, Shapes, PillButton, CheipLoader, AppGear } from "components.slint";
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 import { PickSheet } from "picker.slint";
@@ -299,6 +299,12 @@ export component AppWindow inherits Window {
                 for i in 6: Rectangle { x: 20px; y: 300px + i * 22px; width: (parent.width - 40px) * (i == 5 ? 0.6 : 1); height: 10px; border-radius: 5px; background: Theme.container-high; }
             }
             if Shell.wl-app: WlView { width: parent.width; height: parent.height; bottom: Shell.app-id == "browser" ? 64px : 0px; }
+            // The Calculator as its own program draws the same page: the
+            // gear for its options is the shell's, in the same place
+            if Shell.wl-app && Shell.wl-has-frame && Shell.app-id == "calculator": AppGear {
+                x: 16px + (parent.width > parent.height ? (parent.width - 32px) * 0.42 : parent.width - 32px) - 52px; y: 52px;
+                app: "calculator";
+            }
             if Shell.app-id == "browser": WebBar { y: parent.height - 64px; width: parent.width; }
             if Shell.app-id == "browser" && WebG.selection != "" && !WebG.menu-open && !WebG.tabs-open && !WebG.editing: WebSelBar {
                 x: (parent.width - self.width) / 2; y: parent.height - 64px - self.height - 14px;
@@ -440,15 +446,13 @@ export component AppWindow inherits Window {
     // Gesture navigation (chosen in Settings): short swipe up = home, long = recents.
     // Lite: the app does not follow the finger, the gesture is judged on release
     if root.unlocked && !root.kb-open && !Sys.nav-buttons: gbar := Rectangle {
-        // a turned phone is only 360 px tall: a taller strip to start on and
-        // a shorter swipe for the recent apps (170 px was half the screen)
-        // Turned, the bottom is the long side of the glass, where the touch
-        // panel holds a finger back until it has moved in (grip rejection):
-        // the swipe shows up starting well above the edge. So the strip is
-        // much taller there, and a plain tap on it goes to what is under it
-        y: root.height - self.height; height: root.width > root.height ? 84px : 28px;
-        // landscape: the edge of the glass reads touches late, so a taller
-        // strip, and the recent apps further up (a home swipe went there)
+        // a turned phone is only 360 px tall: a slightly taller strip than
+        // upright and a shorter swipe for the recent apps (170 px was half
+        // the screen). Not more: at 84 px it took every scroll that began in
+        // the lower quarter of an app. What made the bar itself deaf there
+        // was the touch mapping (a press on the edge fell outside the window)
+        y: root.height - self.height; height: root.width > root.height ? 40px : 28px;
+        // landscape: the recent apps further up (a home swipe went there)
         property <length> recents-d: root.width > root.height ? min(170px, root.height * 0.45) : min(170px, root.height * 0.3);
         property <length> d: 0px;
         // finger speed, px per ms, up is positive (smoothed)

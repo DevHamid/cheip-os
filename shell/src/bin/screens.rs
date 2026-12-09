@@ -218,6 +218,35 @@ fn main() {
         return;
     }
 
+    // CHEIP_ONLY=detoxpick: the Detox app list dragged to its end
+    if std::env::var("CHEIP_ONLY").map(|v| v == "detoxpick").unwrap_or(false) {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("detox");
+        ctx.advance(1200);
+        let d = ui.global::<cheip_shell::DetoxG>();
+        d.set_picking(true);
+        ctx.advance(900);
+        ctx.shot("detoxpick-top");
+        let sz = ui.window().size().to_logical(ui.window().scale_factor());
+        let (x, y0) = (sz.width / 2.0, sz.height * 0.62);
+        for n in 0..8 {
+            ui.window().dispatch_event(WindowEvent::PointerPressed { position: slint::LogicalPosition::new(x, y0), button: PointerEventButton::Left });
+            for k in 1..=10 {
+                ctx.advance(16);
+                ui.window().dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(x, y0 - k as f32 * 16.0) });
+            }
+            ctx.advance(16);
+            ui.window().dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(x, y0 - 160.0), button: PointerEventButton::Left });
+            ctx.advance(900);
+            if n == 1 { ctx.shot("detoxpick-mid"); }
+        }
+        ctx.advance(1500);
+        ctx.shot("detoxpick-end");
+        return;
+    }
     // CHEIP_ONLY=novagram: the Telegram client with sample chats
     if std::env::var("CHEIP_ONLY").map(|v| v == "novagram").unwrap_or(false) {
         ctx.advance(1500);
