@@ -166,6 +166,8 @@ jobs:
           name: shell-aarch64
           path: prebuilt/
       - name: Version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
           VER="${REL#v}"
@@ -175,6 +177,8 @@ jobs:
           (cd shell && cargo metadata --format-version 1 > /dev/null)
           chmod 755 prebuilt/cheip-shell-aarch64 && git add -f prebuilt/cheip-shell-aarch64
           if [ -f prebuilt/cheip-calc-aarch64 ]; then chmod 755 prebuilt/cheip-calc-aarch64 && git add -f prebuilt/cheip-calc-aarch64; fi
+          # Novagram's call engine with its libraries (built by "Calls engine")
+          if gh release download shell-dev -p "cheip-calls-aarch64.tar.gz" -p "cheip-calls-aarch64.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c cheip-calls-aarch64.tar.gz.sha256); then git add -f prebuilt/cheip-calls-aarch64.tar.gz; else echo "::warning::no call engine for aarch64: calls stay off"; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
       - name: pmbootstrap
         run: |
@@ -323,11 +327,15 @@ jobs:
           test -f keys/cheip-os.rsa.pub || { echo "Manca keys/cheip-os.rsa.pub: lancia scripts/gen-key.sh"; exit 1; }
 
       - name: Commit locale della versione (serve a git archive)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           (cd shell && cargo metadata --format-version 1 > /dev/null)
           # the cross-compiled shell goes into the source tarball (APKBUILD uses it)
           chmod 755 prebuilt/cheip-shell-armv7 && git add -f prebuilt/cheip-shell-armv7
           if [ -f prebuilt/cheip-calc-armv7 ]; then chmod 755 prebuilt/cheip-calc-armv7 && git add -f prebuilt/cheip-calc-armv7; fi
+          # Novagram's call engine with its libraries (built by "Calls engine")
+          if gh release download shell-dev -p "cheip-calls-armv7.tar.gz" -p "cheip-calls-armv7.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c cheip-calls-armv7.tar.gz.sha256); then git add -f prebuilt/cheip-calls-armv7.tar.gz; else echo "::warning::no call engine for armv7: calls stay off"; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
 
       - name: Installa pmbootstrap

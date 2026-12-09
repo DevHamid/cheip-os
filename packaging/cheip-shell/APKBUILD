@@ -63,6 +63,11 @@ package() {
 	else
 		install -Dm755 shell/target/release/cheip-shell "$pkgdir"/usr/bin/cheip-shell
 	fi
+	# Novagram's call engine (tgcalls) and the libraries it brings along
+	if [ -f prebuilt/cheip-calls-$CARCH.tar.gz ]; then
+		mkdir -p "$pkgdir"/usr/libexec
+		tar -xzf prebuilt/cheip-calls-$CARCH.tar.gz -C "$pkgdir"/usr/libexec
+	fi
 	install -Dm755 system/cheip-session "$pkgdir"/usr/libexec/cheip/cheip-session
 	install -Dm755 system/cheip-helper "$pkgdir"/usr/libexec/cheip/cheip-helper
 	install -Dm755 system/cheip-user-migrate "$pkgdir"/usr/libexec/cheip/cheip-user-migrate
