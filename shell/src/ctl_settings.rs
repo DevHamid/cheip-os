@@ -775,7 +775,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let arch = if cfg!(target_arch = "aarch64") { "64-bit (aarch64)" } else if cfg!(target_arch = "arm") { "32-bit (armv7)" } else { std::env::consts::ARCH };
             (crate::system::dev_text("About phone"), vec![
                 h("This device"),
-                val("", "Device name", &st.store.data.prefs.get("devname").cloned().unwrap_or_else(|| crate::system::dev_text("Cheip phone"))),
+                val("act:devname", "Device name", &device_name(st)),
                 val("", "Model", &sysg.get_model()),
                 val("", "Processor", &if cores > 0 && !top.is_empty() && top != "Not reported" { format!("{cores} cores, up to {top}") } else if cores > 0 { format!("{cores} cores") } else { "Not reported".into() }),
                 val("", "Memory", &format!("{} MB", sysg.get_mem_total())),
@@ -1044,7 +1044,46 @@ pub fn go(ui: &AppWindow, page: &str) {
     ui.global::<Settings>().set_page(page.into());
 }
 
+/// The name this device goes by: About, Bluetooth, the network
+pub fn device_name(st: &State) -> String {
+    st.store.data.prefs.get("devname").cloned().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| crate::system::dev_text("Cheip phone"))
+}
+
+/// Letters, digits, spaces and . _ - only, 30 at most: what a hostname and
+/// a Bluetooth name both take (the helper checks it again)
+fn clean_name(t: &str) -> String {
+    let s: String = t.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '-')).take(30).collect();
+    s.trim().to_string()
+}
+
 pub fn wire(ui: &AppWindow, st: &Shared) {
+    ui.global::<Settings>().on_name_done({
+        let w = ui.as_weak();
+        move |t| {
+            let Some(ui) = w.upgrade() else { return };
+            let Some(st) = shared() else { return };
+            let name = clean_name(&t);
+            if name.is_empty() {
+                toast(&ui, "Letters and numbers only");
+                return;
+            }
+            ui.global::<Settings>().set_name_open(false);
+            let live = {
+                let Ok(mut s) = st.try_borrow_mut() else { return };
+                s.store.data.prefs.insert("devname".into(), name.clone());
+                s.store.save();
+                s.live
+            };
+            if live {
+                let n = name.clone();
+                std::thread::spawn(move || {
+                    crate::system::helper(&["devname", &n]);
+                });
+            }
+            refresh(&ui);
+            toast(&ui, &format!("This device is now {name}"));
+        }
+    });
     ui.global::<Settings>().on_choice_picked({
         let w = ui.as_weak();
         move |k, i| {
@@ -1156,6 +1195,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 g.set_choice_items(slint::ModelRc::new(slint::VecModel::from(list.into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
                 g.set_choice_open(true);
             }
+        } else if key == "act:devname" {
+            let g = ui.global::<Settings>();
+            g.set_name_title("Device name".into());
+            g.set_name_text(device_name(&s).into());
+            g.set_name_open(true);
         } else if key == "act:build" {
             let n = BUILD_TAPS.with(|b| {
                 b.set(b.get() + 1);

@@ -372,7 +372,7 @@ export component NotesApp inherits Rectangle {
 
     // the create menu: a text note or a checklist
     if root.menu: Rectangle {
-        background: Theme.scrim.with-alpha(0.32);
+        background: Theme.scrim.with-alpha(0.45);
         TouchArea { clicked => { root.menu = false; } }
     }
     for opt[i] in [{ label: "Checklist", icon: Icons.check }, { label: "Text", icon: Icons.notes }]: Rectangle {

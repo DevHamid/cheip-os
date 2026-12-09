@@ -567,7 +567,9 @@ case "${1:-}" in
 		# power in BlueZ. 0.6.10 called rfkill as the user: it failed in
 		# silence and the switch went back off
 		case "${2:-}" in
-			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1 ;;
+			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1
+				# the name chosen in Settings > About
+				[ -s /var/lib/cheip/devname ] && timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 ;;
 			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
@@ -586,6 +588,27 @@ case "${1:-}" in
 			off) rfkill unblock all ;;
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
+		;;
+	devname)
+		# The device's name (Settings > About): what Bluetooth and the network
+		# show. Letters, digits, spaces and . _ - only, 30 at most
+		n="${2:-}"
+		case "$n" in ''|*[!A-Za-z0-9\ ._-]*) echo "devname: name not allowed" >&2; exit 2 ;; esac
+		[ "${#n}" -le 30 ] || { echo "devname: too long" >&2; exit 2; }
+		# the network name: lower case, dashes for the rest
+		h=$(printf '%s' "$n" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/-$//')
+		[ -n "$h" ] || h=cheip
+		echo "$h" > /etc/hostname
+		hostname "$h" 2>/dev/null
+		if grep -q "cheip-devname" /etc/hosts 2>/dev/null; then
+			sed -i "s/^127\.0\.1\.1 .*# cheip-devname$/127.0.1.1 $h # cheip-devname/" /etc/hosts
+		else
+			echo "127.0.1.1 $h # cheip-devname" >> /etc/hosts
+		fi
+		mkdir -p /var/lib/cheip
+		printf '%s\n' "$n" > /var/lib/cheip/devname
+		# Bluetooth: now if it is on, and at every power on (see bluetooth on)
+		timeout 6 bluetoothctl system-alias "$n" >/dev/null 2>&1
 		;;
 	deepsleep)
 		# CPU deep sleep (device tree, from the next start), armed for a test

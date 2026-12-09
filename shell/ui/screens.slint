@@ -1679,7 +1679,7 @@ export component HomeScreen inherits Rectangle {
     property <AppEntry> ask-app;
     Rectangle {
         z: 32;
-        background: #000000.with-alpha(root.asking ? 0.55 : 0);
+        background: #000000.with-alpha(root.asking ? 0.45 : 0);
         animate background { duration: 200ms; }
         visible: root.asking || self.background.alpha > 0.01;
         TouchArea { clicked => { root.asking = false; } }
@@ -1688,7 +1688,7 @@ export component HomeScreen inherits Rectangle {
         z: 33;
         x: 24px; width: root.width - 48px; height: 290px;
         y: (root.height - self.height) / 2;
-        border-radius: 32px; background: Theme.container-high;
+        border-radius: 28px; background: Theme.container-high;
         opacity: root.asking ? 1 : 0; visible: self.opacity > 0.01;
         transform-scale: root.asking ? 1 : 0.9;
         animate opacity { duration: 160ms; }
