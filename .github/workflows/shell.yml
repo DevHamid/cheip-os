@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -37,6 +40,19 @@ jobs:
             for f in $d/*.png; do [ -f "$f" ] && cp "$f" "../screens-apps/$(basename $d | sed 's/screens-//')-$(basename $f)"; done
           done
           ls ../screens-apps
+      - name: App pictures on shell-dev (to look at them on the phone or anywhere)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd screens-apps && python3 -c "
+          from PIL import Image
+          import glob
+          for f in glob.glob('*.png'):
+              im = Image.open(f); im.thumbnail((640, 640)); im.convert('RGB').save(f[:-4] + '.jpg', quality=80)
+          " 2>/dev/null || true
+          zip -q ../screens-apps.zip *.jpg 2>/dev/null || zip -q ../screens-apps.zip *.png
+          cd .. && gh release upload shell-dev screens-apps.zip --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: screens
