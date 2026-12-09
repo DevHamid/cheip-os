@@ -983,32 +983,87 @@ fn private_dirs() -> Vec<std::path::PathBuf> {
 
 /// Linux apps from the Store start inside bubblewrap with those folders
 /// covered by empty ones: the rest of the system is as they expect it.
-/// Tried once at the first app; where it cannot run (no bubblewrap, no user
-/// namespaces in the kernel) apps start as before
-fn sandbox_args() -> Option<Vec<String>> {
-    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+/// The browser too, keeping its own folders (`keep`): a page that broke
+/// out of the engine would not find the mail or the Telegram session.
+/// Tried once; where it cannot run (no bubblewrap, no user namespaces in
+/// the kernel) apps start as before
+fn sandbox_args(keep: &str) -> Option<Vec<String>> {
+    // (plain apps work, an app with a sandbox of its own inside works)
+    static OK: std::sync::OnceLock<(bool, bool)> = std::sync::OnceLock::new();
     let mut a: Vec<String> = vec!["--die-with-parent".into(), "--dev-bind".into(), "/".into(), "/".into()];
     for d in private_dirs() {
+        if !keep.is_empty() && d.to_string_lossy().contains(keep) {
+            continue;
+        }
         a.push("--tmpfs".into());
         a.push(d.to_string_lossy().to_string());
     }
-    let ok = *OK.get_or_init(|| {
-        let works = std::process::Command::new("bwrap")
-            .args(&a)
-            .arg("true")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        eprintln!("wayland: Store apps {} Cheip OS' own data", if works { "are kept out of" } else { "can read (no bubblewrap here)" });
-        works
+    let (plain, nested) = *OK.get_or_init(|| {
+        let run = |inner: &[&str]| {
+            std::process::Command::new("bwrap")
+                .args(&a)
+                .args(inner)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        let plain = run(&["true"]);
+        // the browser's engine starts its own sandbox for every page, with
+        // its own namespaces and /proc: that has to work inside ours
+        let nested = plain && run(&["bwrap", "--unshare-all", "--dev-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "true"]);
+        eprintln!(
+            "wayland: Cheip OS' own data is {} Store apps, {} the browser",
+            if plain { "hidden from" } else { "open to (no bubblewrap here)" },
+            if nested { "hidden from" } else { "open to" }
+        );
+        (plain, nested)
     });
-    ok.then_some(a)
+    if keep.is_empty() { plain.then_some(a) } else { nested.then_some(a) }
+}
+
+/// bubblewrap arguments that put /dev/null in the place of the camera
+/// (video and media devices) or of the sound card's recording devices, for
+/// an app that was not given them. Only the devices themselves: where a
+/// sound server records for the apps (PipeWire, PulseAudio) the microphone
+/// is not closed by this
+fn denied_devices(cam: bool, mic: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut deny = |p: std::path::PathBuf| {
+        out.extend(["--dev-bind".to_string(), "/dev/null".to_string(), p.to_string_lossy().to_string()]);
+    };
+    if cam {
+        for e in std::fs::read_dir("/dev").into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("video") || n.starts_with("media") || n.starts_with("v4l-subdev") {
+                deny(e.path());
+            }
+        }
+    }
+    if mic {
+        for e in std::fs::read_dir("/dev/snd").into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("pcm") && n.ends_with('c') {
+                deny(e.path());
+            }
+        }
+    }
+    out
 }
 
 fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
-    let boxed = if app.starts_with("linux.") { sandbox_args() } else { None };
+    let boxed = if app.starts_with("linux.") {
+        // camera and microphone only for the apps allowed in their Store page
+        sandbox_args("").map(|mut a| {
+            a.extend(denied_devices(!crate::ctl_store::perm(app, "cam"), !crate::ctl_store::perm(app, "mic")));
+            a
+        })
+    } else if app == "browser" {
+        sandbox_args("cheip-web")
+    } else {
+        None
+    };
     let mut c = match &boxed {
         Some(b) => {
             let mut c = std::process::Command::new("bwrap");

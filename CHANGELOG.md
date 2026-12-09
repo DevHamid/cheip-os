@@ -24,6 +24,9 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Sound on the Lumia 735: videos in the browser play (the sound card refused the player's format, so they never started), and two sounds can play at once
 - Saved passwords are encrypted: the mail password lives in a vault whose key only your PIN or pattern opens, at the first unlock after a restart. The PIN itself is no longer kept as a quick hash. With no screen lock they are encrypted too, but without a secret of yours behind them: Settings, Security says which of the two you have
 - Linux apps from the Store cannot read the data of Cheip OS' own apps (preferences, mail, the Telegram session, the browser's cookies), and no program can read the interface's memory
+- The Telegram session of Novagram is sealed with the same key as the passwords
+- The browser is kept out of the mail, the Telegram session and the preferences too
+- Linux apps from the Store get the camera and the microphone only when you allow them in the app's Store page
 - Running as the phone's normal user, completed: joining and forgetting Wi-Fi networks, auto-rotate and automatic brightness on phones that use the sensor service, Ready at start for Android
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does
 - New options in the gear of Mail, Clock (snooze length), Notes (sort by) and Calendar (reminder for new events)

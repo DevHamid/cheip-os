@@ -682,9 +682,12 @@ fn save_att(ui: &AppWindow, i: usize) {
 
 fn view_html(ui: &AppWindow) {
     let Some(h) = V.with(|v| v.borrow().msg.as_ref().and_then(|m| m.html.clone())) else { return };
-    let Some(d) = mail::cache_dir() else { return };
+    // In the session's own folder (memory, gone at the next start): the
+    // browser is kept out of the mail's folders, this one page it may read
+    let d = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).or_else(mail::cache_dir);
+    let Some(d) = d else { return };
     let _ = std::fs::create_dir_all(&d);
-    let f = d.join("view.html");
+    let f = d.join("cheip-mail-view.html");
     let page = format!("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">{h}");
     if std::fs::write(&f, page).is_ok() {
         crate::ctl_wl::open_url(ui, &format!("file://{}", f.display()));

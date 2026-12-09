@@ -3,7 +3,7 @@
 // follows the window width (any screen)
 import { Theme } from "theme.slint";
 import { StoreG, StoreItem, Shell } from "data.slint";
-import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState, Field, AppGear, CheipLoader } from "components.slint";
+import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState, Field, AppGear, CheipLoader, Switch } from "components.slint";
 
 // The app's picture: its icon, or the system glyph on a tinted tile
 component AppTile inherits Rectangle {
@@ -134,6 +134,17 @@ component AppPage inherits Rectangle {
                     Image { width: parent.width; height: parent.height; source: img; image-fit: cover; }
                 }
             }
+            if StoreG.detail-perms: Text { text: "Permissions"; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; font-weight: 600; }
+            if StoreG.detail-perms: Rectangle {
+                height: 128px; border-radius: 24px; background: Theme.container;
+                Icon { x: 18px; y: 20px; d: Icons.camera-f; size: 24px; tint: Theme.on-surface-variant; }
+                Text { x: 58px; y: 0px; height: 64px; width: parent.width - 58px - 76px; text: "Camera"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; }
+                Switch { x: parent.width - 68px; y: 16px; on: StoreG.perm-cam; toggled(v) => { StoreG.set-perm(StoreG.detail.id, "cam", v); } }
+                Icon { x: 18px; y: 84px; d: Icons.mic-f; size: 24px; tint: Theme.on-surface-variant; }
+                Text { x: 58px; y: 64px; height: 64px; width: parent.width - 58px - 76px; text: "Microphone"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; }
+                Switch { x: parent.width - 68px; y: 80px; on: StoreG.perm-mic; toggled(v) => { StoreG.set-perm(StoreG.detail.id, "mic", v); } }
+            }
+            if StoreG.detail-perms: Text { text: "Off until you allow them. A change counts the next time the app starts"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
             Text { text: "About this app"; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; font-weight: 600; }
             Text { text: StoreG.detail-desc; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; wrap: word-wrap; }
         }

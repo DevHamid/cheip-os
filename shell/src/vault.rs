@@ -219,6 +219,18 @@ pub fn set(name: &str, value: Option<&str>) -> bool {
     save(&f)
 }
 
+/// Bytes sealed with the vault's key, for files other parts keep themselves
+/// (the Telegram session). None while the vault is locked
+pub fn seal_bytes(plain: &[u8]) -> Option<Vec<u8>> {
+    let k = (*KEY.lock().unwrap_or_else(|e| e.into_inner()))?;
+    seal(&k, plain)
+}
+
+pub fn open_bytes(sealed: &[u8]) -> Option<Vec<u8>> {
+    let k = (*KEY.lock().unwrap_or_else(|e| e.into_inner()))?;
+    open(&k, sealed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

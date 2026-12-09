@@ -23,7 +23,25 @@ pub struct FileSession {
     data: Mutex<SessionData>,
     path: PathBuf,
     dirty: AtomicBool,
+    /// the file is there but could not be read (sealed, and the key is not
+    /// here yet): it is never written over
+    unread: AtomicBool,
 }
+
+/// How the file is sealed on storage, given by whoever hosts the client
+/// (Cheip OS: with the key of its vault, behind the screen lock). `seal`
+/// gives None when it cannot seal right now; the file is then left alone.
+/// With no codec (the standalone program) the file is plain JSON, private
+/// to the user
+pub struct Codec {
+    pub seal: fn(&[u8]) -> Option<Vec<u8>>,
+    pub open: fn(&[u8]) -> Option<Vec<u8>>,
+}
+
+pub static CODEC: std::sync::OnceLock<Codec> = std::sync::OnceLock::new();
+
+/// What a sealed file starts with
+const SEALED: &[u8] = b"CHEIPV1\n";
 
 #[derive(Debug)]
 pub struct Poisoned;
@@ -38,7 +56,17 @@ impl FileSession {
     /// The session in `path`, or a new one
     pub fn open(path: PathBuf) -> FileSession {
         let mut data = SessionData::default();
-        if let Some(d) = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<Disk>(&b).ok()) {
+        let raw = std::fs::read(&path).ok();
+        // sealed by the host: opened with its key; a plain one (from before,
+        // or the standalone program) is read as it is and sealed at the
+        // next save
+        let plain = match &raw {
+            Some(b) if b.starts_with(SEALED) => CODEC.get().and_then(|c| (c.open)(&b[SEALED.len()..])),
+            other => other.clone(),
+        };
+        let parsed = plain.and_then(|b| serde_json::from_slice::<Disk>(&b).ok());
+        let unread = raw.is_some() && parsed.is_none();
+        if let Some(d) = parsed {
             data.home_dc = d.home_dc;
             for o in d.dc_options {
                 data.dc_options.insert(o.id, o);
@@ -46,7 +74,7 @@ impl FileSession {
             data.peer_infos = d.peers.into_iter().map(|p| (p.id(), p)).collect::<HashMap<PeerId, PeerInfo>>();
             data.updates_state = d.updates;
         }
-        FileSession { data: Mutex::new(data), path, dirty: AtomicBool::new(false) }
+        FileSession { data: Mutex::new(data), path, dirty: AtomicBool::new(false), unread: AtomicBool::new(unread) }
     }
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, SessionData>, Poisoned> {
@@ -60,6 +88,17 @@ impl FileSession {
     /// Writes the file when something changed (called every few seconds and
     /// at the moments that matter: after the login, on the way out)
     pub fn save(&self) {
+        if self.unread.load(Ordering::Relaxed) {
+            // The file could not be read when we started. If the host can
+            // seal now, the key was there and the file itself is beyond
+            // reading (damaged, from another phone): a new sign-in may
+            // replace it. With no key yet it is left alone
+            if CODEC.get().is_some_and(|c| (c.seal)(b"x").is_some()) && self.dirty.load(Ordering::Relaxed) {
+                self.unread.store(false, Ordering::Relaxed);
+            } else {
+                return;
+            }
+        }
         if !self.dirty.swap(false, Ordering::Relaxed) {
             return;
         }
@@ -72,6 +111,17 @@ impl FileSession {
         };
         drop(d);
         let Ok(bytes) = serde_json::to_vec(&disk) else { return };
+        let bytes = match CODEC.get() {
+            Some(c) => match (c.seal)(&bytes) {
+                Some(sealed) => [SEALED, &sealed[..]].concat(),
+                // cannot seal now: try again at the next save, nothing in plain
+                None => {
+                    self.dirty.store(true, Ordering::Relaxed);
+                    return;
+                }
+            },
+            None => bytes,
+        };
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -93,6 +143,7 @@ impl FileSession {
             *d = SessionData::default();
         }
         let _ = std::fs::remove_file(&self.path);
+        self.unread.store(false, Ordering::Relaxed);
         self.dirty.store(false, Ordering::Relaxed);
     }
 }

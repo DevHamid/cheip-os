@@ -18,17 +18,32 @@ fn notify(ui: &Win, who: &str, what: &str) {
     crate::controller::post(ui, &mut st, "novagram", who, what, crate::feedback::Sound::Message);
 }
 
+thread_local! {
+    static WAIT: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn wire(ui: &Win) {
+    // The session file (the keys of the account) is sealed with the vault's
+    // key: readable only once the phone has been unlocked
+    let _ = session::CODEC.set(session::Codec { seal: crate::vault::seal_bytes, open: crate::vault::open_bytes });
     ui::wire(ui, notify);
     // signed in already: Telegram starts a little after the shell, so new
-    // messages are announced without opening the app first
+    // messages are announced without opening the app first. Behind a PIN it
+    // waits for the first unlock (before that the session cannot be opened)
     if ui::has_account() {
         let w = slint::ComponentHandle::as_weak(ui);
-        slint::Timer::single_shot(std::time::Duration::from_secs(25), move || {
+        let t = slint::Timer::default();
+        let started = std::time::Instant::now();
+        t.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(5), move || {
+            if started.elapsed().as_secs() < 25 || !crate::vault::unlocked() {
+                return;
+            }
+            WAIT.with(|t| t.borrow_mut().take());
             if let Some(ui) = w.upgrade() {
                 ui::start(&ui, notify);
             }
         });
+        WAIT.with(|x| *x.borrow_mut() = Some(t));
     }
 }
 

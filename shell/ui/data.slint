@@ -1110,6 +1110,11 @@ export global StoreG {
     in property <string> detail-desc: "";
     in property <string> detail-meta: "";
     in property <[image]> detail-shots;
+    // a Linux app: what it may use (off until allowed here)
+    in property <bool> detail-perms: false;
+    in property <bool> perm-cam: false;
+    in property <bool> perm-mic: false;
+    callback set-perm(string, string, bool);
     callback open-detail(string);
     // updates: installed apps with a newer version, their own page
     in property <[StoreItem]> updates;
