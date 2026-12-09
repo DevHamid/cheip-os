@@ -849,25 +849,105 @@ export component SettingsApp inherits Rectangle {
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Wallpaper & home";
         // Anteprima: blocco e home affiancati
-        // a tablet is drawn as a tablet: sideways, the clock on one line,
-        // six apps across and the dock as a pill around its icons
-        HorizontalLayout {
-            height: Sys.tablet ? 150px : 280px; spacing: 12px; alignment: center;
-            for k[i] in 2: Rectangle {
-                width: Sys.tablet ? 230px : 138px; border-radius: 22px; clip: true;
+        // A tablet gets its own two pictures, the screen's shape and the
+        // real sideways layout drawn to scale: lock with the clock on the
+        // left half; home with the big clock panel on the left (when it is
+        // on), the apps on the right in the columns and rows the home
+        // really uses, the dock as a pill centred on the screen
+        if Sys.tablet: HorizontalLayout {
+            height: tp.ph + 2px; spacing: 12px; alignment: center;
+            tp := Rectangle {
+                property <length> pw: min(260px, (parent.width - 36px) / 2);
+                // one screen pixel in the picture
+                property <float> f: self.pw / root.width;
+                property <length> ph: root.height * self.f;
+                width: self.pw; height: self.ph; border-radius: 14px; clip: true;
                 border-width: 1px; border-color: Theme.outline-variant;
                 Image { width: parent.width; height: parent.height; source: Style.wp-image; image-fit: cover; }
-                if i == 0: Text { y: Sys.tablet ? 26px : 40px; width: parent.width; text: Sys.hours + (Sys.tablet ? ":" : "\n") + Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-size: Sys.tablet ? 46px : 50px; font-weight: 500; horizontal-alignment: center; }
-                if i == 0: Text { y: Sys.tablet ? 88px : 160px; width: parent.width; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 11px; horizontal-alignment: center; }
+                property <length> fs: max(56px, min(132px, (root.height - 208px) / 1.83)) * self.f;
+                property <length> cy: (28px + (root.height - 148px - (max(56px, min(132px, (root.height - 208px) / 1.83)) * 1.83 + 60px)) / 2) * self.f;
+                Text { x: 0; y: tp.cy; width: tp.pw / 2; height: tp.fs; text: Sys.hours; color: Style.wp-accent; font-family: Theme.display; font-weight: 500; font-size: tp.fs; horizontal-alignment: center; vertical-alignment: center; }
+                Text { x: 0; y: tp.cy + tp.fs * 0.83; width: tp.pw / 2; height: tp.fs; text: Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-weight: 500; font-size: tp.fs; horizontal-alignment: center; vertical-alignment: center; }
+                Text { x: 0; y: tp.cy + tp.fs * 1.83 + 6px * tp.f; width: tp.pw / 2; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: max(5px, 17px * tp.f); font-weight: 500; horizontal-alignment: center; }
+                Icon { x: tp.pw * 0.75 - 6px; y: tp.ph - 20px; d: Icons.lock-f; size: 12px; tint: Style.wp-ink; }
+            }
+            th := Rectangle {
+                property <float> f: tp.f;
+                property <bool> hero: Sys.w-hero;
+                property <int> pcols: Style.grid-cols == 2 ? 2 : Style.grid-cols == 3 ? 3 : 4;
+                property <length> lw: self.hero ? floor(root.width * 0.4 / 1px) * 1px : 0px;
+                property <length> gw: root.width - 24px - self.lw;
+                property <int> cols: Style.grid-land > 0 ? Style.grid-land : self.pcols == 2 ? (self.hero ? 3 : 4) : self.pcols == 3 ? (self.hero ? 4 : 5) : max(4, min(7, floor(self.gw / 96px)));
+                property <length> base-icon: (self.pcols == 2 ? 62px : self.pcols == 3 ? 56px : 50px) * (Style.icon-size == 0 ? 0.9 : Style.icon-size == 2 ? 1.1 : 1);
+                property <length> row-h: max(80px, self.base-icon + 28px);
+                property <length> grid-y: self.hero ? 40px : 80px;
+                property <length> dock-y: root.height - 76px;
+                property <int> rows: max(1, min(4, floor((self.dock-y - self.grid-y - 8px) / self.row-h)));
+                property <length> row-step: (self.dock-y - self.grid-y - 8px) / self.rows;
+                property <length> col-w: self.gw / self.cols;
+                property <length> icon: max(28px, min(self.base-icon, self.row-step - (Style.labels ? 34px : 16px), self.col-w - 20px));
+                property <length> dicon: min(44px * (Style.icon-size == 0 ? 0.9 : Style.icon-size == 2 ? 1.1 : 1), 64px);
+                property <int> dn: Shell.dock.length;
+                width: tp.pw; height: tp.ph; border-radius: 14px; clip: true;
+                border-width: 1px; border-color: Theme.outline-variant;
+                Image { width: parent.width; height: parent.height; source: Style.wp-image; image-fit: cover; }
+                // the big clock panel
+                if th.hero: Rectangle {
+                    property <length> bw: (th.lw - 12px) * th.f;
+                    property <length> bh: min((th.dock-y - th.grid-y - 20px) * th.f, self.bw * 0.95);
+                    x: 12px * th.f; y: (th.grid-y + 6px) * th.f + ((th.dock-y - th.grid-y - 20px) * th.f - self.bh) / 2;
+                    width: self.bw; height: self.bh; border-radius: 28px * th.f; clip: true;
+                    background: Theme.primary-container.with-alpha(0.72);
+                    Text { x: parent.width * 0.09; y: parent.height * 0.17; text: Sys.hours; color: Style.wp-accent; font-family: Theme.display; font-weight: 700; font-size: parent.height * 0.27; }
+                    Text { x: parent.width * 0.09; y: parent.height * 0.49; text: Sys.minutes; color: Style.wp-accent.with-alpha(0.8); font-family: Theme.display; font-weight: 700; font-size: parent.height * 0.27; }
+                    Text { x: parent.width * 0.48; y: parent.height * 0.31; width: parent.width * 0.5; text: Sys.date; color: Theme.on-primary-container; font-family: Theme.body; font-size: max(4px, 13px * th.f); font-weight: 600; overflow: elide; }
+                    for r in 3: Rectangle { x: parent.width * 0.48; y: parent.height * (0.38 + r * 0.1); width: parent.height * 0.075; height: self.width; border-radius: self.width / 2; background: Style.wp-accent.with-alpha(0.85); }
+                    for r in 3: Rectangle { x: parent.width * 0.58; y: parent.height * (0.40 + r * 0.1); width: parent.width * (r == 1 ? 0.2 : 0.26); height: max(2px, parent.height * 0.022); border-radius: self.height / 2; background: Theme.on-primary-container.with-alpha(0.7); }
+                }
+                // without it the date is one line at the top
+                if !th.hero: Text { x: 24px * th.f; y: 44px * th.f; text: Sys.date; color: Style.wp-ink; font-family: Theme.display; font-size: max(5px, 22px * th.f); font-weight: 500; }
+                // the apps of the first page, where the home puts them
+                for a[k] in Shell.apps: Rectangle {
+                    visible: k < th.rows * th.cols;
+                    property <length> isz: th.icon * th.f;
+                    x: (12px + th.lw + mod(k, th.cols) * th.col-w + (th.col-w - th.icon) / 2) * th.f;
+                    y: (th.grid-y + floor(k / th.cols) * th.row-step + (th.row-step - th.icon - (Style.labels ? 18px : 0px)) / 2) * th.f;
+                    width: self.isz; height: self.isz;
+                    AppIcon { app: a; size: parent.isz; interactive: false; }
+                    if Style.labels: Text { x: -self.width / 2 + parent.isz / 2; y: parent.isz + 1px; width: th.col-w * th.f; text: a.name; color: Style.wp-ink; font-family: Theme.body; font-size: max(3px, 12px * th.f); horizontal-alignment: center; overflow: elide; }
+                }
+                if th.dn > 0: tdock := Rectangle {
+                    property <length> step: (th.dicon + 36px) * th.f;
+                    width: th.dn * self.step + 40px * th.f; height: 64px * th.f;
+                    x: (parent.width - self.width) / 2; y: th.dock-y * th.f;
+                    border-radius: self.height / 2;
+                    background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
+                    for a[k] in Shell.dock: Rectangle {
+                        property <length> isz: th.dicon * th.f;
+                        x: 20px * th.f + k * tdock.step + (tdock.step - self.isz) / 2; y: (parent.height - self.isz) / 2;
+                        width: self.isz; height: self.isz;
+                        AppIcon { app: a; size: parent.isz; interactive: false; }
+                    }
+                }
+            }
+        }
+        if !Sys.tablet: HorizontalLayout {
+            height: 280px; spacing: 12px; alignment: center;
+            for k[i] in 2: Rectangle {
+                width: 138px; border-radius: 22px; clip: true;
+                border-width: 1px; border-color: Theme.outline-variant;
+                Image { width: parent.width; height: parent.height; source: Style.wp-image; image-fit: cover; }
+                if i == 0: Text { y: 40px; width: parent.width; text: Sys.hours + "\n" + Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-size: 50px; font-weight: 500; horizontal-alignment: center; }
+                if i == 0: Text { y: 160px; width: parent.width; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 11px; horizontal-alignment: center; }
                 if i == 0: Icon { y: parent.height - 34px; d: Icons.lock-f; size: 16px; tint: Style.wp-ink; }
                 // the real home in miniature: your apps, icon shape and pack,
                 // names, the dock pill as it is
                 if i == 1: mh := Rectangle {
                     Text { x: 10px; y: 22px; text: Sys.date; color: Style.wp-ink; font-family: Theme.display; font-size: 12px; font-weight: 500; }
-                    property <int> cols: Sys.tablet ? 6 : 4;
+                    property <int> cols: 4;
                     for a[k] in Shell.apps: Rectangle {
                         visible: k < 12;
-                        x: (Sys.tablet ? 14px : 8px) + mod(k, mh.cols) * (Sys.tablet ? 34px : 31px); y: (Sys.tablet ? 38px : 52px) + floor(k / mh.cols) * (Style.labels ? 40px : 34px);
+                        x: 8px + mod(k, mh.cols) * 31px; y: 52px + floor(k / mh.cols) * (Style.labels ? 40px : 34px);
                         width: 29px; height: 38px;
                         AppIcon { x: 2px; y: 0; app: a; size: 25px; interactive: false; }
                         if Style.labels: Text { y: 27px; width: 29px; text: a.name; color: Style.wp-ink; font-family: Theme.body; font-size: 6px; horizontal-alignment: center; overflow: elide; }
@@ -875,14 +955,14 @@ export component SettingsApp inherits Rectangle {
                     property <int> dn: Shell.dock.length;
                     if self.dn > 0: mdock := Rectangle {
                         property <length> cw: 30px;
-                        width: mh.dn <= 2 || Sys.tablet ? mh.dn * self.cw + 14px : mh.width - 16px;
-                        x: (parent.width - self.width) / 2; y: parent.height - (Sys.tablet ? 40px : 50px); height: Sys.tablet ? 32px : 36px;
+                        width: mh.dn <= 2 ? mh.dn * self.cw + 14px : mh.width - 16px;
+                        x: (parent.width - self.width) / 2; y: parent.height - 50px; height: 36px;
                         border-radius: 18px;
                         background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
                         for a[k] in Shell.dock: Rectangle {
                             property <length> step: mdock.width / max(1, mh.dn);
-                            x: mh.dn <= 2 || Sys.tablet ? 7px + k * mdock.cw + 2px : k * self.step + (self.step - 25px) / 2;
-                            y: Sys.tablet ? 3px : 5px; width: 25px; height: 25px;
+                            x: mh.dn <= 2 ? 7px + k * mdock.cw + 2px : k * self.step + (self.step - 25px) / 2;
+                            y: 5px; width: 25px; height: 25px;
                             AppIcon { app: a; size: 25px; interactive: false; }
                         }
                     }
@@ -892,7 +972,10 @@ export component SettingsApp inherits Rectangle {
         Header { text: "   Home screen"; }
         SwitchItem { first: true; label: "App names"; detail: "Show the name under each app"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
         SwitchItem { label: "Home widgets"; detail: "Hold an empty spot on the home to add or move them"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
-        ChoiceItem { label: "Home grid"; value: Style.grid-rows > 0 ? Style.grid-cols + " x " + Style.grid-rows + " (columns x rows)" : Style.grid-cols + " columns"; clicked => { Settings.row-clicked("opt:gridcols"); } }
+        // a tablet's home is sideways: its own choice of columns, and the
+        // line says what the home really shows
+        if !Sys.tablet: ChoiceItem { label: "Home grid"; value: Style.grid-rows > 0 ? Style.grid-cols + " x " + Style.grid-rows + " (columns x rows)" : Style.grid-cols + " columns"; clicked => { Settings.row-clicked("opt:gridcols"); } }
+        if Sys.tablet: ChoiceItem { label: "Home grid"; value: (Style.grid-land > 0 ? Style.grid-land + " columns" : "As many columns as fit") + (Sys.w-hero ? ", next to the big clock" : ""); clicked => { Settings.row-clicked("opt:gridtab"); } }
         ChoiceItem { last: true; label: "Icon size"; value: Style.icon-size == 0 ? "Small" : Style.icon-size == 2 ? "Large" : "Normal"; clicked => { Settings.row-clicked("opt:iconsize"); } }
         Header { text: "   Wallpaper"; }
         Flickable {

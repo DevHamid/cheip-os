@@ -327,7 +327,7 @@ fn note(t: &str) -> SRow {
 /// Valori a scelta: la riga mostra il valore e un tocco passa al successivo
 // (no lists without a row: Performance, USB mode, Private DNS, animation
 // scale and the old screen timeout list did nothing and are gone)
-const OPTIONS: [(&str, &[&str]); 7] = [
+const OPTIONS: [(&str, &[&str]); 8] = [
     ("zram", &["512 MB", "768 MB", "1 GB", "Off", "256 MB"]),
     ("nightsched", &crate::night::SCHEDULES),
     ("lockscreen", &["Show all notifications", "Don't show notifications"]),
@@ -335,6 +335,7 @@ const OPTIONS: [(&str, &[&str]); 7] = [
     ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
     ("gridcols", &["4 columns, rows that fit", "4 x 4 (columns x rows)", "4 x 3", "3 x 4", "3 x 3", "2 columns, big icons"]),
     ("iconsize", &["Small", "Normal", "Large"]),
+    ("gridtab", &["As many columns as fit", "7 columns", "6 columns", "5 columns", "4 columns", "3 columns"]),
 ];
 
 fn opt(st: &State, k: &str) -> String {
@@ -379,7 +380,7 @@ fn opt_title(k: &str) -> &'static str {
         "lockscreen" => "Notifications on the lock screen",
         "powerapp" => "Press power twice to open",
         "nightsched" => "Night Light turns on",
-        "gridcols" => "Home grid",
+        "gridcols" | "gridtab" => "Home grid",
         "iconsize" => "Icon size",
         _ => "Choose",
     }
@@ -395,7 +396,7 @@ fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
     if matches!(k, "lock_left" | "lock_right" | "lockscreen") {
         apply_lock(ui, s);
     }
-    if matches!(k, "gridcols" | "iconsize") {
+    if matches!(k, "gridcols" | "gridtab" | "iconsize") {
         apply_grid(ui, s);
     }
     if k == "nightsched" {
@@ -1531,6 +1532,8 @@ pub fn apply_grid(ui: &AppWindow, st: &State) {
     let mut digits = g.chars().filter_map(|c| c.to_digit(10)).map(|d| d as i32);
     style.set_grid_cols(digits.next().unwrap_or(4));
     style.set_grid_rows(if g.contains(" x ") { digits.next().unwrap_or(0) } else { 0 });
+    // tablets, sideways: "6 columns", or 0 for as many as fit
+    style.set_grid_land(opt(st, "gridtab").chars().find_map(|c| c.to_digit(10)).map(|d| d as i32).unwrap_or(0));
     style.set_icon_size(match opt(st, "iconsize").as_str() {
         "Small" => 0,
         "Large" => 2,

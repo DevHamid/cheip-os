@@ -45,6 +45,8 @@ pub mod mail;
 #[cfg(feature = "native")]
 pub mod ctl_mail;
 #[cfg(feature = "native")]
+pub mod ctl_novagram;
+#[cfg(feature = "native")]
 pub mod ctl_store;
 #[cfg(feature = "native")]
 pub mod evdev_lite;

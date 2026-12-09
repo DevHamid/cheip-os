@@ -86,6 +86,10 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             choice("mail_count", "Messages to load", "More takes longer to open a folder", &["20", "40", "80"], num("mail_count", 1)),
             action("mail_signout", "Sign out", "Removes the account and its password from this device"),
         ],
+        "novagram" => vec![
+            switch("notif", "Notifications", "For new messages in chats that are not muted", notif_on("novagram")),
+            action("nova_signout", "Sign out", "Removes the account from this device"),
+        ],
         "notes" => vec![
             choice("notes_sort", "Sort notes by", "Pinned notes always stay first", &["Last changed", "Title"], num("notes_sort", 0)),
         ],
@@ -205,6 +209,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
             "mail_signout" => {
                 #[cfg(feature = "native")]
                 ui.global::<crate::MailG>().invoke_sign_out();
+                ui.global::<AppOpts>().set_open(false);
+            }
+            "nova_signout" => {
+                #[cfg(feature = "native")]
+                crate::ctl_novagram::sign_out(&ui);
                 ui.global::<AppOpts>().set_open(false);
             }
             "clear_history" => {

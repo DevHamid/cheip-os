@@ -130,7 +130,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 19] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -149,10 +149,11 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
     ("music", "Music", false),
     ("radio", "Radio & Podcasts", false),
     ("mail", "Mail", false),
+    ("novagram", "Novagram", false),
 ];
 
 /// Cheip apps that start out of the home: installed from the Store
-pub const OPTIONAL_APPS: [&str; 5] = ["music", "radio", "weather", "2048", "tower"];
+pub const OPTIONAL_APPS: [&str; 6] = ["music", "radio", "weather", "2048", "tower", "novagram"];
 
 /// System apps that stay (no "Uninstall"): calls, texts, the clock and
 /// alarms, plus Settings and the Store (without them nothing could be put back)
@@ -167,6 +168,8 @@ pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
         "weather" => d.cities.clear(),
         #[cfg(feature = "native")]
         "mail" => crate::mail::forget_account(),
+        #[cfg(feature = "native")]
+        "novagram" => crate::ctl_novagram::forget(),
         _ => {}
     }
     let pre = format!("{id}_");
@@ -226,6 +229,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "music" => i.get_app_music(),
         "radio" => i.get_app_radio(),
         "mail" => i.get_app_mail(),
+        "novagram" => i.get_app_novagram(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -3887,6 +3891,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_weather::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_mail::wire(ui, &st);
+    #[cfg(feature = "native")]
+    crate::ctl_novagram::wire(ui);
     crate::ctl_audio::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_browser::wire(ui);

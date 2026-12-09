@@ -218,6 +218,27 @@ fn main() {
         return;
     }
 
+    // CHEIP_ONLY=novagram: the Telegram client with sample chats
+    if std::env::var("CHEIP_ONLY").map(|v| v == "novagram").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        if let Ok(mut on) = cheip_shell::controller::OPTIONAL_ON.lock() {
+            on.push("novagram".into());
+        }
+        open("novagram");
+        ctx.advance(900);
+        ctx.shot("novagram-login");
+        cheip_shell::ctl_novagram::preview(&ui);
+        ctx.advance(900);
+        ctx.shot("novagram");
+        ui.global::<cheip_shell::Nova>().set_chatting(true);
+        std::env::set_var("NOVA_DEMO", "chat");
+        cheip_shell::ctl_novagram::preview(&ui);
+        ctx.advance(900);
+        ctx.shot("novagram-chat");
+        return;
+    }
     // CHEIP_ONLY=mail: just the Mail app (setup, list, folders, reading, writing)
     if std::env::var("CHEIP_ONLY").map(|v| v == "mail").unwrap_or(false) {
         ctx.advance(1500);

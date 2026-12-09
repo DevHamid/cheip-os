@@ -766,7 +766,7 @@ export component HomeScreen inherits Rectangle {
     property <int> pcols: Style.grid-cols == 2 ? 2 : Style.grid-cols == 3 ? 3 : 4;
     // landscape: big icons (2 or 3 columns in portrait) stay big with one
     // column more; the normal grid takes what the width holds
-    property <int> cols: root.land ? (root.pcols == 2 ? (root.hero ? 3 : 4) : root.pcols == 3 ? (root.hero ? 4 : 5) : max(4, min(7, floor(root.gw / 96px)))) : root.pcols;
+    property <int> cols: root.land && Style.grid-land > 0 ? Style.grid-land : root.land ? (root.pcols == 2 ? (root.hero ? 3 : 4) : root.pcols == 3 ? (root.hero ? 4 : 5) : max(4, min(7, floor(root.gw / 96px)))) : root.pcols;
     property <int> per-page: root.rows * root.cols;
     // apps on the first page (below the widgets)
     property <int> first: (root.rows - root.wrows) * root.cols;

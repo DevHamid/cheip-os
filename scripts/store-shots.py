@@ -29,6 +29,7 @@ SHOTS = {
     "music": ["music", "now-playing"],
     "radio": ["radio"],
     "mail": ["mail", "mail-read", "mail-compose"],
+    "novagram": ["novagram", "novagram-chat", "novagram-login"],
 }
 
 out, dirs = sys.argv[1], sys.argv[2:]

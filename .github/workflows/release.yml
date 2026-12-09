@@ -89,6 +89,11 @@ jobs:
           shared-key: armv7-skia
           save-if: false
       - name: Build
+        env:
+          # Novagram's key for Telegram (my.telegram.org). Without the two
+          # secrets the app asks each user for their own
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7 strip
       - name: Store apps that run as their own program
         # never blocks the release: without it the built-in app stays
@@ -129,6 +134,11 @@ jobs:
             apps/calc
           shared-key: aarch64-release
       - name: Build
+        env:
+          # Novagram's key for Telegram (my.telegram.org). Without the two
+          # secrets the app asks each user for their own
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
         run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
       - name: Store apps that run as their own program
         continue-on-error: true
