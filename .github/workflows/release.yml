@@ -618,11 +618,18 @@ jobs:
           NOTES="$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d')"
           [ -n "$NOTES" ] || NOTES="$(git tag -l --format='%(contents:subject)' "$REL")"
           printf '%s\n' "$NOTES" > release-notes.md
-          python3 - "$VER" "$NOTES" > ota/manifest.json <<'PY'
+          # RELEASE_KIND says "apps <version>" when this release only brings
+          # new versions of Cheip apps (written by the "App update" workflow)
+          KIND=os
+          [ "$(cat RELEASE_KIND 2>/dev/null)" = "apps $VER" ] && KIND=apps
+          python3 - "$VER" "$NOTES" "$KIND" > ota/manifest.json <<'PY'
           import json, sys
           print(json.dumps({
               "version": sys.argv[1],
               "notes": sys.argv[2],
+              # "apps": phones show the new app versions one by one in the
+              # Store and restart only the interface after installing
+              "kind": sys.argv[3],
               # empty: every device running Cheip OS takes the release (its
               # packages are in the folder of its processor family)
               "devices": [],

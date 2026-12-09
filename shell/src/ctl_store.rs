@@ -321,7 +321,7 @@ fn sys_item(ui: &AppWindow, id: &str, name: &str, os_busy: bool, os_p: f32) -> S
     let (action, busy, progress) = if gone {
         ("Install", false, 0.0)
     } else if up.is_some() && os_busy {
-        ("Updating with Cheip OS", true, os_p)
+        (if controller::apps_release() { "Updating" } else { "Updating with Cheip OS" }, true, os_p)
     } else if up.is_some() {
         ("Update", false, 0.0)
     } else {
@@ -938,7 +938,7 @@ pub fn wire(ui: &AppWindow) {
             } else if crate::appinfo::update(sys_id).is_some() {
                 if ui.global::<crate::Sys>().get_update_progress() < 0.0 {
                     controller::start_os_update(&ui);
-                    controller::toast(&ui, "Updating with Cheip OS");
+                    controller::toast(&ui, if controller::apps_release() { "Downloading the update" } else { "Updating with Cheip OS" });
                 }
             } else {
                 let w = ui.window().size().to_logical(ui.window().scale_factor());

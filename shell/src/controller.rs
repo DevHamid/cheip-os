@@ -2464,7 +2464,35 @@ fn check_update(ui: &AppWindow, live: bool) {
             let Some(ui) = weak.upgrade() else { return };
             let s = ui.global::<Sys>();
             match res {
+                Ok(m) if update::is_newer(&m.version, VERSION) && update::supports_device(&m) && m.kind == "apps" => {
+                    // an update of single apps: each one is announced and
+                    // shown in the Store with its own Update button
+                    crate::appinfo::set_remote(&m.apps);
+                    APPS_RELEASE.store(true, std::sync::atomic::Ordering::Relaxed);
+                    #[cfg(feature = "native")]
+                    crate::ctl_store::push(&ui);
+                    s.set_update_available(false);
+                    s.set_update_state("You're up to date".into());
+                    if let Some(st) = shared() {
+                        let mut st = st.borrow_mut();
+                        // said once for each release
+                        if st.store.data.prefs.get("apps_told").map(|v| v.as_str()) != Some(m.version.as_str()) {
+                            st.store.data.prefs.insert("apps_told".into(), m.version.clone());
+                            st.store.save();
+                            let ups: Vec<(String, String)> = SYSTEM_APPS.iter().filter(|a| !removed(a.0)).filter_map(|a| crate::appinfo::update(a.0).map(|i| (a.1.to_string(), i.version))).collect();
+                            match ups.len() {
+                                0 => {}
+                                1 => post(&ui, &mut st, "store", &format!("{} {}", ups[0].0, ups[0].1), "Update ready. Open the Store to install it", crate::feedback::Sound::Notification),
+                                n => {
+                                    let names: Vec<&str> = ups.iter().map(|u| u.0.as_str()).take(4).collect();
+                                    post(&ui, &mut st, "store", &format!("{n} app updates"), &names.join(", "), crate::feedback::Sound::Notification);
+                                }
+                            }
+                        }
+                    }
+                }
                 Ok(m) if update::is_newer(&m.version, VERSION) && update::supports_device(&m) => {
+                    APPS_RELEASE.store(false, std::sync::atomic::Ordering::Relaxed);
                     crate::appinfo::set_remote(&m.apps);
                     #[cfg(feature = "native")]
                     crate::ctl_store::push(&ui);
@@ -2489,6 +2517,13 @@ fn check_update(ui: &AppWindow, live: bool) {
             }
         });
     });
+}
+
+/// The update that is waiting only brings new versions of apps
+pub static APPS_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn apps_release() -> bool {
+    APPS_RELEASE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Install the waiting Cheip OS update (the Store's Update on a Cheip app)
@@ -2551,7 +2586,21 @@ fn install_update(ui: &AppWindow, live: bool) {
             }
             #[cfg(feature = "native")]
             crate::ctl_store::push(&ui);
-            if ok {
+            if ok && apps_release() {
+                // apps only: the new ones are in the interface, which starts
+                // again by itself (its service brings it back in two seconds)
+                s.set_update_available(false);
+                s.set_update_state("You're up to date".into());
+                toast(&ui, "Apps updated. The screen comes back in a moment");
+                slint::Timer::single_shot(std::time::Duration::from_millis(2200), || {
+                    if let Some(st) = shared() {
+                        if let Ok(st) = st.try_borrow() {
+                            st.store.save();
+                        }
+                    }
+                    std::process::exit(0);
+                });
+            } else if ok {
                 s.set_update_available(false);
                 s.set_update_ready(true);
                 s.set_update_dialog(true);
