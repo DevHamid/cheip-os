@@ -417,7 +417,40 @@ export global Notes {
 
 export global Cam {
     in property <bool> available: false;
+    // a problem to show over the picture ("" = none)
     in property <string> message: "Camera sensor not supported on this model yet";
+    // the preview, already turned upright
+    in property <image> frame;
+    // frames are coming in
+    in property <bool> live: false;
+    // "12 MP · 4:3"
+    in property <string> label: "";
+    // the rear lens button ("1×", "0.5×"); "" when there is one rear lens
+    in property <string> lens: "";
+    in property <bool> front: false;
+    in property <bool> can-flip: false;
+    in property <bool> has-flash: false;
+    // 0 off, 1 on for photos, 2 torch
+    in-out property <int> flash: 0;
+    // 0 photo, 1 video
+    in-out property <int> mode: 0;
+    // a photo is being taken
+    in property <bool> busy: false;
+    in property <bool> recording: false;
+    in property <string> rec-time: "0:00";
+    in property <image> last;
+    in property <bool> has-last: false;
+    // the last photo or video, full screen
+    in property <bool> review: false;
+    in property <image> review-image;
+    in property <string> review-title: "";
+    callback shutter();
+    callback flip();
+    callback next-lens();
+    callback flash-mode();
+    callback set-mode(int);
+    callback open-last();
+    callback close-review();
 }
 
 export global Phone {

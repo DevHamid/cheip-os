@@ -825,11 +825,15 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_version(format!("Version {}{}", info.version_name, if info.version_code > 0 { format!(" ({})", info.version_code) } else { String::new() }).into());
             let abis = if info.abis.is_empty() { "No native code".to_string() } else { info.abis.join(", ") };
             f.set_apk_details(format!("{} · Needs {} · {}", files::human_size(info.size), crate::apk::android_name(info.min_sdk), abis).into());
-            let ok = info.runs_on_armv7();
+            let ok = info.runs_here();
             f.set_apk_compat(ok);
             f.set_apk_note(
                 if !ok {
-                    "This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start."
+                    if cfg!(target_arch = "aarch64") {
+                        "This app is not made for ARM processors, so it will not start on this phone."
+                    } else {
+                        "This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start."
+                    }
                 } else if std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() {
                     ""
                 } else {

@@ -37,7 +37,9 @@ case "${1:-}" in
 		# package that is not on the phone yet
 		R=$(grep -m1 'cheip-os/ota' /etc/apk/repositories)
 		echo "$R" > /run/cheip-ota-repos
-		PK="cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226"
+		# The kernel this phone runs (msm8226 on the Lumia, sm8150 on the G8X)
+		KP=$(apk info 2>/dev/null | grep -m1 '^linux-postmarketos-' || echo linux-postmarketos-qcom-msm8226)
+		PK="cheip-shell postmarketos-ui-cheip $KP"
 		# Store apps that are installed get their updates too
 		PK="$PK $(apk info 2>/dev/null | grep '^cheip-app-' | tr '\n' ' ')"
 		# A package left behind (a new dependency only the full index has: 0.4.85

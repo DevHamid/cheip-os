@@ -3798,8 +3798,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_notes(&ui, &s);
     }));
 
-    // Fotocamera: in mainline i sensori dei Lumia non hanno driver
-    ui.global::<Cam>().set_available(live && std::path::Path::new("/dev/video0").exists());
+    // Camera: the sensors libcamera can drive (none on the Lumias in mainline)
+    #[cfg(feature = "native")]
+    crate::ctl_camera::wire(ui, live);
+    #[cfg(not(feature = "native"))]
+    ui.global::<Cam>().set_available(false);
 
     crate::ctl_comm::wire(ui, &st);
     crate::ctl_comm::wire_sim(ui);
