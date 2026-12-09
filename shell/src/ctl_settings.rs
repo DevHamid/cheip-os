@@ -294,13 +294,50 @@ fn cpu_khz(st: &State, steps: &[u32]) -> u32 {
 fn val(k: &str, t: &str, sub: &str) -> SRow {
     row(3, k, t, sub, "".into(), false, 0.0)
 }
-/// RAM swap sizes on the slider (MB, label): all compressed in memory. No
-/// swap file any more: on the microSD it made the phone stall for minutes
-const ZRAM_STEPS: [(u32, &str); 5] = [(0, "Off"), (256, "256 MB"), (512, "512 MB"), (768, "768 MB"), (1024, "1 GB")];
+/// RAM swap sizes on the slider, in MB: off, then a quarter, half, three
+/// quarters and all of this device's memory (rounded up to a whole GB, so
+/// the Lumia's 738 MB keeps 256, 512, 768 MB and 1 GB; a 6 GB phone gets
+/// 1.5, 3, 4.5 and 6 GB). All compressed in memory. No swap file any more:
+/// on the microSD it made the phone stall for minutes
+fn zram_steps() -> [u32; 5] {
+    static BASE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| {
+        let mb = std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|t| t.lines().find(|l| l.starts_with("MemTotal:")).and_then(|l| l.split_whitespace().nth(1).and_then(|k| k.parse::<u32>().ok())))
+            .map(|kb| kb / 1024)
+            .unwrap_or(1024);
+        (mb.div_ceil(1024) * 1024).clamp(1024, 8192)
+    });
+    [0, base / 4, base / 2, base * 3 / 4, base]
+}
+
+fn mb_label(mb: u32) -> String {
+    match mb {
+        0 => "Off".into(),
+        m if m < 1024 => format!("{m} MB"),
+        m if m % 1024 == 0 => format!("{} GB", m / 1024),
+        m => format!("{:.1} GB", m as f32 / 1024.0),
+    }
+}
+
+/// The swap size a device starts with: half its memory, 1 GB at least, 4 GB
+/// at most (the same sum as the service does at boot)
+fn zram_default_mb() -> u32 {
+    let base = zram_steps()[4];
+    (base / 2).clamp(1024, 4096)
+}
+
 fn zram_step(st: &State) -> usize {
-    let cur = opt(st, "zram");
-    // 2 to 4 GB from 0.6.26 (with the swap file) are 1 GB now
-    ZRAM_STEPS.iter().position(|z| z.1 == cur).unwrap_or(if cur == "Off" { 0 } else { 4 })
+    let steps = zram_steps();
+    // chosen on the slider: kept as its label ("1 GB"; 2 to 4 GB from 0.6.26,
+    // with the swap file, are the top step now)
+    if let Some(cur) = st.store.data.prefs.get("zram") {
+        return steps.iter().position(|m| mb_label(*m) == *cur).unwrap_or(if cur == "Off" { 0 } else { 4 });
+    }
+    // never touched: what the system uses
+    let mb = std::fs::read_to_string("/var/lib/cheip/zram").ok().and_then(|t| t.trim().parse::<u32>().ok()).unwrap_or_else(zram_default_mb);
+    (0..5).min_by_key(|&i| (steps[i] as i64 - mb as i64).abs()).unwrap_or(4)
 }
 thread_local! { static ZRAM_GEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 
@@ -688,7 +725,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 nav("nav:update", "System update", "", i.get_update_f()),
                 // memory: the choice first, then what it does right now
                 h("Memory"),
-                sl("sl:zram", &format!("RAM swap: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
+                sl("sl:zram", &format!("RAM swap: {}", mb_label(zram_steps()[zram_step(st)])), zram_step(st) as f32 / 4.0),
                 note("More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"),
                 val("", "RAM", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
                 // one line for the whole swap: the same total as the widget and recent apps
@@ -1509,7 +1546,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             if let Some(st) = crate::controller::shared() {
                 let mut st = st.borrow_mut();
                 if zram_step(&st) != step {
-                    st.store.data.prefs.insert("zram".into(), ZRAM_STEPS[step].1.to_string());
+                    st.store.data.prefs.insert("zram".into(), mb_label(zram_steps()[step]));
                     st.store.save();
                     let live = st.live;
                     drop(st);
@@ -1519,7 +1556,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                         let g = ZRAM_GEN.with(|c| { c.set(c.get() + 1); c.get() });
                         slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
                             if ZRAM_GEN.with(|c| c.get()) == g {
-                                let mb = ZRAM_STEPS[step].0;
+                                let mb = zram_steps()[step];
                                 busy_while("sl:zram", move || {
                                     sys::helper(&["zram", &mb.to_string()]);
                                 });

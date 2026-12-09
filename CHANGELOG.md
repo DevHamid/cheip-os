@@ -20,6 +20,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Camera, the look of Camera Lite: flash, self-timer (3 or 10 seconds), 4:3 or 16:9 and a grid on top, every lens as a pill over the picture, Photo and Video under it, a round thumbnail of the last shot. On phones whose camera Linux can drive
 - Settings, Notifications: a switch for every app under Do Not Disturb (Store, Browser, Files, System and updates and the rest)
 - Camera on its side: the chips in a column on the left, the picture over the whole height; a level line as an option
+- RAM swap follows the device: the slider goes up to its own memory (6 GB on a 6 GB phone, 1 GB on the Lumia), and a new install starts at half of it
 - Sound on the Lumia 735: videos in the browser play (the sound card refused the player's format, so they never started), and two sounds can play at once
 - Running as the phone's normal user, completed: joining and forgetting Wi-Fi networks, auto-rotate and automatic brightness on phones that use the sensor service, Ready at start for Android
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does

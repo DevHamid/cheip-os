@@ -202,7 +202,11 @@ start_pre() {
 		  for d in $(awk '/zram/ {print $1}' /proc/swaps); do [ "$d" = /dev/zram0 ] || swapoff "$d"; done
 		  modprobe zram num_devices=1
 		  # zram0 set up by someone else at another size: ours instead
-		  ZW=$(cat /var/lib/cheip/zram 2>/dev/null); ZW=${ZW:-1024}
+		  # never chosen in Settings: half of this device's memory, 1 GB at
+		  # least and 4 GB at most (1 GB on the Lumia, 3 GB on a 6 GB phone)
+		  ZDEF=$(awk '/MemTotal/ {m = int(($2 / 1024 + 1023) / 1024) * 512; if (m < 1024) m = 1024; if (m > 4096) m = 4096; print m}' /proc/meminfo 2>/dev/null)
+		  ZDEF=${ZDEF:-1024}
+		  ZW=$(cat /var/lib/cheip/zram 2>/dev/null); ZW=${ZW:-$ZDEF}
 		  if grep -q zram0 /proc/swaps && [ "$(cat /sys/block/zram0/disksize 2>/dev/null)" != "$((ZW * 1048576))" ]; then
 			swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset
 		  fi
@@ -211,7 +215,7 @@ start_pre() {
 			# with zstd while Android started)
 			for a in lz4 lzo-rle zstd lzo; do echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break; done
 			# size chosen in Settings > System > RAM swap (MB, 0 = off)
-			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-1024}
+			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-$ZDEF}
 			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0
 			[ "$ZMB" -gt 0 ] && echo "${ZMB}M" > /sys/block/zram0/disksize
 			[ "$ZMB" -gt 0 ] && mkswap /dev/zram0 && swapon -p 100 /dev/zram0

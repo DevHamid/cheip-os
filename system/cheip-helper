@@ -112,9 +112,15 @@ case "${1:-}" in
 		# storage takes the rest, used only after the compressed part
 		# (lower priority), when there is room for it plus 512 MB
 		total=$(echo "${2:-}" | tr -cd 0-9); [ -n "$total" ] || { echo "uso: zram MB" >&2; exit 2; }
-		[ "$total" -le 4096 ] || total=4096
-		mb=$total; [ "$mb" -le 1024 ] || mb=1024
-		fmb=$((total - mb))
+		# all of it compressed in memory, up to this device's own RAM rounded
+		# up to a whole GB (1 GB on the Lumia, 6 GB on a 6 GB phone)
+		cap=$(awk '/MemTotal/ {print int(($2 / 1024 + 1023) / 1024) * 1024}' /proc/meminfo 2>/dev/null)
+		case "$cap" in ''|*[!0-9]*) cap=1024 ;; esac
+		[ "$cap" -ge 1024 ] || cap=1024
+		[ "$cap" -le 8192 ] || cap=8192
+		[ "$total" -le "$cap" ] || total=$cap
+		mb=$total
+		fmb=0
 		mkdir -p /var/lib/cheip; echo "$mb" > /var/lib/cheip/zram; echo "$fmb" > /var/lib/cheip/swapfile
 		SF=/var/cheip-swap
 		{
