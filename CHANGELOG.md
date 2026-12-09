@@ -4,12 +4,19 @@ Short notes for people, shown on the phone before an update. Technical details l
 
 ## 0.6.35
 - Every ported device gets this update, each with its own packages: the shell and the apps are the same for all, the kernel and the fixes of a device come from its own folder. 64-bit phones get their own build
-- Novagram, a Telegram client made for Cheip OS: sign in, chats, groups and channels, messages, photos, sending, notifications. In the Store, to add. First version
+- Novagram, a Telegram client made for Cheip OS: sign in, chats, groups and channels, messages, photos, sending, notifications, the system's colours and fonts. In the Store, to add. First version
 - Mail 1.1: search in a folder, stars, move to a folder, Cc and Bcc, a draft is kept when you close, a notification for new mail if you turn it on in the app's settings, clearer words when something goes wrong
 - App updates on their own: a new version of one app shows in the Store with its own Update button and progress
 - Tablets: Settings says tablet where it said phone, Wallpaper & home shows the real sideways home, and Home grid has its own choice of columns
 - Display size in Settings, Display & touch: small, default or large
-- Gestures with the screen turned sideways: the bar takes the touch, a short swipe goes home
+- Gestures with the screen turned sideways work from the bar: a finger on the very edge of the glass was not felt at all
+- Sheets show all of their content: the app list of Detox scrolls to its end with Done in reach, Install is there for an APK opened in Files, the file and widget pickers keep their buttons
+- Browser: a tap on a file the page cannot show (an APK, a zip) downloads it, with its progress in the notification shade
+- Browser on tablets: tabs on top, a toolbar with back, forward, reload and the address, and the pages sites make for computers
+- Browser, YouTube: one helper per video at low priority (two used to start and take a third of the memory)
+- Files: an APK of an app you already have says Update
+- About: the device name can be changed; Bluetooth and the network show it
+- Folders open smoothly with Android apps inside
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does
 - New options in the gear of Mail, Clock (snooze length), Notes (sort by) and Calendar (reminder for new events)
 
