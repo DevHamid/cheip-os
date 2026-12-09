@@ -1787,7 +1787,9 @@ fn push_hw(ui: &AppWindow) {
     s.set_disk_used(hw.disk.0.clone().into());
     s.set_disk_frac(hw.disk.1);
     push_power(ui, &hw);
-    s.set_has_cell(hw.has_cell);
+    // no bars without a SIM (nor before the modem is up)
+    let sim_in = hw.modem.as_ref().map(|m| m.present && m.failed != "sim-missing").unwrap_or(false);
+    s.set_has_cell(hw.has_cell && sim_in);
     s.set_diag(hw.diag.clone().into());
     let mut lines: Vec<SharedString> = hw.diag.split(" | ").map(|l| l.into()).collect();
     if let Ok(k) = std::fs::read_to_string("/var/log/cheip-smp.txt") {
