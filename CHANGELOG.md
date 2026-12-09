@@ -17,6 +17,9 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Files: an APK of an app you already have says Update
 - About: the device name can be changed; Bluetooth and the network show it
 - Folders open smoothly with Android apps inside
+- Camera, the look of Camera Lite: flash, self-timer (3 or 10 seconds), 4:3 or 16:9 and a grid on top, every lens as a pill over the picture, Photo and Video under it, a round thumbnail of the last shot. On phones whose camera Linux can drive
+- Sound on the Lumia 735: videos in the browser play (the sound card refused the player's format, so they never started), and two sounds can play at once
+- Running as the phone's normal user, completed: joining and forgetting Wi-Fi networks, auto-rotate and automatic brightness on phones that use the sensor service, Ready at start for Android
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does
 - New options in the gear of Mail, Clock (snooze length), Notes (sort by) and Calendar (reminder for new events)
 

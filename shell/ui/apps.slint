@@ -504,104 +504,167 @@ export component NotesApp inherits Rectangle {
 }
 
 // ---------- Fotocamera ----------
+// A round chip of the camera's top bar: an icon or a short label, lit in
+// the theme colour when its setting is on
+component CamChip inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> lit: false;
+    callback clicked();
+    width: 44px; height: 44px; border-radius: 22px;
+    background: ct.pressed ? #ffffff30 : #00000080;
+    animate background { duration: 120ms; }
+    if root.label == "": Icon { d: root.icon; size: 22px; tint: root.lit ? Theme.primary : #fff; }
+    if root.label != "": Text { text: root.label; color: root.lit ? Theme.primary : #fff; font-family: Theme.body; font-size: 13px; font-weight: 600; }
+    ct := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The camera, laid out as Camera Lite: a row of chips on top (flash, timer,
+// format, grid, options), the picture with its lens pills, the modes, then
+// the last photo, the shutter and the switch between front and back
 export component CameraApp inherits Rectangle {
     background: #000;
     // landscape (a turned phone, a tablet on its side): the picture on the
     // left, the controls in a column on the right, like a real camera
     property <bool> land: root.width > root.height;
-    // portrait: controls under the picture, anchored to the bottom
-    property <length> ctl-h: 150px;
+    // portrait: modes and the three buttons under the picture
+    property <length> ctl-h: 156px;
     property <bool> video: Cam.mode == 1;
+    property <length> side: root.land ? 112px : 0px;
 
-    if Cam.has-flash && !Cam.recording: RoundButton {
-        x: 12px; y: 30px; tint: #fff; outlined: false;
-        icon: Cam.flash == 0 ? Icons.flash-off : Cam.flash == 1 ? Icons.flash : Icons.torch-f;
-        clicked => { Cam.flash-mode(); }
+    // top bar
+    HorizontalLayout {
+        x: 10px; y: 32px; height: 44px; spacing: 6px; alignment: start;
+        visible: !Cam.recording;
+        if Cam.has-flash: CamChip {
+            icon: Cam.flash == 0 ? Icons.flash-off : Cam.flash == 1 ? Icons.flash : Icons.torch-f;
+            lit: Cam.flash != 0;
+            clicked => { Cam.flash-mode(); }
+        }
+        CamChip {
+            icon: Icons.timer; label: Cam.timer > 0 ? Cam.timer + "s" : "";
+            lit: Cam.timer > 0;
+            clicked => { Cam.timer-next(); }
+        }
+        CamChip { label: Cam.aspect == 1 ? "16:9" : "4:3"; clicked => { Cam.aspect-next(); } }
+        CamChip { icon: Icons.apps; lit: Cam.grid; clicked => { Cam.grid-toggle(); } }
     }
-    AppGear { x: root.land ? root.width - 56px - 112px : root.width - 56px; y: 30px; app: "camera"; }
-    Text {
-        y: 30px; height: 44px; width: root.land ? parent.width - 112px : parent.width;
-        text: Cam.recording ? "" : root.video ? "1280×960 · H.264" : Cam.label;
-        color: #bbb; font-family: Theme.body; font-size: 12px;
-        horizontal-alignment: center; vertical-alignment: center;
-    }
+    AppGear { x: root.width - 54px - root.side; y: 32px; app: "camera"; tint: #fff; }
+
+    // room for the picture
+    property <length> ax: 8px;
+    property <length> ay: 84px;
+    property <length> aw: root.width - 16px - root.side;
+    property <length> ah: root.land ? root.height - 84px - 12px : root.height - 84px - root.ctl-h - 8px;
+    // its shape: 3:4 or 9:16 upright, the other way round on the side
+    property <float> ratio: root.land ? (Cam.aspect == 1 ? 16 / 9 : 4 / 3) : (Cam.aspect == 1 ? 9 / 16 : 3 / 4);
+    property <length> pw: min(root.aw, root.ah * root.ratio);
+    property <length> ph: root.pw / root.ratio;
 
     pic := Rectangle {
-        x: 8px; y: root.land ? 78px : 80px;
-        width: root.land ? parent.width - 16px - 112px : parent.width - 16px;
-        height: root.land ? parent.height - 78px - 16px : parent.height - 80px - root.ctl-h - 12px;
-        border-radius: 12px; background: #111; clip: true;
+        x: root.ax + (root.aw - root.pw) / 2; y: root.ay + (root.ah - root.ph) / 2;
+        width: root.pw; height: root.ph;
+        border-radius: 4px; background: #101010; clip: true;
+        animate width, height, x, y { duration: 260ms; easing: Theme.ease; }
         if Cam.live: Image {
             width: parent.width; height: parent.height;
-            source: Cam.frame; image-fit: contain;
+            source: Cam.frame; image-fit: cover;
+        }
+        // rule of thirds
+        if Cam.grid: Rectangle {
+            Rectangle { x: parent.width / 3; width: 1px; background: #ffffff60; }
+            Rectangle { x: parent.width * 2 / 3; width: 1px; background: #ffffff60; }
+            Rectangle { y: parent.height / 3; height: 1px; background: #ffffff60; }
+            Rectangle { y: parent.height * 2 / 3; height: 1px; background: #ffffff60; }
         }
         if !Cam.available || Cam.message != "" || !Cam.live: Text {
-            y: parent.height - (root.land ? 84px : 40px); width: parent.width;
+            x: 16px; width: parent.width - 32px;
             text: !Cam.available || Cam.message != "" ? Cam.message : "Starting camera…";
-            color: #999; font-family: Theme.body; font-size: 12px;
+            color: #999; font-family: Theme.body; font-size: 13px; wrap: word-wrap;
             horizontal-alignment: center;
         }
+        // self-timer
+        if Cam.counting > 0: Text {
+            text: Cam.counting; color: Theme.primary;
+            font-family: Theme.display; font-size: 96px; font-weight: 500;
+        }
         if Cam.recording: Rectangle {
-            y: 12px; width: 86px; height: 26px; border-radius: 13px; background: #000a;
-            Text { text: "● " + Cam.rec-time; color: #ff3b30; font-family: Theme.body; font-size: 13px; font-weight: 600; }
+            x: 12px; y: 12px; width: 92px; height: 28px; border-radius: 14px; background: #ea4335;
+            Text { text: "●  " + Cam.rec-time; color: #fff; font-family: Theme.body; font-size: 13px; font-weight: 600; }
         }
-        // the shutter's blink while the photo is taken
+        // the shutter's flash while the photo is taken
         Rectangle {
-            background: #000;
-            opacity: Cam.busy ? 0.55 : 0;
-            animate opacity { duration: 120ms; }
+            background: #fff;
+            opacity: Cam.busy ? 0.7 : 0;
+            animate opacity { duration: 140ms; }
         }
-        if Cam.busy: CheipLoader { width: 40px; height: 40px; }
-        if Cam.lens != "" && !Cam.recording: Rectangle {
-            y: parent.height - 52px; width: 44px; height: 44px; border-radius: 22px;
-            background: #000a; border-width: 1px; border-color: #ffffff40;
-            Text { text: Cam.lens; color: #ffd60a; font-family: Theme.body; font-size: 13px; font-weight: 600; }
-            TouchArea { clicked => { Cam.next-lens(); } }
+        // lens pills: every lens on this side, the one in use lit
+        if Cam.lenses.length > 1 && !Cam.recording: Rectangle {
+            x: (parent.width - self.width) / 2; y: parent.height - 16px - 44px;
+            width: Cam.lenses.length * 46px + 6px; height: 44px; border-radius: 22px;
+            background: #00000080;
+            for l[i] in Cam.lenses: Rectangle {
+                x: 5px + i * 46px; y: 5px; width: 34px + (i == Cam.lens-cur ? 6px : 0px); height: 34px; border-radius: 17px;
+                background: i == Cam.lens-cur ? #000000c0 : transparent;
+                Text { text: l; color: i == Cam.lens-cur ? Theme.primary : #fff; font-family: Theme.body; font-size: i == Cam.lens-cur ? 13px : 12px; font-weight: 600; }
+                TouchArea { clicked => { Cam.pick-lens(i); } }
+            }
         }
     }
 
-    // the controls: a row under the picture, or a column on the right
+    // the controls: under the picture, or a column on the right
     property <length> cx: root.land ? root.width - 56px : root.width / 2;
-    property <length> cy: root.land ? root.height / 2 + 14px : root.height - root.ctl-h + 92px;
+    property <length> cy: root.land ? root.height / 2 + 14px : root.height - 62px;
 
+    // modes
     if !Cam.recording: HorizontalLayout {
-        x: root.land ? 8px : 0px;
-        width: root.land ? root.width - 16px - 112px : root.width;
-        y: root.land ? root.height - 16px - 48px - 52px : root.height - root.ctl-h + 4px;
-        height: 32px;
-        alignment: center; spacing: 6px;
-        PillButton { label: "Photo"; solid: Cam.mode == 0; clicked => { Cam.set-mode(0); } }
-        PillButton { label: "Video"; solid: Cam.mode == 1; clicked => { Cam.set-mode(1); } }
+        x: root.land ? root.width - 112px : 0px;
+        width: root.land ? 112px : root.width;
+        y: root.land ? 84px : root.height - root.ctl-h + 6px;
+        height: 34px;
+        alignment: center; spacing: root.land ? 2px : 10px;
+        for m[i] in ["Photo", "Video"]: Rectangle {
+            width: root.land ? 52px : 78px; border-radius: 17px;
+            background: Cam.mode == i ? #ffffff1f : transparent;
+            animate background { duration: 160ms; }
+            Text {
+                text: m; color: Cam.mode == i ? Theme.primary : #b8b8b8;
+                font-family: Theme.body; font-size: 14px; font-weight: Cam.mode == i ? 700 : 500;
+            }
+            TouchArea { clicked => { Cam.set-mode(i); } }
+        }
     }
 
     // last photo or video
     Rectangle {
-        x: root.land ? root.cx - 22px : 32px;
-        y: root.land ? 86px : root.cy - 22px;
-        width: 44px; height: 44px; border-radius: 10px; clip: true;
-        background: #262626; border-width: 1px; border-color: #3a3a3a;
+        x: root.land ? root.cx - 26px : 36px;
+        y: root.land ? 136px : root.cy - 26px;
+        width: 52px; height: 52px; border-radius: 26px; clip: true;
+        background: #1f1f1f; border-width: 2px; border-color: #ffffff50;
         visible: !Cam.recording;
         if Cam.has-last: Image { width: parent.width; height: parent.height; source: Cam.last; image-fit: cover; }
         TouchArea { enabled: Cam.has-last; clicked => { Cam.open-last(); } }
     }
     shutter := Rectangle {
-        x: root.cx - 36px; y: root.land ? max(140px, (root.height - 72px) / 2 + 20px) : root.cy - 36px; width: 72px; height: 72px;
-        border-radius: 36px; border-width: 3px; border-color: #fff;
+        x: root.cx - 38px; y: root.land ? max(200px, (root.height - 76px) / 2 + 20px) : root.cy - 38px; width: 76px; height: 76px;
+        border-radius: 38px; border-width: 4px; border-color: #fff;
         opacity: Cam.live || Cam.recording ? 1 : 0.4;
         core := Rectangle {
-            width: Cam.recording ? 26px : (sh.pressed ? 50px : 58px);
+            width: Cam.recording ? 28px : (sh.pressed ? 52px : 60px);
             height: self.width;
-            border-radius: Cam.recording ? 6px : self.width / 2;
-            background: root.video ? #ff3b30 : #fff;
+            border-radius: Cam.recording ? 7px : self.width / 2;
+            background: root.video ? #ea4335 : #fff;
             animate width, border-radius { duration: 220ms; easing: Theme.ease; }
         }
-        sh := TouchArea { enabled: Cam.live || Cam.recording; clicked => { Cam.shutter(); } }
+        sh := TouchArea { enabled: Cam.live || Cam.recording; clicked => { Shell.haptic(); Cam.shutter(); } }
     }
-    if Cam.can-flip && !Cam.recording: RoundButton {
-        x: root.land ? root.cx - 22px : root.width - 76px;
-        y: root.land ? root.height - 16px - 44px : root.cy - 22px;
-        icon: Icons.flip; tint: #fff;
-        clicked => { Cam.flip(); }
+    if Cam.can-flip && !Cam.recording: Rectangle {
+        x: root.land ? root.cx - 26px : root.width - 36px - 52px;
+        y: root.land ? root.height - 16px - 52px : root.cy - 26px;
+        width: 52px; height: 52px; border-radius: 26px;
+        background: fl.pressed ? #ffffff40 : #ffffff1f;
+        Icon { d: Icons.flip; size: 24px; tint: #fff; }
+        fl := TouchArea { clicked => { Cam.flip(); } }
     }
 
     // the last photo or video, full screen: a tap closes it

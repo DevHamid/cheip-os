@@ -70,6 +70,11 @@ fn push_labels(ui: &AppWindow, s: &St) {
     c.set_front(cam.front);
     let rears = s.cams.iter().filter(|c| !c.front).count();
     c.set_lens(if !cam.front && rears > 1 { cam.lens_label().into() } else { "".into() });
+    // every lens on the side in use, as pills over the picture
+    let side: Vec<usize> = (0..s.cams.len()).filter(|&i| s.cams[i].front == cam.front).collect();
+    let labels: Vec<slint::SharedString> = side.iter().map(|&i| s.cams[i].lens_label().into()).collect();
+    c.set_lens_cur(side.iter().position(|&i| i == s.idx).unwrap_or(0) as i32);
+    c.set_lenses(slint::ModelRc::new(slint::VecModel::from(labels)));
     c.set_can_flip(s.cams.iter().any(|c| c.front) && rears > 0);
     c.set_has_flash(!cam.front && camera::torch_led().is_some());
 }
@@ -174,6 +179,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
     CAPTURING.store(true, Ordering::Release);
     stop_preview(s);
     let rot = total_rot(&cam, crate::ctl_rotate::current());
+    let wide = c.get_aspect() == 1;
     let flash = c.get_flash() == 1 && !cam.front;
     let torch = c.get_flash() == 2 && !cam.front;
     std::thread::spawn(move || {
@@ -188,6 +194,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
         CAPTURING.store(false, Ordering::Release);
         let res = got.and_then(|(w, h, data)| {
             let path = camera::new_path("Pictures", "IMG", "jpg");
+            let (w, h, data) = if wide { camera::crop_16_9(w, h, data) } else { (w, h, data) };
             camera::save_jpeg(w, h, data, rot, &path).map(|thumb| (path, thumb))
         });
         let _ = slint::invoke_from_event_loop(move || {
@@ -210,6 +217,53 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
             }
         });
     });
+}
+
+fn pref_i(key: &str) -> i32 {
+    crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get(key).and_then(|v| v.parse().ok()))).unwrap_or(0)
+}
+
+fn set_pref_i(key: &str, v: i32) {
+    if let Some(st) = crate::controller::shared() {
+        if let Ok(mut st) = st.try_borrow_mut() {
+            st.store.data.prefs.insert(key.into(), v.to_string());
+            st.store.save();
+        }
+    }
+}
+
+thread_local! {
+    static COUNT: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
+
+/// The self-timer stops (a second tap on the shutter, leaving the app)
+fn stop_countdown(ui: &AppWindow) {
+    COUNT.with(|c| c.borrow_mut().take());
+    ui.global::<Cam>().set_counting(0);
+}
+
+/// The self-timer: the seconds over the picture, then the photo
+fn start_countdown(ui: &AppWindow, secs: i32) {
+    ui.global::<Cam>().set_counting(secs);
+    let t = slint::Timer::default();
+    t.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let sh = ui.global::<Shell>();
+        if !(sh.get_app_open() && sh.get_app_id() == "camera") {
+            stop_countdown(&ui);
+            return;
+        }
+        let left = c.get_counting() - 1;
+        if left > 0 {
+            c.set_counting(left);
+            ui.global::<Shell>().invoke_haptic();
+            return;
+        }
+        stop_countdown(&ui);
+        ST.with(|st| take_photo(&ui, &mut st.borrow_mut()));
+    });
+    COUNT.with(|c| *c.borrow_mut() = Some(t));
 }
 
 /// Every 250 ms on the interface thread
@@ -328,9 +382,51 @@ pub fn wire(ui: &AppWindow, live: bool) {
                     start_recording(&ui, &mut s);
                 }
             } else {
-                take_photo(&ui, &mut s);
+                let c = ui.global::<Cam>();
+                if c.get_counting() > 0 {
+                    stop_countdown(&ui);
+                } else if c.get_timer() > 0 && !c.get_busy() {
+                    start_countdown(&ui, c.get_timer());
+                } else {
+                    take_photo(&ui, &mut s);
+                }
             }
         });
+    });
+    c.set_timer(match pref_i("cam_timer") { 3 => 3, 10 => 10, _ => 0 });
+    c.set_aspect(pref_i("cam_aspect").clamp(0, 1));
+    c.set_grid(pref_i("cam_grid") == 1);
+    c.on_timer_next(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let t = match c.get_timer() { 0 => 3, 3 => 10, _ => 0 };
+        c.set_timer(t);
+        set_pref_i("cam_timer", t);
+    });
+    c.on_aspect_next(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let a = 1 - c.get_aspect().clamp(0, 1);
+        c.set_aspect(a);
+        set_pref_i("cam_aspect", a);
+    });
+    c.on_grid_toggle(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let g = !c.get_grid();
+        c.set_grid(g);
+        set_pref_i("cam_grid", g as i32);
+    });
+    c.on_pick_lens(|i| {
+        let Some(ui) = ui_handle() else { return };
+        let next = ST.with(|st| {
+            let s = st.borrow();
+            let front = s.cams.get(s.idx)?.front;
+            (0..s.cams.len()).filter(|&k| s.cams[k].front == front).nth(i.max(0) as usize)
+        });
+        if let Some(k) = next {
+            switch_to(&ui, k);
+        }
     });
     c.on_flip(|| {
         let Some(ui) = ui_handle() else { return };

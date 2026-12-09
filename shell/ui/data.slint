@@ -451,6 +451,20 @@ export global Cam {
     in property <bool> review: false;
     in property <image> review-image;
     in property <string> review-title: "";
+    // every lens on the side in use, as zoom labels ("0.5×", "1×"), and the
+    // one in use (Camera Lite's row of pills over the picture)
+    in property <[string]> lenses;
+    in property <int> lens-cur: 0;
+    callback pick-lens(int);
+    // self-timer: 0, 3 or 10 seconds; counting: what is left
+    in property <int> timer: 0;
+    in property <int> counting: 0;
+    callback timer-next();
+    // 0 = 4:3, 1 = 16:9 (photos are cut to it)
+    in property <int> aspect: 0;
+    callback aspect-next();
+    in property <bool> grid: false;
+    callback grid-toggle();
     callback shutter();
     callback flip();
     callback next-lens();

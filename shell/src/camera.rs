@@ -199,6 +199,18 @@ pub fn set_torch(on: bool) {
     }
 }
 
+/// The middle of a frame at 16:9 (the sensor gives 4:3): the long side
+/// stays, the short one is cut
+pub fn crop_16_9(w: u32, h: u32, rgba: Vec<u8>) -> (u32, u32, Vec<u8>) {
+    let Some(img) = image::RgbaImage::from_raw(w, h, rgba.clone()) else { return (w, h, rgba) };
+    let (nw, nh) = if w >= h { (w, (w * 9 / 16).min(h)) } else { ((h * 9 / 16).min(w), h) };
+    if nw == w && nh == h {
+        return (w, h, rgba);
+    }
+    let cut = image::imageops::crop_imm(&img, (w - nw) / 2, (h - nh) / 2, nw, nh).to_image();
+    (nw, nh, cut.into_raw())
+}
+
 /// Turn a captured RGBA frame upright and save it as JPEG; gives back a
 /// small RGBA thumbnail of it
 pub fn save_jpeg(w: u32, h: u32, rgba: Vec<u8>, rot: u32, dst: &Path) -> Result<(u32, u32, Vec<u8>), String> {

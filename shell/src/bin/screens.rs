@@ -264,6 +264,45 @@ fn main() {
         ctx.shot("browser-bars");
         return;
     }
+    // CHEIP_ONLY=camera: the camera with a sample picture, three lenses
+    if std::env::var("CHEIP_ONLY").map(|v| v == "camera").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        let c = ui.global::<cheip_shell::Cam>();
+        let (w, h) = (300u32, 400u32);
+        let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
+        for (i, px) in buf.make_mut_slice().iter_mut().enumerate() {
+            let (x, y) = ((i as u32 % w) as f32 / w as f32, (i as u32 / w) as f32 / h as f32);
+            *px = slint::Rgba8Pixel { r: (40.0 + 120.0 * y) as u8, g: (90.0 + 90.0 * (1.0 - y) + 30.0 * x) as u8, b: (150.0 - 60.0 * y) as u8, a: 255 };
+        }
+        c.set_frame(slint::Image::from_rgba8(buf.clone()));
+        c.set_last(slint::Image::from_rgba8(buf));
+        c.set_has_last(true);
+        c.set_available(true);
+        c.set_live(true);
+        c.set_message("".into());
+        c.set_has_flash(true);
+        c.set_can_flip(true);
+        c.set_lenses(slint::ModelRc::new(slint::VecModel::from(vec!["0.5×".into(), "1×".into(), "2×".into()])));
+        c.set_lens_cur(1);
+        open("camera");
+        ctx.advance(1200);
+        ctx.shot("camera-photo");
+        c.set_aspect(1);
+        c.set_grid(true);
+        c.set_timer(3);
+        c.set_counting(2);
+        ctx.advance(600);
+        ctx.shot("camera-wide-timer");
+        c.set_counting(0);
+        c.set_mode(1);
+        c.set_recording(true);
+        c.set_rec_time("0:12".into());
+        ctx.advance(600);
+        ctx.shot("camera-recording");
+        return;
+    }
     // CHEIP_ONLY=novagram: the Telegram client with sample chats
     if std::env::var("CHEIP_ONLY").map(|v| v == "novagram").unwrap_or(false) {
         ctx.advance(1500);
