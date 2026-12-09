@@ -233,7 +233,7 @@ export component DetoxApp inherits Rectangle {
                 Text { text: root.count + " of 3"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: right; }
             }
             Rectangle { height: 4px; }
-            Text { text: "Phone and Messages always work: calls and texts still reach you."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
+            Text { text: "Phone and Messages are always there. Add up to three more apps."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
             Rectangle { height: 12px; }
             // the chosen ones, three slots; the full list opens in a sheet so
             // the page stays short and smooth
@@ -400,7 +400,7 @@ export component DetoxHome inherits Rectangle {
         StatusBar { y: 0; width: parent.width; }
         Text { x: 24px; y: 40px; width: parent.width - 48px; text: DetoxG.since; color: Theme.on-surface-variant.with-alpha(0.7); font-family: Theme.body; font-size: 13px; horizontal-alignment: center; }
         // the clock takes all the room the apps leave, never under them
-        property <length> apps-top: root.height - 150px - DetoxG.chosen.length * 60px;
+        property <length> apps-top: root.height - 150px - 56px - DetoxG.chosen.length * 60px;
         property <length> room: self.apps-top - 70px - 44px;
         property <length> cw: min(root.width * 0.84, self.room / 1.1);
         clock := DetoxClock { x: (root.width - self.width) / 2; y: 66px + (parent.room - self.height) / 2; width: parent.cw; }
@@ -408,6 +408,18 @@ export component DetoxHome inherits Rectangle {
         VerticalLayout {
             x: 20px; width: root.width - 40px; y: parent.apps-top;
             spacing: 8px;
+            // Phone and Messages: always there, side by side
+            HorizontalLayout {
+                height: 48px; spacing: 8px;
+                for a in DetoxG.fixed: Rectangle {
+                    border-radius: 24px;
+                    background: ft.pressed ? #161616 : transparent;
+                    animate background { duration: Theme.fast; }
+                    Icon { x: 10px; d: a.glyph; size: 24px; tint: Theme.primary; }
+                    Text { x: 46px; width: parent.width - 52px; text: a.name; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+                    ft := TouchArea { clicked => { DetoxG.open(a.id); } }
+                }
+            }
             for a in DetoxG.chosen: Rectangle {
                 // big quiet words, no cards: a list you read, not a launcher
                 height: 52px; border-radius: 26px;

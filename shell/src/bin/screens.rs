@@ -498,7 +498,10 @@ fn main() {
             it("notes", "Notes", ic.get_notes_f(), false),
             it("browser", "Browser", ic.get_globe_f(), false),
         ];
+        let fixed: Vec<DetoxItem> = all[..2].to_vec();
+        let all: Vec<DetoxItem> = all[2..].to_vec();
         let chosen: Vec<DetoxItem> = all.iter().filter(|a| a.on).cloned().collect();
+        d.set_fixed(slint::ModelRc::new(slint::VecModel::from(fixed)));
         d.set_apps(slint::ModelRc::new(slint::VecModel::from(all)));
         d.set_chosen(slint::ModelRc::new(slint::VecModel::from(chosen)));
         d.set_words_a("twenty five past".into());

@@ -1081,6 +1081,8 @@ export global DetoxG {
     in-out property <bool> night: false;
     in property <[DetoxItem]> apps;
     in property <[DetoxItem]> chosen;
+    // always on the Detox home, never in the list to choose from
+    in property <[DetoxItem]> fixed;
     // the app list sheet in the Detox app
     in-out property <bool> picking: false;
     in property <string> words-a: "ten past";
