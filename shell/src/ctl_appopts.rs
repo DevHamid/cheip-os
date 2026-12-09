@@ -82,6 +82,7 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
         ],
         "mail" => vec![
             switch("mail_sig", "Signature", "Adds \"Sent from Cheip OS\" under what you write", pref("mail_sig").as_deref() == Some("1")),
+            choice("mail_check", "Check for new mail", "A notification when mail arrives. It uses a little battery and data", &["Off", "Every 15 minutes", "Every hour"], num("mail_check", 0)),
             choice("mail_count", "Messages to load", "More takes longer to open a folder", &["20", "40", "80"], num("mail_count", 1)),
             action("mail_signout", "Sign out", "Removes the account and its password from this device"),
         ],
@@ -185,7 +186,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 save("cal_remind", i.to_string());
                 ui.global::<crate::Cal>().set_default_remind(i);
             }
-            "clock_snooze" | "mail_count" => save(key.as_str(), i.to_string()),
+            "clock_snooze" | "mail_count" | "mail_check" => save(key.as_str(), i.to_string()),
             "notes_sort" => {
                 save("notes_sort", i.to_string());
                 crate::controller::notes_resort(&ui);

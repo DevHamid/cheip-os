@@ -246,6 +246,19 @@ fn main() {
         ctx.shot("mail-compose-in");
         ctx.advance(700);
         ctx.shot("mail-compose");
+        let g = ui.global::<cheip_shell::MailG>();
+        g.set_composing(false);
+        g.set_reading(false);
+        ctx.advance(500);
+        g.set_moving(true);
+        g.set_drawer(true);
+        ctx.advance(700);
+        ctx.shot("mail-move");
+        g.set_drawer(false);
+        g.set_moving(false);
+        g.set_searching(true);
+        ctx.advance(600);
+        ctx.shot("mail-search");
         return;
     }
     // CHEIP_FIRST: first start home, its edit state, the big clock's

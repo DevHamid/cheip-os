@@ -28,6 +28,7 @@ SHOTS = {
     "weather": ["weather"],
     "music": ["music", "now-playing"],
     "radio": ["radio"],
+    "mail": ["mail", "mail-read", "mail-compose"],
 }
 
 out, dirs = sys.argv[1], sys.argv[2:]

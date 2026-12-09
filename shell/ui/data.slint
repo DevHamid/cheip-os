@@ -595,7 +595,7 @@ export global Weather {
     callback opened();
 }
 
-export struct MailRow { uid: int, from: string, subject: string, snippet: string, when: string, unread: bool, attach: bool, initial: string }
+export struct MailRow { uid: int, from: string, subject: string, snippet: string, when: string, unread: bool, attach: bool, initial: string, flag: bool }
 export struct MailBox { label: string, kind: string }
 export struct MailAtt { name: string, size: string }
 // Mail: IMAP and SMTP straight to the mail server, only while the app is open
@@ -612,6 +612,10 @@ export global MailG {
     in property <string> error: "";
     in property <string> toast: "";
     in-out property <bool> drawer: false;
+    // the folder sheet picks where the open mail goes
+    in-out property <bool> moving: false;
+    in-out property <bool> searching: false;
+    in property <string> query: "";
     // reading
     in-out property <bool> reading: false;
     in property <bool> r-loading: false;
@@ -624,9 +628,12 @@ export global MailG {
     in property <string> r-body: "";
     in property <bool> r-html: false;
     in property <[MailAtt]> r-atts;
+    in property <bool> r-flag: false;
     // writing
     in-out property <bool> composing: false;
     in property <string> c-to: "";
+    in property <string> c-cc: "";
+    in property <string> c-bcc: "";
     in property <string> c-subject: "";
     in property <string> c-body: "";
     in property <int> c-gen: 0;
@@ -649,7 +656,14 @@ export global MailG {
     callback reply(bool);
     callback forward();
     callback compose();
-    callback send(string, string, string);
+    // to, cc, bcc, subject, text
+    callback send(string, string, string, string, string);
+    // closed without sending: what was written is kept for the next time
+    callback keep-draft(string, string, string, string, string);
+    callback search(string);
+    callback search-close();
+    callback star-open();
+    callback move-open(int);
     callback save-att(int);
     callback view-html();
     callback email-typed(string);
