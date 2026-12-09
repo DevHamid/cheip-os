@@ -130,6 +130,7 @@ package() {
 	install -Dm600 system/cheip.doas.conf "$pkgdir"/etc/doas.d/cheip.conf
 	install -Dm644 system/90-cheip.rules "$pkgdir"/usr/lib/udev/rules.d/90-cheip.rules
 	install -Dm644 system/cheip-sensors.rules "$pkgdir"/usr/share/polkit-1/rules.d/50-cheip-sensors.rules
+	install -Dm644 system/cheip-network.rules "$pkgdir"/usr/share/polkit-1/rules.d/50-cheip-network.rules
 }
 
 sha512sums="SKIP"

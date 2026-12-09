@@ -3187,8 +3187,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         sysg.set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists());
         sysg.on_android_warm_set(with!(ui, st, |ui, s, on| {
             if s.live {
-                let _ = std::fs::create_dir_all("/var/lib/cheip");
-                let ok = if on { std::fs::write(crate::ctl_wl::ANDROID_WARM, b"").is_ok() } else { std::fs::remove_file(crate::ctl_wl::ANDROID_WARM).is_ok() };
+                let ok = crate::system::flag("android-warm", on);
                 if !ok {
                     toast(&ui, "Could not change it");
                 }

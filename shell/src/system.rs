@@ -742,6 +742,15 @@ pub fn helper(args: &[&str]) -> bool {
     run("doas", &full)
 }
 
+/// A marker file of Cheip OS in /var/lib/cheip, set or cleared. The shell
+/// is a normal user and that folder is root's: the helper does it (only the
+/// few names it knows)
+pub fn flag(name: &str, on: bool) -> bool {
+    let p = Path::new("/var/lib/cheip").join(name);
+    let direct = if on { fs::write(&p, b"1").is_ok() } else { !p.exists() || fs::remove_file(&p).is_ok() };
+    direct || helper(&["flag", if on { "set" } else { "clear" }, name])
+}
+
 /// A tablet (the shorter side of the screen is 600 px or more at the default
 /// display size): texts say "tablet" where they said "phone"
 pub static TABLET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

@@ -589,6 +589,21 @@ case "${1:-}" in
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
 		;;
+	flag)
+		# Marker files the shell keeps in /var/lib/cheip (it is a normal user,
+		# the folder is root's). Only these names
+		case "${3:-}" in
+			android-warm|oc-crashed|oc-gpu-crashed) ;;
+			pkg-tried-*) case "${3#pkg-tried-}" in ''|*[!a-z0-9_-]*) echo "flag: name not allowed" >&2; exit 2 ;; esac ;;
+			*) echo "flag: name not allowed" >&2; exit 2 ;;
+		esac
+		mkdir -p /var/lib/cheip
+		case "${2:-}" in
+			set) echo 1 > "/var/lib/cheip/$3" ;;
+			clear) rm -f "/var/lib/cheip/$3" ;;
+			*) echo "uso: flag set|clear NAME" >&2; exit 2 ;;
+		esac
+		;;
 	audio-route)
 		# ALSA "default" for every app (the shell asks: it is a normal user and
 		# /etc is not its to write). phone, or the MAC of Bluetooth headphones

@@ -1390,7 +1390,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let live = s.live;
                 drop(s);
                 if live {
-                    let _ = std::fs::remove_file("/var/lib/cheip/oc-gpu-crashed");
+                    crate::system::flag("oc-gpu-crashed", false);
                     busy_while("x:gpuoc", move || { crate::system::helper(&["gpu-overclock", if on { "on" } else { "off" }]); });
                 }
                 toast(&ui, if on { "Graphics overclock on from the next restart" } else { "Graphics overclock off from the next restart" });
@@ -1405,7 +1405,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let live = s.live;
                 drop(s);
                 if live {
-                    let _ = std::fs::remove_file("/var/lib/cheip/oc-crashed");
+                    crate::system::flag("oc-crashed", false);
                     busy_while("x:overclock", move || {
                         crate::system::helper(&["overclock", if on { "on" } else { "off" }]);
                         if on {

@@ -55,6 +55,13 @@ start_pre() {
 	fi
 	# Schermo, tocco e tasti: la shell disegna direttamente su DRM e legge evdev
 	for g in video input audio tty; do addgroup "$cheip_user" "$g" >/dev/null 2>&1; done
+	# Brightness, screen power, the torch and the key lights are files only
+	# root may write: the interface is a normal user now and sets them itself
+	# (without this the brightness slider and the torch did nothing on phones
+	# whose kernel drives the screen)
+	for f in /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness; do
+		[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
+	done
 	chmod 666 /dev/dri/card* /dev/input/event* /dev/tty0 /dev/tty1 2>/dev/null
 	# Il login testuale su tty1 non deve contendere lo schermo alla shell
 	if grep -q '^tty1::' /etc/inittab 2>/dev/null; then
@@ -121,6 +128,10 @@ start_pre() {
 			# schedutil: full speed while drawing or loading, low clock when idle,
 			# so the charger is not eaten by four cores pinned at maximum
 			[ -w "$f" ] && { echo schedutil > "$f" 2>/dev/null || echo ondemand > "$f"; }
+		done
+		# lights and backlights of drivers that load late
+		for f in /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness; do
+			[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
 		done
 		# Top speed from Settings > System > Performance, Battery Saver
 		# (cores and caps), screen-on floor: all in one place

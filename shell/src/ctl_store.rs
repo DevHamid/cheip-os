@@ -915,7 +915,7 @@ pub fn wire(ui: &AppWindow) {
                 for pkg in want {
                     let id = PACKAGED.iter().find(|p| p.1 == pkg).map(|p| p.0).unwrap_or(pkg);
                     if std::path::Path::new("/var/lib/cheip").exists() {
-                        let _ = std::fs::write(format!("/var/lib/cheip/pkg-tried-{id}"), "1");
+                        crate::system::flag(&format!("pkg-tried-{id}"), true);
                     }
                     crate::system::helper(&["app", "add", pkg]);
                 }
