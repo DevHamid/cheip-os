@@ -26,6 +26,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Linux apps from the Store cannot read the data of Cheip OS' own apps (preferences, mail, the Telegram session, the browser's cookies), and no program can read the interface's memory
 - The Telegram session of Novagram is sealed with the same key as the passwords
 - The browser is kept out of the mail, the Telegram session and the preferences too
+- Every Linux app from the Store has a home of its own: its settings, logins and caches are its alone, no other app sees them. Documents, Downloads, Pictures, Music and Videos stay shared. Apps installed before start fresh (sign in again)
 - Permissions for every app, in Settings > Apps > the app: camera, microphone, network and notifications with a switch each. Cheip OS' own apps obey them, Linux apps from the Store are held to them by their sandbox (camera and microphone start off), Android apps show what they ask for and are switched in Android itself
 - Running as the phone's normal user, completed: joining and forgetting Wi-Fi networks, auto-rotate and automatic brightness on phones that use the sensor service, Ready at start for Android
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does

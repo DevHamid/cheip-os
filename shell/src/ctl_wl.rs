@@ -1023,6 +1023,34 @@ fn sandbox_args(keep: &str) -> Option<Vec<String>> {
     if keep.is_empty() { plain.then_some(a) } else { nested.then_some(a) }
 }
 
+/// A home of its own for a Store app, as on Android: the app's files
+/// (settings, logins, caches) live in ~/.local/share/cheip-apps/<app> and
+/// that folder is its whole home. It does not see the files of any other
+/// app. The user's own folders (Documents, Downloads, Pictures, Music,
+/// Videos) are shared by all, and the look of the system (GTK settings,
+/// fonts) is readable
+fn own_home(app: &str) -> Vec<String> {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
+    let name: String = app.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+    let own = home.join(".local/share/cheip-apps").join(name);
+    if std::fs::create_dir_all(&own).is_err() {
+        return Vec::new();
+    }
+    let p = |x: &std::path::Path| x.to_string_lossy().to_string();
+    let mut a = vec!["--bind".to_string(), p(&own), p(&home)];
+    for d in ["Documents", "Downloads", "Pictures", "Music", "Videos", "Movies"] {
+        if home.join(d).is_dir() {
+            a.extend(["--bind".to_string(), p(&home.join(d)), p(&home.join(d))]);
+        }
+    }
+    for d in [".config/gtk-3.0", ".config/gtk-4.0", ".config/fontconfig", ".local/share/fonts", ".icons", ".themes"] {
+        if home.join(d).exists() {
+            a.extend(["--ro-bind".to_string(), p(&home.join(d)), p(&home.join(d))]);
+        }
+    }
+    a
+}
+
 /// bubblewrap arguments that put /dev/null in the place of the camera
 /// (video and media devices) or of the sound card's recording devices, for
 /// an app that was not given them. Only the devices themselves: where a
@@ -1056,6 +1084,7 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     let boxed = if app.starts_with("linux.") {
         // camera and microphone only for the apps allowed in their Store page
         sandbox_args("").map(|mut a| {
+            a.extend(own_home(app));
             a.extend(denied_devices(!crate::perms::allowed(app, "cam"), !crate::perms::allowed(app, "mic")));
             if !crate::perms::allowed(app, "net") {
                 a.push("--unshare-net".into());

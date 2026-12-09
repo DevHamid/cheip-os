@@ -524,6 +524,13 @@ pub fn uninstall_linux(id: &str) {
     std::thread::spawn(move || {
         crate::system::helper(&["linux", "del", &pkg]);
         let gone = !crate::linux_apps::CURATED.iter().any(|c| c.pkg == pkg && crate::linux_apps::installed(c));
+        // its private home goes with it (settings, logins, caches)
+        if gone {
+            if let Some(home) = std::env::var_os("HOME") {
+                let name: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+                let _ = std::fs::remove_dir_all(std::path::Path::new(&home).join(".local/share/cheip-apps").join(name));
+            }
+        }
         controller::toast_any(&if gone { format!("{name} removed") } else { format!("Couldn't remove {name}, try again") });
         set_busy(&id, None);
         with_ui(move |ui| {
