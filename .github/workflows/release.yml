@@ -102,8 +102,126 @@ jobs:
             cheip-calc-armv7
           if-no-files-found: warn
 
+  shell-aarch64:
+    # The same shell for 64-bit phones. FemtoVG renderer: the one the 64-bit
+    # ports were tested with
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
+          VER="${REL#v}"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge aarch64 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            shell
+            apps/calc
+          shared-key: aarch64-release
+      - name: Build
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
+      - name: Store apps that run as their own program
+        continue-on-error: true
+        run: sh scripts/cross-app.sh sysroot calc cheip-calc-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-aarch64
+          path: |
+            cheip-shell-aarch64
+            cheip-calc-aarch64
+          if-no-files-found: warn
+
+  ota-aarch64:
+    # The Cheip OS packages for 64-bit phones, signed with the same key: they
+    # go into the same update repository, so every device gets the release.
+    # Only this repository's own code runs here. If this job fails the Lumia
+    # release goes out anyway.
+    needs: shell-aarch64
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shell-aarch64
+          path: prebuilt/
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
+          VER="${REL#v}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD
+          (cd shell && cargo metadata --format-version 1 > /dev/null)
+          chmod 755 prebuilt/cheip-shell-aarch64 && git add -f prebuilt/cheip-shell-aarch64
+          if [ -f prebuilt/cheip-calc-aarch64 ]; then chmod 755 prebuilt/cheip-calc-aarch64 && git add -f prebuilt/cheip-calc-aarch64; fi
+          git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
+      - name: pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          yes "" | pmbootstrap init || true
+          WORK="$(pmbootstrap config work)"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      - name: Signing key
+        run: |
+          mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
+          if [ -z "$CHEIP_APK_KEY" ]; then
+            echo "::warning::CHEIP_APK_KEY missing: test build with a throwaway key"
+            openssl genrsa -out /tmp/tmp.rsa 2048
+            openssl rsa -in /tmp/tmp.rsa -pubout -out keys/cheip-os.rsa.pub
+            CHEIP_APK_KEY="$(cat /tmp/tmp.rsa)"
+          fi
+          printf '%s\n' "$CHEIP_APK_KEY" > "$WORK/config_abuild/cheip-os.rsa"
+          cp keys/cheip-os.rsa.pub "$WORK/config_abuild/cheip-os.rsa.pub"
+          cp keys/cheip-os.rsa.pub "$WORK/config_apk_keys/cheip-os.rsa.pub"
+          echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/cheip-os.rsa"' > "$WORK/config_abuild/abuild.conf"
+          chmod 600 "$WORK/config_abuild/cheip-os.rsa"
+          sudo chown -R 12345:12345 "$WORK/config_abuild"
+      - name: Packages
+        run: |
+          mkdir -p "$APORTS/cheip"
+          cp -r packaging/cheip-shell "$APORTS/cheip/"
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          pmbootstrap checksum cheip-shell
+          pmbootstrap build --arch aarch64 cheip-shell || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          if [ -f prebuilt/cheip-calc-aarch64 ]; then
+            cp -r packaging/cheip-app-calculator "$APORTS/cheip/"
+            sed -i "s/^_osver=.*/_osver=$VER/" "$APORTS/cheip/cheip-app-calculator/APKBUILD"
+            cp "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" "$APORTS/cheip/cheip-app-calculator/"
+            { pmbootstrap checksum cheip-app-calculator && pmbootstrap build --arch aarch64 cheip-app-calculator; } || echo "::warning::calculator package for aarch64 failed"
+          fi
+          mkdir -p ota-aarch64
+          PKGDIR="$(ls -d "$WORK"/packages/*/aarch64 | head -1)"
+          cp "$PKGDIR"/cheip-shell-*.apk ota-aarch64/
+          cp "$PKGDIR"/cheip-app-*.apk ota-aarch64/ 2>/dev/null || true
+          ls -la ota-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ota-aarch64
+          path: ota-aarch64/*.apk
+          retention-days: 7
+
   release:
-    needs: [lk1st, shell]
+    needs: [lk1st, shell, ota-aarch64]
+    # the 64-bit packages are a bonus: without them the release goes out the same
+    if: ${{ always() && needs.lk1st.result == 'success' && needs.shell.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -116,6 +234,13 @@ jobs:
         with:
           name: shell-armv7
           path: prebuilt/
+
+      - name: 64-bit packages (when their job made them)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ota-aarch64
+          path: ota-aarch64/
 
       - name: Versione dal tag
         run: |
@@ -388,6 +513,19 @@ jobs:
           sudo cp "$WORK/chroot_native/tmp/ota/APKINDEX.tar.gz" ota/armv7/
           # noarch packages are fetched from <repo>/noarch/
           mkdir -p ota/noarch && cp ota/armv7/postmarketos-ui-cheip-*.apk ota/noarch/
+          # 64-bit phones: same repository, their own folder. The UI package is
+          # the very file of noarch/ (the index holds its checksum)
+          if ls ota-aarch64/cheip-shell-*.apk >/dev/null 2>&1; then
+            mkdir -p ota/aarch64 && cp ota-aarch64/*.apk ota/aarch64/ && cp ota/noarch/postmarketos-ui-cheip-*.apk ota/aarch64/
+            sudo rm -rf "$WORK/chroot_native/tmp/ota64" && sudo cp -r ota/aarch64 "$WORK/chroot_native/tmp/ota64"
+            if pmbootstrap chroot --add=abuild,apk-tools -- sh -c 'cd /tmp/ota64 && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk && abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz'; then
+              sudo cp "$WORK/chroot_native/tmp/ota64/APKINDEX.tar.gz" ota/aarch64/
+            else
+              echo "::warning::no index for the 64-bit packages: left out of this release"; sudo rm -rf ota/aarch64
+            fi
+          else
+            echo "::warning::no 64-bit packages in this release"
+          fi
           sudo chown -R "$USER" ota
           # Changelog of this version (the "## <version>" section of CHANGELOG.md)
           NOTES="$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d')"
@@ -398,8 +536,9 @@ jobs:
           print(json.dumps({
               "version": sys.argv[1],
               "notes": sys.argv[2],
-              "devices": ["microsoft,superman-lte", "microsoft,dempsey", "microsoft,makepeace",
-                          "microsoft,moneypenny", "microsoft,tesla"],
+              # empty: every device running Cheip OS takes the release (its
+              # packages are in the folder of its processor family)
+              "devices": [],
               # versions of the Cheip apps: the Store shows their updates one by one
               "apps": json.load(open("shell/apps.json")),
           }, indent=2))
