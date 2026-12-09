@@ -58,7 +58,7 @@ jobs:
           set(CMAKE_CXX_COMPILER clang++)
           set(CMAKE_C_COMPILER_TARGET $T)
           set(CMAKE_CXX_COMPILER_TARGET $T)
-          set(CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld")
+          set(CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld -Wl,-rpath,\\\$ORIGIN/cheip-calls.lib")
           set(CMAKE_FIND_ROOT_PATH $S)
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
@@ -70,11 +70,17 @@ jobs:
           cmake --build build -j4 2>&1 | tail -150
           test -f build/cheip-calls
           llvm-strip build/cheip-calls
-          cp build/cheip-calls cheip-calls-${{ matrix.arch }}
-          sha256sum cheip-calls-${{ matrix.arch }} > cheip-calls-${{ matrix.arch }}.sha256
-          file cheip-calls-${{ matrix.arch }}
+          llvm-readelf -d build/cheip-calls | grep -i rpath
+          # the libraries it needs travel with it (cheip-calls.lib next to
+          # the program): phones that are not up to date with Alpine have
+          # other versions of abseil and ffmpeg
+          python3 calls/bundle.py build/cheip-calls "$S" pkg
+          file pkg/cheip-calls
+          tar -czf cheip-calls-${{ matrix.arch }}.tar.gz -C pkg .
+          ls -la cheip-calls-${{ matrix.arch }}.tar.gz
+          sha256sum cheip-calls-${{ matrix.arch }}.tar.gz > cheip-calls-${{ matrix.arch }}.tar.gz.sha256
           echo "tdesktop $TDESKTOP" > cheip-calls-${{ matrix.arch }}.version
       - name: Publish (shell-dev prerelease)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload shell-dev cheip-calls-${{ matrix.arch }} cheip-calls-${{ matrix.arch }}.sha256 cheip-calls-${{ matrix.arch }}.version --clobber
+        run: gh release upload shell-dev cheip-calls-${{ matrix.arch }}.tar.gz cheip-calls-${{ matrix.arch }}.tar.gz.sha256 cheip-calls-${{ matrix.arch }}.version --clobber
