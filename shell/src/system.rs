@@ -1476,25 +1476,24 @@ pub fn bt_audio_sink() -> Option<String> {
 
 pub const ASOUND_CONF: &str = "/etc/asound.conf";
 
-/// ALSA "default" for every app: the Bluetooth headphones when connected
-/// (bluealsa), otherwise the sound card
-pub fn asound_conf(bt: Option<&str>) -> String {
+/// First line of /etc/asound.conf for a target: the file itself is written
+/// by the helper (the shell is a normal user), this line says which one is
+/// there. `bt`: the Bluetooth headphones, else the phone's own sound card
+pub fn asound_mark(bt: Option<&str>) -> String {
     match bt {
-        Some(mac) => format!(
-            "# Cheip OS: written by the shell, sound goes to Bluetooth\n\
-             defaults.bluealsa.device \"{mac}\"\n\
-             defaults.bluealsa.profile \"a2dp\"\n\
-             pcm.!default {{\n\ttype plug\n\tslave.pcm \"bluealsa\"\n}}\n\
-             ctl.!default {{\n\ttype bluealsa\n}}\n"
-        ),
-        None => "# Cheip OS: written by the shell, sound goes to the phone\n".into(),
+        Some(mac) => format!("# Cheip OS: sound goes to Bluetooth {mac}"),
+        None => "# Cheip OS: sound goes to the phone, v2".into(),
     }
 }
 
+/// ALSA "default" for every app: the Bluetooth headphones when connected
+/// (bluealsa), otherwise the sound card
 pub fn audio_route() {
-    let want = asound_conf(bt_audio_sink().as_deref());
-    if fs::read_to_string(ASOUND_CONF).ok().as_deref() != Some(want.as_str()) {
-        let _ = fs::write(ASOUND_CONF, want);
+    let bt = bt_audio_sink();
+    let want = asound_mark(bt.as_deref());
+    let have = fs::read_to_string(ASOUND_CONF).ok().and_then(|t| t.lines().next().map(str::to_string));
+    if have.as_deref() != Some(want.as_str()) {
+        helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
     }
 }
 
@@ -1571,8 +1570,8 @@ mod tests {
         let v = parse_bt_devices("Device 11:22:33:44:55:66 JBL Flip 4\nDevice AA:BB:CC:DD:EE:FF AA-BB-CC-DD-EE-FF\nnoise\n");
         assert_eq!(v.len(), 2);
         assert_eq!(v[0], ("11:22:33:44:55:66".into(), "JBL Flip 4".into()));
-        assert!(asound_conf(Some("11:22:33:44:55:66")).contains("defaults.bluealsa.device \"11:22:33:44:55:66\""));
-        assert!(!asound_conf(None).contains("bluealsa"));
+        assert!(asound_mark(Some("11:22:33:44:55:66")).ends_with("11:22:33:44:55:66"));
+        assert!(!asound_mark(None).contains("Bluetooth"));
         assert_eq!(pick_control(&["Mic".into(), "JBL A2DP".into()]).as_deref(), Some("JBL A2DP"));
         assert_eq!(pick_control(&["ADC1".into(), "RX1 Digital".into(), "RX4 Digital".into()]).as_deref(), Some("RX4 Digital"));
         assert_eq!(parse_db("Mono: 104 [-20.00dB]"), Some(-20.0));

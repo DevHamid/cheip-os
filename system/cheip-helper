@@ -589,6 +589,53 @@ case "${1:-}" in
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
 		;;
+	audio-route)
+		# ALSA "default" for every app (the shell asks: it is a normal user and
+		# /etc is not its to write). phone, or the MAC of Bluetooth headphones
+		t="${2:-}"
+		case "$t" in
+			phone)
+				if grep -q "Lumia 735" /proc/asound/cards 2>/dev/null; then
+					# The 735's sound path takes 48 kHz, 16 bit, stereo and nothing
+					# else: GStreamer asked for the file's own format and the
+					# driver refused (no sound and a video that never started in
+					# the browser, 09/12). So everything is converted to that, and
+					# mixed, so a system sound does not find the card busy
+					cat > /etc/asound.conf.new <<-'EOF'
+					# Cheip OS: sound goes to the phone, v2
+					pcm.cheipmix {
+						type dmix
+						ipc_key 573148
+						ipc_perm 0666
+						slave {
+							pcm "hw:L735,0"
+							format S16_LE
+							rate 48000
+							channels 2
+							period_size 1024
+							buffer_size 8192
+						}
+					}
+					pcm.!default {
+						type plug
+						slave.pcm "cheipmix"
+					}
+					ctl.!default {
+						type hw
+						card L735
+					}
+					EOF
+				else
+					echo "# Cheip OS: sound goes to the phone, v2" > /etc/asound.conf.new
+				fi
+				;;
+			[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+				printf '%s\n' "# Cheip OS: sound goes to Bluetooth $t" "defaults.bluealsa.device \"$t\"" 'defaults.bluealsa.profile "a2dp"' 'pcm.!default {' '	type plug' '	slave.pcm "bluealsa"' '}' 'ctl.!default {' '	type bluealsa' '}' > /etc/asound.conf.new
+				;;
+			*) echo "uso: audio-route phone|MAC" >&2; exit 2 ;;
+		esac
+		chmod 644 /etc/asound.conf.new && mv /etc/asound.conf.new /etc/asound.conf
+		;;
 	devname)
 		# The device's name (Settings > About): what Bluetooth and the network
 		# show. Letters, digits, spaces and . _ - only, 30 at most

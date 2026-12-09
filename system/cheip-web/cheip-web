@@ -761,7 +761,12 @@ class Engine(Gtk.ApplicationWindow):
             # WebKit's own answer is to drop it unless the site marks it as
             # an attachment, so a tap on such a link did nothing at all
             try:
-                if not decision.is_mime_type_supported():
+                # only the page itself: a video inside a page comes through
+                # here too and must go to the player, not to Downloads
+                main = decision.is_main_frame_main_resource() if hasattr(decision, "is_main_frame_main_resource") else True
+                r0 = decision.get_response()
+                mime = (r0.get_mime_type() if r0 else "") or ""
+                if main and not decision.is_mime_type_supported() and not mime.startswith(("video/", "audio/")):
                     r = decision.get_response()
                     print("cheip-web: download", (r.get_mime_type() if r else ""), ((r.get_uri() if r else "") or "")[:80], file=sys.stderr)
                     decision.download()
