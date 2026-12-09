@@ -40,6 +40,11 @@ case "${1:-}" in
 		# The kernel this phone runs (msm8226 on the Lumia, sm8150 on the G8X)
 		KP=$(apk info 2>/dev/null | grep -m1 '^linux-postmarketos-' || echo linux-postmarketos-qcom-msm8226)
 		PK="cheip-shell postmarketos-ui-cheip $KP"
+		# A device that names its own packages in this file gets those instead
+		# of the kernel guess above (a port whose kernel package has another name)
+		if [ -f /usr/share/cheip/ota-packages ]; then
+			PK="cheip-shell postmarketos-ui-cheip $(grep -Ex '[a-z0-9][a-z0-9._+-]*' /usr/share/cheip/ota-packages | tr '\n' ' ')"
+		fi
 		# Store apps that are installed get their updates too
 		PK="$PK $(apk info 2>/dev/null | grep '^cheip-app-' | tr '\n' ' ')"
 		# A package left behind (a new dependency only the full index has: 0.4.85
@@ -643,6 +648,8 @@ case "${1:-}" in
 			off) rfkill unblock all ;;
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
+		# radios without an rfkill switch: the device ships its own part
+		[ ! -x /usr/libexec/cheip/cheip-airplane ] || /usr/libexec/cheip/cheip-airplane "$2"
 		;;
 	flag)
 		# Marker files the shell keeps in /var/lib/cheip (it is a normal user,
