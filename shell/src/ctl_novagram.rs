@@ -2,6 +2,8 @@
 //! apps/novagram (interface, Telegram thread, session file). Here only what
 //! ties it to the system: notifications, the start with the shell when an
 //! account is signed in, what an uninstall removes.
+#[path = "../../apps/novagram/src/call.rs"]
+mod call;
 #[path = "../../apps/novagram/src/session.rs"]
 mod session;
 #[path = "../../apps/novagram/src/tg.rs"]
@@ -40,6 +42,19 @@ pub fn wire(ui: &Win) {
         pause: voice::pause,
         play_pos: voice::play_pos,
         stop: voice::stop,
+        ring: |on| {
+            if let Some(st) = crate::controller::shared() {
+                if let Ok(mut st) = st.try_borrow_mut() {
+                    if on {
+                        crate::controller::start_ring(&mut st);
+                    } else {
+                        crate::controller::stop_ring(&mut st);
+                    }
+                }
+            }
+        },
+        wake: |_ui| crate::ctl_bright::screen_on(),
+        speaker: |_on| {},
     });
     ui::wire(ui, notify);
     // signed in already: Telegram starts a little after the shell, so new

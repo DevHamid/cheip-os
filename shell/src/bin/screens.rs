@@ -342,6 +342,25 @@ fn main() {
         cheip_shell::ctl_novagram::preview(&ui);
         ctx.advance(900);
         ctx.shot("novagram-chat");
+        {
+            let n = ui.global::<cheip_shell::Nova>();
+            n.set_call_who("Ghofran".into());
+            n.set_call_initial("G".into());
+            n.set_call_hue(3);
+            n.set_call_incoming(true);
+            n.set_call_state(0);
+            n.set_call_on(true);
+        }
+        ctx.advance(600);
+        ctx.shot("novagram-call-in");
+        {
+            let n = ui.global::<cheip_shell::Nova>();
+            n.set_call_state(4);
+            n.set_call_time("2:41".into());
+        }
+        ctx.advance(600);
+        ctx.shot("novagram-call");
+        ui.global::<cheip_shell::Nova>().set_call_on(false);
         return;
     }
     // CHEIP_ONLY=maps: the map, a search, a way and the guidance (tiles

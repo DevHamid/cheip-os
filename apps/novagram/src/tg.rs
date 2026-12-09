@@ -16,6 +16,7 @@ use grammers_client::{tl, Client, InvocationError, SignInError};
 use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use tokio::sync::mpsc;
 
+use super::call;
 use super::session::FileSession;
 
 pub enum Cmd {
@@ -52,6 +53,13 @@ pub enum Cmd {
     Fetch(i32),
     /// write to a person of the contacts (a chat that may not exist yet)
     OpenUser(i64),
+    /// a Telegram call to the person of this chat
+    Call(i64),
+    Answer,
+    Hangup,
+    Mute(bool),
+    /// a line from the call engine
+    Engine(String),
     Logout,
 }
 
@@ -140,6 +148,44 @@ pub enum Ev {
     Saved(String),
     /// the sound of a voice message is on disk: message, file
     Ready(i32, String),
+    /// a call, as it stands now
+    Call(CallInfo),
+    /// the call is over: chat, why
+    CallEnd(i64, String),
+}
+
+#[derive(Clone, Default, Debug)]
+pub struct CallInfo {
+    pub chat: i64,
+    pub who: String,
+    pub incoming: bool,
+    /// 0 ringing here, 1 ringing there, 2 keys, 3 connecting, 4 talking, 5 reconnecting
+    pub state: i32,
+    /// when the talking started (Unix seconds), 0 before
+    pub started: i64,
+    pub muted: bool,
+}
+
+/// The call going on
+#[derive(Default)]
+struct Live {
+    id: i64,
+    access_hash: i64,
+    chat: i64,
+    who: String,
+    outgoing: bool,
+    state: i32,
+    muted: bool,
+    dh: Option<call::Dh>,
+    secret: Option<num_bigint::BigUint>,
+    g_a: Vec<u8>,
+    g_a_hash: Vec<u8>,
+    key: Vec<u8>,
+    versions: Vec<String>,
+    layer: i32,
+    engine: Option<call::Engine>,
+    started: Option<std::time::Instant>,
+    rang: Option<std::time::Instant>,
 }
 
 /// The words in the phone's language: the shell gives its translations,
@@ -530,6 +576,9 @@ struct Worker {
     /// people of the contacts and found by @name, who may have no chat yet
     people: HashMap<i64, (PeerRef, ChatRow)>,
     open: Option<Open>,
+    call: Option<Live>,
+    /// the worker's own line, for the call engine's answers
+    tx: mpsc::UnboundedSender<Cmd>,
 }
 
 const PAGE: usize = 40;
@@ -697,14 +746,306 @@ impl Worker {
                     }
                 }
             }
-            Update::Raw(r) => {
-                // a Telegram call: Novagram cannot answer it yet, it says who is calling
-                if let tl::enums::Update::PhoneCall(c) = &r.raw {
-                    if let tl::enums::PhoneCall::Requested(c) = &c.phone_call {
-                        let who = self.peers.get(&c.admin_id).map(|(_, r)| r.name.clone()).unwrap_or_else(|| tr("Someone"));
-                        let what = if c.video { tr("Telegram video call. Answer it on another device") } else { tr("Telegram call. Answer it on another device") };
-                        self.ev(Ev::Notify(who, what));
+            Update::Raw(r) => match &r.raw {
+                tl::enums::Update::PhoneCall(c) => self.call_update(c.phone_call.clone()).await,
+                tl::enums::Update::PhoneCallSignalingData(d) => {
+                    if self.call.as_ref().is_some_and(|c| c.id == d.phone_call_id) {
+                        if let Some(e) = self.call.as_mut().and_then(|c| c.engine.as_mut()) {
+                            e.send(serde_json::json!({ "cmd": "signal", "data": call::b64(&d.data) }));
+                        }
                     }
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+
+    // ---- calls ----
+
+    fn call_ev(&self) {
+        let Some(c) = self.call.as_ref() else { return };
+        self.ev(Ev::Call(CallInfo {
+            chat: c.chat,
+            who: c.who.clone(),
+            incoming: !c.outgoing,
+            state: c.state,
+            started: c.started.map(|t| now() - t.elapsed().as_secs() as i64).unwrap_or(0),
+            muted: c.muted,
+        }));
+    }
+
+    fn input(&self) -> Option<tl::enums::InputPhoneCall> {
+        let c = self.call.as_ref()?;
+        Some(tl::types::InputPhoneCall { id: c.id, access_hash: c.access_hash }.into())
+    }
+
+    async fn dh(&self) -> Option<(call::Dh, Vec<u8>)> {
+        match self.client.invoke(&tl::functions::messages::GetDhConfig { version: 0, random_length: 256 }).await {
+            Ok(tl::enums::messages::DhConfig::Config(c)) => call::Dh::from(c.g, &c.p).map(|d| (d, c.random)),
+            Ok(_) => None,
+            Err(e) => {
+                self.ev(Ev::Error(explain(&e)));
+                None
+            }
+        }
+    }
+
+    /// The call is over: the engine stops, the screen says why, then goes
+    fn call_end(&mut self, why: &str) {
+        if let Some(mut c) = self.call.take() {
+            if let Some(e) = c.engine.take() {
+                e.stop();
+            }
+            self.ev(Ev::CallEnd(c.chat, why.to_string()));
+        }
+    }
+
+    async fn hang_up(&mut self, reason: tl::enums::PhoneCallDiscardReason, why: &str) {
+        if let Some(peer) = self.input() {
+            let dur = self.call.as_ref().and_then(|c| c.started).map(|t| t.elapsed().as_secs() as i32).unwrap_or(0);
+            let _ = self.client.invoke(&tl::functions::phone::DiscardCall { video: false, peer, duration: dur, reason, connection_id: 0 }).await;
+        }
+        self.call_end(why);
+    }
+
+    async fn place_call(&mut self, chat: i64) {
+        if self.call.is_some() {
+            self.ev(Ev::Toast(tr("You are already in a call")));
+            return;
+        }
+        let Some((peer, row)) = self.peers.get(&chat).cloned().filter(|(_, r)| r.kind == 0) else {
+            self.ev(Ev::CallEnd(chat, tr("Could not start the call")));
+            return;
+        };
+        let Some((versions, layer)) = call::engine_versions() else {
+            self.ev(Ev::CallEnd(chat, tr("Calls need the call engine: it comes with the next update")));
+            return;
+        };
+        let Some((dh, random)) = self.dh().await else {
+            self.ev(Ev::CallEnd(chat, tr("Could not start the call")));
+            return;
+        };
+        let secret = dh.secret(&random);
+        let g_a = dh.public(&secret);
+        self.call = Some(Live { chat, who: row.name.clone(), outgoing: true, state: 1, versions: versions.clone(), layer, ..Default::default() });
+        self.call_ev();
+        let req = tl::functions::phone::RequestCall {
+            video: false,
+            user_id: (&peer).into(),
+            random_id: i32::from_le_bytes(call::random256()[..4].try_into().unwrap_or([0; 4])) & 0x7fff_ffff,
+            g_a_hash: call::sha256(&g_a),
+            protocol: call::protocol(&versions, layer),
+        };
+        match self.client.invoke(&req).await {
+            Ok(tl::enums::phone::PhoneCall::Call(pc)) => {
+                let (id, hash) = match &pc.phone_call {
+                    tl::enums::PhoneCall::Waiting(w) => (w.id, w.access_hash),
+                    tl::enums::PhoneCall::Requested(w) => (w.id, w.access_hash),
+                    _ => (0, 0),
+                };
+                if let Some(c) = self.call.as_mut() {
+                    c.id = id;
+                    c.access_hash = hash;
+                    c.dh = Some(dh);
+                    c.secret = Some(secret);
+                    c.g_a = g_a;
+                    c.rang = Some(std::time::Instant::now());
+                }
+            }
+            Err(e) => {
+                let t = e.to_string().to_uppercase();
+                let why = if t.contains("USER_PRIVACY_RESTRICTED") {
+                    tr("This person does not take calls")
+                } else if t.contains("PARTICIPANT_VERSION_OUTDATED") {
+                    tr("Their Telegram app is too old for calls")
+                } else {
+                    explain(&e)
+                };
+                self.call_end(&why);
+            }
+        }
+    }
+
+    async fn answer(&mut self) {
+        let Some(c) = self.call.as_ref() else { return };
+        if c.outgoing || c.state != 0 {
+            return;
+        }
+        let Some((versions, layer)) = call::engine_versions() else {
+            self.ev(Ev::Toast(tr("Calls need the call engine: it comes with the next update")));
+            return;
+        };
+        let Some((dh, random)) = self.dh().await else { return };
+        let secret = dh.secret(&random);
+        let g_b = dh.public(&secret);
+        let Some(peer) = self.input() else { return };
+        if let Some(c) = self.call.as_mut() {
+            c.state = 2;
+            c.dh = Some(dh);
+            c.secret = Some(secret);
+            c.versions = versions.clone();
+            c.layer = layer;
+        }
+        self.call_ev();
+        if let Err(e) = self.client.invoke(&tl::functions::phone::AcceptCall { peer, g_b, protocol: call::protocol(&versions, layer) }).await {
+            let why = explain(&e);
+            self.call_end(&why);
+        }
+    }
+
+    /// Both keys are there: the engine starts with Telegram's servers
+    fn start_engine(&mut self, pc: &tl::types::PhoneCall) {
+        let tx = self.tx.clone();
+        let Some(c) = self.call.as_mut() else { return };
+        if c.engine.is_some() {
+            return;
+        }
+        let tl::enums::PhoneCallProtocol::Protocol(p) = &pc.protocol;
+        let version = p.library_versions.first().cloned().unwrap_or_default();
+        let custom = match &pc.custom_parameters {
+            Some(tl::enums::DataJson::Json(d)) => d.data.clone(),
+            None => String::new(),
+        };
+        let Some(mut eng) = call::Engine::start(move |l| {
+            let _ = tx.send(Cmd::Engine(l));
+        }) else {
+            self.call_end(&tr("Calls need the call engine: it comes with the next update"));
+            return;
+        };
+        eng.send(serde_json::json!({
+            "cmd": "start", "version": version, "key": call::hex(&c.key), "outgoing": c.outgoing,
+            "p2p": pc.p2p_allowed, "max_layer": p.max_layer, "custom": custom, "connections": call::connections(&pc.connections),
+        }));
+        c.engine = Some(eng);
+        c.state = 3;
+        self.call_ev();
+    }
+
+    async fn call_update(&mut self, pc: tl::enums::PhoneCall) {
+        use tl::enums::PhoneCall as P;
+        match pc {
+            P::Requested(r) => {
+                if self.call.is_some() {
+                    // already in a call: the other one hears busy
+                    let peer = tl::types::InputPhoneCall { id: r.id, access_hash: r.access_hash }.into();
+                    let _ = self.client.invoke(&tl::functions::phone::DiscardCall { video: false, peer, duration: 0, reason: tl::enums::PhoneCallDiscardReason::Busy, connection_id: 0 }).await;
+                    return;
+                }
+                let who = self.peers.get(&r.admin_id).map(|(_, x)| x.name.clone()).unwrap_or_else(|| tr("Someone"));
+                self.call = Some(Live { id: r.id, access_hash: r.access_hash, chat: r.admin_id, who, outgoing: false, state: 0, g_a_hash: r.g_a_hash.clone(), ..Default::default() });
+                if let Some(peer) = self.input() {
+                    let _ = self.client.invoke(&tl::functions::phone::ReceivedCall { peer }).await;
+                }
+                self.call_ev();
+            }
+            P::Accepted(a) => {
+                let ok = self.call.as_ref().is_some_and(|c| c.id == a.id && c.outgoing && c.key.is_empty());
+                if !ok {
+                    return;
+                }
+                let (key, g_a, versions, layer) = {
+                    let c = self.call.as_ref().unwrap_or_else(|| unreachable!());
+                    let (Some(dh), Some(sec)) = (c.dh.as_ref(), c.secret.as_ref()) else { return };
+                    if !dh.valid(&a.g_b) {
+                        self.hang_up(tl::enums::PhoneCallDiscardReason::Disconnect, &tr("The call could not be secured")).await;
+                        return;
+                    }
+                    (dh.key(&a.g_b, sec), c.g_a.clone(), c.versions.clone(), c.layer)
+                };
+                let fp = call::fingerprint(&key);
+                if let Some(c) = self.call.as_mut() {
+                    c.key = key;
+                    c.state = 2;
+                }
+                self.call_ev();
+                let Some(peer) = self.input() else { return };
+                match self.client.invoke(&tl::functions::phone::ConfirmCall { peer, g_a, key_fingerprint: fp, protocol: call::protocol(&versions, layer) }).await {
+                    Ok(tl::enums::phone::PhoneCall::Call(r)) => {
+                        if let P::Call(pc) = r.phone_call {
+                            self.start_engine(&pc);
+                        }
+                    }
+                    Err(e) => {
+                        let why = explain(&e);
+                        self.call_end(&why);
+                    }
+                }
+            }
+            P::Call(pc) => {
+                let Some(c) = self.call.as_ref() else { return };
+                if c.id != pc.id || c.engine.is_some() {
+                    return;
+                }
+                if !c.outgoing {
+                    // our side of the keys, checked against what was promised
+                    let (Some(dh), Some(sec)) = (c.dh.as_ref(), c.secret.as_ref()) else { return };
+                    let good = call::sha256(&pc.g_a_or_b) == c.g_a_hash && dh.valid(&pc.g_a_or_b);
+                    let key = dh.key(&pc.g_a_or_b, sec);
+                    if !good || call::fingerprint(&key) != pc.key_fingerprint {
+                        self.hang_up(tl::enums::PhoneCallDiscardReason::Disconnect, &tr("The call could not be secured")).await;
+                        return;
+                    }
+                    if let Some(c) = self.call.as_mut() {
+                        c.key = key;
+                    }
+                }
+                if self.call.as_ref().is_some_and(|c| !c.key.is_empty()) {
+                    self.start_engine(&pc);
+                }
+            }
+            P::Discarded(d) => {
+                if self.call.as_ref().is_some_and(|c| c.id == d.id) {
+                    let missed = self.call.as_ref().is_some_and(|c| !c.outgoing && c.state == 0);
+                    let why = match d.reason {
+                        Some(tl::enums::PhoneCallDiscardReason::Busy) => tr("Busy"),
+                        Some(tl::enums::PhoneCallDiscardReason::Missed) => tr("No answer"),
+                        _ => tr("Call ended"),
+                    };
+                    if missed {
+                        let who = self.call.as_ref().map(|c| c.who.clone()).unwrap_or_default();
+                        self.ev(Ev::Notify(who, tr("Missed Telegram call")));
+                    }
+                    self.call_end(&why);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A line from the engine
+    async fn engine_line(&mut self, l: String) {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&l) else { return };
+        match v.get("ev").and_then(|x| x.as_str()).unwrap_or("") {
+            "signal" => {
+                let data = call::unb64(v.get("data").and_then(|x| x.as_str()).unwrap_or(""));
+                if let Some(peer) = self.input() {
+                    let _ = self.client.invoke(&tl::functions::phone::SendSignalingData { peer, data }).await;
+                }
+            }
+            "state" => {
+                let s = v.get("s").and_then(|x| x.as_str()).unwrap_or("");
+                let Some(c) = self.call.as_mut() else { return };
+                match s {
+                    "connected" => {
+                        c.state = 4;
+                        if c.started.is_none() {
+                            c.started = Some(std::time::Instant::now());
+                        }
+                    }
+                    "reconnecting" => c.state = 5,
+                    "failed" => {
+                        self.hang_up(tl::enums::PhoneCallDiscardReason::Disconnect, &tr("The connection was lost")).await;
+                        return;
+                    }
+                    _ => {}
+                }
+                self.call_ev();
+            }
+            "stopped" | "error" => {
+                if self.call.as_ref().is_some_and(|c| c.engine.is_some()) {
+                    let why = if v.get("ev").and_then(|x| x.as_str()) == Some("error") { tr("The call engine stopped") } else { tr("Call ended") };
+                    self.hang_up(tl::enums::PhoneCallDiscardReason::Disconnect, &why).await;
                 }
             }
             _ => {}
@@ -1082,6 +1423,23 @@ impl Worker {
             Cmd::Fetch(mid) => self.fetch(mid).await,
             Cmd::Contacts => self.contacts().await,
             Cmd::Find(name) => self.find(&name).await,
+            Cmd::Call(chat) => self.place_call(chat).await,
+            Cmd::Answer => self.answer().await,
+            Cmd::Hangup => {
+                let (out, ringing) = self.call.as_ref().map(|c| (c.outgoing, c.state <= 1)).unwrap_or((false, false));
+                let reason = if ringing && !out { tl::enums::PhoneCallDiscardReason::Busy } else if ringing { tl::enums::PhoneCallDiscardReason::Missed } else { tl::enums::PhoneCallDiscardReason::Hangup };
+                self.hang_up(reason, &tr("Call ended")).await;
+            }
+            Cmd::Mute(on) => {
+                if let Some(c) = self.call.as_mut() {
+                    c.muted = on;
+                    if let Some(e) = c.engine.as_mut() {
+                        e.send(serde_json::json!({ "cmd": "mute", "on": on }));
+                    }
+                }
+                self.call_ev();
+            }
+            Cmd::Engine(l) => self.engine_line(l).await,
             Cmd::OpenUser(uid) => {
                 if !self.peers.contains_key(&uid) {
                     let Some(p) = self.people.get(&uid).cloned() else { return false };
@@ -1115,7 +1473,7 @@ fn subtitle(r: &ChatRow) -> String {
     }
 }
 
-async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Send>) {
+async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, tx: mpsc::UnboundedSender<Cmd>, mut send: Box<dyn Fn(Ev) + Send>) {
     loop {
         // the app's key first: without it Telegram answers nothing
         let (api_id, hash) = loop {
@@ -1143,7 +1501,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
         let SenderPool { runner, updates, handle } = SenderPool::with_configuration(Arc::clone(&session), api_id, params);
         let client = Client::new(handle);
         let pool = tokio::spawn(runner.run());
-        let mut w = Worker { client: client.clone(), session: Arc::clone(&session), hash, send, token: None, pass: None, peers: HashMap::new(), people: HashMap::new(), open: None };
+        let mut w = Worker { client: client.clone(), session: Arc::clone(&session), hash, send, token: None, pass: None, peers: HashMap::new(), people: HashMap::new(), open: None, call: None, tx: tx.clone() };
 
         w.ev(Ev::Busy(true));
         let authed = loop {
@@ -1164,7 +1522,8 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
         } else {
             w.ev(Ev::Auth(1, String::new()));
         }
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(20));
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(5));
+        let mut saves = 0u32;
         let out = loop {
             // updates start once the account is in
             if stream.is_none() && w.token.is_none() && w.pass.is_none() && !w.peers.is_empty() {
@@ -1191,7 +1550,16 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
                         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                     }
                 },
-                _ = tick.tick() => session.save(),
+                _ = tick.tick() => {
+                    saves += 1;
+                    if saves % 4 == 0 {
+                        session.save();
+                    }
+                    // nobody answered in 45 seconds
+                    if w.call.as_ref().is_some_and(|c| c.outgoing && c.state == 1 && c.rang.is_some_and(|t| t.elapsed().as_secs() >= 45)) {
+                        w.hang_up(tl::enums::PhoneCallDiscardReason::Missed, &tr("No answer")).await;
+                    }
+                }
             }
         };
         session.save();
@@ -1208,6 +1576,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
 /// Starts the Telegram thread. `send` is called from that thread
 pub fn start(send: impl Fn(Ev) + Send + 'static) -> mpsc::UnboundedSender<Cmd> {
     let (tx, rx) = mpsc::unbounded_channel();
+    let tx2 = tx.clone();
     std::thread::spawn(move || {
         let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
             Ok(rt) => rt,
@@ -1216,7 +1585,7 @@ pub fn start(send: impl Fn(Ev) + Send + 'static) -> mpsc::UnboundedSender<Cmd> {
                 return;
             }
         };
-        rt.block_on(run(rx, Box::new(send)));
+        rt.block_on(run(rx, tx2, Box::new(send)));
     });
     tx
 }

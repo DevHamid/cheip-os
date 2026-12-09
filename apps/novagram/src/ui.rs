@@ -17,6 +17,8 @@ thread_local! {
     static REC_TICK: slint::Timer = slint::Timer::default();
     static PLAY_TICK: slint::Timer = slint::Timer::default();
     static TOAST: slint::Timer = slint::Timer::default();
+    static CALL_TICK: slint::Timer = slint::Timer::default();
+    static CALL_CHAT: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
 }
 
 fn view() -> Rc<RefCell<View>> {
@@ -487,6 +489,58 @@ fn on_event(ui: &Win, view: &Rc<RefCell<View>>, e: Ev, notify: fn(&Win, &str, &s
         Ev::Saved(path) => {
             drop(v);
             toast(ui, &tg::trf("Saved in Downloads: %1", &[&tg_name(&path)]));
+        }
+        Ev::Call(c) => {
+            drop(v);
+            let first = !app.get_call_on();
+            CALL_CHAT.with(|x| x.set(c.chat));
+            app.set_call_who(c.who.clone().into());
+            app.set_call_initial(initial(&c.who).into());
+            app.set_call_hue(hue(c.chat));
+            app.set_call_incoming(c.incoming);
+            app.set_call_state(c.state);
+            app.set_call_muted(c.muted);
+            app.set_call_on(true);
+            if let Some(h) = HOST.get() {
+                // ringing here: the phone rings until answered or declined
+                (h.ring)(c.incoming && c.state == 0);
+                if first && c.incoming {
+                    (h.wake)(ui);
+                }
+            }
+            if c.state == 4 && c.started > 0 {
+                let w = ui.as_weak();
+                let started = c.started;
+                let tick = move || {
+                    if let Some(ui) = w.upgrade() {
+                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+                        let s = (now - started).max(0);
+                        ui.global::<Nova>().set_call_time(format!("{}:{:02}", s / 60, s % 60).into());
+                    }
+                };
+                tick();
+                CALL_TICK.with(|t| t.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), tick));
+            }
+        }
+        Ev::CallEnd(_, why) => {
+            drop(v);
+            CALL_TICK.with(|t| t.stop());
+            if let Some(h) = HOST.get() {
+                (h.ring)(false);
+                (h.speaker)(false);
+            }
+            app.set_call_state(6);
+            app.set_call_end(why.into());
+            app.set_call_speaker(false);
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(1800), move || {
+                if let Some(ui) = w.upgrade() {
+                    let app = ui.global::<Nova>();
+                    if app.get_call_state() == 6 {
+                        app.set_call_on(false);
+                    }
+                }
+            });
         }
         Ev::Ready(mid, path) => {
             let Some(h) = HOST.get() else { return };
@@ -979,6 +1033,41 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
         };
         send(Cmd::Voice(path, secs.round() as i32, tg::pack_wave(&wave)));
     });
+    // ---- calls ----
+    let w = ui.as_weak();
+    app.on_call_start(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let chat = view().borrow().open;
+        if chat != 0 {
+            let app = ui.global::<Nova>();
+            app.set_call_who(app.get_chat_name());
+            app.set_call_initial(app.get_chat_initial());
+            app.set_call_hue(app.get_chat_hue());
+            app.set_call_incoming(false);
+            app.set_call_state(1);
+            app.set_call_muted(false);
+            app.set_call_on(true);
+            send(Cmd::Call(chat));
+        }
+    });
+    app.on_call_answer(|| send(Cmd::Answer));
+    app.on_call_hangup(|| send(Cmd::Hangup));
+    let w = ui.as_weak();
+    app.on_call_mute(move || {
+        if let Some(ui) = w.upgrade() {
+            send(Cmd::Mute(!ui.global::<Nova>().get_call_muted()));
+        }
+    });
+    let w = ui.as_weak();
+    app.on_call_speaker_toggle(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let app = ui.global::<Nova>();
+        let on = !app.get_call_speaker();
+        app.set_call_speaker(on);
+        if let Some(h) = HOST.get() {
+            (h.speaker)(on);
+        }
+    });
     // ---- a new chat ----
     let w = ui.as_weak();
     app.on_contacts_open(move || {
@@ -1051,6 +1140,12 @@ pub struct Host {
     /// where the sound is: seconds played, length, still going
     pub play_pos: fn() -> (f64, f64, bool),
     pub stop: fn(),
+    /// the ring of a call coming in, on and off
+    pub ring: fn(bool),
+    /// a call comes in: the screen lights up
+    pub wake: fn(&Win),
+    /// the call's sound through the loudspeaker (or the earpiece)
+    pub speaker: fn(bool),
 }
 
 pub static HOST: std::sync::OnceLock<Host> = std::sync::OnceLock::new();

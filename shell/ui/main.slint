@@ -13,7 +13,7 @@ import { WebBar, WebTop, WebAddress, WebTabs, WebMenu, WebHomeSheet, WebSelBar }
 import { TwentyApp, TowerApp } from "games.slint";
 import { WeatherApp } from "weather.slint";
 import { MailApp } from "mail.slint";
-import { NovaApp, Nova, NovaChat, NovaMsg, Ink } from "../../apps/novagram/ui/app.slint";
+import { NovaApp, NovaCall, Nova, NovaChat, NovaMsg, Ink } from "../../apps/novagram/ui/app.slint";
 export { Nova, NovaChat, NovaMsg }
 import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep } from "../../apps/maps/ui/app.slint";
 export { Maps, MapTile, MapLabel, MapPlace, MapStep }
@@ -690,6 +690,9 @@ export component AppWindow inherits Window {
         animate y { duration: Theme.slow; easing: Theme.ease; }
         visible: self.y < root.height - 0.5px;
     }
+
+    // a Telegram call (Novagram), over everything like a phone call
+    if Nova.call-on: NovaCall { width: root.width; height: root.height; }
 
     // Snackbar
     // a compact dark pill that fits its text (two lines at most), the same

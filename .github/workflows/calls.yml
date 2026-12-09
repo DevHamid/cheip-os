@@ -30,8 +30,12 @@ jobs:
           sudo apt-get install -y -qq cmake
           M=https://dl-cdn.alpinelinux.org/alpine/edge
           sudo /tmp/sbin/apk.static --arch ${{ matrix.arch }} -X $M/main -X $M/community -U --allow-untrusted --root "$PWD/sysroot" --no-scripts \
-            add tg_owt-dev ffmpeg-dev openssl-dev opus-dev rnnoise-dev zlib-dev alsa-lib-dev pulseaudio-dev
+            add tg_owt-dev ffmpeg-dev openssl-dev opus-dev rnnoise-dev zlib-dev alsa-lib-dev pulseaudio-dev glib-dev pipewire-dev libvpx-dev libdrm-dev mesa-dev libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev libxtst-dev libjpeg-turbo-dev abseil-cpp-dev protobuf-dev
           sudo chown -R "$USER" sysroot
+          # tg_owt's CMake files name the libraries by their path on the
+          # phone: point them into the sysroot
+          grep -rl '/usr/lib/\|/usr/include' sysroot/usr/lib/cmake/tg_owt | xargs sed -i "s#\([ ;\"]\)/usr/\(lib\|include\)#\1$PWD/sysroot/usr/\2#g"
+          grep -rho "$PWD/sysroot/usr/lib/[^;\" ]*" sysroot/usr/lib/cmake/tg_owt | sort -u | while read f; do [ -e "$f" ] || echo "missing: $f"; done
           # which Telegram Desktop Alpine builds against this tg_owt
           V=$(curl -fsSL "$M/community/${{ matrix.arch }}/APKINDEX.tar.gz" | tar -xzO APKINDEX | awk '/^P:telegram-desktop$/{f=1;next} f&&/^V:/{print substr($0,3); exit}')
           V=${V%-r*}

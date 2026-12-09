@@ -3,6 +3,7 @@
 // app people know on Android.
 import { Ph } from "phosphor.slint";
 import { Theme } from "../../../shell/ui/theme.slint";
+import { Icons } from "../../../shell/ui/icons.slint";
 
 component Ic inherits Path {
     in property <string> d;
@@ -123,6 +124,23 @@ export global Nova {
     in-out property <bool> viewing;
     in-out property <image> viewer;
     in-out property <bool> confirm-delete;
+    // a Telegram call: 0 ringing here, 1 ringing there, 2 keys, 3 connecting,
+    // 4 talking, 5 reconnecting, 6 over (the reason in call-end)
+    in-out property <bool> call-on;
+    in property <int> call-state;
+    in property <string> call-who;
+    in property <string> call-initial;
+    in property <int> call-hue;
+    in property <bool> call-incoming;
+    in property <string> call-time;
+    in property <bool> call-muted;
+    in property <string> call-end;
+    in-out property <bool> call-speaker;
+    callback call-start();
+    callback call-answer();
+    callback call-hangup();
+    callback call-mute();
+    callback call-speaker-toggle();
     callback api(string, string);
     callback phone(string);
     callback code(string);
@@ -575,7 +593,8 @@ component Chat inherits Rectangle {
         if !Nova.selecting: Rectangle {
             IconBtn { x: 6px; y: 38px; icon: Ph.caret-left; clicked => { Nova.close(); } }
             Avatar { x: 54px; y: 40px; size: 40px; initial: Nova.chat-initial; hue: Nova.chat-hue; kind: Nova.chat-kind == 4 ? 4 : 0; }
-            Text { x: 106px; y: Nova.chat-sub == "" ? 48px : 40px; width: parent.width - 122px; text: Nova.chat-name; overflow: elide; color: Ink.cream; font-family: Ink.display; font-size: 19px; font-weight: 500; }
+            if Nova.chat-kind == 0: IconBtn { x: parent.width - 52px; y: 38px; icon: Ph.phone; clicked => { Nova.call-start(); } }
+            Text { x: 106px; y: Nova.chat-sub == "" ? 48px : 40px; width: parent.width - 122px - (Nova.chat-kind == 0 ? 48px : 0px); text: Nova.chat-name; overflow: elide; color: Ink.cream; font-family: Ink.display; font-size: 19px; font-weight: 500; }
             Text { x: 106px; y: 64px; width: parent.width - 122px; text: Nova.chat-sub; color: Ink.muted; font-family: Ink.body; font-size: 12px; overflow: elide; }
         }
         if Nova.selecting: Rectangle {
@@ -888,4 +907,61 @@ export component NovaWindow inherits Window {
     default-font-family: Ink.body;
     preferred-width: 360px; preferred-height: 640px;
     NovaApp { }
+}
+
+// A Telegram call on the whole screen, over everything (the lock screen too)
+export component NovaCall inherits Rectangle {
+    background: #101215;
+    TouchArea { }
+    property <bool> wide: root.width > root.height;
+    VerticalLayout {
+        y: root.wide ? 30px : root.height * 0.14; width: root.wide ? root.width * 0.5 : root.width;
+        alignment: start; spacing: 14px;
+        HorizontalLayout { alignment: center; Avatar { size: root.wide ? 96px : 128px; initial: Nova.call-initial; hue: Nova.call-hue; kind: 0; } }
+        Text { text: Nova.call-who; color: #f2f2f4; font-family: Ink.display; font-size: 30px; horizontal-alignment: center; overflow: elide; }
+        Text {
+            horizontal-alignment: center; color: #a9adb6; font-family: Ink.body; font-size: 16px;
+            text: Nova.call-state == 0 ? @tr("Telegram call") : Nova.call-state == 1 ? @tr("Ringing…") : Nova.call-state == 2 ? @tr("Exchanging keys…")
+                : Nova.call-state == 3 ? @tr("Connecting…") : Nova.call-state == 4 ? Nova.call-time : Nova.call-state == 5 ? @tr("Reconnecting…") : Nova.call-end;
+        }
+        HorizontalLayout { alignment: center; spacing: 6px;
+            Ic { d: Ph.lock; size: 14px; tint: #7fb069; }
+            Text { text: @tr("End-to-end encrypted"); color: #7fb069; font-family: Ink.body; font-size: 12px; }
+        }
+    }
+    // ringing here: decline and answer; else mute, speaker, hang up
+    property <length> by: root.height - (root.wide ? 120px : 170px);
+    property <length> bx: root.wide ? root.width * 0.5 : 0px;
+    property <length> bw: root.wide ? root.width * 0.5 : root.width;
+    if Nova.call-state == 0 && Nova.call-incoming: Rectangle {
+        x: root.bx + root.bw * 0.27 - 36px; y: root.by; width: 72px; height: 72px; border-radius: 36px; background: d1.pressed ? #b3261e : #e5484d;
+        Ic { d: Ph.phone; size: 32px; tint: #ffffff; }
+        d1 := TouchArea { clicked => { Nova.call-hangup(); } }
+    }
+    if Nova.call-state == 0 && Nova.call-incoming: Rectangle {
+        x: root.bx + root.bw * 0.73 - 36px; y: root.by; width: 72px; height: 72px; border-radius: 36px; background: a1.pressed ? #2b7a49 : #3a9d5d;
+        Ic { d: Ph.phone; size: 32px; tint: #ffffff; }
+        a1 := TouchArea { clicked => { Nova.call-answer(); } }
+    }
+    if Nova.call-state == 0 && Nova.call-incoming: Text { x: root.bx + root.bw * 0.27 - 50px; width: 100px; y: root.by + 80px; horizontal-alignment: center; text: @tr("Decline"); color: #a9adb6; font-family: Ink.body; font-size: 13px; }
+    if Nova.call-state == 0 && Nova.call-incoming: Text { x: root.bx + root.bw * 0.73 - 50px; width: 100px; y: root.by + 80px; horizontal-alignment: center; text: @tr("Answer"); color: #a9adb6; font-family: Ink.body; font-size: 13px; }
+    if !(Nova.call-state == 0 && Nova.call-incoming) && Nova.call-state != 6: Rectangle {
+        x: root.bx + root.bw * 0.2 - 30px; y: root.by + 6px; width: 60px; height: 60px; border-radius: 30px;
+        background: Nova.call-muted ? #f2f2f4 : #2a2d33;
+        Ic { d: Ph.microphone; size: 26px; tint: Nova.call-muted ? #101215 : #f2f2f4; }
+        TouchArea { clicked => { Nova.call-mute(); } }
+    }
+    if !(Nova.call-state == 0 && Nova.call-incoming) && Nova.call-state != 6: Rectangle {
+        x: root.bx + root.bw * 0.5 - 36px; y: root.by; width: 72px; height: 72px; border-radius: 36px; background: h1.pressed ? #b3261e : #e5484d;
+        Ic { d: Ph.phone; size: 32px; tint: #ffffff; }
+        h1 := TouchArea { clicked => { Nova.call-hangup(); } }
+    }
+    if !(Nova.call-state == 0 && Nova.call-incoming) && Nova.call-state != 6: Rectangle {
+        x: root.bx + root.bw * 0.8 - 30px; y: root.by + 6px; width: 60px; height: 60px; border-radius: 30px;
+        background: Nova.call-speaker ? #f2f2f4 : #2a2d33;
+        Path { width: 26px; height: 26px; commands: Icons.speaker-f; viewbox-x: 0; viewbox-y: -960; viewbox-width: 960; viewbox-height: 960; fill: Nova.call-speaker ? #101215 : #f2f2f4; }
+        TouchArea { clicked => { Nova.call-speaker-toggle(); } }
+    }
+    if !(Nova.call-state == 0 && Nova.call-incoming) && Nova.call-state != 6: Text { x: root.bx + root.bw * 0.2 - 50px; width: 100px; y: root.by + 80px; horizontal-alignment: center; text: @tr("Mute"); color: #a9adb6; font-family: Ink.body; font-size: 13px; }
+    if !(Nova.call-state == 0 && Nova.call-incoming) && Nova.call-state != 6: Text { x: root.bx + root.bw * 0.8 - 50px; width: 100px; y: root.by + 80px; horizontal-alignment: center; text: @tr("Speaker"); color: #a9adb6; font-family: Ink.body; font-size: 13px; }
 }

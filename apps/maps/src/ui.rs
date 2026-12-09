@@ -103,13 +103,11 @@ const KEEP: usize = 56;
 
 #[derive(Default)]
 struct Nav {
-    on: bool,
     /// the turn already announced (and the alert said before it)
     said: i64,
     alerted: i64,
     off: u32,
     last_reroute: Option<std::time::Instant>,
-    last_fix: Option<(f64, f64)>,
 }
 
 struct St {

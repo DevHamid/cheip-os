@@ -6,6 +6,7 @@
 
 slint::include_modules!();
 
+mod call;
 mod session;
 mod tg;
 mod ui;
