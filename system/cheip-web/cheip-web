@@ -396,17 +396,40 @@ def yt_local(url, page=None):
     return "http://127.0.0.1:%d/v/%s" % (YT_PROXY["port"], key)
 
 
+# one yt-dlp per video, ever: page -> {"ev": Event, "alt": address, "t": when}
+YT_ALT = {}
+YT_ALT_LOCK = threading.Lock()
+
+
 def yt_alt_find(ent, page):
     """yt-dlp's address for the same 360p file (itag 18): it streams to the
-    end. ~25 s on a Krait, so it runs while the first MBs play"""
+    end. ~25 s on a Krait, so it runs while the first MBs play.
+    yt-dlp with its JavaScript engine takes 120 MB and a core: two of them
+    at once (the page asked twice, 09/12) left 95 MB free on the Lumia and
+    the video crawled at 5 frames a second. So one per video, shared by
+    whoever asks, kept for an hour, and at a low priority"""
     import subprocess
-    try:
-        out = subprocess.run(["yt-dlp", "--no-playlist", "--no-warnings", "-f", "18", "-g", page],
-                             capture_output=True, text=True, timeout=90).stdout.split()
-    except Exception as e:
-        print("cheip-web: yt-dlp", e, file=sys.stderr)
-        out = []
-    alt = next((u for u in out if u.startswith("http")), None)
+    with YT_ALT_LOCK:
+        job = YT_ALT.get(page)
+        mine = not job or (job["ev"].is_set() and (not job["alt"] or time.time() - job["t"] > 3600))
+        if mine:
+            job = {"ev": threading.Event(), "alt": None, "t": time.time()}
+            YT_ALT[page] = job
+            for k in [k for k, j in YT_ALT.items() if j is not job and j["ev"].is_set() and time.time() - j["t"] > 3600]:
+                del YT_ALT[k]
+    if mine:
+        try:
+            out = subprocess.run(["nice", "-n", "12", "yt-dlp", "--no-playlist", "--no-warnings", "-f", "18", "-g", page],
+                                 capture_output=True, text=True, timeout=120).stdout.split()
+        except Exception as e:
+            print("cheip-web: yt-dlp", e, file=sys.stderr)
+            out = []
+        job["alt"] = next((u for u in out if u.startswith("http")), None)
+        job["t"] = time.time()
+        job["ev"].set()
+    else:
+        job["ev"].wait(130)
+    alt = job["alt"]
     q = urllib.parse.parse_qs(urllib.parse.urlsplit(alt or "").query)
     if alt and q.get("clen") and ent.get("size") and int(q["clen"][0]) != ent["size"]:
         print("cheip-web: yt-dlp gave another file", file=sys.stderr)
@@ -725,6 +748,19 @@ class Engine(Gtk.ApplicationWindow):
 
     # ---- YouTube: the video alone, without YouTube's page ----
     def on_policy(self, v, decision, kind):
+        if kind == WebKit.PolicyDecisionType.RESPONSE:
+            # A file the page cannot show (an APK, a zip): download it.
+            # WebKit's own answer is to drop it unless the site marks it as
+            # an attachment, so a tap on such a link did nothing at all
+            try:
+                if not decision.is_mime_type_supported():
+                    r = decision.get_response()
+                    print("cheip-web: download", (r.get_mime_type() if r else ""), ((r.get_uri() if r else "") or "")[:80], file=sys.stderr)
+                    decision.download()
+                    return True
+            except Exception as e:
+                print("cheip-web: download decision", e, file=sys.stderr)
+            return False
         if kind != WebKit.PolicyDecisionType.NAVIGATION_ACTION:
             return False
         try:
@@ -925,6 +961,7 @@ class Engine(Gtk.ApplicationWindow):
             self.send({"download": {"name": os.path.basename(path), "done": False}})
 
         def destination(d, name):
+            print("cheip-web: download asks where to go:", name, "shell listening:", bool(self.clients), file=sys.stderr)
             if not self.clients:
                 place(d, DOWNLOADS, name)
                 return True
