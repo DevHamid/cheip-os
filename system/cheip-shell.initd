@@ -19,6 +19,10 @@ depend() {
 	after udev networkmanager
 }
 
+# Lumia 735 (msm8226/msm8926): its GPU, display pipe and charger need the
+# steps marked below; other phones skip them
+lumia() { grep -qaE 'qcom,msm8(2|9)26' /proc/device-tree/compatible 2>/dev/null; }
+
 start_pre() {
 	sysctl -q -p /etc/sysctl.d/90-cheip.conf 2>/dev/null || true
 	# Boot files: if an update put back the stock device tree, this boot came up
@@ -127,7 +131,7 @@ start_pre() {
 	fi
 	# GPU (render only, the screen stays on simpledrm): once per boot, after the
 	# shell has had time to start
-	if [ ! -e /run/cheip-gpu-started ]; then
+	if lumia && [ ! -e /run/cheip-gpu-started ]; then
 		touch /run/cheip-gpu-started
 		( sleep 15; /usr/libexec/cheip/cheip-gpu ) >/dev/null 2>&1 &
 	fi
@@ -222,7 +226,10 @@ start_pre() {
 	fi
 	# GPU interface (after the GPU-to-screen test passed once): driver loaded
 	# before the shell, and the shell may write the display pipe registers
-	if [ ! -e /var/lib/cheip/gpu-ui-off ]; then
+	if ! lumia; then
+		# the kernel drives the panel: render node for the shell, no /dev/mem
+		chmod 666 /dev/dri/renderD* 2>/dev/null
+	elif [ ! -e /var/lib/cheip/gpu-ui-off ]; then
 		modprobe msm 2>/dev/null
 		for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
 			[ -e /dev/dri/renderD128 ] && break

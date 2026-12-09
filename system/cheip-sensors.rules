@@ -1,0 +1,7 @@
+// The shell runs as root outside a login session, so the "active session"
+// default of iio-sensor-proxy does not cover it: let it claim the sensors
+// (auto-rotate, adaptive brightness).
+polkit.addRule(function(action, subject) {
+	if (action.id == "net.hadess.SensorProxy.claim-sensor" && subject.user == "root")
+		return polkit.Result.YES;
+});
