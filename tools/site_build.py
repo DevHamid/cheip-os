@@ -65,6 +65,43 @@ def _hw_fill(d):
     return d
 
 
+def _steps(code):
+    """devices/<code>/install.json as the installer shows it: per language, the
+    ways to install with what you need, the steps and the way back. Text only"""
+    try:
+        j = json.load(open(os.path.join(ROOT, "..", "devices", code, "install.json")))
+    except (OSError, ValueError):
+        return None
+    def tx(v, lang, n=900):
+        if isinstance(v, dict):
+            v = v.get(lang) or v.get("en")
+        return re.sub(r"[<>]", "", v)[:n].strip() if isinstance(v, str) else ""
+    def lst(v, lang):
+        if isinstance(v, dict):
+            v = v.get(lang) or v.get("en")
+        return [tx(x, lang, 300) for x in v[:12] if tx(x, lang, 300)] if isinstance(v, list) else []
+    out = {}
+    for lang in ("en", "it"):
+        ways = []
+        ms = j.get("methods") if isinstance(j.get("methods"), dict) else None
+        if ms:
+            for m in list(ms.values())[:4]:
+                if not isinstance(m, dict):
+                    continue
+                steps = [{"t": tx(x.get("title"), lang, 120), "b": tx(x.get("body"), lang)} for x in (m.get("steps") or [])[:12] if isinstance(x, dict)]
+                ways.append({"name": tx(m.get("name"), lang, 120), "sum": tx(m.get("summary"), lang, 400), "need": lst(m.get("requirements"), lang),
+                             "steps": [x for x in steps if x["t"] or x["b"]], "back": tx(m.get("revert"), lang, 400)})
+        elif isinstance(j.get("before"), list) or isinstance(j.get("after"), list):
+            # the first, short form: before, one command, after
+            steps = [{"t": "", "b": x} for x in lst(j.get("before"), lang)]
+            if tx(j.get("deploy"), lang):
+                steps.append({"t": "", "b": "`" + tx(j.get("deploy"), lang, 300) + "`"})
+            steps += [{"t": "", "b": "`" + x + "`" if x.startswith("sudo ") else x} for x in lst(j.get("after"), lang)]
+            ways.append({"name": "", "sum": "", "need": [], "steps": steps, "back": ""})
+        out[lang] = [w for w in ways if w["steps"]]
+    return out if out["en"] else None
+
+
 CODE = re.compile(r"[a-z0-9][a-z0-9._-]{0,60}")
 
 
@@ -110,8 +147,9 @@ def ports_in_progress():
         if d.get("folder") in found:
             d["hw"] = _hw(found[d["folder"]])
             _hw_fill(d)
+            d["steps"] = _steps(d["folder"])
     prs = {}
-    out = [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing", "hw": _hw(i)}) for c, i in found.items() if c not in known]
+    out = [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing", "hw": _hw(i), "steps": _steps(c)}) for c, i in found.items() if c not in known]
 
     # the Telegram bot reads this list from the site: devices, merged ports,
     # what works on each (feature names from its device.json)
@@ -609,7 +647,7 @@ def install(p):
             print("Missing Italian for:\n  " + "\n  ".join(sorted(set(tr.missing))), file=sys.stderr)
             sys.exit(1)
         body = "".join(tr.out)
-    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing", "maintainer")} | {"pct": _pct(d)} for d in DEVICES]).replace("<", "\\u003c")
+    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing", "maintainer")} | {"pct": _pct(d), "steps": (d.get("steps") or {}).get(p.lang)} for d in DEVICES]).replace("<", "\\u003c")
     st = json.dumps({k: t(*v) for k, v in STATUS.items()})
     makers = sorted({d["maker"] or "Other" for d in DEVICES}, key=str.lower)
     pick = (f'<label>{t("Brand", "Marca")}<select id="pick-maker"><option value="">{t("All brands", "Tutte le marche")}</option>'
@@ -643,6 +681,11 @@ def install(p):
     <div class="lists" id="other-lists" hidden>
       <div id="other-w"><h3>{t('Works', 'Funziona')}</h3><p id="other-works"></p></div>
       <div id="other-m"><h3>{t('Not yet', 'Non ancora')}</h3><p id="other-missing"></p></div>
+    </div>
+    <div class="guide" id="other-guide" hidden>
+      <h3>{t('How it is installed', 'Come si installa')}</h3>
+      <p class="warn">{t('Steps written by whoever ports this device, for people who know what they are doing: the port is still in testing and the official image is not out yet.', 'Passaggi scritti da chi porta questo dispositivo, per chi sa cosa sta facendo: il port è ancora in test e l’immagine ufficiale non è ancora uscita.')}</p>
+      <div id="other-ways"></div>
     </div>
     <div class="btns">
       <a class="btn ink" href="{GH}/issues/new?template=device.yml">{t('Ask for this phone', 'Chiedi questo telefono')}</a>
@@ -704,6 +747,7 @@ window.CHEIP_LANG = "{p.lang}";
     }} else {{
       $("other-name").textContent = d.name;
       $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
+      guide(d);
       $("other-st").textContent = ST[d.status]; $("other-st").className = "st " + d.status;
       $("other-by").textContent = d.maintainer ? {json.dumps(t("Ported by", "Portato da"))} + " " + d.maintainer : "";
       $("other-prog").hidden = d.pct === null;
@@ -720,6 +764,34 @@ window.CHEIP_LANG = "{p.lang}";
   function match(text) {{
     const s = (text || "").toLowerCase();
     return DEV.find((d) => [...(d.match.usb || []), ...(d.match.fastboot || [])].some((m) => s.includes(m.toLowerCase())));
+  }}
+  // text with `code` in it, built as nodes: nothing of a port is ever read as HTML
+  function rich(el, text) {{
+    String(text).split("`").forEach((part, i) => {{
+      if (!part) return;
+      if (i % 2) {{ const c = document.createElement("code"); c.textContent = part; el.appendChild(c); }}
+      else el.appendChild(document.createTextNode(part));
+    }});
+    return el;
+  }}
+  const mk = (tag, cls, text) => {{ const e = document.createElement(tag); if (cls) e.className = cls; if (text) rich(e, text); return e; }};
+  function guide(d) {{
+    const box = $("other-ways"); box.textContent = "";
+    $("other-guide").hidden = !(d.steps && d.steps.length);
+    (d.steps || []).forEach((w, n) => {{
+      const det = document.createElement("details"); det.className = "way"; det.open = n === 0;
+      const sm = mk("summary", "", w.name || {json.dumps(t("Steps", "Passaggi"))}); det.appendChild(sm);
+      if (w.sum) det.appendChild(mk("p", "sum", w.sum));
+      if (w.need.length) {{
+        det.appendChild(mk("p", "lbl", {json.dumps(t("What you need", "Cosa serve"))}));
+        const ul = mk("ul", "need"); w.need.forEach((x) => ul.appendChild(mk("li", "", x))); det.appendChild(ul);
+      }}
+      const ol = mk("ol", "steps");
+      w.steps.forEach((x) => {{ const li = mk("li"); if (x.t) li.appendChild(mk("strong", "", x.t)); if (x.b) li.appendChild(mk("p", "", x.b)); ol.appendChild(li); }});
+      det.appendChild(ol);
+      if (w.back) {{ det.appendChild(mk("p", "lbl", {json.dumps(t("To go back", "Per tornare indietro"))})); det.appendChild(mk("p", "sum", w.back)); }}
+      box.appendChild(det);
+    }});
   }}
   function models() {{
     const m = $("pick-maker").value, sel = $("pick-model");
