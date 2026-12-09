@@ -830,9 +830,9 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_note(
                 if !ok {
                     if cfg!(target_arch = "aarch64") {
-                        "This app is not made for ARM processors, so it will not start on this phone."
+                        crate::system::dev_str("This app is not made for ARM processors, so it will not start on this phone.")
                     } else {
-                        "This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start."
+                        crate::system::dev_str("This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start.")
                     }
                 } else if std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() {
                     ""

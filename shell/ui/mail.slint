@@ -1,7 +1,7 @@
 // Mail: the inbox and the other folders, reading, writing. IMAP and SMTP
 // straight to the mail server (src/mail.rs), only while the app is open
 import { Theme } from "theme.slint";
-import { MailG, MailRow, Shell } from "data.slint";
+import { MailG, MailRow, Shell, Sys } from "data.slint";
 import { Icon, Icons, StatusBar, RoundButton, Avatar, Field, Fab, EmptyState, AppGear, PillButton, CheipLoader, BottomSheet } from "components.slint";
 
 // One mail in the list: avatar, sender (bold when unread), time, subject, first words
@@ -127,7 +127,7 @@ component MailSetup inherits Rectangle {
                 if MailG.s-busy: CheipLoader { x: parent.width - 48px; y: 8px; size: 40px; }
             }
             Text {
-                text: "The password stays on this phone. Mail talks only to your mail server, and only while the app is open.";
+                text: "The password stays on this " + Sys.dev + ". Mail talks only to your mail server, and only while the app is open.";
                 color: Theme.on-surface-variant.with-alpha(0.7); font-family: Theme.body; font-size: 12px; wrap: word-wrap;
             }
         }

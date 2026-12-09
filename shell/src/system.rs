@@ -742,6 +742,53 @@ pub fn helper(args: &[&str]) -> bool {
     run("doas", &full)
 }
 
+/// A tablet (the shorter side of the screen is 600 px or more at the default
+/// display size): texts say "tablet" where they said "phone"
+pub static TABLET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// "phone" or "tablet": what this device is called in texts
+pub fn dev_word() -> &'static str {
+    if TABLET.load(std::sync::atomic::Ordering::Relaxed) { "tablet" } else { "phone" }
+}
+
+/// A text written for a phone, as it reads on this device. Only the word
+/// for the device itself changes: Windows Phone, the Phone app, headphones
+/// and phone numbers stay
+pub fn dev_text(t: &str) -> String {
+    if !TABLET.load(std::sync::atomic::Ordering::Relaxed) || !t.contains("phone") {
+        return t.to_string();
+    }
+    let mut out = String::with_capacity(t.len() + 8);
+    let mut rest = t;
+    while let Some(i) = rest.find("phone") {
+        let before = rest[..i].chars().last();
+        let after = &rest[i + 5..];
+        let own = before.map_or(true, |c| !c.is_alphanumeric())
+            && !after.starts_with(" number") && !after.starts_with('s') && !after.chars().next().is_some_and(|c| c.is_alphanumeric());
+        out.push_str(&rest[..i]);
+        out.push_str(if own { "tablet" } else { "phone" });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// dev_text for the fixed texts in the code: the changed text is kept, so
+/// it can be handed out like the text it replaces
+pub fn dev_str(t: &'static str) -> &'static str {
+    if !TABLET.load(std::sync::atomic::Ordering::Relaxed) || !t.contains("phone") {
+        return t;
+    }
+    static KEPT: std::sync::Mutex<Vec<(&'static str, &'static str)>> = std::sync::Mutex::new(Vec::new());
+    let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, v)) = k.iter().find(|(a, _)| *a == t) {
+        return v;
+    }
+    let v: &'static str = Box::leak(dev_text(t).into_boxed_str());
+    k.push((t, v));
+    v
+}
+
 /// A Windows Phone system next to this one (its EFIESP partition): the
 /// "Restart into Windows Phone" entry is offered only then
 pub fn has_windows_boot() -> bool {
@@ -1497,6 +1544,18 @@ pub fn timezone() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tablet_words() {
+        TABLET.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(dev_text("About phone"), "About tablet");
+        assert_eq!(dev_text("restart the phone"), "restart the tablet");
+        assert_eq!(dev_text("Restart into Windows Phone"), "Restart into Windows Phone");
+        assert_eq!(dev_text("headphones and a phone number"), "headphones and a phone number");
+        assert_eq!(dev_text("This phone has a 32-bit processor"), "This tablet has a 32-bit processor");
+        TABLET.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(dev_text("About phone"), "About phone");
+    }
+
     use super::*;
 
     #[test]

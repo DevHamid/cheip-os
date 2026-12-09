@@ -331,7 +331,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { first: true; icon: Icons.android-f; hue: 1; label: "Android apps"; detail: Sys.android-phase == "download" ? "Downloading" : Sys.android-phase == "setup" ? "Setting up" : Sys.android-phase == "starting" ? "Starting" : Sys.android-running ? "Running" : Sys.android-ready ? "Suspended" : "Not set up"; clicked => { Settings.open-page("android"); } }
                     MainRow { icon: Icons.phone-device; hue: 1; label: "System"; detail: "Languages, time, reset"; clicked => { Settings.open-page("system"); } }
                     MainRow { icon: Icons.update-f; hue: 1; label: "System update"; detail: Sys.update-available ? "Update available: " + Sys.update-version : "Cheip OS " + Sys.version; clicked => { Settings.open-page("update"); } }
-                    MainRow { last: true; icon: Icons.info-f; hue: 1; label: "About phone"; detail: Sys.model; clicked => { Settings.open-page("about"); } }
+                    MainRow { last: true; icon: Icons.info-f; hue: 1; label: "About " + Sys.dev; detail: Sys.model; clicked => { Settings.open-page("about"); } }
                 }
                 if Sys.demo && Settings.query == "": Header { text: "   Try it (demo only)"; }
                 if Sys.demo && Settings.query == "": MainRow { first: true; icon: Icons.phone-f; hue: 2; label: "Simulate incoming call"; detail: "Rings in 2 seconds"; clicked => { Shell.demo-call(); } }
@@ -525,7 +525,7 @@ export component SettingsApp inherits Rectangle {
         SwitchItem {
             first: true; last: true; label: "Auto-rotate screen";
             enabled: Sys.has-accel;
-            detail: Sys.has-accel ? "Apps turn with the phone, the home stays upright" : "Needs a sensor driver";
+            detail: Sys.has-accel ? "Apps turn with the " + Sys.dev + ", the home stays upright" : "Needs a sensor driver";
             on: Sys.auto-rotate; toggled(v) => { Settings.row-toggled("x:autorotate", v); }
         }
         Header { text: "   Night Light"; }
@@ -535,6 +535,13 @@ export component SettingsApp inherits Rectangle {
         RadioRow { first: true; label: "3-button navigation"; on: Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 1); } }
         RadioRow { label: "Gesture navigation"; on: !Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 0); } }
         MainRow { last: true; icon: Icons.gesture-f; hue: 3; label: "Gestures"; detail: "What pressing power twice opens"; clicked => { Settings.row-clicked("nav:gestures"); } }
+        Header { text: "   Display size"; }
+        // everything on the screen smaller or larger: a step of this screen's own scale
+        for r[i] in ["Small", "Default", "Large"]: RadioRow {
+            first: i == 0; last: i == 2;
+            label: r; on: Sys.display-size == i;
+            clicked => { Sys.set-display-size(i); }
+        }
         Header { text: "   Screen timeout"; }
         for r[i] in ["15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes", "Never"]: RadioRow {
             first: i == 0; last: i == 5;
@@ -592,7 +599,7 @@ export component SettingsApp inherits Rectangle {
                 x: (parent.width - 32px) / 2; y: 90px; width: 32px; height: 32px;
                 CheipLoader { size: 28px; }
             }
-            if Sys.bat-ready && Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+            if Sys.bat-ready && Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the " + Sys.dev + " on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
             for b[i] in Sys.bat-apps: Rectangle {
                 opacity: Sys.bat-ready ? 1 : 0;
                 animate opacity { duration: 300ms; delay: i * 40ms; }
@@ -760,7 +767,7 @@ export component SettingsApp inherits Rectangle {
         SwitchItem {
             first: true; last: true;
             label: "Ready at start";
-            detail: "Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy";
+            detail: "Android starts by itself after the " + Sys.dev + " turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy";
             on: Sys.android-warm;
             toggled(v) => { Sys.android-warm-set(v); }
         }
@@ -842,22 +849,25 @@ export component SettingsApp inherits Rectangle {
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Wallpaper & home";
         // Anteprima: blocco e home affiancati
+        // a tablet is drawn as a tablet: sideways, the clock on one line,
+        // six apps across and the dock as a pill around its icons
         HorizontalLayout {
-            height: 280px; spacing: 12px; alignment: center;
+            height: Sys.tablet ? 150px : 280px; spacing: 12px; alignment: center;
             for k[i] in 2: Rectangle {
-                width: 138px; border-radius: 22px; clip: true;
+                width: Sys.tablet ? 230px : 138px; border-radius: 22px; clip: true;
                 border-width: 1px; border-color: Theme.outline-variant;
                 Image { width: parent.width; height: parent.height; source: Style.wp-image; image-fit: cover; }
-                if i == 0: Text { y: 40px; width: parent.width; text: Sys.hours + "\n" + Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-size: 50px; font-weight: 500; horizontal-alignment: center; }
-                if i == 0: Text { y: 160px; width: parent.width; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 11px; horizontal-alignment: center; }
+                if i == 0: Text { y: Sys.tablet ? 26px : 40px; width: parent.width; text: Sys.hours + (Sys.tablet ? ":" : "\n") + Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-size: Sys.tablet ? 46px : 50px; font-weight: 500; horizontal-alignment: center; }
+                if i == 0: Text { y: Sys.tablet ? 88px : 160px; width: parent.width; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 11px; horizontal-alignment: center; }
                 if i == 0: Icon { y: parent.height - 34px; d: Icons.lock-f; size: 16px; tint: Style.wp-ink; }
                 // the real home in miniature: your apps, icon shape and pack,
                 // names, the dock pill as it is
                 if i == 1: mh := Rectangle {
                     Text { x: 10px; y: 22px; text: Sys.date; color: Style.wp-ink; font-family: Theme.display; font-size: 12px; font-weight: 500; }
+                    property <int> cols: Sys.tablet ? 6 : 4;
                     for a[k] in Shell.apps: Rectangle {
                         visible: k < 12;
-                        x: 8px + mod(k, 4) * 31px; y: 52px + floor(k / 4) * (Style.labels ? 40px : 34px);
+                        x: (Sys.tablet ? 14px : 8px) + mod(k, mh.cols) * (Sys.tablet ? 34px : 31px); y: (Sys.tablet ? 38px : 52px) + floor(k / mh.cols) * (Style.labels ? 40px : 34px);
                         width: 29px; height: 38px;
                         AppIcon { x: 2px; y: 0; app: a; size: 25px; interactive: false; }
                         if Style.labels: Text { y: 27px; width: 29px; text: a.name; color: Style.wp-ink; font-family: Theme.body; font-size: 6px; horizontal-alignment: center; overflow: elide; }
@@ -865,14 +875,14 @@ export component SettingsApp inherits Rectangle {
                     property <int> dn: Shell.dock.length;
                     if self.dn > 0: mdock := Rectangle {
                         property <length> cw: 30px;
-                        width: mh.dn <= 2 ? mh.dn * self.cw + 14px : mh.width - 16px;
-                        x: (parent.width - self.width) / 2; y: parent.height - 50px; height: 36px;
+                        width: mh.dn <= 2 || Sys.tablet ? mh.dn * self.cw + 14px : mh.width - 16px;
+                        x: (parent.width - self.width) / 2; y: parent.height - (Sys.tablet ? 40px : 50px); height: Sys.tablet ? 32px : 36px;
                         border-radius: 18px;
                         background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
                         for a[k] in Shell.dock: Rectangle {
                             property <length> step: mdock.width / max(1, mh.dn);
-                            x: mh.dn <= 2 ? 7px + k * mdock.cw + 2px : k * self.step + (self.step - 25px) / 2;
-                            y: 5px; width: 25px; height: 25px;
+                            x: mh.dn <= 2 || Sys.tablet ? 7px + k * mdock.cw + 2px : k * self.step + (self.step - 25px) / 2;
+                            y: Sys.tablet ? 3px : 5px; width: 25px; height: 25px;
                             AppIcon { app: a; size: 25px; interactive: false; }
                         }
                     }
@@ -886,9 +896,10 @@ export component SettingsApp inherits Rectangle {
         ChoiceItem { last: true; label: "Icon size"; value: Style.icon-size == 0 ? "Small" : Style.icon-size == 2 ? "Large" : "Normal"; clicked => { Settings.row-clicked("opt:iconsize"); } }
         Header { text: "   Wallpaper"; }
         Flickable {
-            height: 132px; content-width: Style.wallpapers.length * 92px + 8px;
+            property <length> tw: Sys.tablet ? 132px : 84px;
+            height: (Sys.tablet ? 84px : 124px) + 8px; content-width: Style.wallpapers.length * (self.tw + 8px) + 8px;
             for w[i] in Style.wallpapers: Rectangle {
-                x: 4px + i * 92px; y: 4px; width: 84px; height: 124px;
+                x: 4px + i * (parent.tw + 8px); y: 4px; width: parent.tw; height: Sys.tablet ? 84px : 124px;
                 border-radius: i == Style.wallpaper ? 28px : 16px; clip: true;
                 border-width: i == Style.wallpaper ? 3px : 0px; border-color: Theme.primary;
                 animate border-radius { duration: 380ms; easing: spring(0.3); }

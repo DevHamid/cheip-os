@@ -1481,7 +1481,7 @@ pub fn set_usb_files(ui: &AppWindow, on: bool) {
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = ui_handle() else { return };
             if on {
-                toast(&ui, if ok { "File transfer on: the computer sees the phone" } else { "File transfer could not start. Try the cable again" });
+                toast(&ui, if ok { crate::system::dev_str("File transfer on: the computer sees the phone") } else { "File transfer could not start. Try the cable again" });
             }
             if !ok && on {
                 if let Some(st) = shared() {
@@ -2611,6 +2611,12 @@ pub fn apply_display_size(ui: &AppWindow, i: i32) {
             .filter(|v| *v >= 0.5 && *v <= 8.0).unwrap_or_else(|| ui.window().scale_factor().max(0.5))
     });
     // large stops at 1.08: every screen was checked down to that width
+    // a tablet: 600 px or more on the shorter side at the default size
+    let px = ui.window().size();
+    let tablet = px.width.min(px.height) as f32 / base >= 600.0;
+    crate::system::TABLET.store(tablet, std::sync::atomic::Ordering::Relaxed);
+    ui.global::<Sys>().set_tablet(tablet);
+    ui.global::<Sys>().set_dev(crate::system::dev_word().into());
     let scale = base * [0.875f32, 1.0, 1.08][i.clamp(0, 2) as usize];
     ui.global::<Sys>().set_display_size(i.clamp(0, 2));
     ui.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: scale });
@@ -3126,7 +3132,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     work_notif("android", "settings", "Android", "Ready: Android apps open at once", None);
                     toast_any("Android is ready");
                 } else {
-                    work_notif("android", "settings", "Android", "Android did not start. Try again, or restart the phone", None);
+                    work_notif("android", "settings", "Android", crate::system::dev_str("Android did not start. Try again, or restart the phone"), None);
                     toast_any("Android did not start");
                 }
             } else {
@@ -3914,6 +3920,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         set_h24(h24);
         ui.global::<Sys>().set_h24_on(h24);
         let size = s.store.data.prefs.get("display_size").and_then(|v| v.parse().ok()).unwrap_or(1);
+        // the saved display size, and whether this is a phone or a tablet
+        apply_display_size(ui, size);
         let timeout = s.store.data.prefs.get("screen_timeout").and_then(|v| v.parse().ok()).unwrap_or(1);
         ui.global::<Sys>().set_screen_timeout(timeout);
         if s.store.data.prefs.get("noanim").map(|v| v == "1").unwrap_or(false) {

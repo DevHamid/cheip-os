@@ -244,7 +244,7 @@ pub fn push(ui: &AppWindow, st: &State) {
     push_threads(ui, st);
     push_conversation(ui, st);
     ui.global::<Msg>().set_status(
-        (if st.modem_ok || !st.live { "" } else { "The modem on this phone is not active yet. Texts will arrive once it is." }).into(),
+        (if st.modem_ok || !st.live { "" } else { crate::system::dev_str("The modem on this phone is not active yet. Texts will arrive once it is.") }).into(),
     );
 }
 

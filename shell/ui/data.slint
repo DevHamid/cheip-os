@@ -63,6 +63,10 @@ export global Sys {
     in property <bool> bt-connected: false;
     in property <bool> has-backlight: true;
     in property <bool> has-audio: true;
+    // a tablet (600 px or more on the shorter side): texts say "tablet", and
+    // previews of the device are drawn sideways
+    in property <bool> tablet: false;
+    in property <string> dev: "phone";
     // Display & touch
     in-out property <int> display-size: 1;
     in-out property <int> screen-timeout: 1;

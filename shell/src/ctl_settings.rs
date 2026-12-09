@@ -612,7 +612,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "display" => ("Display & touch".into(), vec![
             sl("sl:brightness", "Brightness", ui.global::<Sys>().get_brightness()),
             sw("x:autobright", "Adaptive brightness", if hw().light { "Follows the light around you" } else { "Bright by day, dim at night" }, pb(st, "autobright", false)),
-            if hw().accel || !st.live { sw("x:autorotate", "Auto-rotate screen", "Apps turn with the phone, the home stays upright", pb(st, "autorotate", false)) } else { off("Auto-rotate screen", "Needs a sensor driver") },
+            if hw().accel || !st.live { sw("x:autorotate", "Auto-rotate screen", crate::system::dev_str("Apps turn with the phone, the home stays upright"), pb(st, "autorotate", false)) } else { off("Auto-rotate screen", "Needs a sensor driver") },
             nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
             val("", "System navigation", "3-button or gesture navigation"),
             nav("nav:gestures", "Gestures", "What pressing power twice opens", i.get_gesture_f()),
@@ -639,13 +639,13 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             ("Night Light".into(), v)
         }
         "a11y" => ("Accessibility".into(), vec![
-            sw("p:noanim", "Remove animations", "Instant transitions, smoother on this phone", pb(st, "noanim", false)),
+            sw("p:noanim", "Remove animations", crate::system::dev_str("Instant transitions, smoother on this phone"), pb(st, "noanim", false)),
         ]),
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
             nav("nav:lockscreen", "Lock screen", lock_label(st), i.get_lock_f()),
             h("Privacy"),
-            note("No account, no ads, no tracking: nothing about you leaves the phone"),
+            note(crate::system::dev_str("No account, no ads, no tracking: nothing about you leaves the phone")),
         ]),
         "lockscreen" => ("Lock screen".into(), vec![
             h("Screen lock"),
@@ -696,7 +696,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                     }
                 },
                 if oc_available() || !st.live {
-                    sw("x:overclock", "Overclock", if std::path::Path::new("/var/lib/cheip/oc-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash" }, oc_on(st))
+                    sw("x:overclock", "Overclock", if std::path::Path::new("/var/lib/cheip/oc-crashed").exists() { crate::system::dev_str("Turned off: the phone restarted while testing it") } else { "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash" }, oc_on(st))
                 } else {
                     off("Overclock", "Not available on this processor")
                 },
@@ -713,12 +713,12 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             // Lumia 735 keeps its switch off (it lived in the device tree and
             // could stop the phone from starting before any guard ran, 03/12)
             let lumia = gpu_oc_available() || !st.live;
-            v.push(off("Graphics overclock", if lumia { "Not safe on this phone yet: it could stop it from starting" } else { "Not available on this phone yet" }));
+            v.push(off("Graphics overclock", if lumia { crate::system::dev_str("Not safe on this phone yet: it could stop it from starting") } else { crate::system::dev_str("Not available on this phone yet") }));
             let deep = idle_states();
             v.push(if lumia {
-                off("Deep sleep", "Not safe on this phone yet: it could stop it from starting")
+                off("Deep sleep", crate::system::dev_str("Not safe on this phone yet: it could stop it from starting"))
             } else if deep.is_empty() {
-                off("Deep sleep", "Not available on this phone yet")
+                off("Deep sleep", crate::system::dev_str("Not available on this phone yet"))
             } else {
                 val("", "Deep sleep", &format!("On: the processor rests between tasks ({})", deep.join(", ")))
             });
@@ -767,8 +767,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "about" => {
             let sysg = ui.global::<Sys>();
-            ("About phone".into(), vec![
-                val("", "Device name", &st.store.data.prefs.get("devname").cloned().unwrap_or_else(|| "Cheip phone".into())),
+            ("About phone".to_string(), vec![
+                val("", "Device name", &st.store.data.prefs.get("devname").cloned().unwrap_or_else(|| crate::system::dev_text("Cheip phone"))),
                 val("", "Model", &sysg.get_model()),
                 h("Software"),
                 val("", "Cheip OS version", &sysg.get_version()),
@@ -949,7 +949,7 @@ fn show(ui: &AppWindow, st: &State) {
                 bt_job(ui, || None);
             }
             let (title, rows) = build(ui, st, &p);
-            g.set_title(title.into());
+            g.set_title(crate::system::dev_text(&title).into());
             g.set_rows(model(rows));
             g.set_page("gen".into());
         }
@@ -1164,7 +1164,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         } else if key == "act:wifirestart" {
             if s.live && !busy_now() {
                 busy_then("act:wifirestart", || {
-                    Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { "Wi-Fi did not come back: restart the phone" }.to_string())
+                    Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { crate::system::dev_str("Wi-Fi did not come back: restart the phone") }.to_string())
                 });
             }
         } else if let Some(v) = key.strip_prefix("navbtn:") {

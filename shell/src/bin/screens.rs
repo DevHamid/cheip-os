@@ -202,6 +202,22 @@ fn main() {
     let set = ui.global::<Settings>();
     let open = |id: &str| shell.invoke_open_app(id.into(), 152.0, 300.0, 56.0);
 
+    // CHEIP_ONLY=settings: the Settings pages one by one (CHEIP_PAGES, comma separated)
+    if std::env::var("CHEIP_ONLY").map(|v| v == "settings").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("settings");
+        ctx.advance(700);
+        ctx.shot("settings");
+        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "style,display,about,system".into()).split(',') {
+            set.set_page(p.into());
+            ctx.advance(500);
+            ctx.shot(&format!("settings-{p}"));
+        }
+        return;
+    }
+
     // CHEIP_ONLY=mail: just the Mail app (setup, list, folders, reading, writing)
     if std::env::var("CHEIP_ONLY").map(|v| v == "mail").unwrap_or(false) {
         ctx.advance(1500);

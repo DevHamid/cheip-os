@@ -229,7 +229,7 @@ fn android_launch(socket: String, pkg: String) {
         }
         if !booted {
             WAITING.set(None);
-            status("Android did not start. Try again, or restart the phone");
+            status(crate::system::dev_str("Android did not start. Try again, or restart the phone"));
             crate::controller::toast_any("Android did not start");
             return;
         }

@@ -35,7 +35,7 @@ component LogApp inherits Rectangle {
     init => { Sys.refresh-log(); }
     StatusBar { y: 0; width: parent.width; }
     Text { x: 24px; y: 40px; text: "Log"; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
-    Text { x: 24px; y: 80px; width: parent.width - 48px; text: "What the phone is doing, updated every few seconds"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
+    Text { x: 24px; y: 80px; width: parent.width - 48px; text: "What the " + Sys.dev + " is doing, updated every few seconds"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
     Flickable {
         x: 16px; y: 112px; width: parent.width - 32px; height: parent.height - 120px;
         viewport-height: col.preferred-height + 24px;
@@ -869,7 +869,7 @@ export component AppWindow inherits Window {
             }
             Text {
                 x: 28px; y: 156px; width: parent.width - 56px; horizontal-alignment: center; wrap: word-wrap;
-                text: "Restart the phone to finish the update. Your apps and data stay as they are.";
+                text: "Restart the " + Sys.dev + " to finish the update. Your apps and data stay as they are.";
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
             }
             HorizontalLayout {
