@@ -58,7 +58,7 @@ jobs:
           set(CMAKE_CXX_COMPILER clang++)
           set(CMAKE_C_COMPILER_TARGET $T)
           set(CMAKE_CXX_COMPILER_TARGET $T)
-          set(CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld -Wl,-rpath,\\\$ORIGIN/cheip-calls.lib")
+          set(CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld")
           set(CMAKE_FIND_ROOT_PATH $S)
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
@@ -70,7 +70,6 @@ jobs:
           cmake --build build -j4 2>&1 | tail -150
           test -f build/cheip-calls
           llvm-strip build/cheip-calls
-          llvm-readelf -d build/cheip-calls | grep -i rpath
           # the libraries it needs travel with it (cheip-calls.lib next to
           # the program): phones that are not up to date with Alpine have
           # other versions of abseil and ffmpeg

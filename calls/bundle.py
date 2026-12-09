@@ -7,6 +7,8 @@ SKIP = ("ld-musl", "libc.musl", "libc.so", "libstdc++", "libgcc_s", "libm.so", "
 lib_out = os.path.join(out, "cheip-calls.lib")
 os.makedirs(lib_out, exist_ok=True)
 shutil.copy(prog, os.path.join(out, "cheip-calls"))
+# the program looks for its libraries in the folder next to it
+subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/cheip-calls.lib", os.path.join(out, "cheip-calls")], check=True)
 
 def needed(path):
     r = subprocess.run(["llvm-readelf", "-d", path], capture_output=True, text=True).stdout
