@@ -29,7 +29,7 @@ processor family (`armv7`, `aarch64`). In each one:
 | Package | What | For whom | Made by |
 |---|---|---|---|
 | `cheip-shell`, `postmarketos-ui-cheip`, `cheip-app-*` | boot screen, shell, system apps, services | every device | the owner |
-| a device's own packages (its kernel, its settings and fixes) | what only that device needs | only the phones that have them installed | its maintainer writes them in `devices/<codename>/`, the release builds and signs them |
+| `cheip-device-<codename>` (a device's settings and fixes; its kernel later) | what only that device needs | only the phones that have them installed | its maintainer writes them in `devices/<codename>/`, the release builds and signs them |
 
 A phone asks the repository for newer versions of the packages it has. So
 every device gets the shared part with every release, and a device gets its
@@ -75,7 +75,8 @@ A fork that wants its own channel generates its own key (`scripts/gen-key.sh`), 
 - [x] *Device check* and *Device merge* workflows, `devices/` folders, `tested` field
 - [x] Installer that recognises the phone
 - [x] The shared packages for 64-bit phones in the same repository (`aarch64`)
-- [ ] A device's own packages built from `devices/<codename>/` in a job without the key, then signed
+- [x] A device's own package (`cheip-device-<codename>`) built in a job without the key, then checked and signed
+- [ ] A device's kernel built and signed the same way
 - [ ] One image per device and the installer reading its `install.json`
 - [ ] A broken release held back for one device only (per-device stable versions)
 - [ ] The Lumia 735 files moved into `devices/microsoft-superman-lte/`
