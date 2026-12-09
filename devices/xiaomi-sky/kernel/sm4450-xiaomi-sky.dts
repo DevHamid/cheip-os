@@ -18,6 +18,8 @@
 #include <dt-bindings/power/qcom,rpmhpd.h>
 #include <dt-bindings/clock/qcom,sm4450-gpucc.h>
 #include <dt-bindings/thermal/thermal.h>
+#include <dt-bindings/clock/qcom,sm4450-dispcc.h>
+#include <dt-bindings/clock/qcom,dsi-phy-28nm.h>
 #include "sm4450.dtsi"
 
 /*
@@ -1263,7 +1265,7 @@
 			 * LCD backlight. Stock also lists an OCP2131 bias at 0x3e and
 			 * an HWEN line (PM6450 GPIO 6); the bootloader leaves both on.
 			 */
-			backlight@36 {
+			lcd_bl: backlight@36 {
 				compatible = "kinetic,ktd3136";
 				reg = <0x36>;
 			};
@@ -1845,6 +1847,242 @@
 				required-opps = <&rpmhpd_opp_low_svs>;
 				opp-supported-hw = <0xf>;
 			};
+		};
+	};
+};
+
+/*
+ * Display: MDSS/DPU, DSI 0 and its 5 nm PHY, as stock "qcom,sde-kms" and
+ * qcom,mdss_dsi_ctrl0/phy0 (the DSI PHY is the SM8450 one, same address).
+ * shortcut: MDP OPP levels are guessed from the SM8450 pattern.
+ */
+/ {
+	/* stock display_gpio_regulator@0: panel AVDD 5.5 V on GPIO 127 */
+	panel_avdd: regulator-panel-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_avdd";
+		regulator-min-microvolt = <5500000>;
+		regulator-max-microvolt = <5500000>;
+		gpio = <&tlmm 127 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-enable-ramp-delay = <233>;
+		regulator-boot-on;
+	};
+};
+
+&dispcc {
+	clocks = <&rpmhcc RPMH_CXO_CLK>,
+		 <&rpmhcc RPMH_CXO_CLK_A>,
+		 <&gcc GCC_DISP_AHB_CLK>,
+		 <&sleep_clk>,
+		 <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
+		 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>;
+	power-domains = <&rpmhpd RPMHPD_CX>;
+	/* as on SM8450: keep CX up while rpmhpd drops its boot-time votes */
+	required-opps = <&rpmhpd_opp_low_svs>;
+};
+
+&soc {
+	mdss: display-subsystem@ae00000 {
+		compatible = "qcom,sm4450-mdss";
+		reg = <0x0 0x0ae00000 0x0 0x1000>;
+		reg-names = "mdss";
+
+		interconnects = <&mmss_noc MASTER_MDP QCOM_ICC_TAG_ALWAYS
+				 &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
+				<&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
+				 &cnoc2 SLAVE_DISPLAY_CFG QCOM_ICC_TAG_ACTIVE_ONLY>;
+		interconnect-names = "mdp0-mem", "cpu-cfg";
+
+		/*
+		 * No resets: the MDSS BCR hangs the bus while the bootloader splash
+		 * is still scanning out, and stock never resets MDSS either.
+		 */
+		power-domains = <&dispcc DISP_CC_MDSS_CORE_GDSC>;
+
+		clocks = <&dispcc DISP_CC_MDSS_AHB_CLK>,
+			 <&gcc GCC_DISP_HF_AXI_CLK>,
+			 <&dispcc DISP_CC_MDSS_MDP_CLK>;
+
+		interrupts = <GIC_SPI 83 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-controller;
+		#interrupt-cells = <1>;
+
+		/* stock qcom,smmu_sde_unsec_cb */
+		iommus = <&apps_smmu 0x800 0x402>;
+
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		mdss_mdp: display-controller@ae01000 {
+			compatible = "qcom,sm4450-dpu";
+			reg = <0x0 0x0ae01000 0x0 0x8f000>,
+			      <0x0 0x0aeb0000 0x0 0x2008>;
+			reg-names = "mdp", "vbif";
+
+			clocks = <&gcc GCC_DISP_HF_AXI_CLK>,
+				 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+				 <&dispcc DISP_CC_MDSS_MDP_LUT_CLK>,
+				 <&dispcc DISP_CC_MDSS_MDP_CLK>,
+				 <&dispcc DISP_CC_MDSS_VSYNC_CLK>;
+			clock-names = "bus", "iface", "lut", "core", "vsync";
+
+			assigned-clocks = <&dispcc DISP_CC_MDSS_VSYNC_CLK>;
+			assigned-clock-rates = <19200000>;
+
+			operating-points-v2 = <&mdp_opp_table>;
+			power-domains = <&rpmhpd RPMHPD_CX>;
+
+			interrupt-parent = <&mdss>;
+			interrupts = <0>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					dpu_intf1_out: endpoint {
+						remote-endpoint = <&mdss_dsi0_in>;
+					};
+				};
+			};
+
+			/* dispcc-sm4450 MDP rates; stock runs at 506 MHz */
+			mdp_opp_table: opp-table {
+				compatible = "operating-points-v2";
+
+				opp-200000000 {
+					opp-hz = /bits/ 64 <200000000>;
+					required-opps = <&rpmhpd_opp_low_svs>;
+				};
+
+				opp-325000000 {
+					opp-hz = /bits/ 64 <325000000>;
+					required-opps = <&rpmhpd_opp_svs>;
+				};
+
+				opp-380000000 {
+					opp-hz = /bits/ 64 <380000000>;
+					required-opps = <&rpmhpd_opp_svs_l1>;
+				};
+
+				opp-506000000 {
+					opp-hz = /bits/ 64 <506000000>;
+					required-opps = <&rpmhpd_opp_nom>;
+				};
+
+				opp-608000000 {
+					opp-hz = /bits/ 64 <608000000>;
+					required-opps = <&rpmhpd_opp_turbo>;
+				};
+			};
+		};
+
+		mdss_dsi0: dsi@ae94000 {
+			compatible = "qcom,sm4450-dsi-ctrl", "qcom,mdss-dsi-ctrl";
+			reg = <0x0 0x0ae94000 0x0 0x400>;
+			reg-names = "dsi_ctrl";
+
+			interrupt-parent = <&mdss>;
+			interrupts = <4>;
+
+			clocks = <&dispcc DISP_CC_MDSS_BYTE0_CLK>,
+				 <&dispcc DISP_CC_MDSS_BYTE0_INTF_CLK>,
+				 <&dispcc DISP_CC_MDSS_PCLK0_CLK>,
+				 <&dispcc DISP_CC_MDSS_ESC0_CLK>,
+				 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+				 <&gcc GCC_DISP_HF_AXI_CLK>;
+			clock-names = "byte", "byte_intf", "pixel", "core", "iface", "bus";
+
+			assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
+					  <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+			assigned-clock-parents = <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
+						 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>;
+
+			operating-points-v2 = <&mdss_dsi_opp_table>;
+			power-domains = <&rpmhpd RPMHPD_CX>;
+
+			phys = <&mdss_dsi0_phy>;
+			phy-names = "dsi";
+
+			vdda-supply = <&vreg_l16b_1p2>;
+
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					mdss_dsi0_in: endpoint {
+						remote-endpoint = <&dpu_intf1_out>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+					mdss_dsi0_out: endpoint {
+						remote-endpoint = <&panel_in>;
+						data-lanes = <0 1 2 3>;
+					};
+				};
+			};
+
+			mdss_dsi_opp_table: opp-table {
+				compatible = "operating-points-v2";
+
+				opp-187500000 {
+					opp-hz = /bits/ 64 <187500000>;
+					required-opps = <&rpmhpd_opp_low_svs>;
+				};
+
+				opp-300000000 {
+					opp-hz = /bits/ 64 <300000000>;
+					required-opps = <&rpmhpd_opp_svs>;
+				};
+
+				opp-358000000 {
+					opp-hz = /bits/ 64 <358000000>;
+					required-opps = <&rpmhpd_opp_svs_l1>;
+				};
+			};
+
+			/* Tianma m19_36_02_0a (NT36672C), stock dtbo-27 */
+			panel@0 {
+				compatible = "xiaomi,sky-tianma-nt36672c";
+				reg = <0>;
+
+				reset-gpios = <&tlmm 92 GPIO_ACTIVE_LOW>;
+				avdd-supply = <&panel_avdd>;
+				backlight = <&lcd_bl>;
+
+				port {
+					panel_in: endpoint {
+						remote-endpoint = <&mdss_dsi0_out>;
+					};
+				};
+			};
+		};
+
+		mdss_dsi0_phy: phy@ae94400 {
+			compatible = "qcom,sm8450-dsi-phy-5nm";
+			reg = <0x0 0x0ae94400 0x0 0x200>,
+			      <0x0 0x0ae94600 0x0 0x280>,
+			      <0x0 0x0ae94900 0x0 0x260>;
+			reg-names = "dsi_phy", "dsi_phy_lane", "dsi_pll";
+
+			#clock-cells = <1>;
+			#phy-cells = <0>;
+
+			clocks = <&dispcc DISP_CC_MDSS_AHB_CLK>,
+				 <&rpmhcc RPMH_CXO_CLK>;
+			clock-names = "iface", "ref";
+
+			vdds-supply = <&vreg_l5b_0p88>;
 		};
 	};
 };

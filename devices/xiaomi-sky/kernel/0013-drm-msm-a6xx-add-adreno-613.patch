@@ -94,8 +94,8 @@ diff -urN a/drivers/soc/qcom/ubwc_config.c b/drivers/soc/qcom/ubwc_config.c
 +static const struct qcom_ubwc_cfg_data sm4450_data = {
 +	.ubwc_enc_version = UBWC_2_0,
 +	.ubwc_dec_version = UBWC_2_0,
-+	.ubwc_swizzle = UBWC_SWIZZLE_ENABLE_LVL1 |
-+			UBWC_SWIZZLE_ENABLE_LVL2 |
++	/* stock qcom,sde-ubwc-swizzle = <6>; the GPU picks its own */
++	.ubwc_swizzle = UBWC_SWIZZLE_ENABLE_LVL2 |
 +			UBWC_SWIZZLE_ENABLE_LVL3,
 +	.ubwc_bank_spread = true,
 +	.highest_bank_bit = 15,
