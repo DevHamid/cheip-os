@@ -23,8 +23,10 @@ You need all of these:
   Mesa GPU driver.
 - **1 GB of RAM** or more, and 8 GB of storage (internal or microSD).
 
-The Lumia 735 (Snapdragon 400, `qcom-msm8226`) is the reference port.
-Other Snapdragon 400 and 410 devices are the shortest path.
+Any chip with a mainline kernel works, 32-bit or 64-bit. Real ports to read
+as examples: [devices/samsung-jflte](../devices/samsung-jflte) (an Android
+phone, installed over USB) and the Lumia 735 (a Windows Phone, on a microSD
+card). The table below uses the Lumia because it has every part.
 
 ## The parts of a port
 
