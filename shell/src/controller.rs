@@ -354,6 +354,10 @@ pub fn work_notif(key: &str, app_id: &str, title: &str, text: &str, p: Option<f3
         let Some(ui) = ui_handle() else { return };
         let Some(st) = shared() else { return };
         let mut s = st.borrow_mut();
+        // turned off for this app in Settings > Notifications: no card either
+        if notif_off(&s, &app_id) {
+            return;
+        }
         let now = Local::now();
         let id = s.work.get(&key).copied().unwrap_or_else(|| {
             let id = s.next_notif;

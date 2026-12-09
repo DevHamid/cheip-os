@@ -179,7 +179,10 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 }
             }
             "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
-            "cam_level" => crate::ctl_camera::set_level(&ui, on),
+            "cam_level" => {
+                ui.global::<crate::Cam>().set_level(on);
+                save("cam_level", (on as i32).to_string());
+            }
             "cam_grid" => {
                 if ui.global::<crate::Cam>().get_grid() != on {
                     ui.global::<crate::Cam>().invoke_grid_toggle();

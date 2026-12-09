@@ -219,12 +219,6 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
     });
 }
 
-/// The level line, from the app's options
-pub fn set_level(ui: &AppWindow, on: bool) {
-    ui.global::<Cam>().set_level(on);
-    set_pref_i("cam_level", on as i32);
-}
-
 fn pref_i(key: &str) -> i32 {
     crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get(key).and_then(|v| v.parse().ok()))).unwrap_or(0)
 }
