@@ -173,7 +173,7 @@ fn get(url: &str) -> Result<Value, String> {
     if !crate::perms::allowed("weather", "net") {
         return Err("Network is turned off for Weather in Settings > Apps".into());
     }
-    ureq::get(url).timeout(std::time::Duration::from_secs(20)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string())
+    ureq::get(url).set("User-Agent", "CheipOS (weather)").timeout(std::time::Duration::from_secs(20)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string())
 }
 
 #[cfg(not(feature = "native"))]
@@ -285,6 +285,25 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         push_places(&ui);
         refresh(&ui);
     });
+    w.on_here(|| {
+        let Some(ui) = controller::ui_handle() else { return };
+        let gps_on = controller::shared().and_then(|st| st.try_borrow().ok().map(|s| s.toggle_on("gps"))).unwrap_or(false);
+        if gps_on {
+            locate(&ui);
+        } else {
+            ui.global::<Weather>().set_gps_ask(true);
+        }
+    });
+    w.on_gps_allow(|| {
+        let Some(ui) = controller::ui_handle() else { return };
+        ui.global::<Weather>().set_gps_ask(false);
+        let gps_on = controller::shared().and_then(|st| st.try_borrow().ok().map(|s| s.toggle_on("gps"))).unwrap_or(false);
+        if !gps_on {
+            // the same switch as the quick settings tile
+            ui.global::<crate::Sys>().invoke_toggle("gps".into());
+        }
+        locate(&ui);
+    });
     w.on_remove(|i| {
         let Some(ui) = controller::ui_handle() else { return };
         let mut list = places();
@@ -335,4 +354,50 @@ pub fn preview(ui: &AppWindow) {
     apply(ui, "Sesto Calende", &j);
     let v = vec![WxPlace { name: "Sesto Calende".into(), sub: "Lombardy, Italy".into(), cur: true }, WxPlace { name: "Milan".into(), sub: "Lombardy, Italy".into(), cur: false }, WxPlace { name: "Tunis".into(), sub: "Tunisia".into(), cur: false }];
     ui.global::<Weather>().set_places(ModelRc::new(VecModel::from(v)));
+}
+
+/// The phone's own place from the GPS (up to two minutes for a first fix),
+/// then its name from OpenStreetMap; kept as "My location" among the places
+fn locate(ui: &AppWindow) {
+    let w = ui.global::<Weather>();
+    if w.get_locating() {
+        return;
+    }
+    w.set_locating(true);
+    w.set_error("".into());
+    crate::bg(move || {
+        let mut fix = None;
+        for _ in 0..40 {
+            if let Some(p) = crate::modem::location().filter(|(a, b)| *a != 0.0 || *b != 0.0) {
+                fix = Some(p);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(3));
+        }
+        let named = fix.and_then(|(lat, lon)| {
+            let j = get(&format!("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat={lat:.4}&lon={lon:.4}")).ok()?;
+            let a = &j["address"];
+            let name = ["city", "town", "village", "municipality", "county"].iter().find_map(|k| a[*k].as_str()).map(String::from)?;
+            let sub = [a["state"].as_str().unwrap_or(""), a["country"].as_str().unwrap_or("")].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+            Some((name, sub))
+        });
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = controller::ui_handle() else { return };
+            let w = ui.global::<Weather>();
+            w.set_locating(false);
+            let Some((lat, lon)) = fix else {
+                w.set_error("No GPS signal yet. Try outside or near a window, then tap again".into());
+                return;
+            };
+            let (name, sub) = named.unwrap_or_else(|| ("My location".into(), format!("{lat:.3}, {lon:.3}")));
+            let mut list = places();
+            list.retain(|x| x.name != "My location" && !(x.name == name && x.sub == sub));
+            list.insert(0, Place { name, sub, lat, lon });
+            save_places(&list);
+            save("wx_cur", "0".into());
+            w.set_adding(false);
+            push_places(&ui);
+            refresh(&ui);
+        });
+    });
 }

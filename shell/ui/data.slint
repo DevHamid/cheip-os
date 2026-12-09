@@ -605,6 +605,11 @@ export global Weather {
     in property <[WxPlace]> places;
     in property <[WxPlace]> results;
     in-out property <bool> adding: false;
+    // "Use my location": waiting for the GPS, and the ask to turn it on
+    in property <bool> locating: false;
+    in-out property <bool> gps-ask: false;
+    callback here();
+    callback gps-allow();
     callback refresh();
     callback search(string);
     callback add(int);
