@@ -34,6 +34,12 @@ fn packaged_on() -> bool {
 /// Packaged apps that did not open in this session: their built-in copy is used
 static FAILED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// Where an outside app's errors go: the user's runtime folder (the shell
+/// is a normal user now and cannot write in /run)
+fn app_log(app: &str) -> String {
+    format!("{}/cheip-app-{app}.log", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run".into()))
+}
+
 fn packaged(app: &str) -> bool {
     app != "browser" && APPS.iter().any(|(a, _, _)| *a == app)
 }
@@ -1001,13 +1007,19 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     } else {
         c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
     }
+    // A Cheip app of its own draws through the compositor: the shell's own
+    // screen settings (SLINT_BACKEND=linuxkms...) made it quit at once, which
+    // is why the Calculator package never opened on the phone
+    if packaged(app) {
+        c.env_remove("SLINT_BACKEND").env_remove("SLINT_SCALE_FACTOR").env_remove("SLINT_KMS_ROTATION").env_remove("CHEIP_RENDERER");
+    }
     // open and save with the Cheip OS picker (system/portal), not GTK's own
     // desktop dialog; only when the portal is there, else GTK's dialog stays
     if app != "browser" && std::path::Path::new("/usr/share/xdg-desktop-portal/portals/cheip.portal").exists() && std::path::Path::new("/usr/libexec/xdg-desktop-portal").exists() {
         c.env("GDK_DEBUG", "portals").env("XDG_CURRENT_DESKTOP", "cheip");
     }
     // stderr in /run, to see why an app closed
-    match std::fs::File::create(format!("/run/cheip-app-{app}.log")) {
+    match std::fs::File::create(app_log(app)) {
         Ok(f) => { c.stderr(f); }
         Err(_) => { c.stderr(std::process::Stdio::null()); }
     }
@@ -1035,7 +1047,7 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
                             // a Cheip app of its own that did not open: say
                             // why (the last line it wrote) and use the copy
                             // inside the shell from now on
-                            let why = std::fs::read_to_string(format!("/run/cheip-app-{app_s}.log")).ok().and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(110).collect::<String>())).unwrap_or_default();
+                            let why = std::fs::read_to_string(app_log(&app_s)).ok().and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(110).collect::<String>())).unwrap_or_default();
                             eprintln!("wayland: packaged {app_s} failed: {why}");
                             if let Ok(mut f) = FAILED.lock() {
                                 f.push(app_s.clone());

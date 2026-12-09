@@ -2,14 +2,7 @@
 // text, amber accent, italic titles), not the system theme: it is the same
 // app people know on Android.
 import { Ph } from "phosphor.slint";
-// The fonts of Novagram (Google Fonts, OFL): titles in Instrument Serif,
-// everything else in DM Sans
-import "../fonts/InstrumentSerif-Regular.ttf";
-import "../fonts/InstrumentSerif-Italic.ttf";
-import "../fonts/DMSans-Regular.ttf";
-import "../fonts/DMSans-Medium.ttf";
-import "../fonts/DMSans-SemiBold.ttf";
-import "../fonts/DMSans-Bold.ttf";
+import { Theme } from "../../../shell/ui/theme.slint";
 
 component Ic inherits Path {
     in property <string> d;
@@ -24,23 +17,25 @@ component Ic inherits Path {
 export struct NovaChat { id: string, name: string, last: string, time: string, unread: int, kind: int, pinned: bool, muted: bool, out: bool, initial: string, hue: int }
 export struct NovaMsg { id: int, out: bool, text: string, time: string, day: string, sender: string, media: string, photo: image, has-photo: bool, edited: bool, service: bool, hue: int }
 
+// Colours and fonts are the system's (the theme chosen in Settings), like
+// every other Cheip app; the names are Novagram's own
 export global Ink {
-    out property <color> bg: #0e0f12;
-    out property <color> surface: #16181c;
-    out property <color> surface-hi: #1e2128;
-    out property <color> line: #252830;
-    out property <color> cream: #ece7de;
-    out property <color> muted: #9a968d;
-    out property <color> faint: #5f5c56;
-    out property <color> amber: #d9a85c;
-    out property <color> amber-deep: #b78838;
-    out property <color> on-amber: #1a1611;
-    out property <color> mine: #2a2620;
-    out property <color> theirs: #1a1d22;
-    out property <color> error: #d96459;
+    out property <color> bg: Theme.surface;
+    out property <color> surface: Theme.container;
+    out property <color> surface-hi: Theme.container-high;
+    out property <color> line: Theme.outline-variant;
+    out property <color> cream: Theme.on-surface;
+    out property <color> muted: Theme.on-surface-variant;
+    out property <color> faint: Theme.outline;
+    out property <color> amber: Theme.primary;
+    out property <color> amber-deep: Theme.primary.darker(0.15);
+    out property <color> on-amber: Theme.on-primary;
+    out property <color> mine: Theme.primary-container;
+    out property <color> theirs: Theme.container-high;
+    out property <color> error: Theme.error;
     out property <color> online: #7fb069;
-    out property <string> body: "DM Sans";
-    out property <string> display: "Instrument Serif";
+    out property <string> body: Theme.body;
+    out property <string> display: Theme.display;
     // avatars: six quiet colours, picked by the chat
     pure public function avatar(h: int) -> color {
         return h == 0 ? #b78838 : h == 1 ? #4881b8 : h == 2 ? #5e8c4c : h == 3 ? #8973b8 : h == 4 ? #c2667c : #3a9694;
@@ -166,7 +161,7 @@ component Login inherits Rectangle {
             x: 28px; width: parent.width - 56px;
             alignment: start; spacing: 12px; padding-top: 56px;
             Rectangle { height: 132px; Image { x: 0; y: 0; width: 120px; height: 120px; source: @image-url("logo.png"); } }
-            Text { text: "Novagram"; color: Ink.cream; font-family: Ink.display; font-size: 48px; font-italic: true; }
+            Text { text: "Novagram"; color: Ink.cream; font-family: Ink.display; font-size: 48px; }
             Text {
                 text: Nova.auth == 0 ? "To get started you need API credentials. Go to my.telegram.org, sign in, create an application and paste your api_id and api_hash here."
                     : Nova.auth == 1 ? "Enter your phone number to receive the code."
@@ -267,7 +262,7 @@ component ChatList inherits Rectangle {
     if !root.searching: Text {
         x: 64px; y: 40px; height: 40px; vertical-alignment: center;
         text: Nova.tab == 0 ? "Chats" : Nova.tab == 1 ? "Groups" : "Channels";
-        color: Ink.cream; font-family: Ink.display; font-size: 24px; font-italic: true;
+        color: Ink.cream; font-family: Ink.display; font-size: 24px;
     }
     if !root.searching: Rectangle {
         x: parent.width - 104px; y: 38px; width: 44px; height: 44px; border-radius: 22px; background: s1.pressed ? Ink.surface-hi : transparent;
@@ -365,7 +360,7 @@ component Bubble inherits Rectangle {
             x: root.pad; width: min(self.preferred-width, root.maxw - 2 * root.pad);
             y: (root.m.sender != "" ? 28px : 8px) + (root.m.has-photo ? root.ph + 4px : 0px) + (root.m.media != "" && !root.m.has-photo ? 24px : 0px);
             text: root.m.text; visible: root.m.text != "";
-            color: Ink.cream; font-family: Ink.body; font-size: 15px; wrap: word-wrap;
+            color: root.m.out ? Theme.on-primary-container : Ink.cream; font-family: Ink.body; font-size: 15px; wrap: word-wrap;
         }
         meta := Text {
             x: parent.width - self.width - root.pad; y: parent.height - 22px;
@@ -406,7 +401,7 @@ component Chat inherits Rectangle {
             bk := TouchArea { clicked => { Nova.close(); } }
         }
         Avatar { x: 54px; y: 40px; size: 40px; initial: Nova.chat-initial; hue: Nova.chat-hue; kind: Nova.chat-sub == "your own notes and files" ? 4 : 0; }
-        Text { x: 106px; y: Nova.chat-sub == "" ? 48px : 40px; width: parent.width - 122px; text: Nova.chat-name; overflow: elide; color: Ink.cream; font-family: Ink.display; font-size: 19px; font-italic: true; font-weight: 500; }
+        Text { x: 106px; y: Nova.chat-sub == "" ? 48px : 40px; width: parent.width - 122px; text: Nova.chat-name; overflow: elide; color: Ink.cream; font-family: Ink.display; font-size: 19px; font-weight: 500; }
         Text { x: 106px; y: 64px; width: parent.width - 122px; text: Nova.chat-sub; color: Ink.muted; font-family: Ink.body; font-size: 12px; overflow: elide; }
         Rectangle { y: parent.height - 1px; height: 1px; background: Ink.line; }
     }
@@ -495,7 +490,7 @@ export component NovaApp inherits Rectangle {
     if Nova.auth == 4 && root.wide: Rectangle { x: root.lw; width: 1px; background: Ink.line; }
     if Nova.auth == 4 && root.wide && !Nova.chatting: Text {
         x: root.lw; width: root.width - root.lw;
-        text: "Pick a chat"; color: Ink.faint; font-family: Ink.display; font-size: 22px; font-italic: true; horizontal-alignment: center; vertical-alignment: center;
+        text: "Pick a chat"; color: Ink.faint; font-family: Ink.display; font-size: 22px; horizontal-alignment: center; vertical-alignment: center;
     }
     if Nova.auth == 4 && Nova.chatting: Chat {
         x: root.wide ? root.lw + 1px : 0px; width: root.wide ? root.width - root.lw - 1px : root.width;
@@ -512,7 +507,7 @@ export component NovaApp inherits Rectangle {
                 padding: 10px;
                 Rectangle {
                     height: 56px;
-                    Text { x: 18px; y: 8px; text: Nova.me; color: Ink.cream; font-family: Ink.display; font-size: 18px; font-italic: true; }
+                    Text { x: 18px; y: 8px; text: Nova.me; color: Ink.cream; font-family: Ink.display; font-size: 18px; }
                     Text { x: 18px; y: 32px; text: "Signed in on this device"; color: Ink.muted; font-family: Ink.body; font-size: 12px; }
                 }
                 Rectangle {
