@@ -7,7 +7,7 @@ name: Shell dev build (armv7 and aarch64, fast)
 on:
   push:
     branches: [main]
-    paths: ["shell/**", "scripts/cross-*.sh", ".github/workflows/shell-dev.yml"]
+    paths: ["shell/**", "apps/**", "translations/**", "scripts/cross-*.sh", ".github/workflows/shell-dev.yml"]
   workflow_dispatch:
 
 permissions:
