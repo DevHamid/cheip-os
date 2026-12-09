@@ -2601,8 +2601,17 @@ pub fn set_lite_pref(ui: &AppWindow, on: bool) {
     ui.global::<Theme>().set_lite(on || software);
 }
 
+/// Display size: small, default, large. A step of this screen's own scale
+/// (2 on a 720 px wide phone, 3 on a 1080 px one: what the session set), so
+/// the same choice looks the same on every device
 pub fn apply_display_size(ui: &AppWindow, i: i32) {
-    let scale = [1.75f32, 2.0, 2.3][i.clamp(0, 2) as usize];
+    static BASE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| {
+        std::env::var("SLINT_SCALE_FACTOR").ok().and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| *v >= 0.5 && *v <= 8.0).unwrap_or_else(|| ui.window().scale_factor().max(0.5))
+    });
+    // large stops at 1.08: every screen was checked down to that width
+    let scale = base * [0.875f32, 1.0, 1.08][i.clamp(0, 2) as usize];
     ui.global::<Sys>().set_display_size(i.clamp(0, 2));
     ui.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: scale });
 }
@@ -2781,6 +2790,22 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
             });
         }
+        // a tap on the gesture strip belongs to what is under it: given back
+        // as a press and release there, with the strip out of the way
+        let w = ui.as_weak();
+        ui.global::<Shell>().on_tap_through(move |x, y| {
+            let w = w.clone();
+            slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+                let Some(ui) = w.upgrade() else { return };
+                use slint::platform::{PointerEventButton, WindowEvent};
+                let position = slint::LogicalPosition::new(x, y);
+                ui.global::<Shell>().set_gbar_pass(true);
+                ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+                ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+                ui.window().dispatch_event(WindowEvent::PointerExited);
+                ui.global::<Shell>().set_gbar_pass(false);
+            });
+        });
         // a short buzz on every tap, unless turned off in Sound & vibration
         ui.global::<Shell>().on_haptic(|| {
             let on = shared().and_then(|st| st.try_borrow().ok().map(|s| s.store.data.prefs.get("p_touchvib").map(|v| v != "0").unwrap_or(true))).unwrap_or(true);

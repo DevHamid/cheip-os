@@ -250,6 +250,9 @@ export struct WlLayer { x: length, y: length, w: length, h: length, img: image }
 export global Shell {
     // Short vibration for system buttons
     callback haptic();
+    // Gesture strip: a tap on it is handed to what is under it (x, y in the window)
+    callback tap-through(length, length);
+    in-out property <bool> gbar-pass: false;
     // Boot animation (off in the web demo screenshots)
     in-out property <bool> show-splash: true;
     in-out property <ScreenId> screen: ScreenId.lock;

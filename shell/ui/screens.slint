@@ -844,7 +844,8 @@ export component HomeScreen inherits Rectangle {
         HorizontalLayout {
             // landscape: the same line as the date, after it
             x: root.land ? 24px + glance-date.width + 22px : 24px;
-            y: root.land ? glance-date.y + (glance-date.height - 22px) / 2 + 1px : 42px; height: 22px; spacing: 6px;
+            // under the date, however many lines it takes (a long date on a narrow screen wraps)
+            y: root.land ? glance-date.y + (glance-date.height - 22px) / 2 + 1px : max(42px, glance-date.y + glance-date.height + 4px); height: 22px; spacing: 6px;
             Icon { d: Clock.next-alarm != "" ? Icons.alarm-f : Icons.bolt-f; size: 18px; tint: Style.wp-ink; y: 2px; }
             Text {
                 text: Clock.next-alarm != "" ? "Alarm " + Clock.next-alarm : (!Sys.has-battery ? (Sys.charging ? "Charging" : "Battery level not available") : (Sys.charging ? "Charging · " + Sys.battery + "%" : Sys.battery + "% battery"));

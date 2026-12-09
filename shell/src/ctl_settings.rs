@@ -616,6 +616,11 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
             val("", "System navigation", "3-button or gesture navigation"),
             nav("nav:gestures", "Gestures", "What pressing power twice opens", i.get_gesture_f()),
+            {
+                let d = ui.global::<Sys>().get_display_size().clamp(0, 2);
+                sl("sl:dispsize", &format!("Display size: {}", ["Small", "Default", "Large"][d as usize]), d as f32 / 2.0)
+            },
+            note("Makes everything on the screen smaller or larger"),
             val("", "Screen timeout", "Turn the screen off after a while"),
             val("", "Frame rate", "Dynamic, 30 or 60 fps (more on faster screens)"),
             val("opt:gridcols", "Home grid", &opt(st, "gridcols")),
@@ -1445,6 +1450,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     }
                 }
             }
+            return;
+        }
+        if key.as_str() == "sl:dispsize" {
+            let step = ((v * 2.0).round() as i32).clamp(0, 2);
+            if ui.global::<Sys>().get_display_size() != step {
+                ui.global::<Sys>().invoke_set_display_size(step);
+            }
+            refresh(&ui);
             return;
         }
         if key.as_str() == "sl:nightlevel" {
