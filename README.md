@@ -93,7 +93,12 @@ Cheip OS is one shell on top of a mainline kernel, so most of the work for a new
 - **Never written code? Port it with Claude:** [step by step guide](docs/PORT-WITH-CLAUDE.md) ([italiano](docs/PORT-WITH-CLAUDE.it.md)). From "will my phone work?" to the Cheip bootloader and Cheip OS on screen, with the messages to paste.
 - **Bring it to another phone or tablet, the technical way:** [porting guide](docs/PORTING.md). Any phone with a mainline kernel, 32-bit or 64-bit, from an unlocked bootloader to a pull request. How a port becomes official: [official ports](docs/OFFICIAL-PORTS.md).
 - **Hardware of a device that is already in:** each folder in [devices/](devices/) lists what is missing on that device. Talk to its maintainer and send your work to that folder.
-- **Shell, apps, translations:** [architecture](docs/ARCHITECTURE.md) and [development](docs/DEVELOPMENT.md).
+- **Unlock the bootloader first:** [brand by brand, with Claude](docs/guides/UNLOCK-BOOTLOADER.md).
+- **Modem:** [on a Windows Phone Lumia](docs/guides/MODEM-LUMIA.md) (how the Lumia 735's encrypted modem was brought up) and [on Snapdragon Android phones](docs/guides/MODEM-ANDROID.md).
+- **Translate Cheip OS into your language:** [translation guide](docs/guides/TRANSLATE.md). No code needed.
+- **Shell and apps:** [architecture](docs/ARCHITECTURE.md) and [development](docs/DEVELOPMENT.md).
+- **Security, what is protected and what is not:** [SECURITY.md](SECURITY.md).
+- **All the guides:** [docs/guides](docs/guides/README.md).
 - **How updates reach each device, and what forks should do:** [updates and channels](docs/OTA.md).
 
 ## Credits
