@@ -251,6 +251,16 @@ fn main() {
         ctx.shot("detoxpick-end");
         return;
     }
+    // CHEIP_ONLY=share: the share menu over the browser
+    if std::env::var("CHEIP_ONLY").map(|v| v == "share").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        ui.global::<cheip_shell::ShareG>().invoke_share("Cheip OS".into(), "https://github.com/cheipstudio-cmyk/cheip-os".into());
+        ctx.advance(800);
+        ctx.shot("share");
+        return;
+    }
     // CHEIP_ONLY=browser: the browser's own bars over the sample page
     if std::env::var("CHEIP_ONLY").map(|v| v == "browser").unwrap_or(false) {
         ctx.advance(1500);

@@ -507,6 +507,16 @@ case "${1:-}" in
 					exit $ok
 				fi
 				;;
+			share)
+				# Text or a link to an Android app, as Android's own share menu
+				# does: a SEND intent for that package. No shell in between,
+				# the text is one argument
+				case "${3:-}" in
+					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
+				esac
+				[ -n "${4:-}" ] || { echo "nothing to share" >&2; exit 2; }
+				acmd 20 activity start-activity -a android.intent.action.SEND -t text/plain -f 0x10000000 --es android.intent.extra.TEXT "$4" -p "$3" >/dev/null 2>&1
+				;;
 			has|uninstall|force-stop)
 				case "${3:-}" in
 					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
@@ -517,7 +527,7 @@ case "${1:-}" in
 					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop|perms|perm" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
 		esac
 		;;
 	browser)

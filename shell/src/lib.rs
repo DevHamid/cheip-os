@@ -66,6 +66,7 @@ pub mod style;
 pub mod ctl_style;
 pub mod ctl_clock;
 pub mod ctl_detox;
+pub mod ctl_share;
 pub mod linux_apps;
 pub mod games;
 pub mod ctl_games;

@@ -3,7 +3,7 @@
 // shell's own: the bar at the bottom (one thumb away), the address field
 // with the shell keyboard and suggestions, the tabs, the menu
 import { Theme } from "theme.slint";
-import { WebG, WebTab, Shell, AppOpts } from "data.slint";
+import { WebG, WebTab, Shell, AppOpts, ShareG } from "data.slint";
 import { Icon, Icons, Field, Switch, BottomSheet } from "components.slint";
 
 component BarButton inherits Rectangle {
@@ -270,6 +270,7 @@ export component WebMenu inherits Rectangle {
                 }
             }
             MenuRow { icon: WebG.bookmarked ? Icons.star-f : Icons.star; label: WebG.bookmarked ? @tr("Remove bookmark") : @tr("Add to bookmarks"); enabled: WebG.url != ""; clicked => { WebG.menu-open = false; WebG.toggle-bookmark(); } }
+            MenuRow { icon: Icons.share; label: @tr("Share"); enabled: WebG.url != ""; clicked => { WebG.menu-open = false; ShareG.share(WebG.title, WebG.url); } }
             MenuRow { icon: Icons.plus; label: @tr("Add to home screen"); enabled: WebG.url != ""; clicked => { WebG.menu-open = false; WebG.home-sheet = true; } }
             MenuRow { icon: Icons.home; label: @tr("Start page"); clicked => { WebG.menu-open = false; WebG.copy-link(); } }
             MenuRow { icon: Icons.tabs; label: @tr("Tabs"); clicked => { WebG.menu-open = false; WebG.tabs-open = true; } }

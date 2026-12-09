@@ -275,7 +275,14 @@ window.CHEIP_LANG = "it";
       $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
       guide(d);
       $("other-st").textContent = ST[d.status]; $("other-st").className = "st " + d.status;
-      $("other-by").textContent = d.maintainer ? "Portato da" + " " + d.maintainer : "";
+      $("other-by").replaceChildren();
+      if (d.maintainer) {
+        $("other-by").append("Portato e garantito da" + " ");
+        if (/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(d.maintainer)) {
+          const a = document.createElement("a"); a.href = "https://github.com/" + d.maintainer; a.rel = "noopener"; a.textContent = "@" + d.maintainer;
+          $("other-by").append(a, ". Cheip Studio garantisce solo il Lumia 735.");
+        } else { $("other-by").append(d.maintainer); }
+      }
       $("other-prog").hidden = d.pct === null;
       $("other-bar").style.width = (d.pct || 0) + "%"; $("other-pc").textContent = (d.pct || 0) + "%";
       $("other-lists").hidden = !(d.works || d.missing);

@@ -57,6 +57,10 @@ export component MessagesApp inherits Rectangle {
     property <bool> composing: false;
     property <string> to-number;
     property <bool> in-thread: Msg.open-number != "" || root.composing;
+    // a text from the share menu: a new message starts with it
+    property <int> share-gen: Msg.share-gen;
+    changed share-gen => { root.to-number = ""; Msg.pick-search(""); root.composing = true; }
+    init => { if (Msg.draft != "") { Msg.pick-search(""); root.composing = true; } }
     // "To" holds a number (no letters): offer to write to it directly
     property <bool> typed-number: root.to-number != "" && root.to-number.to-lowercase() == root.to-number.to-uppercase();
     property <bool> searching: false;
@@ -298,6 +302,7 @@ export component MessagesApp inherits Rectangle {
                 text: @tr("Message"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
             }
             ci := TextInput {
+                init => { if (Msg.draft != "") { self.text = Msg.draft; Msg.draft = ""; } }
                 x: 18px; y: 14px; width: comp.width - 36px; height: comp.height - 28px;
                 single-line: false; wrap: word-wrap;
                 color: Theme.on-surface; font-family: Theme.body; font-size: 16px;

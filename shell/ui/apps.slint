@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Sys, Shell, Cal, Notes, Cam, EventItem, NoteItem, CheckRow } from "data.slint";
+import { Sys, Shell, Cal, Notes, Cam, EventItem, NoteItem, CheckRow, ShareG } from "data.slint";
 import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader, BottomSheet } from "components.slint";
 import { TimePicker } from "clock.slint";
 
@@ -414,6 +414,7 @@ export component NotesApp inherits Rectangle {
         animate y { duration: Theme.slow; easing: Theme.ease; }
         StatusBar { y: 0; width: parent.width; }
         RoundButton { x: 16px; y: 32px; icon: Icons.back; clicked => { root.close-editor(); } }
+        if root.editing >= 0 && !root.list-open: RoundButton { x: root.width - 172px; y: 32px; icon: Icons.share; clicked => { ShareG.share(t.text, t.text == "" ? b.text : t.text + "\n\n" + b.text); } }
         if root.editing >= 0: RoundButton { x: root.width - 116px; y: 32px; icon: Icons.pin; clicked => { Notes.toggle-pin(root.editing); } }
         if root.editing >= 0: RoundButton { x: root.width - 60px; y: 32px; icon: Icons.trash; clicked => { Notes.remove(root.editing); root.edit-idx = -1; root.editing = -2; } }
 

@@ -357,6 +357,14 @@ def _pct(d):
     return round(100 * w / (w + m)) if w + m else None
 
 
+def maint_link(m):
+    """a maintainer is a GitHub user: a link to their profile"""
+    m = m or ""
+    if re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", m):
+        return f'<a href="https://github.com/{m}" rel="noopener">@{html.escape(m)}</a>'
+    return html.escape(m)
+
+
 def device_list(p):
     t = p.t
     rows = []
@@ -364,7 +372,8 @@ def device_list(p):
         st, hw, pct = d["status"], d.get("hw") or {}, _pct(d)
         chips = lambda ids, c: "".join(f'<li class="{c}">{html.escape(FEATURES[i][p.lang == "it"] if i in FEATURES else i.replace("-", " "))}</li>' for i in ids)
         bar = f'<span class="pbar" title="{pct}%"><i style="width:{pct}%"></i></span><span class="pc">{pct}%</span>' if pct is not None else ""
-        by = f'<p class="by">{t("Ported by", "Portato da")} {html.escape(d["maintainer"])}</p>' if d.get("maintainer") else ""
+        by = (f'<p class="by">{t("Ported and maintained by", "Portato e mantenuto da")} {maint_link(d["maintainer"])}</p>' if d.get("maintainer") and d["maintainer"] != "cheipstudio-cmyk" else
+              f'<p class="by">{t("Official: made and guaranteed by Cheip Studio", "Ufficiale: fatto e garantito da Cheip Studio")}</p>' if d.get("maintainer") or d["id"] == "lumia-735" else "")
         body = ((f'<p class="lbl">{t("Works", "Funziona")}</p><ul class="fx">{chips(hw["works"], "ok")}</ul>' if hw.get("works") else "")
                 + (f'<p class="lbl">{t("Not yet", "Non ancora")}</p><ul class="fx">{chips(hw["missing"], "no")}</ul>' if hw.get("missing") else "")
                 or f'<p class="by">{t("The list arrives with the port.", "La lista arriva col port.")}</p>')
@@ -417,6 +426,7 @@ def index(p):
   <div class="wrap">
     <h2>{t('One system for many old devices.', 'Un sistema per tanti vecchi dispositivi.')}</h2>
     <p class="lede">{t('Any phone or tablet with an unlockable bootloader can run Cheip OS. Each one gets its own build, and the installer finds yours on the cable.', 'Qualsiasi telefono o tablet con il bootloader sbloccabile può far girare Cheip OS. Ognuno ha la sua build, e l’installer riconosce il tuo dal cavo.')}</p>
+    <p class="lede">{t('Official Cheip OS is guaranteed on the Lumia 735 only. Every other device is ported, tested and guaranteed by its maintainer: tap their name to reach them on GitHub.', 'Cheip OS ufficiale è garantito solo sul Lumia 735. Ogni altro dispositivo è portato, provato e garantito dal suo maintainer: tocca il nome per contattarlo su GitHub.')}</p>
     <ul class="devs">
         {device_list(p)}
     </ul>
@@ -757,7 +767,14 @@ window.CHEIP_LANG = "{p.lang}";
       $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
       guide(d);
       $("other-st").textContent = ST[d.status]; $("other-st").className = "st " + d.status;
-      $("other-by").textContent = d.maintainer ? {json.dumps(t("Ported by", "Portato da"))} + " " + d.maintainer : "";
+      $("other-by").replaceChildren();
+      if (d.maintainer) {{
+        $("other-by").append({json.dumps(t("Ported and guaranteed by", "Portato e garantito da"))} + " ");
+        if (/^[A-Za-z0-9][A-Za-z0-9-]{{0,38}}$/.test(d.maintainer)) {{
+          const a = document.createElement("a"); a.href = "https://github.com/" + d.maintainer; a.rel = "noopener"; a.textContent = "@" + d.maintainer;
+          $("other-by").append(a, {json.dumps(t(". Cheip Studio guarantees only the Lumia 735.", ". Cheip Studio garantisce solo il Lumia 735."))});
+        }} else {{ $("other-by").append(d.maintainer); }}
+      }}
       $("other-prog").hidden = d.pct === null;
       $("other-bar").style.width = (d.pct || 0) + "%"; $("other-pc").textContent = (d.pct || 0) + "%";
       $("other-lists").hidden = !(d.works || d.missing);

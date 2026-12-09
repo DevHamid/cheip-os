@@ -11,7 +11,7 @@ msgstr "Versione "
 msgid "Install"
 msgstr "Installa"
 
-#: shell/ui/appopts.slint:91 shell/ui/files.slint:720
+#: shell/ui/appopts.slint:91 shell/ui/files.slint:720 shell/ui/store.slint:35
 msgid "Update"
 msgstr "Aggiorna"
 
@@ -90,7 +90,7 @@ msgstr "Nuovo evento"
 msgid "Edit event"
 msgstr "Modifica evento"
 
-#: shell/ui/apps.slint:174 shell/ui/apps.slint:428 shell/ui/apps.slint:450
+#: shell/ui/apps.slint:174 shell/ui/apps.slint:429 shell/ui/apps.slint:451
 msgid "Title"
 msgstr "Titolo"
 
@@ -122,7 +122,7 @@ msgstr "Tutte"
 msgid "Pinned"
 msgstr "Fissate"
 
-#: shell/ui/apps.slint:361 shell/ui/phone.slint:217 shell/ui/store.slint:322
+#: shell/ui/apps.slint:361 shell/ui/phone.slint:217 shell/ui/store.slint:323
 msgid " more"
 msgstr " altre"
 
@@ -150,23 +150,23 @@ msgstr "Testo"
 msgid "New"
 msgstr "Nuova"
 
-#: shell/ui/apps.slint:438
+#: shell/ui/apps.slint:439
 msgid "Note"
 msgstr "Nota"
 
-#: shell/ui/apps.slint:472
+#: shell/ui/apps.slint:473
 msgid "Add item"
 msgstr "Aggiungi elemento"
 
-#: shell/ui/apps.slint:490
+#: shell/ui/apps.slint:491
 msgid "1 ticked item"
 msgstr "1 elemento spuntato"
 
-#: shell/ui/apps.slint:490
+#: shell/ui/apps.slint:491
 msgid " ticked items"
 msgstr " elementi spuntati"
 
-#: shell/ui/apps.slint:591
+#: shell/ui/apps.slint:592
 msgid "Starting camera…"
 msgstr "Avvio della fotocamera…"
 
@@ -306,11 +306,11 @@ msgstr "Ferma"
 msgid "Snooze"
 msgstr "Posponi"
 
-#: shell/ui/data.slint:814 shell/ui/files.slint:142 shell/src/controller.rs:138
+#: shell/ui/data.slint:830 shell/ui/files.slint:142 shell/src/controller.rs:138
 msgid "Files"
 msgstr "File"
 
-#: shell/ui/data.slint:945 shell/ui/settings.slint:281 shell/ui/webchrome.slint:276
+#: shell/ui/data.slint:961 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -434,7 +434,7 @@ msgstr "Sposta"
 msgid "Rename"
 msgstr "Rinomina"
 
-#: shell/ui/files.slint:334 shell/ui/files.slint:413 shell/ui/messages.slint:350
+#: shell/ui/files.slint:334 shell/ui/files.slint:413 shell/ui/messages.slint:355
 msgid "Delete"
 msgstr "Elimina"
 
@@ -486,7 +486,7 @@ msgstr "Nuova cartella"
 msgid "No preview for this file type"
 msgstr "Nessuna anteprima per questo tipo di file"
 
-#: shell/ui/files.slint:717 shell/ui/settings.slint:852
+#: shell/ui/files.slint:717 shell/ui/settings.slint:852 shell/ui/store.slint:35
 msgid "Open"
 msgstr "Apri"
 
@@ -718,143 +718,143 @@ msgstr "      Sposta in"
 msgid "Sign out of "
 msgstr "Esci da "
 
-#: shell/ui/main.slint:39
+#: shell/ui/main.slint:40
 msgid "Log"
 msgstr "Registro"
 
-#: shell/ui/main.slint:40
+#: shell/ui/main.slint:41
 msgid "What the "
 msgstr "Cosa sta facendo "
 
-#: shell/ui/main.slint:40
+#: shell/ui/main.slint:41
 msgid " is doing, updated every few seconds"
 msgstr ", aggiornato ogni pochi secondi"
 
-#: shell/ui/main.slint:118 shell/ui/settings.slint:360 shell/ui/splash.slint:74
+#: shell/ui/main.slint:119 shell/ui/settings.slint:360 shell/ui/splash.slint:74
 msgid "Cheip OS"
 msgstr "Cheip OS"
 
-#: shell/ui/main.slint:842
+#: shell/ui/main.slint:844
 msgid "Power off"
 msgstr "Spegni"
 
-#: shell/ui/main.slint:843 shell/ui/screens.slint:2149
+#: shell/ui/main.slint:845 shell/ui/screens.slint:2149
 msgid "Restart"
 msgstr "Riavvia"
 
-#: shell/ui/main.slint:844
+#: shell/ui/main.slint:846
 msgid "Lock"
 msgstr "Blocca"
 
-#: shell/ui/main.slint:871
+#: shell/ui/main.slint:873
 msgid "Restarting"
 msgstr "Riavvio"
 
-#: shell/ui/main.slint:871
+#: shell/ui/main.slint:873
 msgid "Powering off"
 msgstr "Spegnimento"
 
-#: shell/ui/main.slint:890 shell/ui/screens.slint:2139 shell/ui/settings.slint:333
+#: shell/ui/main.slint:892 shell/ui/screens.slint:2139 shell/ui/settings.slint:333
 msgid "Cheip OS "
 msgstr "Cheip OS "
 
-#: shell/ui/main.slint:890
+#: shell/ui/main.slint:892
 msgid " is ready"
 msgstr " è pronto"
 
-#: shell/ui/main.slint:895
+#: shell/ui/main.slint:897
 msgid "Restart the "
 msgstr "Riavvia il "
 
-#: shell/ui/main.slint:895
+#: shell/ui/main.slint:897
 msgid " to finish the update. Your apps and data stay as they are."
 msgstr " per finire l'aggiornamento. App e dati restano come sono."
 
-#: shell/ui/main.slint:900
+#: shell/ui/main.slint:902
 msgid "Later"
 msgstr "Più tardi"
 
-#: shell/ui/main.slint:901 shell/ui/settings.slint:814
+#: shell/ui/main.slint:903 shell/ui/settings.slint:814
 msgid "Restart now"
 msgstr "Riavvia ora"
 
-#: shell/ui/main.slint:923 shell/ui/screens.slint:856
+#: shell/ui/main.slint:925 shell/ui/screens.slint:856
 msgid "Charging · "
 msgstr "In carica · "
 
-#: shell/ui/main.slint:923 shell/ui/screens.slint:623 shell/ui/screens.slint:856
+#: shell/ui/main.slint:925 shell/ui/screens.slint:623 shell/ui/screens.slint:856
 msgid "Charging"
 msgstr "In carica"
 
-#: shell/ui/messages.slint:75
+#: shell/ui/messages.slint:79
 msgid "Pick a conversation"
 msgstr "Scegli una conversazione"
 
-#: shell/ui/messages.slint:88 shell/src/controller.rs:135
+#: shell/ui/messages.slint:92 shell/src/controller.rs:135
 msgid "Messages"
 msgstr "Messaggi"
 
-#: shell/ui/messages.slint:103
+#: shell/ui/messages.slint:107
 msgid "Search conversations"
 msgstr "Cerca conversazioni"
 
-#: shell/ui/messages.slint:127 shell/ui/messages.slint:143
+#: shell/ui/messages.slint:131 shell/ui/messages.slint:147
 msgid "Start chat"
 msgstr "Nuova chat"
 
-#: shell/ui/messages.slint:132
+#: shell/ui/messages.slint:136
 msgid "No conversations yet"
 msgstr "Ancora nessuna conversazione"
 
-#: shell/ui/messages.slint:132
+#: shell/ui/messages.slint:136
 msgid "Tap Start chat to write a message"
 msgstr "Tocca Nuova chat per scrivere un messaggio"
 
-#: shell/ui/messages.slint:136
+#: shell/ui/messages.slint:140
 msgid "Search your messages"
 msgstr "Cerca nei messaggi"
 
-#: shell/ui/messages.slint:136
+#: shell/ui/messages.slint:140
 msgid "No results"
 msgstr "Nessun risultato"
 
-#: shell/ui/messages.slint:136
+#: shell/ui/messages.slint:140
 msgid "Names, numbers and words in texts"
 msgstr "Nomi, numeri e parole nei messaggi"
 
-#: shell/ui/messages.slint:136
+#: shell/ui/messages.slint:140
 msgid "Nothing matches "
 msgstr "Niente corrisponde a "
 
-#: shell/ui/messages.slint:180
+#: shell/ui/messages.slint:184
 msgid "To: name or number"
 msgstr "A: nome o numero"
 
-#: shell/ui/messages.slint:236
+#: shell/ui/messages.slint:240
 msgid "No messages yet. Say hello"
 msgstr "Ancora nessun messaggio. Saluta"
 
-#: shell/ui/messages.slint:253
+#: shell/ui/messages.slint:257
 msgid "Send to "
 msgstr "Invia a "
 
-#: shell/ui/messages.slint:273 shell/ui/phone.slint:321
+#: shell/ui/messages.slint:277 shell/ui/phone.slint:321
 msgid "No contacts yet"
 msgstr "Ancora nessun contatto"
 
-#: shell/ui/messages.slint:273
+#: shell/ui/messages.slint:277
 msgid "Type a number in To"
 msgstr "Scrivi un numero in A"
 
-#: shell/ui/messages.slint:298 shell/ui/phone.slint:364
+#: shell/ui/messages.slint:302 shell/ui/phone.slint:364
 msgid "Message"
 msgstr "Messaggio"
 
-#: shell/ui/messages.slint:339
+#: shell/ui/messages.slint:344
 msgid "Delete the conversation with "
 msgstr "Eliminare la conversazione con "
 
-#: shell/ui/messages.slint:344
+#: shell/ui/messages.slint:349
 msgid "All its messages go. This can't be undone"
 msgstr "Spariscono tutti i messaggi. Non si può annullare"
 
@@ -1170,7 +1170,7 @@ msgstr "Orologio e tre informazioni"
 msgid "On home"
 msgstr "Sulla home"
 
-#: shell/ui/screens.slint:1434 shell/ui/webchrome.slint:316
+#: shell/ui/screens.slint:1434 shell/ui/webchrome.slint:317
 msgid "Add"
 msgstr "Aggiungi"
 
@@ -2042,6 +2042,10 @@ msgstr "Preparo tutto"
 msgid "Your home is almost here"
 msgstr "La tua home è quasi pronta"
 
+#: shell/ui/share.slint:20 shell/ui/webchrome.slint:273
+msgid "Share"
+msgstr "Condividi"
+
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
 msgstr "Inserisci il PIN della SIM"
@@ -2082,91 +2086,91 @@ msgstr "La SIM è bloccata. Il PUK è sul cartoncino in cui è arrivata"
 msgid "Skip"
 msgstr "Salta"
 
-#: shell/ui/store.slint:137
+#: shell/ui/store.slint:138
 msgid "Permissions"
 msgstr "Permessi"
 
-#: shell/ui/store.slint:141 shell/src/controller.rs:137
+#: shell/ui/store.slint:142 shell/src/controller.rs:137
 msgid "Camera"
 msgstr "Fotocamera"
 
-#: shell/ui/store.slint:144
+#: shell/ui/store.slint:145
 msgid "Microphone"
 msgstr "Microfono"
 
-#: shell/ui/store.slint:147
+#: shell/ui/store.slint:148
 msgid "Off until you allow them. A change counts the next time the app starts"
 msgstr "Spenti finché non li consenti. Una modifica vale dal prossimo avvio dell'app"
 
-#: shell/ui/store.slint:148
+#: shell/ui/store.slint:149
 msgid "About this app"
 msgstr "Info su questa app"
 
-#: shell/ui/store.slint:165 shell/ui/store.slint:214
+#: shell/ui/store.slint:166 shell/ui/store.slint:215
 msgid "Updates"
 msgstr "Aggiornamenti"
 
-#: shell/ui/store.slint:168
+#: shell/ui/store.slint:169
 msgid "All your apps are up to date"
 msgstr "Tutte le tue app sono aggiornate"
 
-#: shell/ui/store.slint:168
+#: shell/ui/store.slint:169
 msgid "1 app can be updated"
 msgstr "1 app da aggiornare"
 
-#: shell/ui/store.slint:168
+#: shell/ui/store.slint:169
 msgid " apps can be updated"
 msgstr " app da aggiornare"
 
-#: shell/ui/store.slint:172
+#: shell/ui/store.slint:173
 msgid "Update all"
 msgstr "Aggiorna tutte"
 
-#: shell/ui/store.slint:178
+#: shell/ui/store.slint:179
 msgid "Up to date"
 msgstr "Aggiornata"
 
-#: shell/ui/store.slint:179
+#: shell/ui/store.slint:180
 msgid "Cheip OS checks for app updates every few hours"
 msgstr "Cheip OS cerca aggiornamenti delle app ogni poche ore"
 
-#: shell/ui/store.slint:197 shell/src/controller.rs:144
+#: shell/ui/store.slint:198 shell/src/controller.rs:144
 msgid "Store"
 msgstr "Store"
 
-#: shell/ui/store.slint:214
+#: shell/ui/store.slint:215
 msgid "Updates ("
 msgstr "Aggiornamenti ("
 
-#: shell/ui/store.slint:240
+#: shell/ui/store.slint:241
 msgid "Search apps"
 msgstr "Cerca app"
 
-#: shell/ui/store.slint:276
+#: shell/ui/store.slint:277
 msgid "No apps yet"
 msgstr "Ancora nessuna app"
 
-#: shell/ui/store.slint:277
+#: shell/ui/store.slint:278
 msgid "Connect to Wi-Fi and open the Store again"
 msgstr "Collegati al Wi-Fi e riapri lo Store"
 
-#: shell/ui/store.slint:286
+#: shell/ui/store.slint:287
 msgid "Nothing found"
 msgstr "Non ho trovato niente"
 
-#: shell/ui/store.slint:287
+#: shell/ui/store.slint:288
 msgid "Try another name or a category"
 msgstr "Prova un altro nome o una categoria"
 
-#: shell/ui/store.slint:317
+#: shell/ui/store.slint:318
 msgid "1 update available"
 msgstr "1 aggiornamento disponibile"
 
-#: shell/ui/store.slint:317
+#: shell/ui/store.slint:318
 msgid " updates available"
 msgstr " aggiornamenti disponibili"
 
-#: shell/ui/store.slint:322
+#: shell/ui/store.slint:323
 msgid " and "
 msgstr " e "
 
@@ -2258,23 +2262,23 @@ msgstr "Togli dai preferiti"
 msgid "Add to bookmarks"
 msgstr "Aggiungi ai preferiti"
 
-#: shell/ui/webchrome.slint:273 shell/ui/webchrome.slint:293
+#: shell/ui/webchrome.slint:274 shell/ui/webchrome.slint:294
 msgid "Add to home screen"
 msgstr "Aggiungi alla home"
 
-#: shell/ui/webchrome.slint:274
+#: shell/ui/webchrome.slint:275
 msgid "Start page"
 msgstr "Pagina iniziale"
 
-#: shell/ui/webchrome.slint:275
+#: shell/ui/webchrome.slint:276
 msgid "Tabs"
 msgstr "Schede"
 
-#: shell/ui/webchrome.slint:295
+#: shell/ui/webchrome.slint:296
 msgid "Icon"
 msgstr "Icona"
 
-#: shell/ui/webchrome.slint:303
+#: shell/ui/webchrome.slint:304
 msgid "Site"
 msgstr "Sito"
 
@@ -2442,47 +2446,47 @@ msgstr "Non sono riuscito a salvare lo screenshot"
 msgid "Charging: Battery Saver off"
 msgstr "In carica: risparmio energetico spento"
 
-#: shell/src/controller.rs:2606
+#: shell/src/controller.rs:2617
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "App aggiornate. Lo schermo torna tra un attimo"
 
-#: shell/src/controller.rs:2735
+#: shell/src/controller.rs:2746
 msgid "The screen comes back in a moment with the new size"
 msgstr "Lo schermo torna tra un attimo con la nuova dimensione"
 
-#: shell/src/controller.rs:3205
+#: shell/src/controller.rs:3216
 msgid "Could not change it"
 msgstr "Non sono riuscito a cambiarlo"
 
-#: shell/src/controller.rs:3213
+#: shell/src/controller.rs:3224
 msgid "Android is not part of this system image"
 msgstr "Android non fa parte di questo sistema"
 
-#: shell/src/controller.rs:3218
+#: shell/src/controller.rs:3229
 msgid "Android is busy, wait a moment"
 msgstr "Android è occupato, aspetta un attimo"
 
-#: shell/src/controller.rs:3223
+#: shell/src/controller.rs:3234
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr "Scarico Android, circa 600 MB. Lo segui nelle notifiche"
 
-#: shell/src/controller.rs:3233
+#: shell/src/controller.rs:3244
 msgid "Starting Android"
 msgstr "Avvio Android"
 
-#: shell/src/controller.rs:3477
+#: shell/src/controller.rs:3488
 msgid "Three at most: take one off first"
 msgstr "Al massimo tre: prima togline una"
 
-#: shell/src/controller.rs:3529
+#: shell/src/controller.rs:3540
 msgid "Add the app from the Store first"
 msgstr "Prima aggiungi l'app dallo Store"
 
-#: shell/src/controller.rs:3847
+#: shell/src/controller.rs:3858
 msgid "Give the event a title"
 msgstr "Dai un titolo all'evento"
 
-#: shell/src/controller.rs:3867
+#: shell/src/controller.rs:3878
 msgid "Event deleted"
 msgstr "Evento eliminato"
 
@@ -2582,7 +2586,7 @@ msgstr "Tolto dai preferiti"
 msgid "Added to bookmarks"
 msgstr "Aggiunto ai preferiti"
 
-#: shell/src/ctl_browser.rs:377
+#: shell/src/ctl_browser.rs:377 shell/src/ctl_share.rs:59
 msgid "Copied"
 msgstr "Copiato"
 
@@ -3182,6 +3186,14 @@ msgstr "Cheip phone"
 msgid "Security & privacy"
 msgstr "Sicurezza e privacy"
 
+#: shell/src/ctl_share.rs:91
+msgid "Open a chat and paste: the text is copied"
+msgstr "Apri una chat e incolla: il testo è copiato"
+
+#: shell/src/ctl_share.rs:100
+msgid "This app did not take it. The text is copied: paste it there"
+msgstr "Questa app non l'ha preso. Il testo è copiato: incollalo lì"
+
 #: shell/src/ctl_store.rs:849
 msgid "Downloading…"
 msgstr "Download…"
@@ -3194,11 +3206,11 @@ msgstr "Nessuna connessione al servizio meteo. Mostro l'ultima previsione"
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr "Ancora nessun segnale GPS. Prova all'aperto o vicino a una finestra, poi tocca di nuovo"
 
-#: shell/src/lib.rs:123
+#: shell/src/lib.rs:124
 msgid "Sesto Calende"
 msgstr "Sesto Calende"
 
-#: shell/src/lib.rs:124
+#: shell/src/lib.rs:125
 msgid "Mostly sunny"
 msgstr "Per lo più soleggiato"
 

@@ -525,8 +525,24 @@ export global Phone {
     callback country-search(string);
 }
 
+// The share menu, as on Android: text or a link to Messages, Novagram,
+// Mail and the chat apps installed in Android
+export global ShareG {
+    in-out property <bool> open: false;
+    in property <string> title: "";
+    in property <string> text: "";
+    in property <[AppEntry]> targets;
+    // what to share: a title (subject of a mail) and the text or link
+    callback share(string, string);
+    callback pick(string);
+    callback copy();
+}
+
 export global Msg {
     in property <bool> modem-ok: false;
+    // a text to start a new message with (from the share menu)
+    in-out property <string> draft: "";
+    in property <int> share-gen: 0;
     in property <[ThreadRow]> threads;
     in property <string> open-number: "";
     in property <string> open-name: "";

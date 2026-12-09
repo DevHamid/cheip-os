@@ -1917,6 +1917,17 @@ fn badge_for(st: &State, id: &str) -> i32 {
     }
 }
 
+/// The home's own icons for these app ids, in this order (the share menu)
+pub fn entries_for(ui: &AppWindow, ids: &[String]) -> Vec<AppEntry> {
+    let cat = catalog();
+    let Some(st) = shared() else { return Vec::new() };
+    let Ok(s) = st.try_borrow() else { return Vec::new() };
+    ids.iter()
+        .filter_map(|i| cat.iter().find(|(c, ..)| c == i))
+        .map(|(id, name, android, icon)| entry(ui, &s, id, name, *android, icon.clone()))
+        .collect()
+}
+
 fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: Option<PathBuf>) -> AppEntry {
     if id.starts_with("folder.") {
         let cat = catalog();
@@ -3992,6 +4003,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_style::wire(ui, &st);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
+    crate::ctl_share::wire(ui, &st);
     crate::ctl_games::wire(ui, &st);
     crate::ctl_appopts::wire(ui, &st);
     crate::ctl_weather::wire(ui, &st);
