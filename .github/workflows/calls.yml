@@ -27,7 +27,7 @@ jobs:
       - name: Alpine edge sysroot with tg_owt
         run: |
           sh scripts/cross-sysroot.sh "$PWD/sysroot"
-          sudo apt-get install -y -qq cmake
+          sudo apt-get install -y -qq cmake patchelf
           M=https://dl-cdn.alpinelinux.org/alpine/edge
           sudo /tmp/sbin/apk.static --arch ${{ matrix.arch }} -X $M/main -X $M/community -U --allow-untrusted --root "$PWD/sysroot" --no-scripts \
             add tg_owt-dev ffmpeg-dev openssl-dev opus-dev rnnoise-dev zlib-dev alsa-lib-dev pulseaudio-dev glib-dev pipewire-dev libvpx-dev libdrm-dev mesa-dev libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev libxtst-dev libjpeg-turbo-dev abseil-cpp-dev protobuf-dev

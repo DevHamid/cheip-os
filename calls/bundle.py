@@ -32,6 +32,8 @@ while todo:
         real = os.path.realpath(p)
         shutil.copy(real, os.path.join(lib_out, n))
         subprocess.run(["llvm-strip", "--strip-unneeded", os.path.join(lib_out, n)])
+        # each library finds its own next to it, whichever loads it
+        subprocess.run(["patchelf", "--set-rpath", "$ORIGIN", os.path.join(lib_out, n)])
         todo.append(real)
 size = sum(os.path.getsize(os.path.join(lib_out, f)) for f in os.listdir(lib_out))
 print(len(seen), "libraries,", size // 1024 // 1024, "MB")
