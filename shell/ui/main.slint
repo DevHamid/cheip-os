@@ -143,6 +143,14 @@ export component AppWindow inherits Window {
 
     // Auto-rotate: the whole interface turns into its new orientation
     // (the screen itself is turned by the backend, this is the animation)
+    // hardware Back and Menu keys (Galaxy S4): as the navigation buttons
+    public function hw-back() { rotwrap.go-back(); }
+    public function hw-recents() {
+        Shell.controls-open = false;
+        if (Shell.screen == ScreenId.switcher) { Shell.screen = ScreenId.home; }
+        else { rotwrap.into-switcher(); }
+    }
+
     rotwrap := Rectangle {
     width: root.width; height: root.height;
     transform-rotation: Shell.rot-from * 1deg;
@@ -358,7 +366,7 @@ export component AppWindow inherits Window {
     }
 
     // The open app shrinks into the first switcher card (the most recent app)
-    function into-switcher() {
+    public function into-switcher() {
         if (Shell.app-open) {
             Shell.from-x = switcher.card-x;
             Shell.from-y = switcher.card-y + 32px;
@@ -371,7 +379,7 @@ export component AppWindow inherits Window {
 
     // Back: one step back inside the app first (a page, a folder, a viewer,
     // the previous web page); the app closes only from its first screen
-    function go-back() {
+    public function go-back() {
         if (Shell.folder-open && !Shell.app-open) { Shell.folder-open = false; return; }
         if (Shell.controls-open) { Shell.controls-open = false; return; }
         if (AppOpts.open) { AppOpts.open = false; return; }

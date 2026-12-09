@@ -717,6 +717,29 @@ pub fn on_key(k: crate::keys::Key) {
         }
         crate::keys::Key::VolumeUp => volume_step(&ui, &mut s, 1),
         crate::keys::Key::VolumeDown => volume_step(&ui, &mut s, -1),
+        crate::keys::Key::Home => {
+            // Screen off: wake it like a short press of power
+            if s.screen_off {
+                drop(s);
+                on_key(crate::keys::Key::Power);
+                return;
+            }
+            drop(s);
+            let g = ui.global::<Shell>();
+            g.set_controls_open(false);
+            if g.get_app_open() {
+                g.invoke_close_app();
+            }
+        }
+        // Touch keys beside Home (Galaxy S4): they do not wake the screen,
+        // a brush in the pocket must not turn it on
+        crate::keys::Key::Back | crate::keys::Key::Recents => {
+            if s.screen_off {
+                return;
+            }
+            drop(s);
+            if k == crate::keys::Key::Back { ui.invoke_hw_back() } else { ui.invoke_hw_recents() }
+        }
         crate::keys::Key::PowerLong => {
             if s.ring_timer.is_some() {
                 stop_ring(&mut s);
@@ -2622,6 +2645,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if live {
             let s = ui.global::<Sys>();
             s.set_has_backlight(sys::has_backlight());
+            // the screen starts on: so do the lights of the hardware keys
+            sys::set_key_lights(true);
             HAS_AUDIO.with(|a| a.set(sys::has_audio()));
             s.set_has_audio(sys::has_audio());
             // Design defaults (78%, Wi-Fi on) are for the demo: on the phone show nothing until read

@@ -692,6 +692,19 @@ pub fn set_screen(on: bool) {
     if let Some(d) = backlight_dir() {
         let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });
     }
+    set_key_lights(on);
+}
+
+/// The light of the hardware keys (capacitive Menu and Back beside Home,
+/// a keyboard backlight) follows the screen
+pub fn set_key_lights(on: bool) {
+    for d in class_dirs("leds") {
+        let n = d.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+        if n.contains("touchkey") || n.contains("button-backlight") || n.ends_with("kbd_backlight") {
+            let max = read_trim(d.join("max_brightness")).unwrap_or_else(|| "1".into());
+            let _ = fs::write(d.join("brightness"), if on { max } else { "0".into() });
+        }
+    }
 }
 
 pub fn set_brightness(v: f32) {
