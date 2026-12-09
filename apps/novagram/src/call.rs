@@ -82,7 +82,10 @@ pub fn engine_versions() -> Option<(Vec<String>, i32)> {
     let _ = child.kill();
     let _ = child.wait();
     let v: serde_json::Value = serde_json::from_str(first.trim()).ok()?;
-    let list: Vec<String> = v.get("list")?.as_array()?.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    let mut list: Vec<String> = v.get("list")?.as_array()?.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    // the newest first, by number (as text "9.0.0" would come before "13.0.0")
+    let num = |s: &String| s.split('.').map(|p| p.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+    list.sort_by(|a, b| num(b).cmp(&num(a)));
     let layer = v.get("max_layer").and_then(|x| x.as_i64()).unwrap_or(92) as i32;
     if list.is_empty() {
         return None;
