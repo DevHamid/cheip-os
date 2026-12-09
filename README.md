@@ -18,7 +18,7 @@
 
 **Recycle your old phone.** Cheip OS is an operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.
 
-Any phone or tablet whose bootloader can be unlocked can run it. The Lumia 735 runs it today; each new device gets its own firmware, installed from a web page.
+Any phone or tablet whose bootloader can be unlocked can run it. It started on a Lumia 735 and the community is bringing it to more phones and tablets: Samsung, OnePlus, Xiaomi, LG, Lenovo, Motorola. The [device list](#devices) updates itself. Every device runs the same shell and apps and gets the same updates.
 
 <p align="center">
   <img src="site/img/first-home.webp" width="19%" alt="First start home with the big clock">
@@ -82,17 +82,17 @@ cargo test --no-default-features --features screens --lib    # tests
 cargo run --release --no-default-features --features screens --bin cheip-screens -- ../screens
 ```
 
-The last command renders every screen to PNG without a display. The phone image, the armv7 packages and the signed update repository are built in GitHub Actions. More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The last command renders every screen to PNG without a display. The phone image, the packages for 32-bit and 64-bit phones and the signed update repository are built in GitHub Actions. More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Port it, help build it
 
 News, test builds and help: join the [Telegram group](https://t.me/cheipos).
 
-Cheip OS is one shell on top of a mainline kernel, so most of the work for a new device is the kernel and nothing else.
+Cheip OS is one shell on top of a mainline kernel, so most of the work for a new device is the kernel and nothing else. A port lives in its own folder, `devices/<codename>/`, and never changes the shared system. How it all fits: [contributing](CONTRIBUTING.md).
 
 - **Never written code? Port it with Claude:** [step by step guide](docs/PORT-WITH-CLAUDE.md) ([italiano](docs/PORT-WITH-CLAUDE.it.md)). From "will my phone work?" to the Cheip bootloader and Cheip OS on screen, with the messages to paste.
-- **Bring it to another phone or tablet, the technical way:** [porting guide](docs/PORTING.md). Lumia or Android, from an unlocked bootloader to a pull request.
-- **Drivers:** the modem (calls, SMS, data, GPS), the display (real screen off), deep sleep, camera, NFC and wireless charging are open. Where each one starts and how to test it: [contributing](CONTRIBUTING.md).
+- **Bring it to another phone or tablet, the technical way:** [porting guide](docs/PORTING.md). Any phone with a mainline kernel, 32-bit or 64-bit, from an unlocked bootloader to a pull request. How a port becomes official: [official ports](docs/OFFICIAL-PORTS.md).
+- **Hardware of a device that is already in:** each folder in [devices/](devices/) lists what is missing on that device. Talk to its maintainer and send your work to that folder.
 - **Shell, apps, translations:** [architecture](docs/ARCHITECTURE.md) and [development](docs/DEVELOPMENT.md).
 - **How updates reach each device, and what forks should do:** [updates and channels](docs/OTA.md).
 
