@@ -276,6 +276,14 @@ def works_html(p):
     <div class="wgrid">{groups}</div>
   </div>
 </section>
+
+<section class="works" id="security">
+  <div class="wrap">
+    <h2>{t('Security, said plainly.', 'Sicurezza, detta com’è.')}</h2>
+    <p class="lede">{t('Old phones were not built for another system. Here is what is protected and what is not.', 'I telefoni vecchi non sono nati per un altro sistema. Ecco cosa è protetto e cosa no.')}</p>
+    <div class="wgrid"><div><h3>{t('Protected', 'Protetto')}</h3><ul><li>{t('Signed updates, checked before they install', 'Aggiornamenti firmati, controllati prima di installarli')}</li><li>{t('Screen lock with a PIN or a pattern', 'Blocco schermo con PIN o sequenza')}</li><li>{t('Debug access only over the USB cable', 'Accesso di debug solo via cavo USB')}</li><li>{t('No account, no ads, no tracking', 'Niente account, pubblicità o tracciamento')}</li></ul></div><div><h3>{t('New in 0.6.35', 'Nuovo nella 0.6.35')}</h3><ul><li>{t('The interface and the apps run as a normal user, not as root', 'Interfaccia e app girano come utente normale, non come root')}</li><li>{t('Saved passwords encrypted behind your PIN', 'Password salvate cifrate dietro il tuo PIN')}</li><li>{t('Every Store app in its own private folder', 'Ogni app dello Store nella sua cartella privata')}</li><li>{t('Camera, microphone and network switches per app', 'Interruttori di fotocamera, microfono e rete per ogni app')}</li></ul></div><div><h3>{t('Not there yet', 'Non ancora')}</h3><ul><li>{t('Full disk encryption (being worked on)', 'Cifratura completa del disco (in lavorazione)')}</li><li>{t('A separate user for every app (being worked on)', 'Un utente separato per ogni app (in lavorazione)')}</li><li>{t('Keys in a security chip and verified boot: closed on these old chips', 'Chiavi in un chip di sicurezza e avvio verificato: chiusi su questi chip vecchi')}</li><li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/SECURITY.md">{t('Read the details', 'Leggi i dettagli')}</a></li></ul></div></div>
+  </div>
+</section>
 """
 
 

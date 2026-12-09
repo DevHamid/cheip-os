@@ -147,6 +147,10 @@ fn main() {
     let mut ctx = Ctx { window: window.clone(), clock, out: out.clone(), frames: vec![] };
 
     let ui = AppWindow::new().unwrap();
+    // CHEIP_LANG=it: the screens in another language
+    if let Ok(l) = std::env::var("CHEIP_LANG") {
+        cheip_shell::i18n::set(&l);
+    }
     let splash = std::env::var("CHEIP_SPLASH").is_ok();
     ui.global::<Shell>().set_show_splash(splash);
     ui.show().unwrap();

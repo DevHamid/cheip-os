@@ -811,7 +811,7 @@ export global Web {
 
 export global Files {
     in-out property <string> view: "home";
-    in property <string> title: "Files";
+    in property <string> title: @tr("Files");
     in property <[CatRow]> categories;
     in property <string> storage: "";
     in property <float> storage-ratio: 0;
@@ -899,6 +899,8 @@ export global Settings {
     in property <[string]> choice-items;
     in property <int> choice-cur: -1;
     callback choice-picked(string, int);
+    // switching the language: a short loading screen while the words change
+    in property <bool> lang-busy: false;
     // a short text asked from a row (the device name in About)
     in-out property <bool> name-open: false;
     in property <string> name-title;
@@ -940,7 +942,7 @@ export global Settings {
     in property <string> info-perm-note: "";
     callback info-perm(string, bool);
     in property <[SRow]> rows;
-    in property <string> title: "Settings";
+    in property <string> title: @tr("Settings");
     in property <int> depth: 0;
     in-out property <string> query: "";
     in property <[SRow]> hits;

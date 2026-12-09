@@ -36,8 +36,8 @@ component LogApp inherits Rectangle {
     Timer { interval: 4s; running: true; triggered => { Sys.refresh-log(); } }
     init => { Sys.refresh-log(); }
     StatusBar { y: 0; width: parent.width; }
-    Text { x: 24px; y: 40px; text: "Log"; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
-    Text { x: 24px; y: 80px; width: parent.width - 48px; text: "What the " + Sys.dev + " is doing, updated every few seconds"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
+    Text { x: 24px; y: 40px; text: @tr("Log"); color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
+    Text { x: 24px; y: 80px; width: parent.width - 48px; text: @tr("What the ") + Sys.dev + @tr(" is doing, updated every few seconds"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
     Flickable {
         x: 16px; y: 112px; width: parent.width - 32px; height: parent.height - 120px;
         viewport-height: col.preferred-height + 24px;
@@ -115,7 +115,7 @@ component NavKey inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "Cheip OS";
+    title: @tr("Cheip OS");
     preferred-width: 360px;
     preferred-height: 640px;
     background: Theme.surface;
@@ -839,9 +839,9 @@ export component AppWindow inherits Window {
             y: (root.height - self.preferred-height) / 2;
             spacing: 14px;
             for item in [
-                { id: "off", label: "Power off", icon: Icons.power-f },
-                { id: "reboot", label: "Restart", icon: Icons.restart-f },
-                { id: "lock", label: "Lock", icon: Icons.lock-f },
+                { id: "off", label: @tr("Power off"), icon: Icons.power-f },
+                { id: "reboot", label: @tr("Restart"), icon: Icons.restart-f },
+                { id: "lock", label: @tr("Lock"), icon: Icons.lock-f },
             ]: Rectangle {
                 height: 76px;
                 border-radius: 38px;
@@ -868,7 +868,7 @@ export component AppWindow inherits Window {
         CheipLoader { x: (parent.width - 64px) / 2; y: parent.height / 2 - 60px; size: 64px; tint: #9ef2e0; }
         Text {
             y: parent.height / 2 + 22px; width: parent.width; horizontal-alignment: center;
-            text: Shell.powering == "reboot" ? "Restarting" : "Powering off";
+            text: Shell.powering == "reboot" ? @tr("Restarting") : @tr("Powering off");
             color: #e8efec; font-family: Theme.display; font-size: 22px; font-weight: 500;
         }
     }
@@ -887,18 +887,18 @@ export component AppWindow inherits Window {
             Icon { x: (parent.width - 36px) / 2; y: 46px; d: Icons.restart-f; size: 36px; tint: Theme.on-primary-container; }
             Text {
                 y: 118px; width: parent.width; horizontal-alignment: center;
-                text: "Cheip OS " + Sys.update-version + " is ready";
+                text: @tr("Cheip OS ") + Sys.update-version + @tr(" is ready");
                 color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500;
             }
             Text {
                 x: 28px; y: 156px; width: parent.width - 56px; horizontal-alignment: center; wrap: word-wrap;
-                text: "Restart the " + Sys.dev + " to finish the update. Your apps and data stay as they are.";
+                text: @tr("Restart the ") + Sys.dev + @tr(" to finish the update. Your apps and data stay as they are.");
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
             }
             HorizontalLayout {
                 y: 222px; height: 52px; padding-left: 24px; padding-right: 24px; spacing: 12px;
-                PillButton { label: "Later"; active: true; clicked => { Sys.update-dialog = false; } }
-                PillButton { label: "Restart now"; icon: Icons.restart-f; solid: true; clicked => { Sys.update-dialog = false; Sys.reboot-now(); } }
+                PillButton { label: @tr("Later"); active: true; clicked => { Sys.update-dialog = false; } }
+                PillButton { label: @tr("Restart now"); icon: Icons.restart-f; solid: true; clicked => { Sys.update-dialog = false; Sys.reboot-now(); } }
             }
         }
     }
@@ -920,7 +920,7 @@ export component AppWindow inherits Window {
         Icon { d: Icons.bolt-f; size: 72px; tint: Theme.on-primary-container; }
         Text {
             y: parent.height / 2 + 130px; width: parent.width;
-            text: Sys.has-battery ? "Charging · " + Sys.battery + "%" : "Charging";
+            text: Sys.has-battery ? @tr("Charging · ") + Sys.battery + "%" : @tr("Charging");
             color: white; font-family: Theme.display; font-size: 24px; font-weight: 500; horizontal-alignment: center;
         }
         TouchArea { }

@@ -146,7 +146,7 @@ fn bt_tap(ui: &AppWindow, mac: &str) {
 const CUSTOM: [&str; 10] = ["wifi", "sound", "battery", "storage", "android", "update", "appinfo", "style", "display", "keyboard"];
 
 fn row(kind: i32, key: &str, title: &str, sub: &str, glyph: SharedString, on: bool, value: f32) -> SRow {
-    SRow { kind, key: key.into(), title: title.into(), subtitle: sub.into(), glyph, on, value }
+    SRow { kind, key: key.into(), title: crate::i18n::tr(title).into(), subtitle: crate::i18n::tr(sub).into(), glyph, on, value }
 }
 fn h(t: &str) -> SRow {
     row(0, "", t, "", "".into(), false, 0.0)
@@ -376,6 +376,10 @@ const OPTIONS: [(&str, &[&str]); 8] = [
 ];
 
 fn opt(st: &State, k: &str) -> String {
+    if k == "lang" {
+        let cur = crate::i18n::current();
+        return crate::i18n::languages().iter().find(|(c, _)| *c == cur).map(|(_, n)| n.to_string()).unwrap_or_else(|| "English".into());
+    }
     if let Some(v) = st.store.data.prefs.get(k) {
         return v.clone();
     }
@@ -387,6 +391,7 @@ fn opt(st: &State, k: &str) -> String {
         "gridcols" => "4 columns, rows that fit".into(),
         "iconsize" => "Normal".into(),
         "lock_right" => "Camera".into(),
+        "lang" => crate::i18n::languages().iter().map(|(_, n)| n.to_string()).collect(),
         _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v[0].to_string()).unwrap_or_default(),
     }
 }
@@ -412,6 +417,7 @@ fn opt_list(ui: &AppWindow, _st: &State, k: &str) -> Vec<String> {
 
 fn opt_title(k: &str) -> &'static str {
     match k {
+        "lang" => "Languages",
         "lock_left" => "Left shortcut",
         "lock_right" => "Right shortcut",
         "lockscreen" => "Notifications on the lock screen",
@@ -425,6 +431,32 @@ fn opt_title(k: &str) -> &'static str {
 
 /// A choice from the sheet: saved and applied
 fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
+    if k == "lang" {
+        let Some(code) = crate::i18n::languages().iter().find(|(_, n)| *n == val).map(|(c, _)| c.to_string()) else { return };
+        s.store.data.prefs.insert("lang".into(), code.clone());
+        s.store.save();
+        // a moment of "Changing language" first, so the switch never looks
+        // like a freeze; then every word changes in place, no restart
+        let g = ui.global::<Settings>();
+        g.set_lang_busy(true);
+        let w = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(80), move || {
+            crate::i18n::set(&code);
+            let Some(ui) = w.upgrade() else { return };
+            if let Some(st) = shared() {
+                if let Ok(s) = st.try_borrow() {
+                    show(&ui, &s);
+                }
+            }
+            let w2 = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+                if let Some(ui) = w2.upgrade() {
+                    ui.global::<Settings>().set_lang_busy(false);
+                }
+            });
+        });
+        return;
+    }
     s.store.data.prefs.insert(k.to_string(), val.to_string());
     if k == "powerapp" {
         s.store.data.prefs.insert("powercam".into(), if val == "Off" { "0" } else { "1" }.into());
@@ -722,7 +754,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let sysg = ui.global::<Sys>();
             let (zu, zt, fu, ft) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
             let mut v = vec![
-                val("", "Languages", "English (United States)"),
+                val("opt:lang", "Languages", &opt(st, "lang")),
                 nav("nav:gestures", "Gestures", &format!("Press power twice: {}", if opt(st, "powerapp") == "Off" { "nothing".to_string() } else { opt(st, "powerapp") }), i.get_gesture_f()),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
@@ -1012,7 +1044,7 @@ fn show(ui: &AppWindow, st: &State) {
                 bt_job(ui, || None);
             }
             let (title, rows) = build(ui, st, &p);
-            g.set_title(crate::system::dev_text(&title).into());
+            g.set_title(crate::system::dev_text(&crate::i18n::tr(&title)).into());
             g.set_rows(model(rows));
             g.set_page("gen".into());
         }
@@ -1173,6 +1205,12 @@ fn clean_name(t: &str) -> String {
 }
 
 pub fn wire(ui: &AppWindow, st: &Shared) {
+    // the language chosen in Settings > System > Language
+    if let Ok(s) = st.try_borrow() {
+        if let Some(l) = s.store.data.prefs.get("lang") {
+            crate::i18n::set(l);
+        }
+    }
     ui.global::<Settings>().on_info_perm(|key, on| {
         let Some(ui) = crate::controller::ui_handle() else { return };
         let set = ui.global::<Settings>();
@@ -1364,7 +1402,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let cur = opt(&s, k);
                 let g = ui.global::<Settings>();
                 g.set_choice_key(k.into());
-                g.set_choice_title(opt_title(k).into());
+                g.set_choice_title(crate::i18n::tr(opt_title(k)).into());
                 g.set_choice_cur(list.iter().position(|x| *x == cur).map(|p| p as i32).unwrap_or(-1));
                 g.set_choice_items(slint::ModelRc::new(slint::VecModel::from(list.into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
                 g.set_choice_open(true);

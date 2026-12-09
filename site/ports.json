@@ -233,6 +233,70 @@
    "missing": [
     "suspend"
    ]
+  },
+  {
+   "id": "xiaomi-nitrogen",
+   "name": "Mi MAX 3",
+   "maker": "Mi",
+   "status": "testing",
+   "maintainer": "XerlB",
+   "folder": "xiaomi-nitrogen",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "charging",
+    "battery",
+    "usb",
+    "storage",
+    "sensors",
+    "rotation",
+    "flashlight",
+    "power-key",
+    "volume-keys",
+    "bluetooth",
+    "vibration",
+    "audio",
+    "camera",
+    "suspend",
+    "gps"
+   ],
+   "missing": [
+    "wifi",
+    "modem",
+    "cpufreq",
+    "fingerprint",
+    "fm-radio"
+   ]
+  },
+  {
+   "id": "xiaomi-sky",
+   "name": "Redmi 12 5G",
+   "maker": "Redmi",
+   "status": "testing",
+   "maintainer": "manjuu08",
+   "folder": "xiaomi-sky",
+   "works": [
+    "storage",
+    "usb",
+    "wifi",
+    "charging",
+    "touch",
+    "vibration",
+    "backlight",
+    "flashlight",
+    "infrared",
+    "buttons"
+   ],
+   "missing": [
+    "display",
+    "gpu",
+    "audio",
+    "modem",
+    "camera",
+    "suspend",
+    "bluetooth"
+   ]
   }
  ]
 }
