@@ -2,7 +2,7 @@
 
 Tested on a XIG03 (au), pmOS from microSD on slot a, mainline 6.18.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 | Component | Model | Status | Notes |
 |---|---|---|---|
