@@ -15,6 +15,8 @@ import { WeatherApp } from "weather.slint";
 import { MailApp } from "mail.slint";
 import { NovaApp, Nova, NovaChat, NovaMsg, Ink } from "../../apps/novagram/ui/app.slint";
 export { Nova, NovaChat, NovaMsg }
+import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep } from "../../apps/maps/ui/app.slint";
+export { Maps, MapTile, MapLabel, MapPlace, MapStep }
 import { MusicApp, RadioApp } from "audio.slint";
 import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay, CityPicker } from "clock.slint";
@@ -127,7 +129,7 @@ export component AppWindow inherits Window {
     // clock and battery updates cost almost nothing (0.6.0 kept redrawing
     // the whole interface behind it: battery drain while locked)
     property <bool> awake: !Shell.screen-off;
-    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram";
+    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram" || Shell.app-id == "maps";
 
     // Avanzamento del gesto di chiusura (0 = app intera, 1 = scheda piccola)
     property <float> drag-p: min(1, max(0, Shell.close-drag / 420px));
@@ -336,6 +338,11 @@ export component AppWindow inherits Window {
                 NovaApp { }
                 StatusBar { y: 0; width: parent.width; fg: Ink.cream; }
             }
+            // Maps (apps/maps): the map under the status bar, edge to edge
+            if Shell.app-id == "maps": Rectangle {
+                MapsApp { }
+                StatusBar { y: 0; width: parent.width; }
+            }
             if Shell.app-id == "music": MusicApp { }
             if Shell.app-id == "radio": RadioApp { }
             if Shell.app-id == "calendar": CalendarApp { }
@@ -423,6 +430,10 @@ export component AppWindow inherits Window {
             if ((Shell.app-id == "music" || Shell.app-id == "radio") && Audio.full) { Audio.full = false; return; }
             if (Shell.app-id == "radio" && Radio.pod-open) { Radio.pod-open = false; return; }
             if (Shell.app-id == "weather" && Weather.adding) { Weather.adding = false; return; }
+            if (Shell.app-id == "maps" && Maps.gps-ask) { Maps.gps-ask = false; return; }
+            if (Shell.app-id == "maps" && Maps.searching) { Maps.searching = false; return; }
+            if (Shell.app-id == "maps" && Maps.steps-open) { Maps.steps-open = false; return; }
+            if (Shell.app-id == "maps" && (Maps.place-open || Maps.route-shown) && !Maps.navigating) { Maps.clear(); return; }
             if (Shell.app-id == "novagram" && Nova.menu) { Nova.menu = false; return; }
             if (Shell.app-id == "novagram" && Nova.chatting) { Nova.close(); return; }
             if (Shell.app-id == "mail" && MailG.composing) { MailG.composing = false; return; }

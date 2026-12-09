@@ -22,7 +22,8 @@ them: what a device needs goes in its own folder.
 | Port Cheip OS to my device | [docs/OFFICIAL-PORTS.md](docs/OFFICIAL-PORTS.md), then [docs/PORTING.md](docs/PORTING.md). Never written code: [Port it with Claude](docs/PORT-WITH-CLAUDE.md) |
 | Improve a device that is already in | its folder in [devices/](devices/): the README lists what is missing. Talk to its maintainer first |
 | Fix or improve the shell or an app | "Shared system" below, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Translate | English and Italian today: `shell/ui`, `tools/site_build.py`, `site/app.js`. Open an issue first, the translation system is being prepared |
+| Improve one app (Novagram, Maps...) | "Cheip apps" below: each app has its own folder in `apps/` |
+| Translate | [docs/guides/TRANSLATE.md](docs/guides/TRANSLATE.md): one file per language in `translations/` |
 | Report a bug | an issue with the device, the version (Settings, About phone) and the phone report (below) |
 
 ## Device ports
@@ -44,6 +45,31 @@ What goes in the folder, the statuses and the rules are in
 If your device needs a change in the shared system (a script that assumes
 another phone, a missing 64-bit build, a key the shell ignores), open a
 **separate** pull request for it and link it from your port.
+
+## Cheip apps
+
+The bigger Cheip apps live in a folder of their own in `apps/`, so each can
+grow on its own and be improved by anyone who uses it:
+
+| App | Folder | What is inside |
+|---|---|---|
+| Novagram (Telegram) | `apps/novagram/` | `src/tg.rs` talks to Telegram, `src/ui.rs` ties it to the screen, `ui/app.slint` is the interface |
+| Maps | `apps/maps/` | `src/render.rs` draws the map, `src/net.rs` places and directions, `src/ui.rs` the map on screen and the guidance, `ui/app.slint` the interface |
+| Calculator | `apps/calc/` | the calculator |
+
+How it goes:
+
+1. Fork, change only the app's folder (and its words in `translations/`
+   if you add text). The shell holds the app through one small file,
+   `shell/src/ctl_<app>.rs`: leave it alone unless the app needs something
+   new from the system (the microphone, the position).
+2. Open a pull request with screenshots of what changed, upright and
+   sideways. `cargo check` in `shell/` must pass.
+3. The owner reviews every app pull request (CODEOWNERS): nothing goes in
+   without that approval.
+4. Once merged, the app reaches phones on its own: the owner releases it
+   with **App update** (Actions), and people get Update on that app in the
+   Store, without waiting for a full system update.
 
 ## Shared system
 

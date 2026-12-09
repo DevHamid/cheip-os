@@ -86,7 +86,10 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
             "novagram" => {
                 // Novagram asks which chat; the text waits in its box
                 open_app(&ui, "novagram");
+                #[cfg(feature = "native")]
                 crate::ctl_novagram::share(&ui, &text, Vec::new());
+                #[cfg(not(feature = "native"))]
+                controller::clip_copied(&text);
             }
             pkg => {
                 open_app(&ui, pkg);

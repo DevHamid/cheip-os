@@ -344,6 +344,34 @@ fn main() {
         ctx.shot("novagram-chat");
         return;
     }
+    // CHEIP_ONLY=maps: the map, a search, a way and the guidance (tiles
+    // from the network when there is one, the plain ground otherwise)
+    if std::env::var("CHEIP_ONLY").map(|v| v == "maps").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        if let Ok(mut on) = cheip_shell::controller::OPTIONAL_ON.lock() {
+            on.push("maps".into());
+        }
+        // tiles kept from the network beforehand (CHEIP_MAP_CACHE=folder), so
+        // the pictures show a real map without going online
+        if let (Ok(src), Ok(home)) = (std::env::var("CHEIP_MAP_CACHE"), std::env::var("HOME")) {
+            let dst = std::path::Path::new(&home).join(".cache");
+            let _ = std::fs::create_dir_all(&dst);
+            let _ = std::process::Command::new("cp").arg("-r").arg(&src).arg(&dst).status();
+        }
+        open("maps");
+        ctx.advance(3000);
+        cheip_shell::ctl_maps::preview(&ui, "");
+        ctx.advance(6000);
+        ctx.shot("maps");
+        for m in ["search", "route", "nav"] {
+            cheip_shell::ctl_maps::preview(&ui, m);
+            ctx.advance(4000);
+            ctx.shot(&format!("maps-{m}"));
+        }
+        return;
+    }
     // CHEIP_ONLY=mail: just the Mail app (setup, list, folders, reading, writing)
     if std::env::var("CHEIP_ONLY").map(|v| v == "mail").unwrap_or(false) {
         ctx.advance(1500);

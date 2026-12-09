@@ -20,8 +20,8 @@ PROPS = r"(?:text|label|placeholder|title|detail|hint|sub|name|accessible-label|
 LIT = r'"((?:[^"\\]|\\.)*)"'
 
 def SLINT():
-    # the shell's own screens and the apps it holds inside (Novagram)
-    return sorted(glob.glob(os.path.join(UI, "*.slint"))) + [os.path.join(ROOT, "apps", "novagram", "ui", "app.slint")]
+    # the shell's own screens and the apps it holds inside (Novagram, Maps)
+    return sorted(glob.glob(os.path.join(UI, "*.slint"))) + [os.path.join(ROOT, "apps", a, "ui", "app.slint") for a in ("novagram", "maps")]
 
 def visible(s):
     return re.search(r"[A-Za-z]{2}", s) is not None and not re.match(r"^M-?[0-9.]", s)
@@ -87,7 +87,7 @@ HELPERS = r"\b(h|nav|sw|val|radio|act|note|off|sl|dev_str|tr|trf)\("
 
 def rust_strings(seen):
     """String literals the Settings page helpers show, and tr("...") anywhere"""
-    files = RUST + glob.glob(os.path.join(ROOT, "shell", "src", "*.rs")) + glob.glob(os.path.join(ROOT, "apps", "novagram", "src", "*.rs"))
+    files = RUST + glob.glob(os.path.join(ROOT, "shell", "src", "*.rs")) + glob.glob(os.path.join(ROOT, "apps", "*", "src", "*.rs"))
     for f in sorted(set(files)):
         src = open(f, encoding="utf-8").read()
         settings = f in RUST

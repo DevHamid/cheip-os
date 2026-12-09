@@ -258,7 +258,7 @@ msgstr "Sveglia"
 msgid "Select time"
 msgstr "Scegli l'ora"
 
-#: shell/ui/clock.slint:166 apps/novagram/ui/app.slint:846
+#: shell/ui/clock.slint:166 apps/novagram/ui/app.slint:847
 msgid "OK"
 msgstr "OK"
 
@@ -314,7 +314,7 @@ msgstr "File"
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:289
+#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:293
 msgid "Detox"
 msgstr "Detox"
 
@@ -718,71 +718,71 @@ msgstr "      Sposta in"
 msgid "Sign out of "
 msgstr "Esci da "
 
-#: shell/ui/main.slint:40
+#: shell/ui/main.slint:42
 msgid "Log"
 msgstr "Registro"
 
-#: shell/ui/main.slint:41
+#: shell/ui/main.slint:43
 msgid "What the "
 msgstr "Cosa sta facendo "
 
-#: shell/ui/main.slint:41
+#: shell/ui/main.slint:43
 msgid " is doing, updated every few seconds"
 msgstr ", aggiornato ogni pochi secondi"
 
-#: shell/ui/main.slint:119 shell/ui/settings.slint:360 shell/ui/splash.slint:74
+#: shell/ui/main.slint:121 shell/ui/settings.slint:360 shell/ui/splash.slint:74
 msgid "Cheip OS"
 msgstr "Cheip OS"
 
-#: shell/ui/main.slint:844
+#: shell/ui/main.slint:855
 msgid "Power off"
 msgstr "Spegni"
 
-#: shell/ui/main.slint:845 shell/ui/screens.slint:2149
+#: shell/ui/main.slint:856 shell/ui/screens.slint:2149
 msgid "Restart"
 msgstr "Riavvia"
 
-#: shell/ui/main.slint:846
+#: shell/ui/main.slint:857
 msgid "Lock"
 msgstr "Blocca"
 
-#: shell/ui/main.slint:873
+#: shell/ui/main.slint:884
 msgid "Restarting"
 msgstr "Riavvio"
 
-#: shell/ui/main.slint:873
+#: shell/ui/main.slint:884
 msgid "Powering off"
 msgstr "Spegnimento"
 
-#: shell/ui/main.slint:892 shell/ui/screens.slint:2139 shell/ui/settings.slint:333
+#: shell/ui/main.slint:903 shell/ui/screens.slint:2139 shell/ui/settings.slint:333
 msgid "Cheip OS "
 msgstr "Cheip OS "
 
-#: shell/ui/main.slint:892
+#: shell/ui/main.slint:903
 msgid " is ready"
 msgstr " è pronto"
 
-#: shell/ui/main.slint:897
+#: shell/ui/main.slint:908
 msgid "Restart the "
 msgstr "Riavvia il "
 
-#: shell/ui/main.slint:897
+#: shell/ui/main.slint:908
 msgid " to finish the update. Your apps and data stay as they are."
 msgstr " per finire l'aggiornamento. App e dati restano come sono."
 
-#: shell/ui/main.slint:902
+#: shell/ui/main.slint:913
 msgid "Later"
 msgstr "Più tardi"
 
-#: shell/ui/main.slint:903 shell/ui/settings.slint:814
+#: shell/ui/main.slint:914 shell/ui/settings.slint:814
 msgid "Restart now"
 msgstr "Riavvia ora"
 
-#: shell/ui/main.slint:925 shell/ui/screens.slint:856
+#: shell/ui/main.slint:936 shell/ui/screens.slint:856
 msgid "Charging · "
 msgstr "In carica · "
 
-#: shell/ui/main.slint:925 shell/ui/screens.slint:623 shell/ui/screens.slint:856
+#: shell/ui/main.slint:936 shell/ui/screens.slint:623 shell/ui/screens.slint:856
 msgid "Charging"
 msgstr "In carica"
 
@@ -1410,7 +1410,7 @@ msgstr "Bluetooth, trasferimento file USB"
 msgid "Recent apps, all apps, Android"
 msgstr "App recenti, tutte le app, Android"
 
-#: shell/ui/settings.slint:319 shell/src/controller.rs:281 shell/src/ctl_settings.rs:683
+#: shell/ui/settings.slint:319 shell/src/controller.rs:285 shell/src/ctl_settings.rs:683
 msgid "Do Not Disturb"
 msgstr "Non disturbare"
 
@@ -1478,7 +1478,7 @@ msgstr "Sicurezza e blocco schermo"
 msgid "PIN, pattern, lock screen shortcuts"
 msgstr "PIN, sequenza, scorciatoie della schermata di blocco"
 
-#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:261 shell/src/controller.rs:293
+#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:261 shell/src/controller.rs:297
 msgid "Location"
 msgstr "Posizione"
 
@@ -1562,7 +1562,7 @@ msgstr "Mostra il pannello del volume"
 msgid "Like pressing a volume key"
 msgstr "Come premere un tasto del volume"
 
-#: shell/ui/settings.slint:387 shell/src/controller.rs:279 shell/src/ctl_settings.rs:604
+#: shell/ui/settings.slint:387 shell/src/controller.rs:283 shell/src/ctl_settings.rs:604
 msgid "Internet"
 msgstr "Internet"
 
@@ -1686,7 +1686,7 @@ msgstr "Mostra la lettera sopra il dito"
 msgid "   Brightness"
 msgstr "   Luminosità"
 
-#: shell/ui/settings.slint:539 shell/src/controller.rs:288 shell/src/ctl_settings.rs:701
+#: shell/ui/settings.slint:539 shell/src/controller.rs:292 shell/src/ctl_settings.rs:701
 msgid "Adaptive brightness"
 msgstr "Luminosità adattiva"
 
@@ -1722,7 +1722,7 @@ msgstr "Serve un driver del sensore"
 msgid "   Night Light"
 msgstr "   Luce notturna"
 
-#: shell/ui/settings.slint:548 shell/src/controller.rs:286 shell/src/ctl_settings.rs:703
+#: shell/ui/settings.slint:548 shell/src/controller.rs:290 shell/src/ctl_settings.rs:703
 msgid "Night Light"
 msgstr "Luce notturna"
 
@@ -1794,7 +1794,7 @@ msgstr " a batteria per un po' per vedere qui le app"
 msgid "   Battery Saver"
 msgstr "   Risparmio energetico"
 
-#: shell/ui/settings.slint:637 shell/src/controller.rs:285
+#: shell/ui/settings.slint:637 shell/src/controller.rs:289
 msgid "Battery Saver"
 msgstr "Risparmio energetico"
 
@@ -1898,7 +1898,7 @@ msgstr "Configura"
 msgid "Suspend"
 msgstr "Sospendi"
 
-#: shell/ui/settings.slint:777
+#: shell/ui/settings.slint:777 apps/maps/ui/app.slint:368
 msgid "Start"
 msgstr "Avvia"
 
@@ -2222,7 +2222,7 @@ msgstr "Con il GPS"
 msgid "   Your places"
 msgstr "   I tuoi luoghi"
 
-#: shell/ui/weather.slint:192
+#: shell/ui/weather.slint:192 apps/maps/ui/app.slint:451
 msgid "Turn on location?"
 msgstr "Attivare la posizione?"
 
@@ -2230,7 +2230,7 @@ msgstr "Attivare la posizione?"
 msgid "Weather uses the GPS to find where you are. You can turn it off again from the quick settings."
 msgstr "Meteo usa il GPS per trovare dove sei. Puoi spegnerlo di nuovo dalle impostazioni rapide."
 
-#: shell/ui/weather.slint:194
+#: shell/ui/weather.slint:194 apps/maps/ui/app.slint:453
 msgid "Turn on"
 msgstr "Attiva"
 
@@ -2282,7 +2282,7 @@ msgstr "Icona"
 msgid "Site"
 msgstr "Sito"
 
-#: apps/novagram/ui/app.slint:234 apps/novagram/ui/app.slint:885 shell/src/controller.rs:152
+#: apps/novagram/ui/app.slint:234 apps/novagram/ui/app.slint:886 shell/src/controller.rs:152
 msgid "Novagram"
 msgstr "Novagram"
 
@@ -2462,21 +2462,77 @@ msgstr "Nessun contatto con questo nome. Cerca il @nome qui sopra."
 msgid "No contacts in this account yet."
 msgstr "Ancora nessun contatto in questo account."
 
-#: apps/novagram/ui/app.slint:823
+#: apps/novagram/ui/app.slint:824
 msgid "Pick a chat"
 msgstr "Scegli una chat"
 
-#: apps/novagram/ui/app.slint:867
+#: apps/novagram/ui/app.slint:868
 msgid "Signed in on this device"
 msgstr "Connesso su questo dispositivo"
 
-#: apps/novagram/ui/app.slint:871
+#: apps/novagram/ui/app.slint:872
 msgid "Refresh chats"
 msgstr "Aggiorna chat"
 
-#: apps/novagram/ui/app.slint:876
+#: apps/novagram/ui/app.slint:877
 msgid "Sign out"
 msgstr "Esci"
+
+#: apps/maps/ui/app.slint:303
+msgid "Search here"
+msgstr "Cerca qui"
+
+#: apps/maps/ui/app.slint:332
+msgid "© OpenStreetMap · OpenFreeMap"
+msgstr "© OpenStreetMap · OpenFreeMap"
+
+#: apps/maps/ui/app.slint:336
+msgid "The map needs the network the first time. The places you see stay on the phone for later."
+msgstr "La mappa ha bisogno della rete la prima volta. I posti che vedi restano sul telefono per dopo."
+
+#: apps/maps/ui/app.slint:345 apps/maps/ui/app.slint:360
+msgid "Finding the way…"
+msgstr "Cerco la strada…"
+
+#: apps/maps/ui/app.slint:345
+msgid "Directions"
+msgstr "Indicazioni"
+
+#: apps/maps/ui/app.slint:365
+msgid "arrival "
+msgstr "arrivo "
+
+#: apps/maps/ui/app.slint:369
+msgid "Hide steps"
+msgstr "Nascondi passi"
+
+#: apps/maps/ui/app.slint:369
+msgid "Steps"
+msgstr "Passi"
+
+#: apps/maps/ui/app.slint:391
+msgid "Then: "
+msgstr "Poi: "
+
+#: apps/maps/ui/app.slint:419
+msgid "Places, addresses, streets"
+msgstr "Posti, indirizzi, vie"
+
+#: apps/maps/ui/app.slint:428 shell/src/ctl_settings.rs:652
+msgid "Searching…"
+msgstr "Ricerca…"
+
+#: apps/maps/ui/app.slint:429
+msgid "Nothing found. Try with the town too"
+msgstr "Non ho trovato niente. Prova aggiungendo il paese"
+
+#: apps/maps/ui/app.slint:452
+msgid "Maps shows where you are and guides you from there. The position stays on the phone."
+msgstr "Mappe mostra dove sei e ti guida da lì. La posizione resta sul telefono."
+
+#: apps/maps/ui/app.slint:454
+msgid "Not now"
+msgstr "Non ora"
 
 #: shell/src/calendar.rs
 msgid "January"
@@ -2554,7 +2610,7 @@ msgstr "Sabato"
 msgid "Sunday"
 msgstr "Domenica"
 
-#: shell/src/calendar.rs shell/src/ctl_clock.rs:184 shell/src/ctl_clock.rs:185
+#: shell/src/calendar.rs apps/maps/src/ui.rs:683 shell/src/ctl_clock.rs:184
 msgid "In"
 msgstr "Tra"
 
@@ -2629,6 +2685,46 @@ msgstr "Rovesci di neve"
 #: shell/src/calendar.rs
 msgid "Thunderstorm"
 msgstr "Temporale"
+
+#: apps/maps/src/ui.rs:518
+msgid "Waiting for your position: turn on the location and step outside"
+msgstr "Aspetto la tua posizione: attiva la localizzazione ed esci all'aperto"
+
+#: apps/maps/src/ui.rs:564
+msgid "No way found between these two points"
+msgstr "Nessuna strada trovata tra questi due punti"
+
+#: apps/maps/src/ui.rs:564
+msgid "Directions are not available now. Check the connection"
+msgstr "Le indicazioni non sono disponibili ora. Controlla la connessione"
+
+#: apps/maps/src/ui.rs:624
+msgid "Finding a new way…"
+msgstr "Cerco una nuova strada…"
+
+#: apps/maps/src/ui.rs:627
+msgid "Recalculating"
+msgstr "Ricalcolo il percorso"
+
+#: apps/maps/src/ui.rs:653 apps/maps/src/ui.rs:658 apps/maps/src/ui.rs:662
+msgid "You have arrived"
+msgstr "Sei arrivato"
+
+#: apps/maps/src/ui.rs:766
+msgid "Network is turned off for Maps in Settings > Apps"
+msgstr "La rete è spenta per Mappe in Impostazioni > App"
+
+#: apps/maps/src/ui.rs:834
+msgid "Finding your position. Outdoors it takes less"
+msgstr "Cerco la tua posizione. All'aperto ci mette meno"
+
+#: apps/maps/src/ui.rs:880
+msgid "Search is not available now. Check the connection"
+msgstr "La ricerca non è disponibile ora. Controlla la connessione"
+
+#: apps/maps/src/ui.rs:910
+msgid "Dropped pin"
+msgstr "Segnaposto"
 
 #: apps/novagram/src/tg.rs:227
 msgid "Yesterday"
@@ -2938,87 +3034,87 @@ msgstr "Il microfono non ha registrato niente"
 msgid "Hold the microphone to record, let go to send"
 msgstr "Tieni premuto il microfono per registrare, lascia per inviare"
 
-#: shell/src/controller.rs:679
+#: shell/src/controller.rs:683
 msgid "Couldn't take a screenshot"
 msgstr "Non sono riuscito a fare lo screenshot"
 
-#: shell/src/controller.rs:707
+#: shell/src/controller.rs:711
 msgid "Couldn't save the screenshot"
 msgstr "Non sono riuscito a salvare lo screenshot"
 
-#: shell/src/controller.rs:1695
+#: shell/src/controller.rs:1699
 msgid "Charging: Battery Saver off"
 msgstr "In carica: risparmio energetico spento"
 
-#: shell/src/controller.rs:2617
+#: shell/src/controller.rs:2621
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "App aggiornate. Lo schermo torna tra un attimo"
 
-#: shell/src/controller.rs:2746
+#: shell/src/controller.rs:2750
 msgid "The screen comes back in a moment with the new size"
 msgstr "Lo schermo torna tra un attimo con la nuova dimensione"
 
-#: shell/src/controller.rs:3216
+#: shell/src/controller.rs:3220
 msgid "Could not change it"
 msgstr "Non sono riuscito a cambiarlo"
 
-#: shell/src/controller.rs:3224
+#: shell/src/controller.rs:3228
 msgid "Android is not part of this system image"
 msgstr "Android non fa parte di questo sistema"
 
-#: shell/src/controller.rs:3229
+#: shell/src/controller.rs:3233
 msgid "Android is busy, wait a moment"
 msgstr "Android è occupato, aspetta un attimo"
 
-#: shell/src/controller.rs:3234
+#: shell/src/controller.rs:3238
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr "Scarico Android, circa 600 MB. Lo segui nelle notifiche"
 
-#: shell/src/controller.rs:3244
+#: shell/src/controller.rs:3248
 msgid "Starting Android"
 msgstr "Avvio Android"
 
-#: shell/src/controller.rs:3488
+#: shell/src/controller.rs:3492
 msgid "Three at most: take one off first"
 msgstr "Al massimo tre: prima togline una"
 
-#: shell/src/controller.rs:3540
+#: shell/src/controller.rs:3544
 msgid "Add the app from the Store first"
 msgstr "Prima aggiungi l'app dallo Store"
 
-#: shell/src/controller.rs:3858
+#: shell/src/controller.rs:3862
 msgid "Give the event a title"
 msgstr "Dai un titolo all'evento"
 
-#: shell/src/controller.rs:3878
+#: shell/src/controller.rs:3882
 msgid "Event deleted"
 msgstr "Evento eliminato"
 
-#: shell/src/controller.rs:280 shell/src/ctl_settings.rs:622
+#: shell/src/controller.rs:284 shell/src/ctl_settings.rs:622
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: shell/src/controller.rs:282
+#: shell/src/controller.rs:286
 msgid "Dark theme"
 msgstr "Tema scuro"
 
-#: shell/src/controller.rs:283
+#: shell/src/controller.rs:287
 msgid "Flashlight"
 msgstr "Torcia"
 
-#: shell/src/controller.rs:284 shell/src/ctl_settings.rs:612 shell/src/ctl_settings.rs:612
+#: shell/src/controller.rs:288 shell/src/ctl_settings.rs:612 shell/src/ctl_settings.rs:612
 msgid "Mobile data"
 msgstr "Dati mobili"
 
-#: shell/src/controller.rs:287
+#: shell/src/controller.rs:291
 msgid "Auto-rotate"
 msgstr "Rotazione automatica"
 
-#: shell/src/controller.rs:290 shell/src/ctl_settings.rs:613
+#: shell/src/controller.rs:294 shell/src/ctl_settings.rs:613
 msgid "Airplane mode"
 msgstr "Modalità aereo"
 
-#: shell/src/controller.rs:292
+#: shell/src/controller.rs:296
 msgid "Android"
 msgstr "Android"
 
@@ -3029,6 +3125,10 @@ msgstr "Browser"
 #: shell/src/controller.rs:142
 msgid "Calculator"
 msgstr "Calcolatrice"
+
+#: shell/src/controller.rs:153
+msgid "Maps"
+msgstr "Mappe"
 
 #: shell/src/ctl_appopts.rs:178 shell/src/ctl_appopts.rs:189
 msgid "Applied the next time the browser opens"
@@ -3229,10 +3329,6 @@ msgstr "Dimentica un dispositivo"
 #: shell/src/ctl_settings.rs:646
 msgid "Available devices"
 msgstr "Dispositivi disponibili"
-
-#: shell/src/ctl_settings.rs:652
-msgid "Searching…"
-msgstr "Ricerca…"
 
 #: shell/src/ctl_settings.rs:652
 msgid "Pair new device"
@@ -3694,7 +3790,7 @@ msgstr "Cheip phone"
 msgid "Security & privacy"
 msgstr "Sicurezza e privacy"
 
-#: shell/src/ctl_share.rs:98
+#: shell/src/ctl_share.rs:101
 msgid "This app did not take it. The text is copied: paste it there"
 msgstr "Questa app non l'ha preso. Il testo è copiato: incollalo lì"
 
@@ -3710,11 +3806,11 @@ msgstr "Nessuna connessione al servizio meteo. Mostro l'ultima previsione"
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr "Ancora nessun segnale GPS. Prova all'aperto o vicino a una finestra, poi tocca di nuovo"
 
-#: shell/src/lib.rs:124
+#: shell/src/lib.rs:126
 msgid "Sesto Calende"
 msgstr "Sesto Calende"
 
-#: shell/src/lib.rs:125
+#: shell/src/lib.rs:127
 msgid "Mostly sunny"
 msgstr "Per lo più soleggiato"
 

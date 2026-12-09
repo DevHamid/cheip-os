@@ -228,8 +228,8 @@ component Login inherits Rectangle {
     Flickable {
         viewport-height: col.preferred-height + 80px;
         col := VerticalLayout {
-            x: 28px; width: parent.width - 56px;
-            alignment: start; spacing: 12px; padding-top: 56px;
+            width: min(parent.width - 56px, 480px); x: (parent.width - self.width) / 2;
+            alignment: start; spacing: 12px; padding-top: root.height < 500px ? 40px : 56px;
             Rectangle { height: 132px; Image { x: 0; y: 0; width: 120px; height: 120px; source: @image-url("logo.png"); } }
             Text { text: @tr("Novagram"); color: Ink.cream; font-family: Ink.display; font-size: 48px; }
             Text {
@@ -735,7 +735,7 @@ component Chat inherits Rectangle {
         background: #000000a0;
         TouchArea { clicked => { Nova.confirm-delete = false; } }
         Rectangle {
-            x: 24px; width: parent.width - 48px; y: (parent.height - self.height) / 2; height: 180px; border-radius: 24px; background: Ink.surface-hi;
+            width: min(parent.width - 48px, 440px); x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; height: 180px; border-radius: 24px; background: Ink.surface-hi;
             TouchArea { }
             Text { x: 24px; y: 24px; width: parent.width - 48px; text: Nova.sel-count == 1 ? @tr("Delete this message?") : @tr("Delete ") + Nova.sel-count + @tr(" messages?"); color: Ink.cream; font-family: Ink.display; font-size: 20px; wrap: word-wrap; }
             Text { x: 24px; y: 60px; width: parent.width - 48px; text: Nova.sel-mine ? @tr("They go away for everyone in the chat.") : @tr("Your own go away for everyone; the others only here, where Telegram allows it."); color: Ink.muted; font-family: Ink.body; font-size: 14px; wrap: word-wrap; }
@@ -811,8 +811,9 @@ export component NovaApp inherits Rectangle {
     background: Ink.bg;
     init => { Nova.opened(); }
     // wide screens (tablets, sideways): the chats on the left, the chat on the right
-    property <bool> wide: self.width >= 720px;
-    property <length> lw: root.wide ? min(380px, root.width * 0.38) : root.width;
+    // sideways on a phone too: the chats on the left, the chat on the right
+    property <bool> wide: self.width >= 720px || (self.width > self.height && self.width >= 560px);
+    property <length> lw: root.wide ? min(380px, max(260px, root.width * 0.38)) : root.width;
 
     if Nova.auth != 4: Login { }
 
@@ -840,14 +841,14 @@ export component NovaApp inherits Rectangle {
         background: #000000a0;
         TouchArea { clicked => { Nova.alert = ""; } }
         Rectangle {
-            x: 24px; width: parent.width - 48px; y: (parent.height - self.height) / 2; height: at.preferred-height + 100px; border-radius: 24px; background: Ink.surface-hi;
+            width: min(parent.width - 48px, 440px); x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; height: at.preferred-height + 100px; border-radius: 24px; background: Ink.surface-hi;
             TouchArea { }
             at := Text { x: 24px; y: 24px; width: parent.width - 48px; text: Nova.alert; color: Ink.cream; font-family: Ink.body; font-size: 16px; wrap: word-wrap; }
             Button { x: parent.width - self.width - 16px; y: parent.height - 64px; label: @tr("OK"); clicked => { Nova.alert = ""; } }
         }
     }
     if Nova.toast != "": Rectangle {
-        x: 24px; width: parent.width - 48px; y: parent.height - self.height - 92px; height: tt.preferred-height + 24px; border-radius: 16px; background: Ink.cream;
+        width: min(parent.width - 48px, 440px); x: (parent.width - self.width) / 2; y: parent.height - self.height - 92px; height: tt.preferred-height + 24px; border-radius: 16px; background: Ink.cream;
         tt := Text { x: 16px; width: parent.width - 32px; text: Nova.toast; color: Ink.bg; font-family: Ink.body; font-size: 14px; wrap: word-wrap; }
         TouchArea { clicked => { Nova.toast = ""; } }
     }

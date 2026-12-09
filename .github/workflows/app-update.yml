@@ -15,7 +15,7 @@ on:
         description: Which app
         required: true
         type: choice
-        options: [phone, messages, browser, camera, files, calendar, notes, clock, calculator, settings, store, detox, "2048", tower, weather, music, radio, mail, novagram]
+        options: [phone, messages, browser, camera, files, calendar, notes, clock, calculator, settings, store, detox, "2048", tower, weather, music, radio, mail, novagram, maps]
       version:
         description: New version of the app (higher than the current one, like 1.2)
         required: true
