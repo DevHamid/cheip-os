@@ -739,6 +739,8 @@ export global Radio {
 export struct WebTab { title: string, url: string, host: string }
 // Cheip Web: the native bar, tabs and menu over the page engine
 export global WebG {
+    // a page (a video) asked for the whole screen: no bars
+    in property <bool> full: false;
     in property <string> url: "";
     in property <string> host: "";
     in property <string> title: "";

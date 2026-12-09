@@ -237,6 +237,7 @@ fn apply(ui: &AppWindow, st: &Value) {
     g.set_progress(st.get("progress").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32);
     let loading = b("loading");
     g.set_loading(loading);
+    g.set_full(b("full"));
     g.set_can_back(b("can_back"));
     g.set_can_forward(b("can_forward"));
     g.set_secure(b("secure") || url.is_empty());

@@ -340,7 +340,10 @@ def yt_proxy_start():
                             # are all there is: hand them out at ~100 kB/s
                             # (twice a 360p video's rate) so the player never
                             # sits waiting long enough to give up
-                            if ent.get("alt_pending") and not ent.get("alt_done"):
+                            # The first 1.2 MB go out at full speed: the
+                            # player needs them to start (at 100 kB/s from
+                            # byte 0 a video took 30 s to begin, 09/12)
+                            if pos > 1200000 and ent.get("alt_pending") and not ent.get("alt_done"):
                                 time.sleep(len(b) / 100000)
                 except (BrokenPipeError, ConnectionResetError):
                     return  # the player seeked or closed
@@ -752,7 +755,16 @@ class Engine(Gtk.ApplicationWindow):
         v.connect("context-menu", lambda *a: True)
         v.connect("decide-policy", self.on_policy)
         v.connect("notify::uri", self.on_uri_yt)
+        # a video in full screen: the shell hides its bars and gives the
+        # whole screen to the page
+        v.connect("enter-fullscreen", lambda *a: self.set_full(True))
+        v.connect("leave-fullscreen", lambda *a: self.set_full(False))
         return v
+
+    def set_full(self, on):
+        self.full = on
+        GLib.idle_add(lambda: self.changed() and False)
+        return False
 
     # ---- YouTube: the video alone, without YouTube's page ----
     def on_policy(self, v, decision, kind):
@@ -1077,6 +1089,7 @@ class Engine(Gtk.ApplicationWindow):
             "tabs": tabs,
             "cur": self.cur,
             "lite": self.lite,
+            "full": bool(getattr(self, "full", False)),
         }
 
     def changed(self, *_):

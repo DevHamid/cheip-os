@@ -713,7 +713,9 @@ export component WlView inherits Rectangle {
     // room kept over the app, under the status bar (the tablet browser's
     // tabs and toolbar)
     in property <length> top-extra: 0px;
-    property <length> top: 28px + root.top-extra;
+    // the whole screen (a video in full screen): no status bar either
+    in property <bool> full: false;
+    property <length> top: root.full ? 0px : 28px + root.top-extra;
     // room kept under the app (the browser's own bar)
     in property <length> bottom: 0px;
     // the app area in points, told to the compositor so the app fits it

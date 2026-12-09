@@ -140,6 +140,8 @@ export component AppWindow inherits Window {
     property <bool> land: root.width > root.height;
     // A tablet: the browser as on a computer (tabs on top, desktop pages)
     property <bool> web-desk: Sys.dev == "tablet";
+    // the browser's page in full screen (a video): no bars, no status bar
+    property <bool> web-full: Shell.app-open && Shell.wl-app && Shell.app-id == "browser" && WebG.full;
     property <length> side-w: root.land && root.height < 600px && Sys.nav-buttons && root.unlocked && !root.kb-open ? 48px : 0px;
     property <length> nav-h: Sys.nav-buttons && root.side-w == 0px ? 40px : 0px;
     // Space at the bottom taken by the keyboard or the navigation buttons
@@ -302,7 +304,8 @@ export component AppWindow inherits Window {
             }
             if Shell.wl-app: WlView {
                 width: parent.width; height: parent.height;
-                bottom: Shell.app-id == "browser" && !root.web-desk ? 64px : 0px;
+                full: root.web-full;
+                bottom: Shell.app-id == "browser" && !root.web-desk && !root.web-full ? 64px : 0px;
                 top-extra: Shell.app-id == "browser" && root.web-desk ? 92px : 0px;
             }
             // The Calculator as its own program draws the same page: the
@@ -311,8 +314,8 @@ export component AppWindow inherits Window {
                 x: 16px + (parent.width > parent.height ? (parent.width - 32px) * 0.42 : parent.width - 32px) - 52px; y: 52px;
                 app: "calculator";
             }
-            if Shell.app-id == "browser" && !root.web-desk: WebBar { y: parent.height - 64px; width: parent.width; }
-            if Shell.app-id == "browser" && root.web-desk: WebTop { y: 28px; width: parent.width; }
+            if Shell.app-id == "browser" && !root.web-desk && !root.web-full: WebBar { y: parent.height - 64px; width: parent.width; }
+            if Shell.app-id == "browser" && root.web-desk && !root.web-full: WebTop { y: 28px; width: parent.width; }
             if Shell.app-id == "browser" && WebG.selection != "" && !WebG.menu-open && !WebG.tabs-open && !WebG.editing: WebSelBar {
                 x: (parent.width - self.width) / 2; y: parent.height - 64px - self.height - 14px;
             }
@@ -359,7 +362,7 @@ export component AppWindow inherits Window {
     // redraws when an app opens or closes, only its colour follows what is
     // under it (the wallpaper or the app)
     // (not over Detox: its home draws its own, and none at night)
-    if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !(DetoxG.active && !Shell.app-open): StatusBar {
+    if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !root.web-full && !(DetoxG.active && !Shell.app-open): StatusBar {
         system: true; y: 0; width: root.width;
         fg: Shell.app-open ? Theme.on-surface : Style.wp-ink;
         animate fg { duration: 220ms; easing: Theme.ease; }

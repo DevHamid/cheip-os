@@ -155,6 +155,11 @@ export component LockAuth inherits Rectangle {
     // landscape: what to do and Cancel on the left, the keys on the right
     property <bool> land: root.width > root.height;
     property <length> hw: root.land ? root.width / 2 : root.width;
+    // portrait: the title and the keys as one block in the middle of the
+    // screen (it sat at a fixed distance from the top: too high on tall
+    // screens), never over Cancel
+    property <length> block: root.kind == 1 ? 388px : 346px;
+    property <length> shift: max(40px, min((root.height - root.block) / 2, root.height - 126px - root.block)) - 96px;
     function code-of-path() -> string {
         return (root.path.length > 0 ? root.path[0] + "" : "") + (root.path.length > 1 ? root.path[1] + "" : "") + (root.path.length > 2 ? root.path[2] + "" : "")
             + (root.path.length > 3 ? root.path[3] + "" : "") + (root.path.length > 4 ? root.path[4] + "" : "") + (root.path.length > 5 ? root.path[5] + "" : "")
@@ -188,7 +193,7 @@ export component LockAuth inherits Rectangle {
     TouchArea { }
     property <color> ink: root.set-mode ? Theme.on-surface : #ffffff;
     Text {
-        x: 0; y: root.land ? root.height / 2 - 70px : 96px; width: root.hw;
+        x: 0; y: root.land ? root.height / 2 - 70px : 96px + root.shift; width: root.hw;
         text: root.wrong ? (root.set-mode ? "They don't match, try again" : root.kind == 1 ? "Wrong PIN" : "Wrong pattern")
             : root.set-mode ? (root.first == "" ? (root.kind == 1 ? "Choose a PIN (4 to 8 digits)" : "Draw a pattern (4 dots or more)") : (root.kind == 1 ? "Type it again" : "Draw it again"))
             : (root.kind == 1 ? "Enter your PIN" : "Draw your pattern");
@@ -196,11 +201,11 @@ export component LockAuth inherits Rectangle {
     }
     if root.kind == 1: HorizontalLayout {
         x: 0; width: root.hw;
-        y: root.land ? root.height / 2 - 26px : 140px; height: 16px; alignment: center; spacing: 12px;
+        y: root.land ? root.height / 2 - 26px : 140px + root.shift; height: 16px; alignment: center; spacing: 12px;
         for c in root.entry.character-count: Rectangle { width: 12px; height: 12px; y: 2px; border-radius: 6px; background: root.ink; }
     }
     if root.kind == 1: Rectangle {
-        y: root.land ? (root.height - self.height) / 2 : 180px; width: 3 * 84px; height: 4 * 76px;
+        y: root.land ? (root.height - self.height) / 2 : 180px + root.shift; width: 3 * 84px; height: 4 * 76px;
         x: root.land ? root.hw + (root.hw - self.width) / 2 : (root.width - self.width) / 2;
         for k[i] in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK"]: Rectangle {
             x: mod(i, 3) * 84px + 6px; y: floor(i / 3) * 76px + 4px; width: 72px; height: 68px; border-radius: kk.pressed ? 22px : 34px;
@@ -227,7 +232,7 @@ export component LockAuth inherits Rectangle {
         }
     }
     if root.kind == 2: Rectangle {
-        y: root.land ? (root.height - self.height) / 2 : 190px; width: 3 * root.dot-gap; height: self.width;
+        y: root.land ? (root.height - self.height) / 2 : 190px + root.shift; width: 3 * root.dot-gap; height: self.width;
         x: root.land ? root.hw + (root.hw - self.width) / 2 : (root.width - self.width) / 2;
         for d in 9: Rectangle {
             property <bool> on: root.has(d);
