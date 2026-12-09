@@ -67,7 +67,20 @@ fn chat_item(c: &ChatRow) -> NovaChat {
 fn push_chats(ui: &Win, v: &View) {
     let app = ui.global::<Nova>();
     let f = app.get_filter().to_lowercase();
-    let rows: Vec<NovaChat> = v.chats.iter().filter(|c| f.is_empty() || c.name.to_lowercase().contains(&f)).map(chat_item).collect();
+    // the three tabs of the Android app: people (with bots and Saved
+    // Messages), groups, channels. A search looks in all of them
+    let tab_of = |c: &ChatRow| match c.kind {
+        1 => 1,
+        2 => 2,
+        _ => 0,
+    };
+    let tab = app.get_tab();
+    let rows: Vec<NovaChat> = v.chats.iter().filter(|c| if f.is_empty() { tab_of(c) == tab } else { c.name.to_lowercase().contains(&f) }).map(chat_item).collect();
+    let mut unread = [0i32; 3];
+    for c in v.chats.iter().filter(|c| !c.muted && c.unread > 0) {
+        unread[tab_of(c) as usize] += 1;
+    }
+    app.set_tab_unread(ModelRc::new(VecModel::from(unread.to_vec())));
     app.set_chats(ModelRc::new(VecModel::from(rows)));
 }
 
@@ -150,7 +163,10 @@ fn on_event(ui: &Win, view: &Rc<RefCell<View>>, e: Ev, notify: fn(&Win, &str, &s
                 });
             }
         }
-        Ev::Me(n) => app.set_me(n.into()),
+        Ev::Me(n) => {
+            app.set_me_initial(initial(&n).into());
+            app.set_me(n.into());
+        }
         Ev::Chats(rows) => {
             v.chats = rows;
             app.set_chats_loaded(true);
@@ -274,6 +290,7 @@ pub fn demo(ui: &Win) {
     let app = ui.global::<Nova>();
     app.set_auth(if std::env::var("NOVA_DEMO").as_deref() == Ok("login") { 1 } else { 4 });
     app.set_me("Eugenio".into());
+    app.set_me_initial("E".into());
     app.set_chats_loaded(true);
     let mut v = view.borrow_mut();
     v.chats = chats;
@@ -405,7 +422,7 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
     POLL.with(|t| {
         t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(200), move || {
             let Some(ui) = w.upgrade() else { return };
-            let f = ui.global::<Nova>().get_filter().to_string();
+            let f = format!("{}|{}", ui.global::<Nova>().get_tab(), ui.global::<Nova>().get_filter());
             if LAST.with(|l| *l.borrow() != f) {
                 LAST.with(|l| *l.borrow_mut() = f);
                 push_chats(&ui, &view().borrow());
