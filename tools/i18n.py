@@ -19,6 +19,10 @@ POT = os.path.join(TR, "cheip-shell.pot")
 PROPS = r"(?:text|label|placeholder|title|detail|hint|sub|name|accessible-label|accessible-description)"
 LIT = r'"((?:[^"\\]|\\.)*)"'
 
+def SLINT():
+    # the shell's own screens and the apps it holds inside (Novagram)
+    return sorted(glob.glob(os.path.join(UI, "*.slint"))) + [os.path.join(ROOT, "apps", "novagram", "ui", "app.slint")]
+
 def visible(s):
     return re.search(r"[A-Za-z]{2}", s) is not None and not re.match(r"^M-?[0-9.]", s)
 
@@ -49,7 +53,7 @@ def mark_expr(expr):
 def mark():
     n = 0
     pat = re.compile(r"(?<![\w-])(" + PROPS + r')(\s*:\s*)((?:[^;{}"]|"(?:[^"\\]|\\.)*")*?)(;|,|\s*\})')
-    for f in sorted(glob.glob(os.path.join(UI, "*.slint"))):
+    for f in SLINT():
         src = open(f, encoding="utf-8").read()
         def rep(m):
             nonlocal n
@@ -66,7 +70,7 @@ def mark():
 
 def strings():
     seen = {}
-    for f in sorted(glob.glob(os.path.join(UI, "*.slint"))):
+    for f in SLINT():
         for i, line in enumerate(open(f, encoding="utf-8"), 1):
             for m in re.finditer(r'@tr\("((?:[^"\\]|\\.)*)"\s*=>\s*"((?:[^"\\]|\\.)*)"', line):
                 seen.setdefault(m.group(1) + "\x04" + m.group(2), []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
@@ -79,16 +83,16 @@ def strings():
     return rust_strings(seen)
 
 RUST = [os.path.join(ROOT, "shell", "src", "ctl_settings.rs")]
-HELPERS = r"\b(h|nav|sw|val|radio|act|note|off|sl|dev_str|tr)\("
+HELPERS = r"\b(h|nav|sw|val|radio|act|note|off|sl|dev_str|tr|trf)\("
 
 def rust_strings(seen):
     """String literals the Settings page helpers show, and tr("...") anywhere"""
-    files = RUST + glob.glob(os.path.join(ROOT, "shell", "src", "*.rs"))
+    files = RUST + glob.glob(os.path.join(ROOT, "shell", "src", "*.rs")) + glob.glob(os.path.join(ROOT, "apps", "novagram", "src", "*.rs"))
     for f in sorted(set(files)):
         src = open(f, encoding="utf-8").read()
         settings = f in RUST
         for m in re.finditer(HELPERS, src):
-            if not settings and m.group(1) != "tr":
+            if not settings and m.group(1) not in ("tr", "trf"):
                 continue
             i = j = m.end(); depth = 1
             while j < len(src) and depth:

@@ -84,11 +84,9 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 open_app(&ui, "mail");
             }
             "novagram" => {
-                // Novagram has no share target of its own yet: the text is
-                // ready to paste in the chat you open
-                controller::clip_copied(&text);
+                // Novagram asks which chat; the text waits in its box
                 open_app(&ui, "novagram");
-                controller::toast(&ui, "Open a chat and paste: the text is copied");
+                crate::ctl_novagram::share(&ui, &text, Vec::new());
             }
             pkg => {
                 open_app(&ui, pkg);

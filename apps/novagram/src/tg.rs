@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use grammers_client::client::{LoginToken, PasswordToken};
-use grammers_client::media::Media;
+use grammers_client::media::{Attribute, Media};
+use grammers_client::message::InputMessage;
 use grammers_client::message::Message;
 use grammers_client::peer::{Dialog, Peer};
 use grammers_client::session::types::PeerRef;
@@ -29,8 +30,28 @@ pub enum Cmd {
     Open(i64),
     Close,
     Older,
-    Send(String),
-    Delete(i32),
+    /// text, and the message it answers (0: none)
+    Send(String, i32),
+    /// files from the phone into the open chat, the text as caption
+    SendFiles(Vec<String>, String),
+    Delete(Vec<i32>),
+    /// messages of the open chat to another chat
+    Forward(Vec<i32>, i64),
+    /// a button under a bot's message (or of its keyboard): message, row, column
+    Button(i32, i32, i32),
+    /// the file of a message, into Downloads
+    Download(i32),
+    /// the people saved in the Telegram account
+    Contacts,
+    /// a public @name
+    Find(String),
+    /// a voice message recorded on the phone: the .ogg file, seconds, the
+    /// waveform as Telegram packs it
+    Voice(String, i32, Vec<u8>),
+    /// the sound of a voice message, to play it
+    Fetch(i32),
+    /// write to a person of the contacts (a chat that may not exist yet)
+    OpenUser(i64),
     Logout,
 }
 
@@ -68,6 +89,21 @@ pub struct MsgRow {
     /// "X joined the group" and the like: a line in the middle
     pub service: bool,
     pub date: i64,
+    /// the message it answers
+    pub reply: i32,
+    /// "Forwarded from X"
+    pub fwd: String,
+    /// a file that can be saved (documents, voice, video)
+    pub file: bool,
+    /// a bot's buttons, row by row
+    pub buttons: Vec<Vec<String>>,
+    /// 0 none, 1 under the message, 2 a keyboard instead of the phone's,
+    /// 3 the bot took its keyboard away
+    pub keys: i32,
+    /// a voice message: seconds and 30 bars from 0 to 31
+    pub voice: bool,
+    pub secs: i32,
+    pub wave: Vec<u8>,
 }
 
 pub enum Ev {
@@ -87,6 +123,40 @@ pub enum Ev {
     /// a message for a chat that is not on screen: who, what
     Notify(String, String),
     Sent,
+    /// a short line at the bottom ("Forwarded", what a bot answered)
+    Toast(String),
+    /// a bot's answer that waits for OK
+    Alert(String),
+    /// a link to open in the browser
+    Url(String),
+    /// text to put on the clipboard
+    Copy(String),
+    /// what is going on right now ("Sending 2 of 3"); empty when done
+    Status(String),
+    Contacts(Vec<ChatRow>),
+    /// a chat is ready: open it on screen
+    Opened(i64),
+    /// a file was saved here
+    Saved(String),
+    /// the sound of a voice message is on disk: message, file
+    Ready(i32, String),
+}
+
+/// The words in the phone's language: the shell gives its translations,
+/// the program of its own shows them as written
+pub static TR: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
+
+pub fn tr(s: &str) -> String {
+    TR.get().map(|f| f(s)).unwrap_or_else(|| s.to_string())
+}
+
+/// A sentence with %1, %2 where the names go
+pub fn trf(s: &str, args: &[&str]) -> String {
+    let mut t = tr(s);
+    for (i, a) in args.iter().enumerate() {
+        t = t.replace(&format!("%{}", i + 1), a);
+    }
+    t
 }
 
 pub fn data_dir() -> PathBuf {
@@ -125,7 +195,7 @@ fn now() -> i64 {
 }
 
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 pub fn clock(ts: i64) -> String {
     let t = local(ts);
@@ -141,7 +211,7 @@ pub fn short_when(ts: i64) -> String {
     if t.tm_year == n.tm_year && t.tm_yday == n.tm_yday {
         clock(ts)
     } else if now() - ts < 6 * 86400 && ts <= now() {
-        DAYS[(t.tm_wday as usize) % 7].to_string()
+        tr(DAYS[(t.tm_wday as usize) % 7]).chars().take(3).collect()
     } else {
         format!("{}/{}/{:02}", t.tm_mday, t.tm_mon + 1, (t.tm_year + 1900) % 100)
     }
@@ -152,13 +222,13 @@ pub fn day_label(ts: i64) -> String {
     let (t, n) = (local(ts), local(now()));
     let y = local(now() - 86400);
     if t.tm_year == n.tm_year && t.tm_yday == n.tm_yday {
-        "Today".into()
+        tr("Today")
     } else if t.tm_year == y.tm_year && t.tm_yday == y.tm_yday {
-        "Yesterday".into()
+        tr("Yesterday")
     } else if t.tm_year == n.tm_year {
-        format!("{} {}", t.tm_mday, MONTHS[(t.tm_mon as usize) % 12])
+        format!("{} {}", t.tm_mday, tr(MONTHS[(t.tm_mon as usize) % 12]))
     } else {
-        format!("{} {} {}", t.tm_mday, MONTHS[(t.tm_mon as usize) % 12], t.tm_year + 1900)
+        format!("{} {} {}", t.tm_mday, tr(MONTHS[(t.tm_mon as usize) % 12]), t.tm_year + 1900)
     }
 }
 
@@ -166,53 +236,53 @@ pub fn day_label(ts: i64) -> String {
 
 fn media_label(m: &Media) -> String {
     match m {
-        Media::Photo(_) => "Photo".into(),
-        Media::Sticker(s) => format!("{} Sticker", s.emoji()).trim().to_string(),
+        Media::Photo(_) => tr("Photo"),
+        Media::Sticker(s) => format!("{} {}", s.emoji(), tr("Sticker")).trim().to_string(),
         Media::Document(d) => {
             let mime = d.mime_type().unwrap_or("");
             if mime.starts_with("audio/ogg") {
-                "Voice message".into()
+                tr("Voice message")
             } else if mime.starts_with("audio/") {
                 match (d.performer(), d.audio_title()) {
-                    (Some(p), Some(t)) => format!("Music: {p}, {t}"),
-                    (_, Some(t)) => format!("Music: {t}"),
-                    _ => format!("Music: {}", d.name().unwrap_or("audio")),
+                    (Some(p), Some(t)) => format!("{}: {p}, {t}", tr("Music")),
+                    (_, Some(t)) => format!("{}: {t}", tr("Music")),
+                    _ => format!("{}: {}", tr("Music"), d.name().unwrap_or("audio")),
                 }
             } else if d.is_animated() {
-                "GIF".into()
+                tr("GIF")
             } else if mime.starts_with("video/") {
-                "Video".into()
+                tr("Video")
             } else {
-                format!("File: {}", d.name().filter(|n| !n.is_empty()).unwrap_or("document"))
+                format!("{}: {}", tr("File"), d.name().filter(|n| !n.is_empty()).unwrap_or("document"))
             }
         }
-        Media::Contact(c) => format!("Contact: {} {}", c.first_name(), c.last_name()).trim().to_string(),
-        Media::Poll(_) => "Poll".into(),
-        Media::Geo(_) | Media::GeoLive(_) => "Location".into(),
-        Media::Venue(_) => "Place".into(),
-        Media::Dice(_) => "Dice".into(),
+        Media::Contact(c) => format!("{}: {} {}", tr("Contact"), c.first_name(), c.last_name()).trim().to_string(),
+        Media::Poll(_) => tr("Poll"),
+        Media::Geo(_) | Media::GeoLive(_) => tr("Location"),
+        Media::Venue(_) => tr("Place"),
+        Media::Dice(_) => tr("Dice"),
         Media::WebPage(_) => String::new(),
-        _ => "Attachment".into(),
+        _ => tr("Attachment"),
     }
 }
 
 fn action_text(m: &Message) -> Option<String> {
     use tl::enums::MessageAction as A;
-    let who = m.sender().and_then(|p| p.name()).unwrap_or("Someone").to_string();
+    let who = m.sender().and_then(|p| p.name()).map(str::to_string).unwrap_or_else(|| tr("Someone"));
     Some(match m.action()? {
-        A::ChatCreate(a) => format!("{who} created the group \u{201c}{}\u{201d}", a.title),
-        A::ChannelCreate(_) => "Channel created".into(),
-        A::ChatEditTitle(a) => format!("{who} changed the name to \u{201c}{}\u{201d}", a.title),
-        A::ChatEditPhoto(_) => format!("{who} changed the picture"),
-        A::ChatDeletePhoto => format!("{who} removed the picture"),
-        A::ChatAddUser(_) => format!("{who} added someone"),
-        A::ChatDeleteUser(_) => format!("{who} left"),
-        A::ChatJoinedByLink(_) | A::ChatJoinedByRequest => format!("{who} joined"),
-        A::PinMessage => format!("{who} pinned a message"),
-        A::PhoneCall(c) => if c.video { "Video call".into() } else { "Call".into() },
-        A::ContactSignUp => format!("{who} joined Telegram"),
-        A::HistoryClear => "History cleared".into(),
-        _ => "Service message".into(),
+        A::ChatCreate(a) => trf("%1 created the group “%2”", &[&who, &a.title]),
+        A::ChannelCreate(_) => tr("Channel created"),
+        A::ChatEditTitle(a) => trf("%1 changed the name to “%2”", &[&who, &a.title]),
+        A::ChatEditPhoto(_) => trf("%1 changed the picture", &[&who]),
+        A::ChatDeletePhoto => trf("%1 removed the picture", &[&who]),
+        A::ChatAddUser(_) => trf("%1 added someone", &[&who]),
+        A::ChatDeleteUser(_) => trf("%1 left", &[&who]),
+        A::ChatJoinedByLink(_) | A::ChatJoinedByRequest => trf("%1 joined", &[&who]),
+        A::PinMessage => trf("%1 pinned a message", &[&who]),
+        A::PhoneCall(c) => if c.video { tr("Video call") } else { tr("Voice call") },
+        A::ContactSignUp => trf("%1 joined Telegram", &[&who]),
+        A::HistoryClear => tr("History cleared"),
+        _ => tr("Service message"),
     })
 }
 
@@ -232,6 +302,7 @@ fn preview(m: &Message) -> String {
 
 fn msg_row(m: &Message, group: bool) -> MsgRow {
     let date = m.date().as_second();
+    let v = voice_of(m);
     let service = m.action().is_some();
     MsgRow {
         id: m.id(),
@@ -245,7 +316,119 @@ fn msg_row(m: &Message, group: bool) -> MsgRow {
         edited: m.edit_date().is_some(),
         service,
         date,
+        reply: m.reply_to_message_id().unwrap_or(0),
+        fwd: fwd_label(m),
+        file: !service && v.is_none() && matches!(m.media(), Some(Media::Document(_))),
+        buttons: buttons(m),
+        keys: match m.reply_markup() {
+            Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(_)) => 1,
+            Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(_)) => 2,
+            Some(tl::enums::ReplyMarkup::ReplyKeyboardHide(_)) => 3,
+            _ => 0,
+        },
+        voice: v.is_some(),
+        secs: v.as_ref().map(|x| x.0).unwrap_or(0),
+        wave: v.map(|x| x.1).unwrap_or_default(),
     }
+}
+
+/// Seconds and waveform of a voice message
+fn voice_of(m: &Message) -> Option<(i32, Vec<u8>)> {
+    let Some(Media::Document(d)) = m.media() else { return None };
+    let Some(tl::enums::Document::Document(doc)) = d.raw.document.as_ref() else { return None };
+    for a in &doc.attributes {
+        if let tl::enums::DocumentAttribute::Audio(a) = a {
+            if a.voice {
+                return Some((a.duration, unpack_wave(a.waveform.as_deref().unwrap_or(&[]))));
+            }
+        }
+    }
+    None
+}
+
+/// Telegram keeps the waveform as 5-bit samples one after the other; the
+/// bubble draws 30 bars
+pub fn unpack_wave(p: &[u8]) -> Vec<u8> {
+    let mut raw = Vec::new();
+    let mut bit = 0;
+    while bit + 5 <= p.len() * 8 {
+        let (i, o) = (bit / 8, bit % 8);
+        let mut v = (p[i] as u32) >> o;
+        if o + 5 > 8 && i + 1 < p.len() {
+            v |= (p[i + 1] as u32) << (8 - o);
+        }
+        raw.push((v & 31) as u8);
+        bit += 5;
+    }
+    if raw.is_empty() {
+        return vec![10; 30];
+    }
+    (0..30).map(|k| raw[(k * raw.len() / 30).min(raw.len() - 1)]).collect()
+}
+
+/// The other way round: levels from 0 to 31 into Telegram's 5-bit packing
+pub fn pack_wave(levels: &[u8]) -> Vec<u8> {
+    let mut out = vec![0u8; (levels.len() * 5).div_ceil(8)];
+    for (k, l) in levels.iter().enumerate() {
+        let v = (*l).min(31) as u32;
+        let (i, o) = ((k * 5) / 8, (k * 5) % 8);
+        out[i] |= (v << o) as u8;
+        if o + 5 > 8 {
+            out[i + 1] |= (v >> (8 - o)) as u8;
+        }
+    }
+    out
+}
+
+fn fwd_label(m: &Message) -> String {
+    let Some(tl::enums::MessageFwdHeader::Header(h)) = m.forward_header() else { return String::new() };
+    match h.from_name {
+        Some(n) if !n.is_empty() => trf("Forwarded from %1", &[&n]),
+        _ => tr("Forwarded"),
+    }
+}
+
+/// The text of each button, row by row
+fn buttons(m: &Message) -> Vec<Vec<String>> {
+    match m.reply_markup() {
+        Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(k)) => k
+            .rows
+            .iter()
+            .map(|r| {
+                let tl::enums::KeyboardInlineButtonRow::Row(r) = r;
+                r.buttons.iter().map(|b| { let tl::enums::KeyboardInlineButton::Button(b) = b; b.text.clone() }).collect()
+            })
+            .collect(),
+        Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(k)) => k
+            .rows
+            .iter()
+            .map(|r| {
+                let tl::enums::KeyboardButtonRow::Row(r) = r;
+                r.buttons.iter().map(|b| { let tl::enums::KeyboardButton::Button(b) = b; b.text.clone() }).collect()
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// A name for a file that is not there yet in that folder
+fn free_name(dir: &std::path::Path, name: &str) -> PathBuf {
+    let name: String = name.chars().map(|c| if c == '/' || c == '\0' { '_' } else { c }).collect();
+    let name = if name.trim().is_empty() || name.starts_with('.') { format!("telegram-{}", now()) } else { name };
+    let p = dir.join(&name);
+    if !p.exists() {
+        return p;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((a, b)) if !a.is_empty() => (a.to_string(), format!(".{b}")),
+        _ => (name.clone(), String::new()),
+    };
+    (2..1000).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|p| !p.exists()).unwrap_or(p)
+}
+
+fn is_picture(path: &str) -> bool {
+    let l = path.to_lowercase();
+    [".jpg", ".jpeg", ".png", ".webp"].iter().any(|e| l.ends_with(e)) && std::fs::metadata(path).map(|m| m.len() < 10_000_000).unwrap_or(false)
 }
 
 fn chat_kind(p: &Peer) -> i32 {
@@ -283,7 +466,7 @@ fn chat_row(d: &Dialog) -> ChatRow {
     }
     ChatRow {
         id: chat_id(&d.peer_ref()),
-        name: if kind == 4 { "Saved Messages".into() } else { d.peer.name().filter(|n| !n.is_empty()).unwrap_or("Deleted account").to_string() },
+        name: if kind == 4 { tr("Saved Messages") } else { d.peer.name().filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(|| tr("Deleted account")) },
         last,
         time: short_when(date),
         unread,
@@ -301,28 +484,28 @@ fn explain(e: &InvocationError) -> String {
     let up = t.to_uppercase();
     let has = |k: &str| up.contains(k);
     if has("PHONE_NUMBER_INVALID") {
-        "That phone number is not valid. Write it with the country code, like +39 333 1234567".into()
+        tr("That phone number is not valid. Write it with the country code, like +39 333 1234567")
     } else if has("PHONE_NUMBER_BANNED") {
-        "Telegram has blocked this number".into()
+        tr("Telegram has blocked this number")
     } else if has("PHONE_CODE_INVALID") || has("PHONE_CODE_EMPTY") {
-        "The code is not right".into()
+        tr("The code is not right")
     } else if has("PHONE_CODE_EXPIRED") {
-        "The code expired. Go back and ask for a new one".into()
+        tr("The code expired. Go back and ask for a new one")
     } else if has("PASSWORD_HASH_INVALID") {
-        "The password is not right".into()
+        tr("The password is not right")
     } else if has("FLOOD_WAIT") || has("FLOOD_PREMIUM_WAIT") {
         let secs: u64 = t.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0);
-        if secs >= 120 { format!("Too many tries. Telegram asks to wait {} minutes", secs.div_ceil(60)) } else { format!("Too many tries. Wait {} seconds", secs.max(1)) }
+        if secs >= 120 { trf("Too many tries. Telegram asks to wait %1 minutes", &[&secs.div_ceil(60).to_string()]) } else { trf("Too many tries. Wait %1 seconds", &[&secs.max(1).to_string()]) }
     } else if has("API_ID_INVALID") || has("API_ID_PUBLISHED_FLOOD") {
-        "Telegram refused this app's key (api_id and api_hash)".into()
+        tr("Telegram refused this app's key (api_id and api_hash)")
     } else if has("AUTH_KEY_UNREGISTERED") || has("SESSION_REVOKED") || has("USER_DEACTIVATED") {
-        "This device was signed out of the account. Sign in again".into()
+        tr("This device was signed out of the account. Sign in again")
     } else if has("CHAT_WRITE_FORBIDDEN") || has("USER_BANNED_IN_CHANNEL") || has("CHAT_SEND_PLAIN_FORBIDDEN") {
-        "You cannot write in this chat".into()
+        tr("You cannot write in this chat")
     } else if has("MESSAGE_DELETE_FORBIDDEN") {
-        "This message cannot be deleted".into()
+        tr("This message cannot be deleted")
     } else if matches!(e, InvocationError::Io(_)) || has("DROPPED") || has("CONNECTION") || has("TIMED OUT") || has("READ ERROR") {
-        "No connection to Telegram. Check Wi-Fi or data".into()
+        tr("No connection to Telegram. Check Wi-Fi or data")
     } else {
         format!("Telegram: {}", t.chars().take(120).collect::<String>())
     }
@@ -344,6 +527,8 @@ struct Worker {
     token: Option<LoginToken>,
     pass: Option<PasswordToken>,
     peers: HashMap<i64, (PeerRef, ChatRow)>,
+    /// people of the contacts and found by @name, who may have no chat yet
+    people: HashMap<i64, (PeerRef, ChatRow)>,
     open: Option<Open>,
 }
 
@@ -512,8 +697,246 @@ impl Worker {
                     }
                 }
             }
+            Update::Raw(r) => {
+                // a Telegram call: Novagram cannot answer it yet, it says who is calling
+                if let tl::enums::Update::PhoneCall(c) = &r.raw {
+                    if let tl::enums::PhoneCall::Requested(c) = &c.phone_call {
+                        let who = self.peers.get(&c.admin_id).map(|(_, r)| r.name.clone()).unwrap_or_else(|| tr("Someone"));
+                        let what = if c.video { tr("Telegram video call. Answer it on another device") } else { tr("Telegram call. Answer it on another device") };
+                        self.ev(Ev::Notify(who, what));
+                    }
+                }
+            }
             _ => {}
         }
+    }
+
+    /// A message into the open chat; it shows up there and in the list
+    async fn post(&mut self, msg: InputMessage) -> bool {
+        let Some(o) = self.open.as_ref() else { return false };
+        let (id, peer, group) = (o.id, o.peer, o.group);
+        match self.client.send_message(peer, msg).await {
+            Ok(m) => {
+                self.ev(Ev::Message(id, msg_row(&m, group)));
+                if let Some((_, r)) = self.peers.get_mut(&id) {
+                    r.last = preview(&m);
+                    r.date = m.date().as_second();
+                    r.time = short_when(r.date);
+                    r.out = true;
+                }
+                self.push_chats();
+                self.ev(Ev::Sent);
+                self.photo(id, &m).await;
+                true
+            }
+            Err(e) => {
+                self.ev(Ev::Error(explain(&e)));
+                false
+            }
+        }
+    }
+
+    async fn one(&self, mid: i32) -> Option<Message> {
+        let o = self.open.as_ref()?;
+        match self.client.get_messages_by_id(o.peer, &[mid]).await {
+            Ok(mut v) => v.pop().flatten(),
+            Err(e) => {
+                self.ev(Ev::Error(explain(&e)));
+                None
+            }
+        }
+    }
+
+    /// A bot's button: a callback asks the bot, a link opens, a keyboard
+    /// button writes its text
+    async fn button(&mut self, mid: i32, row: usize, col: usize) {
+        let Some(m) = self.one(mid).await else { return };
+        let Some(o) = self.open.as_ref() else { return };
+        let peer = o.peer;
+        match m.reply_markup() {
+            Some(tl::enums::ReplyMarkup::ReplyInlineMarkup(k)) => {
+                let Some(tl::enums::KeyboardInlineButtonRow::Row(r)) = k.rows.get(row) else { return };
+                let Some(tl::enums::KeyboardInlineButton::Button(b)) = r.buttons.get(col) else { return };
+                use tl::enums::InlineButtonType as T;
+                match &b.r#type {
+                    T::Callback(c) => {
+                        if c.requires_password {
+                            self.ev(Ev::Toast(tr("This button needs the account password: use the official app")));
+                            return;
+                        }
+                        let req = tl::functions::messages::GetBotCallbackAnswer { game: false, peer: (&peer).into(), msg_id: mid, data: Some(c.data.clone()), password: None };
+                        match self.client.invoke(&req).await {
+                            Ok(tl::enums::messages::BotCallbackAnswer::Answer(a)) => {
+                                if let Some(u) = a.url.filter(|u| !u.is_empty()) {
+                                    self.ev(Ev::Url(u));
+                                }
+                                if let Some(t) = a.message.filter(|t| !t.is_empty()) {
+                                    self.ev(if a.alert { Ev::Alert(t) } else { Ev::Toast(t) });
+                                }
+                            }
+                            Err(e) => {
+                                // a bot that does not answer in time is no fault of the user
+                                if !e.to_string().to_uppercase().contains("TIMEOUT") {
+                                    self.ev(Ev::Error(explain(&e)));
+                                }
+                            }
+                        }
+                    }
+                    T::Url(u) => self.ev(Ev::Url(u.url.clone())),
+                    T::UrlAuth(u) => self.ev(Ev::Url(u.url.clone())),
+                    T::WebView(u) => self.ev(Ev::Url(u.url.clone())),
+                    T::Copy(c) => {
+                        self.ev(Ev::Copy(c.copy_text.clone()));
+                        self.ev(Ev::Toast(tr("Copied")));
+                    }
+                    T::SwitchInline(_) | T::Game | T::Buy => self.ev(Ev::Toast(tr("This button works only in the official app for now"))),
+                    _ => {}
+                }
+            }
+            Some(tl::enums::ReplyMarkup::ReplyKeyboardMarkup(k)) => {
+                let Some(tl::enums::KeyboardButtonRow::Row(r)) = k.rows.get(row) else { return };
+                let Some(tl::enums::KeyboardButton::Button(b)) = r.buttons.get(col) else { return };
+                match b.r#type {
+                    tl::enums::ButtonType::Default => {
+                        let msg = InputMessage::new().text(b.text.as_str());
+                        self.post(msg).await;
+                    }
+                    _ => self.ev(Ev::Toast(tr("This button works only in the official app for now"))),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The file of a message into Downloads
+    async fn download(&mut self, mid: i32) {
+        let Some(m) = self.one(mid).await else { return };
+        let name = match m.media() {
+            Some(Media::Document(d)) => d.name().filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(|| {
+                let ext = d.mime_type().and_then(|t| t.split('/').nth(1)).unwrap_or("bin").to_string();
+                format!("telegram-{mid}.{ext}")
+            }),
+            Some(Media::Photo(_)) => format!("telegram-{mid}.jpg"),
+            _ => return,
+        };
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+        let dir = home.join("Downloads");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = free_name(&dir, &name);
+        self.ev(Ev::Status(trf("Saving %1", &[&name])));
+        let part = dir.join(format!(".{}.part", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+        match m.download_media(&part).await {
+            Ok(true) => {
+                let _ = std::fs::rename(&part, &path);
+                self.ev(Ev::Saved(path.to_string_lossy().to_string()));
+            }
+            Ok(false) => self.ev(Ev::Toast(tr("Nothing to save in this message"))),
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                self.ev(Ev::Error(trf("Could not save it: %1", &[&e.to_string()])));
+            }
+        }
+        self.ev(Ev::Status(String::new()));
+    }
+
+    /// The sound of a voice message, kept in the app's folder
+    async fn fetch(&mut self, mid: i32) {
+        let Some(o) = self.open.as_ref() else { return };
+        let dir = data_dir().join("voice");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join(format!("{}-{mid}.ogg", o.id));
+        if !path.exists() {
+            let part = dir.join(format!("{}-{mid}.part", o.id));
+            let Some(m) = self.one(mid).await else { return };
+            if !m.download_media(&part).await.unwrap_or(false) {
+                let _ = std::fs::remove_file(&part);
+                self.ev(Ev::Toast(tr("Could not load the voice message")));
+                return;
+            }
+            let _ = std::fs::rename(&part, &path);
+        }
+        self.ev(Ev::Ready(mid, path.to_string_lossy().to_string()));
+    }
+
+    fn person(&mut self, u: grammers_client::peer::User, how: String) -> Option<ChatRow> {
+        let auth = match &u.raw {
+            tl::enums::User::User(x) if !x.min => x.access_hash.map(grammers_client::session::types::PeerAuth::from_hash),
+            _ => None,
+        }?;
+        let pr = PeerRef { id: u.id(), auth };
+        let name = u.full_name();
+        let row = ChatRow {
+            id: chat_id(&pr),
+            name: if name.trim().is_empty() { tr("Deleted account") } else { name },
+            last: how,
+            kind: if u.is_bot() { 3 } else { 0 },
+            ..Default::default()
+        };
+        self.people.insert(row.id, (pr, row.clone()));
+        Some(row)
+    }
+
+    async fn contacts(&mut self) {
+        match self.client.invoke(&tl::functions::contacts::GetContacts { hash: 0 }).await {
+            Ok(tl::enums::contacts::Contacts::Contacts(c)) => {
+                let mut rows = Vec::new();
+                for u in c.users {
+                    let u = grammers_client::peer::User::from_raw(&self.client, u);
+                    let how = match (u.username(), u.phone()) {
+                        (Some(n), _) => format!("@{n}"),
+                        (_, Some(p)) => format!("+{p}"),
+                        _ => String::new(),
+                    };
+                    if let Some(r) = self.person(u, how) {
+                        rows.push(r);
+                    }
+                }
+                rows.sort_by_key(|r| r.name.to_lowercase());
+                self.ev(Ev::Contacts(rows));
+            }
+            Ok(_) => self.ev(Ev::Contacts(Vec::new())),
+            Err(e) => self.ev(Ev::Error(explain(&e))),
+        }
+    }
+
+    /// A public @name: a person, a bot, a group or a channel
+    async fn find(&mut self, name: &str) {
+        let name = name.trim().trim_start_matches("https://").trim_start_matches("t.me/").trim_start_matches('@').to_string();
+        if name.len() < 4 {
+            self.ev(Ev::Toast(tr("Write at least 4 letters of the @name")));
+            return;
+        }
+        self.ev(Ev::Status(trf("Looking for @%1", &[&name])));
+        let nobody = trf("Nobody is called @%1 on Telegram", &[&name]);
+        match self.client.resolve_username(&name).await {
+            Ok(Some(p)) => {
+                let row = match p {
+                    Peer::User(u) => self.person(u, format!("@{name}")),
+                    other => match other.to_ref().await {
+                        Ok(Some(pr)) => {
+                            let row = ChatRow { id: chat_id(&pr), name: other.name().unwrap_or(&name).to_string(), last: format!("@{name}"), kind: chat_kind(&other), ..Default::default() };
+                            self.people.insert(row.id, (pr, row.clone()));
+                            Some(row)
+                        }
+                        _ => None,
+                    },
+                };
+                match row {
+                    Some(r) => self.ev(Ev::Contacts(vec![r])),
+                    None => self.ev(Ev::Toast(trf("@%1 cannot be opened", &[&name]))),
+                }
+            }
+            Ok(None) => self.ev(Ev::Toast(nobody)),
+            Err(e) => {
+                let t = e.to_string().to_uppercase();
+                if t.contains("USERNAME_NOT_OCCUPIED") || t.contains("USERNAME_INVALID") {
+                    self.ev(Ev::Toast(nobody));
+                } else {
+                    self.ev(Ev::Error(explain(&e)));
+                }
+            }
+        }
+        self.ev(Ev::Status(String::new()));
     }
 
     async fn signed_in(&mut self) {
@@ -534,7 +957,7 @@ impl Worker {
             Cmd::Phone(p) => {
                 let phone: String = p.chars().filter(|c| c.is_ascii_digit() || *c == '+').collect();
                 if phone.trim_start_matches('+').len() < 7 {
-                    self.ev(Ev::Error("Write your phone number with the country code, like +39 333 1234567".into()));
+                    self.ev(Ev::Error(tr("Write your phone number with the country code, like +39 333 1234567")));
                     return false;
                 }
                 self.ev(Ev::Busy(true));
@@ -561,9 +984,9 @@ impl Worker {
                         self.pass = Some(p);
                         self.ev(Ev::Auth(3, hint));
                     }
-                    Err(SignInError::InvalidCode) => self.ev(Ev::Error("The code is not right".into())),
-                    Err(SignInError::SignUpRequired) => self.ev(Ev::Error("This number has no Telegram account yet. Make one with the official app first".into())),
-                    Err(SignInError::InvalidPassword(_)) => self.ev(Ev::Error("The password is not right".into())),
+                    Err(SignInError::InvalidCode) => self.ev(Ev::Error(tr("The code is not right"))),
+                    Err(SignInError::SignUpRequired) => self.ev(Ev::Error(tr("This number has no Telegram account yet. Make one with the official app first"))),
+                    Err(SignInError::InvalidPassword(_)) => self.ev(Ev::Error(tr("The password is not right"))),
                     Err(SignInError::Other(e)) => self.ev(Ev::Error(explain(&e))),
                     #[allow(unreachable_patterns)]
                     Err(e) => self.ev(Ev::Error(e.to_string())),
@@ -577,7 +1000,7 @@ impl Worker {
                     Ok(_) => self.signed_in().await,
                     Err(SignInError::InvalidPassword(p)) => {
                         self.pass = Some(p);
-                        self.ev(Ev::Error("The password is not right".into()));
+                        self.ev(Ev::Error(tr("The password is not right")));
                     }
                     Err(SignInError::Other(e)) => self.ev(Ev::Error(explain(&e))),
                     Err(e) => self.ev(Ev::Error(e.to_string())),
@@ -597,35 +1020,75 @@ impl Worker {
             }
             Cmd::Close => self.open = None,
             Cmd::Older => self.history(true).await,
-            Cmd::Send(text) => {
+            Cmd::Send(text, reply) => {
                 let text = text.trim().to_string();
-                let Some(o) = self.open.as_ref() else { return false };
                 if text.is_empty() {
                     return false;
                 }
-                let (id, peer, group) = (o.id, o.peer, o.group);
-                match self.client.send_message(peer, text.as_str()).await {
-                    Ok(m) => {
-                        self.ev(Ev::Message(id, msg_row(&m, group)));
-                        if let Some((_, r)) = self.peers.get_mut(&id) {
-                            r.last = preview(&m);
-                            r.date = m.date().as_second();
-                            r.time = short_when(r.date);
-                            r.out = true;
+                let msg = InputMessage::new().text(text.as_str()).reply_to((reply > 0).then_some(reply));
+                self.post(msg).await;
+            }
+            Cmd::SendFiles(paths, caption) => {
+                let total = paths.len();
+                for (i, path) in paths.iter().enumerate() {
+                    self.ev(Ev::Status(if total > 1 { trf("Sending %1 of %2", &[&(i + 1).to_string(), &total.to_string()]) } else { tr("Sending") }));
+                    let up = match self.client.upload_file(path).await {
+                        Ok(u) => u,
+                        Err(e) => {
+                            self.ev(Ev::Error(trf("Could not read %1: %2", &[&file_name(path), &e.to_string()])));
+                            continue;
                         }
-                        self.push_chats();
-                        self.ev(Ev::Sent);
+                    };
+                    let cap = if i == 0 { caption.trim() } else { "" };
+                    let msg = InputMessage::new().text(cap);
+                    let msg = if is_picture(path) { msg.photo(up) } else { msg.document(up) };
+                    if !self.post(msg).await {
+                        break;
                     }
+                }
+                self.ev(Ev::Status(String::new()));
+            }
+            Cmd::Voice(path, secs, wave) => {
+                self.ev(Ev::Status(tr("Sending")));
+                match self.client.upload_file(&path).await {
+                    Ok(up) => {
+                        let msg = InputMessage::new().text("").document(up).mime_type("audio/ogg").attribute(Attribute::Voice { duration: std::time::Duration::from_secs(secs.max(1) as u64), waveform: Some(wave) });
+                        self.post(msg).await;
+                    }
+                    Err(e) => self.ev(Ev::Error(trf("Could not read the recording: %1", &[&e.to_string()]))),
+                }
+                let _ = std::fs::remove_file(&path);
+                self.ev(Ev::Status(String::new()));
+            }
+            Cmd::Delete(ids) => {
+                let Some(o) = self.open.as_ref() else { return false };
+                let (id, peer) = (o.id, o.peer);
+                match self.client.delete_messages(peer, &ids).await {
+                    Ok(_) => self.ev(Ev::Deleted(id, ids)),
                     Err(e) => self.ev(Ev::Error(explain(&e))),
                 }
             }
-            Cmd::Delete(mid) => {
+            Cmd::Forward(ids, to) => {
                 let Some(o) = self.open.as_ref() else { return false };
-                let (id, peer) = (o.id, o.peer);
-                match self.client.delete_messages(peer, &[mid]).await {
-                    Ok(_) => self.ev(Ev::Deleted(id, vec![mid])),
+                let from = o.peer;
+                let Some((dest, row)) = self.peers.get(&to).cloned() else { return false };
+                match self.client.forward_messages(dest, &ids, from).await {
+                    Ok(_) => self.ev(Ev::Toast(trf("Forwarded to %1", &[&row.name]))),
                     Err(e) => self.ev(Ev::Error(explain(&e))),
                 }
+            }
+            Cmd::Button(mid, row, col) => self.button(mid, row.max(0) as usize, col.max(0) as usize).await,
+            Cmd::Download(mid) => self.download(mid).await,
+            Cmd::Fetch(mid) => self.fetch(mid).await,
+            Cmd::Contacts => self.contacts().await,
+            Cmd::Find(name) => self.find(&name).await,
+            Cmd::OpenUser(uid) => {
+                if !self.peers.contains_key(&uid) {
+                    let Some(p) = self.people.get(&uid).cloned() else { return false };
+                    self.peers.insert(uid, p);
+                    self.push_chats();
+                }
+                self.ev(Ev::Opened(uid));
             }
             Cmd::Logout => {
                 let _ = self.client.sign_out().await;
@@ -638,12 +1101,16 @@ impl Worker {
     }
 }
 
+fn file_name(p: &str) -> String {
+    std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string())
+}
+
 fn subtitle(r: &ChatRow) -> String {
     match r.kind {
-        1 => "group".into(),
-        2 => "channel".into(),
-        3 => "bot".into(),
-        4 => "your own notes and files".into(),
+        1 => tr("Group"),
+        2 => tr("Channel"),
+        3 => tr("Bot"),
+        4 => tr("your own notes and files"),
         _ => String::new(),
     }
 }
@@ -661,7 +1128,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
                     let _ = std::fs::create_dir_all(data_dir());
                     let _ = std::fs::write(api_file(), serde_json::json!({ "id": id, "hash": hash.trim() }).to_string());
                 }
-                Some(Cmd::Api(..)) => send(Ev::Error("Both come from my.telegram.org: a number and a long code".into())),
+                Some(Cmd::Api(..)) => send(Ev::Error(tr("Both come from my.telegram.org: a number and a long code"))),
                 Some(_) => {}
                 None => return,
             }
@@ -676,7 +1143,7 @@ async fn run(mut rx: mpsc::UnboundedReceiver<Cmd>, mut send: Box<dyn Fn(Ev) + Se
         let SenderPool { runner, updates, handle } = SenderPool::with_configuration(Arc::clone(&session), api_id, params);
         let client = Client::new(handle);
         let pool = tokio::spawn(runner.run());
-        let mut w = Worker { client: client.clone(), session: Arc::clone(&session), hash, send, token: None, pass: None, peers: HashMap::new(), open: None };
+        let mut w = Worker { client: client.clone(), session: Arc::clone(&session), hash, send, token: None, pass: None, peers: HashMap::new(), people: HashMap::new(), open: None };
 
         w.ev(Ev::Busy(true));
         let authed = loop {
@@ -745,7 +1212,7 @@ pub fn start(send: impl Fn(Ev) + Send + 'static) -> mpsc::UnboundedSender<Cmd> {
         let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
             Ok(rt) => rt,
             Err(e) => {
-                send(Ev::Error(format!("Could not start: {e}")));
+                send(Ev::Error(trf("Could not start: %1", &[&e.to_string()])));
                 return;
             }
         };

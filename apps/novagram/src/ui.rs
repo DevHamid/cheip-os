@@ -9,11 +9,14 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::tg::{self, ChatRow, Cmd, Ev, MsgRow};
 use super::Win;
-use crate::{Nova, NovaChat, NovaMsg};
+use crate::{Nova, NovaChat, NovaMsg, NovaRow};
 
 thread_local! {
     static VIEW: Rc<RefCell<View>> = Rc::new(RefCell::new(View::default()));
     static TX: RefCell<Option<UnboundedSender<Cmd>>> = const { RefCell::new(None) };
+    static REC_TICK: slint::Timer = slint::Timer::default();
+    static PLAY_TICK: slint::Timer = slint::Timer::default();
+    static TOAST: slint::Timer = slint::Timer::default();
 }
 
 fn view() -> Rc<RefCell<View>> {
@@ -34,6 +37,18 @@ struct View {
     open: i64,
     msgs: Vec<MsgRow>,
     photos: std::collections::HashMap<i32, slint::Image>,
+    /// messages chosen with a long press
+    sel: std::collections::BTreeSet<i32>,
+    /// the message being answered
+    reply: i32,
+    /// contacts and people found by @name
+    people: Vec<ChatRow>,
+    /// the voice message playing (and whether it is paused)
+    playing: Option<(i32, bool)>,
+    progress: f32,
+    rec_started: Option<std::time::Instant>,
+    /// files shared from another app, waiting for a chat
+    share_files: Vec<String>,
 }
 
 fn initial(s: &str) -> String {
@@ -98,7 +113,21 @@ fn msg_items(v: &View) -> Vec<NovaMsg> {
         let sender = if m.sender != who { m.sender.clone() } else { String::new() };
         who = if m.service { String::new() } else { m.sender.clone() };
         let photo = v.photos.get(&m.id).cloned();
+        let (reply_who, reply_text) = quote(v, m.reply);
+        let rows: Vec<NovaRow> = if m.keys == 1 { m.buttons.iter().map(|r| NovaRow { items: ModelRc::new(VecModel::from(r.iter().map(|b| slint::SharedString::from(b.as_str())).collect::<Vec<_>>())) }).collect() } else { Vec::new() };
+        let playing = v.playing.is_some_and(|(id, paused)| id == m.id && !paused);
         out.push(NovaMsg {
+            reply_who: reply_who.into(),
+            reply_text: reply_text.into(),
+            fwd: m.fwd.clone().into(),
+            file: m.file,
+            rows: ModelRc::new(VecModel::from(rows)),
+            voice: m.voice,
+            secs: m.secs,
+            wave: ModelRc::new(VecModel::from(m.wave.iter().map(|x| *x as i32).collect::<Vec<_>>())),
+            playing,
+            progress: if v.playing.is_some_and(|(id, _)| id == m.id) { v.progress } else { 0.0 },
+            sel: v.sel.contains(&m.id),
             id: m.id,
             out: m.out,
             text: m.text.clone().into(),
@@ -116,9 +145,43 @@ fn msg_items(v: &View) -> Vec<NovaMsg> {
     out
 }
 
+/// Who wrote the message being answered, and its first line
+fn quote(v: &View, id: i32) -> (String, String) {
+    if id <= 0 {
+        return (String::new(), String::new());
+    }
+    match v.msgs.iter().find(|m| m.id == id) {
+        Some(m) => {
+            let who = if m.out { tg::tr("You") } else if !m.sender.is_empty() { m.sender.clone() } else { v.chats.iter().find(|c| c.id == v.open).map(|c| c.name.clone()).unwrap_or_default() };
+            let what = if m.text.is_empty() { m.media.clone() } else { m.text.split_whitespace().collect::<Vec<_>>().join(" ") };
+            (who, what)
+        }
+        None => (tg::tr("Reply"), tg::tr("An earlier message")),
+    }
+}
+
+fn rows_model(b: &[Vec<String>]) -> ModelRc<NovaRow> {
+    let rows: Vec<NovaRow> = b.iter().map(|r| NovaRow { items: ModelRc::new(VecModel::from(r.iter().map(|x| slint::SharedString::from(x.as_str())).collect::<Vec<_>>())) }).collect();
+    ModelRc::new(VecModel::from(rows))
+}
+
 fn push_msgs(ui: &Win, v: &View, to_bottom: bool) {
     let app = ui.global::<Nova>();
     app.set_msgs(ModelRc::new(VecModel::from(msg_items(v))));
+    // a bot's keyboard: the newest one it sent, until it takes it away
+    match v.msgs.iter().rev().find(|m| !m.out && (m.keys == 2 || m.keys == 3)) {
+        Some(m) if m.keys == 2 => {
+            if app.get_keyboard_msg() != m.id {
+                app.set_show_keys(true);
+            }
+            app.set_keyboard(rows_model(&m.buttons));
+            app.set_keyboard_msg(m.id);
+        }
+        _ => {
+            app.set_keyboard(ModelRc::default());
+            app.set_keyboard_msg(0);
+        }
+    }
     if to_bottom {
         // after the list has laid the new rows out
         let w = ui.as_weak();
@@ -129,6 +192,153 @@ fn push_msgs(ui: &Win, v: &View, to_bottom: bool) {
             }
         });
     }
+}
+
+
+fn toast(ui: &Win, text: &str) {
+    let app = ui.global::<Nova>();
+    app.set_toast(text.into());
+    let w = ui.as_weak();
+    let t = text.to_string();
+    TOAST.with(|tm| {
+        tm.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(2600), move || {
+            if let Some(ui) = w.upgrade() {
+                let app = ui.global::<Nova>();
+                if app.get_toast() == t.as_str() {
+                    app.set_toast("".into());
+                }
+            }
+        })
+    });
+}
+
+fn copy_text(text: &str) {
+    let _ = std::process::Command::new("wl-copy").arg(text).spawn();
+}
+
+/// Only the rows whose tick changed are touched: the list keeps its place
+fn push_sel(ui: &Win, v: &View) {
+    let app = ui.global::<Nova>();
+    let model = app.get_msgs();
+    for i in 0..model.row_count() {
+        if let Some(mut r) = model.row_data(i) {
+            let on = v.sel.contains(&r.id);
+            if r.sel != on {
+                r.sel = on;
+                model.set_row_data(i, r);
+            }
+        }
+    }
+    app.set_sel_count(v.sel.len() as i32);
+    app.set_sel_mine(v.msgs.iter().filter(|m| v.sel.contains(&m.id)).all(|m| m.out));
+}
+
+fn clear_sel(ui: &Win) {
+    let vw = view();
+    let mut v = vw.borrow_mut();
+    v.sel.clear();
+    ui.global::<Nova>().set_selecting(false);
+    push_sel(ui, &v);
+}
+
+fn set_reply(ui: &Win, id: i32) {
+    let vw = view();
+    let mut v = vw.borrow_mut();
+    let (who, what) = quote(&v, id);
+    v.reply = id;
+    let app = ui.global::<Nova>();
+    app.set_reply_who(who.into());
+    app.set_reply_text(what.into());
+    app.set_reply_id(id);
+}
+
+/// Every chat, for choosing where to share or forward
+fn push_all(ui: &Win, v: &View) {
+    let app = ui.global::<Nova>();
+    let f = app.get_pick_filter().to_lowercase();
+    let rows: Vec<NovaChat> = v.chats.iter().filter(|c| c.kind != 2 || c.out).filter(|c| f.is_empty() || c.name.to_lowercase().contains(&f)).map(chat_item).collect();
+    app.set_all_chats(ModelRc::new(VecModel::from(rows)));
+}
+
+fn push_people(ui: &Win, v: &View) {
+    let app = ui.global::<Nova>();
+    let f = app.get_people_filter().to_lowercase();
+    let f = f.trim_start_matches('@');
+    let rows: Vec<NovaChat> = v.people.iter().filter(|c| f.is_empty() || c.name.to_lowercase().contains(f) || c.last.to_lowercase().contains(f)).map(chat_item).collect();
+    app.set_contacts(ModelRc::new(VecModel::from(rows)));
+}
+
+/// The play button and the bars of the voice message that is playing
+fn set_playing(ui: &Win, v: &View) {
+    let model = ui.global::<Nova>().get_msgs();
+    for i in 0..model.row_count() {
+        if let Some(mut r) = model.row_data(i) {
+            if !r.voice {
+                continue;
+            }
+            let (on, prog) = match v.playing {
+                Some((id, paused)) if id == r.id => (!paused, v.progress),
+                _ => (false, 0.0),
+            };
+            if r.playing != on || (r.progress - prog).abs() > 0.001 {
+                r.playing = on;
+                r.progress = prog;
+                model.set_row_data(i, r);
+            }
+        }
+    }
+}
+
+/// A chat on screen (from the list, from a contact, from sharing)
+fn open_chat(ui: &Win, id: i64) {
+    let app = ui.global::<Nova>();
+    let vw = view();
+    let mut v = vw.borrow_mut();
+    let Some(c) = v.chats.iter().find(|c| c.id == id).cloned() else { return };
+    if v.playing.take().is_some() {
+        if let Some(h) = HOST.get() {
+            (h.stop)();
+        }
+    }
+    v.open = id;
+    v.msgs.clear();
+    v.photos.clear();
+    v.sel.clear();
+    v.reply = 0;
+    app.set_selecting(false);
+    app.set_reply_id(0);
+    app.set_draft("".into());
+    app.set_keyboard(ModelRc::default());
+    app.set_keyboard_msg(0);
+    app.set_chat_name(c.name.clone().into());
+    app.set_chat_sub("".into());
+    app.set_chat_initial(initial(&c.name).into());
+    app.set_chat_hue(hue(id));
+    app.set_chat_kind(c.kind);
+    app.set_more(false);
+    app.set_loading(true);
+    // a channel is for reading
+    app.set_can_write(c.kind != 2);
+    app.set_msgs(ModelRc::default());
+    app.set_chatting(true);
+    send(Cmd::Open(id));
+}
+
+/// Another app shares text (or files) into Novagram: a chat is chosen, the
+/// text waits in its box, the files go
+pub fn share(ui: &Win, text: &str, files: Vec<String>, notify: fn(&Win, &str, &str)) {
+    start(ui, notify);
+    let app = ui.global::<Nova>();
+    let what = if files.is_empty() { text.to_string() } else if files.len() == 1 { tg_name(&files[0]) } else { tg::trf("%1 files", &[&files.len().to_string()]) };
+    view().borrow_mut().share_files = files;
+    app.set_share_what(what.into());
+    app.set_pick_filter("".into());
+    app.set_picking(1);
+    push_all(ui, &view().borrow());
+}
+
+fn tg_name(p: &str) -> String {
+    std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
 }
 
 fn on_event(ui: &Win, view: &Rc<RefCell<View>>, e: Ev, notify: fn(&Win, &str, &str)) {
@@ -171,6 +381,9 @@ fn on_event(ui: &Win, view: &Rc<RefCell<View>>, e: Ev, notify: fn(&Win, &str, &s
             v.chats = rows;
             app.set_chats_loaded(true);
             push_chats(ui, &v);
+            if app.get_picking() > 0 {
+                push_all(ui, &v);
+            }
         }
         Ev::Messages(id, name, sub, rows, more, older) => {
             if id != v.open {
@@ -235,7 +448,82 @@ fn on_event(ui: &Win, view: &Rc<RefCell<View>>, e: Ev, notify: fn(&Win, &str, &s
             }
         }
         Ev::Notify(title, text) => notify(ui, &title, &text),
-        Ev::Sent => {}
+        Ev::Sent => {
+            v.reply = 0;
+            app.set_reply_id(0);
+        }
+        Ev::Toast(t) => {
+            drop(v);
+            toast(ui, &t);
+        }
+        Ev::Alert(t) => app.set_alert(t.into()),
+        Ev::Url(u) => {
+            if let Some(h) = HOST.get() {
+                (h.open_url)(ui, &u);
+            }
+        }
+        Ev::Copy(t) => copy_text(&t),
+        Ev::Status(t) => app.set_status(t.into()),
+        Ev::Contacts(rows) => {
+            app.set_contacts_loaded(true);
+            // an @name found: on top, and the search shows it
+            if rows.len() == 1 && !v.people.iter().any(|p| p.id == rows[0].id) && rows[0].last.starts_with('@') && app.get_people_filter() != "" {
+                v.people.insert(0, rows[0].clone());
+                app.set_people_filter(rows[0].last.trim_start_matches('@').into());
+            } else if rows.len() == 1 {
+                if !v.people.iter().any(|p| p.id == rows[0].id) {
+                    v.people.insert(0, rows[0].clone());
+                }
+            } else {
+                v.people = rows;
+            }
+            push_people(ui, &v);
+        }
+        Ev::Opened(id) => {
+            drop(v);
+            app.set_new_chat(false);
+            open_chat(ui, id);
+        }
+        Ev::Saved(path) => {
+            drop(v);
+            toast(ui, &tg::trf("Saved in Downloads: %1", &[&tg_name(&path)]));
+        }
+        Ev::Ready(mid, path) => {
+            let Some(h) = HOST.get() else { return };
+            if v.msgs.iter().all(|m| m.id != mid) {
+                return;
+            }
+            if !(h.play)(&path) {
+                drop(v);
+                toast(ui, &tg::tr("Could not play it"));
+                return;
+            }
+            v.playing = Some((mid, false));
+            v.progress = 0.0;
+            set_playing(ui, &v);
+            let w = ui.as_weak();
+            PLAY_TICK.with(|t| {
+                t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
+                    let Some(ui) = w.upgrade() else { return };
+                    let vw = VIEW.with(|v| v.clone());
+                    let mut v = vw.borrow_mut();
+                    if v.playing.is_none() {
+                        PLAY_TICK.with(|t| t.stop());
+                        return;
+                    }
+                    let (pos, len, going) = (h.play_pos)();
+                    if !going {
+                        v.playing = None;
+                        v.progress = 0.0;
+                        set_playing(&ui, &v);
+                        PLAY_TICK.with(|t| t.stop());
+                        return;
+                    }
+                    v.progress = if len > 0.0 { (pos / len).clamp(0.0, 1.0) as f32 } else { 0.0 };
+                    set_playing(&ui, &v);
+                })
+            });
+        }
     }
 }
 
@@ -277,6 +565,7 @@ pub fn demo(ui: &Win) {
         edited: id == 4,
         service: false,
         date: now - ago,
+        ..Default::default()
     };
     let mut msgs = vec![
         m(1, false, "Has anyone tried 0.6.35 on the Poco F1?", 90000, "Marco", ""),
@@ -286,6 +575,11 @@ pub fn demo(ui: &Win) {
         m(5, false, "", 900, "Marco", "File: dmesg.txt"),
         m(6, true, "Grazie! I'll look at it tonight", 420, "", ""),
     ];
+    // a voice message, an answer, a file to save, a bot's buttons
+    msgs.push(MsgRow { voice: true, secs: 14, wave: tg::unpack_wave(&tg::pack_wave(&[3, 8, 14, 20, 26, 31, 22, 12, 18, 27, 30, 24, 15, 9, 16, 23, 28, 19, 11, 6, 13, 21, 25, 17, 10, 7, 12, 9, 5, 3])), media: "Voice message".into(), ..m(7, false, "", 300, "Lena", "") });
+    msgs.push(MsgRow { reply: 7, ..m(8, true, "Sounds good, the modem patch goes in 0.6.35", 240, "", "") });
+    msgs.push(MsgRow { file: true, ..m(9, false, "", 200, "Marco", "File: lumia-735-modem.log") });
+    msgs.push(MsgRow { keys: 1, buttons: vec![vec!["Changelog".into(), "Download".into()], vec!["Open the site".into()]], ..m(10, false, "Cheip OS 0.6.35 is ready for testing.", 120, "Cheip Bot", "") });
     msgs.insert(3, MsgRow { id: 30, service: true, text: "Lena pinned a message".into(), day: tg::day_label(now - 87000), date: now - 87000, ..Default::default() });
     let app = ui.global::<Nova>();
     app.set_auth(if std::env::var("NOVA_DEMO").as_deref() == Ok("login") { 1 } else { 4 });
@@ -295,16 +589,62 @@ pub fn demo(ui: &Win) {
     let mut v = view.borrow_mut();
     v.chats = chats;
     push_chats(ui, &v);
+    let msgs_demo = msgs.clone();
     if std::env::var("NOVA_DEMO").as_deref() == Ok("chat") || ui.window().size().width >= 1400 {
         v.open = 2;
         v.msgs = msgs;
         app.set_chat_name("Cheip OS".into());
-        app.set_chat_sub("group".into());
+        app.set_chat_sub("Group".into());
         app.set_chat_initial("C".into());
         app.set_chat_hue(hue(2));
+        app.set_chat_kind(1);
         app.set_more(true);
         app.set_chatting(true);
+        app.set_can_attach(true);
+        app.set_can_record(true);
         push_msgs(ui, &v, true);
+    }
+    // the other states, for the pictures: NOVA_DEMO=select, rec, new, pick
+    let mode = std::env::var("NOVA_DEMO").unwrap_or_default();
+    if mode == "select" || mode == "rec" || mode == "new" || mode == "pick" {
+        v.open = 2;
+        v.msgs = msgs_demo.clone();
+        app.set_chat_name("Cheip OS".into());
+        app.set_chat_sub("Group".into());
+        app.set_chat_initial("C".into());
+        app.set_chat_hue(hue(2));
+        app.set_chat_kind(1);
+        app.set_chatting(true);
+        app.set_can_attach(true);
+        app.set_can_record(true);
+        push_msgs(ui, &v, true);
+    }
+    match mode.as_str() {
+        "select" => {
+            v.sel.insert(8);
+            v.sel.insert(9);
+            app.set_selecting(true);
+            push_sel(ui, &v);
+        }
+        "rec" => {
+            app.set_recording(true);
+            app.set_rec_secs(7);
+            app.set_rec_level(0.8);
+            drop(v);
+            set_reply(ui, 7);
+        }
+        "new" => {
+            v.people = v.chats.iter().filter(|c| c.kind == 0 || c.kind == 3).cloned().map(|mut c| { c.last = format!("@{}", c.name.to_lowercase()); c.unread = 0; c }).collect();
+            app.set_contacts_loaded(true);
+            app.set_new_chat(true);
+            push_people(ui, &v);
+        }
+        "pick" => {
+            app.set_share_what("https://cheipstudio.org/cheip-os".into());
+            app.set_picking(1);
+            push_all(ui, &v);
+        }
+        _ => {}
     }
 }
 
@@ -320,7 +660,7 @@ pub fn start(ui: &Win, notify: fn(&Win, &str, &str)) {
     }
     // the host may keep the app offline (Cheip OS: Settings > Apps > Network)
     if NET_OK.get().is_some_and(|ok| !ok()) {
-        ui.global::<Nova>().set_error("Network is turned off for Novagram in Settings > Apps".into());
+        ui.global::<Nova>().set_error(tg::tr("Network is turned off for Novagram in Settings > Apps").into());
         return;
     }
     let weak = ui.as_weak();
@@ -343,6 +683,8 @@ pub fn has_account() -> bool {
 
 pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
     let app = ui.global::<Nova>();
+    app.set_can_attach(HOST.get().is_some());
+    app.set_can_record(HOST.get().is_some());
     let w = ui.as_weak();
     app.on_opened(move || {
         if let Some(ui) = w.upgrade() {
@@ -376,25 +718,9 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
     let w = ui.as_weak();
     app.on_open(move |id| {
         let Some(ui) = w.upgrade() else { return };
-        let Ok(id) = id.parse::<i64>() else { return };
-        let app = ui.global::<Nova>();
-        let vw = view();
-        let mut v = vw.borrow_mut();
-        let Some(c) = v.chats.iter().find(|c| c.id == id).cloned() else { return };
-        v.open = id;
-        v.msgs.clear();
-        v.photos.clear();
-        app.set_chat_name(c.name.clone().into());
-        app.set_chat_sub("".into());
-        app.set_chat_initial(initial(&c.name).into());
-        app.set_chat_hue(hue(id));
-        app.set_more(false);
-        app.set_loading(true);
-        // a channel is for reading
-        app.set_can_write(c.kind != 2);
-        app.set_msgs(ModelRc::default());
-        app.set_chatting(true);
-        send(Cmd::Open(id));
+        if let Ok(id) = id.parse::<i64>() {
+            open_chat(&ui, id);
+        }
     });
     let w = ui.as_weak();
     app.on_close(move || {
@@ -403,9 +729,15 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
         }
         let vw = view();
         let mut v = vw.borrow_mut();
+        if v.playing.take().is_some() {
+            if let Some(h) = HOST.get() {
+                (h.stop)();
+            }
+        }
         v.open = 0;
         v.msgs.clear();
         v.photos.clear();
+        v.sel.clear();
         send(Cmd::Close);
     });
     let w = ui.as_weak();
@@ -415,11 +747,265 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
         }
         send(Cmd::Older);
     });
-    app.on_send(|text| send(Cmd::Send(text.to_string())));
-    app.on_delete(|id| send(Cmd::Delete(id)));
-    app.on_copy(|text| {
-        let _ = std::process::Command::new("wl-copy").arg(text.as_str()).spawn();
+    let w = ui.as_weak();
+    app.on_send(move |text| {
+        let Some(ui) = w.upgrade() else { return };
+        let reply = view().borrow().reply;
+        let app = ui.global::<Nova>();
+        app.set_draft("".into());
+        app.set_reply_id(0);
+        send(Cmd::Send(text.to_string(), reply));
     });
+    app.on_copy(|text| copy_text(&text));
+    // ---- photos and files from the phone ----
+    let w = ui.as_weak();
+    app.on_attach(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(h) = HOST.get() else { return };
+        let w2 = ui.as_weak();
+        (h.pick)(&ui, Box::new(move |paths| {
+            if paths.is_empty() {
+                return;
+            }
+            let Some(ui) = w2.upgrade() else { return };
+            let app = ui.global::<Nova>();
+            let caption = app.get_draft().to_string();
+            app.set_draft("".into());
+            send(Cmd::SendFiles(paths, caption));
+        }));
+    });
+    // ---- choosing messages ----
+    let w = ui.as_weak();
+    app.on_select_start(move |id| {
+        let Some(ui) = w.upgrade() else { return };
+        let vw = view();
+        let mut v = vw.borrow_mut();
+        v.sel.clear();
+        v.sel.insert(id);
+        ui.global::<Nova>().set_selecting(true);
+        push_sel(&ui, &v);
+    });
+    let w = ui.as_weak();
+    app.on_toggle(move |id| {
+        let Some(ui) = w.upgrade() else { return };
+        let vw = view();
+        let mut v = vw.borrow_mut();
+        if !v.sel.remove(&id) {
+            v.sel.insert(id);
+        }
+        if v.sel.is_empty() {
+            ui.global::<Nova>().set_selecting(false);
+        }
+        push_sel(&ui, &v);
+    });
+    let w = ui.as_weak();
+    app.on_select_clear(move || {
+        if let Some(ui) = w.upgrade() {
+            clear_sel(&ui);
+        }
+    });
+    let w = ui.as_weak();
+    app.on_copy_selected(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let text = {
+            let vw = view();
+            let v = vw.borrow();
+            let many = v.sel.len() > 1;
+            v.msgs
+                .iter()
+                .filter(|m| v.sel.contains(&m.id))
+                .map(|m| {
+                    let t = if m.text.is_empty() { m.media.clone() } else { m.text.clone() };
+                    if many && !m.sender.is_empty() { format!("{}: {t}", m.sender) } else { t }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        copy_text(&text);
+        clear_sel(&ui);
+        toast(&ui, &tg::tr("Copied"));
+    });
+    let w = ui.as_weak();
+    app.on_delete_selected(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let ids: Vec<i32> = view().borrow().sel.iter().copied().collect();
+        clear_sel(&ui);
+        if !ids.is_empty() {
+            send(Cmd::Delete(ids));
+        }
+    });
+    let w = ui.as_weak();
+    app.on_forward_selected(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let app = ui.global::<Nova>();
+        app.set_share_what("".into());
+        app.set_pick_filter("".into());
+        app.set_picking(2);
+        push_all(&ui, &view().borrow());
+    });
+    let w = ui.as_weak();
+    app.on_reply_selected(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let id = view().borrow().sel.iter().next().copied();
+        clear_sel(&ui);
+        if let Some(id) = id {
+            set_reply(&ui, id);
+        }
+    });
+    // ---- a chat chosen: to share into, or to forward to ----
+    let w = ui.as_weak();
+    app.on_pick(move |id| {
+        let Some(ui) = w.upgrade() else { return };
+        let Ok(id) = id.parse::<i64>() else { return };
+        let app = ui.global::<Nova>();
+        let mode = app.get_picking();
+        app.set_picking(0);
+        app.set_pick_filter("".into());
+        if mode == 2 {
+            let ids: Vec<i32> = {
+                let vw = view();
+                let v = vw.borrow();
+                v.msgs.iter().filter(|m| v.sel.contains(&m.id)).map(|m| m.id).collect()
+            };
+            clear_sel(&ui);
+            if !ids.is_empty() {
+                send(Cmd::Forward(ids, id));
+            }
+        } else {
+            let text = app.get_share_what().to_string();
+            app.set_share_what("".into());
+            let files = std::mem::take(&mut view().borrow_mut().share_files);
+            open_chat(&ui, id);
+            if files.is_empty() {
+                ui.global::<Nova>().set_draft(text.into());
+            } else {
+                send(Cmd::SendFiles(files, text));
+            }
+        }
+    });
+    // ---- bots ----
+    app.on_button(|mid, row, col| send(Cmd::Button(mid, row, col)));
+    app.on_download(|mid| send(Cmd::Download(mid)));
+    // ---- voice messages: play ----
+    let w = ui.as_weak();
+    app.on_play(move |mid| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(h) = HOST.get() else {
+            toast(&ui, &tg::tr("Voice messages play in Novagram on Cheip OS"));
+            return;
+        };
+        let vw = view();
+        let mut v = vw.borrow_mut();
+        if let Some((now, paused)) = v.playing {
+            if now == mid {
+                (h.pause)(!paused);
+                v.playing = Some((mid, !paused));
+                set_playing(&ui, &v);
+                return;
+            }
+            (h.stop)();
+            v.playing = None;
+            set_playing(&ui, &v);
+        }
+        drop(v);
+        send(Cmd::Fetch(mid));
+    });
+    // ---- voice messages: record ----
+    let w = ui.as_weak();
+    app.on_rec_start(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(h) = HOST.get() else { return };
+        if let Err(e) = (h.rec_start)() {
+            toast(&ui, &e);
+            return;
+        }
+        // what was playing stops: the microphone would hear it
+        if view().borrow_mut().playing.take().is_some() {
+            (h.stop)();
+        }
+        let app = ui.global::<Nova>();
+        app.set_recording(true);
+        app.set_rec_secs(0);
+        let started = std::time::Instant::now();
+        view().borrow_mut().rec_started = Some(started);
+        let w = ui.as_weak();
+        REC_TICK.with(|t| {
+            t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(120), move || {
+                let Some(ui) = w.upgrade() else { return };
+                let app = ui.global::<Nova>();
+                app.set_rec_secs(started.elapsed().as_secs() as i32);
+                app.set_rec_level((h.rec_level)());
+                // Telegram's own limit is far away; an hour is plenty
+                if started.elapsed().as_secs() >= 3600 {
+                    app.invoke_rec_stop(true);
+                }
+            })
+        });
+    });
+    let w = ui.as_weak();
+    app.on_rec_stop(move |keep| {
+        let Some(ui) = w.upgrade() else { return };
+        let Some(h) = HOST.get() else { return };
+        REC_TICK.with(|t| t.stop());
+        let app = ui.global::<Nova>();
+        if !app.get_recording() {
+            return;
+        }
+        app.set_recording(false);
+        app.set_rec_locked(false);
+        let started = view().borrow_mut().rec_started.take();
+        let secs = started.map(|s| s.elapsed().as_secs_f32()).unwrap_or(0.0);
+        let Some((path, levels)) = (h.rec_stop)() else {
+            if keep {
+                toast(&ui, &tg::tr("The microphone recorded nothing"));
+            }
+            return;
+        };
+        if !keep {
+            let _ = std::fs::remove_file(&path);
+            return;
+        }
+        if secs < 0.8 {
+            let _ = std::fs::remove_file(&path);
+            toast(&ui, &tg::tr("Hold the microphone to record, let go to send"));
+            return;
+        }
+        // 100 bars, as the official apps send them
+        let wave: Vec<u8> = if levels.is_empty() {
+            vec![8; 100]
+        } else {
+            let peak = levels.iter().cloned().fold(0.05f32, f32::max);
+            (0..100).map(|k| ((levels[(k * levels.len() / 100).min(levels.len() - 1)] / peak).clamp(0.0, 1.0) * 31.0) as u8).collect()
+        };
+        send(Cmd::Voice(path, secs.round() as i32, tg::pack_wave(&wave)));
+    });
+    // ---- a new chat ----
+    let w = ui.as_weak();
+    app.on_contacts_open(move || {
+        let Some(ui) = w.upgrade() else { return };
+        let app = ui.global::<Nova>();
+        app.set_people_filter("".into());
+        app.set_new_chat(true);
+        if view().borrow().people.is_empty() {
+            app.set_contacts_loaded(false);
+            send(Cmd::Contacts);
+        } else {
+            push_people(&ui, &view().borrow());
+        }
+    });
+    app.on_find(|name| send(Cmd::Find(name.to_string())));
+    let w = ui.as_weak();
+    app.on_open_user(move |id| {
+        let Some(ui) = w.upgrade() else { return };
+        let Ok(id) = id.parse::<i64>() else { return };
+        ui.global::<Nova>().set_new_chat(false);
+        if view().borrow().chats.iter().any(|c| c.id == id) {
+            open_chat(&ui, id);
+        } else {
+            send(Cmd::OpenUser(id));
+        }
+    });
+
     app.on_logout(|| send(Cmd::Logout));
     // typing in the search box filters the list at once
     thread_local! {
@@ -430,11 +1016,41 @@ pub fn wire(ui: &Win, notify: fn(&Win, &str, &str)) {
     POLL.with(|t| {
         t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(200), move || {
             let Some(ui) = w.upgrade() else { return };
-            let f = format!("{}|{}", ui.global::<Nova>().get_tab(), ui.global::<Nova>().get_filter());
+            let app = ui.global::<Nova>();
+            let f = format!("{}|{}|{}|{}", app.get_tab(), app.get_filter(), app.get_pick_filter(), app.get_people_filter());
             if LAST.with(|l| *l.borrow() != f) {
                 LAST.with(|l| *l.borrow_mut() = f);
-                push_chats(&ui, &view().borrow());
+                let v = view();
+                let v = v.borrow();
+                push_chats(&ui, &v);
+                if app.get_picking() > 0 {
+                    push_all(&ui, &v);
+                }
+                if app.get_new_chat() {
+                    push_people(&ui, &v);
+                }
             }
         });
     });
 }
+
+/// What the system around the app can do for it. The shell fills it in;
+/// the program of its own leaves it empty (no picker, no microphone)
+pub struct Host {
+    /// the file picker: the chosen paths (empty: none)
+    pub pick: fn(&Win, Box<dyn FnOnce(Vec<String>)>),
+    pub open_url: fn(&Win, &str),
+    /// recording a voice message starts (an error in words when it cannot)
+    pub rec_start: fn() -> Result<(), String>,
+    /// how loud right now, 0 to 1
+    pub rec_level: fn() -> f32,
+    /// the recording ends: the .ogg file and the loudness over time (0 to 1)
+    pub rec_stop: fn() -> Option<(String, Vec<f32>)>,
+    pub play: fn(&str) -> bool,
+    pub pause: fn(bool),
+    /// where the sound is: seconds played, length, still going
+    pub play_pos: fn() -> (f64, f64, bool),
+    pub stop: fn(),
+}
+
+pub static HOST: std::sync::OnceLock<Host> = std::sync::OnceLock::new();
