@@ -31,7 +31,8 @@ component ActionButton inherits Rectangle {
         background: ta.pressed ? (root.item.action == "Open" ? Theme.container-highest : Theme.primary.darker(0.15)) : (root.item.action == "Open" ? Theme.secondary-container : Theme.primary);
         animate background { duration: Theme.fast; }
         Text {
-            text: root.item.action;
+            // the action is also the Store's own state word: shown translated
+            text: root.item.action == "Open" ? @tr("Open") : root.item.action == "Install" ? @tr("Install") : root.item.action == "Update" ? @tr("Update") : root.item.action;
             color: root.item.action == "Open" ? Theme.on-secondary-container : Theme.on-primary;
             font-family: Theme.body; font-size: root.wide ? 16px : 14px; font-weight: 600;
         }
