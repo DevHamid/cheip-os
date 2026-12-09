@@ -211,7 +211,7 @@ fn main() {
         ctx.advance(700);
         ctx.shot("settings");
         for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "style,display,about,system".into()).split(',') {
-            set.set_page(p.into());
+            if p == "about" { set.invoke_open_page(p.into()); } else { set.set_page(p.into()); }
             ctx.advance(500);
             ctx.shot(&format!("settings-{p}"));
         }

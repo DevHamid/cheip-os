@@ -2677,7 +2677,7 @@ pub fn set_lite_pref(ui: &AppWindow, on: bool) {
 pub fn apply_display_size(ui: &AppWindow, i: i32) {
     static BASE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     let base = *BASE.get_or_init(|| {
-        std::env::var("SLINT_SCALE_FACTOR").ok().and_then(|v| v.parse::<f32>().ok())
+        std::env::var("CHEIP_SCALE_BASE").or_else(|_| std::env::var("SLINT_SCALE_FACTOR")).ok().and_then(|v| v.parse::<f32>().ok())
             .filter(|v| *v >= 0.5 && *v <= 8.0).unwrap_or_else(|| ui.window().scale_factor().max(0.5))
     });
     // large stops at 1.08: every screen was checked down to that width
@@ -2689,7 +2689,51 @@ pub fn apply_display_size(ui: &AppWindow, i: i32) {
     ui.global::<Sys>().set_dev(crate::system::dev_word().into());
     let scale = base * [0.875f32, 1.0, 1.08][i.clamp(0, 2) as usize];
     ui.global::<Sys>().set_display_size(i.clamp(0, 2));
-    ui.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: scale });
+    // On the phone's own screen the size is set when the interface starts
+    // (main.rs reads the choice): changing it while running left the screen
+    // laid out for the old size, in a corner or cut. On a PC window it can
+    // change at once
+    let live = shared().and_then(|s| s.try_borrow().ok().map(|s| s.live)).unwrap_or(false);
+    if !live {
+        ui.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: scale });
+    }
+}
+
+/// Where the chosen display size waits for the next start of the interface
+pub fn display_size_file() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into())).join(".config/cheip/display-size")
+}
+
+/// Before the window exists: the scale of the screen times the chosen size
+pub fn display_size_env() {
+    let Some(base) = std::env::var("SLINT_SCALE_FACTOR").ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| *v >= 0.5 && *v <= 8.0) else { return };
+    let i = std::fs::read_to_string(display_size_file()).ok().and_then(|t| t.trim().parse::<usize>().ok()).unwrap_or(1).min(2);
+    std::env::set_var("CHEIP_SCALE_BASE", base.to_string());
+    if i != 1 {
+        std::env::set_var("SLINT_SCALE_FACTOR", format!("{:.3}", base * [0.875f32, 1.0, 1.08][i]));
+    }
+}
+
+/// A new display size picked in Settings: kept, and on the phone the
+/// interface starts again with it (two seconds)
+pub fn display_size_picked(ui: &AppWindow, i: i32) {
+    let f = display_size_file();
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let _ = std::fs::write(&f, i.clamp(0, 2).to_string());
+    let live = shared().and_then(|s| s.try_borrow().ok().map(|s| s.live)).unwrap_or(false);
+    if live {
+        toast(ui, "The screen comes back in a moment with the new size");
+        slint::Timer::single_shot(std::time::Duration::from_millis(1800), || {
+            if let Some(st) = shared() {
+                if let Ok(st) = st.try_borrow() {
+                    st.store.save();
+                }
+            }
+            std::process::exit(0);
+        });
+    }
 }
 
 const TIMEOUTS: [u64; 6] = [15, 30, 60, 120, 300, 0];
@@ -2907,6 +2951,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 s.store.data.prefs.insert("display_size".into(), i.to_string());
                 s.store.save();
             }
+            display_size_picked(&ui, i);
         });
         let w = ui.as_weak();
         ui.global::<Sys>().on_set_screen_timeout(move |i| {

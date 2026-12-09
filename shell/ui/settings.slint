@@ -349,6 +349,22 @@ export component SettingsApp inherits Rectangle {
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: Settings.title;
+        // About: the Cheip OS mark, the version, then what this device is
+        if Settings.title == "About " + Sys.dev: Rectangle {
+            height: 250px;
+            Rectangle {
+                x: (parent.width - 112px) / 2; y: 8px; width: 112px; height: 112px; border-radius: 36px;
+                background: Theme.primary-container;
+                CheipLoader { size: 84px; running: false; tint: Theme.on-primary-container; }
+            }
+            Text { y: 134px; width: parent.width; text: "Cheip OS"; color: Theme.on-surface; font-family: Theme.display; font-size: 34px; font-weight: 500; horizontal-alignment: center; }
+            Rectangle {
+                y: 182px; height: 30px; width: vt.preferred-width + 28px; x: (parent.width - self.width) / 2; border-radius: 15px;
+                background: Theme.secondary-container;
+                vt := Text { text: "Version " + Sys.version; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 14px; font-weight: 600; }
+            }
+            Text { y: 220px; width: parent.width; text: Sys.model; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; overflow: elide; }
+        }
         for r[i] in Settings.rows: Rectangle {
             height: r.kind == 0 ? 48px : g.height;
             property <bool> first: i == 0 || Settings.rows[i - 1].kind == 0 || Settings.rows[i - 1].kind == 8;

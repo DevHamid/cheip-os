@@ -768,16 +768,24 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "about" => {
             let sysg = ui.global::<Sys>();
-            ("About phone".to_string(), vec![
+            let cores = std::fs::read_dir("/sys/devices/system/cpu").map(|d| d.flatten().filter(|e| { let n = e.file_name().to_string_lossy().to_string(); n.starts_with("cpu") && n[3..].chars().all(|c| c.is_ascii_digit()) && n.len() > 3 }).count()).unwrap_or(0);
+            let top = sysg.get_cpu_clock().to_string();
+            let top = top.rsplit("top ").next().unwrap_or("").to_string();
+            let size = ui.window().size();
+            let arch = if cfg!(target_arch = "aarch64") { "64-bit (aarch64)" } else if cfg!(target_arch = "arm") { "32-bit (armv7)" } else { std::env::consts::ARCH };
+            (crate::system::dev_text("About phone"), vec![
+                h("This device"),
                 val("", "Device name", &st.store.data.prefs.get("devname").cloned().unwrap_or_else(|| crate::system::dev_text("Cheip phone"))),
                 val("", "Model", &sysg.get_model()),
-                h("Software"),
-                val("", "Cheip OS version", &sysg.get_version()),
-                val("", "Kernel", &sysg.get_kernel()),
-                val("act:build", "Build number", &format!("cheip-{}-mainline", crate::controller::VERSION)),
-                h("Hardware"),
+                val("", "Processor", &if cores > 0 && !top.is_empty() && top != "Not reported" { format!("{cores} cores, up to {top}") } else if cores > 0 { format!("{cores} cores") } else { "Not reported".into() }),
                 val("", "Memory", &format!("{} MB", sysg.get_mem_total())),
                 val("", "Storage", &ui.global::<Settings>().get_storage_total()),
+                val("", "Screen", &format!("{} x {}", size.width.min(size.height), size.width.max(size.height))),
+                h("Software"),
+                val("", "Cheip OS version", &sysg.get_version()),
+                val("", "System", arch),
+                val("", "Kernel", &sysg.get_kernel()),
+                val("act:build", "Build number", &format!("cheip-{}-mainline", crate::controller::VERSION)),
             ])
         }
         _ => (page.to_string(), vec![]),

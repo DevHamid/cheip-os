@@ -34,6 +34,7 @@ fn main() -> Result<(), slint::PlatformError> {
             eprintln!("cheip-shell: {} MB of LLVM unlocked", freed >> 20);
         });
     }
+    cheip_shell::controller::display_size_env();
     let ui = AppWindow::new()?;
     // Which renderer really runs: SLINT_BACKEND asks, the GPU adapter answers
     // in CHEIP_RENDERER (it falls back to the CPU when the GPU path fails)
