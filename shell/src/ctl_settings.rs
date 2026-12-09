@@ -260,6 +260,18 @@ fn gpu_max_label() -> String {
     }
 }
 
+/// The processor's sleep states deeper than the plain wait (state0): their
+/// names, empty when the kernel of this phone has none
+fn idle_states() -> Vec<String> {
+    let mut v: Vec<(String, String)> = std::fs::read_dir("/sys/devices/system/cpu/cpu0/cpuidle").map(|it| it.flatten()
+        .filter_map(|d| {
+            let n = d.file_name().to_string_lossy().to_string();
+            (n.starts_with("state") && n != "state0").then(|| (n, std::fs::read_to_string(d.path().join("name")).unwrap_or_default().trim().to_string()))
+        }).collect()).unwrap_or_default();
+    v.sort();
+    v.into_iter().map(|(_, name)| name).filter(|n| !n.is_empty()).take(4).collect()
+}
+
 /// Graphics overclock offered: the device tree the helper patches is there
 fn gpu_oc_available() -> bool {
     std::path::Path::new("/boot/qcom-msm8926-microsoft-superman-lte.dtb").exists()
@@ -690,11 +702,21 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
             ]);
-            // on every phone, off with the reason until each can be turned on
-            // safely there. On the Lumia 735 both lived in the device tree and
-            // could stop it from starting before any guard ran (03/12)
-            let why = if gpu_oc_available() || !st.live { "Not safe on this phone yet: it could stop it from starting" } else { "Not available on this phone yet" };
-            v.extend([off("Graphics overclock", why), off("Deep sleep", why)]);
+            // Graphics overclock: off with the reason until it can be turned on
+            // safely. Deep sleep: read from this phone's processor. A phone
+            // whose kernel already has the sleep states shows them as on; the
+            // Lumia 735 keeps its switch off (it lived in the device tree and
+            // could stop the phone from starting before any guard ran, 03/12)
+            let lumia = gpu_oc_available() || !st.live;
+            v.push(off("Graphics overclock", if lumia { "Not safe on this phone yet: it could stop it from starting" } else { "Not available on this phone yet" }));
+            let deep = idle_states();
+            v.push(if lumia {
+                off("Deep sleep", "Not safe on this phone yet: it could stop it from starting")
+            } else if deep.is_empty() {
+                off("Deep sleep", "Not available on this phone yet")
+            } else {
+                val("", "Deep sleep", &format!("On: the processor rests between tasks ({})", deep.join(", ")))
+            });
             v.extend([
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
