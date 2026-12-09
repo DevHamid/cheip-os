@@ -65,6 +65,7 @@ package() {
 	fi
 	install -Dm755 system/cheip-session "$pkgdir"/usr/libexec/cheip/cheip-session
 	install -Dm755 system/cheip-helper "$pkgdir"/usr/libexec/cheip/cheip-helper
+	install -Dm755 system/cheip-user-migrate "$pkgdir"/usr/libexec/cheip/cheip-user-migrate
 	# Cheip Web, the browser (WebKit; dependencies in postmarketos-ui-cheip)
 	install -Dm755 system/cheip-web/cheip-web "$pkgdir"/usr/bin/cheip-web
 	# Linux apps open and save files with the Cheip OS picker (portal backend)

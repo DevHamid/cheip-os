@@ -10,13 +10,33 @@ use std::sync::atomic::Ordering;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::wl::{self, LayerContent, ToUi, ToWl};
+use std::sync::Mutex;
 use crate::{AppWindow, Shell, WlLayer};
 
 /// App id in the shell -> program and the Wayland app_id it shows up with
 const APPS: &[(&str, &[&str], &str)] = &[
     // Cheip Web (WebKit, light)
     ("browser", &["/usr/bin/cheip-web"], "org.cheipos.web"),
+    // Cheip apps that are packages of their own (a program each, updated
+    // one by one from the Store). Used only where they are switched on
+    // (packaged_on) and until one fails to open: then the copy inside the
+    // shell takes over
+    ("calculator", &["/usr/bin/cheip-calc"], "org.cheipos.calc"),
 ];
+
+/// Cheip apps as their own programs: on where /var/lib/cheip/packaged-apps
+/// is (phones that test it), off everywhere else for now
+fn packaged_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::path::Path::new("/var/lib/cheip/packaged-apps").exists())
+}
+
+/// Packaged apps that did not open in this session: their built-in copy is used
+static FAILED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn packaged(app: &str) -> bool {
+    app != "browser" && APPS.iter().any(|(a, _, _)| *a == app)
+}
 
 #[derive(Default)]
 struct Wl {
@@ -76,6 +96,9 @@ fn presented() {
 }
 
 fn program(app: &str) -> Option<&'static str> {
+    if packaged(app) && (!packaged_on() || FAILED.lock().map(|f| f.iter().any(|x| x == app)).unwrap_or(true)) {
+        return None;
+    }
     APPS.iter().find(|(a, _, _)| *a == app).and_then(|(_, p, _)| p.iter().copied().find(|p| std::path::Path::new(p).exists()))
 }
 
@@ -1008,6 +1031,21 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
                         let Some(ui) = crate::controller::ui_handle() else { return };
                         let g = ui.global::<Shell>();
                         let no_window = WL.with(|w| !w.borrow().windows.contains_key(&app_s));
+                        if no_window && packaged(&app_s) {
+                            // a Cheip app of its own that did not open: say
+                            // why (the last line it wrote) and use the copy
+                            // inside the shell from now on
+                            let why = std::fs::read_to_string(format!("/run/cheip-app-{app_s}.log")).ok().and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(110).collect::<String>())).unwrap_or_default();
+                            eprintln!("wayland: packaged {app_s} failed: {why}");
+                            if let Ok(mut f) = FAILED.lock() {
+                                f.push(app_s.clone());
+                            }
+                            if g.get_app_open() && g.get_app_id().as_str() == app_s {
+                                g.set_wl_app(false);
+                                crate::controller::toast(&ui, &format!("Opened the built-in copy. {why}"));
+                            }
+                            return;
+                        }
                         if no_window && g.get_app_open() && g.get_app_id().as_str() == app_s {
                             g.invoke_close_app();
                         }
