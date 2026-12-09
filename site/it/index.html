@@ -228,6 +228,20 @@
     setTimeout(() => { img.src = "../img/r/out-back-" + cover + ".webp"; img.onload = () => img.classList.remove("swap"); }, 220);
   });
   ["orange", "white", "black"].forEach((c) => { const i = new Image(); i.src = "../img/r/out-back-" + c + ".webp"; });
+  // the screenshot strips: a finger scrolls them, a mouse drags them
+  document.querySelectorAll(".strip").forEach((s) => {
+    let x0 = 0, l0 = 0, id = null;
+    s.addEventListener("dragstart", (e) => e.preventDefault());
+    s.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      id = e.pointerId; x0 = e.clientX; l0 = s.scrollLeft;
+      s.setPointerCapture(id); s.classList.add("drag");
+    });
+    s.addEventListener("pointermove", (e) => { if (e.pointerId === id) s.scrollLeft = l0 - (e.clientX - x0); });
+    const end = (e) => { if (e.pointerId !== id) return; id = null; s.classList.remove("drag"); };
+    s.addEventListener("pointerup", end);
+    s.addEventListener("pointercancel", end);
+  });
   // motion: things arrive as they scroll in
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
     document.documentElement.classList.add("mo");
