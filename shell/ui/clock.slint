@@ -49,7 +49,7 @@ component AlarmCard inherits Rectangle {
     // Giorni e cancella
     HorizontalLayout {
         x: 14px; y: 136px; width: parent.width - 28px; height: 40px; spacing: 4px;
-        for d[i] in ["M", "T", "W", "T", "F", "S", "S"]: Rectangle {
+        for d[i] in [@tr("Monday" => "M"), @tr("Tuesday" => "T"), @tr("Wednesday" => "W"), @tr("Thursday" => "T"), @tr("Friday" => "F"), @tr("Saturday" => "S"), @tr("Sunday" => "S")]: Rectangle {
             property <bool> sel: mod(floor(root.alarm.mask / pow(2, i)), 2) == 1;
             width: 34px; height: 34px; border-radius: 17px;
             background: sel ? Theme.primary : Theme.container-highest;

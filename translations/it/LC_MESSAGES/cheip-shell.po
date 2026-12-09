@@ -31,6 +31,41 @@ msgstr "Opzioni"
 msgid "Today"
 msgstr "Oggi"
 
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Monday"
+msgid "M"
+msgstr "L"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Tuesday"
+msgid "T"
+msgstr "M"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Wednesday"
+msgid "W"
+msgstr "M"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Thursday"
+msgid "T"
+msgstr "G"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Friday"
+msgid "F"
+msgstr "V"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Saturday"
+msgid "S"
+msgstr "S"
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Sunday"
+msgid "S"
+msgstr "D"
+
 #: shell/ui/apps.slint:131
 msgid " event"
 msgstr " evento"
@@ -2319,6 +2354,30 @@ msgstr "Sabato"
 msgid "Sunday"
 msgstr "Domenica"
 
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:184 shell/src/ctl_clock.rs:185
+msgid "In"
+msgstr "Tra"
+
+#: shell/src/calendar.rs
+msgid "nothing"
+msgstr "niente"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:153
+msgid "Once"
+msgstr "Una volta"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:154
+msgid "Every day"
+msgstr "Ogni giorno"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:155
+msgid "Weekdays"
+msgstr "Giorni feriali"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:156
+msgid "Weekends"
+msgstr "Fine settimana"
+
 #: shell/src/calendar.rs
 msgid "Clear"
 msgstr "Sereno"
@@ -2383,47 +2442,47 @@ msgstr "Non sono riuscito a salvare lo screenshot"
 msgid "Charging: Battery Saver off"
 msgstr "In carica: risparmio energetico spento"
 
-#: shell/src/controller.rs:2605
+#: shell/src/controller.rs:2606
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "App aggiornate. Lo schermo torna tra un attimo"
 
-#: shell/src/controller.rs:2734
+#: shell/src/controller.rs:2735
 msgid "The screen comes back in a moment with the new size"
 msgstr "Lo schermo torna tra un attimo con la nuova dimensione"
 
-#: shell/src/controller.rs:3204
+#: shell/src/controller.rs:3205
 msgid "Could not change it"
 msgstr "Non sono riuscito a cambiarlo"
 
-#: shell/src/controller.rs:3212
+#: shell/src/controller.rs:3213
 msgid "Android is not part of this system image"
 msgstr "Android non fa parte di questo sistema"
 
-#: shell/src/controller.rs:3217
+#: shell/src/controller.rs:3218
 msgid "Android is busy, wait a moment"
 msgstr "Android è occupato, aspetta un attimo"
 
-#: shell/src/controller.rs:3222
+#: shell/src/controller.rs:3223
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr "Scarico Android, circa 600 MB. Lo segui nelle notifiche"
 
-#: shell/src/controller.rs:3232
+#: shell/src/controller.rs:3233
 msgid "Starting Android"
 msgstr "Avvio Android"
 
-#: shell/src/controller.rs:3476
+#: shell/src/controller.rs:3477
 msgid "Three at most: take one off first"
 msgstr "Al massimo tre: prima togline una"
 
-#: shell/src/controller.rs:3528
+#: shell/src/controller.rs:3529
 msgid "Add the app from the Store first"
 msgstr "Prima aggiungi l'app dallo Store"
 
-#: shell/src/controller.rs:3846
+#: shell/src/controller.rs:3847
 msgid "Give the event a title"
 msgstr "Dai un titolo all'evento"
 
-#: shell/src/controller.rs:3866
+#: shell/src/controller.rs:3867
 msgid "Event deleted"
 msgstr "Evento eliminato"
 
@@ -2859,6 +2918,10 @@ msgstr "Meteo trova i luoghi per nome, senza posizione"
 msgid "Languages"
 msgstr "Lingue"
 
+#: shell/src/ctl_settings.rs:759 shell/src/ctl_settings.rs:759 shell/src/ctl_settings.rs:832
+msgid "Press power twice"
+msgstr "Premi due volte il tasto di accensione"
+
 #: shell/src/ctl_settings.rs:760
 msgid "Vibration, key popup"
 msgstr "Vibrazione, anteprima tasti"
@@ -2974,10 +3037,6 @@ msgstr "Dopo questo parte prima Windows"
 #: shell/src/ctl_settings.rs:831
 msgid "Quick actions"
 msgstr "Azioni rapide"
-
-#: shell/src/ctl_settings.rs:832
-msgid "Press power twice"
-msgstr "Premi due volte il tasto di accensione"
 
 #: shell/src/ctl_settings.rs:838
 msgid "Set time automatically"

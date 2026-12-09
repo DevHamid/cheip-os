@@ -2229,7 +2229,8 @@ fn push_calendar(ui: &AppWindow, st: &State) {
         .collect();
     let c = ui.global::<Cal>();
     // "November" this year, "Jan 2027" another year (always fits)
-    let mname = crate::i18n::tr(cal::MONTHS[(m - 1) as usize]);
+    // the month as a heading: capital first letter in every language
+    let mname: String = { let n = crate::i18n::tr(cal::MONTHS[(m - 1) as usize]); let mut c = n.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default() };
     let label = if y == st.today.year() { mname } else { format!("{} {}", mname.chars().take(3).collect::<String>(), y) };
     c.set_month_label(label.into());
     c.set_cells(model(cells));

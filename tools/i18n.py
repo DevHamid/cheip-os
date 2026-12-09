@@ -68,7 +68,9 @@ def strings():
     seen = {}
     for f in sorted(glob.glob(os.path.join(UI, "*.slint"))):
         for i, line in enumerate(open(f, encoding="utf-8"), 1):
-            for m in re.finditer(r'@tr\("((?:[^"\\]|\\.)*)"', line):
+            for m in re.finditer(r'@tr\("((?:[^"\\]|\\.)*)"\s*=>\s*"((?:[^"\\]|\\.)*)"', line):
+                seen.setdefault(m.group(1) + "\x04" + m.group(2), []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
+            for m in re.finditer(r'@tr\("((?:[^"\\]|\\.)*)"(?!\s*=>)', line):
                 # as Slint reads it: \u{201c} is the character, {{ }} are braces
                 k = re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda u: chr(int(u.group(1), 16)), m.group(1)).replace("{{", "{").replace("}}", "}")
                 seen.setdefault(k, []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
@@ -124,7 +126,13 @@ def rust_strings(seen):
 # Words the Rust code picks from tables (dates, the weather): always in the template
 FIXED = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
          "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
-         "Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Heavy rain", "Snow", "Showers", "Heavy showers", "Snow showers", "Thunderstorm"]
+         "In", "nothing", "Once", "Every day", "Weekdays", "Weekends", "Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Heavy rain", "Snow", "Showers", "Heavy showers", "Snow showers", "Thunderstorm"]
+
+def entry(k):
+    if "\x04" in k:
+        c, t = k.split("\x04", 1)
+        return 'msgctxt "%s"\nmsgid "%s"\n' % (c, t)
+    return 'msgid "%s"\n' % k
 
 def po_escape(s):
     return s  # the .slint escapes are the .po escapes (\" and \\)
@@ -135,14 +143,20 @@ def extract():
     with open(POT, "w", encoding="utf-8") as o:
         o.write('msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n"Project-Id-Version: cheip-shell\\n"\n\n')
         for k, where in s.items():
-            o.write("#: %s\nmsgid \"%s\"\nmsgstr \"\"\n\n" % (" ".join(where[:3]), po_escape(k)))
+            o.write("#: %s\n%smsgstr \"\"\n\n" % (" ".join(where[:3]), entry(k)))
     print(len(s), "strings in", os.path.relpath(POT, ROOT))
 
 def read_po(path):
-    out, cur, key = {}, None, None
+    out, cur, key, ctx = {}, None, None, ""
     for line in open(path, encoding="utf-8"):
         line = line.rstrip("\n")
+        if line.startswith("msgctxt "):
+            ctx = line[9:-1]
+            continue
         if line.startswith("msgid "):
+            if ctx:
+                line = 'msgid "' + ctx + "\x04" + line[7:]
+                ctx = ""
             key, cur = "id", [line[7:-1]]
             mid = cur
         elif line.startswith("msgstr "):
@@ -160,7 +174,7 @@ def update():
         with open(po, "w", encoding="utf-8") as o:
             o.write('msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n"Language: %s\\n"\n\n' % lang)
             for k, where in s.items():
-                o.write("#: %s\nmsgid \"%s\"\nmsgstr \"%s\"\n\n" % (" ".join(where[:3]), k, old.get(k, "")))
+                o.write("#: %s\n%smsgstr \"%s\"\n\n" % (" ".join(where[:3]), entry(k), old.get(k, "")))
         print(lang, "updated")
 
 def check():

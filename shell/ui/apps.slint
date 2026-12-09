@@ -81,7 +81,7 @@ export component CalendarApp inherits Rectangle {
     RoundButton { x: root.width - 96px; y: 38px; icon: Icons.fwd; clicked => { Cal.next-month(); } }
     AppGear { x: root.width - 54px; y: 38px; app: "calendar"; }
 
-    for d[i] in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+    for d[i] in [@tr("Monday" => "M"), @tr("Tuesday" => "T"), @tr("Wednesday" => "W"), @tr("Thursday" => "T"), @tr("Friday" => "F"), @tr("Saturday" => "S"), @tr("Sunday" => "S")]: Text {
         x: 12px + i * root.cell-w; y: root.grid-y - 26px; width: root.cell-w;
         text: d; color: i >= 5 ? Theme.primary : Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; font-weight: 600;
         horizontal-alignment: center;

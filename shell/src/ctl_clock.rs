@@ -150,10 +150,10 @@ fn sw_fmt(ms: i64) -> String {
 
 fn days_label(mask: u8) -> String {
     match mask {
-        0 => "Once".into(),
-        0x7f => "Every day".into(),
-        0x1f => "Weekdays".into(),
-        0x60 => "Weekends".into(),
+        0 => crate::i18n::tr("Once"),
+        0x7f => crate::i18n::tr("Every day"),
+        0x1f => crate::i18n::tr("Weekdays"),
+        0x60 => crate::i18n::tr("Weekends"),
         m => (0..7).filter(|i| m & (1 << i) != 0).map(|i| crate::i18n::tr(crate::calendar::WEEKDAYS[i]).chars().take(3).collect::<String>()).collect::<Vec<_>>().join(", "),
     }
 }
@@ -181,9 +181,9 @@ fn until(t: NaiveDateTime, now: NaiveDateTime) -> String {
     let mins = (t - now).num_minutes() + 1;
     let (h, m) = (mins / 60, mins % 60);
     match (h, m) {
-        (0, m) => format!("In {m} min"),
-        (h, 0) => format!("In {h} h"),
-        (h, m) => format!("In {h} h {m} min"),
+        (0, m) => format!("{} {m} min", crate::i18n::tr("In")),
+        (h, 0) => format!("{} {h} h", crate::i18n::tr("In")),
+        (h, m) => format!("{} {h} h {m} min", crate::i18n::tr("In")),
     }
 }
 

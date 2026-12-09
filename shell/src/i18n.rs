@@ -24,9 +24,14 @@ fn unescape(s: &str) -> String {
 fn parse(po: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     let mut id: Option<String> = None;
+    // entries with a context (the one-letter weekdays) are Slint's alone
+    let mut ctx = false;
     for line in po.lines() {
-        if let Some(v) = line.strip_prefix("msgid \"").and_then(|v| v.strip_suffix('"')) {
-            id = Some(unescape(v));
+        if line.starts_with("msgctxt ") {
+            ctx = true;
+        } else if let Some(v) = line.strip_prefix("msgid \"").and_then(|v| v.strip_suffix('"')) {
+            id = if ctx { None } else { Some(unescape(v)) };
+            ctx = false;
         } else if let Some(v) = line.strip_prefix("msgstr \"").and_then(|v| v.strip_suffix('"')) {
             if let Some(k) = id.take() {
                 if !k.is_empty() && !v.is_empty() {

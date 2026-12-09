@@ -167,7 +167,7 @@ export component SetupScreen inherits Rectangle {
             } }
         }
         if !dstep.years: Rectangle {
-            for d[i] in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+            for d[i] in [@tr("Monday" => "M"), @tr("Tuesday" => "T"), @tr("Wednesday" => "W"), @tr("Thursday" => "T"), @tr("Friday" => "F"), @tr("Saturday" => "S"), @tr("Sunday" => "S")]: Text {
                 x: 24px + i * dstep.cell; y: 204px; width: dstep.cell; text: d;
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: 600; horizontal-alignment: center;
             }

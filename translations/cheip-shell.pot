@@ -31,6 +31,41 @@ msgstr ""
 msgid "Today"
 msgstr ""
 
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Monday"
+msgid "M"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Tuesday"
+msgid "T"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Wednesday"
+msgid "W"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Thursday"
+msgid "T"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Friday"
+msgid "F"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Saturday"
+msgid "S"
+msgstr ""
+
+#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Sunday"
+msgid "S"
+msgstr ""
+
 #: shell/ui/apps.slint:131
 msgid " event"
 msgstr ""
@@ -2319,6 +2354,30 @@ msgstr ""
 msgid "Sunday"
 msgstr ""
 
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:184 shell/src/ctl_clock.rs:185
+msgid "In"
+msgstr ""
+
+#: shell/src/calendar.rs
+msgid "nothing"
+msgstr ""
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:153
+msgid "Once"
+msgstr ""
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:154
+msgid "Every day"
+msgstr ""
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:155
+msgid "Weekdays"
+msgstr ""
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:156
+msgid "Weekends"
+msgstr ""
+
 #: shell/src/calendar.rs
 msgid "Clear"
 msgstr ""
@@ -2383,47 +2442,47 @@ msgstr ""
 msgid "Charging: Battery Saver off"
 msgstr ""
 
-#: shell/src/controller.rs:2605
+#: shell/src/controller.rs:2606
 msgid "Apps updated. The screen comes back in a moment"
 msgstr ""
 
-#: shell/src/controller.rs:2734
+#: shell/src/controller.rs:2735
 msgid "The screen comes back in a moment with the new size"
 msgstr ""
 
-#: shell/src/controller.rs:3204
+#: shell/src/controller.rs:3205
 msgid "Could not change it"
 msgstr ""
 
-#: shell/src/controller.rs:3212
+#: shell/src/controller.rs:3213
 msgid "Android is not part of this system image"
 msgstr ""
 
-#: shell/src/controller.rs:3217
+#: shell/src/controller.rs:3218
 msgid "Android is busy, wait a moment"
 msgstr ""
 
-#: shell/src/controller.rs:3222
+#: shell/src/controller.rs:3223
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3232
+#: shell/src/controller.rs:3233
 msgid "Starting Android"
 msgstr ""
 
-#: shell/src/controller.rs:3476
+#: shell/src/controller.rs:3477
 msgid "Three at most: take one off first"
 msgstr ""
 
-#: shell/src/controller.rs:3528
+#: shell/src/controller.rs:3529
 msgid "Add the app from the Store first"
 msgstr ""
 
-#: shell/src/controller.rs:3846
+#: shell/src/controller.rs:3847
 msgid "Give the event a title"
 msgstr ""
 
-#: shell/src/controller.rs:3866
+#: shell/src/controller.rs:3867
 msgid "Event deleted"
 msgstr ""
 
@@ -2859,6 +2918,10 @@ msgstr ""
 msgid "Languages"
 msgstr ""
 
+#: shell/src/ctl_settings.rs:759 shell/src/ctl_settings.rs:759 shell/src/ctl_settings.rs:832
+msgid "Press power twice"
+msgstr ""
+
 #: shell/src/ctl_settings.rs:760
 msgid "Vibration, key popup"
 msgstr ""
@@ -2973,10 +3036,6 @@ msgstr ""
 
 #: shell/src/ctl_settings.rs:831
 msgid "Quick actions"
-msgstr ""
-
-#: shell/src/ctl_settings.rs:832
-msgid "Press power twice"
 msgstr ""
 
 #: shell/src/ctl_settings.rs:838
