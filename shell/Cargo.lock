@@ -778,6 +778,7 @@ dependencies = [
  "material-colors",
  "once_cell",
  "percent-encoding",
+ "ring",
  "rustls",
  "scraper",
  "serde",

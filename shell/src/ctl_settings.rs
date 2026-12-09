@@ -546,6 +546,9 @@ fn lock_choose(ui: &AppWindow, st: &mut State, kind: i32) {
     if kind == 0 {
         st.store.data.prefs.insert("lock_type".into(), "0".into());
         st.store.data.prefs.remove("lock_hash");
+        // the saved passwords stay, no longer behind a code
+        #[cfg(feature = "native")]
+        crate::vault::set_pin(None);
         st.store.save();
         apply_lock(ui, st);
         toast(ui, "Screen lock: swipe");
@@ -695,6 +698,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
             nav("nav:lockscreen", "Lock screen", lock_label(st), i.get_lock_f()),
+            val("", "Saved passwords", if lock_type(st) == 0 { "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them" } else { "Encrypted, opened only by your PIN or pattern after a restart" }),
             h("Privacy"),
             note(crate::system::dev_str("No account, no ads, no tracking: nothing about you leaves the phone")),
         ]),
@@ -1151,10 +1155,34 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     let s = ui.global::<Settings>();
     apply_lock(ui, &st.borrow());
     apply_grid(ui, &st.borrow());
+    #[cfg(feature = "native")]
+    crate::vault::start();
     ui.global::<Sys>().on_lock_check(|code| {
         let Some(st) = shared() else { return false };
-        let Ok(st) = st.try_borrow() else { return false };
-        st.store.data.prefs.get("lock_hash").map(|h| *h == lock_hash(code.as_str())).unwrap_or(false)
+        // The vault knows the code: its key opens with it and with nothing
+        // else, and that also opens the saved passwords for this session
+        #[cfg(feature = "native")]
+        if crate::vault::has_pin() {
+            return crate::vault::check_pin(code.as_str());
+        }
+        let Ok(mut st) = st.try_borrow_mut() else { return false };
+        let kept = st.store.data.prefs.get("lock_hash").cloned();
+        // the vault file is gone (storage cleaned by hand) while the lock
+        // says it lives there: no code could ever be right. The phone opens,
+        // the passwords it held are lost with it
+        if kept.as_deref() == Some("vault") {
+            eprintln!("lock: the vault is missing, the screen lock cannot be checked");
+            return true;
+        }
+        let ok = kept.is_some_and(|h| h == lock_hash(code.as_str()));
+        // a lock from 0.6.34 or older (a plain hash of the code in the
+        // preferences): moved into the vault at the first right code
+        #[cfg(feature = "native")]
+        if ok && crate::vault::unlocked() && crate::vault::set_pin(Some(code.as_str())) {
+            st.store.data.prefs.insert("lock_hash".into(), "vault".into());
+            st.store.save();
+        }
+        ok
     });
     s.on_lock_verified(with!(ui, st, |ui, s| {
         let kind = LOCK_NEXT.with(|n| n.get());
@@ -1163,7 +1191,13 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     }));
     s.on_lock_set(with!(ui, st, |ui, s, kind, code| {
         s.store.data.prefs.insert("lock_type".into(), kind.to_string());
-        s.store.data.prefs.insert("lock_hash".into(), lock_hash(code.as_str()));
+        // the code goes into the vault (it wraps the key of the saved
+        // passwords); only where there is none, the old salted hash
+        #[cfg(feature = "native")]
+        let in_vault = crate::vault::unlocked() && crate::vault::set_pin(Some(code.as_str()));
+        #[cfg(not(feature = "native"))]
+        let in_vault = false;
+        s.store.data.prefs.insert("lock_hash".into(), if in_vault { "vault".into() } else { lock_hash(code.as_str()) });
         s.store.save();
         apply_lock(&ui, &s);
         toast(&ui, if kind == 1 { "PIN set" } else { "Pattern set" });

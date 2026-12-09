@@ -117,6 +117,8 @@ repository's release.
 
 Done when: the phone starts into the Cheip OS lock screen.
 
+Optional, once everything else works: [overclock for your device](OVERCLOCK.md) (the switch in Settings appears by itself when the kernel offers turbo speeds).
+
 ### 4. Fill in `device.json`
 
 ```json

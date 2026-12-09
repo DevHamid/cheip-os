@@ -22,6 +22,8 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Camera on its side: the chips in a column on the left, the picture over the whole height; a level line as an option
 - RAM swap follows the device: the slider goes up to its own memory (6 GB on a 6 GB phone, 1 GB on the Lumia), and a new install starts at half of it
 - Sound on the Lumia 735: videos in the browser play (the sound card refused the player's format, so they never started), and two sounds can play at once
+- Saved passwords are encrypted: the mail password lives in a vault whose key only your PIN or pattern opens, at the first unlock after a restart. The PIN itself is no longer kept as a quick hash. With no screen lock they are encrypted too, but without a secret of yours behind them: Settings, Security says which of the two you have
+- Linux apps from the Store cannot read the data of Cheip OS' own apps (preferences, mail, the Telegram session, the browser's cookies), and no program can read the interface's memory
 - Running as the phone's normal user, completed: joining and forgetting Wi-Fi networks, auto-rotate and automatic brightness on phones that use the sensor service, Ready at start for Android
 - Settings on every phone: the overclock line shows that phone's own top speed, deep sleep shows what the processor really does
 - New options in the gear of Mail, Clock (snooze length), Notes (sort by) and Calendar (reminder for new events)

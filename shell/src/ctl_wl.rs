@@ -969,8 +969,54 @@ fn trim_background_apps() {
 
 /// Start an outside app on the shell's Wayland socket; its stderr goes to
 /// /run/cheip-app-<app>.log, its processes are remembered for closing
+/// Folders of Cheip OS' own apps that an app from the Store has no business
+/// reading: preferences and the vault, mail, the Telegram session, the
+/// browser's cookies and history
+fn private_dirs() -> Vec<std::path::PathBuf> {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
+    [".local/share/cheip", ".config/cheip", ".local/share/cheip-mail", ".cache/cheip-mail", ".local/share/cheip-novagram", ".local/share/cheip-web", ".cache/cheip-web"]
+        .iter()
+        .map(|d| home.join(d))
+        .filter(|d| d.is_dir())
+        .collect()
+}
+
+/// Linux apps from the Store start inside bubblewrap with those folders
+/// covered by empty ones: the rest of the system is as they expect it.
+/// Tried once at the first app; where it cannot run (no bubblewrap, no user
+/// namespaces in the kernel) apps start as before
+fn sandbox_args() -> Option<Vec<String>> {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let mut a: Vec<String> = vec!["--die-with-parent".into(), "--dev-bind".into(), "/".into(), "/".into()];
+    for d in private_dirs() {
+        a.push("--tmpfs".into());
+        a.push(d.to_string_lossy().to_string());
+    }
+    let ok = *OK.get_or_init(|| {
+        let works = std::process::Command::new("bwrap")
+            .args(&a)
+            .arg("true")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        eprintln!("wayland: Store apps {} Cheip OS' own data", if works { "are kept out of" } else { "can read (no bubblewrap here)" });
+        works
+    });
+    ok.then_some(a)
+}
+
 fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
-    let mut c = std::process::Command::new(prog);
+    let boxed = if app.starts_with("linux.") { sandbox_args() } else { None };
+    let mut c = match &boxed {
+        Some(b) => {
+            let mut c = std::process::Command::new("bwrap");
+            c.args(b).arg("--").arg(prog);
+            c
+        }
+        None => std::process::Command::new(prog),
+    };
     c.args(args);
     c.env("WAYLAND_DISPLAY", &socket)
         .env("XDG_SESSION_TYPE", "wayland")

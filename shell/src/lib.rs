@@ -9,6 +9,8 @@ pub mod ctl_appopts;
 pub mod calc;
 pub mod camera;
 #[cfg(feature = "native")]
+pub mod vault;
+#[cfg(feature = "native")]
 pub mod ctl_camera;
 pub mod calendar;
 pub mod controller;

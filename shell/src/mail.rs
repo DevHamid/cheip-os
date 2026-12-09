@@ -63,20 +63,36 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(home).join(".cache/cheip-mail"))
 }
 
+/// The account, with its password out of the vault. None while the vault
+/// is still locked (the phone has not been unlocked since it started)
 pub fn load_account() -> Option<Account> {
     let f = dir()?.join("account.json");
-    serde_json::from_str(&std::fs::read_to_string(f).ok()?).ok()
+    let mut a: Account = serde_json::from_str(&std::fs::read_to_string(f).ok()?).ok()?;
+    if a.pass.is_empty() {
+        a.pass = crate::vault::get("mail")?;
+    } else if crate::vault::unlocked() {
+        // saved by 0.6.34 with the password in the file: into the vault,
+        // out of the file
+        let _ = save_account(&a);
+    }
+    Some(a)
 }
 
+/// The account in its file (private to the user), the password in the vault
 pub fn save_account(a: &Account) -> io::Result<()> {
     let d = dir().ok_or_else(|| io::Error::other("no home"))?;
     std::fs::create_dir_all(&d)?;
     let f = d.join("account.json");
     let tmp = d.join("account.json.tmp");
+    let mut on_disk = a.clone();
+    // only if the vault took it: a locked vault must not cost the account
+    if crate::vault::set("mail", Some(&a.pass)) {
+        on_disk.pass = String::new();
+    }
     {
         use std::os::unix::fs::OpenOptionsExt;
         let mut o = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
-        o.write_all(serde_json::to_string(a).unwrap_or_default().as_bytes())?;
+        o.write_all(serde_json::to_string(&on_disk).unwrap_or_default().as_bytes())?;
     }
     std::fs::rename(tmp, f)
 }
@@ -85,6 +101,7 @@ pub fn forget_account() {
     if let Some(d) = dir() {
         let _ = std::fs::remove_file(d.join("account.json"));
     }
+    crate::vault::set("mail", None);
     if let Some(c) = cache_dir() {
         let _ = std::fs::remove_dir_all(c);
     }
