@@ -690,15 +690,11 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
             ]);
-            // the Lumia 735's own two switches (both lived in its device tree
-            // and could stop it from starting before any guard ran, 03/12):
-            // shown there only, off, with the reason. Other phones never see them
-            if gpu_oc_available() || !st.live {
-                v.extend([
-                    off("Graphics overclock", "Not safe on this phone yet: it could stop it from starting"),
-                    off("Deep sleep", "Not safe on this phone yet: it could stop it from starting"),
-                ]);
-            }
+            // on every phone, off with the reason until each can be turned on
+            // safely there. On the Lumia 735 both lived in the device tree and
+            // could stop it from starting before any guard ran (03/12)
+            let why = if gpu_oc_available() || !st.live { "Not safe on this phone yet: it could stop it from starting" } else { "Not available on this phone yet" };
+            v.extend([off("Graphics overclock", why), off("Deep sleep", why)]);
             v.extend([
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
