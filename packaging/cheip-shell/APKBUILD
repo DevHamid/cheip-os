@@ -1,6 +1,8 @@
 # Maintainer: Eugenio Casale <cheipstudio@gmail.com>
 pkgname=cheip-shell
-pkgver=0.3.0
+# placeholder: the real version (the RELEASE file) is written here at build
+# time by the release and by scripts/pmaports-cheip.sh
+pkgver=0.0.0
 pkgrel=0
 pkgdesc="Shell di Cheip OS: home, controlli, app di sistema, OTA"
 url="https://cheipstudio.org"
