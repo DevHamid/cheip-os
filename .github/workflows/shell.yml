@@ -28,6 +28,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: shell
+          # a fresh cache: the one left by the Ubuntu 26.04 runs had no slint
+          # in it ("can't find crate for slint", 10/12)
+          prefix-key: v2-u2404
       - name: Test
         working-directory: shell
         run: cargo test --no-default-features --features screens --lib
