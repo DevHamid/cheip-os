@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # ubuntu-latest moved to 26.04 on 10/12 and its apt found none of
+    # these packages (every test run red): the image the builds were made on
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: GStreamer, FFmpeg e MuPDF per i test media
