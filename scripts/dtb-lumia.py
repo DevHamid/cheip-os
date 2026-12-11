@@ -472,6 +472,26 @@ def main():
     except (Exception, SystemExit) as e:
         print(f"touch delay not added: {e}", file=sys.stderr)
 
+    # --- 3e. Lumia 830: the three keys under the screen (back, Windows, search)
+    # are RMI4 function 1A of the same Synaptics chip (the kernel logs
+    # "rmi4-00.fn1a"). The kernel driver is kernel/0012; its keymap comes from
+    # this child node (bit 0 of the chip's button byte first). Without the
+    # driver the node is ignored, so the DT is safe on its own. The shell
+    # already handles KEY_BACK, KEY_HOME and KEY_MENU (shell/src/keys.rs)
+    if '"microsoft,tesla"' in dts and "rmi4-f1a@1a" not in dts:
+        try:
+            m = re.compile(r"^\t+touchscreen@4b \{", re.M).search(dts)
+            if not m:
+                raise ValueError("no touchscreen@4b")
+            new = add_children(dts, m.start(), lambda ind: node_text(
+                "rmi4-f1a@1a", ["reg = <0x1a>", "linux,keycodes = <0x9e 0x66 0x8b>"], ind))
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"], input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+        except (Exception, SystemExit) as e:
+            print(f"touch keys not added: {e}", file=sys.stderr)
+
     # --- 4. GPU: Adreno 305B, render only -------------------------------------
     # MDSS stays off (the screen is the UEFI framebuffer); the kernel patch
     # 0002 registers the GPU as a headless msm device
