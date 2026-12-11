@@ -84,7 +84,7 @@ jobs:
           # only takes effect when it is inside the kernel image.
           ./scripts/config --file .config \
             -e RMI4_CORE -e RMI4_I2C -e RMI4_F1A \
-            -e CFG80211 -e MAC80211 -e WCN36XX -e QCOM_WCNSS_PIL
+            -e RFKILL -e CFG80211 -e MAC80211 -e WCN36XX -e QCOM_WCNSS_PIL
           make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
           bad=0
           for o in RMI4_CORE RMI4_I2C RMI4_F1A CFG80211 MAC80211 WCN36XX QCOM_WCNSS_PIL; do
