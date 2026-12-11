@@ -1575,8 +1575,16 @@ pub fn asound_mark(bt: Option<&str>) -> String {
 pub fn audio_route() {
     let bt = bt_audio_sink();
     let want = asound_mark(bt.as_deref());
-    let have = fs::read_to_string(ASOUND_CONF).ok().and_then(|t| t.lines().next().map(str::to_string));
-    if have.as_deref() != Some(want.as_str()) {
+    let conf = fs::read_to_string(ASOUND_CONF).unwrap_or_default();
+    let have = conf.lines().next().map(str::to_string);
+    // The helper writes the mixer only when the Lumia card is already there.
+    // A card that comes up late (the 830: about 45 s after the shell) left
+    // the mark line alone, nothing mixed and music and alarms took turns
+    // (ro2342, #144). This runs every 15 s, so it is redone once the card is up
+    let late_card = bt.is_none()
+        && !conf.contains("dmix")
+        && fs::read_to_string("/proc/asound/cards").is_ok_and(|c| c.contains("Lumia 735"));
+    if have.as_deref() != Some(want.as_str()) || late_card {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
     }
 }
