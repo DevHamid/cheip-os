@@ -146,8 +146,16 @@ jobs:
         if: inputs.device == 'tesla'
         run: |
           set -e
-          T=linux/arch/arm/boot/dts/qcom/qcom-msm8926-microsoft-tesla.dtb
-          test -f "$T"
+          # Upstream 6.16 has no Wi-Fi (pronto) node for this SoC: start from
+          # the 830 tree the stable image ships (pmaports kernel, already
+          # through dtb-lumia.py) and run the script again for the test nodes
+          GH_TOKEN="${{ github.token }}" gh release download "v$(tr -d ' \n' < STABLE)" --repo "$GITHUB_REPOSITORY" -p dist-qcom-msm8226.img.xz -O img.xz
+          xz -dc img.xz | dd of=boot.part bs=512 skip=2048 count=997376 iflag=fullblock status=none
+          rm img.xz
+          debugfs -R "ls -l /lum830" boot.part
+          debugfs -R "dump /lum830/qcom-msm8926-microsoft-tesla.dtb release-tesla.dtb" boot.part
+          T=release-tesla.dtb
+          test -s "$T"
           python3 scripts/dtb-lumia.py "$T" tesla-lumia.dtb
           test -s tesla-lumia.dtb
           dtc -q -I dtb -O dts tesla-lumia.dtb > tesla-lumia.dts
