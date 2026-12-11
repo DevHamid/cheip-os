@@ -378,6 +378,14 @@ def main():
         # like the other WCN3620 phones, from L8 (Windows votes L8 and L13)
         iris = set_prop(iris, "compatible", '"qcom,wcn3620"')
         iris = set_prop(iris, "vdddig-supply", f"<{ph['l8']:#x}>")
+        # Lumia 830 CANDIDATE (hypothesis, see fix-wifi/README): same 19.2 MHz
+        # crystal clock as the 735, but the 3660 radio family. Needs the kernel
+        # patch kernel-iris-3660-19p2.patch; "qcom,wcn3660" stays second so
+        # wcn36xx still picks the right RF type. WITHOUT that kernel patch the
+        # driver matches plain wcn3660 = 48 MHz crystal: the Wi-Fi core did not
+        # start in that earlier test (start timed out), so only use both together
+        if '"microsoft,tesla"' in dts:
+            iris = set_prop(iris, "compatible", '"qcom,wcn3660-xo19p2", "qcom,wcn3660"')
         body = body[:i] + iris + body[e:]
         i = body.index("wcnss {")
         e = block(body, i)
