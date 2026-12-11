@@ -1460,6 +1460,15 @@ pub fn set_volume(v: f32) {
         // "--": a level like -16dB was read as options and amixer refused
         // every change (the volume never moved on the codec, 05/12)
         run("amixer", &["-q", "--", "set", spk_ctl, &format!("{spk}dB")]);
+        // WCD9306 phones whose loudspeaker is fed from the line outs (the
+        // Lumia 830) play it through RX3 as well, which the keys never moved
+        // (ro2342, #144). 10 dB under the speaker path, so the top is the
+        // -22 dB its sound profile was tuned at; where RX3 feeds nothing
+        // audible this changes nothing
+        if spk_ctl == "RX4 Digital" {
+            let rx3 = if spk <= -84 { -84 } else { spk - 10 };
+            run("amixer", &["-q", "--", "set", "RX3 Digital", &format!("{rx3}dB")]);
+        }
         for c in ["RX1 Digital", "RX2 Digital"] {
             run("amixer", &["-q", "--", "set", c, &format!("{d}dB")]);
         }
