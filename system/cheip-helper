@@ -741,7 +741,7 @@ case "${1:-}" in
 		# Marker files the shell keeps in /var/lib/cheip (it is a normal user,
 		# the folder is root's). Only these names
 		case "${3:-}" in
-			android-warm|oc-crashed|oc-gpu-crashed) ;;
+			android-warm|oc-crashed|oc-gpu-crashed|remote-on) ;;
 			pkg-tried-*) case "${3#pkg-tried-}" in ''|*[!a-z0-9_-]*) echo "flag: name not allowed" >&2; exit 2 ;; esac ;;
 			*) echo "flag: name not allowed" >&2; exit 2 ;;
 		esac
