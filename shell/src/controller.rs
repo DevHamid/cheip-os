@@ -183,7 +183,14 @@ pub const FIXED_APPS: [&str; 6] = ["phone", "messages", "clock", "settings", "st
 pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
     match id {
         "notes" => d.notes.clear(),
-        "calendar" => d.events.clear(),
+        "calendar" => {
+            d.events.clear();
+            #[cfg(feature = "native")]
+            for l in &d.cal_links {
+                crate::vault::set(&format!("cal_link:{}", l.id), None);
+            }
+            d.cal_links.clear();
+        }
         "browser" => d.bookmarks.clear(),
         "weather" => d.cities.clear(),
         #[cfg(feature = "native")]
@@ -2277,7 +2284,7 @@ pub fn push_notifs(ui: &AppWindow, st: &State) {
     s.set_notif_icons(model(apps.into_iter().map(|(_, g)| g).collect()));
 }
 
-fn push_calendar(ui: &AppWindow, st: &State) {
+pub fn push_calendar(ui: &AppWindow, st: &State) {
     let (y, m) = (st.cal_year, st.cal_month);
     let first = cal::first_column(y, m);
     let days = cal::days_in_month(y, m);
@@ -2310,11 +2317,18 @@ fn push_calendar(ui: &AppWindow, st: &State) {
         let d = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok();
         let start = d.and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t + chrono::Duration::minutes(time_minutes(&e.time)));
         let tm = time_minutes(&e.time);
+        // a linked calendar's event: read only, with its calendar's name
+        let source = if e.cal.is_empty() { String::new() } else { st.store.data.cal_links.iter().find(|l| l.id == e.cal).map(|l| l.name.clone()).unwrap_or_default() };
         EventItem {
             id: e.id as i32,
             h: (tm / 60) as i32,
             m: (tm % 60) as i32,
-            time: e.time.into(),
+            time: if e.all_day { crate::i18n::tr("All day") } else { e.time.clone() }.into(),
+            end: e.end.clone().into(),
+            all_day: e.all_day,
+            place: e.place.clone().into(),
+            readonly: !e.cal.is_empty(),
+            source: source.into(),
             title: e.title.into(),
             remind: REMIND_MINUTES.iter().position(|m| *m == e.remind).unwrap_or(0) as i32,
             remind_label: remind_label(e.remind).into(),
@@ -2324,7 +2338,8 @@ fn push_calendar(ui: &AppWindow, st: &State) {
                 String::new()
             }
             .into(),
-            past: start.map(|t| t < Local::now().naive_local()).unwrap_or(false),
+            // all day: past once the day is over
+            past: if e.all_day { d.is_some_and(|d| d < st.today) } else { start.map(|t| t < Local::now().naive_local()).unwrap_or(false) },
         }
     };
     let events = st.store.events_on(&cal::iso(y, m, sel)).into_iter().map(|e| item(e, false)).collect();
@@ -3384,6 +3399,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         // Files shows what the computer copied over the cable since the last
         // look (MTP writes straight to disk, nothing told the index)
+        // Calendar: its linked calendars come again when over an hour old
+        if s.live && id.as_str() == "calendar" {
+            slint::Timer::single_shot(std::time::Duration::from_millis(900), || {
+                if let Some(st) = shared() {
+                    crate::ctl_cal::opened(&st);
+                }
+            });
+        }
         if s.live && id.as_str() == "files" {
             let w = ui.as_weak();
             slint::Timer::single_shot(std::time::Duration::from_millis(350), move || {
@@ -3973,13 +3996,17 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             let date = cal::iso(s.cal_year, s.cal_month, s.cal_sel);
             s.store.add_event_full(&date, &time, &title, r);
             s.store.data.prefs.insert("cal_remind".into(), remind.clamp(0, 3).to_string());
-        } else {
+        } else if s.store.data.events.iter().any(|e| e.id == id as i64 && e.cal.is_empty()) {
             s.store.update_event(id as i64, &time, &title, r);
         }
         s.store.save();
         push_calendar(&ui, &s);
     }));
     calg.on_delete_event(with!(ui, st, |ui, s, id| {
+        // a linked calendar's events go with the calendar only
+        if s.store.data.events.iter().any(|e| e.id == id as i64 && !e.cal.is_empty()) {
+            return;
+        }
         if s.store.delete_event(id as i64) {
             s.store.save();
             push_calendar(&ui, &s);
@@ -4115,6 +4142,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_share::wire(ui, &st);
     crate::ctl_games::wire(ui, &st);
     crate::ctl_appopts::wire(ui, &st);
+    crate::ctl_cal::wire(ui, &st);
     crate::ctl_weather::wire(ui, &st);
     #[cfg(not(target_arch = "wasm32"))]
     if live {
@@ -4327,8 +4355,15 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
                 screen_timeout_tick(&ui);
                 // calendar reminders: twice a minute is on time and costs nothing
                 thread_local! { static TICK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
-                if TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 20 == 1 }) || ui.global::<Shell>().get_screen_off() {
+                let n = TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n });
+                if n % 20 == 1 || ui.global::<Shell>().get_screen_off() {
                     calendar_reminders(&ui);
+                }
+                // linked calendars: looked at every ten minutes, screen on
+                if n % 600 == 300 && !ui.global::<Shell>().get_screen_off() {
+                    if let Some(st) = shared() {
+                        crate::ctl_cal::tick(&st);
+                    }
                 }
             }
             push_clock(&ui, Local::now().naive_local());

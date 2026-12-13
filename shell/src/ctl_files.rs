@@ -499,6 +499,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     f.on_open(with!(ui, st, |ui, s, i| {
         let Some(e) = s.fx.list.get(i as usize).cloned() else { return };
         let f = ui.global::<Files>();
+        // a calendar file: the Calendar opens and asks to add its events
+        if e.kind != Kind::Dir && crate::ctl_cal::is_ics(&e.name) {
+            crate::ctl_cal::open_path(e.path.clone());
+            return;
+        }
         match e.kind {
             Kind::Dir => {
                 if files::allowed(&e.path) {

@@ -35,146 +35,194 @@ msgstr ""
 msgid "Made with the help of {} on GitHub. Thank you!"
 msgstr ""
 
-#: shell/ui/apps.slint:77 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
+#: shell/ui/apps.slint:90 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
 msgid "Today"
 msgstr "Ma"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Monday"
 msgid "M"
 msgstr "H"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Tuesday"
 msgid "T"
 msgstr "K"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Wednesday"
 msgid "W"
 msgstr "Sze"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Thursday"
 msgid "T"
 msgstr "Cs"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Friday"
 msgid "F"
 msgstr "P"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Saturday"
 msgid "S"
 msgstr "Szo"
 
-#: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+#: shell/ui/apps.slint:97 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Sunday"
 msgid "S"
 msgstr "V"
 
-#: shell/ui/apps.slint:131
+#: shell/ui/apps.slint:144
 msgid " event"
 msgstr " esemény"
 
-#: shell/ui/apps.slint:131
+#: shell/ui/apps.slint:144
 msgid " events"
 msgstr " esemény"
 
-#: shell/ui/apps.slint:141
+#: shell/ui/apps.slint:154
 msgid "Nothing planned. Tap + to add an event"
 msgstr "Nincs ütemezett esemény. Új eseményhez koppints a + jelre."
 
-#: shell/ui/apps.slint:145
+#: shell/ui/apps.slint:158
 msgid "Coming up"
 msgstr "Közelgő események"
 
-#: shell/ui/apps.slint:168
+#: shell/ui/apps.slint:181
 msgid "New event"
 msgstr "Új esemény"
 
-#: shell/ui/apps.slint:168
+#: shell/ui/apps.slint:181
 msgid "Edit event"
 msgstr "Esemény szerkesztése"
 
-#: shell/ui/apps.slint:174 shell/ui/apps.slint:429 shell/ui/apps.slint:451
+#: shell/ui/apps.slint:187 shell/ui/apps.slint:568 shell/ui/apps.slint:590
 msgid "Title"
 msgstr "Cím"
 
-#: shell/ui/apps.slint:179 shell/ui/setup.slint:204
+#: shell/ui/apps.slint:192 shell/ui/setup.slint:204
 msgid "Time"
 msgstr "Idő"
 
-#: shell/ui/apps.slint:190
+#: shell/ui/apps.slint:203
 msgid "Reminder"
 msgstr "Emlékeztető"
 
-#: shell/ui/apps.slint:200 shell/ui/clock.slint:165 shell/ui/files.slint:92
+#: shell/ui/apps.slint:213 shell/ui/apps.slint:345 shell/ui/clock.slint:165
 msgid "Cancel"
 msgstr "Mégse"
 
-#: shell/ui/apps.slint:202 shell/ui/phone.slint:410 shell/ui/remote.slint:116
+#: shell/ui/apps.slint:215 shell/ui/phone.slint:410 shell/ui/remote.slint:116
 msgid "Save"
 msgstr "Mentés"
 
-#: shell/ui/apps.slint:319 shell/ui/screens.slint:707 shell/ui/screens.slint:1524
+#: shell/ui/apps.slint:254
+msgid "From {}"
+msgstr ""
+
+#: shell/ui/apps.slint:259
+msgid "Close"
+msgstr ""
+
+#: shell/ui/apps.slint:269
+msgid "Other calendars"
+msgstr ""
+
+#: shell/ui/apps.slint:280
+msgid "Add a calendar by its link. Its events come again by themselves and stay read only."
+msgstr ""
+
+#: shell/ui/apps.slint:283
+msgid "Link (https:// or webcal://)"
+msgstr ""
+
+#: shell/ui/apps.slint:284
+msgid "Name (optional)"
+msgstr ""
+
+#: shell/ui/apps.slint:286
+msgid "Google Calendar: the calendar's settings, Secret address in iCal format"
+msgstr ""
+
+#: shell/ui/apps.slint:292 shell/src/ctl_cal.rs:378
+msgid "Import an .ics file"
+msgstr ""
+
+#: shell/ui/apps.slint:296 shell/ui/apps.slint:346 shell/ui/screens.slint:1556
+msgid "Add"
+msgstr "Hozzáadás"
+
+#: shell/ui/apps.slint:304
+msgid "Your calendars"
+msgstr ""
+
+#: shell/ui/apps.slint:331
+msgid "Add 1 event to your calendar?"
+msgstr ""
+
+#: shell/ui/apps.slint:331
+msgid "Add {} events to your calendar?"
+msgstr ""
+
+#: shell/ui/apps.slint:458 shell/ui/screens.slint:707 shell/ui/screens.slint:1524
 msgid "Notes"
 msgstr "Jegyzetek"
 
-#: shell/ui/apps.slint:327 shell/ui/mail.slint:319 apps/code/ui/app.slint:544
+#: shell/ui/apps.slint:466 shell/ui/mail.slint:319 apps/code/ui/app.slint:544
 msgid "All"
 msgstr "Összes"
 
-#: shell/ui/apps.slint:328
+#: shell/ui/apps.slint:467
 msgid "Pinned"
 msgstr "Rögzített"
 
-#: shell/ui/apps.slint:361 shell/ui/phone.slint:217 shell/ui/store.slint:323
+#: shell/ui/apps.slint:500 shell/ui/phone.slint:217 shell/ui/store.slint:323
 msgid " more"
 msgstr " további"
 
-#: shell/ui/apps.slint:362
+#: shell/ui/apps.slint:501
 msgid "Empty list"
 msgstr "Üres lista"
 
-#: shell/ui/apps.slint:370
+#: shell/ui/apps.slint:509
 msgid "No notes yet"
 msgstr "Még nincs jegyzet"
 
-#: shell/ui/apps.slint:370
+#: shell/ui/apps.slint:509
 msgid "Tap New to write a note or a checklist"
 msgstr "Jegyzethez vagy ellenőrzőlistához koppints az Új gombra."
 
-#: shell/ui/apps.slint:378
+#: shell/ui/apps.slint:517
 msgid "Checklist"
 msgstr "Ellenőrzőlista"
 
-#: shell/ui/apps.slint:378
+#: shell/ui/apps.slint:517
 msgid "Text"
 msgstr "Szöveg"
 
-#: shell/ui/apps.slint:405
+#: shell/ui/apps.slint:544
 msgid "New"
 msgstr "Új"
 
-#: shell/ui/apps.slint:439
+#: shell/ui/apps.slint:578
 msgid "Note"
 msgstr "Jegyzet"
 
-#: shell/ui/apps.slint:473
+#: shell/ui/apps.slint:612
 msgid "Add item"
 msgstr "Elem hozzáadása"
 
-#: shell/ui/apps.slint:491
+#: shell/ui/apps.slint:630
 msgid "1 ticked item"
 msgstr "1 bejelölt elem"
 
-#: shell/ui/apps.slint:491
+#: shell/ui/apps.slint:630
 msgid " ticked items"
 msgstr " bejelölt elem"
 
-#: shell/ui/apps.slint:592
+#: shell/ui/apps.slint:731
 msgid "Starting camera…"
 msgstr "Kamera indítása…"
 
@@ -314,15 +362,15 @@ msgstr "Leállítás"
 msgid "Snooze"
 msgstr "Szundi"
 
-#: shell/ui/data.slint:887 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+#: shell/ui/data.slint:909 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
 msgstr "Fájlok"
 
-#: shell/ui/data.slint:1018 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
+#: shell/ui/data.slint:1040 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Beállítások"
 
-#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:319
+#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:326
 msgid "Detox"
 msgstr "Detox"
 
@@ -1322,10 +1370,6 @@ msgstr "Óra és három adat"
 msgid "On home"
 msgstr "A kezdőképernyőn"
 
-#: shell/ui/screens.slint:1556 shell/ui/webchrome.slint:317
-msgid "Add"
-msgstr "Hozzáadás"
-
 #: shell/ui/screens.slint:1586
 msgid "Next alarm"
 msgstr "Következő ébresztés"
@@ -1562,7 +1606,7 @@ msgstr "Bluetooth, USB-fájlátvitel"
 msgid "Recent apps, all apps, Android"
 msgstr "Legutóbbi és összes alkalmazás, Android"
 
-#: shell/ui/settings.slint:319 shell/src/controller.rs:311 shell/src/ctl_settings.rs:699
+#: shell/ui/settings.slint:319 shell/src/controller.rs:318 shell/src/ctl_settings.rs:699
 msgid "Do Not Disturb"
 msgstr "Ne zavarjanak"
 
@@ -1630,7 +1674,7 @@ msgstr "Biztonság és lezárási képernyő"
 msgid "PIN, pattern, lock screen shortcuts"
 msgstr "PIN-kód, minta, lezárási képernyő parancsikonjai"
 
-#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:362 shell/src/controller.rs:323
+#: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:362 shell/src/controller.rs:330
 msgid "Location"
 msgstr "Tartózkodási hely"
 
@@ -1714,7 +1758,7 @@ msgstr "Hangerőpanel megjelenítése"
 msgid "Like pressing a volume key"
 msgstr "Mint a hangerőgomb megnyomásakor"
 
-#: shell/ui/settings.slint:387 shell/src/controller.rs:309 shell/src/ctl_settings.rs:620
+#: shell/ui/settings.slint:387 shell/src/controller.rs:316 shell/src/ctl_settings.rs:620
 msgid "Internet"
 msgstr "Internet"
 
@@ -1838,7 +1882,7 @@ msgstr "Betű megjelenítése az ujjad felett"
 msgid "   Brightness"
 msgstr "   Fényerő"
 
-#: shell/ui/settings.slint:539 shell/src/controller.rs:318 shell/src/ctl_settings.rs:717
+#: shell/ui/settings.slint:539 shell/src/controller.rs:325 shell/src/ctl_settings.rs:717
 msgid "Adaptive brightness"
 msgstr "Alkalmazkodó fényerő"
 
@@ -1874,7 +1918,7 @@ msgstr "Érzékelő-illesztőprogram szükséges"
 msgid "   Night Light"
 msgstr "   Éjszakai fény"
 
-#: shell/ui/settings.slint:548 shell/src/controller.rs:316 shell/src/ctl_settings.rs:719
+#: shell/ui/settings.slint:548 shell/src/controller.rs:323 shell/src/ctl_settings.rs:719
 msgid "Night Light"
 msgstr "Éjszakai fény"
 
@@ -1946,7 +1990,7 @@ msgstr " egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
 msgid "   Battery Saver"
 msgstr "   Akkumulátorkímélő mód"
 
-#: shell/ui/settings.slint:637 shell/src/controller.rs:315
+#: shell/ui/settings.slint:637 shell/src/controller.rs:322
 msgid "Battery Saver"
 msgstr "Akkumulátorkímélő mód"
 
@@ -3286,7 +3330,7 @@ msgstr "Hanghívás"
 msgid "%1 joined Telegram"
 msgstr "%1 csatlakozott a Telegramhoz"
 
-#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:292
+#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:297
 msgid "History cleared"
 msgstr "Előzmények törölve"
 
@@ -3614,87 +3658,91 @@ msgstr "A mikrofon nem rögzített hangot"
 msgid "Hold the microphone to record, let go to send"
 msgstr "A felvételhez tartsd lenyomva a mikrofont, a küldéshez engedd el"
 
-#: shell/src/controller.rs:716
+#: shell/src/controller.rs:2326
+msgid "All day"
+msgstr ""
+
+#: shell/src/controller.rs:723
 msgid "Couldn't take a screenshot"
 msgstr "Nem sikerült képernyőképet készíteni"
 
-#: shell/src/controller.rs:744
+#: shell/src/controller.rs:751
 msgid "Couldn't save the screenshot"
 msgstr "Nem sikerült menteni a képernyőképet"
 
-#: shell/src/controller.rs:1730
+#: shell/src/controller.rs:1737
 msgid "Charging: Battery Saver off"
 msgstr "Töltés: akkumulátorkímélő mód kikapcsolva"
 
-#: shell/src/controller.rs:2691
+#: shell/src/controller.rs:2706
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Alkalmazások frissítve. A képernyő hamarosan visszatér."
 
-#: shell/src/controller.rs:2820
+#: shell/src/controller.rs:2835
 msgid "The screen comes back in a moment with the new size"
 msgstr "A képernyő hamarosan visszatér az új mérettel"
 
-#: shell/src/controller.rs:3300
+#: shell/src/controller.rs:3315
 msgid "Could not change it"
 msgstr "Nem sikerült módosítani"
 
-#: shell/src/controller.rs:3308
+#: shell/src/controller.rs:3323
 msgid "Android is not part of this system image"
 msgstr "Az Android nem része ennek a rendszerképnek"
 
-#: shell/src/controller.rs:3313
+#: shell/src/controller.rs:3328
 msgid "Android is busy, wait a moment"
 msgstr "Az Android foglalt, várj egy kicsit"
 
-#: shell/src/controller.rs:3318
+#: shell/src/controller.rs:3333
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr "Android letöltése, kb. 600 MB. Az értesítések között követheted."
 
-#: shell/src/controller.rs:3328
+#: shell/src/controller.rs:3343
 msgid "Starting Android"
 msgstr "Android indítása"
 
-#: shell/src/controller.rs:3597
+#: shell/src/controller.rs:3620
 msgid "Three at most: take one off first"
 msgstr "Legfeljebb három lehet. Előbb távolíts el egyet."
 
-#: shell/src/controller.rs:3649
+#: shell/src/controller.rs:3672
 msgid "Add the app from the Store first"
 msgstr "Először telepítsd az alkalmazást az Áruházból"
 
-#: shell/src/controller.rs:3967
+#: shell/src/controller.rs:3990
 msgid "Give the event a title"
 msgstr "Adj címet az eseménynek"
 
-#: shell/src/controller.rs:3987
+#: shell/src/controller.rs:4014
 msgid "Event deleted"
 msgstr "Esemény törölve"
 
-#: shell/src/controller.rs:310 shell/src/ctl_settings.rs:638
+#: shell/src/controller.rs:317 shell/src/ctl_settings.rs:638
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: shell/src/controller.rs:312
+#: shell/src/controller.rs:319
 msgid "Dark theme"
 msgstr "Sötét téma"
 
-#: shell/src/controller.rs:313
+#: shell/src/controller.rs:320
 msgid "Flashlight"
 msgstr "Zseblámpa"
 
-#: shell/src/controller.rs:314 shell/src/ctl_settings.rs:628 shell/src/ctl_settings.rs:628
+#: shell/src/controller.rs:321 shell/src/ctl_settings.rs:628 shell/src/ctl_settings.rs:628
 msgid "Mobile data"
 msgstr "Mobiladat-kapcsolat"
 
-#: shell/src/controller.rs:317
+#: shell/src/controller.rs:324
 msgid "Auto-rotate"
 msgstr "Automatikus elforgatás"
 
-#: shell/src/controller.rs:320 shell/src/ctl_settings.rs:629
+#: shell/src/controller.rs:327 shell/src/ctl_settings.rs:629
 msgid "Airplane mode"
 msgstr "Repülős üzemmód"
 
-#: shell/src/controller.rs:322
+#: shell/src/controller.rs:329
 msgid "Android"
 msgstr "Android"
 
@@ -3714,39 +3762,39 @@ msgstr "Térkép"
 msgid "Remote"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:109
+#: shell/src/ctl_appopts.rs:110
 msgid "of map kept on the phone for when there is no network"
 msgstr "térképadat tárolva offline használatra"
 
-#: shell/src/ctl_appopts.rs:190 shell/src/ctl_appopts.rs:201
+#: shell/src/ctl_appopts.rs:191 shell/src/ctl_appopts.rs:202
 msgid "Applied the next time the browser opens"
 msgstr "A böngésző következő megnyitásakor lép életbe"
 
-#: shell/src/ctl_appopts.rs:226
+#: shell/src/ctl_appopts.rs:227
 msgid "Applied when the phone starts again"
 msgstr "A telefon következő indításakor lép életbe"
 
-#: shell/src/ctl_appopts.rs:282
+#: shell/src/ctl_appopts.rs:287
 msgid "Saved map deleted"
 msgstr "Mentett térkép törölve"
 
-#: shell/src/ctl_appopts.rs:296
+#: shell/src/ctl_appopts.rs:301
 msgid "Best score reset"
 msgstr "Pontszámrekord visszaállítva"
 
-#: shell/src/ctl_appopts.rs:300
+#: shell/src/ctl_appopts.rs:305
 msgid "Best height reset"
 msgstr "Magassági rekord visszaállítva"
 
-#: shell/src/ctl_appopts.rs:304
+#: shell/src/ctl_appopts.rs:309
 msgid "Looking for songs"
 msgstr "Zenék keresése"
 
-#: shell/src/ctl_appopts.rs:309
+#: shell/src/ctl_appopts.rs:314
 msgid "Checking for updates"
 msgstr "Frissítések keresése"
 
-#: shell/src/ctl_appopts.rs:352
+#: shell/src/ctl_appopts.rs:357
 msgid "Updating with Cheip OS"
 msgstr "Frissítés a Cheip OS-sel együtt"
 
@@ -3773,6 +3821,90 @@ msgstr "Eltávolítva a könyvjelzők közül"
 #: shell/src/ctl_browser.rs:351
 msgid "Added to bookmarks"
 msgstr "Hozzáadva a könyvjelzőkhöz"
+
+#: shell/src/ctl_cal.rs:58
+msgid "Not updated yet"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:62
+msgid "Updated %1"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:112
+msgid "all day"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:113
+msgid "No title"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:118
+msgid "and %1 more"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:176
+msgid "These events are already in your calendar"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:177
+msgid "1 event added to your calendar"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:178
+msgid "%1 events added to your calendar"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:188
+msgid "Network is turned off for Calendar in Settings > Apps"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:191
+msgid "The site refused this link"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:192
+msgid "This calendar is no longer there"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:193
+msgid "The site returned %1"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:194 shell/src/ctl_cal.rs:197 shell/src/ctl_cal.rs:207
+msgid "Could not reach the site"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:200
+msgid "This link is not a calendar (.ics)"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:134
+msgid "This file could not be read"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:138
+msgid "No events in this file"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:250
+msgid "Unlock the phone to update your calendars"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:342
+msgid "Paste the calendar's link (https:// or webcal://)"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:351
+msgid "Unlock the phone to add a calendar"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:369
+msgid "Calendar removed"
+msgstr ""
+
+#: shell/src/ctl_cal.rs:383
+msgid "Pick an .ics file"
+msgstr ""
 
 #: shell/src/ctl_camera.rs:102
 msgid "The camera is turned off for this app in Settings > Apps"
@@ -3822,7 +3954,7 @@ msgstr "Legfeljebb három alkalmazás lehet. Előbb távolíts el egyet."
 msgid "Detox on. To leave, hold the button at the bottom"
 msgstr "Detox bekapcsolva. A kilépéshez tartsd lenyomva az alsó gombot."
 
-#: shell/src/ctl_files.rs:663
+#: shell/src/ctl_files.rs:668
 msgid "That name can't be used"
 msgstr "Ez a név nem használható"
 
@@ -4430,11 +4562,11 @@ msgstr "Nincs kapcsolat az időjárási szolgáltatással. Az utolsó előrejelz
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr "Még nincs GPS-jel. Menj a szabadba vagy egy ablak közelébe, majd koppints újra."
 
-#: shell/src/lib.rs:133
+#: shell/src/lib.rs:135
 msgid "Sesto Calende"
 msgstr "Sesto Calende"
 
-#: shell/src/lib.rs:134
+#: shell/src/lib.rs:136
 msgid "Mostly sunny"
 msgstr "Többnyire napos"
 

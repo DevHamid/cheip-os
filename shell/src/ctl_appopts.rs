@@ -76,6 +76,7 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
         "calendar" => vec![
             switch("notif", "Event reminders", "A notification before each event", notif_on("calendar")),
             choice("cal_remind", "Reminder for new events", "", &["None", "30 min", "1 hour", "2 hours"], num("cal_remind", 1)),
+            action("cal_links", "Other calendars", "Add a calendar by its link, or import an .ics file"),
         ],
         "clock" => vec![
             choice("clock_snooze", "Snooze", "How long an alarm waits before ringing again", &["5 minutes", "10 minutes", "15 minutes"], num("clock_snooze", 1)),
@@ -271,6 +272,10 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
     g.on_run(|key| {
         let Some(ui) = controller::ui_handle() else { return };
         match key.as_str() {
+            "cal_links" => {
+                ui.global::<AppOpts>().set_open(false);
+                ui.global::<crate::Cal>().invoke_open_links();
+            }
             "mail_signout" => {
                 #[cfg(feature = "native")]
                 ui.global::<crate::MailG>().invoke_sign_out();
