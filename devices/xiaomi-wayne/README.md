@@ -1,28 +1,76 @@
-# Xiaomi Mi 6X (`xiaomi-wayne`)
+# Cheip OS on the Xiaomi Mi 6X (`xiaomi-wayne`)
 
-Snapdragon 660 (SDM660), 4 or 6 GB RAM, Adreno 512, 5.99" 1080x2160 LCD,
-eMMC, single boot partition. postmarketOS with the sdm660-mainline kernel
-plus the patches in `kernel/`.
+**A rescue for a 2018 Snapdragon 660 phone.** No Android and no vendor kernel:
+a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 
-The Mi 6X is the **same board as the Mi A2** (`xiaomi-jasmine_sprout`), sold
-under a different name in China. The device tree therefore includes the Mi A2
-one and changes three things only (model, compatible string, sound card name,
-plus the second 3.3 V rail of the Wi-Fi chip). The Mi A2 port in postmarketOS
-already brings display, touch, GPU, Wi-Fi, Bluetooth and haptics; whatever it
-gets, this phone gets with it.
+| | |
+|---|---|
+| Phone | Xiaomi Mi 6X (`wayne`) |
+| SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
+| Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
+| Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
+| Status | **port** — the image builds; not yet booted on hardware |
 
-## Status
+## What to expect
 
-**Not booted yet.** Nothing is claimed until it is seen on this phone: the
-`works` list in `device.json` is empty on purpose.
+The Mi 6X is the **Mi A2 (`xiaomi-jasmine_sprout`) board under another name**:
+same SoC, same panel, same touch controller. postmarketOS already runs on the
+Mi A2, so this phone inherits its state of the art — which is honest and
+limited.
 
-What the Mi A2 port of the same board reports (postmarketOS/Nura wiki, kernel
-7.2.15): screen, touch, 3D acceleration, Wi-Fi, Bluetooth, USB networking,
-storage, battery, haptics. Broken there: audio, camera, GPS, calls, SMS,
-mobile data, USB OTG, fingerprint, accelerometer. The sdm660 modem is the part
-mainline has never solved; expect no phone calls.
+**Expected to work** (as on the Mi A2 port, kernel 7.2.15): screen, touch, 3D
+acceleration, Wi-Fi, Bluetooth, USB networking, storage, battery, haptics.
 
-First boot checklist, in the order to test:
+**Known not to work**: audio, camera, GPS, fingerprint, accelerometer, USB OTG,
+and the whole cellular side — calls, SMS, mobile data. The sdm660 modem has
+never been solved on mainline. Treat this as a **Wi-Fi tablet**.
+
+**Missing, and expensive to add**: CPU frequency scaling does not exist for
+this SoC in mainline at any version, so the phone runs at fixed clocks and runs
+warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).
+
+None of that is a claim about *this* phone until it is seen on *this* phone,
+which is why `works[]` in `device.json` is empty on purpose.
+
+## Install
+
+You need an unlocked bootloader, a USB cable, a Linux PC, and a phone you are
+willing to wipe. This erases Android and everything on the phone.
+
+### Option A — recovery zip (one file)
+
+```sh
+# phone in TWRP -> Advanced -> ADB Sideload, then on the PC:
+adb devices                        # must say "sideload"
+adb sideload cheip-os-xiaomi-wayne-<version>.zip
+```
+
+The zip backs up your boot partition to `/sdcard/wayne-backup/` before writing
+anything, reads the boot image back and compares md5, then streams the system
+into the userdata partition. It does not reboot on its own.
+
+### Option B — fastboot (two images)
+
+```sh
+fastboot flash userdata xiaomi-wayne.img
+fastboot flash boot     xiaomi-wayne-boot.img
+fastboot reboot
+```
+
+Both images must come from the same build: they only work as a pair.
+
+### Getting back
+
+```sh
+fastboot flash boot /path/to/boot-p58-<date>.img     # the zip made this backup
+```
+
+or flash the MIUI fastboot ROM for a clean Android. The old system partition is
+never touched by this port; only boot and userdata are.
+
+## First boot checklist
+
+In this order, one at a time:
 
 1. Kernel reaches userspace: `ssh user@172.16.42.1` over the USB cable
 2. Display and touch
@@ -30,54 +78,60 @@ First boot checklist, in the order to test:
 4. GPU (the shell draws on Skia)
 5. Sound, then everything else
 
-## Install
-
-This erases Android and everything on the phone.
-
-1. Unlock the bootloader with Mi Unlock.
-2. Get `boot.img` and `xiaomi-wayne.img` from the same build: they only work
-   together.
-3. Phone off, hold Volume Down + Power until FASTBOOT appears.
-4. `fastboot flash userdata xiaomi-wayne.img`
-5. `fastboot flash boot boot.img`
-6. `fastboot reboot`
-
-Back to Android: flash the MIUI fastboot ROM.
-
-## Things this phone does differently
-
-- **`cpuidle.off=1` stays on the command line.** The PSCI idle states the
-  firmware reports stall this board. It costs some standby power. (Found on
-  the Mi 6X by the Debian/Phosh port in
-  [jakecommon/xiaomi-wayne-debian-sdm660](https://github.com/jakecommon/xiaomi-wayne-debian-sdm660).)
-- **Wi-Fi firmware is the Mi A2's for now.** The `firmware-xiaomi-jasmine_sprout`
-  package ships the Mi A2 board file; this phone's own board file (the
-  Debian port uses `c2-00369`, not the Mi A2's `c2-00811`) may be needed
-  before 5 GHz and weak-signal reconnect behave. If Wi-Fi misbehaves, that is
-  the first thing to swap.
-- **Single boot partition, no A/B slots.** Both images go to the same
-  partitions every time; there is no slot to fall back to.
-
-## Build
+## Build it yourself
 
 Everything builds in GitHub Actions on a stock runner; no local toolchain.
 
 ```
+Actions -> Port images -> Run workflow -> devices: xiaomi-wayne
+Actions -> Recovery zip (rom.zip) -> Run workflow
+```
+
+Artifacts go to the `ports` release, the flashable zip to `wayne-rom`. A cold
+run is about an hour, most of it the kernel. Locally:
+
+```sh
 sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 ```
 
-`build/prepare-aports.sh` copies the pmOS sdm660 kernel package into
-`linux-xiaomi-wayne`, drops the patches from `kernel/` into it and sets the
-flavor, then both packages are built for aarch64. The device tree is compiled
-with the rest of the kernel, so a broken DTS fails the build, not the phone.
+## Things this phone does differently
+
+- **`cpuidle.off=1` stays on the command line.** The PSCI idle states the
+  firmware reports stall this board. It costs some standby power. (Found on the
+  Mi 6X by the Debian/Phosh port in
+  [jakecommon/xiaomi-wayne-debian-sdm660](https://github.com/jakecommon/xiaomi-wayne-debian-sdm660).)
+- **Wi-Fi firmware is the Mi A2's for now.** `firmware-xiaomi-jasmine_sprout`
+  ships the Mi A2 board file. This phone's own BDF may be `c2-00369` rather than
+  the Mi A2's `c2-00811`; if 5 GHz or weak-signal reconnect misbehaves, that is
+  the first thing to swap, not the driver.
+- **Single boot partition, no A/B slots.** Both images go to the same
+  partitions every time; there is no slot to fall back to.
+- **One panel in the device tree.** If this unit shipped a BOE panel instead of
+  the Tianma TL060FVXS16-00, the screen stays black on boot while everything
+  else works.
+
+## Inside this folder
+
+| file | what it is |
+|---|---|
+| `device.json` | the contract: what works, what does not, how to install |
+| `install.json` | the flash recipe the installer shows |
+| `TECHNICAL.md` | partitions, offsets, build chain, firmware, hard parts |
+| `PROGRESS.md` | dated log with run numbers — what was proven, and when |
+| `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
+| `kernel/` | the device tree patch and the extra kernel config |
+| `build.sh`, `build/` | what CI runs to make the packages |
+| `pmaports/` | the device package: APKBUILD, deviceinfo, initfs modules |
 
 ## Provenance
 
 - `kernel/0001-...` adds `sdm660-xiaomi-wayne.dts`, derived from
   `sdm660-xiaomi-jasmine.dts` (GPL-2.0+ OR BSD-3-Clause) in
   [sdm660-mainline/linux](https://github.com/sdm660-mainline/linux) tag
-  `v7.2.15-sdm660`. The three deltas are the ones the Debian port documents in
+  `v7.2.15-sdm660`. The deltas are the ones the Debian port documents in
   `arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts` of
   [jakecommon/linux-sdm660-xiaomi-wayne](https://github.com/jakecommon/linux-sdm660-xiaomi-wayne).
 - No vendor files in this folder. Firmware comes from the aports packages the
   device package depends on.
+
+Maintained by [@DevHamid](https://github.com/DevHamid).

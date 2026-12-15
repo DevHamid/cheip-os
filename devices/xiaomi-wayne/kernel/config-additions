@@ -1,0 +1,15 @@
+# Device-specific kernel config, appended to config-xiaomi-wayne.aarch64 by
+# build/prepare-aports.sh. One CONFIG_ per line, as in a defconfig.
+#
+# Kept short on purpose. The postmarketOS sdm660 config already enables the
+# things worth having: MGLRU (CONFIG_LRU_GEN + LRU_GEN_ENABLED), zram with a
+# zstd default, PREEMPT, PSI, uclamp and 250 Hz. Adding more here would only
+# re-state what is already on, and a symbol that does not exist fails silently.
+# The real lever for this SoC is CPU frequency scaling, which the tree does
+# not have at all: see ../CPUFREQ.md.
+
+# 3.7-6 GB of RAM, no swap but zram: allocate huge pages on request, not
+# always. THP=always reserves 2 MB blocks for anything that looks big enough
+# and is the wrong default on a phone this small.
+CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
+# CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
