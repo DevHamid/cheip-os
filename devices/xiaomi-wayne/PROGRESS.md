@@ -6,6 +6,25 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **The image builds.** Run 49492033961 (console variant, `ui: none`) —
+  success. Kernel package `linux-xiaomi-wayne` compiled in 39 min (08:10 →
+  08:49), mkinitfs ran clean on both rootfs and initramfs, and the release
+  `ports` now carries `xiaomi-wayne-boot.img` (24.9 MB), `xiaomi-wayne.img.xz`
+  (115 MB), the chunked manifest and version `0.6.42`.
+- **Why the UI was the blocker.** The failing `so:libxml2.so.2` transaction was
+  pulling `gst-plugins-good/bad`, `gst-libav` and `webkit2gtk` — the desktop's
+  dependency chain, not the port's. `port-images.yml` now takes a `ui` input:
+  `none` skips the Cheip UI packages entirely, so kernel + device package build
+  with no gst/webkit in the closure. Verified by the run: the step shows
+  `skipped` and everything after it passed.
+- **Boot image verified before flashing** — header v0, page size 4096 (matches
+  the flash offsets), kernel blob 13,586,861 B ending in a 60,302 B FDT at
+  offset 13,526,559 whose model string reads `Xiaomi Mi 6X` (so `append_dtb`
+  worked and the bootloader will not fall back to a vendor dtb), ramdisk
+  11,363,176 B zstd, and the command line carries `cpuidle.off=1`,
+  `clk_ignore_unused`, `pd_ignore_unused`, `loglevel=7` plus the pmbootstrap
+  `pmos_boot_uuid` / `pmos_root_uuid` pair — i.e. boot and rootfs belong to the
+  same build.
 - **Device-tree check lane** — `.github/workflows/dts-check.yml` in
   `DevHamid/linux-sdm660`: builds only `sdm660-xiaomi-wayne.dtb`, no Alpine, no
   pmbootstrap. 14.7 s cold, 2.3 s incremental, about four minutes wall clock

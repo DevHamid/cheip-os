@@ -37,6 +37,27 @@ with zipfile.ZipFile(a[0]) as z:
 PYEOF
 printf '#!/bin/sh\necho wayne\n' > bin/getprop
 printf '#!/bin/sh\necho 20261215-000000\n' > bin/date
+cat > bin/zip <<'PYEOF'
+#!/usr/bin/env python3
+# stands in for Info-ZIP: zip -q -r -X OUT . -x '.*'
+import os, sys, zipfile
+a = sys.argv[1:]
+out, i = None, 0
+while i < len(a):
+    x = a[i]
+    if x == "-x":
+        i += 2; continue
+    if x.startswith("-"):
+        i += 1; continue
+    if out is None:
+        out = x
+    i += 1
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for d, _, fs in os.walk("."):
+        for f in sorted(fs):
+            p = os.path.join(d, f)
+            z.write(p, os.path.relpath(p, "."))
+PYEOF
 chmod +x bin/*
 
 # --- the inputs --------------------------------------------------------------
@@ -55,6 +76,40 @@ PYEOF
 
 sh "$HERE/pack.sh" boot.img rootfs.img 0.0.0-test out.zip >/dev/null
 cp out.zip zip-for-installer.zip
+
+# --- the packer must land the zip where it was asked, in both branches -------
+# The bug this guards, seen in CI only: with a relative $OUT the zip branch
+# packed inside the staging directory, which is removed on exit, so the job
+# reported sizes and then failed on a file that no longer existed.
+for mode in zip python; do
+	for where in here sub; do
+		rm -rf sub both.zip; mkdir -p sub
+		if [ "$where" = here ]; then
+			set -- boot.img rootfs.img 0.0.0-test both.zip; dir=.
+		else
+			set -- ../boot.img ../rootfs.img 0.0.0-test both.zip; dir=sub
+		fi
+		if [ "$mode" = zip ]; then
+			( cd "$dir" && PATH="$T/bin:$PATH" sh "$HERE/pack.sh" "$@" >/dev/null ) ||
+				{ echo "FAIL: packer exited non-zero ($mode, $where)"; exit 1; }
+		else
+			( cd "$dir" && ROMZIP_NO_ZIP=1 sh "$HERE/pack.sh" "$@" >/dev/null ) ||
+				{ echo "FAIL: packer exited non-zero ($mode, $where)"; exit 1; }
+		fi
+		[ -s "$dir/both.zip" ] || { echo "FAIL: no zip left behind ($mode, $where)"; exit 1; }
+		python3 - "$dir/both.zip" <<'PYEOF' || { echo "FAIL: zip contents ($mode, $where)"; exit 1; }
+import sys, zipfile
+names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+need = {"boot.img", "rootfs.img.gz", "version",
+        "META-INF/com/google/android/update-binary"}
+missing = need - names
+if missing:
+    print("missing:", sorted(missing)); sys.exit(1)
+PYEOF
+	done
+done
+rm -rf sub both.zip
+echo "ok: packer lands the zip in the caller's directory (zip and python branches)"
 
 # sandboxed copy of the installer: only paths change, and the recovery's
 # /proc/self/fd/$OUTFD becomes a plain log file
