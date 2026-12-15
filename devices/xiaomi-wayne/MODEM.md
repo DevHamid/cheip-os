@@ -1,8 +1,11 @@
 # The modem on the Mi 6X — what mainline has, what it needs, what it costs
 
-Status: **not started.** This file is the map, taken from the vendor tree this
-phone actually shipped with (`DevHamid/LKGeek_sdm660`, branch `cip136-boreonly`,
-`arch/arm64/boot/dts/vendor/qcom/sdm660.dtsi`), not from a wiki.
+Status: **enabled in the device tree, userspace already installed, waiting on a
+boot to observe the probe.** This file is the map, taken from the vendor tree
+this phone actually shipped with (`DevHamid/LKGeek_sdm660`, branch
+`cip136-boreonly`, `arch/arm64/boot/dts/vendor/qcom/sdm660.dtsi`) plus the
+mainline tree, and corrected on 2026-12-15 after reading what the Mi A2 DTS and
+the postmarketOS sdm660 packages actually do.
 
 ## Correction to an earlier claim
 
@@ -26,7 +29,9 @@ table entry — see the verdict at the end.
 | glink + QRTR | present (`qcom_glink`, `qrtr`); edges exist for **CDSP and modem** |
 | smp2p | present, both pairs (`smp2p-cdsp` and `smp2p-mpss` with smem `<435>, <428>`) |
 | rmtfs, ModemManager, libqmi | packaged in pmaports / Alpine |
-| modem node in DTS | **present, disabled**: `sdm630.dtsi` (which `sdm660.dtsi` includes) describes the MSS with `qcom,sdm660-mss-pil`, the vendor's halt offsets, carveouts and glink edge. No board enables it |
+| modem node in DTS | **present and ENABLED on the Mi A2** — `sdm630.dtsi` (included by `sdm660.dtsi`) describes the MSS with `qcom,sdm660-mss-pil`, the vendor's halt offsets, carveouts and glink edge; `sdm660-xiaomi-jasmine.dts` turns it on with `firmware-name = "mba.mbn", "modem.mdt"`. wayne inherits that file |
+| firmware delivery | **packaged**: `msm-firmware-loader` (a wayne dependency) mounts `apnhlos`, `bluetooth`, `modem`, `persist` read-only, symlinks `image/*` into a firmware path, creates `.mdt → .mbn` links and points `/sys/module/firmware_class/parameters/path` at it |
+| modem userspace | **packaged**: wayne depends on `soc-qcom-sdm660-rproc`, whose dependencies are `rmtfs`, `rmtfs-openrc`, `tqftpserv`, `tqftpserv-openrc`, `msm-modem`, `qcom-diag`, `qcom-diag-openrc`, `bootmac` |
 | IPA for data | **absent** for v2.x |
 
 ## The vendor map (values worth copying)
@@ -104,15 +109,22 @@ exactly:
 | smp2p | smem `<435>, <428>`, IRQ 451, `apcs_glb 14` | same |
 | clocks | iface, bus, mem, gpll0_mss, snoc_axi, mnoc_axi, qdss, xo | same eight |
 
-So the platform description is not the gap. What is missing is:
+So the platform description is not the gap, and neither is most of the
+software. Corrected list of what is actually left, after reading the Mi A2 DTS
+and the postmarketOS sdm660 packages on 2026-12-15:
 
-1. `status = "okay"` on that node for this board — **and nothing has ever tried
-   it**, on any sdm660 phone.
-2. The firmware (`modem.mbn`, `mba.mbn`) placed where remoteproc looks for it.
-3. `rmtfs` serving `modemst1/2`, `fsg`, `fsc` from the modem-firmware
-   partition, or the modem boots with empty radio config.
-4. `ModemManager` talking QMI over the glink edge (`IPCRTR`).
-5. For calls: audio. For data: IPA v2.6, which mainline does not have.
+1. ~~`status = "okay"` for this board~~ — **already done by the Mi A2 DTS**,
+   which wayne includes. My first attempt wrote its own node with invented
+   paths (`qcom/sdm660/wayne/mba.mbn`, `modem.mbn`); the correct values were
+   already in the included file. Fixed on branch `wayne-modem`.
+2. ~~Firmware placement~~ — `msm-firmware-loader` does it at boot from the
+   phone's own `modem` and `apnhlos` partitions. Nothing to package.
+3. ~~`rmtfs`~~ — pulled in by `soc-qcom-sdm660-rproc`, which wayne depends on.
+4. **`ModemManager`** — the one piece that is not in the dependency chain. It
+   is what turns a QRTR endpoint into a SIM, SMS and calls. This is the change
+   to make once the modem is seen probing.
+5. For calls: audio (voice runs through ADSP), which the port does not have.
+   For data: IPA v2.6, which mainline does not have at all.
 
 That is a much shorter road than "write a modem driver", and the honest risk is
 unknown-unknowns in the firmware handshake, not missing code.
@@ -158,14 +170,25 @@ Everything is a value from the table above; nothing here is guessed except the
 exact `qcom,halt-regs` offsets, which need the TCSR syscon base confirmed in
 the mainline tree first.
 
-## Userspace
+## Userspace (verified 2026-12-15, not assumed)
 
+- `soc-qcom-sdm660-rproc` is a **subpackage of `soc-qcom-sdm660`** and describes
+  itself as "Modem and Wifi services and configuration". Its dependencies:
+  `bootmac`, `msm-modem`, `qcom-diag`, `qcom-diag-openrc`, `rmtfs`,
+  `rmtfs-openrc`, `tqftpserv`, `tqftpserv-openrc`. wayne depends on it, so all
+  of that is already installed.
 - `rmtfs` serves the modem its storage partitions (`modemst1`, `modemst2`,
-  `fsg`, `fsc`) — without it the modem boots but its radio config is empty.
-  The phone has a `modem-firmware` partition (p56) and these are inside it.
+  `fsg`, `fsc`); `tqftpserv` serves firmware over TFTP as the modem requests
+  it. Without the first the modem boots with empty radio config.
+- Firmware comes from the phone's own partitions: `msm-firmware-loader` mounts
+  `apnhlos`, `bluetooth`, `modem`, `persist` read-only under
+  `/lib/firmware/msm-firmware-loader/mnt/`, symlinks `image/*` blobs into a
+  target directory, and rewrites `/sys/module/firmware_class/parameters/path`.
+  It also links every `*.mdt` to a matching `*.mbn`, which is why the DTS can
+  say `modem.mdt` while some kernels ask for `modem.mbn`.
 - `ModemManager` + `libqmi` talk QMI over the `IPCRTR` glink channel, i.e.
-  QRTR. If `qrtr-lookup` does not list the modem, nothing else can work.
-- `modem.mbn`, `mba.mbn` come from the vendor partition (p62) at install time.
+  QRTR. If `qrtr-lookup` does not list the modem, nothing else can work. This
+  is the **only** userspace piece not already in the dependency chain.
 
 ## Order of work
 

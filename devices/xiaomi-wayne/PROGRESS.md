@@ -6,6 +6,22 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **Modem: three of the four things I said were missing already exist.** Reading
+  the file wayne actually includes, `sdm660-xiaomi-jasmine.dts` **enables the MSS
+  node** (`firmware-name = "mba.mbn", "modem.mdt"`, `status = "okay"`), so my
+  earlier "no sdm660 board has ever turned it on" was wrong, and so was the node
+  I wrote on `wayne-modem` with invented paths (`qcom/sdm660/wayne/mba.mbn`,
+  `modem.mbn`). That branch now carries jasmine's values verbatim (a63210c).
+  Firmware is also solved: `msm-firmware-loader` — a wayne dependency — mounts
+  `apnhlos`, `bluetooth`, `modem`, `persist`, symlinks `image/*` blobs and
+  rewrites `/sys/module/firmware_class/parameters/path`, plus `.mdt → .mbn`
+  links. And `soc-qcom-sdm660-rproc` (also a wayne dependency, subpackage of
+  `soc-qcom-sdm660`) pulls `rmtfs`, `rmtfs-openrc`, `tqftpserv`,
+  `tqftpserv-openrc`, `msm-modem`, `qcom-diag`, `bootmac`. Verified the sdm660
+  kernel config fragment carries `QCOM_Q6V5_MSS=m`, `QCOM_Q6V5_PAS=m`,
+  `QCOM_QMI_HELPERS=m`, `QRTR_SMD=m`, `QCOM_SMEM=y`, `RPMSG_QCOM_GLINK=y`,
+  `QCOM_IPA=m`, `RMNET=m`. **The only missing piece is `ModemManager`**, which
+  turns a QRTR endpoint into SIM/SMS. MODEM.md rewritten accordingly.
 - **CI: the build was signing with a different throwaway key every run.** Run
   49612994729 died before compiling anything: `CHEIP_APK_KEY missing: throwaway
   key` → `Cache restored from key: ports-pkgs-xiaomi-wayne-49492033961` →
