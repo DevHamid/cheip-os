@@ -1,0 +1,73 @@
+name: Recovery zip (rom.zip)
+
+# Packs the images of a device (built by "Port images") into one zip that a
+# recovery can flash: boot.img + the root filesystem, with a backup of the
+# boot partition taken before anything is written.
+#
+# Flash it with:  adb sideload cheip-os-<device>-<version>.zip   (from TWRP)
+# Not from internal storage: the zip overwrites userdata, which IS internal
+# storage. Sideload streams it over USB instead.
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Device codename (as in devices/)"
+        default: "xiaomi-wayne"
+      version:
+        description: "Version label (empty: take the one the image was built with)"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEV: ${{ inputs.device }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The images of this device
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -x
+          mkdir -p in
+          gh release download ports -p "$DEV-boot.img" -p "$DEV.img.xz" -p "$DEV.version" -p "$DEV.sha256" -D in --clobber
+          ls -la in
+
+      - name: Unpack the root filesystem
+        run: |
+          xz -dc "in/$DEV.img.xz" > rootfs.img
+          ls -la rootfs.img
+          df -h / | tail -1
+
+      - name: Pack
+        run: |
+          VER="${{ inputs.version }}"
+          [ -n "$VER" ] || VER="$(tr -d ' \n' < "in/$DEV.version")"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          sh tools/romzip/pack.sh "in/$DEV-boot.img" rootfs.img "$VER" "cheip-os-$DEV-$VER.zip"
+          sha256sum "cheip-os-$DEV-$VER.zip" > "cheip-os-$DEV-$VER.zip.sha256"
+
+      - name: Keep it as an artifact too
+        uses: actions/upload-artifact@v4
+        with:
+          name: rom-zip-${{ inputs.device }}
+          path: |
+            cheip-os-*.zip
+            cheip-os-*.zip.sha256
+          retention-days: 14
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view wayne-rom >/dev/null 2>&1 || gh release create wayne-rom \
+            --prerelease --target main --title "Recovery zips (testing)" \
+            --notes "Flash with 'adb sideload' from a recovery. These overwrite the boot and userdata partitions; the installer backs up the boot partition first. Not for anyone's only phone."
+          gh release upload wayne-rom "cheip-os-$DEV-$VER.zip" "cheip-os-$DEV-$VER.zip.sha256" --clobber
+          echo "::notice::cheip-os-$DEV-$VER.zip in the release wayne-rom"
