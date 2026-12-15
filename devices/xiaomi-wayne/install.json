@@ -2,13 +2,13 @@
   "method": "fastboot",
   "before": [
     "Mi 6X (wayne) with an unlocked bootloader (Mi Unlock, the waiting period applies)",
-    "A backup of the phone and a copy of the MIUI fastboot ROM: it is the way back to Android",
+    "A copy of the MIUI fastboot ROM (boot + system): the way back to Android. Your data is kept - this install never writes userdata",
     "Charge to at least 50%",
     "fastboot on the computer"
   ],
   "flash": [
     {
-      "partition": "userdata",
+      "partition": "system",
       "file": "xiaomi-wayne.img"
     },
     {

@@ -71,7 +71,10 @@ hdr += b'test'.ljust(16, b'\0') + struct.pack('<I', 0) + b'\0' * 512
 hdr = hdr[:2048]
 pad = lambda b: b + b'\0' * ((4096 - len(b) % 4096) % 4096)
 open('boot.img', 'wb').write(pad(pad(hdr) + pad(kernel) + pad(ramdisk)))
-open('rootfs.img', 'wb').write(b'\x1f\x8b\x08\x00' + b'S' * 3000000)
+# a payload that looks like what pmbootstrap exports: 512 bytes of protective
+# MBR, a GPT header, then the partition table. The installer refuses anything
+# without a partition table, so the fake has to have one.
+open('rootfs.img', 'wb').write(b'\0' * 512 + b'EFI PART' + b'\0' * 504 + b'D' * 3000000)
 PYEOF
 
 sh "$HERE/pack.sh" boot.img rootfs.img 0.0.0-test out.zip >/dev/null
@@ -138,9 +141,11 @@ sed -e "s|^BYNAME=.*|BYNAME=$T/dev|" \
     "$HERE/update-binary" > installer.sh
 
 head -c 8388608 /dev/zero > dev/boot
-head -c 4194304 /dev/zero > dev/userdata
+head -c 16777216 /dev/zero > dev/system
+# sentinel: the installer must not write a single byte here
+python3 -c "open('dev/userdata','wb').write(b'\xaa' * 4194304)"
 sed -i -e 's|\[ -b "\$BOOT" \]|[ -e "$BOOT" ]|' \
-       -e 's|\[ -b "\$USERDATA" \]|[ -e "$USERDATA" ]|' installer.sh
+       -e 's|\[ -b "\$SYSTEM" \]|[ -e "$SYSTEM" ]|' installer.sh
 
 # --- 1. no boot partition: must refuse --------------------------------------
 mv dev/boot dev/boot.away
@@ -157,16 +162,47 @@ if ! PATH="$T/bin:$PATH" sh installer.sh 3 fd.log zip-for-installer.zip >/dev/nu
 fi
 
 ls sdcard/boot-p58-*.img >/dev/null 2>&1 || { echo "FAIL: no boot backup"; exit 1; }
-ls sdcard/userdata-head-*.img >/dev/null 2>&1 || { echo "FAIL: no userdata backup"; exit 1; }
+
+# --- 3. the data partition must be untouched --------------------------------
+# This is the whole point of installing into system: a wipe here is what makes
+# Android demand a format on the way back.
+python3 - <<'PYEOF' || { echo "FAIL: userdata was written to"; exit 1; }
+import sys
+d = open('dev/userdata', 'rb').read()
+sys.exit(0 if d == b'\xaa' * len(d) and len(d) == 4194304 else 1)
+PYEOF
 
 python3 - <<'PYEOF'
-import hashlib, sys
+import sys
 src = open('boot.img', 'rb').read()
 dst = open('dev/boot', 'rb').read()
 ok = dst[:len(src)] == src
 print("boot partition:", "matches the image" if ok else "MISMATCH")
 sys.exit(0 if ok else 1)
 PYEOF
+[ $? -eq 0 ] || { echo "FAIL: boot partition does not match"; exit 1; }
+
+# the payload landed in system, partition table first
+python3 - <<'PYEOF' || { echo "FAIL: system does not start with a partition table"; exit 1; }
+import sys
+s = open('dev/system', 'rb').read()
+sys.exit(0 if s[512:520] == b'EFI PART' else 1)
+PYEOF
 
 grep -q "Done." ui.log || { echo "FAIL: installer did not report success"; cat ui.log; exit 1; }
-echo "ok: installer backups, write and verify path all behave"
+grep -q "userdata was not touched" ui.log || { echo "FAIL: installer does not say what it protected"; cat ui.log; exit 1; }
+echo "ok: installer writes boot + system, backs up boot, leaves userdata alone"
+
+# --- 4. an image that does not fit must be refused before any write --------
+# Truncate the fake system below the payload size and rerun: the installer has
+# to stop, and boot must still hold the previous (valid) image.
+head -c 1048576 /dev/zero > dev/system.small
+cp dev/system dev/system.big
+mv dev/system.small dev/system
+: > ui.log
+if PATH="$T/bin:$PATH" sh installer.sh 3 fd.log zip-for-installer.zip >/dev/null 2>&1; then
+	echo "FAIL: installer wrote an image larger than the partition"; exit 1
+fi
+grep -q "does not fit" ui.log || { echo "FAIL: no 'does not fit' message"; cat ui.log; exit 1; }
+echo "ok: installer refuses an image that does not fit in system"
+mv dev/system.big dev/system

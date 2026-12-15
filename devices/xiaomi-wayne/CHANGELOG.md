@@ -6,6 +6,27 @@ the phone.
 
 ---
 
+## 15 December 2026 — your data survives an install
+
+**Installing Cheip OS no longer touches your photos, apps or messages.**
+
+The old installer put the whole system into the phone's *data* partition, which
+is why going back to Android meant formatting it: Android came back to a
+partition it could not read and could only offer to erase. The system now goes
+into the `system` partition instead — 5.7 GB of the phone that Android used for
+its own system image — and `userdata` is left completely alone.
+
+- **Going back to Android is now two flashes, no wipe**: `fastboot flash boot`
+  and `fastboot flash system` from the stock ROM, and your data is still there.
+- The boot backup the installer makes now survives the install, because it is
+  saved on a partition that is no longer erased.
+- The installer checks the image fits in `system` *before* writing anything, and
+  reads the partition back afterwards to prove a filesystem actually landed
+  there instead of trusting that the copy worked.
+- The trade-off, plainly: Android's own system image is replaced, so Android
+  will not start until you flash the stock system back. Your data is unaffected
+  either way.
+
 ## 15 December 2026 — it boots
 
 **The phone starts Linux by itself.**

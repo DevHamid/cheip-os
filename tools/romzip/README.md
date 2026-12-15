@@ -3,6 +3,9 @@
 One zip that a recovery can flash: `boot.img` plus the root filesystem, with a
 backup of the boot partition taken before anything is written.
 
+It writes **`boot` and `system`**. `userdata` is never touched, so the phone's
+data survives the install and survives going back to Android.
+
 ## Flash it
 
 ```sh
@@ -11,32 +14,36 @@ adb devices                 # must show the phone in "sideload" after the next s
 adb sideload cheip-os-xiaomi-wayne-<version>.zip
 ```
 
-**Use sideload, not "install from internal storage".** The zip writes the
-userdata partition, and internal storage *is* that partition: a zip read from
-there disappears while it is being written.
+**Use sideload, not "install from internal storage".** Internal storage lives on
+`userdata`, so a zip read from there is being read from a partition while a
+recovery is juggling mounts; USB streaming has no such problem.
 
 ## What the zip does
 
 1. Refuses to run on anything that is not a `wayne` (or its twin
    `jasmine_sprout`).
-2. Copies the boot partition to `/sdcard/wayne-backup/boot-p58-<date>.img`
-   and the first 16 MiB of userdata next to it.
-3. Writes `boot.img`, reads it back, compares md5. Stops if it differs.
-4. Streams `rootfs.img.gz` into the userdata partition.
-5. Prints the md5 of the boot backup. It does not reboot on its own.
+2. Unpacks, then checks the payload is gzip and that the image fits in `system`
+   *before* writing a byte. An image bigger than the partition stops here.
+3. Copies the boot partition to `/sdcard/wayne-backup/boot-p58-<date>.img`.
+   That backup survives the install, because `userdata` is no longer written.
+4. Writes `boot.img`, reads it back, compares md5. Stops if it differs.
+5. Streams `rootfs.img.gz` into `system`, then reads the partition at offset 512
+   and requires `EFI PART` — a sparse payload or a truncated write fails here
+   instead of at boot.
+6. Prints the md5 of the boot backup and says what it protected. It does not
+   reboot on its own.
 
-## Back to the old system
+## Back to Android
 
 ```sh
-adb push /sdcard/wayne-backup/boot-p58-<date>.img /tmp/old-boot.img   # or pull
-adb reboot bootloader
-fastboot flash boot /tmp/old-boot.img
+fastboot flash boot   /path/to/boot-p58-<date>.img     # the zip made this backup
+fastboot flash system <the stock ROM's system.img>
 fastboot reboot
 ```
 
-The old system partition (OpenWrt, MIUI, ...) is never touched by the zip; only
-boot and userdata are. But the old *root filesystem* may have lived on
-userdata, in which case it needs its own image back.
+No format and no wipe: `userdata` was never written, so Android boots on its own
+data. Android's *system* image was replaced, which is why `system` has to be
+flashed back before Android will start.
 
 ## Building one
 
@@ -60,7 +67,9 @@ sh tools/romzip/pack.sh boot.img rootfs.img 0.6.42 cheip-os-xiaomi-wayne-0.6.42.
 sh tools/romzip/test.sh
 ```
 
-Builds a synthetic boot image, packs a real zip, then runs the real installer
-against fake partitions: it must refuse without a boot partition, back up boot
-and userdata, write the image, verify it byte for byte and stream the system
-image into userdata. Needs only `python3` — no zip tool, no root, no device.
+Builds a synthetic boot image and a payload with a partition table, packs a real
+zip, then runs the real installer against fake partitions. It must: refuse
+without a boot partition, refuse an image larger than the partition, write boot
+and verify it byte for byte, leave the sentinel bytes in `userdata` untouched,
+and land a partition table in `system`. Also checks that the packer refuses a
+sparse image. Needs only `python3` — no zip tool, no root, no device.
