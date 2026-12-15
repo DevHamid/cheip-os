@@ -143,8 +143,10 @@ jobs:
           if [ -z "${CHEIP_APK_KEY:-}" ]; then
             echo "::warning::CHEIP_APK_KEY is not set: throwaway key this run, so the cached packages are unusable"
             rm -rf "$WORK/packages"
-          elif [ -f "$WORK/packages/.key-fingerprint" ] && \
-               [ "$(cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
+          elif [ ! -f "$WORK/packages/.key-fingerprint" ]; then
+            echo "::warning::cached packages carry no key fingerprint (unknown provenance): dropping them"
+            rm -rf "$WORK/packages"
+          elif [ "$(cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
             echo "::warning::cached packages were signed with a different key: dropping them"
             rm -rf "$WORK/packages"
           fi
