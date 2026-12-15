@@ -12,6 +12,11 @@ on:
       devices:
         description: "Devices, separated by spaces"
         default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+      ui:
+        description: "cheip = full UI; none = console only (bring-up: no gst/webkit, so no libxml2)"
+        type: choice
+        options: [cheip, none]
+        default: cheip
 
 permissions:
   contents: write
@@ -139,6 +144,7 @@ jobs:
           chmod 600 "$WORK/config_abuild/cheip-os.rsa"
           sudo chown -R 12345:12345 "$WORK/config_abuild"
       - name: Cheip OS packages
+        if: inputs.ui != 'none'
         run: |
           mkdir -p "$APORTS/cheip"
           cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
@@ -179,7 +185,7 @@ jobs:
             *)
               if [ -f "devices/$DEV/build.sh" ]; then
                 sh "devices/$DEV/build.sh" "$APORTS" "$PWD" || { tail -n 150 "$WORK/log.txt"; exit 1; }
-                pmbootstrap config ui cheip
+                pmbootstrap config ui "${{ inputs.ui }}"
               fi
               ADD=""
               [ -n "$EXTRA" ] && ADD="--add $EXTRA"
