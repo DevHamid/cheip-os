@@ -7,10 +7,12 @@
   "pmos_device": "xiaomi-wayne",
   "status": "port",
   "maintainer": "DevHamid",
-  "works": [],
+  "works": [
+    "boots to the postmarketOS initramfs debug shell",
+    "display (kernel console renders on the panel)",
+    "touch (novatek-nvt-ts binds and registers input; the on-screen keyboard runs on it)"
+  ],
   "missing": [
-    "display",
-    "touch",
     "gpu",
     "wifi",
     "bluetooth",
@@ -26,5 +28,5 @@
     "battery"
   ],
   "install": "fastboot",
-  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. Nothing has been tried on the phone yet, so every part is listed as missing until it is. Kernel boot argument cpuidle.off=1 is kept on purpose: the firmware's PSCI idle states stall this board. Wi-Fi firmware comes from the Mi A2 package for now; this board's own board file may be needed."
+  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. On 2026-12-15 the phone reached the initramfs debug shell: kernel 7.2.15-sdm660, panel and touch both came up, the USB gadget was created, and then the root filesystem did not mount because the packed image was sparse (see PROGRESS.md). Nothing else has been tried on hardware, so every other part stays listed as missing. Kernel boot argument cpuidle.off=1 is kept on purpose: the firmware's PSCI idle states stall this board. Wi-Fi firmware comes from the Mi A2 package for now; this board's own board file may be needed."
 }

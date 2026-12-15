@@ -18,6 +18,22 @@ command -v zip >/dev/null || command -v python3 >/dev/null || { echo "need zip o
 
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+
+# A sparse image (Android's simg format) is a container, not a filesystem: the
+# bytes start with the simg header, so a partition written with it has no
+# partition table and the initramfs stops at "failed to mount subpartitions"
+# (seen on the Mi 6X, 2026-12-15). Expand it, or refuse.
+if [ "$(python3 -c 'import sys;print(open(sys.argv[1],"rb").read(4).hex())' "$ROOT")" = "3aff26ed" ]; then
+	echo "$ROOT is a sparse image (Android simg), not a disk image"
+	if command -v simg2img >/dev/null 2>&1; then
+		echo "  expanding it before packing"
+		simg2img "$ROOT" "$T/rootfs.raw" && ROOT="$T/rootfs.raw"
+	else
+		echo "  refusing: written raw it would not boot (no partition table)"
+		echo "  install android-sdk-libsparse-utils for simg2img, or build without deviceinfo_flash_sparse"
+		exit 1
+	fi
+fi
 mkdir -p "$T/META-INF/com/google/android"
 cp "$BOOT" "$T/boot.img"
 gzip -9 -c "$ROOT" > "$T/rootfs.img.gz"
