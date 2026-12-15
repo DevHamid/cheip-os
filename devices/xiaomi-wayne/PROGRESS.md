@@ -6,6 +6,23 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **It boots on hardware.** Photo of the panel, transcribed: the postmarketOS
+  initramfs debug shell with `Device: Xiaomi Mi 6X (xiaomi-wayne)`,
+  `Kernel: 7.2.15-sdm660`, `OS ver: edge`, `initrd: 3.12.9-r0`, and in the log
+  above it `novatek-nvt-ts 0-0001: on_novatek_panel_prepared`,
+  `input: nt36672a-ts as /devices/platform/soc@0/c175000.i2c/…`,
+  `configfs-gadget.g1 gadget.0: HOSTMAC … MAC …`. So: kernel, DSI panel, touch
+  controller and USB gadget all come up. Then:
+  `[pmOS-rd]: Trying to mount subpartitions for 10 seconds.` →
+  `[pmOS-rd]: ERROR: failed to mount subpartitions!`
+- **Why the rootfs did not mount.** `deviceinfo_flash_sparse="true"` made
+  pmbootstrap emit an Android **sparse** image. A sparse image is a container,
+  not a filesystem: the recovery zip `dd`'d those bytes into userdata, so the
+  partition began with the simg header (`3a ff 26 ed`) and the initramfs found
+  no partition table to mount. The fix is `deviceinfo_flash_sparse="false"`
+  plus a guard in `pack.sh` that expands a sparse image with `simg2img` when
+  available and refuses to pack it otherwise — with a synthetic sparse image in
+  `test.sh` so it cannot regress. Commit 22c2102, rebuild dispatched.
 - **Flashable zip published and verified.** Run 49510824588 — success.
   `wayne-rom` release carries `cheip-os-xiaomi-wayne-0.6.42.zip` (155,304,320 B)
   and its `.sha256` (checked locally: `OK`). Inside: `boot.img` 24,961,024 B

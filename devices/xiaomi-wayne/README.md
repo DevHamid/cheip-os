@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — a console image is built, verified and flashable; not yet booted on hardware |
+| Status | **port** — boots to the initramfs debug shell on hardware; panel, touch and USB come up; the rootfs mount failed on a sparse image and the fix is building |
 
 ## What to expect
 
