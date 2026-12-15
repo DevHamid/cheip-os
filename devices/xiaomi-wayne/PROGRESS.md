@@ -6,6 +6,22 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **CI: the build was signing with a different throwaway key every run.** Run
+  49612994729 died before compiling anything: `CHEIP_APK_KEY missing: throwaway
+  key` → `Cache restored from key: ports-pkgs-xiaomi-wayne-49492033961` →
+  `ERROR: Refusing to use untrusted repository indexes: BAD signature`. The fork
+  has no secrets, so each run generated a fresh key; the restored package cache
+  was signed with the *previous* run's key, and apk refuses a repo whose index
+  it cannot verify. Two fixes, both needed: a stable `CHEIP_APK_KEY` secret on
+  this fork with a matching `keys/cheip-os.rsa.pub` (the repo's old pub
+  corresponded to a key that was never set here), and a step that fingerprints
+  the cache and drops it when the key differs — a discarded cache costs 40
+  minutes of kernel rebuild, a trusted-but-wrong one costs the entire build.
+  The pmbootstrap commit is logged now too: it is cloned from master, so when a
+  run breaks with no change of ours, that line is the first suspect.
+- **Documentation split by audience**: `README.md` (owner: install, quirks,
+  expectations), `CHANGELOG.md` (owner: plain language, newest first),
+  `TECHNICAL.md` + `PROGRESS.md` (porter: layout, evidence, run numbers).
 - **It boots on hardware.** Photo of the panel, transcribed: the postmarketOS
   initramfs debug shell with `Device: Xiaomi Mi 6X (xiaomi-wayne)`,
   `Kernel: 7.2.15-sdm660`, `OS ver: edge`, `initrd: 3.12.9-r0`, and in the log
