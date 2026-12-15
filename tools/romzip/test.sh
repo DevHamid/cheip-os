@@ -77,6 +77,24 @@ PYEOF
 sh "$HERE/pack.sh" boot.img rootfs.img 0.0.0-test out.zip >/dev/null
 cp out.zip zip-for-installer.zip
 
+# --- a sparse image must never be packed silently ---------------------------
+# Written raw into a partition it leaves no partition table, and the phone
+# stops at "failed to mount subpartitions" - which is exactly what happened on
+# hardware before this check existed.
+python3 - <<'PYEOF'
+import struct
+hdr = struct.pack('<IHHHHIIII', 0xed26ff3a, 1, 0, 28, 12, 4096, 1, 1, 0)
+chunk = struct.pack('<HHII', 0xCAC1, 0, 1, 12 + 4096) + b'\0' * 4096
+open('sparse.img', 'wb').write(hdr + chunk)
+PYEOF
+if command -v simg2img >/dev/null 2>&1; then
+	echo "ok: simg2img present, sparse images are expanded rather than refused"
+elif sh "$HERE/pack.sh" boot.img sparse.img 0.0.0-test sparse.zip >/dev/null 2>&1; then
+	echo "FAIL: packer accepted a sparse image"; exit 1
+else
+	echo "ok: packer refuses a sparse image instead of shipping an unbootable zip"
+fi
+
 # --- the packer must land the zip where it was asked, in both branches -------
 # The bug this guards, seen in CI only: with a relative $OUT the zip branch
 # packed inside the staging directory, which is removed on exit, so the job
