@@ -23,10 +23,10 @@ table entry — see the verdict at the end.
 | piece | state |
 |---|---|
 | modem remoteproc | **present**: `qcom_q6v5_mss.c` has a `qcom,sdm660-mss-pil` compatible and a full `sdm660_mss` data block (mba.mbn, clocks, power domains, `need_mem_protection`) |
-| glink + QRTR | present (`qcom_glink`, `qrtr`); sdm660.dtsi has a glink edge for the **CDSP only** |
-| smp2p | present; sdm660.dtsi has the CDSP pair, no modem pair |
+| glink + QRTR | present (`qcom_glink`, `qrtr`); edges exist for **CDSP and modem** |
+| smp2p | present, both pairs (`smp2p-cdsp` and `smp2p-mpss` with smem `<435>, <428>`) |
 | rmtfs, ModemManager, libqmi | packaged in pmaports / Alpine |
-| modem node in DTS | **absent** — no DTS in the whole tree uses `sdm660-mss-pil` |
+| modem node in DTS | **present, disabled**: `sdm630.dtsi` (which `sdm660.dtsi` includes) describes the MSS with `qcom,sdm660-mss-pil`, the vendor's halt offsets, carveouts and glink edge. No board enables it |
 | IPA for data | **absent** for v2.x |
 
 ## The vendor map (values worth copying)
@@ -86,7 +86,38 @@ i.e. `power-domains` on mainline.
 | firmware name | `modem` (`modem.mbn` + `mba.mbn`) |
 | memory protect id | `0xF` |
 
-## The node to write (draft, not yet compiled)
+## What the tree already has (and why my first attempt was wrong)
+
+I first wrote a whole modem node into the board file. The device tree compiler
+rejected it with `duplicate_label`: `sdm630.dtsi`, which `sdm660.dtsi`
+includes, **already describes the MSS**, and its numbers match the vendor tree
+exactly:
+
+| item | upstream `sdm630.dtsi` | vendor `sdm660.dtsi` |
+|---|---|---|
+| compatible | `qcom,sdm660-mss-pil` | `qcom,pil-q6v55-mss` |
+| qdsp6 / rmb | `0x04080000`, `0x04180000` | same |
+| halt offsets | `<&tcsr_regs_1 0x3000 0x5000 0x4000>` | `0x1f63000`, `0x1f65000`, `0x1f64000` (same, as offsets) |
+| mpss carveout | `mpss@8ac00000`, `0x7e00000` | same |
+| mba carveout | `mba@94800000`, `0x200000` | same |
+| glink edge | IRQ 452, `apcs_glb 15`, remote-pid 1, label `modem` | same |
+| smp2p | smem `<435>, <428>`, IRQ 451, `apcs_glb 14` | same |
+| clocks | iface, bus, mem, gpll0_mss, snoc_axi, mnoc_axi, qdss, xo | same eight |
+
+So the platform description is not the gap. What is missing is:
+
+1. `status = "okay"` on that node for this board — **and nothing has ever tried
+   it**, on any sdm660 phone.
+2. The firmware (`modem.mbn`, `mba.mbn`) placed where remoteproc looks for it.
+3. `rmtfs` serving `modemst1/2`, `fsg`, `fsc` from the modem-firmware
+   partition, or the modem boots with empty radio config.
+4. `ModemManager` talking QMI over the glink edge (`IPCRTR`).
+5. For calls: audio. For data: IPA v2.6, which mainline does not have.
+
+That is a much shorter road than "write a modem driver", and the honest risk is
+unknown-unknowns in the firmware handshake, not missing code.
+
+### The upstream node, verbatim (`sdm630.dtsi`)
 
 ```dts
 remoteproc_mss: remoteproc@4080000 {
@@ -148,11 +179,14 @@ the mainline tree first.
 
 ## Verdict
 
-SMS and — once audio exists — calls are a realistic target: the remoteproc
-driver already knows this SoC, and the missing part is platform glue whose
-numbers are in the vendor tree. **Mobile data is a different class of work**:
-writing IPA v2.6 support, or finding a non-IPA path the sdm660 modem firmware
-will accept. I would not promise data.
+SMS and — once audio exists — calls are a realistic target, and the reason is
+better than I first wrote: the node, the carveouts, the clocks and the QRTR
+edge are **already upstream**, they simply have never been switched on for any
+sdm660 phone. The work is turning it on, feeding it firmware, and serving its
+storage from `rmtfs`.
+
+**Mobile data is still a different class of work**: sdm660 is IPA v2.6L and
+mainline has no v2.x IPA driver. I would not promise data.
 
 This comes after display, touch and Wi-Fi: a phone that cannot show a screen
 cannot tell us whether its modem came up.
