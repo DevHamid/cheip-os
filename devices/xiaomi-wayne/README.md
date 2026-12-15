@@ -97,8 +97,8 @@ Actions -> Recovery zip (rom.zip) -> Run workflow
 
 `ui: none` builds a **console image**: kernel, device package and initramfs, no
 Slint shell and no gst/webkit. That is what a port's first boot needs — text on
-the panel, `ssh user@172.16.42.1` over USB, `dmesg` to read — and it also builds
-while the UI's dependency chain is broken upstream (see PROGRESS.md).
+the panel, `ssh user@172.16.42.1` over USB, `dmesg` to read — and it does not
+wait for the Rust shell, so it is also the faster lane.
 
 Artifacts go to the `ports` release, the flashable zip to `wayne-rom`. A cold
 run is about an hour, most of it the kernel. Locally:
@@ -134,6 +134,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
 | `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |
+| `FEATURES.md` | what the kernel tree already gives us per subsystem: enablement or port |
 | `kernel/` | the device tree patch and the extra kernel config |
 | `build.sh`, `build/` | what CI runs to make the packages |
 | `pmaports/` | the device package: APKBUILD, deviceinfo, initfs modules |
