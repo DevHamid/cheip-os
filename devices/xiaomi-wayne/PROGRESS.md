@@ -33,6 +33,19 @@ cable. Nothing moves from "built" to "works" without a phone observation.
   lane we ship — the earlier "700 packages, both arches" reading was taken while
   aarch64 was still mid-rebuild. `Port images` with `ui: cheip` dispatched as
   run `49654978603`.
+  **Correction, from that run:** the crates were never blocked — `shell-aarch64`
+  finished **success**, so `ui: cheip` does build the Rust shell. The image job
+  still fails, one step later and for the *other* arch: pmbootstrap installs the
+  cross toolchain's target packages into `chroot_native`, and that chroot is
+  `--arch x86_64`. Run `49654978603` died in "Cheip OS packages" with
+  `so:libxml2.so.2 (no such package)` required by `gst-plugins-bad`,
+  `librsvg`, `gst-plugins-good` and `ffmpeg-libavformat` — the x86_64 copies
+  pmbootstrap needs to cross-build with `crossdirect`. So the blocker is real
+  for this lane after all; it just is not the device arch. Waiting will not fix
+  it cheaply (352 packages on the stalled side), so the lane needs a **native
+  aarch64 runner** (`ubuntu-24.04-arm`, free for public repos) where no x86_64
+  package is involved at all. The console lane is unaffected because its build
+  deps do not include those packages.
 - **The modem node is proven enabled in the built DTB, not just "it compiles".**
   `DTS check` only printed `model`/`compatible`, so it would have stayed green
   if the node disappeared or reverted to `status = "disabled"`. It now pulls the

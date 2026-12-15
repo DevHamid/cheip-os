@@ -17,6 +17,11 @@ on:
         type: choice
         options: [cheip, none]
         default: cheip
+      runner:
+        description: "Runner for the image job. ubuntu-24.04-arm builds natively, so pmbootstrap needs no x86_64 packages - use it when the x86_64 side of Alpine is mid-rebuild"
+        type: choice
+        options: [ubuntu-24.04, ubuntu-24.04-arm]
+        default: ubuntu-24.04
 
 permissions:
   contents: write
@@ -84,7 +89,11 @@ jobs:
     # `always()` so a skipped shell-aarch64 (ui=none) does not skip the image;
     # the matrix result still gates it, so a broken device list fails loudly.
     if: always() && !cancelled() && needs.matrix.result == 'success'
-    runs-on: ubuntu-24.04
+    # ubuntu-24.04-arm builds aarch64 natively: pmbootstrap then needs no
+    # x86_64 packages at all, which is what breaks the full-UI lane whenever
+    # Alpine's x86_64 side is mid-rebuild (so:libxml2.so.2, gst-plugins-bad,
+    # librsvg). The console lane works on either runner.
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 300
     strategy:
       fail-fast: false
