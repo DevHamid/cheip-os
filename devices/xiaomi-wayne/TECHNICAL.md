@@ -60,10 +60,28 @@ in a later step does not re-pay the kernel build.
 ```
 p56  modem firmware   192 MiB
 p58  boot              64 MiB   ← boot.img
-p61  system           5.7 GiB   ← the other OS, untouched
+p61  system           5.7 GiB   ← rootfs.img, the whole postmarketOS disk image (886 MB)
 p62  vendor
-p64  userdata          48 GiB   ← the root filesystem
+p64  userdata          48 GiB   ← Android's data. Never written by this port.
 ```
+
+Cheip OS goes into `system`, not `userdata`. The image is 886 MB against a
+5.7 GiB partition, and the initramfs supports the layout by design: it looks for
+a nested partition table inside a partition, trying
+`/dev/disk/by-partlabel/userdata`, then `/dev/disk/by-partlabel/system*`, then
+every disk in `/proc/diskstats`, and takes the first where `kpartx -l` reports
+two partitions and both `pmOS_boot` and `pmOS_root` resolve
+(`main/postmarketos-initramfs/init_functions.sh`, `mount_subpartitions`). Ours
+has exactly two.
+
+`userdata` is left alone for two reasons: it is the user's data, and it is the
+reason going back to Android is a reflash rather than a wipe. A wipe-based
+installer forces a format on the way back — the phone returns to Android with a
+foreign filesystem in `p64` and Android can only offer to erase it.
+
+The cost of this choice: Android's own system image is replaced, so Android will
+not boot until `p61` is restored from the stock ROM (`fastboot flash system`).
+Data is unaffected either way.
 
 `boot.img` is an Android boot image (`ANDROID!` magic), not a raw
 `Image.gz-dtb`. mkbootimg parameters used by the port:
@@ -79,14 +97,26 @@ p64  userdata          48 GiB   ← the root filesystem
 
 ## Two ways in
 
-**fastboot** (`install.json`): `fastboot flash boot`, `fastboot flash userdata`.
+**fastboot** (`install.json`): `fastboot flash system`, `fastboot flash boot`.
 Fine from a PC, one image at a time.
 
-**Recovery zip** (`tools/romzip/`): one file, `adb sideload` from TWRP. It
-backs up `p58` to `/sdcard/wayne-backup/` first, writes boot, reads it back and
-compares md5, then streams the root filesystem into `p64`. It refuses to run on
-a device that is not a wayne. Sideload is not a preference: internal storage
-*is* `p64`, so a zip read from there would be overwritten by its own write.
+**Recovery zip** (`tools/romzip/`): one file, `adb sideload` from TWRP. It backs
+up `p58` to `/sdcard/wayne-backup/` first (that backup now survives, because
+`p64` is no longer written), checks the payload fits in `p61` *before* touching
+anything, writes boot, reads it back and compares md5, streams the root
+filesystem into `p61`, then reads the partition back at offset 512 and requires
+`EFI PART` — so a sparse payload or a truncated write cannot report success. It
+refuses to run on a device that is not a wayne, and refuses a payload that is
+not gzip.
+
+Sideload rather than "flash from internal storage" because internal storage is
+`p64`: reading a zip from the partition being written is a race, and USB
+streaming has no such problem.
+
+`tools/romzip/test.sh` covers all of it without a phone: it packs with the real
+packer, runs the real installer against fake partitions, and asserts that boot
+matches byte for byte, that a sentinel in `userdata` is untouched, that an
+oversized image is refused, and that the sparse refusal still bites.
 
 ## Firmware
 

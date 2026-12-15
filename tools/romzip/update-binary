@@ -3,17 +3,36 @@
 #
 #   adb sideload cheip-os-wayne-<version>.zip      (from TWRP)
 #
-# Why sideload and not "flash from internal storage": the zip writes the
-# userdata partition, and internal storage IS that partition. A zip read from
-# there would disappear under its own feet. Sideload streams the zip over USB.
+# Why sideload and not "flash from internal storage": the zip is streamed over
+# USB, so nothing has to be readable from the phone while it is being written.
 #
-# What it does, in order:
+# WHERE THINGS GO, AND WHY
+#
+#   boot     <- boot.img          the kernel; what the bootloader runs
+#   system   <- rootfs.img.gz     the whole postmarketOS disk image, ~886 MB
+#   userdata <- NOT TOUCHED       Android's data: photos, apps, keys
+#
+# system is ~3 GB and holds Android's own system image, which this replaces.
+# userdata is deliberately left alone, so the phone's data survives the install
+# AND survives going back to Android: flash the stock ROM's boot and system with
+# fastboot and the data is still there. No format, no wipe. (A wipe-based
+# installer is what forces the format: the phone comes back with a foreign
+# filesystem in userdata and Android can only offer to erase it.)
+#
+# postmarketOS supports exactly this layout. Its initramfs looks for a nested
+# partition table inside a partition ("subpartitions") and tries
+# /dev/disk/by-partlabel/userdata, then /dev/disk/by-partlabel/system*, then
+# every disk in /proc/diskstats, taking the first where kpartx reports two
+# partitions and both pmOS_boot and pmOS_root are found. Our image has two.
+#
+# What this script does, in order:
 #   1. refuses to run on anything that is not a wayne
-#   2. backs up the boot partition to /sdcard/wayne-backup/ (and the first
-#      16 MiB of userdata, enough to notice a botched run)
-#   3. writes boot.img to the boot partition, then streams the root filesystem
-#      into the userdata partition
-#   4. checks what it wrote and says so; it does not reboot on its own
+#   2. unpacks, then checks the image fits in system before writing anything
+#   3. backs up the boot partition (/sdcard survives now, so the backup does too)
+#   4. writes boot.img, reads it back and compares md5
+#   5. streams the root filesystem into system, then proves a partition table
+#      landed there
+#   6. says what happened; it does not reboot on its own
 
 OUTFD=$2
 ZIPFILE=$3
@@ -25,15 +44,28 @@ ui_print() {
 
 die() {
 	ui_print "!! $1"
-	ui_print "!! Nothing else was written. The phone is unchanged."
+	ui_print "!! Stopping. Your data on userdata has not been touched."
 	exit 1
 }
 
 BYNAME=/dev/block/bootdevice/by-name
 BOOT=$BYNAME/boot
-USERDATA=$BYNAME/userdata
+SYSTEM=$BYNAME/system
 BACKUP=/sdcard/wayne-backup
 STAMP=$(date -u +%Y%m%d-%H%M%S)
+
+# size of a block device from sysfs (512-byte sectors); empty if unknown
+part_bytes() {
+	_dev=$(readlink -f "$1" 2>/dev/null) || _dev=$1
+	_name=$(basename "$_dev")
+	if [ -r "/sys/class/block/$_name/size" ]; then
+		echo $(( $(cat "/sys/class/block/$_name/size") * 512 ))
+		return 0
+	fi
+	# not a block device (the test harness): its file size is the partition size
+	[ -b "$1" ] && return 1
+	stat -c%s "$_dev" 2>/dev/null
+}
 
 ui_print "Cheip OS for the Mi 6X (wayne)"
 ui_print ""
@@ -46,20 +78,16 @@ case "$DEV" in
 	*) die "this is a '$DEV', not a wayne. Refusing to touch it." ;;
 esac
 [ -b "$BOOT" ] || die "no boot partition at $BOOT"
-[ -b "$USERDATA" ] || die "no userdata partition at $USERDATA"
+[ -b "$SYSTEM" ] || die "no system partition at $SYSTEM"
 
-# --- 2. backup -------------------------------------------------------------
-mkdir -p "$BACKUP" || die "cannot create $BACKUP"
-ui_print "Backing up the boot partition..."
-dd if="$BOOT" of="$BACKUP/boot-p58-$STAMP.img" bs=4M 2>/dev/null || die "boot backup failed"
-BOOTSUM=$(md5sum "$BACKUP/boot-p58-$STAMP.img" | cut -d' ' -f1)
-ui_print "  $BACKUP/boot-p58-$STAMP.img  md5 $BOOTSUM"
+# a mounted system would have its writes lost under the mount
+for m in /system /system_root; do
+	if mount | grep -q " $m "; then
+		umount "$m" 2>/dev/null || die "could not unmount $m; reboot to recovery and retry"
+	fi
+done
 
-ui_print "Backing up the first 16 MiB of userdata..."
-dd if="$USERDATA" of="$BACKUP/userdata-head-$STAMP.img" bs=1M count=16 2>/dev/null \
-	|| ui_print "  (skipped, not fatal)"
-
-# --- 3. unpack -------------------------------------------------------------
+# --- 2. unpack, then check it fits ----------------------------------------
 WORK=/tmp/cheip-rom
 rm -rf "$WORK"; mkdir -p "$WORK" || die "no space in /tmp"
 ui_print "Unpacking..."
@@ -68,6 +96,32 @@ unzip -o "$ZIPFILE" rootfs.img.gz -d "$WORK" >/dev/null 2>&1 || die "rootfs.img.
 
 [ "$(head -c 8 "$WORK/boot.img")" = "ANDROID!" ] || die "boot.img is not an Android boot image"
 BOOTIMGSUM=$(md5sum "$WORK/boot.img" | cut -d' ' -f1)
+
+# Android's sparse format is a container, not a filesystem: written raw it has
+# no partition table and the initramfs stops at "failed to mount subpartitions".
+[ "$(head -c 2 "$WORK/rootfs.img.gz" | od -An -tx1 | tr -d ' ')" = "1f8b" ] \
+	|| die "rootfs.img.gz is not gzip (corrupt download?)"
+# the uncompressed size lives in the gzip trailer; the image is < 4 GiB so exact
+IMG_BYTES=$(tail -c 4 "$WORK/rootfs.img.gz" | od -An -tu4 | tr -d ' ')
+SYSBYTES=$(part_bytes "$SYSTEM" || true)
+
+ui_print "System partition: $(( ${SYSBYTES:-0} / 1048576 )) MB"
+ui_print "Image to write:   $(( IMG_BYTES / 1048576 )) MB"
+if [ -n "$SYSBYTES" ] && [ "$IMG_BYTES" -gt "$SYSBYTES" ]; then
+	die "the image ($(( IMG_BYTES / 1048576 )) MB) does not fit in system ($(( SYSBYTES / 1048576 )) MB)"
+fi
+
+# --- 3. backup -------------------------------------------------------------
+if ! mkdir -p "$BACKUP" 2>/dev/null; then
+	BACKUP=/tmp/wayne-backup
+	mkdir -p "$BACKUP" || die "cannot create a backup directory"
+	ui_print "! /sdcard is not mounted, keeping the backup in /tmp (lost on reboot)"
+fi
+ui_print "Backing up the boot partition..."
+dd if="$BOOT" of="$BACKUP/boot-p58-$STAMP.img" bs=4M 2>/dev/null || die "boot backup failed"
+BOOTBAKSUM=$(md5sum "$BACKUP/boot-p58-$STAMP.img" | cut -d' ' -f1)
+ui_print "  $BACKUP/boot-p58-$STAMP.img  md5 $BOOTBAKSUM"
+ui_print "  (system is replaced, not backed up - the stock ROM has it)"
 
 # --- 4. boot ---------------------------------------------------------------
 ui_print "Writing boot.img..."
@@ -78,13 +132,19 @@ WRITTEN=$(dd if="$BOOT" bs=4096 count=$(( ($(stat -c%s "$WORK/boot.img") + 4095)
 ui_print "  boot written and verified (md5 $BOOTIMGSUM)"
 
 # --- 5. root filesystem ----------------------------------------------------
-ui_print "Writing the system image to userdata (this takes a few minutes)..."
-gzip -dc "$WORK/rootfs.img.gz" | dd of="$USERDATA" bs=4M 2>/dev/null || die "writing userdata failed"
+ui_print "Writing the root filesystem to system (this takes a few minutes)..."
+gzip -dc "$WORK/rootfs.img.gz" | dd of="$SYSTEM" bs=4M 2>/dev/null || die "writing system failed"
 sync
 rm -rf "$WORK"
 
+# prove a partition table landed, not a gzip blob or a sparse header
+GPT=$(dd if="$SYSTEM" bs=512 skip=1 count=1 2>/dev/null | head -c 8)
+[ "$GPT" = "EFI PART" ] || die "no partition table at the start of system - it will not boot. Restore boot from $BACKUP."
+ui_print "  partition table present, root filesystem written"
+
 ui_print ""
-ui_print "Done."
+ui_print "Done. Your data on userdata was not touched."
 ui_print "Reboot to system. The first start takes about a minute."
-ui_print "Back to the old system: flash $BACKUP/boot-p58-$STAMP.img to boot."
+ui_print "Back to Android: fastboot flash boot and system from the stock ROM."
+ui_print "No format, no wipe - the data is still there."
 exit 0

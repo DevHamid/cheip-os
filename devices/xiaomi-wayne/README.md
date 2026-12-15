@@ -34,8 +34,10 @@ which is why `works[]` in `device.json` is empty on purpose.
 
 ## Install
 
-You need an unlocked bootloader, a USB cable, a Linux PC, and a phone you are
-willing to wipe. This erases Android and everything on the phone.
+You need an unlocked bootloader, a USB cable and a Linux PC. **Your Android data
+is not touched.** This writes the boot and system partitions and leaves
+`userdata` — photos, apps, messages — exactly as it is, so going back to Android
+does not need a format.
 
 ### Option A — recovery zip (one file)
 
@@ -46,27 +48,32 @@ adb sideload cheip-os-xiaomi-wayne-<version>.zip
 ```
 
 The zip backs up your boot partition to `/sdcard/wayne-backup/` before writing
-anything, reads the boot image back and compares md5, then streams the system
-into the userdata partition. It does not reboot on its own.
+anything (that backup now survives, because userdata survives), checks the image
+fits in `system` before touching a byte, reads the boot image back and compares
+md5, then streams the root filesystem into the system partition and proves a
+partition table landed there. It does not reboot on its own.
 
 ### Option B — fastboot (two images)
 
 ```sh
-fastboot flash userdata xiaomi-wayne.img
-fastboot flash boot     xiaomi-wayne-boot.img
+fastboot flash system xiaomi-wayne.img
+fastboot flash boot   xiaomi-wayne-boot.img
 fastboot reboot
 ```
 
 Both images must come from the same build: they only work as a pair.
 
-### Getting back
+### Getting back to Android
 
 ```sh
-fastboot flash boot /path/to/boot-p58-<date>.img     # the zip made this backup
+fastboot flash boot   /path/to/boot-p58-<date>.img   # the zip made this backup
+fastboot flash system <the stock ROM's system.img>
 ```
 
-or flash the MIUI fastboot ROM for a clean Android. The old system partition is
-never touched by this port; only boot and userdata are.
+No wipe: the data partition was never written, so Android boots on its own data
+again. Formatting data is what a wipe-based installer forces — the phone comes
+back with a foreign filesystem in userdata and Android can only offer to erase
+it. This port does not do that.
 
 ## First boot checklist
 

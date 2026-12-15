@@ -6,6 +6,24 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **The install no longer wipes userdata: the image goes into `system` (p61,
+  5.7 GiB) and `p64` is never written.** The old flow streamed the 886 MB disk
+  image into `userdata`, which is why returning to Android required a format —
+  Android found a foreign filesystem where its data used to be. The initramfs
+  needed no change: `mount_subpartitions` in
+  `main/postmarketos-initramfs/init_functions.sh` tries
+  `/dev/disk/by-partlabel/userdata`, then `/dev/disk/by-partlabel/system*`, then
+  every disk in `/proc/diskstats`, and mounts subpartitions on the first device
+  where `kpartx -l` reports two partitions and both `pmOS_boot` and `pmOS_root`
+  resolve. Our image has exactly two (487 MB + 356 MB), and its `pmOS_root`
+  ext4 UUID equals the cmdline's `pmos_root_uuid`, so the boot path is
+  unchanged. The installer also now refuses a payload that is not gzip,
+  compares the gzip trailer's ISIZE against the partition size from
+  `/sys/class/block/<dev>/size` *before* writing anything, keeps the boot backup
+  on `/sdcard` (which survives now that `p64` is untouched), and requires
+  `EFI PART` at offset 512 of the partition after the write. `tools/romzip/
+  test.sh` proves the sentinel bytes in a fake `userdata` are untouched, that an
+  oversized image is refused, and that boot still matches byte for byte.
 - **Cross-checked against Shifu's `wayne-openwrt` (OpenWrt on the 4.19 vendor
   kernel, where the modem actually works).** Three findings transfer verbatim
   and one is the failure mode we would otherwise have hit: (1) the transport is
