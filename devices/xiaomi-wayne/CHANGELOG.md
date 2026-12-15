@@ -25,6 +25,12 @@ and the packer refuses to ship the wrong one again.
 because each build was signing with a different throwaway key. It now uses one
 stable key, and it throws away saved work it cannot trust instead of failing.
 
+**Modem: closer than we thought.** Three of the four things that were missing
+are already in place — the device tree entry, the firmware loading, and the
+helper services. Comparing with the same phone running OpenWrt (where the modem
+works) confirmed the approach and caught a trap: without the `rmtfs` service the
+modem dies seconds after it starts. We have it.
+
 **Still not working:** Wi-Fi, Bluetooth, sound, camera, sensors, battery
 reporting, SIM/modem, and the desktop itself.
 

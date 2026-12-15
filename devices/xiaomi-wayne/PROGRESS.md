@@ -6,6 +6,22 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **Cross-checked against Shifu's `wayne-openwrt` (OpenWrt on the 4.19 vendor
+  kernel, where the modem actually works).** Three findings transfer verbatim
+  and one is the failure mode we would otherwise have hit: (1) the transport is
+  QMI over QRTR, so `uqmi`/`/dev/cdc-wdm` is a dead end and libqmi+`qrtr-ns` is
+  the route; (2) firmware is requested as `mba.mbn`, then `modem.mdt`, then
+  `modem.bNN` — which confirms jasmine's `firmware-name` pair is exactly right;
+  (3) **without rmtfs the modem dies right after the MBA hand-off**, and we are
+  covered: `sdm630.dtsi` carries `rmtfs_mem: memory@85e00000` (`qcom,rmtfs-mem`,
+  client-id 1, `QCOM_SCM_VMID_MSS_MSA`) and the sdm660 config sets
+  `CONFIG_QCOM_RMTFS_MEM=m`. Two findings do **not** transfer: the data path
+  (`rmnet` over vendor IPA v2, absent from mainline) and the modem-SSR panic he
+  is chasing (a QMI handle use-after-free inside `ipa_qmi_service.c`, i.e.
+  inside that same absent driver). His `rmtfs -s` workaround and
+  `sdm660-rmtfs-fix.patch` are 4.19-only too: mainline's modem is a real
+  remoteproc, so `-s` is correct and `qcom_rmtfs_mem` creates
+  `/dev/qcom_rmtfs_uio1` itself.
 - **Modem: three of the four things I said were missing already exist.** Reading
   the file wayne actually includes, `sdm660-xiaomi-jasmine.dts` **enables the MSS
   node** (`firmware-name = "mba.mbn", "modem.mdt"`, `status = "okay"`), so my
