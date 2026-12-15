@@ -41,6 +41,11 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
   shell-aarch64:
+    # The console variant does not ship the shell, so building it would only
+    # delay the image and add a way for the run to fail. It also blocked the
+    # image job outright: `needs: shell-aarch64` made every ui=none build wait
+    # for a 13+ minute Rust compile it never uses.
+    if: inputs.ui != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -76,6 +81,9 @@ jobs:
 
   image:
     needs: [matrix, shell-aarch64]
+    # `always()` so a skipped shell-aarch64 (ui=none) does not skip the image;
+    # the matrix result still gates it, so a broken device list fails loudly.
+    if: always() && !cancelled() && needs.matrix.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -87,6 +95,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        # nothing to download in the console variant, and asking for a missing
+        # artifact is a hard failure
+        if: inputs.ui != 'none'
         with:
           name: port-shell-aarch64
           path: prebuilt/
