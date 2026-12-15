@@ -6,6 +6,24 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **Assessed every subsystem against the tree that actually ships —
+  `FEATURES.md`.** The question per subsystem is enablement (a DTS line) versus
+  port (a driver nobody wrote), and the answer moves `missing[]` from "not
+  supported" to "not yet looked at" for three rows. GPU is already wired: the
+  jasmine DTS carries `&adreno_gpu { status = "okay"; }` and
+  `&adreno_gpu_zap { firmware-name = "a512_zap.mbn"; }`, `drivers/clk/qcom/
+  gpucc-sdm660.c` exists, `a5xx_*` exists and `firmware-qcom-adreno-a530` is in
+  `depends=`. Wi-Fi has `ATH10K_SNOC=m` and `wifi@18800000` compatible
+  `qcom,wcn3990-wifi` in `sdm630.dtsi`, enabled by the jasmine DTS with four
+  supplies; the only unknown is the **BDF** (`board-2.bin` is per-device, and
+  jasmine's package ships jasmine's). Battery has both `CHARGER_QCOM_SMB2=m` and
+  `BATTERY_PMI8998_FG=m` (defconfig line 478) and needs a DTS node. Bluetooth is
+  `BT_QCOMSMD=m` plus a UART node. Audio is the one genuine port: codecs
+  `wcd9335.c` and `wsa881x.c` exist, but `sound/soc/qcom/` contains no sdm660
+  machine driver (only apq8016_sbc, apq8096, sc7180, sc7280, sc8280xp, sdm845,
+  sm8250, storm, x1e80100), so `&sound` in the jasmine DTS points at nothing.
+  Mobile data and camera remain unreachable for the reasons already recorded
+  (IPA v2.6L, no camss support). The ordered next-five list is in the doc.
 - **The UI lane was never actually blocked for us: aarch64 finished its libxml2
   rebuild.** Measured at 21:44 UTC: `edge/community` x86_64 still has **352**
   packages requiring `so:libxml2.so.2` with **0** providers, but aarch64 has
