@@ -6,7 +6,7 @@ set -eu
 BOOT=$1; ROOT=$2; VER=$3; OUT=$4
 HERE=$(dirname "$(readlink -f "$0")")
 
-command -v zip >/dev/null || { echo "zip is missing"; exit 1; }
+command -v zip >/dev/null || command -v python3 >/dev/null || { echo "need zip or python3"; exit 1; }
 [ "$(head -c 8 "$BOOT")" = "ANDROID!" ] || { echo "$BOOT is not an Android boot image"; exit 1; }
 
 T=$(mktemp -d)
@@ -24,7 +24,20 @@ cat > "$T/version" <<EOF
 $VER
 EOF
 
-( cd "$T" && zip -q -r -X "$OUT" . -x '.*' )
+if command -v zip >/dev/null; then
+	( cd "$T" && zip -q -r -X "$OUT" . -x '.*' )
+else
+	# same result without the zip tool (minimal containers, some distros)
+	python3 - "$T" "$OUT" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for d, _, files in os.walk(root):
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            z.write(p, os.path.relpath(p, root))
+PY
+fi
 
 echo "packed: $OUT"
 echo "  boot.img      $(stat -c%s "$T/boot.img") bytes"
