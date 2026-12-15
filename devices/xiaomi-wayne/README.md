@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — the image builds; not yet booted on hardware |
+| Status | **port** — a console image builds and is flashable; not yet booted on hardware |
 
 ## What to expect
 
@@ -83,9 +83,15 @@ In this order, one at a time:
 Everything builds in GitHub Actions on a stock runner; no local toolchain.
 
 ```
-Actions -> Port images -> Run workflow -> devices: xiaomi-wayne
+Actions -> Port images -> Run workflow -> devices: xiaomi-wayne, ui: none   # first boot
+Actions -> Port images -> Run workflow -> devices: xiaomi-wayne, ui: cheip  # desktop
 Actions -> Recovery zip (rom.zip) -> Run workflow
 ```
+
+`ui: none` builds a **console image**: kernel, device package and initramfs, no
+Slint shell and no gst/webkit. That is what a port's first boot needs — text on
+the panel, `ssh user@172.16.42.1` over USB, `dmesg` to read — and it also builds
+while the UI's dependency chain is broken upstream (see PROGRESS.md).
 
 Artifacts go to the `ports` release, the flashable zip to `wayne-rom`. A cold
 run is about an hour, most of it the kernel. Locally:

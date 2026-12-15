@@ -6,6 +6,13 @@ set -eu
 BOOT=$1; ROOT=$2; VER=$3; OUT=$4
 HERE=$(dirname "$(readlink -f "$0")")
 
+# absolute output path: the zip branch runs inside the staging directory, so a
+# relative $OUT would be created there and then removed with it
+case "$OUT" in
+	/*) ;;
+	*) OUT="$PWD/$OUT" ;;
+esac
+
 command -v zip >/dev/null || command -v python3 >/dev/null || { echo "need zip or python3"; exit 1; }
 [ "$(head -c 8 "$BOOT")" = "ANDROID!" ] || { echo "$BOOT is not an Android boot image"; exit 1; }
 
@@ -24,7 +31,7 @@ cat > "$T/version" <<EOF
 $VER
 EOF
 
-if command -v zip >/dev/null; then
+if [ -z "${ROMZIP_NO_ZIP:-}" ] && command -v zip >/dev/null; then
 	( cd "$T" && zip -q -r -X "$OUT" . -x '.*' )
 else
 	# same result without the zip tool (minimal containers, some distros)
