@@ -123,6 +123,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `device.json` | the contract: what works, what does not, how to install |
 | `install.json` | the flash recipe the installer shows |
 | `TECHNICAL.md` | partitions, offsets, build chain, firmware, hard parts |
+| `CHANGELOG.md` | plain-language history for whoever owns the phone |
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
 | `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |

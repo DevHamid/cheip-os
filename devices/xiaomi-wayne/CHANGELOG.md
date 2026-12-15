@@ -1,0 +1,58 @@
+# What's new — Cheip OS on the Xiaomi Mi 6X
+
+Plain language, newest first. The technical record with run numbers and
+measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
+the phone.
+
+---
+
+## 15 December 2026 — it boots
+
+**The phone starts Linux by itself.**
+
+- The screen comes on and shows the boot log — that means the kernel, the
+  display and the cable connection all work on real hardware.
+- Touch works. The on-screen keyboard runs on it.
+- The computer can see the phone over the USB cable.
+
+**One thing went wrong, and it is fixed.** The system image was packed in a
+special compressed format meant for a different flashing tool. The installer
+copied it as it was, so the phone booted but could not find its own filesystem
+and stopped at a rescue prompt. The image is now packed in the plain format,
+and the packer refuses to ship the wrong one again.
+
+**Also fixed:** the automated build had started refusing its own saved work
+because each build was signing with a different throwaway key. It now uses one
+stable key, and it throws away saved work it cannot trust instead of failing.
+
+**Still not working:** Wi-Fi, Bluetooth, sound, camera, sensors, battery
+reporting, SIM/modem, and the desktop itself.
+
+---
+
+## Earlier — what was built before the first boot
+
+- The port exists as a proper device folder: build recipe, kernel patches,
+  device tree for this exact phone, installer description, documentation.
+- Everything builds in the cloud (GitHub Actions) — no toolchain needed on your
+  own computer.
+- A recovery-flashable zip is produced automatically: it backs up your boot
+  partition first, writes the new one, checks it, and only then touches the
+  system partition.
+- A full desktop build is blocked by a package problem upstream in Alpine
+  (hundreds of packages waiting on a library rebuild). The port builds a
+  console image instead, which is what a first boot needs anyway.
+
+---
+
+## What this phone will and will not do
+
+Will, once finished: a real Linux desktop on the phone's own screen, Wi-Fi,
+Bluetooth, sound, and — if the modem work succeeds — calls and SMS.
+
+Will not: mobile data (the chip's data path is an older generation than Linux
+supports), and camera support is unlikely.
+
+CPU frequency scaling does not exist for this chip in Linux yet, so the phone
+runs at fixed clocks and will feel warm. That is a kernel project, not a
+setting.
