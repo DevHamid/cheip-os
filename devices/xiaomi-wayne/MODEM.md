@@ -32,6 +32,7 @@ table entry — see the verdict at the end.
 | modem node in DTS | **present and ENABLED on the Mi A2** — `sdm630.dtsi` (included by `sdm660.dtsi`) describes the MSS with `qcom,sdm660-mss-pil`, the vendor's halt offsets, carveouts and glink edge; `sdm660-xiaomi-jasmine.dts` turns it on with `firmware-name = "mba.mbn", "modem.mdt"`. wayne inherits that file |
 | firmware delivery | **packaged**: `msm-firmware-loader` (a wayne dependency) mounts `apnhlos`, `bluetooth`, `modem`, `persist` read-only, symlinks `image/*` into a firmware path, creates `.mdt → .mbn` links and points `/sys/module/firmware_class/parameters/path` at it |
 | modem userspace | **packaged**: wayne depends on `soc-qcom-sdm660-rproc`, whose dependencies are `rmtfs`, `rmtfs-openrc`, `tqftpserv`, `tqftpserv-openrc`, `msm-modem`, `qcom-diag`, `qcom-diag-openrc`, `bootmac` |
+| rmtfs memory | **present**: `sdm630.dtsi` has `rmtfs_mem: memory@85e00000` (`compatible = "qcom,rmtfs-mem"`, `qcom,client-id = <1>`, `qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>`) and the sdm660 config sets `CONFIG_QCOM_RMTFS_MEM=m` |
 | IPA for data | **absent** for v2.x |
 
 ## The vendor map (values worth copying)
@@ -189,6 +190,27 @@ the mainline tree first.
 - `ModemManager` + `libqmi` talk QMI over the `IPCRTR` glink channel, i.e.
   QRTR. If `qrtr-lookup` does not list the modem, nothing else can work. This
   is the **only** userspace piece not already in the dependency chain.
+
+## Cross-check against the wayne-openwrt work (OpenWrt, vendor 4.19)
+
+`DevHamid/wayne-openwrt` is the same phone running OpenWrt on the 4.19 vendor
+kernel, where the modem has actually been brought up. Its `modem/README.md` and
+the 2026-12-15 evidence note settle several questions — and one of them predicts
+our failure mode before we hit it.
+
+| what the OpenWrt work establishes | transfers to mainline 7.2.15? |
+|---|---|
+| transport is **QMI over QRTR** (glink `IPCRTR`), not MBIM: `uqmi` / `/dev/cdc-wdm` cannot work, you need libqmi over QRTR plus `qrtr-ns` | **yes** — same glink edge; `QRTR_SMD=m` is in our config |
+| firmware is requested as `mba.mbn`, then `modem.mdt`, then `modem.bNN` segments | **yes, and it confirms the DTS** — jasmine's `firmware-name = "mba.mbn", "modem.mdt"` is exactly this convention |
+| **without rmtfs the modem dies right after the MBA hand-off** — it asks for its RFSA/EFS files and gets nothing | **yes, and we are covered**: `rmtfs_mem: memory@85e00000` exists and `CONFIG_QCOM_RMTFS_MEM=m` |
+| `rmtfs -s` fails on their kernel ("Failed to get rprocfd") because 4.19 boots the modem through PIL, not remoteproc; they run `-r -o /var/lib/rmtfs` and hand-build a `/dev/qcom_rmtfs_uio1` symlink | **no** — mainline's modem *is* a remoteproc, so `-s` is the right flag and `qcom_rmtfs_mem` creates `/dev/qcom_rmtfs_uio1` itself. Their `sdm660-rmtfs-fix.patch` (moving a zero-base sharedmem node) is not needed |
+| mobile data is `rmnet` over **vendor IPA v2** (`drivers/platform/msm/ipa/ipa_v2/`) | **no** — that driver does not exist in mainline, and IPA v2.6L has no mainline driver. Data stays out |
+| their instability: modem-SSR panic from a QMI client handle use-after-free in `ipa_qmi_service.c` during `SUBSYS_BEFORE_POWERUP` | **no** — the fault lives inside the vendor IPA v2 driver, so mainline cannot hit it. Our SSR path is `qcom_q6v5_mss` + `qcom_sysmon` |
+| they carry `modem/registry` and `modem/radio-bin` blobs | **not needed** — our firmware comes from the phone's own partitions via `msm-firmware-loader` |
+
+Net: the three hard-won findings (QRTR transport, the firmware naming, rmtfs
+being mandatory) apply to us verbatim, and the two that do not (the IPA data
+path and its SSR panic) are precisely the parts mainline does not contain.
 
 ## Order of work
 
