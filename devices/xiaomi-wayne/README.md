@@ -119,6 +119,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `TECHNICAL.md` | partitions, offsets, build chain, firmware, hard parts |
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
+| `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |
 | `kernel/` | the device tree patch and the extra kernel config |
 | `build.sh`, `build/` | what CI runs to make the packages |
 | `pmaports/` | the device package: APKBUILD, deviceinfo, initfs modules |
