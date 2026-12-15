@@ -13,7 +13,9 @@ rm -rf "$DST"; cp -r "$SRC" "$DST"
 mv "$DST/config-postmarketos-qcom-sdm660.aarch64" "$DST/config-xiaomi-wayne.aarch64"
 cp "$DEV"/kernel/*.patch "$DST/"
 # optional extra config lines for this device, one per line (CONFIG_X=y)
-[ -f "$DEV/kernel/config-additions" ] && cat "$DEV/kernel/config-additions" >> "$DST/config-xiaomi-wayne.aarch64"
+if [ -f "$DEV/kernel/config-additions" ]; then
+	cat "$DEV/kernel/config-additions" >> "$DST/config-xiaomi-wayne.aarch64"
+fi
 
 A="$DST/APKBUILD"
 sed -i 's|^_flavor=.*|_flavor="xiaomi-wayne"|' "$A"

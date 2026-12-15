@@ -1,0 +1,51 @@
+# Progress
+
+One entry per real step, with the evidence that makes it real. Run numbers are
+GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
+cable. Nothing moves from "built" to "works" without a phone observation.
+
+## 2026-12-15
+
+- **Probe green** — run 49426033383. Full sdm660 kernel build in CI: 2713 s,
+  package 41 MB, 84 GB free on the runner afterwards. This settles the "does
+  this need a big server" question for good.
+- **First port image failed, not because of us** — run 49428030910 built the
+  kernel and the device package, then died in `pmbootstrap install`:
+  `so:libxml2.so.2 (no such package)` from the upstream repository. An upstream
+  mirror gap; the port itself compiled.
+- **Retry with a package cache** — run 49440175173. `port-images.yml` now
+  caches `$WORK/packages` per device so a failure in a later step no longer
+  costs another 45-minute kernel build.
+- **Recovery zip pipeline** — `tools/romzip/` (shell update-binary, packer,
+  workflow, README). One zip, `adb sideload`, boot backup first, md5 check
+  after writing boot, rootfs streamed into userdata.
+- **Kernel config for the device** — `kernel/config-additions`, first entry:
+  transparent huge pages on request instead of always. The base sdm660 config
+  already has MGLRU, zram+zstd and PREEMPT, so there is little left at this
+  level; `CPUFREQ.md` records why the real lever is elsewhere.
+- **CPU DVFS investigated** — no OPPs, no sdm660 in `qcom-cpufreq-nvmem`, no
+  `clk-cpu-660.c`. Written down in `CPUFREQ.md` with the order of work.
+
+## 2026-12-14
+
+- Kernel fork `DevHamid/linux-sdm660` created from `sdm660-mainline/linux`;
+  branch `wayne-cheip` at `v7.2.15-sdm660` with the wayne DTS and the Makefile
+  line to build it.
+- Phone inspected read-only over USB: ImmortalWrt 25.12.1, 3.7 GB RAM, the
+  partition map in `TECHNICAL.md`, 48 GiB userdata with 1.1 GiB used.
+- No write to the phone. The owner's unit runs another project and stays that
+  way; testing happens on a second unit.
+
+## 2026-12-13
+
+- Hardware twin identified: `wayne` is the `jasmine_sprout` board. The whole
+  device tree is an include plus four lines.
+- Reference data collected: Mi A2 device package and firmware package in
+  pmaports, the Mi A2 wiki page (what works there), and a Debian/Phosh port of
+  the same phone for the deltas that cost days.
+
+## 2026-12-12
+
+- Repository inspected: layout, workflows, the device-folder contract, the
+  device checker, and the porting docs. Decision: build lane is GitHub Actions,
+  flash lane is local USB, nothing is built on the owner's 20 GB box.
