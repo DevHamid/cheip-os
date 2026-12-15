@@ -15,7 +15,15 @@ cable. Nothing moves from "built" to "works" without a phone observation.
   mirror gap; the port itself compiled.
 - **Retry with a package cache** — run 49440175173. `port-images.yml` now
   caches `$WORK/packages` per device so a failure in a later step no longer
-  costs another 45-minute kernel build.
+  costs another 45-minute kernel build. That run died in four minutes at
+  "Cheip OS packages", same `so:libxml2.so.2 (no such package)`.
+- **Cause found: upstream Alpine edge is mid-transition.** Alpine's `libxml2`
+  moved to 2.15.4-r0 and now provides `so:libxml2.so.16`. Measured in the live
+  indexes: `edge/community` has **352 packages (x86_64) and 348 (aarch64) that
+  still require `so:libxml2.so.2`, and nothing provides it**. Every pmOS-family
+  build fails until Alpine rebuilds those packages; nothing in this port can
+  fix it. The retry is automated: a watcher polls the index and re-dispatches
+  the workflow when the count reaches zero.
 - **Recovery zip pipeline** — `tools/romzip/` (shell update-binary, packer,
   workflow, README). One zip, `adb sideload`, boot backup first, md5 check
   after writing boot, rootfs streamed into userdata.
