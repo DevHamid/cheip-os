@@ -53,3 +53,14 @@ By hand:
 ```sh
 sh tools/romzip/pack.sh boot.img rootfs.img 0.6.42 cheip-os-xiaomi-wayne-0.6.42.zip
 ```
+
+## Testing it without a phone
+
+```sh
+sh tools/romzip/test.sh
+```
+
+Builds a synthetic boot image, packs a real zip, then runs the real installer
+against fake partitions: it must refuse without a boot partition, back up boot
+and userdata, write the image, verify it byte for byte and stream the system
+image into userdata. Needs only `python3` — no zip tool, no root, no device.
