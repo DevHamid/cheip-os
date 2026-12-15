@@ -6,6 +6,22 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **Device-tree check lane** — `.github/workflows/dts-check.yml` in
+  `DevHamid/linux-sdm660`: builds only `sdm660-xiaomi-wayne.dtb`, no Alpine, no
+  pmbootstrap. 14.7 s cold, 2.3 s incremental, about four minutes wall clock
+  with the checkout. This is the feedback loop for device-tree work while the
+  image lane is blocked upstream.
+- **The modem is already described upstream** — `sdm630.dtsi` (included by
+  `sdm660.dtsi`) carries `qcom,sdm660-mss-pil` with the vendor's own halt
+  offsets, the `mpss`/`mba` carveouts, the eight clocks, the smp2p pair and the
+  glink edge, `status = "disabled"`. My earlier claim that no DTS uses it was
+  wrong: a hand-written copy was rejected by dtc with `duplicate_label` and
+  reverted. See `MODEM.md`.
+- **deviceinfo tightened against the sibling board** — dropped
+  `deviceinfo_external_storage` (neither the Mi 6X nor the Mi A2 has a card
+  slot; the Mi A2 package does not set it either) and raised the console
+  loglevel to 7 for bring-up, since kernel messages are the only diagnostic if
+  the shell does not start.
 - **Probe green** — run 49426033383. Full sdm660 kernel build in CI: 2713 s,
   package 41 MB, 84 GB free on the runner afterwards. This settles the "does
   this need a big server" question for good.

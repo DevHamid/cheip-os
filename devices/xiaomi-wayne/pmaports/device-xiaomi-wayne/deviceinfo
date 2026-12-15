@@ -14,7 +14,6 @@ deviceinfo_flash_kernel_on_update="true"
 # Device related: same panel, PMIC and touch controller family as the Mi A2
 deviceinfo_drm="true"
 deviceinfo_chassis="handset"
-deviceinfo_external_storage="true"
 deviceinfo_screen_width="1080"
 deviceinfo_screen_height="2160"
 deviceinfo_swap_size_recommended="1024"
@@ -35,4 +34,7 @@ deviceinfo_flash_pagesize="4096"
 # (found on the Mi 6X by the Debian port, see README.md).
 # clk_ignore_unused/pd_ignore_unused: keep the bootloader's splash clocks and
 # power domains alive until MDSS is up, so a black screen is not the first sign.
-deviceinfo_kernel_cmdline="console=tty0 loglevel=3 clk_ignore_unused pd_ignore_unused cpuidle.off=1"
+# loglevel=7: this is a bring-up build; kernel messages on the console are the
+# only diagnostics available if the shell does not come up. Lower it once the
+# board is known good.
+deviceinfo_kernel_cmdline="console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused cpuidle.off=1"
