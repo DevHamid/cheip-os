@@ -114,6 +114,15 @@ jobs:
           pmbootstrap config hostname cheip-os
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      # Packages already built for this device (the 45-minute kernel above all)
+      # are kept between runs: a retry after an unrelated failure must not pay
+      # for the kernel again.
+      - name: Cache built packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK }}/packages
+          key: ports-pkgs-${{ env.DEV }}-${{ github.run_id }}
+          restore-keys: ports-pkgs-${{ env.DEV }}-
       - name: Signing key
         run: |
           mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
