@@ -6,6 +6,21 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **Flashable zip published and verified.** Run 49510824588 — success.
+  `wayne-rom` release carries `cheip-os-xiaomi-wayne-0.6.42.zip` (155,304,320 B)
+  and its `.sha256` (checked locally: `OK`). Inside: `boot.img` 24,961,024 B
+  whose sha256 (`12b5aa00…`) is the boot image verified above, `rootfs.img.gz`
+  130,897,354 B, `version` = 0.6.42, `META-INF/com/google/android/update-binary`
+  byte-identical to `tools/romzip/update-binary`, CRC pass on every entry.
+  **This is the console variant** (`ui: none`) — stage 1, deliberately: text on
+  the panel, ssh over USB, dmesg. The desktop needs the Alpine rebuild below.
+- **Packer bug found by the real run** — the `zip` branch did `cd $T && zip …
+  $OUT` with a relative `$OUT`, so the archive was written inside the staging
+  directory and deleted by the exit trap; CI printed sizes then failed on a
+  file that no longer existed. `$OUT` is now resolved to an absolute path,
+  `ROMZIP_NO_ZIP` forces the fallback for testing, and `test.sh` runs both
+  branches from the caller's directory and from a subdirectory. Reverting the
+  fix in a copy reproduces the CI failure, so the regression test is real.
 - **The image builds.** Run 49492033961 (console variant, `ui: none`) —
   success. Kernel package `linux-xiaomi-wayne` compiled in 39 min (08:10 →
   08:49), mkinitfs ran clean on both rootfs and initramfs, and the release
