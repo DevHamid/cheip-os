@@ -6,6 +6,26 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-15
 
+- **The UI lane was never actually blocked for us: aarch64 finished its libxml2
+  rebuild.** Measured at 21:44 UTC: `edge/community` x86_64 still has **352**
+  packages requiring `so:libxml2.so.2` with **0** providers, but aarch64 has
+  **349** requiring `so:libxml2.so.16` against **1** provider (`libxml2`
+  2.15.4-r0) and **zero** stragglers on the old soname. Our images are aarch64,
+  so the transition that kept `ui: none` on for hours does not apply to the
+  lane we ship — the earlier "700 packages, both arches" reading was taken while
+  aarch64 was still mid-rebuild. `Port images` with `ui: cheip` dispatched as
+  run `49654978603`.
+- **The modem node is proven enabled in the built DTB, not just "it compiles".**
+  `DTS check` only printed `model`/`compatible`, so it would have stayed green
+  if the node disappeared or reverted to `status = "disabled"`. It now pulls the
+  brace-matched `remoteproc@4080000` block out of the decompiled DTB and fails
+  unless the node exists, is enabled, and carries both firmware names. Run
+  `49654958218` on `6abc0e9` (branch `wayne-modem`): dtb build 15.06 s,
+  `model = "Xiaomi Mi 6X"`, `status = "okay"`,
+  `firmware-name = "mba.mbn\0modem.mdt"`. The first attempt (`bb285b7`, run
+  `49654573093`) failed on the assertion rather than the kernel: dtc decompiles
+  a string list as `"mba.mbn\0modem.mdt"`, not as two quoted strings — the
+  comparison now reads the names inside the property line.
 - **The install no longer wipes userdata: the image goes into `system` (p61,
   5.7 GiB) and `p64` is never written.** The old flow streamed the 886 MB disk
   image into `userdata`, which is why returning to Android required a format —
