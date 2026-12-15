@@ -109,6 +109,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
           git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          # log the commit: pmbootstrap is cloned from master, so when a build
+          # breaks with no change of ours, this line is the first suspect
+          echo "pmbootstrap $(git -C "$HOME/pmbootstrap" rev-parse --short HEAD)"
           mkdir -p "$HOME/.local/bin"
           ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -128,6 +131,26 @@ jobs:
           path: ${{ env.WORK }}/packages
           key: ports-pkgs-${{ env.DEV }}-${{ github.run_id }}
           restore-keys: ports-pkgs-${{ env.DEV }}-
+      # A cached package index is only usable if it was signed with the key this
+      # run trusts. Without CHEIP_APK_KEY every run invents a throwaway key, so
+      # the cache poisons itself: apk then refuses the local repository with
+      # "BAD signature" and the whole build dies before it starts (seen
+      # 2026-12-15, run 49612994729). Compare a fingerprint and drop the cache
+      # instead of shipping a broken build.
+      - name: Drop a package cache we cannot trust
+        run: |
+          PUBFP=$(sha256sum keys/cheip-os.rsa.pub | awk '{print $1}')
+          if [ -z "${CHEIP_APK_KEY:-}" ]; then
+            echo "::warning::CHEIP_APK_KEY is not set: throwaway key this run, so the cached packages are unusable"
+            rm -rf "$WORK/packages"
+          elif [ -f "$WORK/packages/.key-fingerprint" ] && \
+               [ "$(cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
+            echo "::warning::cached packages were signed with a different key: dropping them"
+            rm -rf "$WORK/packages"
+          fi
+          mkdir -p "$WORK/packages"
+          printf '%s\n' "$PUBFP" > "$WORK/packages/.key-fingerprint"
+          echo "package cache key fingerprint: $PUBFP"
       - name: Signing key
         run: |
           mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
