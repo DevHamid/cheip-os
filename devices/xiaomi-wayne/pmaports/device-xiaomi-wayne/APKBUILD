@@ -1,0 +1,34 @@
+# Maintainer: DevHamid <devhamid@users.noreply.github.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-xiaomi-wayne
+pkgdesc="Xiaomi Mi 6X"
+pkgver=0.1
+pkgrel=0
+url="https://cheipstudio.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+# The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
+# the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
+# file may be needed later; see README.md.
+depends="
+	firmware-xiaomi-jasmine_sprout
+	firmware-qcom-adreno-a530
+	linux-xiaomi-wayne
+	mkbootimg
+	msm-firmware-loader
+	postmarketos-base
+	soc-qcom-sdm660
+	soc-qcom-sdm660-rproc
+	"
+makedepends="devicepkg-dev"
+source="deviceinfo
+	modules-initfs"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
