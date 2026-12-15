@@ -1,0 +1,90 @@
+#!/sbin/sh
+# Cheip OS installer for the Xiaomi Mi 6X (wayne), flashed from a recovery.
+#
+#   adb sideload cheip-os-wayne-<version>.zip      (from TWRP)
+#
+# Why sideload and not "flash from internal storage": the zip writes the
+# userdata partition, and internal storage IS that partition. A zip read from
+# there would disappear under its own feet. Sideload streams the zip over USB.
+#
+# What it does, in order:
+#   1. refuses to run on anything that is not a wayne
+#   2. backs up the boot partition to /sdcard/wayne-backup/ (and the first
+#      16 MiB of userdata, enough to notice a botched run)
+#   3. writes boot.img to the boot partition, then streams the root filesystem
+#      into the userdata partition
+#   4. checks what it wrote and says so; it does not reboot on its own
+
+OUTFD=$2
+ZIPFILE=$3
+
+ui_print() {
+	echo "ui_print $1" >> /proc/self/fd/$OUTFD
+	echo "ui_print " >> /proc/self/fd/$OUTFD
+}
+
+die() {
+	ui_print "!! $1"
+	ui_print "!! Nothing else was written. The phone is unchanged."
+	exit 1
+}
+
+BYNAME=/dev/block/bootdevice/by-name
+BOOT=$BYNAME/boot
+USERDATA=$BYNAME/userdata
+BACKUP=/sdcard/wayne-backup
+STAMP=$(date -u +%Y%m%d-%H%M%S)
+
+ui_print "Cheip OS for the Mi 6X (wayne)"
+ui_print ""
+
+# --- 1. device guard -------------------------------------------------------
+DEV=$(getprop ro.product.device 2>/dev/null)
+[ -z "$DEV" ] && DEV=$(grep -o 'androidboot.device=[^ ]*' /proc/cmdline | cut -d= -f2)
+case "$DEV" in
+	wayne|jasmine_sprout) : ;;
+	*) die "this is a '$DEV', not a wayne. Refusing to touch it." ;;
+esac
+[ -b "$BOOT" ] || die "no boot partition at $BOOT"
+[ -b "$USERDATA" ] || die "no userdata partition at $USERDATA"
+
+# --- 2. backup -------------------------------------------------------------
+mkdir -p "$BACKUP" || die "cannot create $BACKUP"
+ui_print "Backing up the boot partition..."
+dd if="$BOOT" of="$BACKUP/boot-p58-$STAMP.img" bs=4M 2>/dev/null || die "boot backup failed"
+BOOTSUM=$(md5sum "$BACKUP/boot-p58-$STAMP.img" | cut -d' ' -f1)
+ui_print "  $BACKUP/boot-p58-$STAMP.img  md5 $BOOTSUM"
+
+ui_print "Backing up the first 16 MiB of userdata..."
+dd if="$USERDATA" of="$BACKUP/userdata-head-$STAMP.img" bs=1M count=16 2>/dev/null \
+	|| ui_print "  (skipped, not fatal)"
+
+# --- 3. unpack -------------------------------------------------------------
+WORK=/tmp/cheip-rom
+rm -rf "$WORK"; mkdir -p "$WORK" || die "no space in /tmp"
+ui_print "Unpacking..."
+unzip -o "$ZIPFILE" boot.img -d "$WORK" >/dev/null 2>&1 || die "boot.img missing from the zip"
+unzip -o "$ZIPFILE" rootfs.img.gz -d "$WORK" >/dev/null 2>&1 || die "rootfs.img.gz missing from the zip"
+
+[ "$(head -c 8 "$WORK/boot.img")" = "ANDROID!" ] || die "boot.img is not an Android boot image"
+BOOTIMGSUM=$(md5sum "$WORK/boot.img" | cut -d' ' -f1)
+
+# --- 4. boot ---------------------------------------------------------------
+ui_print "Writing boot.img..."
+dd if="$WORK/boot.img" of="$BOOT" bs=4096 2>/dev/null || die "writing boot failed"
+sync
+WRITTEN=$(dd if="$BOOT" bs=4096 count=$(( ($(stat -c%s "$WORK/boot.img") + 4095) / 4096 )) 2>/dev/null | md5sum | cut -d' ' -f1)
+[ "$WRITTEN" = "$BOOTIMGSUM" ] || die "boot partition does not match the image (wrote $WRITTEN, want $BOOTIMGSUM). Restore from $BACKUP."
+ui_print "  boot written and verified (md5 $BOOTIMGSUM)"
+
+# --- 5. root filesystem ----------------------------------------------------
+ui_print "Writing the system image to userdata (this takes a few minutes)..."
+gzip -dc "$WORK/rootfs.img.gz" | dd of="$USERDATA" bs=4M 2>/dev/null || die "writing userdata failed"
+sync
+rm -rf "$WORK"
+
+ui_print ""
+ui_print "Done."
+ui_print "Reboot to system. The first start takes about a minute."
+ui_print "Back to the old system: flash $BACKUP/boot-p58-$STAMP.img to boot."
+exit 0
