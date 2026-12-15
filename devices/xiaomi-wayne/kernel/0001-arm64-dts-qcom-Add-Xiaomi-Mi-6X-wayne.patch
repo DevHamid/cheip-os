@@ -1,0 +1,57 @@
+Subject: [PATCH] arm64: dts: qcom: Add Xiaomi Mi 6X (wayne)
+
+The Mi 6X is the Mi A2 (jasmine) board with a different product name: the
+stock bootloader looks for the xiaomi,wayne compatible, the sound card is
+named after the phone, and this board wires the second 3.3 V input of the
+Wi-Fi chip (vdd-3.3-ch1) to the same PM660L L19 rail the Mi A2 uses for the
+first one.
+
+So the board file includes sdm660-xiaomi-jasmine.dts and changes only those
+three things instead of duplicating 850 lines. Everything the Mi A2 already
+has (display, touch, GPU, Wi-Fi, Bluetooth, haptics) comes along unchanged.
+
+Tested: builds with the sdm660-mainline kernel in the Cheip OS port workflow;
+not yet booted on a phone.
+
+---
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 30fc6d5..053e4a4 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -329,6 +329,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sdm660-xiaomi-lavender-shenchao.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm660-xiaomi-lavender-tianma.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm660-xiaomi-lavender-boe.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm660-xiaomi-platina.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sdm660-xiaomi-wayne.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm670-google-bonito-tianma.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm670-google-sargo.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sdm845-db845c.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+new file mode 100644
+index 0000000..569499e
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
++/*
++ * Xiaomi Mi 6X (wayne) shares its board design with the Mi A2 (jasmine).
++ *
++ * Only three things differ from the Mi A2: the model and compatible string
++ * the stock bootloader looks for, the name of the sound card, and the second
++ * 3.3 V rail that powers the Wi-Fi chip on this board.
++ */
++
++#include "sdm660-xiaomi-jasmine.dts"
++
++/ {
++	model = "Xiaomi Mi 6X";
++	compatible = "xiaomi,wayne", "qcom,sdm660";
++};
++
++&sound {
++	model = "Xiaomi Mi 6X";
++};
++
++&wifi {
++	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
++};
