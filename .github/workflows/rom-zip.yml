@@ -5,8 +5,10 @@ name: Recovery zip (rom.zip)
 # boot partition taken before anything is written.
 #
 # Flash it with:  adb sideload cheip-os-<device>-<version>.zip   (from TWRP)
-# Not from internal storage: the zip overwrites userdata, which IS internal
-# storage. Sideload streams it over USB instead.
+# It writes boot + system and never touches userdata, so the phone's data
+# survives the install and survives going back to Android. Sideload streams the
+# zip over USB, which also avoids reading a zip out of the data partition while
+# a recovery is juggling mounts.
 
 on:
   workflow_dispatch:
