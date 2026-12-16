@@ -666,3 +666,35 @@ Also re-verified on this image: `cpuidle.off=1` absent from the cmdline, sha
 
 Not proven: that the modem comes up. That needs the phone, a `qrtr-lookup` and
 an `mmcli -L` that answers with a modem.
+
+## 2026-12-16 — camera capture engine enabled (0003), and the honest part: no sensor driver
+
+Task `t_a713f849` produced `kernel/0003-arm64-dts-qcom-sdm660-enable-camss-and-cci.patch`
+(68 lines, one file: `sdm660-xiaomi-jasmine.dts`, which wayne includes). It
+turns on `camss@ca00020` and `cci@ca0c000`, which `sdm630.dtsi` leaves disabled
+even though both are SoC blocks with no board data.
+
+It is a good patch because of what it refuses to do. It cites the driver for
+every claim — `camss.c:823` `csiphy_res_660`, `:882` `csid_res_660`, `:996`
+`ispif_res_660`, `:1008` `vfe_res_660` for the resource blocks the node already
+carries, `:4793` `camss_parse_ports` and `:5437` `camss_probe` for the fact that
+camss registers its subdevices as a media device even with an empty `ports`
+node. And it adds **no sensor node**, because there is no mainline driver for
+either part this board carries (IMX486 rear main, IMX376 rear aux/front): a node
+with an invented compatible would be an unbound i2c client pretending to be
+support. That is the correct call, and it is the difference between "camera
+enabled" and "camera works" — this is the former.
+
+`cci` is the control bus every sensor sits on, so without it no sensor can bind
+whatever the DTS says; the config half (`CONFIG_I2C_QCOM_CCI=m`, commit
+`159481e`) is the other half of the same enablement and is why the bus exists at
+all.
+
+Sequencing: this does not violate `CONFLICTS.md` row 8 ("camera after DVFS, or
+accept and record the heat"), because with no sensor bound nothing streams and
+nothing heats. The heat question arrives with the first frame, not with this
+patch.
+
+**Build verification pending**: 0003 is integrated on `main` but has not been
+compiled here yet — the run in flight (`49803327684`) was dispatched before it
+landed. The next run carries all three patches.
