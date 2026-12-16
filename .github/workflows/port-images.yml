@@ -210,6 +210,13 @@ jobs:
           ls "$APORTS/device/testing" | grep -E "$PMDEV|sm8150|sdm660|sdm845" || true
           pmbootstrap config device "$PMDEV" || { tail -n 40 "$WORK/log.txt"; exit 1; }
           pmbootstrap config ui cheip
+          # abuild runs as uid 12345 inside the chroot but writes the finished
+          # .apk to this host directory. If the directory is owned by root (or
+          # by the runner user) the compile succeeds and then dies on the last
+          # line: "can't create ...apk: Permission denied" — after the full
+          # 60 MB package build. Own it before starting, like config_abuild.
+          sudo mkdir -p "$WORK/packages"
+          sudo chown -R 12345:12345 "$WORK/packages"
           for pk in cheip-shell postmarketos-ui-cheip $EXTRA; do
             pmbootstrap checksum "$pk" || { echo "::error::checksum $pk"; tail -n 60 "$WORK/log.txt"; exit 1; }
           done
