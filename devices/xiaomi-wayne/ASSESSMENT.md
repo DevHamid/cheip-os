@@ -117,3 +117,32 @@ one most likely to bite. Keep the previous image.
   cmdline (and from the header) in run 49806492358, continuing the earlier
   verification on runs 49783269058 (`64389f80`) and 49789998345
   (`5aab7d46`). Device.json and TECHNICAL.md stale claims corrected.
+
+## 2026-12-16 — release `ports` artifacts verified byte-for-byte, offline
+
+The owner gate exists because the first real flash (2026-12-15) got to the
+initramfs debug shell and then the root filesystem did not mount — the packed
+image was sparse. This run re-verified the *current* release `ports` artifacts
+structurally, without a phone:
+
+- `xiaomi-wayne-boot.img` — Android boot magic `ANDROID!`, page 4096,
+  gzip kernel 11,805,196 B, ramdisk 11,257,938 B. sha256 `f20c4847…` matches the
+  release's own `.sha256` file exactly.
+- `xiaomi-wayne.img.xz` — sha256 `ea1b1642…` matches the release `.sha256`.
+  Decompressed size 884,998,144 B. It is a **full GPT disk image**, not sparse:
+  valid GPT header at LBA1 (`EFI PART`, rev 1.0, 128 entries), with two
+  partitions, both carrying a valid ext4 superblock (magic `0xEF53`):
+  - `pmOS_boot` — 487 MiB, 124,440 inodes
+  - `pmOS_root` — 355 MiB, 45,360 inodes
+  Both `pmOS_root` and `pmOS_boot` are exactly the labels pmbootstrap writes.
+
+So the image that now sits in the release is the opposite of the one that
+failed to mount: it is a plain GPT image with two valid ext4 filesystems, not a
+sparse blob. That removes the *known* cause of the first mount failure. It does
+not prove a mount — that still needs the flash — but it means the next flash is
+not re-testing the same bug.
+
+Note: the release was refreshed by a newer build (head af855ad4, run
+49884685168) after the 0003 camera build, so its boot/kernel sha differs from
+the earlier `9e8ea549`; the boot image still decodes the camera nodes (0003 is
+in main, later runs include it).
