@@ -91,3 +91,29 @@ information comes from one flash.
 The riskiest single thing in the current image is the removal of
 `cpuidle.off=1`. It is the right change on the evidence available, and it is the
 one most likely to bite. Keep the previous image.
+
+## 2026-12-16 — verified this run
+
+- **Camera enablement proven in the artifact.** Run 49806492358 (head 1ec8d18)
+  succeeded; its boot image sha `9e8ea549` was pulled and the DTB decoded from
+  it. `camss@ca00020` and `cci@ca0c000` are present, with `qcom,sdm660-camss`.
+  Werk sensor nodes: IMX486/IMX376 have no mainline driver, so none were
+  invented (matches 0003).
+- **Audio enablement already present — not a port.** The pmOS sdm660 base config
+  (fetched from external-mirrors/pmaports, 6526 CONFIG lines) already sets
+  `CONFIG_SND_SOC_SM8250=m`, `PINCTRL_LPASS_LPI=m`,
+  `PINCTRL_SDM660_LPASS_LPI=m`, plus the QDSP6 stack and MSM8916 WCD analog/
+  digital codecs. `sm8250.c:213` in the fork carries `qcom,sdm660-sndcard` and
+  `sdm660-xiaomi-jasmine.dts:649` binds it. The audio worker's proposed config
+  addition was redundant and not applied; a prior claim that audio is "the one
+  genuine port" was corrected.
+- **Bluetooth / Wi-Fi serdev nodes proven in the DTB.** Decoded DTB carries
+  `qcom,wcn3990-bt` and `qcom,wcn3990-wifi`, with `serial@c1af000` (blsp2
+  uart1) present. No kernel patch needed for the BT/Wi-Fi node presence.
+- **Release `ports` verified current.** The 0003 build's release step refreshed
+  it: release `xiaomi-wayne-boot.img` sha and `img.xz` sha exactly match the
+  verified build's `sha256` file. Not stale.
+- **`cpuidle.off=1` removal confirmed in artifacts.** Absent from the image
+  cmdline (and from the header) in run 49806492358, continuing the earlier
+  verification on runs 49783269058 (`64389f80`) and 49789998345
+  (`5aab7d46`). Device.json and TECHNICAL.md stale claims corrected.
