@@ -6,6 +6,38 @@ the phone.
 
 ---
 
+## 16 December 2026 — the camera was never broken, it was switched off
+
+**We found out we had been wrong about the camera — in a good way.**
+
+The notes said the camera would never work, because the software to drive it
+"does not exist". It does. It has existed since 2020, it is in the kernel we
+already build, and the phone's own hardware description already points at it.
+What is missing is two lines that turn it on and a driver for the specific
+camera sensor in your phone. That is a week of work, not an impossible one.
+
+We corrected two other claims the same way — by opening the actual files instead
+of trusting a summary. One of them had us looking at the wrong settings file
+entirely. Being wrong in writing is cheap; being wrong in a decision is
+expensive, so the correction is written into the notes with the file and line
+where you can check it yourself.
+
+**Where your phone's heat actually comes from, in one sentence:** the chip has
+sensors that say "too hot, slow down" at 70 °C, but nothing on the CPU side is
+listening — because the CPU cannot change its speed yet. The only things that
+react are the graphics chip and a safety circuit inside the phone's firmware.
+
+**And a promise written down instead of forgotten:** some features fight each
+other — you cannot have two drivers for the same network chip, or two audio
+codecs on one sound card. Where that happens, we pick one, say which, and say
+what it costs. That list is in [CONFLICTS.md](CONFLICTS.md), and the honest cost
+is: no mobile data, no sound, no camera and a warm phone until those specific
+pieces land.
+
+The first real desktop image is one fixed permission away from building — the
+arm64 build now compiles the shell and only fails on saving the file it made.
+That is a one-line fix and it is already in.
+
 ## 15 December 2026 — your data survives an install
 
 **Installing Cheip OS no longer touches your photos, apps or messages.**
