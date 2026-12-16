@@ -60,8 +60,9 @@ uid 12345 made the runner user unable to write its own `.key-fingerprint`, so
 the guard step died on `.key-fingerprint: Permission denied` (run 49713701478).
 Corrected in `dc03261` — the fingerprint is written through `sudo cp` first, and
 every later test/read/delete on that dir runs as `sudo`, since a restored cache
-is 12345-owned. Verification of the corrected fix is run 49714335044.
-
+is 12345-owned. Both fixes verified green: run `49714335044` (console, on
+`main`) and run `49713385705` (modem worker branch).
+ 
 - **The desktop image builds, and it is in the release.** `Port images` run
   `49690148922` (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices
   `xiaomi-wayne`, on `e01be00`) — **success**, all three jobs: `matrix` 4 s,
@@ -432,3 +433,16 @@ is 12345-owned. Verification of the corrected fix is run 49714335044.
 - Repository inspected: layout, workflows, the device-folder contract, the
   device checker, and the porting docs. Decision: build lane is GitHub Actions,
   flash lane is local USB, nothing is built on the owner's 20 GB box.
+
+## 2026-12-16 — verification runs, all green
+- Run `49714335044` (console, `ui=none`, on `main`, after `dc03261`): **success**.
+  The device package was up to date from cache and installed into the rootfs;
+  the console image built and uploaded to `ports` (img.xz sha
+  `732cd84c…`). This proves the package-dir ownership fix on the lane that
+  used to die at `create_apks`.
+- Run `49713385705` (modem worker branch `743b0bff`): **success**. Fresh
+  `device-xiaomi-wayne-0.1-r1.apk` built (with `modemmanager` dep + boot
+  hook). The worker's own chown fix (`4fb24c2`) and `main`'s converge.
+- Latest `ports` boot.img verified `check-boot-img.py` **PASS** (model
+  `Xiaomi Mi 6X`, sha matches published `10857a5e…`, kernel+dtb+cmdline
+  present). Current root uuid `a75d5412-12c9-45c1-97f8-b48e63fc3e7a`.
