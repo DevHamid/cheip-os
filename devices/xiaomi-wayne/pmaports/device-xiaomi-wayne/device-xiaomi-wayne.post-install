@@ -2,12 +2,11 @@
 # Enable the modem control plane at boot.
 #
 # ModemManager's init script is `need dbus` and `need polkit`, and none of the
-# three services is in a runlevel: Alpine ships the init scripts without
-# runlevel links (dbus-openrc and polkit-openrc are installed by install_if,
-# not by hand) and postmarketos-base only enables its own list (udev, sshd,
-# logbookd, ...). So the daemon would be installed and never started, and
-# `mmcli -L` would answer "No modems were found" with the modem up and running
-# in remoteproc - a wrong answer that looks like a kernel fault.
+# three services is in a runlevel: the *-openrc subpackages ship the scripts
+# without runlevel links, and postmarketos-base only enables its own list
+# (udev, sshd, logbookd, ...). So the daemon would be installed and never
+# started, and `mmcli -L` would answer "No modems were found" with the modem up
+# and running in remoteproc - a wrong answer that looks like a kernel fault.
 #
 # Same shape as soc-qcom-sdm660-rproc-openrc.post-install, which enables
 # rmtfs, tqftpserv and diag-router for the modem's own file services.

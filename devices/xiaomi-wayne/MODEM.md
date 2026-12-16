@@ -208,22 +208,23 @@ in pmaports, checked on 2026-12-16):
 
 No kernel change was made. The change is image-side, three files:
 
-1. `pmaports/device-xiaomi-wayne/APKBUILD` — `depends` gains `modemmanager`.
-   Evidence that this is the right package for QRTR and not MBIM: in the Alpine
+1. `pmaports/device-xiaomi-wayne/APKBUILD` — `depends` gains `modemmanager`
+   **and** `modemmanager-openrc`, `dbus-openrc`, `polkit-openrc`. Evidence that
+   this is the right package for QRTR and not MBIM: in the Alpine
    `edge/community` aarch64 index (`APKINDEX`, read 2026-12-16) `modemmanager`
    `1.25.95_git20261117-r0` depends on `so:libqrtr-glib.so.0`, and the packaged
    binary carries the QRTR bus watcher — `strings usr/sbin/ModemManager` in the
    downloaded apk prints `../src/mm-qrtr-bus-watcher.c`, `qrtr node %u added`,
    `qrtr services ready for node %u`, `qrtr node %u doesn't have required
    services to be considered a control node`. `mmcli` is in the same package
-   (`cmd:mmcli` in the index `provides`).
+   (`cmd:mmcli` in the index `provides`). The three `-openrc` packages are
+   listed by hand because their `install_if` did **not** fire in the image
+   (see the scan below); `soc-qcom-sdm660-rproc-openrc` depends on
+   `qcom-diag-openrc`/`rmtfs-openrc`/`tqftpserv-openrc` the same way.
 2. `pmaports/device-xiaomi-wayne/device-xiaomi-wayne.post-install` — puts
-   `dbus`, `polkit` and `modemmanager` in the `default` runlevel. This is the
-   part that would have cost a wasted flash if it were assumed: Alpine ships
-   `/etc/init.d/modemmanager` (in `modemmanager-openrc`, which apk pulls by
-   `install_if` — the index record reads `i: openrc
-   modemmanager=1.25.95_git20261117-r0`) but **no runlevel link**, and the
-   init script is `need dbus` and `need polkit`. Nothing in
+   `dbus`, `polkit` and `modemmanager` in the `default` runlevel. The init
+   scripts exist after the depends above but **no runlevel link comes with
+   them**, and the ModemManager init script is `need dbus` and `need polkit`. Nothing in
    `postmarketos-base-openrc.post-install` enables dbus: its list is udev,
    devfs, bootmisc, hostname, hwclock, logbookd, modules, sysctl, tmpfs,
    unudhcpd, sshd, swapfile, zram, and the shutdown set. So the daemon would be
@@ -235,6 +236,33 @@ No kernel change was made. The change is image-side, three files:
 3. `build.sh` — prints the built `device-xiaomi-wayne` apk's `depend` lines and
    its install hook into the run log. A green image is not proof that the
    dependency landed in the package the image installs.
+
+### What the built image actually contains (scanned, not assumed)
+
+Run 49715404651 published `xiaomi-wayne.img.xz` (117,362,276 B) and printed its
+sha256 (`673ecf61…`); the copy that was scanned hashes to exactly that, so it is
+that run's image. Streaming the decompressed 894 MB through a pattern search —
+no mount, no root, nothing written to disk (`build/scan-image.py` in this
+folder) — gives:
+
+| bytes into the image | string | what it proves |
+|---|---|---|
+| 688,112,470 | `mm-qrtr-bus-watcher.c` | `/usr/sbin/ModemManager` is in the rootfs |
+| 692,057,248 | `qrtr services ready for node` | the QRTR path is compiled into it |
+| 517,511,932 | `mmcli` | the CLI for step 3 is there |
+| 517,075,120 | `org.freedesktop.ModemManager1` | the D-Bus name it owns |
+
+The first version of this change stopped at that evidence and would have failed
+on hardware. The same scan found `/usr/sbin/ModemManager` present and
+`/etc/init.d/modemmanager`, `/etc/init.d/dbus`, `/etc/init.d/polkit` **absent**
+(no `ModemManager Daemon`, no `supervise-daemon`, no `/etc/init.d/dbus` anywhere
+in the image) while the packages pulled in `apk-tools-static-3.0.12-r0`. The
+`-openrc` subpackages carry `install_if` in the index
+(`i: openrc modemmanager=1.25.95_git20261117-r0`) and were still not installed,
+so the runlevel hook had nothing to link and the daemon would never have
+started. That is why the three `-openrc` packages are now explicit depends
+(`pkgrel=2`) — the lesson being that `install_if` is not a dependency, and a
+package that is installed is not a service that runs.
 
 ### What is still unobserved (needs the flash)
 
