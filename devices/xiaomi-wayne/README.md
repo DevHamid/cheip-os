@@ -140,10 +140,14 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
   (build-verified, DTS check run 49699961189) and `deviceinfo` drops the flag,
   because a retention state keeps its context. Neither has been flashed, so the
   command line still carries the flag in every image built so far. And there is
-  no battery current source in the config we build —
-  `CONFIG_BATTERY_PMI8998_FG` is not set, and the charger's `current_now` is USB
-  input current (`qcom_smbx.c:696`), so no mA number exists for this board until
-  the fuel gauge is enabled. See `PROGRESS.md`.
+  no battery current source in the config we build: the pmOS config asks for
+  `CONFIG_BATTERY_QCOM_FG=m` (`config-postmarketos-qcom-sdm660.aarch64:2813`), a
+  symbol this tree does not have — it still ships `pmi8998_fg.c` under
+  `CONFIG_BATTERY_PMI8998_FG` (`drivers/power/supply/Kconfig:771`) — and a config
+  line for an unknown symbol is dropped silently. So `modules-initfs`'s
+  `pmi8998_fg` entry could never load, and the only `current_now` in sysfs is the
+  charger's USB input current (`qcom_smbx.c:696`). No mA number exists for this
+  board until the fuel gauge is built. See `PROGRESS.md`.
 - **Wi-Fi firmware is the Mi A2's for now.** `firmware-xiaomi-jasmine_sprout`
   ships the Mi A2 board file. This phone's own BDF may be `c2-00369` rather than
   the Mi A2's `c2-00811`; if 5 GHz or weak-signal reconnect misbehaves, that is

@@ -156,9 +156,14 @@ the feedback loop while the image lane is being fixed.
   battery current comes from `pmi8998_fg.c` (`:309` advertises `CURRENT_NOW`),
   which the board DTS already binds (`sdm660-xiaomi-jasmine.dts:45`, `:257`), but
   the config this port builds has `CONFIG_CHARGER_QCOM_SMB2=m` at
-  `config-postmarketos-qcom-sdm660.aarch64:2814` and **no**
-  `CONFIG_BATTERY_PMI8998_FG` line. That is the real gate on every standby-current
-  measurement on this board, and it is a separate flash from the idle fix.
+  `config-postmarketos-qcom-sdm660.aarch64:2814`, and its fuel-gauge line is
+  `CONFIG_BATTERY_QCOM_FG=m` (`:2813`) — **a symbol this tree does not have**. The
+  driver still ships under its old name, `pmi8998_fg.c`, behind
+  `CONFIG_BATTERY_PMI8998_FG` (`drivers/power/supply/Kconfig:771`), and a config
+  line for an unknown symbol is dropped silently — so `modules-initfs`'s
+  `pmi8998_fg` entry has never had a module to load. That is the real gate on
+  every standby-current measurement on this board, and it is a separate flash
+  from the idle fix (patch 0003 in `cheip-os-work/t_6e7290d5/`).
 
 ## 2026-12-15
 
