@@ -13,3 +13,8 @@
 # and is the wrong default on a phone this small.
 CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
 # CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
+# scratch branch t8ff2141a only (PR 239 evaluation, not for main): the CPU OSM
+# clock driver that 9999-t8ff2141a-pr239-cpu-osm.patch adds, plus the cpufreq
+# driver that consumes the OPP tables it puts on the cpu nodes.
+CONFIG_SDM_CPU_OSM_660=y
+CONFIG_CPUFREQ_DT=y
