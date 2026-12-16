@@ -38,3 +38,32 @@ booted it. Landing it needs one of:
 
 The second is a thirty-second read on a booted device. That is the owner's call
 and it is the reason this file exists rather than a patch in `kernel/`.
+
+## 0002-wayne-osm-no-tz.patch
+
+The missing half of the DVFS story, and it corrects a mistake in the ruling.
+
+`clk_osm_probe()` in the PR refuses to register unless the board node carries
+`qcom,osm-no-tz`, because only the no-TZ init path (Linux programs PLL, GFMUX,
+APM, FSM itself) is implemented. PR 239 sets that property **only** in
+`sdm636-xiaomi-whyred-common.dtsi`, the one board it was tested on. So on wayne,
+PR 239 alone gives the OSM node and **no clock provider at all** —
+`cpufreq-dt` then sits in deferred probe.
+
+That matters because it changes what "merge it blind" would do. The earlier
+note in `CONFLICTS.md` worried about a partial initialisation; the actual
+failure mode without this property is a driver that never registers. That is
+safe, and it means PR 239 is testable on its own without risk to the hardware.
+
+So the complete DVFS change is 0001 + 0002 together. Both stay here because
+`CONFLICTS.md` row 4 rules that DVFS must land **with** the thermal cooling
+maps, and those are not written yet: today the CPU zones trip at 70 °C
+`passive` with nothing to act on, so DVFS without maps is faster heat rather
+than less heat. That sequencing, not the driver, is what holds this back.
+
+## 0003-tools-u128-header-fix.patch
+
+An alternative to disabling BTF: it repairs the `__u128` failure in the host
+`tools/` build instead of turning the feature off. Not applied, because BTF buys
+nothing on a phone and disabling it was the smaller change. Kept because if BTF
+is ever wanted back, this is the starting point.
