@@ -35,6 +35,19 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 the feedback loop while the image lane is being fixed.
 
 ## 2026-12-16
+### The console image's rootfs is verified in the artifact, not just in theory
+Re-downloaded the current `ports` release image (`xiaomi-wayne.img.xz`,
+version 0.6.42) after the scratch prune ate the first copy, and verified its
+structure directly: GPT layout, partition 2 = `pmOS_root` ext4, root inode is
+a directory with `lib`, `share`, `bin` — a real rootfs, not a stub. (The
+`check-rootfs-img.py` tool only inspects partition 1, which is `pmOS_boot`, so
+it can't validate the rootfs on this layout; done by hand.) The turn-cmdline
+root UUID in the previous image was `8d247576…` but the current image's root
+UUID is `542aaa00-421e-49cb-8d55-b7156b6709b2` — the image has been rebuilt by
+worker runs since. A flash is still the only proof the *boot* works; this
+proves the image itself is structurally sound. Disk after cleaning the uv
+cache and scratch: 86% (2.8G free), comfortably under the 95% line.
+
 ### The chown fix was gated wrong — it only ever ran for the UI lane
 `e01be00` chowned the host package dir (`$WORK/packages`) inside the "Cheip OS
 packages" step, which is gated `if: inputs.ui != 'none'`. Console (`ui=none`)
