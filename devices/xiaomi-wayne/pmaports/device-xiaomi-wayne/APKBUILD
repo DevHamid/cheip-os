@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=0
+pkgrel=1
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -16,14 +16,27 @@ depends="
 	firmware-qcom-adreno-a530
 	linux-xiaomi-wayne
 	mkbootimg
+	# The control plane for the modem: QMI over QRTR on the glink IPCRTR
+	# edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
+	# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is
+	# the daemon, and without it the modem boots and answers nothing. The
+	# Alpine build links libqrtr-glib, which is what makes it see the qrtr
+	# nodes at all. See MODEM.md.
+	modemmanager
 	msm-firmware-loader
 	postmarketos-base
 	soc-qcom-sdm660
 	soc-qcom-sdm660-rproc
 	"
+# Alpine ships /etc/init.d/modemmanager in modemmanager-openrc (pulled in by
+# that package's install_if, like dbus-openrc) but no runlevel link, and
+# nothing in postmarketos-base enables dbus: the hook below is what makes the
+# daemon start at boot instead of only on a manual rc-service.
+install="$pkgname.post-install"
 makedepends="devicepkg-dev"
 source="deviceinfo
-	modules-initfs"
+	modules-initfs
+	$pkgname.post-install"
 
 build() {
 	devicepkg_build $startdir $pkgname
