@@ -1,0 +1,150 @@
+# Wi-Fi (WCN3990) — which board file this phone uses
+
+**State: identified offline, not yet observed on hardware.** No phone is attached
+to the bridge during this run (SSH to the PC at `100.86.22.114` times out), so
+every claim below comes from the kernel at tag `v7.2.15-sdm660`, from the shipped
+firmware packages, or from a named third-party hardware report. The one value
+only the phone can supply is in §4, together with the exact dmesg line that
+prints it.
+
+## 1. The driver side is already right
+
+- The node is enabled by the Mi A2 DTS that wayne includes:
+  `arch/arm64/boot/dts/qcom/sdm660-xiaomi-jasmine.dts:851-858` (`&wifi`, four
+  rails, `status = "okay"`); wayne adds only the second 3.3 V input, in
+  `kernel/0001-arm64-dts-qcom-Add-Xiaomi-Mi-6X-wayne.patch:55-57`.
+- `ath10k_snoc` is built: `linux-postmarketos-qcom-sdm660-7.2.15-r2.apk`
+  contains `usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/wireless/ath/ath10k/ath10k_snoc.ko.zst`
+  (with `ath10k_core`, `ath`, `cfg80211`, `mac80211`).
+- The firmware directory is fixed in code, not by the DTS: `hw.h:125`
+  `#define WCN3990_HW_1_0_FW_DIR ATH10K_FW_DIR "/WCN3990/hw1.0"`, assigned to the
+  chip at `snoc.c:871`.
+
+## 2. What the port installs is not "jasmine's BDF"
+
+`firmware-xiaomi-jasmine_sprout-2-r0` installs
+`usr/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin` — 480048 bytes, sha256
+`549f68bdc66440975c0578059e02bb56cf4466cc2dcd7a5c966e41aaef860a84`,
+byte-identical to the blob in
+`gitlab.com/m.01001101.01010110/firmware-xiaomi-jasmine_sprout`. Decoded with
+`ath10k-bdencoder -e` (qca/qca-swiss-army-knife), it holds **25 images — one per
+QMI board id — and nothing device-specific**:
+
+```
+bus=snoc,qmi-board-id= 4 7 9 a b d e f 14 30 31 32 33 34 35 36 37
+                       102 104 105 106 107 108 109 ff
+```
+
+All 25 are 19152-byte WCN3990 hw1.0 images (`0x04040001`, length field
+`0x4AD0`). None carries a `qmi-chip-id` and none carries a `variant=` name.
+
+So the container is the generic QCA calibration package. "Reusing the Mi A2's
+BDF" cannot be wrong in the way the feature table feared: there is no
+jasmine-specific image inside it to reuse.
+
+## 3. `c2-00369` and `c2-00811` are firmware releases, not board ids
+
+They are the tail of the WLAN DSP build string, the `wlan` entry of
+`/data/vendor/radio/ver_info.txt` on an SDM660 Xiaomi, e.g.
+`"wlan": "WLAN.HL.1.0.1.c2-00369-QCAHLSWMTPLZ-1"` (xdaforums.com, thread
+3831592, page 6). The Sonim XP8 (sdm630, same WCN3990) field table
+(kerryhatcher.com/xp8/wireless) reports the same shape: firmware version
+`WLAN.HL.1.0.1.c2-01187`, and **board id `0xff`**, "not programmed".
+
+The board id is a different field entirely and it is not in the file tree at
+all — the WLAN DSP reports it over QMI. Likewise the device-side `bdwlan.*`
+copies (when a stock ROM has them) are not read by `ath10k`: it only ever opens
+`ath10k/WCN3990/hw1.0/board-2.bin` from the filesystem, so `dd`-ing partitions
+off the phone cannot change which image is picked. The phone-side number that
+matters is the QMI board id, and the next section is how to read it.
+
+## 4. What the phone will print — the reusable fact
+
+- `qmi.c:635` logs the target info:
+  `qmi chip_id 0x%x chip_family 0x%x board_id 0x%x soc_id 0x%x`.
+- `qmi.c:613` and `qmi.c:619`: chip id and board id fall back to `0xFF` when the
+  firmware does not report them.
+- Name lookup order for this bus (`core.c:1624-1660`):
+  1. `bus=snoc,qmi-board-id=<id>,qmi-chip-id=<chip>[,variant=<V>]` (`core.c:1584`)
+  2. `bus=snoc,qmi-board-id=<id>,qmi-chip-id=<chip>`
+  3. `bus=snoc,qmi-board-id=<id>` (`core.c:1590`)
+- On this SoC family the pair is `board_id=0xff`, `chip_id=0x140`
+  (`chip_family=0x4002`): hardware-read on jasmine_sprout and tulip
+  (M0Rf30/wcn3990-regdomain §4) and on the Sonim XP8. Step 3 then lands on
+  `bus=snoc,qmi-board-id=ff`, which the installed container has, so the fetch
+  succeeds with no extra file.
+
+Expected on wayne:
+`ath10k_snoc …: qmi chip_id 0x140 chip_family 0x4002 board_id 0xff soc_id 0x…`,
+then `firmware …/board-2.bin`, then `wlan0`. If `board_id` prints something
+other than `ff`, step 3 still matches only when that id is one of the 25 in §2 —
+that is the only case in which wayne needs a board file of its own, and then the
+id itself tells which image to wrap.
+
+## 5. The real defect: the `ff` image pins the regulatory domain to CN
+
+Inside the 19152-byte image, the regdomain field is at `0x14`:
+
+| image | `0x14` | meaning |
+|---|---|---|
+| `bus=snoc,qmi-board-id=ff` | `0x809C` | `COUNTRY_ERD_FLAG \| 156` = **CN** |
+| the other 24 | `0x0000` | `CTRY_DEFAULT`, which ath maps to US |
+
+With `0x809C` set, `ath` applies CN directly (`is_wwr_sku()` false), so
+`iw reg get` reports CN on `phy#0` and `iw reg set <CC>` cannot move it — the
+last acceptance criterion of this task fails even when the board fetch
+succeeds.
+
+The WLAN firmware also validates a whole-image XOR invariant: the XOR of every
+little-endian u16 over the 19152 bytes must be `0xFFFF` (verified: 25 of 25
+images). The u16 at `0x0A` exists to satisfy it, so it must be recomputed after
+editing `0x14`; a bare regdomain patch makes the firmware re-init-loop
+(M0Rf30/wcn3990-regdomain §2, hardware-verified on tulip).
+
+The fix delivered with this task: `board-2.bin` with the `ff` image rewritten to
+`0x6C` (ath world-roaming SKU, honours the country userspace sets). 4 bytes
+change — the checksum at `0x0A` and the regdomain at `0x14` — sha256
+`f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c`.
+Verified offline by re-decoding with `ath10k-bdencoder` (25 images, same names
+in the same order, only the `ff` image's data differs) and by the XOR invariant
+on all 25. Generator: `wayne-wifi-bdf.py` (stdlib only) in
+`/opt/data/cheip-os-work/t_a4a09514/`.
+
+The DT route exists as well — `core.c:1158` `ath10k_core_check_dt()` reads
+`qcom,calibration-variant` / `qcom,ath10k-calibration-variant` into
+`ar->id.bdf_ext` — but it only helps if an image named `…,variant=wayne` is also
+added to the container, which means editing the kernel DTS *and* the blob in the
+same flash. The drop-in blob needs no kernel change, so it is the right first
+variable.
+
+## 6. What the image is still missing
+
+`postmarketos-base-82-r0` depends on neither `iw` nor `wireless-regdb` (pmOS
+master aarch64 `APKINDEX`), so on the current image `iw dev` and `iw reg get`
+are `iw: not found` — the acceptance commands cannot even run. Alpine
+edge/main aarch64 has `iw 6.17-r0` (`provides: cmd:iw`) and
+`wireless-regdb 2025.10.07-r0`. Add at least `iw` to
+`pmaports/device-xiaomi-wayne/APKBUILD` before the hardware test.
+
+`firmware-5.bin` in the firmware package is a 60-byte stub and `wlanmdsp.mbn` is
+not in it, so the WLAN DSP firmware has to come from the stock modem partition
+through `msm-firmware-loader` (already a dependency). Consequence: Wi-Fi cannot
+come up unless the MSS/remoteproc side is running; if `qcom_q6v5_mss` fails,
+`ath10k_snoc` never reaches the board file, and that is a modem problem, not a
+BDF problem.
+
+## 7. On-device procedure — two variables, in this order
+
+0. Preconditions: the wayne DTB booted, MSS running, `iw` present (§6).
+1. **Variable A, board fetch.** Stock firmware package, nothing swapped.
+   `dmesg | grep -i ath10k` must show the `qmi chip_id … board_id …` line, then
+   reach `board-2.bin` with no `failed to fetch board data` (`core.c:1546`), and
+   `iw dev` must list `wlan0`.
+2. **Variable B, regulatory domain.** Swap only the blob:
+   `cp board-2.bin /usr/lib/firmware/ath10k/WCN3990/hw1.0/` then
+   `modprobe -r ath10k_snoc && modprobe ath10k_snoc` (or reboot). `iw reg get`
+   must stop reporting CN; with `0x6C` it reports world-roaming until userspace
+   sets a country, and then that country sticks.
+
+Read-only probe, no writes to the device:
+`/opt/data/cheip-os-work/t_a4a09514/wifi-probe.sh`.
