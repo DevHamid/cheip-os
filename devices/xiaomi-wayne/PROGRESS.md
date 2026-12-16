@@ -628,3 +628,41 @@ kernel build (BTF off is what let that kernel build at all).
 
 What it does **not** prove: that the phone boots without `cpuidle.off=1`. The
 image is correct; the hardware question is untouched. The next flash is the test.
+
+## 2026-12-16 — the modem control plane, proven in the rootfs
+
+The merge of task `t_1a2b7d2a` was verified from the image, not from the fact
+that it compiled. Run `49789998345` (`ddb980e`, image job success) published
+boot image `5aab7d46` and `xiaomi-wayne.img.xz` whose sha matches the release.
+
+`scan-image.py` over the decompressed rootfs (885 MB, streamed, nothing written):
+
+    mm-qrtr-bus-watcher.c            562033799   ModemManager binary
+    qrtr services ready for node     562033824   its QRTR path
+    mmcli                            651050560
+    ModemManager Daemon              737604737   /etc/init.d/modemmanager
+    supervise-daemon                 737575064   openrc init
+    /etc/init.d/dbus                 512031784
+    /etc/init.d/polkit               512032296
+    org.freedesktop.ModemManager1    516581729
+
+Installed is not the same as enabled, which is the whole trap this hook exists
+for, so the hook's own record was checked too. It writes
+`/etc/wayne-modem-control-plane` inside the image:
+
+    "wayne modem control plane"      737591296   FOUND
+    "modemmanager: linked"           737591621   FOUND
+    "modemmanager: rc-update ok"          NOT FOUND
+
+Read together: the hook ran, `rc-update` **declined** (exactly as the worker
+documented from run 49719240482), the fallback created
+`/etc/runlevels/default/modemmanager` directly, and the `readlink` check passed
+— so the daemon will start at boot rather than sitting installed and dead. The
+"MISSING" branch of that record is not present at its offset; the one hit for
+that string is another file at 517 MB.
+
+Also re-verified on this image: `cpuidle.off=1` absent from the cmdline, sha
+`5aab7d46`, matched against the sha this run published.
+
+Not proven: that the modem comes up. That needs the phone, a `qrtr-lookup` and
+an `mmcli -L` that answers with a modem.

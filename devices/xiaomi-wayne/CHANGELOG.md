@@ -209,3 +209,19 @@ the switch was still there in a build that reported success.
 
 So: the phone's next image genuinely sleeps differently. Whether it *wakes* is
 still the open question, and only the phone can answer it.
+
+## 17 December 2026 — the modem app is switched on, and we can show it
+
+The phone's image now contains ModemManager, the program that talks to the
+mobile network, and — this is the part that usually goes wrong — it is actually
+switched on at boot. Installing a service and forgetting to enable it is a very
+common way to end up with a phone that says "no modem found" while the modem is
+sitting there powered up.
+
+We know it is switched on because the setup step writes a small note inside the
+image, and we read that note back out of the image: the automatic "enable"
+command refused, so it made the links by hand and checked them. Everything it
+needs (the daemon, its start script, dbus, polkit) is in there.
+
+The phone's next step is to see whether it finds the network. That needs the
+phone, not the builder.
