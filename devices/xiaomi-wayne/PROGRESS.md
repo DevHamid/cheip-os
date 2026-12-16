@@ -25,12 +25,24 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 49654978603 | Port images | `ui: cheip` | desktop image, x86_64 runner | **failure** — the x86_64 chroot needs `so:libxml2.so.2`, 352 packages still unbuilt upstream |
 | 49662269449 | Port images | `ui: cheip`, `ubuntu-24.04-arm` | desktop image, native arm runner | **failure** — compiled `cheip-shell` (60.5 MB), then `abuild: can't create …cheip-shell-0.6.42-r0.apk: Permission denied` |
 | 49690148922 | Port images | `ui: cheip`, `ubuntu-24.04-arm`, `e01be00` | desktop image after the chown fix | **success** — all three jobs green, desktop image published in the `ports` release |
+| 49705432225 | Port images | `ui: none`, `t8ff2141a-cpu-osm` | CPU OSM worker CI run | **failure** — `device-xiaomi-wayne-0.1-r1.apk: Permission denied` (gated chown skipped on console builds) |
+| 49707504666 | Port images | `ui: none`, `t8ff2141a-cpu-osm` | CPU OSM retry | **failure** — same device-package `Permission denied` |
+| 49709622880 | Port images | `ui: none`, `t1a2b7d2a-modemmanager-qrtr` | ModemManager worker CI run | **failure** — `dependency not found: #` (comment inside `depends=` parsed as a package) |
+| 49711145057 | Port images | `ui: none`, `t1a2b7d2a-modemmanager-qrtr` | ModemManager retry | **failure** — device-package `Permission denied` again (comment fixed; chown still gated) |
 | 49699961189 | DTS check | `idle/t6e7290d5-interim` `8d34b51` | assert the idle states in the built DTB after dropping power collapse | **success** — DTB 2.53 s, 59,901 B; decoded DTB has two retention states (`0x02`) and one phandle per CPU |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
 ## 2026-12-16
+### The chown fix was gated wrong — it only ever ran for the UI lane
+`e01be00` chowned the host package dir (`$WORK/packages`) inside the "Cheip OS
+packages" step, which is gated `if: inputs.ui != 'none'`. Console (`ui=none`)
+builds — the worker lane that proves the kernel — never reached it, so the device
+package (`device-xiaomi-wayne`) died at `create_apks` with the exact same
+`Permission denied` the shell had hit (runs 49705432225, 49707504666,
+49711145057). The fix is moved into the unconditional "Drop a package cache"
+step, so every build mode owns its package dir. `b842758`, pushed to `main`.
 
 - **The desktop image builds, and it is in the release.** `Port images` run
   `49690148922` (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices
