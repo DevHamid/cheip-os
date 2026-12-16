@@ -563,3 +563,13 @@ file does not match it — it prints INCONCLUSIVE instead of a guess.
 Both are the same lesson in two forms: **a green run is not evidence.** The
 evidence is a value read out of an artifact that is provably the one the run
 built.
+
+**Defect 3: a 45-minute build thrown away by a 502.**
+Run `49773650461` proved the BTF fix worked — the kernel built, the image was
+made, and the run failed only in `Into the release` with
+`HTTP 502: Server Error` from `api.github.com`. Because that step failed, the
+per-run artifact step after it never ran, so a completed image was discarded
+over a transient API error. Fixed twice over: the idempotent release calls
+(`release create`, both `release upload`s) now retry five times with backoff,
+and the artifact upload runs with `if: always()` plus `continue-on-error`, so
+the release is a convenience and the artifact is the evidence.
