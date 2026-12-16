@@ -4,6 +4,44 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-16
+
+- **The native aarch64 runner cleared the libxml2 wall, and exposed the next
+  one.** `Port images` run `49662269449` (`ui: cheip`, `ubuntu-24.04-arm`):
+  `matrix` success, `shell-aarch64` success, and the image job got past package
+  resolution and **compiled `cheip-shell`** — 60.5 MB, `Create
+  cheip-shell-0.6.42-r0.apk` — then died on the last line:
+  `/usr/bin/abuild: line 1789: can't create
+  /home/pmos/packages/pmos/aarch64/cheip-shell-0.6.42-r0.apk: Permission
+  denied`. Not a build failure: `abuild` runs as uid 12345 inside the chroot
+  and writes the finished package to the host-side `$WORK/packages`, which was
+  not owned by that uid. Fixed by owning the directory before the build, the
+  same way `config_abuild` is already chowned. This was latent on x86_64 too —
+  it was never reached there, because that lane always died during dependency
+  resolution first.
+- **Feature audit received and filtered: two of its headline claims do not hold
+  against our build.** (a) It reported that `sdm660_defconfig` in 7.2.15 has
+  dropped `CONFIG_PINCTRL_MSM`/`PINCTRL_SDM660` and called that the first
+  suspect for the debug shell. The drop is real (the defconfig has no line for
+  either symbol, only `PINCTRL_SINGLE` and the LPASS LPI ones), but **the
+  defconfig is not what we build**: `prepare-aports.sh` copies
+  `config-postmarketos-qcom-sdm660.aarch64` (7202 lines) and appends
+  `config-additions`, and that file has `CONFIG_PINCTRL_MSM=y` (line 2617),
+  `CONFIG_PINCTRL_SDM660=y` (2638) and `CONFIG_SCHED_MC=y` (419). Touch working
+  on the phone is the runtime proof. No action. (b) It reported that no
+  `thermal-zones` node exists; `sdm630.dtsi:2588` has nine zones and
+  `sdm630.dtsi:2745` binds `cooling-device = <&adreno_gpu …>` to `gpu_alert0`.
+  What *is* true and worth keeping: the CPU zones (`cpu0-thermal` … trip at
+  70 °C, passive) have **no cooling device**, because there is no CPU DVFS to
+  act on — so the only CPU-side throttle is firmware LMH (`QCOM_LMH=m`), and
+  the only kernel-side one is GPU devfreq.
+- **Verified candidate from that audit: THP is ALWAYS, not MADVISE.**
+  `config-postmarketos-qcom-sdm660.aarch64:896` `CONFIG_TRANSPARENT_HUGEPAGE=y`
+  and `:898` `# CONFIG_TRANSPARENT_HUGEPAGE_MADVISE is not set`. On 4 GB with
+  zram this is the one memory setting worth an A/B, and it is a two-line
+  `config-additions` change, not a patch. Not applied yet: the rootfs mount is
+  still unproven on hardware, and one variable at a time.
+
 ## 2026-12-15
 
 - **Assessed every subsystem against the tree that actually ships —
