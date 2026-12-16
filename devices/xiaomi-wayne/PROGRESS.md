@@ -48,14 +48,19 @@ worker runs since. A flash is still the only proof the *boot* works; this
 proves the image itself is structurally sound. Disk after cleaning the uv
 cache and scratch: 86% (2.8G free), comfortably under the 95% line.
 
-### The chown fix was gated wrong — it only ever ran for the UI lane
+### The chown fix was gated wrong — and fixing it took two tries
 `e01be00` chowned the host package dir (`$WORK/packages`) inside the "Cheip OS
 packages" step, which is gated `if: inputs.ui != 'none'`. Console (`ui=none`)
-builds — the worker lane that proves the kernel — never reached it, so the device
-package (`device-xiaomi-wayne`) died at `create_apks` with the exact same
+builds — the worker lane that proves the kernel — never reached it, so the
+device package (`device-xiaomi-wayne`) died at `create_apks` with the exact same
 `Permission denied` the shell had hit (runs 49705432225, 49707504666,
-49711145057). The fix is moved into the unconditional "Drop a package cache"
-step, so every build mode owns its package dir. `b842758`, pushed to `main`.
+49711145057). Moved the chown into the unconditional "Drop a package cache"
+step (`b842758`). The first attempt then failed differently: chowning the dir to
+uid 12345 made the runner user unable to write its own `.key-fingerprint`, so
+the guard step died on `.key-fingerprint: Permission denied` (run 49713701478).
+Corrected in `dc03261` — the fingerprint is written through `sudo cp` first, and
+every later test/read/delete on that dir runs as `sudo`, since a restored cache
+is 12345-owned. Verification of the corrected fix is run 49714335044.
 
 - **The desktop image builds, and it is in the release.** `Port images` run
   `49690148922` (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices
