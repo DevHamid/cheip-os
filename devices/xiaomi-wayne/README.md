@@ -148,10 +148,15 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
   `pmi8998_fg` entry could never load, and the only `current_now` in sysfs is the
   charger's USB input current (`qcom_smbx.c:696`). No mA number exists for this
   board until the fuel gauge is built. See `PROGRESS.md`.
-- **Wi-Fi firmware is the Mi A2's for now.** `firmware-xiaomi-jasmine_sprout`
-  ships the Mi A2 board file. This phone's own BDF may be `c2-00369` rather than
-  the Mi A2's `c2-00811`; if 5 GHz or weak-signal reconnect misbehaves, that is
-  the first thing to swap, not the driver.
+- **Wi-Fi: the board file is not the unknown part.** `firmware-xiaomi-jasmine_sprout`
+  installs one generic `board-2.bin`: 25 images keyed only by QMI board id
+  (`4 7 9 a b d e f 14 30-37 102 104-109 ff`), nothing device-specific, so there
+  is no "Mi A2 board file" to swap out. `ath10k` picks the image by the board id
+  the WLAN DSP reports over QMI (`0xff` on every WCN3990 board of this class read
+  so far), and the `c2-00369` / `c2-00811` pair once quoted here is a firmware
+  *release* string, not a board id. The real defect is the `ff` image's
+  regulatory domain, `0x809C`, which pins `phy0` to CN and ignores
+  `iw reg set`. Evidence, the drop-in blob and the two-step test: `WIFI.md`.
 - **Single boot partition, no A/B slots.** Both images go to the same
   partitions every time; there is no slot to fall back to.
 - **One panel in the device tree.** If this unit shipped a BOE panel instead of
@@ -169,6 +174,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
 | `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |
+| `WIFI.md` | the board-file question settled: container contents, QMI board id, regulatory domain |
 | `FEATURES.md` | what the kernel tree already gives us per subsystem: enablement or port |
 | `kernel/` | the device tree patch and the extra kernel config |
 | `build.sh`, `build/` | what CI runs to make the packages |
