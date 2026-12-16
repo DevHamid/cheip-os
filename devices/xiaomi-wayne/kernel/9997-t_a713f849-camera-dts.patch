@@ -1,0 +1,68 @@
+From 4df7c92c835dd6b918311edc728dd8951b41c3c9 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Wed, 16 Dec 2026 12:56:01 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm660-xiaomi-jasmine: Enable camss and cci
+
+Both blocks are SoC hardware and need no board data, yet sdm630.dtsi
+leaves them disabled, so the camera stack is dead on the Mi A2 and the
+Mi 6X (wayne, which includes this file).
+
+camss@ca00020 already carries everything the driver asks for under
+CAMSS_660: the registers and interrupt names for 3 CSIPHY, 4 CSID, ISPIF
+and 2 VFE (camss.c:823 csiphy_res_660, :882 csid_res_660, :996
+ispif_res_660, :1008 vfe_res_660), the 41 clocks by name, the two VFE
+power domains and the "vfe-mem" interconnect. cci@ca0c000 has its two
+400 kHz buses, clocks and the cci0_default/cci1_default pinctrl states.
+
+cci is the control bus every camera sensor sits on, so no sensor node
+can bind while it is disabled. camss registers the CSIPHY/CSID/ISPIF/VFE
+subdevices as a media device even with an empty ports node (camss.c:4793
+camss_parse_ports walks the endpoints and finds none, :5437 camss_probe
+continues to camss_register_entities), so this alone yields a topology;
+the sensor's own endpoint and its CSIPHY port entry are board data and
+stay out of this patch.
+
+No sensor node is added here: there is no mainline driver for either
+part this board carries (IMX486 rear main, IMX376 rear aux/front), so a
+node with an invented compatible would only be an unbound i2c client.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ .../boot/dts/qcom/sdm660-xiaomi-jasmine.dts   | 21 +++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-jasmine.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-jasmine.dts
+index c4c3ebb..c36a72d 100644
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-jasmine.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-jasmine.dts
+@@ -193,6 +193,27 @@ tas2557: codec@4c {
+ 	};
+ };
+ 
++/*
++ * The capture engine (camss) and the camera control interface (cci) are SoC
++ * blocks: sdm630.dtsi already gives camss its registers, interrupts, clocks,
++ * interconnects, IOMMUs and the two VFE power domains, and cci its two I2C
++ * buses, clocks and pinctrl. Neither needs board data, so they are enabled
++ * here for every board built on this DTS.
++ *
++ * cci is the bus the camera sensors are addressed on, so nothing can probe a
++ * sensor while it is disabled. camss is what turns the CSIPHY/CSID/ISPIF/VFE
++ * subdevices into a media device; with no sensor endpoint in its (empty)
++ * ports node it still registers those entities, and it gains the sensor link
++ * as soon as a sensor node with an endpoint is added to the board.
++ */
++&camss {
++	status = "okay";
++};
++
++&cci {
++	status = "okay";
++};
++
+ &lpass_codec {
+ 	status = "okay";
+ };
+-- 
+2.47.3
+

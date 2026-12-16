@@ -26,6 +26,15 @@ CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
 # USB input current (qcom_smbx.c:696), not battery current.
 CONFIG_BATTERY_PMI8998_FG=m
 
+# The CCI control bus the camera sensors hang off. camss.c registers
+# qcom,sdm660-camss and sdm630.dtsi:2027 already describes cci@ca0c000, but
+# CONFIG_I2C_QCOM_CCI is tristate and the pmOS sdm660 config leaves it off
+# (drivers/i2c/busses/Kconfig: "Qualcomm Camera Control Interface",
+# depends on ARCH_QCOM, select PM_OPP). Without it no sensor on either CCI bus
+# can be probed, whatever the DTS says. =m, not =y, because the base config
+# already builds CAMSS as a module; sensor modules load after the bus module.
+CONFIG_I2C_QCOM_CCI=m
+
 # BTF off, and this is not cosmetic.
 #
 # CONFIG_DEBUG_INFO_BTF makes the kernel build descend into
