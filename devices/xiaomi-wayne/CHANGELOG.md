@@ -163,3 +163,17 @@ fixed and verified. The modem worker's package builds too, and the phone's
 image in the release checks out clean (right board name, matching checksum).
 The multiple worker builds no longer trip GitHub's download rate limit
 either — the kernel source is now cached between runs.
+
+## 17 December 2026 — the phone can stop disabling its own sleep
+Two things changed in the kernel, one visible to you:
+- **The "cpuidle off" workaround is gone.** It was there because the phone's
+  sleep states used to stall on this board. The device tree now keeps only the
+  sleep state that remembers its context, so there is nothing left to stall —
+  and the workaround is no longer needed.
+- **The battery gauge now has a driver.** That means the phone can report how
+  much power it is actually drawing. Until now, the only power number the phone
+  could show was the charger's, which is not the same thing.
+
+Both are one firmware update, but they have only been *built*, never *run*. The
+first flash is the real test. This is also the first image that boots without
+the workaround, so it is the one worth watching on the phone.

@@ -449,3 +449,32 @@ is 12345-owned. Both fixes verified green: run `49714335044` (console, on
 - Run `49715404651` (modem worker branch, second attempt): **success** —
   the modem control plane feature (ModemManager dep + boot hook) builds
   reliably. The modem feature is fully packaged and installs into the rootfs.
+
+## 2026-12-16 — idle fix integrated, end of `cpuidle.off=1`
+Task `t_6e7290d5` produced three changes; I verified each before integrating,
+and one claim needed the include chain to check:
+- **Verified:** `cpuidle.off=1` is set in exactly one place,
+  `deviceinfo:40` — so dropping it changes the boot cmdline and nothing else.
+- **Verified:** `drivers/power/supply/Kconfig:771` is `config BATTERY_PMI8998_FG`
+  in `wayne-cheip`, and `CONFIG_BATTERY_QCOM_FG` does not exist in that tree
+  (grep both symbols over the file). A config line for the absent symbol would
+  be dropped silently, which is what the worker's patch header claims and it is
+  correct.
+- **Verified (my first grep was wrong):** the worker wrote "the board DTS
+  already enables `&pm660_fg`". Grep of `sdm660-xiaomi-wayne.dts` finds nothing
+  — because wayne is 15 lines that `#include "sdm660-xiaomi-jasmine.dts"`, and
+  `&pm660_fg { status = "okay"; }` is `sdm660-xiaomi-jasmine.dts:257`. The claim
+  holds; the leaf file is the wrong place to look.
+
+Integrated: `kernel/0002-arm64-dts-qcom-sdm630-keep-only-retention-idle-state.patch`
+(the kernel half), `cpuidle.off=1` removed from the device cmdline, and
+`CONFIG_BATTERY_PMI8998_FG=m` appended to `kernel/config-additions`.
+
+**One flash for the first two** (CONFLICTS.md row 1: keeping the flag makes the
+DT change a no-op). The fuel-gauge config is a **separate flash** — it is the
+instrument that measures standby current, not part of the idle change.
+
+**Not hardware-proven.** The DTS patch is build-verified only (worker's CI build on `DevHamid/linux-sdm660` branch
+`idle/t6e7290d5-interim`, commit `8d34b518`); no phone has booted it, and no
+standby current has been read. The next image will boot *without*
+`cpuidle.off=1`, so the first flash of it is the test. Owner's call, not mine.
