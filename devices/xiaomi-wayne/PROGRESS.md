@@ -446,3 +446,6 @@ is 12345-owned. Both fixes verified green: run `49714335044` (console, on
 - Latest `ports` boot.img verified `check-boot-img.py` **PASS** (model
   `Xiaomi Mi 6X`, sha matches published `10857a5e…`, kernel+dtb+cmdline
   present). Current root uuid `a75d5412-12c9-45c1-97f8-b48e63fc3e7a`.
+- Run `49715404651` (modem worker branch, second attempt): **success** —
+  the modem control plane feature (ModemManager dep + boot hook) builds
+  reliably. The modem feature is fully packaged and installs into the rootfs.
