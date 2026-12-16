@@ -20,7 +20,22 @@ WORKDIR=$(pmbootstrap config work)
 sudo mkdir -p "$WORKDIR/packages"
 sudo chown -R 12345:12345 "$WORKDIR/packages"
 
-pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne
+# `abuild checksum` fetches the kernel tarball from codeload.github.com, and
+# GitHub answers 429 Too Many Requests under load - twice today, killing runs
+# 49709622880 and 49712022334 before the device package was even built. The
+# download is the only network step in this script, and a rate limit is
+# transient, so retry with backoff instead of losing the run.
+for i in 1 2 3 4 5; do
+	if pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne; then
+		break
+	fi
+	echo "checksum attempt $i failed (codeload rate limit?), retrying"
+	sleep $((i * 45))
+	if [ "$i" = 5 ]; then
+		echo "::error::checksum of linux-xiaomi-wayne keeps failing"
+		exit 1
+	fi
+done
 pmbootstrap -y build --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne
 
 # Proof for the run log, because a green image is not proof on its own: the
