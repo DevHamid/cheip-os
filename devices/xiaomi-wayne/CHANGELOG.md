@@ -225,3 +225,16 @@ needs (the daemon, its start script, dbus, polkit) is in there.
 
 The phone's next step is to see whether it finds the network. That needs the
 phone, not the builder.
+
+## 17 December 2026 — the camera hardware is switched on, honestly short of working
+
+The camera's two pieces of hardware are now enabled in the phone's device
+description: the capture engine and the little control bus every camera sensor
+sits on. Without the bus, no sensor can be talked to at all, so this was the
+necessary first step.
+
+It is not a working camera, and we are not going to pretend it is. The two
+sensors this phone has do not have drivers in the mainline kernel yet, and
+adding a fake entry for them would just make the system look like it has a
+camera while nothing works. So: hardware on, sensor driver still to write. The
+next step after that is one captured frame.
