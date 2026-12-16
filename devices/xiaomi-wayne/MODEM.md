@@ -1,7 +1,8 @@
 # The modem on the Mi 6X — what mainline has, what it needs, what it costs
 
-Status: **enabled in the device tree, userspace already installed, waiting on a
-boot to observe the probe.** This file is the map, taken from the vendor tree
+Status: **the control plane is in the image and checked there (ModemManager
+1.25.95 over QRTR, runlevel hook included); the modem probe itself is still
+waiting on a boot to observe it.** This file is the map, taken from the vendor tree
 this phone actually shipped with (`DevHamid/LKGeek_sdm660`, branch
 `cip136-boreonly`, `arch/arm64/boot/dts/vendor/qcom/sdm660.dtsi`) plus the
 mainline tree, and corrected on 2026-12-15 after reading what the Mi A2 DTS and
@@ -222,8 +223,10 @@ No kernel change was made. The change is image-side, three files:
    (see the scan below); `soc-qcom-sdm660-rproc-openrc` depends on
    `qcom-diag-openrc`/`rmtfs-openrc`/`tqftpserv-openrc` the same way.
 2. `pmaports/device-xiaomi-wayne/device-xiaomi-wayne.post-install` — puts
-   `dbus`, `polkit` and `modemmanager` in the `default` runlevel. The init
-   scripts exist after the depends above but **no runlevel link comes with
+   `dbus`, `polkit` and `modemmanager` in the `default` runlevel, makes the
+   symlinks directly when `rc-update` is not on the path apk gives post-install
+   scripts, and records what it did in `/etc/wayne-modem-control-plane`. The
+   init scripts exist after the depends above but **no runlevel link comes with
    them**, and the ModemManager init script is `need dbus` and `need polkit`. Nothing in
    `postmarketos-base-openrc.post-install` enables dbus: its list is udev,
    devfs, bootmisc, hostname, hwclock, logbookd, modules, sysctl, tmpfs,
@@ -264,12 +267,40 @@ started. That is why the three `-openrc` packages are now explicit depends
 (`pkgrel=2`) — the lesson being that `install_if` is not a dependency, and a
 package that is installed is not a service that runs.
 
+### And the runlevel link, which a byte scan cannot see
+
+A symlink lives in an inode, and inode data does not show up in the image
+stream (control: `/etc/init.d/sshd`, which is in the default runlevel by
+`postmarketos-base`, is not findable either). So the hook writes its own result
+to `/etc/wayne-modem-control-plane`, and the scan reads that back. From run
+49720443029 (image sha256 `2aa2e458…`, 894,435,328 B decompressed), verbatim:
+
+```
+wayne modem control plane
+dbus: rc-update failed [/proc/self/fd/10: line 22: rc-update: not found]
+dbus: linked -> /etc/init.d/dbus
+polkit: rc-update failed [/proc/self/fd/10: line 22: rc-update: not found]
+polkit: linked -> /etc/init.d/polkit
+modemmanager: rc-update failed [/proc/self/fd/10: line 22: rc-update: not found]
+modemmanager: linked -> /etc/init.d/modemmanager
+```
+
+Two things come out of that. `rc-update` is not on the `PATH` apk gives
+post-install scripts in this image build, so **every** `rc-update add` in a
+post-install — including the ones in `postmarketos-base-openrc.post-install` —
+does nothing; that is a property of the builder, not of this device, and it is
+worth knowing before blaming a service for not starting. And the runlevel entry
+is one symlink, so the hook makes it directly when the helper declines. The
+same image still carries all three init scripts, so the fallback has something
+to link.
+
 ### What is still unobserved (needs the flash)
 
 The card's steps 2 and 3 are hardware observations and nothing here replaces
 them. With a console image flashed:
 
 ```
+cat /etc/wayne-modem-control-plane             # what the image build achieved
 cat /sys/class/remoteproc/remoteproc*/state      # expect "running" for the modem
 dmesg | grep -iE "remoteproc|q6v5|qrtr|glink"
 qrtr-lookup                                      # expect a node for the modem, service 0x10 (CTL)
@@ -281,6 +312,9 @@ mmcli -m 0                                       # expect SIM slot + IMEI/IMSI; 
 If `remoteproc` says running but `qrtr-lookup` is empty, the failure is on the
 glink edge (DTS/smp2p), not in this package. If `qrtr-lookup` lists the modem
 but `mmcli -L` does not, the first thing to check is the three services above.
+If `rc-status default` does not list `modemmanager`, check that
+`/etc/runlevels/default/modemmanager` exists — the marker file says whether the
+image build linked it.
 
 ## Cross-check against the wayne-openwrt work (OpenWrt, vendor 4.19)
 
