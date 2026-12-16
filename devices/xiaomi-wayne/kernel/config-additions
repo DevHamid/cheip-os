@@ -13,3 +13,15 @@
 # and is the wrong default on a phone this small.
 CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
 # CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
+
+# The fuel gauge, so standby current can be measured at all. The pmOS sdm660
+# config asks for CONFIG_BATTERY_QCOM_FG=m, a symbol this tree (7.2.15) does not
+# have: it still ships the driver under its old name, drivers/power/supply/
+# pmi8998_fg.c, selected by CONFIG_BATTERY_PMI8998_FG (Kconfig:771), and an
+# unknown symbol in a config is dropped without a word. The board DTS already
+# enables the node (sdm660-xiaomi-jasmine.dts:257 &pm660_fg, compatible
+# qcom,pmi8998-fg at pm660.dtsi:207) and modules-initfs already asks for
+# pmi8998_fg, so this line is what makes both of those true.
+# Without it the only current_now on the board is the charger's, which reports
+# USB input current (qcom_smbx.c:696), not battery current.
+CONFIG_BATTERY_PMI8998_FG=m
