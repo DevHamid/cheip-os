@@ -177,3 +177,24 @@ Two things changed in the kernel, one visible to you:
 Both are one firmware update, but they have only been *built*, never *run*. The
 first flash is the real test. This is also the first image that boots without
 the workaround, so it is the one worth watching on the phone.
+
+## 17 December 2026 — the update that kept not arriving, and why
+
+For a while, every time we changed something on the phone's side, the build
+said "success" and the new image did not contain the change. It turned out the
+builder keeps a cache and only rebuilds when a version number changes — and
+changing the device's files does not change that number. So the builder looked
+at the cache, said "already done", and packaged the *old* version. Nothing
+failed, so nothing looked wrong.
+
+That is now fixed: the two parts we actually own are always rebuilt. In the
+process it also turned out the kernel had been failing to build for a reason
+nobody could see, because the cache kept handing back an older kernel instead of
+building a new one. It was a compiler error in a part of the kernel that phones
+never use (BTF, for tracing tools), and it is now switched off — which also
+makes every build a little faster.
+
+One more change that matters for trust: the images we test were a single
+"latest" slot that every build overwrote. If two builds ran at once, checking
+"the image" could quietly check the wrong one. Each build now keeps its own copy,
+so we can always prove which image we actually looked at.
