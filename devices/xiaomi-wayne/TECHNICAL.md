@@ -167,8 +167,13 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
 - **No CPU frequency scaling.** Verified: no OPPs on the CPU nodes, no sdm660
   entry in `qcom-cpufreq-nvmem`, no `clk-cpu-660.c` in the tree. The phone runs
   at fixed clocks. See `CPUFREQ.md` for the full picture and the plan.
-- **`cpuidle.off=1`** stays in the kernel command line: the firmware's PSCI
-  idle states stall this board. Cost: no deep idle, higher standby drain.
+- **Deep idle.** The `cpuidle.off=1` workaround has been **removed** (patch
+  0002 keeps only the retention idle state per CPU, so nothing cpuidle can
+  enter powers a CPU down; the flag is absent from the built images, verified
+  on runs 49783269058 and 49789998345). What remains is hardware proof: the
+  board must boot clean on the retention-only description across reboots, and
+  the standby-current drop must be measured. Deep cluster states return with
+  the PSCI power-domain series, not before.
 - **Modem.** The node, the firmware names and the rmtfs/qrtr plumbing all exist
   and the built DTB is proven to carry them (run 49654958218; `FEATURES.md`).
   What is missing is `ModemManager` in the image, and after that the SIM. Until
