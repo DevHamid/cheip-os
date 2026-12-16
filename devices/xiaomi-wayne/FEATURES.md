@@ -19,10 +19,11 @@ exists but nobody has watched it work on a phone.
 | Bluetooth (WCN3990 over UART) | `BT_QCOMSMD=m`, `hci_qca`; jasmine enables `blsp1_uart2` and `blsp2_uart1` | a serdev node for the wayne UART (if it differs) | **enablement** |
 | Audio | codecs `wcd9335.c` and `wsa881x.c` exist, `SND_SOC_QCOM=m`, `QCOM_APR=m`, `QCOM_Q6V5_PAS=m` | **no sdm660 machine driver**: `sound/soc/qcom/` holds only `apq8016_sbc.c apq8096.c sc7180.c sc7280.c sc8280xp.c sdm845.c sm8250.c storm.c x1e80100.c`. `&sound` in the jasmine DTS points at a driver that does not exist | **port** |
 | Modem | `QCOM_Q6V5_MSS=m`, `QRTR_SMD=m`, node enabled and **proven in the built DTB** (run 49654958218) | `ModemManager` in the image; rmtfs/tqftpserv already arrive via `soc-qcom-sdm660-rproc` | **enablement, DTB done** |
-| Mobile data | — | vendor IPA **v2.6L** (`qcom,ipa-hw-ver = <6>`); mainline `drivers/net/ipa/` starts at v3.1 | **not reachable** |
+| Mobile data | — | vendor IPA **v2.6L** (`qcom,ipa-hw-ver = <6>`); mainline `drivers/net/ipa/` starts at v3.1 and has no sdm660 data. A 28-patch out-of-tree port exists and reaches an IP address, blocked on uplink BAM | **no mainline driver** (a port exists, see `research/EVIDENCE.md` E1) |
 | Charger + battery | `CHARGER_QCOM_SMB2=m`, `BATTERY_PMI8998_FG=m` (defconfig line 478), `QCOM_TSENS=y` | the fuel-gauge node enabled in the board DTS | **enablement** |
-| Camera | — | `camss` has no sdm660 support | **not reachable** |
-| CPU DVFS | no `clk-cpu-660.c`, no sdm660 entry in `qcom-cpufreq-nvmem.c`, `operating-points-v2` deleted in `sdm660.dtsi` | a driver | **port** (see `CPUFREQ.md`) |
+| Camera | `VIDEO_QCOM_CAMSS=m`; `camss.c:5600` `sdm660_resources` (CAMSS_660, CSIPHY 3ph, CSID 5.0, ISPIF, VFE 4.8), `:5752` `qcom,sdm660-camss`; `sdm630.dtsi:1972` `camss@ca00020` and `:2027` `cci@ca0c000` both present and `status = "disabled"` | `CONFIG_I2C_QCOM_CCI` (not set), one sensor driver per sensor, and the DT wiring: regulators, clocks, reset/power GPIOs, CSIPHY/CSID port links | **enablement + sensors** |
+| CPU DVFS | no `clk-cpu-660.c`, no sdm660 entry in `qcom-cpufreq-nvmem.c`, `operating-points-v2` deleted in `sdm660.dtsi` | a driver (OSM + CPRh); an open PR exists for SDM636, see `CPUFREQ.md` | **port** (see `CPUFREQ.md`) |
+| Thermal | `sdm630.dtsi:2588` nine zones; only `gpu-thermal` has `cooling-maps` (`:2742`, `&adreno_gpu`) | CPU zones trip at 70 °C `passive` with **no** cooling map, and `#cooling-cells` on cpu0-7 is inert while there is no cpufreq | **works only for the GPU** |
 
 Two of the three "missing" subsystems in `device.json` are in fact already wired
 up in the tree and have simply never been looked at on this phone. That is worth
@@ -62,11 +63,31 @@ run a desktop.
 ## What would make a subsystem a dead end
 
 - **Mobile data** — the IPA generation. The vendor DTS says `qcom,ipa-hw-ver =
-  <6>`, i.e. v2.6L, and mainline's IPA driver begins at v3.1. This is a new
-  driver family, not an enablement, and no amount of DTS work reaches it.
-- **Camera** — `camss` does not support sdm660 in this tree.
+  <6>`, i.e. v2.6L, and mainline's IPA driver begins at v3.1 with no sdm660 data
+  table. No amount of DTS work reaches it; it needs a second driver family (an
+  out-of-tree port of exactly that exists, blocked on uplink — `research/EVIDENCE.md` E1).
 - **CPU DVFS** — no clock driver and no OPP table; the phone runs at fixed
   clocks today. Real project, documented in `CPUFREQ.md`.
+
+Camera is **not** on this list any more — see the corrections below.
+
+## Corrections
+
+- **2026-12-16 — camera was called "not reachable". It is enablement.**
+  `camss.c:5600` has `sdm660_resources` (`CAMSS_660`: CSIPHY 3ph, CSID 5.0, ISPIF,
+  VFE 4.8) and `:5752` registers `qcom,sdm660-camss`; `sdm630.dtsi:1972` already
+  describes `camss@ca00020` with its 14 register regions, 10 interrupts and ~40
+  clocks, and `:2027` describes `cci@ca0c000`. Both are `status = "disabled"`, and
+  `CONFIG_I2C_QCOM_CCI` is not set. The driver has been upstream since 2020; what
+  was missing was our own DT and a sensor driver. The old row was wrong in the way
+  that costs the most — it stopped us looking.
+- **2026-12-16 — "no thermal-zones node" was wrong too.** `sdm630.dtsi:2588` has
+  nine zones. The narrow, true statement is that the CPU zones trip at 70 °C
+  `passive` with no `cooling-maps`, so nothing acts on them; only `gpu-thermal`
+  binds `&adreno_gpu`.
+- **2026-12-16 — the defconfig is not what we build.** `prepare-aports.sh` copies
+  `config-postmarketos-qcom-sdm660.aarch64` and appends `config-additions`. Any
+  diagnosis that starts from `sdm660_defconfig` is looking at the wrong file.
 
 ## Unverified, stated as such
 

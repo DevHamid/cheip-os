@@ -25,9 +25,23 @@ acceleration, Wi-Fi, Bluetooth, USB networking, storage, battery, haptics.
 and the whole cellular side — calls, SMS, mobile data. The sdm660 modem has
 never been solved on mainline. Treat this as a **Wi-Fi tablet**.
 
-**Missing, and expensive to add**: CPU frequency scaling does not exist for
-this SoC in mainline at any version, so the phone runs at fixed clocks and runs
-warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).
+Those are not all the same kind of "not working", and the difference decides how
+expensive each one is:
+
+- **Camera** — the driver has been upstream since 2020 and the tree already
+  describes the camera block; it is switched off (`status = "disabled"` in
+  `sdm630.dtsi`) and no sensor driver is enabled. Enablement plus per-sensor work,
+  not a new driver.
+- **Audio** — a real port: `sound/soc/qcom/` has no sdm660 machine driver.
+- **Mobile data** — a different driver family (the phone has IPA v2.6L; mainline
+  starts at v3.1). The hardest item on the list.
+- **CPU frequency scaling** — a real port too: no clock driver and no voltage
+  table in mainline at any version, so the phone runs at fixed clocks and runs
+  warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).
+
+What we deliberately do not run together — and what that costs — is written down in
+[CONFLICTS.md](CONFLICTS.md). The sources behind every "not yet" above are in
+[research/](research/README.md), including the ones we rejected.
 
 None of that is a claim about *this* phone until it is seen on *this* phone,
 which is why `works[]` in `device.json` is empty on purpose.

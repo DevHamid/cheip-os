@@ -6,6 +6,53 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 
 ## 2026-12-16
 
+- **The work is now a board, and the board is staged, not started.**
+  `linux-wayne-mainline` holds 17 tasks: one owner-gated hardware baseline, five
+  enablement tasks (GPU, Wi-Fi BDF, Bluetooth, battery, modem userspace), six
+  ports (idle interim, PSCI power domains, CPU DVFS, thermal maps, audio, camera,
+  IPA), plus config, conflicts and docs. Three dependency links only where the
+  order is real: idle → PSCI domains, DVFS → cooling maps, modem → IPA. It is
+  prepared for the owner to review and deliberately not dispatched.
+  **Operational note, recorded because it bit us:** creating the board with
+  ready+assigned tasks caused the gateway dispatcher to spawn two workers within
+  one tick — the embedded dispatcher enumerates every non-archived board each
+  tick, so a staged board is a running board unless its tasks are blocked. Both
+  were reclaimed and the whole board is blocked with a `needs_input` reason; no
+  files were written and the repo was untouched.
+- **Camera was never "unreachable" — that row was wrong, and it is corrected.**
+  Checked against `v7.2.15-sdm660` by fetching the files, not from memory:
+  `drivers/media/platform/qcom/camss/camss.c:5600` defines `sdm660_resources`
+  (`CAMSS_660`: CSIPHY 3ph, CSID 5.0, ISPIF 3.0, VFE 4.8) and `:5752` registers
+  `{ .compatible = "qcom,sdm660-camss" }`. `arch/arm64/boot/dts/qcom/sdm630.dtsi:1972`
+  already describes `camss@ca00020` with 14 register regions, 10 interrupts and
+  ~40 clocks, and `:2027`-ish describes `cci@ca0c000` (`qcom,msm8996-cci`). Both
+  are `status = "disabled"`, and `CONFIG_I2C_QCOM_CCI` is not set. So camera is
+  **enablement plus sensor drivers**, not a driver nobody wrote. The same pass
+  confirmed audio really is a port (`sound/soc/qcom/Kconfig` has no sdm660
+  machine driver, zero grep hits) and that mainline IPA still has no v2.x data
+  for `ipa-hw-ver = <6>`.
+- **Thermal, stated precisely instead of loosely.** `sdm630.dtsi:2588` has nine
+  zones. Only `gpu-thermal` carries `cooling-maps` (`:2742`, `cooling-device =
+  <&adreno_gpu …>`). `cpuss*-thermal` and `pwr-cluster-thermal` trip at 70 °C
+  `passive` with no cooling map at all, and the `#cooling-cells = <2>` on cpu0-7
+  does nothing while there is no cpufreq. So the CPU-side limiters are firmware
+  LMH (`QCOM_LMH=m`) and nothing else; the kernel-side one is GPU devfreq.
+- **The conflict register exists, as a file, with rulings.** `CONFLICTS.md` lists
+  nine pairs and what we do about each — the ones that are hard (cpuidle.off vs
+  the idle fix, OSM frequency vs CPRh voltage, IPA v2 vs mainline IPA, internal
+  codec vs wcd9335) and the ones that are sequencing or a measurement (DVFS vs
+  cooling maps, camera vs fixed clocks, THP vs zram). The owner's rule is written
+  at the top: if two features conflict, skip one and say so.
+- **One research pack, not two.** The upload announced as "EVIDENCE 1 and 2"
+  arrived as two byte-identical files (MD5 `f910461e6e1b5191135748e45e73743b`,
+  22,352 bytes). It is kept verbatim in `research/` with a `README.md` that says
+  what we confirmed, what we rejected and why — its thermal claim ("no
+  thermal-zones node") is wrong, and its defconfig diagnosis cannot apply to us
+  because `prepare-aports.sh` builds from the pmaports config, not the defconfig.
+- **The aarch64 UI lane was dispatched after the chown fix.** Run `49690148922`
+  (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices `xiaomi-wayne`) on `e01be00`.
+  `matrix` succeeded; `shell-aarch64` and the image job were still running when
+  this entry was written.
 - **The native aarch64 runner cleared the libxml2 wall, and exposed the next
   one.** `Port images` run `49662269449` (`ui: cheip`, `ubuntu-24.04-arm`):
   `matrix` success, `shell-aarch64` success, and the image job got past package
