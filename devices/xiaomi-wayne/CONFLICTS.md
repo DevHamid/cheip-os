@@ -14,8 +14,14 @@ the task named next to it.
 | 2 | Interim idle fix vs PSCI power domains | supersede | Ship the interim one first, then replace it — never both | The interim fix is a subset (drop cluster states). The domain description is what actually expresses "only a cluster's last CPU may request a cluster state" | `idle` → `psci` |
 | 3 | CPU frequency (OSM) vs CPRh voltage | hard | **Not pushed — held for the owner.** See the assessment below | PR 239 *does* ship voltage tables (`qcom,{pwr,perf}cl-corner-uv`, 21/27 corners) so the table is not the gap — the gap is that the patch adds no `qcom,osm-no-tz` to sdm630/sdm660, so the driver waits on TrustZone to program the LUTs that our bootloader leaves unprogrammed | `cpufreq` task |
 
-### Row 3, in detail (2026-12-16, after reading the actual PR 239 diff)
+| 4 | CPU frequency vs thermal cooling maps | sequencing | Land the cooling maps with DVFS, not after | Today `cpuss*-thermal` trips at 70 °C `passive` with **no** cooling map, and `#cooling-cells` on cpu0-7 is inert without cpufreq. DVFS without maps is faster heat, not less heat | `thermal` task |
+| 5 | OSM cpufreq vs firmware LMH (`QCOM_LMH=m`) | overlap | Measure both, do not disable LMH blind | LMH throttles in firmware, OSM in the OS. Double-throttling is a measurement question, not a build question | `cpufreq` task |
+| 6 | IPA v2.6L port vs mainline `ipa` (v3.1+) | hard | Mutually exclusive in config **and** DT | Both claim `qcom,ipa`. The vendor DTS says `qcom,ipa-hw-ver = <6>` (v2.6L); `drivers/net/ipa/data/` has no sdm660 entry. One driver family at a time, and say which in the patch header | `ipa` task |
+| 7 | Internal PM660L analog codec vs `wcd9335`/`wsa881x` | hard | Internal path only | postmarketOS already builds `SND_SOC_MSM8916_WCD_ANALOG/DIGITAL` + `SND_SOC_QDSP6` and explicitly disables WCD9335/WSA881X. Two codec families on one card is a probe fight | `audio` task |
+| 8 | Camera streaming vs no CPU DVFS | sequencing | Camera after DVFS, or accept and record the heat | Streaming at fixed clocks on a SoC whose CPU thermal trips have nothing to act on is a heat source with no governor | `camera` task |
+| 9 | THP `ALWAYS` vs `MADVISE` on 4 GB with zram | tradeoff | A/B only, not a conflict | `:896 CONFIG_TRANSPARENT_HUGEPAGE=y`, `:898 # ..._MADVISE is not set`. Both are legitimate; the question is which reclaims better on 4 GB | `config` task |
 
+### Row 3, in detail (2026-12-16, after reading the actual PR 239 diff)
 `sdm660-mainline/linux#239` (`9c7be88`, 9 files, +2602/-8) is a real and well-formed
 enablement: `drivers/clk/qcom/clk-cpu-osm-sdm660.c` (new), `SDM_CPU_OSM_660`, the
 DT bindings, and DT that restores `operating-points-v2` on every CPU plus
@@ -24,31 +30,25 @@ DT bindings, and DT that restores `operating-points-v2` on every CPU plus
 diff and build-verified on a throwaway kernel branch. The earlier ruling —
 "frequency without the voltage table" — is **superseded**: the tables are
 in the patch.
-
 What remains unverified is narrower and sharper:
-
 - The `cpu_clock_osm` node has **no `status` property** in the sdm630/sdm660
   hunks, so the DT default enables it the moment the driver probes.
 - `qcom,osm-no-tz` is added **only to the sdm636 whyred board**
   (`sdm636-xiaomi-whyred-common.dtsi`), and to **no sdm630/sdm660 file** — the
   patch's own comment there is "TZ does not initialise OSM on this device".
   Our board is the one where TZ does *not* initialise OSM.
-
 So merged as-is, the nearest outcome is a driver that does not probe (it waits
 for LUTs nobody programs) — which costs a boot cycle, not hardware. The
 dangerous outcome is a partial init. Neither has been measured, because the
-phone has not booted it. **Decision: keep it staged**
-(`/opt/data/cheip-os-work/t_8ff2141a/NNNN-cpu-dvfs-osm-sdm660.patch`, with the
-worker's `osm-probe.sh`), do not merge into `main`, and land it together with
-either an `osm-no-tz` for sdm660 or a measured proof that TZ does program OSM
-here. The board task stays open. This is the one ruling the owner should
-confirm while flashing, since the probe is a 30-second on-phone read.
-| 4 | CPU frequency vs thermal cooling maps | sequencing | Land the cooling maps with DVFS, not after | Today `cpuss*-thermal` trips at 70 °C `passive` with **no** cooling map, and `#cooling-cells` on cpu0-7 is inert without cpufreq. DVFS without maps is faster heat, not less heat | `thermal` task |
-| 5 | OSM cpufreq vs firmware LMH (`QCOM_LMH=m`) | overlap | Measure both, do not disable LMH blind | LMH throttles in firmware, OSM in the OS. Double-throttling is a measurement question, not a build question | `cpufreq` task |
-| 6 | IPA v2.6L port vs mainline `ipa` (v3.1+) | hard | Mutually exclusive in config **and** DT | Both claim `qcom,ipa`. The vendor DTS says `qcom,ipa-hw-ver = <6>` (v2.6L); `drivers/net/ipa/data/` has no sdm660 entry. One driver family at a time, and say which in the patch header | `ipa` task |
-| 7 | Internal PM660L analog codec vs `wcd9335`/`wsa881x` | hard | Internal path only | postmarketOS already builds `SND_SOC_MSM8916_WCD_ANALOG/DIGITAL` + `SND_SOC_QDSP6` and explicitly disables WCD9335/WSA881X. Two codec families on one card is a probe fight | `audio` task |
-| 8 | Camera streaming vs no CPU DVFS | sequencing | Camera after DVFS, or accept and record the heat | Streaming at fixed clocks on a SoC whose CPU thermal trips have nothing to act on is a heat source with no governor | `camera` task |
-| 9 | THP `ALWAYS` vs `MADVISE` on 4 GB with zram | tradeoff | A/B only, not a conflict | `:896 CONFIG_TRANSPARENT_HUGEPAGE=y`, `:898 # ..._MADVISE is not set`. Both are legitimate; the question is which reclaims better on 4 GB | `config` task |
+phone has not booted it. **Decision: keep it staged**, not merged. It lives in the repo at
+`devices/xiaomi-wayne/research/staged/0001-clk-qcom-sdm660-cpu-osm-driver.patch`
+(sha256 `f01cf62a…`, see that directory's README). The earlier staging path
+under `/opt/data/cheip-os-work/` was removed by a disk cleanup, which is why the
+artifact is now committed. Land it together with either an `osm-no-tz` for
+sdm660 or a measured proof that TZ does program OSM here. The board task stays
+open. This is the one ruling the owner should confirm while flashing, since the
+probe is a 30-second on-phone read.
+
 
 ## What "skip" costs, in plain words
 
