@@ -1,0 +1,27 @@
+tools: add __u128 to the tools copy of linux/types.h
+
+Scratch branch t8ff2141a only (PR 239 evaluation build fix, not for main).
+
+resolve_btfids is built on every kernel build because scripts/Makefile
+gates it on CONFIG_BPF, not CONFIG_DEBUG_INFO_BTF. Its libbpf objects
+compile with -I tools/include first, so <linux/types.h> from asm/ptrace.h
+resolves to tools/include/linux/types.h, which has no __u128. The
+distribution's aarch64 asm/ptrace.h now declares `__u128 vregs[32]` in
+struct user_pt_regs (SME), so the host tool fails with
+
+  /usr/include/asm/ptrace.h:96:2: error: unknown type name '__u128'
+
+Mirror include/uapi/linux/types.h, which has carried the typedef since
+v6.11, into the tools header. One typedef, no behaviour change; it only
+makes the host tools compile against a newer distro header set.
+
+diff --git a/tools/include/linux/types.h b/tools/include/linux/types.h
+--- a/tools/include/linux/types.h
++++ b/tools/include/linux/types.h
+@@ -42,4 +42,6 @@
+ typedef __u8  u8;
+ typedef __s8  s8;
+ 
++typedef unsigned __int128 __u128 __attribute__((aligned(16)));
++
+ typedef unsigned long long	ullong;

@@ -37,10 +37,13 @@ What remains unverified is narrower and sharper:
   (`sdm636-xiaomi-whyred-common.dtsi`), and to **no sdm630/sdm660 file** — the
   patch's own comment there is "TZ does not initialise OSM on this device".
   Our board is the one where TZ does *not* initialise OSM.
-So merged as-is, the nearest outcome is a driver that does not probe (it waits
-for LUTs nobody programs) — which costs a boot cycle, not hardware. The
-dangerous outcome is a partial init. Neither has been measured, because the
-phone has not booted it. **Decision: keep it staged**, not merged. It lives in the repo at
+So merged as-is, the nearest outcome is a driver that does not probe — and that
+is now known precisely rather than guessed: `clk_osm_probe()` **refuses to
+register** unless the node carries `qcom,osm-no-tz`, so without it wayne gets
+the OSM node and no clock provider, and `cpufreq-dt` sits in deferred probe.
+That is safe, and it means PR 239 is testable on its own. The missing property
+is written and staged as `research/staged/0002-wayne-osm-no-tz.patch`; 0001 +
+0002 together are the complete change. **Decision: keep it staged**, not merged. It lives in the repo at
 `devices/xiaomi-wayne/research/staged/0001-clk-qcom-sdm660-cpu-osm-driver.patch`
 (sha256 `f01cf62a…`, see that directory's README). The earlier staging path
 under `/opt/data/cheip-os-work/` was removed by a disk cleanup, which is why the
