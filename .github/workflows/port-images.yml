@@ -274,13 +274,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd out
+          # A 502 from the release API at the last step of a 45-minute build
+          # threw that build away (run 49773650461). Retry the API calls; they
+          # are idempotent with --clobber.
+          retry() {
+            n=1
+            while [ "$n" -le 5 ]; do
+              "$@" && return 0
+              echo "::warning::attempt $n failed: $*"
+              n=$((n + 1))
+              sleep $((n * 10))
+            done
+            return 1
+          }
           cp -L boot.img "$DEV-boot.img"
           xz -T0 -6 -c "$(readlink -f "$DEV.img")" > "$DEV.img.xz"
           sha256sum "$DEV-boot.img" "$DEV.img.xz" > "$DEV.sha256"
           cat "$DEV.sha256"
           # their own pre-release "ports", always the latest images: it does
           # not wait for the version's release, the installer links stay the same
-          gh release view ports >/dev/null 2>&1 || gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147."
+          gh release view ports >/dev/null 2>&1 || retry gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147."
           echo "$VER" > "$DEV.version"
           # the image in pieces for the one-click installer (the browser gets
           # them through the bot's worker, which adds what GitHub lacks: CORS)
@@ -296,9 +309,9 @@ jobs:
           m["boot"] = {"file": f"{dev}-boot.img", "size": os.path.getsize(f"{dev}-boot.img")}
           json.dump(m, open(f"{dev}-manifest.json", "w"), indent=1)
           PY
-          gh release upload ports "$DEV-boot.img" "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
+          retry gh release upload ports "$DEV-boot.img" "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
           # the manifest last: an installer never sees pieces that are not there yet
-          gh release upload ports "$DEV-manifest.json" --clobber
+          retry gh release upload ports "$DEV-manifest.json" --clobber
           echo "::notice::$DEV images ($VER) in the release ports"
       - name: Keep this run's boot image as a run artifact
         # The release "ports" is a rolling pointer: every later run clobbers it.
@@ -307,6 +320,11 @@ jobs:
         # the newest image is often not ours. That has already produced one
         # wrong conclusion. A per-run artifact makes a verification pinned: the
         # sha of the boot image this run built, downloaded by run id.
+        # always(): the release upload above is a convenience, this artifact is
+        # the evidence. A 502 in the release step must not also discard the
+        # image a 45-minute build just produced.
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: image-${{ env.DEV }}-${{ github.run_id }}
