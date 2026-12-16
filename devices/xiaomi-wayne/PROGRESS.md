@@ -529,3 +529,37 @@ fix, the fuel-gauge config, and any worker patch landed without a forced
 rebuild is affected. Each needs one verification run *after* this fix before it
 can be called "in the image". This is now the gate: **a green run is not
 evidence; a cmdline or dmesg line read out of the artifact is.**
+
+## 2026-12-16 — two build-reliability defects the `--force` fix uncovered
+
+Forcing the rebuild was supposed to prove the idle fix was in the image. It
+instead proved that the kernel had never actually been rebuilt here, and that
+two things had been hiding behind the cache.
+
+**Defect 1: the kernel build was broken, and nobody could see it.**
+Run `49772084254` reached `arch/arm64` never — it died in
+`tools/bpf/resolve_btfids`, compiling libbpf against the chroot's
+`/usr/include/asm/ptrace.h`, which names `__u128` and gets six
+"unknown type name" errors. `resolve_btfids` is only built when
+`CONFIG_DEBUG_INFO_BTF=y`, and the build deps listing `pahole` confirms it was.
+So: every kernel rebuild on this runner would have failed, and the cache hid it
+for as long as the package version did not change.
+Fixed by turning BTF off in `kernel/config-additions` — the only consumer of BTF
+here is BPF CO-RE (bpftrace, libbpf tools), none of which a phone uses, and the
+line is reversible. It also removes a slow `pahole` pass from every build.
+
+**Defect 2: "the image" was a moving target.**
+The `ports` release is a rolling pre-release; every later run clobbers it. So
+"download the boot image and check it" checks whatever ran most recently — and
+with workers dispatching their own builds, the newest image is frequently not
+the one under test. My first verification read a worker's image and drew the
+wrong conclusion from it.
+Fixed by adding a per-run artifact to the workflow:
+`image-<device>-<run_id>` holding the boot image and its sha256, retained 14
+days. A verification is now pinned to a run id. The watcher reads the sha this
+run *published* out of its own log and refuses to answer when the downloaded
+file does not match it — it prints INCONCLUSIVE instead of a guess.
+
+Both are the same lesson in two forms: **a green run is not evidence.** The
+evidence is a value read out of an artifact that is provably the one the run
+built.
