@@ -300,3 +300,17 @@ jobs:
           # the manifest last: an installer never sees pieces that are not there yet
           gh release upload ports "$DEV-manifest.json" --clobber
           echo "::notice::$DEV images ($VER) in the release ports"
+      - name: Keep this run's boot image as a run artifact
+        # The release "ports" is a rolling pointer: every later run clobbers it.
+        # Verifying "the image" therefore verifies whatever ran most recently,
+        # not the run under test - and with workers dispatching their own builds
+        # the newest image is often not ours. That has already produced one
+        # wrong conclusion. A per-run artifact makes a verification pinned: the
+        # sha of the boot image this run built, downloaded by run id.
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ env.DEV }}-${{ github.run_id }}
+          path: |
+            out/${{ env.DEV }}-boot.img
+            out/${{ env.DEV }}.sha256
+          retention-days: 14
