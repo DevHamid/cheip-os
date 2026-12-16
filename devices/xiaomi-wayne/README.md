@@ -169,6 +169,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 |---|---|
 | `device.json` | the contract: what works, what does not, how to install |
 | `install.json` | the flash recipe the installer shows |
+| `ASSESSMENT.md` | the honest state: proven, built-but-unproven, skipped, blocked |
 | `TECHNICAL.md` | partitions, offsets, build chain, firmware, hard parts |
 | `CHANGELOG.md` | plain-language history for whoever owns the phone |
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
