@@ -33,7 +33,14 @@ Sound is the same kind of thing. Mobile data really is the hard one.
 
 ---
 
-## 16 December 2026 — the camera was never broken, it was switched off
+## 16 December 2026 — the worker lane proves the kernel, and I fixed the bug that was blocking it
+The desktop image built and landed in the release (`49690148922`, all green). When
+the board's workers started proving the kernel on console (`ui=none`) CI runs,
+they hit a bug: the package-folder permission fix only ever ran for the desktop
+build, so the console builds died at the very last step with "Permission denied"
+on the device package. Fixed — the permission is now set for every build type
+(`b842758`). Run 49711145057 was the proof: console build, skipped-shell, device
+package `Permission denied` on the same line the shell used to fail on.
 
 **We found out we had been wrong about the camera — in a good way.**
 
