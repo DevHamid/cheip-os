@@ -25,3 +25,19 @@ CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
 # Without it the only current_now on the board is the charger's, which reports
 # USB input current (qcom_smbx.c:696), not battery current.
 CONFIG_BATTERY_PMI8998_FG=m
+
+# BTF off, and this is not cosmetic.
+#
+# CONFIG_DEBUG_INFO_BTF makes the kernel build descend into
+# tools/bpf/resolve_btfids, which compiles libbpf against the host's
+# /usr/include/asm/ptrace.h. In the Alpine build chroot that header refers to
+# __u128, which the host headers there do not define for this compiler, so the
+# build dies with six "unknown type name '__u128'" errors before it ever
+# reaches arch/arm64. Action run 49772084254 is the evidence.
+#
+# BTF buys BPF CO-RE: bpftrace, libbpf tracing tools, kernel module BTF
+# validation. None of that is used on this phone, and the price is a kernel
+# build that fails on a runner we do not control. Turning it off is one line,
+# reversible, and also removes a slow pahole pass from every build.
+# CONFIG_DEBUG_INFO_BTF is not set
+# CONFIG_DEBUG_INFO_BTF_MODULES is not set
