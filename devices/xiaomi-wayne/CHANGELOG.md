@@ -198,3 +198,14 @@ One more change that matters for trust: the images we test were a single
 "latest" slot that every build overwrote. If two builds ran at once, checking
 "the image" could quietly check the wrong one. Each build now keeps its own copy,
 so we can always prove which image we actually looked at.
+
+## 17 December 2026 — proof, for the first time
+
+Today's image is the first one where we could show that a change we made is
+actually inside it. The check used to be "the build was green"; now it is a
+number: the command line the phone boots with no longer contains the switch
+that used to turn off its sleep states. Same board, same check, one week ago,
+the switch was still there in a build that reported success.
+
+So: the phone's next image genuinely sleeps differently. Whether it *wakes* is
+still the open question, and only the phone can answer it.

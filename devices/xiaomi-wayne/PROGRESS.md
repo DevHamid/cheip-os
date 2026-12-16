@@ -604,3 +604,27 @@ is what it is.
 Findings file: `/opt/data/cheip-os-work/t_bcb3df3b/findings-idle-states-sdm630.md`
 (the same disk-cleanup exposure as the staged OSM patch applies here; it should
 be moved into `research/` if it is worth keeping).
+
+## 2026-12-16 — PROVEN: the change is in the published image
+
+Run `49783269058` (`ddb980e` was not yet merged; head `0f074b5`), image job
+success. Verified from the run's **own artifact**, not from the rolling release:
+
+    image sha 64389f805611   matches the sha this run published: True
+    cmdline: console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused
+             pmos_boot_uuid=bee6c5da-... pmos_root_uuid=ad69574b-...
+             pmos_rootfsopts=defaults
+    cpuidle.off=1: ABSENT
+
+Compare with run `49722000137`, the same check on the same board before the
+forced-rebuild fix: image `c0fb1cc8`, cmdline still carrying `cpuidle.off=1`.
+That is the whole difference the fix bought — and it is the first time in this
+port that a change has been proven to be in the artifact rather than assumed
+from a green run.
+
+What this proves: the device package was actually rebuilt, `deviceinfo` reached
+the boot image, and the DTS patch and config fragment rode along in the same
+kernel build (BTF off is what let that kernel build at all).
+
+What it does **not** prove: that the phone boots without `cpuidle.off=1`. The
+image is correct; the hardware question is untouched. The next flash is the test.
