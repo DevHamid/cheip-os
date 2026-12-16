@@ -10,19 +10,24 @@
 #
 # Same shape as soc-qcom-sdm660-rproc-openrc.post-install, which enables
 # rmtfs, tqftpserv and diag-router for the modem's own file services.
-for svc in dbus polkit modemmanager; do
-	rc-update add "$svc" default >/dev/null 2>&1 || true
-done
-
-# What this hook actually achieved, written where the built image can be read
-# without a phone: `build/scan-image.py` finds these lines in the raw rootfs.
-# A post-install that silently did nothing is otherwise invisible until the
-# flash, and "the package is installed" is not "the service runs".
+#
+# rc-update returned non-zero for all three services inside the image build
+# (run 49719240482: dbus, polkit and modemmanager all MISSING), so the link is
+# made directly as well. A runlevel entry is one symlink; shipping an image
+# where the control plane never starts because a helper declined is not worth
+# defending, and the record below says which path was taken.
 {
-	printf 'wayne modem control plane: rc-update add -> default\n'
+	printf 'wayne modem control plane\n'
 	for svc in dbus polkit modemmanager; do
+		if out=$(rc-update add "$svc" default 2>&1); then
+			printf '%s: rc-update ok\n' "$svc"
+		else
+			printf '%s: rc-update failed [%s]\n' "$svc" "$out"
+			mkdir -p /etc/runlevels/default
+			ln -sf "/etc/init.d/$svc" "/etc/runlevels/default/$svc"
+		fi
 		if [ -L "/etc/runlevels/default/$svc" ]; then
-			printf '%s: linked\n' "$svc"
+			printf '%s: linked -> %s\n' "$svc" "$(readlink "/etc/runlevels/default/$svc")"
 		else
 			printf '%s: MISSING\n' "$svc"
 		fi
