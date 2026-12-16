@@ -13,4 +13,19 @@
 for svc in dbus polkit modemmanager; do
 	rc-update add "$svc" default >/dev/null 2>&1 || true
 done
+
+# What this hook actually achieved, written where the built image can be read
+# without a phone: `build/scan-image.py` finds these lines in the raw rootfs.
+# A post-install that silently did nothing is otherwise invisible until the
+# flash, and "the package is installed" is not "the service runs".
+{
+	printf 'wayne modem control plane: rc-update add -> default\n'
+	for svc in dbus polkit modemmanager; do
+		if [ -L "/etc/runlevels/default/$svc" ]; then
+			printf '%s: linked\n' "$svc"
+		else
+			printf '%s: MISSING\n' "$svc"
+		fi
+	done
+} > /etc/wayne-modem-control-plane
 exit 0
