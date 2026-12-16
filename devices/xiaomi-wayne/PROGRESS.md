@@ -478,3 +478,54 @@ instrument that measures standby current, not part of the idle change.
 `idle/t6e7290d5-interim`, commit `8d34b518`); no phone has booted it, and no
 standby current has been read. The next image will boot *without*
 `cpuidle.off=1`, so the first flash of it is the test. Owner's call, not mine.
+
+## 2026-12-16 — the silent-cache trap: a green run that ships nothing
+
+This is the most important defect found so far, because it does not look like a
+defect. It looks like success.
+
+**What happened.** I integrated the idle fix (deviceinfo loses `cpuidle.off=1`,
+`kernel/0002-...patch`, fuel-gauge config), pushed, and dispatched run
+`49722000137`. It came back **success**: `matrix=success`, `image=success`,
+boot image published as sha `c0fb1cc8…`. I downloaded that exact image and read
+its command line with `check-boot-img.py`:
+
+    console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused cpuidle.off=1 ...
+
+`cpuidle.off=1` is still there. The published artifact does not contain the
+change that the run was dispatched to build.
+
+**Why.** The build log says it in one line:
+
+    NOTE: Package 'device-xiaomi-wayne' is up to date.
+    NOTE: Package 'linux-xiaomi-wayne' is up to date.
+
+`pmbootstrap` decides whether to rebuild from `pkgver-pkgrel`. Our device
+package is `0.1-r0` and stays `0.1-r0` no matter what we edit — `deviceinfo`,
+`kernel/config-additions`, any file in `kernel/`. The restored package cache
+therefore satisfies the dependency, the build is skipped, and the image is
+assembled from the **previous** package. CI is green because nothing failed;
+nothing failed because nothing ran.
+
+**Why my earlier check missed it.** My first watcher read the cmdline at byte
+offset `0x300`, got an empty string, and reported `PASS: cpuidle.off=1 removed`
+— a false pass produced by my own broken parser. Caught by cross-checking with
+the proven `check-boot-img.py`, which reads the field at offset 64 (header is
+`8s 10I 16s 512s 32s 1024s`). The watcher now uses that exact layout, and is
+regression-tested against a synthetic header carrying `cpuidle.off=1`.
+
+**The fix.** `devices/xiaomi-wayne/build.sh` now builds the two packages this
+repo actually owns with `--force`:
+
+    pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne
+
+Bumping `pkgrel` by hand was the alternative and is worse: a forgotten bump
+reproduces this exact silent failure, and a non-monotonic `pkgrel` can confuse
+the package manager. `--force` costs minutes of build time and is always right.
+
+**Consequence for everything else.** Every device-file or kernel-patch change
+merged before today may be absent from the images published so far. The idle
+fix, the fuel-gauge config, and any worker patch landed without a forced
+rebuild is affected. Each needs one verification run *after* this fix before it
+can be called "in the image". This is now the gate: **a green run is not
+evidence; a cmdline or dmesg line read out of the artifact is.**
