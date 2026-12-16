@@ -121,9 +121,8 @@ and the postmarketOS sdm660 packages on 2026-12-15:
 2. ~~Firmware placement~~ — `msm-firmware-loader` does it at boot from the
    phone's own `modem` and `apnhlos` partitions. Nothing to package.
 3. ~~`rmtfs`~~ — pulled in by `soc-qcom-sdm660-rproc`, which wayne depends on.
-4. **`ModemManager`** — the one piece that is not in the dependency chain. It
-   is what turns a QRTR endpoint into a SIM, SMS and calls. This is the change
-   to make once the modem is seen probing.
+4. ~~**`ModemManager`**~~ — **packaged on 2026-12-16**, see the section below.
+   It is what turns a QRTR endpoint into a SIM, SMS and calls.
 5. For calls: audio (voice runs through ADSP), which the port does not have.
    For data: IPA v2.6, which mainline does not have at all.
 
@@ -189,7 +188,71 @@ the mainline tree first.
   say `modem.mdt` while some kernels ask for `modem.mbn`.
 - `ModemManager` + `libqmi` talk QMI over the `IPCRTR` glink channel, i.e.
   QRTR. If `qrtr-lookup` does not list the modem, nothing else can work. This
-  is the **only** userspace piece not already in the dependency chain.
+  was the only userspace piece outside the dependency chain; it is now in it
+  (next section).
+
+## Control plane: ModemManager over QRTR (packaged 2026-12-16)
+
+What was missing was not a driver. The kernel already carries everything the
+modem needs to come up and be reachable; measured in the sdm660 config the port
+builds from (`device/testing/linux-postmarketos-qcom-sdm660/config-postmarketos-qcom-sdm660.aarch64`
+in pmaports, checked on 2026-12-16):
+
+| symbol | line | meaning for this task |
+|---|---|---|
+| `CONFIG_QCOM_Q6V5_MSS=m` | 5989 | the modem remoteproc itself |
+| `CONFIG_QCOM_RMTFS_MEM=m` | 6073 | the storage the modem asks for during boot |
+| `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m` | 1532–1533 | QRTR over the smp2p/glink edge — the QMI transport |
+| `CONFIG_QRTR_TUN=m` | 1534 | not needed for the daemon, but `qrtr-lookup`'s helper path |
+| `CONFIG_RPMSG_QCOM_GLINK_SMEM=y` | 6005 | the `IPCRTR` channel the qrtr node rides on |
+
+No kernel change was made. The change is image-side, three files:
+
+1. `pmaports/device-xiaomi-wayne/APKBUILD` — `depends` gains `modemmanager`.
+   Evidence that this is the right package for QRTR and not MBIM: in the Alpine
+   `edge/community` aarch64 index (`APKINDEX`, read 2026-12-16) `modemmanager`
+   `1.25.95_git20261117-r0` depends on `so:libqrtr-glib.so.0`, and the packaged
+   binary carries the QRTR bus watcher — `strings usr/sbin/ModemManager` in the
+   downloaded apk prints `../src/mm-qrtr-bus-watcher.c`, `qrtr node %u added`,
+   `qrtr services ready for node %u`, `qrtr node %u doesn't have required
+   services to be considered a control node`. `mmcli` is in the same package
+   (`cmd:mmcli` in the index `provides`).
+2. `pmaports/device-xiaomi-wayne/device-xiaomi-wayne.post-install` — puts
+   `dbus`, `polkit` and `modemmanager` in the `default` runlevel. This is the
+   part that would have cost a wasted flash if it were assumed: Alpine ships
+   `/etc/init.d/modemmanager` (in `modemmanager-openrc`, which apk pulls by
+   `install_if` — the index record reads `i: openrc
+   modemmanager=1.25.95_git20261117-r0`) but **no runlevel link**, and the
+   init script is `need dbus` and `need polkit`. Nothing in
+   `postmarketos-base-openrc.post-install` enables dbus: its list is udev,
+   devfs, bootmisc, hostname, hwclock, logbookd, modules, sysctl, tmpfs,
+   unudhcpd, sshd, swapfile, zram, and the shutdown set. So the daemon would be
+   installed, never started, and `mmcli -L` would say "No modems were found"
+   with `remoteproc` reporting the modem `running` — a false negative that
+   looks like a kernel fault. The hook is the same shape as
+   `soc-qcom-sdm660-rproc-openrc.post-install`, which enables rmtfs, tqftpserv
+   and diag-router for the modem's own file services.
+3. `build.sh` — prints the built `device-xiaomi-wayne` apk's `depend` lines and
+   its install hook into the run log. A green image is not proof that the
+   dependency landed in the package the image installs.
+
+### What is still unobserved (needs the flash)
+
+The card's steps 2 and 3 are hardware observations and nothing here replaces
+them. With a console image flashed:
+
+```
+cat /sys/class/remoteproc/remoteproc*/state      # expect "running" for the modem
+dmesg | grep -iE "remoteproc|q6v5|qrtr|glink"
+qrtr-lookup                                      # expect a node for the modem, service 0x10 (CTL)
+rc-status default | grep -E "dbus|polkit|modemmanager"
+mmcli -L                                         # expect /org/freedesktop/ModemManager1/Modem/0
+mmcli -m 0                                       # expect SIM slot + IMEI/IMSI; then --messaging-*
+```
+
+If `remoteproc` says running but `qrtr-lookup` is empty, the failure is on the
+glink edge (DTS/smp2p), not in this package. If `qrtr-lookup` lists the modem
+but `mmcli -L` does not, the first thing to check is the three services above.
 
 ## Cross-check against the wayne-openwrt work (OpenWrt, vendor 4.19)
 
