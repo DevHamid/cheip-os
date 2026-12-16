@@ -573,3 +573,34 @@ over a transient API error. Fixed twice over: the idempotent release calls
 (`release create`, both `release upload`s) now retry five times with backoff,
 and the artifact upload runs with `if: always()` plus `continue-on-error`, so
 the release is a convenience and the artifact is the evidence.
+
+## 2026-12-16 — patch 0002 verified against the tree and the encoding, not against hope
+
+Task `t_bcb3df3b` was asked the question that decides whether patch 0002 is a
+fix or a guess: is `0x00000002` the right suspend-param for a retention state,
+and is it already what the tree says? Answer, with citations:
+
+- retention is `0x00000002` (bit 30 clear) and power collapse is `0x40000003`;
+- the tree has **four** per-CPU states, not five — the "five" in the task
+  description was the pre-fix 2 CPU + 3 cluster list;
+- both retention params were **already** `0x00000002` on `wayne-cheip`
+  (`bf699c35`, `sdm630.dtsi` byte-identical to tag `v7.2.15-sdm660`), from
+  commits `d7b264b1ba6f` and `04a148b9cdf6`;
+- `entry-method = "psci"` stays;
+- therefore the only licensed change is **deletion** of `pwr_cpu_sleep_1`
+  (`sdm630.dtsi:209-217`) and `perf_cpu_sleep_1` (`:228-236`) plus their
+  phandles — which is exactly what `kernel/0002-...patch` does.
+
+So the patch is consistent with the encoding; nothing about it needed
+correcting. Cross-checked against the worker's own throwaway branch
+`idle/t6e7290d5-interim` (`8d34b51`), which has the prescribed shape.
+
+One thing this does **not** do: restore cluster or system idle. That needs the
+PSCI power-domain description (`0x41000043` per cluster, `0x42000343` system),
+which is task `t_267ccbb2`. Until then, only per-CPU retention is available and
+the SoC cannot drop to a low cluster state — a real part of why standby power
+is what it is.
+
+Findings file: `/opt/data/cheip-os-work/t_bcb3df3b/findings-idle-states-sdm630.md`
+(the same disk-cleanup exposure as the staged OSM patch applies here; it should
+be moved into `research/` if it is worth keeping).
