@@ -98,3 +98,7 @@ Camera is **not** on this list any more — see the corrections below.
   the vendor tree.
 - Everything above is *tree evidence*, not phone evidence. `works[]` in
   `device.json` stays as it is until something is seen on the panel.
+- A desktop image now exists in the `ports` release (run 49690148922, 360 MB
+  compressed, shell included) and has never been booted. The console image is
+  still the only one with phone evidence behind it, so a successful build moves
+  no row in this file.

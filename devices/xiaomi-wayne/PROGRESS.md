@@ -4,7 +4,53 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## Run log
+
+Every run this document cites, in the order it was dispatched, with the failure
+signature when it failed. New runs are appended here in the same commit as the
+entry that describes them — a run that exists only in prose is a run nobody can
+re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
+`dts-check.yml` in `DevHamid/linux-sdm660`.
+
+| run | workflow | inputs / ref | what it was for | outcome |
+|---|---|---|---|---|
+| 49426033383 | Port images | probe | can a stock runner build the whole sdm660 kernel | **success** — kernel 2713 s, apk 41 MB, 84 GB free afterwards |
+| 49428030910 | Port images | — | first full image | **failure** — `so:libxml2.so.2 (no such package)` inside `pmbootstrap install` |
+| 49440175173 | Port images | — | retry with a per-device package cache | **failure** — same libxml2 gap, died in four minutes |
+| 49492033961 | Port images | `ui: none` | console image | **success** — kernel package 39 min; boot.img 24.9 MB, img.xz 115 MB, version 0.6.42 |
+| 49510824588 | ROM zip | — | flashable recovery zip | **success** — `cheip-os-xiaomi-wayne-0.6.42.zip`, 155,304,320 B |
+| 49612994729 | Port images | — | first run after the UI lane was opened | **failure** — `Refusing to use untrusted repository indexes: BAD signature` (per-run throwaway key against a cached, differently-signed index) |
+| 49654573093 | DTS check | `wayne-modem` `bb285b7` | assert the modem node in the built DTB | **failure** — the assertion, not the kernel: dtc writes a string list as `"mba.mbn\0modem.mdt"` |
+| 49654958218 | DTS check | `wayne-modem` `6abc0e9` | same, after the assertion fix | **success** — `status = "okay"`, `firmware-name = "mba.mbn\0modem.mdt"` |
+| 49654978603 | Port images | `ui: cheip` | desktop image, x86_64 runner | **failure** — the x86_64 chroot needs `so:libxml2.so.2`, 352 packages still unbuilt upstream |
+| 49662269449 | Port images | `ui: cheip`, `ubuntu-24.04-arm` | desktop image, native arm runner | **failure** — compiled `cheip-shell` (60.5 MB), then `abuild: can't create …cheip-shell-0.6.42-r0.apk: Permission denied` |
+| 49690148922 | Port images | `ui: cheip`, `ubuntu-24.04-arm`, `e01be00` | desktop image after the chown fix | **success** — all three jobs green, desktop image published in the `ports` release |
+
+`DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
+the feedback loop while the image lane is being fixed.
+
 ## 2026-12-16
+
+- **The desktop image builds, and it is in the release.** `Port images` run
+  `49690148922` (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices
+  `xiaomi-wayne`, on `e01be00`) — **success**, all three jobs: `matrix` 4 s,
+  `shell-aarch64` 13 m 20 s, `image (xiaomi-wayne)` 5 m 14 s on a warm package
+  cache. The `ports` release now carries `xiaomi-wayne.img.xz` 360,088,836 B
+  (135 chunks, 1281 MiB of image data) and `xiaomi-wayne-boot.img`
+  24,076,288 B at version `0.6.42`, with the `.sha256` pair
+  `384c5393…` (image) and `86c20abb…` (boot). This is the desktop variant: the
+  console image was 115 MB, this one is 360 MB, and it is the first image this
+  project has built with the shell inside it. What it is **not** is a phone
+  observation — nothing has been flashed, so `works[]` in `device.json` does not
+  move.
+- **The board is running, not staged** — a correction to the entry below, which
+  was written while it was deliberately held. The owner started
+  `linux-wayne-mainline` at 01:16 UTC and the dispatcher began claiming cards.
+  At 02:05 UTC: 17 tasks, 2 running (`Idle: interim DT fix and the end of
+  cpuidle.off=1`, this documentation card), 3 blocked (the owner gate, the
+  FEATURES reconciliation that waits on it, the conflict register), 9 ready,
+  3 todo. The staging trap described below is why every card was created
+  blocked; it is now the reason the board starts in order instead of all at once.
 
 - **The work is now a board, and the board is staged, not started.**
   `linux-wayne-mainline` holds 17 tasks: one owner-gated hardware baseline, five

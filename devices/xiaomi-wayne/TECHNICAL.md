@@ -1,8 +1,10 @@
 # Xiaomi Mi 6X — technical notes
 
 Everything here is about the build, the partitions and the parts that are
-known to be hard on this SoC. What the phone can do is in `README.md`; how the
-port got here, with dates and run numbers, is in `PROGRESS.md`.
+known to be hard on this SoC. What the phone can do is in `README.md`; which
+subsystem is a device-tree line and which needs a driver nobody has written is
+in `FEATURES.md`; how the port got here, with dates and run numbers, is in
+`PROGRESS.md`.
 
 ## Why this port is small
 
@@ -25,8 +27,11 @@ Anything the Mi A2 port gains, this phone gains with it.
 
 ```
 .github/workflows/port-images.yml  (matrix: devices/xiaomi-wayne)
-  └─ shell-aarch64 job: cross-built Slint shell
-  └─ image job (ubuntu-24.04, 300 min timeout)
+  └─ shell-aarch64 job: cross-built Slint shell (skipped when ui = none)
+  └─ image job (runs-on: inputs.runner — `ubuntu-24.04` by default,
+       300 min timeout; `ubuntu-24.04-arm` when the x86_64 side of Alpine is
+       mid-rebuild, because pmbootstrap's cross toolchain lives in an x86_64
+       chroot and that chroot needs packages that may not be rebuilt yet)
        └─ devices/xiaomi-wayne/build.sh <aports> <repo>
             └─ build/prepare-aports.sh
                  ├─ linux-postmarketos-qcom-sdm660 → linux-xiaomi-wayne
@@ -54,6 +59,18 @@ That is the whole answer to "does this need a 200 GB server": no.
 
 The `image` job caches `$WORK/packages` per device, so a retry after a failure
 in a later step does not re-pay the kernel build.
+
+Measured again for the **desktop** variant (`ui: cheip`, `ubuntu-24.04-arm`, run
+49690148922, warm package cache): `shell-aarch64` 13 m 20 s, `image
+(xiaomi-wayne)` 5 m 14 s. What came out is 360,088,836 B compressed against
+115 MB for the console variant — 135 chunks, 1281 MiB of image data — plus a
+24,076,288 B `boot.img`, published at version `0.6.42`.
+
+Both variants publish under the same asset names in the `ports` release, so the
+last build wins. Before flashing anything, read `xiaomi-wayne.version` and
+compare `xiaomi-wayne.sha256` with what you downloaded: a console image and a
+desktop image are 245 MB apart and nothing in the filename says which one you
+have.
 
 ## Flash layout (measured on a real Mi 6X)
 
@@ -152,7 +169,10 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
   at fixed clocks. See `CPUFREQ.md` for the full picture and the plan.
 - **`cpuidle.off=1`** stays in the kernel command line: the firmware's PSCI
   idle states stall this board. Cost: no deep idle, higher standby drain.
-- **Modem.** sdm660 cellular is unsolved in mainline. Wi-Fi tablet, not a phone.
+- **Modem.** The node, the firmware names and the rmtfs/qrtr plumbing all exist
+  and the built DTB is proven to carry them (run 49654958218; `FEATURES.md`).
+  What is missing is `ModemManager` in the image, and after that the SIM. Until
+  then this is a Wi-Fi tablet, not a phone.
 - **Panel variants.** The Mi A2 DTS lists one panel (Tianma TL060FVXS16-00).
   If this phone shipped a BOE panel, the screen stays black on boot while
   everything else works — that is the single most likely first-boot surprise.
