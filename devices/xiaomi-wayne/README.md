@@ -105,7 +105,8 @@ Everything builds in GitHub Actions on a stock runner; no local toolchain.
 
 ```
 Actions -> Port images -> Run workflow -> devices: xiaomi-wayne, ui: none   # first boot
-Actions -> Port images -> Run workflow -> devices: xiaomi-wayne, ui: cheip  # desktop
+Actions -> Port images -> Run workflow -> devices: xiaomi-wayne, ui: cheip,
+             runner: ubuntu-24.04-arm                                       # desktop
 Actions -> Recovery zip (rom.zip) -> Run workflow
 ```
 
@@ -113,6 +114,14 @@ Actions -> Recovery zip (rom.zip) -> Run workflow
 Slint shell and no gst/webkit. That is what a port's first boot needs — text on
 the panel, `ssh user@172.16.42.1` over USB, `dmesg` to read — and it does not
 wait for the Rust shell, so it is also the faster lane.
+
+`ui: cheip` is the desktop and needs `runner: ubuntu-24.04-arm`. The default
+x86_64 runner cannot finish it today: pmbootstrap builds through an x86_64
+chroot, and the Alpine packages that chroot needs are mid-rebuild upstream
+(`so:libxml2.so.2` has no provider). The native arm runner has no x86_64
+package in the way. Both variants publish under the same names, so the newest
+build is the one in `ports` — check `xiaomi-wayne.version` and the `.sha256`
+before flashing.
 
 Artifacts go to the `ports` release, the flashable zip to `wayne-rom`. A cold
 run is about an hour, most of it the kernel. Locally:

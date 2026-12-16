@@ -6,6 +6,33 @@ the phone.
 
 ---
 
+## 16 December 2026 — the desktop image exists
+
+**The full graphical build now comes out of the cloud build, complete.**
+
+Until today the automated build could only produce the small text-mode image
+(115 MB); the graphical one kept dying while it was still collecting the
+packages it needs. That is fixed, and the last build produced the whole desktop
+image: **360 MB compressed, about 1.3 GB on the phone, with the desktop shell
+compiled in.** It is sitting in the pre-release download area next to the boot
+image that belongs to it.
+
+What that does and does not mean:
+
+- It means "can we build the desktop" is answered: **yes, it builds**.
+- It does **not** mean the phone has run it. Nothing has been flashed. The
+  screen, the touch screen, the cable and the kernel are proven on your phone
+  from yesterday; the desktop on top of them is not. That is the next test, and
+  it needs you and the cable.
+
+**One correction, in plain words.** The summary at the bottom of this page used
+to say the camera was unlikely to ever work. That was wrong, and it is fixed
+below: the camera is switched *off* in the phone's hardware description, and
+turning it on plus a driver for your particular camera sensor is ordinary work.
+Sound is the same kind of thing. Mobile data really is the hard one.
+
+---
+
 ## 16 December 2026 — the camera was never broken, it was switched off
 
 **We found out we had been wrong about the camera — in a good way.**
@@ -109,8 +136,15 @@ reporting, SIM/modem, and the desktop itself.
 Will, once finished: a real Linux desktop on the phone's own screen, Wi-Fi,
 Bluetooth, sound, and — if the modem work succeeds — calls and SMS.
 
-Will not: mobile data (the chip's data path is an older generation than Linux
-supports), and camera support is unlikely.
+Will not, without someone writing a driver for it: **mobile data.** The chip's
+data path is an older generation than Linux has support for, and that driver
+does not exist in Linux; it would have to be written and ported. This is the one
+honest "no" on the list.
+
+The rest are **work, not walls**: the camera is switched off in the phone's
+hardware description and needs a driver for the sensor in your unit; sound needs
+a small piece of kernel code written for this chip. Both are weeks, not
+impossibilities.
 
 CPU frequency scaling does not exist for this chip in Linux yet, so the phone
 runs at fixed clocks and will feel warm. That is a kernel project, not a
