@@ -132,10 +132,18 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 
 ## Things this phone does differently
 
-- **`cpuidle.off=1` stays on the command line.** The PSCI idle states the
-  firmware reports stall this board. It costs some standby power. (Found on the
-  Mi 6X by the Debian/Phosh port in
-  [jakecommon/xiaomi-wayne-debian-sdm660](https://github.com/jakecommon/xiaomi-wayne-debian-sdm660).)
+- **`cpuidle.off=1` is on the way out, and standby current cannot be measured
+  yet.** The flag was there because the firmware's PSCI idle states stall this
+  board (found on the Mi 6X by the Debian/Phosh port in
+  [jakecommon/xiaomi-wayne-debian-sdm660](https://github.com/jakecommon/xiaomi-wayne-debian-sdm660)).
+  Two patches replace it: the device tree keeps one retention state per CPU
+  (build-verified, DTS check run 49699961189) and `deviceinfo` drops the flag,
+  because a retention state keeps its context. Neither has been flashed, so the
+  command line still carries the flag in every image built so far. And there is
+  no battery current source in the config we build —
+  `CONFIG_BATTERY_PMI8998_FG` is not set, and the charger's `current_now` is USB
+  input current (`qcom_smbx.c:696`), so no mA number exists for this board until
+  the fuel gauge is enabled. See `PROGRESS.md`.
 - **Wi-Fi firmware is the Mi A2's for now.** `firmware-xiaomi-jasmine_sprout`
   ships the Mi A2 board file. This phone's own BDF may be `c2-00369` rather than
   the Mi A2's `c2-00811`; if 5 GHz or weak-signal reconnect misbehaves, that is

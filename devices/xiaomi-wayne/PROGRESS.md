@@ -25,6 +25,7 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 49654978603 | Port images | `ui: cheip` | desktop image, x86_64 runner | **failure** — the x86_64 chroot needs `so:libxml2.so.2`, 352 packages still unbuilt upstream |
 | 49662269449 | Port images | `ui: cheip`, `ubuntu-24.04-arm` | desktop image, native arm runner | **failure** — compiled `cheip-shell` (60.5 MB), then `abuild: can't create …cheip-shell-0.6.42-r0.apk: Permission denied` |
 | 49690148922 | Port images | `ui: cheip`, `ubuntu-24.04-arm`, `e01be00` | desktop image after the chown fix | **success** — all three jobs green, desktop image published in the `ports` release |
+| 49699961189 | DTS check | `idle/t6e7290d5-interim` `8d34b51` | assert the idle states in the built DTB after dropping power collapse | **success** — DTB 2.53 s, 59,901 B; decoded DTB has two retention states (`0x02`) and one phandle per CPU |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -134,6 +135,30 @@ the feedback loop while the image lane is being fixed.
   zram this is the one memory setting worth an A/B, and it is a two-line
   `config-additions` change, not a patch. Not applied yet: the rootfs mount is
   still unproven on hardware, and one variable at a time.
+- **Idle: the interim fix is finished in the tree and the flag is ready to go —
+  but no mA number exists yet.** `wayne-cheip` already carried the two upstream
+  commits from the October 2026 thread (`d7b264b1ba6f` drops the cluster states,
+  `04a148b9cdf6` clears bit 30 on retention), so what was left is power collapse
+  `0x40000003`: it is the only state that can still fail (the same two commits'
+  own measurement: failed idle entries fell 30/s → 9/s, not to zero, while
+  retention is entered ~50/s). A new patch drops it and keeps one retention state
+  per CPU, which is also what makes removing `cpuidle.off=1` safe in the same
+  flash: retention keeps its context. Verified only as far as a build can verify
+  it — `DTS check` run `49699961189` on branch `idle/t6e7290d5-interim`
+  (commit `8d34b51`) built `sdm660-xiaomi-wayne.dtb` (2.53 s, 59,901 B) and the
+  decoded DTB has two idle states, both `arm,psci-suspend-param = <0x02>`, one
+  per CPU. **Not flashed**: the PC at `100.86.22.114` was unreachable for the
+  whole run (ICMP 100 % loss, tcp/22 timeout), so the 5-reboot and 30-minute
+  soak tests did not happen and the flag is still in every image built so far.
+- **The mA number has a prerequisite nobody had named: the fuel gauge is not in
+  the config.** `qcom_smbx.c:696` reports `POWER_SUPPLY_PROP_CURRENT_NOW` from
+  `usb_in_i_chan` — USB input current, useless with the charger suspended. The
+  battery current comes from `pmi8998_fg.c` (`:309` advertises `CURRENT_NOW`),
+  which the board DTS already binds (`sdm660-xiaomi-jasmine.dts:45`, `:257`), but
+  the config this port builds has `CONFIG_CHARGER_QCOM_SMB2=m` at
+  `config-postmarketos-qcom-sdm660.aarch64:2814` and **no**
+  `CONFIG_BATTERY_PMI8998_FG` line. That is the real gate on every standby-current
+  measurement on this board, and it is a separate flash from the idle fix.
 
 ## 2026-12-15
 
