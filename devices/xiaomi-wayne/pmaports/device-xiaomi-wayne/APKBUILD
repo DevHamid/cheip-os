@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=0
+pkgrel=5
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -11,19 +11,50 @@ options="!check !archcheck"
 # The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
 # the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
 # file may be needed later; see README.md.
+#
+# modemmanager is the control plane for the modem: QMI over QRTR on the glink
+# IPCRTR edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
+# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is the
+# daemon, and without it the modem boots and answers nothing. The Alpine build
+# links libqrtr-glib, which is what makes it see the qrtr nodes at all. See
+# MODEM.md.
+#
+# The three *-openrc packages are listed by hand on purpose. Their APKINDEX
+# records carry install_if, but install_if did not fire in the image built by
+# apk-tools 3.0.12: run 49715404651 produced a rootfs with /usr/sbin/ModemManager
+# and no /etc/init.d/modemmanager, /etc/init.d/dbus or /etc/init.d/polkit
+# (verified by scanning the published image). soc-qcom-sdm660-rproc-openrc
+# depends on qcom-diag-openrc/rmtfs-openrc/tqftpserv-openrc the same way.
+#
+# qrtr is the package that carries qrtr-lookup and qrtr-cfg. It is here so the
+# first check on a flashed image - does the modem appear as a qrtr node at all -
+# is a command on the device and not an ad-hoc apk add.
+#
+# (No comments inside depends="" - abuild reads every word as a package name.)
 depends="
+	dbus-openrc
 	firmware-xiaomi-jasmine_sprout
 	firmware-qcom-adreno-a530
 	linux-xiaomi-wayne
 	mkbootimg
+	modemmanager
+	modemmanager-openrc
 	msm-firmware-loader
+	polkit-openrc
 	postmarketos-base
+	qrtr
 	soc-qcom-sdm660
 	soc-qcom-sdm660-rproc
 	"
+# The init scripts exist but nothing links them into a runlevel, and
+# postmarketos-base enables only its own list (udev, sshd, logbookd, ...), so
+# the hook below is what makes the daemon start at boot instead of only on a
+# manual rc-service.
+install="$pkgname.post-install"
 makedepends="devicepkg-dev"
 source="deviceinfo
-	modules-initfs"
+	modules-initfs
+	$pkgname.post-install"
 
 build() {
 	devicepkg_build $startdir $pkgname
