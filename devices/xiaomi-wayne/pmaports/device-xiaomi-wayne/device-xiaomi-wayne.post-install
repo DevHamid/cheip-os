@@ -1,0 +1,36 @@
+#!/bin/sh
+# Enable the modem control plane at boot.
+#
+# ModemManager's init script is `need dbus` and `need polkit`, and none of the
+# three services is in a runlevel: the *-openrc subpackages ship the scripts
+# without runlevel links, and postmarketos-base only enables its own list
+# (udev, sshd, logbookd, ...). So the daemon would be installed and never
+# started, and `mmcli -L` would answer "No modems were found" with the modem up
+# and running in remoteproc - a wrong answer that looks like a kernel fault.
+#
+# Same shape as soc-qcom-sdm660-rproc-openrc.post-install, which enables
+# rmtfs, tqftpserv and diag-router for the modem's own file services.
+#
+# rc-update returned non-zero for all three services inside the image build
+# (run 49719240482: dbus, polkit and modemmanager all MISSING), so the link is
+# made directly as well. A runlevel entry is one symlink; shipping an image
+# where the control plane never starts because a helper declined is not worth
+# defending, and the record below says which path was taken.
+{
+	printf 'wayne modem control plane\n'
+	for svc in dbus polkit modemmanager; do
+		if out=$(rc-update add "$svc" default 2>&1); then
+			printf '%s: rc-update ok\n' "$svc"
+		else
+			printf '%s: rc-update failed [%s]\n' "$svc" "$out"
+			mkdir -p /etc/runlevels/default
+			ln -sf "/etc/init.d/$svc" "/etc/runlevels/default/$svc"
+		fi
+		if [ -L "/etc/runlevels/default/$svc" ]; then
+			printf '%s: linked -> %s\n' "$svc" "$(readlink "/etc/runlevels/default/$svc")"
+		else
+			printf '%s: MISSING\n' "$svc"
+		fi
+	done
+} > /etc/wayne-modem-control-plane
+exit 0
