@@ -11,17 +11,19 @@ options="!check !archcheck"
 # The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
 # the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
 # file may be needed later; see README.md.
+#
+# modemmanager is the control plane for the modem: QMI over QRTR on the glink
+# IPCRTR edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
+# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is the
+# daemon, and without it the modem boots and answers nothing. The Alpine build
+# links libqrtr-glib, which is what makes it see the qrtr nodes at all. See
+# MODEM.md. (No comments inside depends="" - abuild reads every word as a
+# package name.)
 depends="
 	firmware-xiaomi-jasmine_sprout
 	firmware-qcom-adreno-a530
 	linux-xiaomi-wayne
 	mkbootimg
-	# The control plane for the modem: QMI over QRTR on the glink IPCRTR
-	# edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
-	# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is
-	# the daemon, and without it the modem boots and answers nothing. The
-	# Alpine build links libqrtr-glib, which is what makes it see the qrtr
-	# nodes at all. See MODEM.md.
 	modemmanager
 	msm-firmware-loader
 	postmarketos-base
