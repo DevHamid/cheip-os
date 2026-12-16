@@ -698,3 +698,29 @@ patch.
 **Build verification pending**: 0003 is integrated on `main` but has not been
 compiled here yet — the run in flight (`49803327684`) was dispatched before it
 landed. The next run carries all three patches.
+
+## 2026-12-16 — audio: the machine driver is already in the tree (correction)
+
+Earlier entries in this file (and FEATURES.md) called audio "the one genuine
+port", stating `sound/soc/qcom/` contains no sdm660 machine driver so `&sound`
+points at nothing. That is **wrong for the tree we build**, and it was verified
+by fetching the actual files, not from memory:
+
+- `sound/soc/qcom/sm8250.c` (fork `wayne-cheip`) line 213 carries
+  `{ .compatible = "qcom,sdm660-sndcard", .data = "sdm660" }` — the sdm660
+  machine driver lives in sm8250.c and is gated by `CONFIG_SND_SOC_SM8250`.
+- The board DTS already binds it: `sdm660-xiaomi-jasmine.dts:649-650` has
+  `&sound { compatible = "qcom,sdm660-sndcard"; }` with a full routing setup
+  (`q6asmdai`, `q6afedai`, `q6routing`).
+- The postmarketOS base config already enables it:
+  `config-postmarketos-qcom-sdm660.aarch64` sets `CONFIG_SND_SOC_SM8250=m`,
+  `CONFIG_PINCTRL_LPASS_LPI=m`, `CONFIG_PINCTRL_SDM660_LPASS_LPI=m`,
+  `CONFIG_SND_SOC_MSM8916_WCD_ANALOG=m` and `..._DIGITAL=m`, and disables
+  `WCD9335`/`WSA881X` (matching CONFLICTS.md row 7's internal-codec ruling).
+
+Net: the internal PM660L analog codec path is **fully enabled in the base
+config already**. An audio worker proposed adding those three symbols to
+`config-additions`; that change is redundant (the base config already has them
+`=m`) and was rejected. What remains unproven is hardware: whether the card
+appears in `aplay -l` and drives the internal codec on the real device, which
+needs the board booted.
