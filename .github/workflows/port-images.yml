@@ -171,6 +171,13 @@ jobs:
             rm -rf "$WORK/packages"
           fi
           mkdir -p "$WORK/packages"
+          # abuild runs as uid 12345 inside the chroot but writes the finished
+          # .apk to this host directory. This must hold for every build mode:
+          # the console (ui=none) runs never reach the ui-gated chown below,
+          # and the device package build then dies at create_apks with
+          # "can't create ...apk: Permission denied" (seen on 2026-12-16,
+          # run 49711145057). Own the dir here, unconditionally.
+          sudo chown -R 12345:12345 "$WORK/packages"
           printf '%s\n' "$PUBFP" > "$WORK/packages/.key-fingerprint"
           echo "package cache key fingerprint: $PUBFP"
       - name: Signing key
