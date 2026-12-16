@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=4
+pkgrel=5
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -26,6 +26,10 @@ options="!check !archcheck"
 # (verified by scanning the published image). soc-qcom-sdm660-rproc-openrc
 # depends on qcom-diag-openrc/rmtfs-openrc/tqftpserv-openrc the same way.
 #
+# qrtr is the package that carries qrtr-lookup and qrtr-cfg. It is here so the
+# first check on a flashed image - does the modem appear as a qrtr node at all -
+# is a command on the device and not an ad-hoc apk add.
+#
 # (No comments inside depends="" - abuild reads every word as a package name.)
 depends="
 	dbus-openrc
@@ -38,6 +42,7 @@ depends="
 	msm-firmware-loader
 	polkit-openrc
 	postmarketos-base
+	qrtr
 	soc-qcom-sdm660
 	soc-qcom-sdm660-rproc
 	"
