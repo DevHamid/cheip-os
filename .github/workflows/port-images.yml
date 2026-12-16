@@ -151,6 +151,17 @@ jobs:
           path: ${{ env.WORK }}/packages
           key: ports-pkgs-${{ env.DEV }}-${{ github.run_id }}
           restore-keys: ports-pkgs-${{ env.DEV }}-
+      # The kernel source tarball, fetched from codeload.github.com. That host
+      # rate-limits anonymous downloads with "429 Too Many Requests" when many
+      # workers pull the same 200 MB tag at once (seen 2026-12-16, run
+      # 49712022334). The tarball is identical for every run of this branch, so
+      # cache it: one download, reused by every retry and every worker.
+      - name: Cache the kernel source tarball
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK }}/cache_distfiles
+          key: port-distfiles-${{ env.DEV }}-${{ hashFiles('devices/**/device.json', 'RELEASE') }}
+          restore-keys: port-distfiles-${{ env.DEV }}-
       # A cached package index is only usable if it was signed with the key this
       # run trusts. Without CHEIP_APK_KEY every run invents a throwaway key, so
       # the cache poisons itself: apk then refuses the local repository with
