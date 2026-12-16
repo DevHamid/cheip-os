@@ -294,6 +294,13 @@ is one symlink, so the hook makes it directly when the helper declines. The
 same image still carries all three init scripts, so the fallback has something
 to link.
 
+The last image built for this card, run 49722724070 (sha256 `f3f00974…`),
+carries the same marker with all three `linked`, plus `qrtr-lookup`
+(651,086,928) — the first command step 2 needs, which the earlier images did
+not have, and `device-xiaomi-wayne-0.1-r5` in the apk database. That is the
+state of the image side: everything a flash can show is in place, and nothing
+in it has been seen on a phone yet.
+
 ### What is still unobserved (needs the flash)
 
 The card's steps 2 and 3 are hardware observations and nothing here replaces
