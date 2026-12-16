@@ -156,3 +156,10 @@ impossibilities.
 CPU frequency scaling does not exist for this chip in Linux yet, so the phone
 runs at fixed clocks and will feel warm. That is a kernel project, not a
 setting.
+## 17 December 2026 — the worker runs are green, the console image builds
+The console (no-desktop) build — the one that proves the kernel boots — now
+finishes. It used to die at the last second on a file-permission bug; that's
+fixed and verified. The modem worker's package builds too, and the phone's
+image in the release checks out clean (right board name, matching checksum).
+The multiple worker builds no longer trip GitHub's download rate limit
+either — the kernel source is now cached between runs.
