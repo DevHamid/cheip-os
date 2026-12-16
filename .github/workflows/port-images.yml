@@ -171,25 +171,27 @@ jobs:
       - name: Drop a package cache we cannot trust
         run: |
           PUBFP=$(sha256sum keys/cheip-os.rsa.pub | awk '{print $1}')
+          # The dir is owned by the build uid (12345) so abuild can write to it,
+          # which means the runner cannot touch it: every read, test and delete
+          # below needs sudo, or a restored cache makes this step itself fail
+          # with "Permission denied" (seen 2026-12-16, run 49713701478).
           if [ -z "${CHEIP_APK_KEY:-}" ]; then
             echo "::warning::CHEIP_APK_KEY is not set: throwaway key this run, so the cached packages are unusable"
-            rm -rf "$WORK/packages"
-          elif [ ! -f "$WORK/packages/.key-fingerprint" ]; then
+            sudo rm -rf "$WORK/packages"
+          elif ! sudo test -f "$WORK/packages/.key-fingerprint"; then
             echo "::warning::cached packages carry no key fingerprint (unknown provenance): dropping them"
-            rm -rf "$WORK/packages"
-          elif [ "$(cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
+            sudo rm -rf "$WORK/packages"
+          elif [ "$(sudo cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
             echo "::warning::cached packages were signed with a different key: dropping them"
-            rm -rf "$WORK/packages"
+            sudo rm -rf "$WORK/packages"
           fi
-          mkdir -p "$WORK/packages"
-          # abuild runs as uid 12345 inside the chroot but writes the finished
-          # .apk to this host directory. This must hold for every build mode:
-          # the console (ui=none) runs never reach the ui-gated chown below,
-          # and the device package build then dies at create_apks with
-          # "can't create ...apk: Permission denied" (seen on 2026-12-16,
-          # run 49711145057). Own the dir here, unconditionally.
+          sudo mkdir -p "$WORK/packages"
+          printf '%s\n' "$PUBFP" > /tmp/pubfp
+          # Write the fingerprint through sudo, then hand the tree to abuild's
+          # uid. Order matters: chown first and this write dies, write first as
+          # the runner user and a 12345-owned dir from a prior run blocks it.
+          sudo cp /tmp/pubfp "$WORK/packages/.key-fingerprint"
           sudo chown -R 12345:12345 "$WORK/packages"
-          printf '%s\n' "$PUBFP" > "$WORK/packages/.key-fingerprint"
           echo "package cache key fingerprint: $PUBFP"
       - name: Signing key
         run: |
