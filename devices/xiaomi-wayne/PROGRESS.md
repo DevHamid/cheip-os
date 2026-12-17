@@ -851,3 +851,27 @@ card/PCM/mixer surface is what is verified here, not sound out of the speaker.)
 `rproc` up. But there is **no IPA node anywhere under /proc/device-tree** and no
 rmnet interface — data needs an IPA v2.6L driver + DT node, neither of which
 mainline has. Unchanged, documented gap.
+
+## 2026-12-17 (later still) — two more fixes from the device findings
+
+### 0006 corrected: all four zone maps drive cpu0
+
+First cut referenced `&cpu1`..`&cpu3` for the cpu1..cpu3 thermal zones. That is
+wrong: those CPUs share the little-cluster cpufreq policy and there is **no
+separate cooling device for them** — the device shows exactly two
+(`cpufreq-cpu0` max_state=20, `cpufreq-cpu1` max_state=27), one per policy. So
+three of the four bindings would have failed silently. Each of the four zones is
+a distinct temperature sensor on the same cluster, so all four maps drive
+`&cpu0`. Patch regenerated and re-verified with `git apply --check`.
+
+For contrast, mainline `sc7180.dtsi` lists every CPU in one map — but there each
+CPU is its own policy. `sdm845.dtsi` only maps the GPU. Mainline
+`sdm660.dtsi` has **zero** cooling-maps, so this is new work, not a backport.
+
+### wireless-regdb added
+
+dmesg on the device: `Direct firmware load for regulatory.db failed with error
+-2` and `cfg80211: failed to load regulatory.db`, leaving `iw reg get` at
+`country 00`. The radio itself works (scans both bands), so this only limits
+allowed channels / TX power. `wireless-regdb 2025.10.07-r0` (Alpine main) ships
+`/lib/firmware/regulatory.db`; added to depends.
