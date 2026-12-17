@@ -50,5 +50,8 @@ CONFIG_I2C_QCOM_CCI=m
 # reversible, and also removes a slow pahole pass from every build.
 # CONFIG_DEBUG_INFO_BTF is not set
 # CONFIG_DEBUG_INFO_BTF_MODULES is not set
-CONFIG_CLK_CPU_660=y
-CONFIG_CPUFREQ_DT=y
+# DVFS TEST BRANCH ONLY (dvfs-osm-test): OSM CPU clock driver from PR 239.
+# CPUFREQ_DT is already =y in the pmOS base config, so only the new clock
+# symbol is added here. cpufreq-dt binds via the opp-v2 fallback path
+# (cpufreq-dt-platdev.c:236) because sdm660 is not in the blocklist.
+CONFIG_SDM_CPU_OSM_660=y
