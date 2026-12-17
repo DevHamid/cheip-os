@@ -875,3 +875,76 @@ dmesg on the device: `Direct firmware load for regulatory.db failed with error
 `country 00`. The radio itself works (scans both bands), so this only limits
 allowed channels / TX power. `wireless-regdb 2025.10.07-r0` (Alpine main) ships
 `/lib/firmware/regulatory.db`; added to depends.
+
+## 2026-12-17 (evening) — SOUND WORKS, display proven, and CI made legible
+
+Live-debugged the running phone (same image, 8.5 h+ uptime, unreachable only
+while the PC was asleep).
+
+### Audio — actually working now (owner confirmed hearing it, twice)
+
+The silence was never the codec. `aplay` failed with
+
+  ASoC: no backend DAIs enabled for MultiMedia1, possibly missing ALSA
+  mixer-based routing or UCM profile
+
+because the sdm660 machine driver defines no default FE->BE path, and
+`alsa-ucm-conf-qcom-sdm660` ships `conf.d/sdm660/` profiles only for other
+boards (Asus x00td, Mi A2, Mi Pad 4, Note 6 Pro, Note 7) matched by card *name*
+— ours reports **`X6X`**, so none applied. `alsaucm -c X6X` therefore found no
+use-case configuration.
+
+The speaker backend on this board is **PRI_MI2S_RX**. Turning on
+`PRI_MI2S_RX Audio Mixer MultiMedia1` (numid 150) makes `aplay -D hw:0,0` play,
+and the owner heard a 440 Hz tone from the speaker. A second run via the script
+confirmed it. Shipped as `/usr/libexec/wayne-audio-route.sh` +
+`wayne-audio-route.service` (oneshot, `After=sound.target`,
+`ConditionPathExists=/proc/asound/card0`), enabled in post-install; verified
+live as `active`+`enabled` with the route on, and verified present inside the
+built image by ext4 parse.
+
+### Display — the panel's real mode, and GPU scanout
+
+`modetest -M msm` now reports the actual panel: **DSI-1 connected,
+1080x2160 @ 60.00 Hz, 68x136 mm**, one mode, encoder 35 on crtc 67. Setting it
+(`modetest -s 36@67:1080x2160`) succeeded and the display stayed
+`connected`+`enabled` afterwards with getty active. So DPU/DSI scanout works
+with the panel's proper timing, not just a dummy mode.
+
+### CI: the two real speed/legibility fixes
+
+1. **ccache is now cached in the image lane.** `release.yml` cached
+   `cache_ccache_*`; `port-images.yml` did not, so every run recompiled the
+   whole kernel cold. `build.sh` keeps `--force` deliberately (a stale package
+   silently shipped `cpuidle.off=1` once), but with a warm ccache the unchanged
+   translation units hit and only edited files recompile.
+
+2. **`tools/show-build-error.sh`** — GitHub truncates a job log at ~100 KB from
+   the head, so on a kernel build the compiler error scrolls out of view and
+   only "ERROR: linux-xiaomi-wayne: build failed" survives. That cost two blind
+   IPA2 retries. The script prints a bounded, targeted window (compiler
+   diagnostics, failing unit, patch/hunk problems, last 40 lines), each capped.
+   Wired into the kernel-build and install failure handlers.
+
+   It paid off immediately: the next IPA build printed
+   `drivers/dma/qcom/bam_dma.c:775:21: error: use of undeclared identifier
+   'DMA_PREP_IMM_CMD'` — the real cause, in one line.
+
+### Mobile data (IPA v2.x) — ported, still building
+
+Found the branch that matters: `sdm660-mainline` **`setotau/qcom-sdm660-7.2.y-ipa2-lite`**
+(77e3fe8f) — IPA2 on the 7.2.y base we use, brought up on
+`sdm660-xiaomi-clover-plus` with pings and browser working. Ported to our tree:
+- `0007` whole-file driver delta (38 files, +3699/-551): `bam.c`,
+  `ipa_dma.h/_private`, `ipa_trans.c/h` replace the GSI files, plus v2.x
+  init/endpoints/tables/mem/qmi/uc and polled BAM completion.
+- `0008` `sdm630.dtsi`: `ipa@147c0000` (`qcom,msm8953-ipa`, v2.6L) + `ipa_bam`.
+- `0009` `DMA_PREP_IMM_CMD` in `include/linux/dmaengine.h` — the missing
+  prerequisite the error extractor surfaced.
+- config: `CONFIG_QCOM_BAM_DMA=y`, `CONFIG_RMNET=m`.
+
+Two self-inflicted bugs found and fixed on the way: the first patch added the
+new files but never deleted `gsi.h`/`gsi_private.h`/`gsi_trans.c/h` (old headers
+stayed on the include path), and the BAM immediate-command flag was missing.
+
+All of this is on branch **`ipa2-port`**, not `main`. **Not booted.**
