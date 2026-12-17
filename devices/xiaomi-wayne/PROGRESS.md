@@ -724,3 +724,71 @@ config already**. An audio worker proposed adding those three symbols to
 `=m`) and was rejected. What remains unproven is hardware: whether the card
 appears in `aplay -l` and drives the internal codec on the real device, which
 needs the board booted.
+
+## 2026-12-17 — first real boot of the full image: everything except data
+
+Build 49974100474 (head `99e6286`, kernel 7.2.15-sdm660 `#3-xiaomi-wayne`, built
+04:54 UTC) was flashed with the recovery zip and booted. This is the first time
+the port's real stack has been exercised on hardware, and it was debugged live
+over SSH (dev box -> PC 172.16.42.2 -> phone 172.16.42.1).
+
+### What boots and works (verified, on device)
+
+- **CPU DVFS — the ghost is dead.** `cpufreq` is live with `schedutil`:
+  policy0 300 MHz–1.82 GHz (21 steps), policy1 300 MHz–2.34 GHz (28 steps);
+  observed `scaling_cur_freq` moving (300000 → 1094400, 1651200 → 1728000).
+  dmesg: `qcom-clk-cpu-osm-sdm660 179c0000.clock-controller: pwrcl/perfcl:
+  enabled, initial rate 300000000 Hz`. The OSM no-TZ path works on this board —
+  TrustZone had NOT claimed the registers. PR239 + `qcom,osm-no-tz` is the
+  correct fix and it is now proven, not hypothesised.
+- **Wi-Fi.** `wlan0` up (managed), `ath10k_snoc 18800000.wifi: qmi chip_id
+  0x140 ... wcn3990 hw1.0 target`, firmware loaded, regdomain `country 00`.
+- **Camera engine.** `qcom-camss` bound (`platform:ca00020.camss`), `/dev/media0`
+  with 19 entities, `/dev/video0..7`. No sensor driver yet, as expected.
+- **Audio.** Card `0 [X6X]: sdm660 - Xiaomi Mi 6X` present in `/proc/asound/cards`.
+- **GPU.** `/dev/dri/card1` + `renderD128` bound (`a3xx_ops`); `a530_pm4.fw`
+  missing (adreno firmware package gap, non-fatal).
+- **Thermal.** Zones live and sane while idle: cpuss0 43.3 °C, cpuss1 44.0 °C,
+  cpu0 43.7 °C, pm660 41.7 °C, pm660l 37.0 °C. With DVFS now real, cooling maps
+  can finally do something.
+- **Modem — QMI works.** `remoteproc1` up: `Booting fw image mba.mbn`,
+  `MBA booted without debug policy, loading mpss`, `remote processor
+  4080000.remoteproc is now up`. `qmicli -d qrtr://0 --dms-get-ids` returns
+  IMEI `869067034084599`, ESN `80945EAD`. The modem is genuinely running.
+- **Rootfs** mounted from `pmOS_root` (loop0p2, ext4 rw) — the sparse-image
+  mount failure is gone for good.
+
+### The three bugs found and fixed this run (commit `3026294`)
+
+1. **Black screen after the boot log.** Not a display fault. The image is
+   **systemd**, and `getty@tty1.service` execs `agetty` (util-linux), which is
+   not installed — `/sbin/agetty` absent, only busybox `/sbin/getty`. The unit
+   failed `status=203/EXEC`, retried 5×, `start-limit-hit`, stopped. So nothing
+   ever wrote to the framebuffer: panel enabled, backlight 2048/4095, fb0 =
+   `msmdrmfb` attached, content all zero. Fix: a systemd drop-in pointing the
+   unit at `/sbin/getty`. On device this took getty@tty1 to `active` and the
+   framebuffer from 0 to ~2000 non-zero lines (a login prompt).
+2. **Bluetooth had no daemon.** depends listed `bluez-openrc`, `bluez-btmgmt`,
+   `bluez-deprecated` but **not `bluez`**, so `bluetoothd` and
+   `bluetooth.service` were absent. `hci0` existed (hci_qca probed, BD address
+   `02:00:5D:5E:9C:D2`) but nothing could use it. Fix: add `bluez`.
+3. **Init mismatch.** `post-install` only ran `rc-update`/OpenRC symlinks on a
+   systemd image. Made it detect systemd and use `systemctl enable`, keep the
+   OpenRC branch, and record which path ran in `/etc/wayne-modem-control-plane`.
+
+### What still does not work, and why (honest)
+
+- **Mobile data (rmnet).** ModemManager creates the modem (`plugin 'qcom-soc'`,
+  2 ports) then logs `Failed to find a net port in the QMI modem` and
+  `mmcli -L` says no modems. The QMI control path is fine (IMEI proves it); the
+  **data** path needs rmnet over IPA, and mainline `drivers/net/ipa/` has no
+  v2.x table — sdm660 is IPA v2.6L. This is the real missing driver, unchanged
+  from the assessment. Control plane yes, data no.
+- **Bluetooth** will need the rebuilt image with `bluez` (fix is in, not yet
+  flashed).
+- **adreno firmware** `qcom/a530_pm4.fw` missing — GPU binds but firmware load
+  is deferred; needs the firmware package checked.
+- **regulatory.db** missing — Wi-Fi can scan but world regdomain blob absent.
+
+Nothing here is invented: every line above came from `dmesg`, `/sys`, `mmcli`,
+`qmicli`, `iw`, `media-ctl` or `/proc/asound` on the running phone.
