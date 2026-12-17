@@ -28,11 +28,24 @@ emit() { # emit <title> <grep-args...>
 	grep -n -i -E "$@" "$LOG" 2>/dev/null | head -n "$MAX" | clip
 }
 
+# Same, but with the surrounding lines: a one-line diagnostic like
+# "bitfield.h:221: error: bad bitfield mask" is useless without the
+# "In file included from ... / file.c:123:" line that names the real source.
+emit_ctx() { # emit_ctx <title> <before> <after> <grep-args...>
+	title="$1"; before="$2"; after="$3"; shift 3
+	echo ""
+	echo "===== $title ====="
+	# shellcheck disable=SC2086
+	grep -n -i -B"$before" -A"$after" -E "$@" "$LOG" 2>/dev/null | head -n "$MAX" | clip
+}
+
 echo "########## BUILD FAILURE SUMMARY ($LOG) ##########"
 
-# 1. Compiler diagnostics: the only lines that name the actual problem.
-emit "compiler errors (file:line)" \
-	'error: |Error 1|Error 2|undefined reference|multiple definition|redefinition of|no member named|implicit declaration|conflicting types|incompatible|No such file or directory'
+# 1. Compiler diagnostics, WITH the surrounding lines: the "In file included
+#    from <real file>:<line>" line directly above a diagnostic is what names the
+#    actual source, and it is the line a bare match throws away.
+emit_ctx "compiler errors (file:line, with context)" 12 2 \
+	'error: |undefined reference|multiple definition|redefinition of|no member named|implicit declaration|conflicting types|bad bitfield|No such file or directory'
 
 # 2. The failing object / unit, which names the subsystem even when the
 #    diagnostic itself was lost.
