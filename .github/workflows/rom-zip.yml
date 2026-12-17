@@ -70,6 +70,6 @@ jobs:
         run: |
           gh release view wayne-rom >/dev/null 2>&1 || gh release create wayne-rom \
             --prerelease --target main --title "Recovery zips (testing)" \
-            --notes "Flash with 'adb sideload' from a recovery. These overwrite the boot and userdata partitions; the installer backs up the boot partition first. Not for anyone's only phone."
+            --notes "Flash with 'adb sideload' from a recovery. These write the boot and system partitions only; userdata is never touched, and the installer backs up the boot partition first. Not for anyone's only phone."
           gh release upload wayne-rom "cheip-os-$DEV-$VER.zip" "cheip-os-$DEV-$VER.zip.sha256" --clobber
           echo "::notice::cheip-os-$DEV-$VER.zip in the release wayne-rom"
