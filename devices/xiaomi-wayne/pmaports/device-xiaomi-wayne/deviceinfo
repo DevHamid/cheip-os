@@ -38,7 +38,9 @@ deviceinfo_flash_pagesize="4096"
 # keeping the flag makes the change a no-op.
 # clk_ignore_unused/pd_ignore_unused: keep the bootloader's splash clocks and
 # power domains alive until MDSS is up, so a black screen is not the first sign.
-# loglevel=7: this is a bring-up build; kernel messages on the console are the
-# only diagnostics available if the shell does not come up. Lower it once the
-# board is known good.
-deviceinfo_kernel_cmdline="console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused"
+# loglevel=4: bring-up is over and SSH is the diagnostic channel now. With
+# loglevel=7 every kernel printk goes to the framebuffer console, and each
+# console write resets the console blank timer — so the panel never slept and
+# stayed lit for hours. 4 keeps warnings and errors visible on the panel while
+# letting consoleblank actually blank it.
+deviceinfo_kernel_cmdline="console=tty0 loglevel=4 clk_ignore_unused pd_ignore_unused"
