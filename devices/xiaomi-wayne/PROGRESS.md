@@ -875,3 +875,20 @@ dmesg on the device: `Direct firmware load for regulatory.db failed with error
 `country 00`. The radio itself works (scans both bands), so this only limits
 allowed channels / TX power. `wireless-regdb 2025.10.07-r0` (Alpine main) ships
 `/lib/firmware/regulatory.db`; added to depends.
+
+### IPA: the driver now binds on the phone
+The IPA driver was previously present but never touched the hardware. After
+this port it loads, finds its device and configures it ("setup completed
+successfully"). One wiring bug remained: the helper block the IPA uses for
+DMA (the BAM) was not behind the same memory-protection unit as the IPA, so
+its transfers were rejected and every command timed out. Fixed in the DTS and
+rebuilt. Still open: the IPA's small microcontroller rejects the init command
+(it is running firmware the driver does not expect, and this phone has no IPA
+firmware partition to load it from).
+
+### Boot-only flashes need their UUIDs patched
+A boot image built for a fresh install expects the root filesystem it was
+built with. Flashing only the boot partition (keeping your data) made the
+phone stop at its debug shell because it could not find its root. New tool
+`tools/patch-boot-cmdline.py` rewrites those two UUIDs (and the log level)
+in the boot image before flashing, so boot-only updates work.
