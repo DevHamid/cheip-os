@@ -1,0 +1,207 @@
+# One release page per milestone, not one per build.
+#
+# The rolling "ports" pre-release is a pointer: every successful image build
+# clobbers it, so its links always move. A milestone pins a build that actually
+# proved something on the phone (sound, screen, a fix), with its own tag, its own
+# notes, and the boot image of that exact run attached.
+#
+# Two ways in:
+#   - git tag milestone-wayne-0.6.42-m2 && git push origin milestone-wayne-0.6.42-m2
+#   - Actions > Milestone release > Run workflow (tag, title, notes, run id)
+#
+# The Telegram card is not sent from here: an external poller (Hermes cron
+# release-announce-cheip-os) sees the new release page and posts it. Releases
+# created with GITHUB_TOKEN do not trigger other workflows, so nothing here
+# tries to.
+name: Milestone release
+
+on:
+  push:
+    tags:
+      - "milestone-*"
+      - "wayne-*"
+      - "cheip-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, e.g. milestone-wayne-0.6.42-m2 (created at this commit if missing)"
+        required: true
+      title:
+        description: "Release title (empty = the tag)"
+        required: false
+        default: ""
+      notes:
+        description: "Release notes. Empty = newest section of devices/xiaomi-wayne/CHANGELOG.md"
+        required: false
+        type: string
+        default: ""
+      device:
+        description: "Device codename whose image artifacts to attach (empty = xiaomi-wayne)"
+        required: false
+        default: "xiaomi-wayne"
+      source_run:
+        description: "Run id to take the image from (empty = newest successful Port images run for this commit)"
+        required: false
+        default: ""
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: milestone-release
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # ancestors of the tag are needed to pick the build that produced it
+          fetch-depth: 0
+
+      - name: Resolve tag and target commit
+        id: t
+        env:
+          IN_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="$IN_TAG"
+          fi
+          case "$TAG" in
+            milestone-*|wayne-*|cheip-*) ;;
+            *) echo "::error::tag '$TAG' is not a milestone tag (milestone-* / wayne-* / cheip-*)"; exit 1 ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "target=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "Publishing $TAG at $GITHUB_SHA"
+
+      # The image must come from a build that finished OK for a commit this tag
+      # contains: attaching the wrong image is worse than attaching none.
+      - name: Resolve the build run
+        id: run
+        env:
+          IN_RUN: ${{ inputs.source_run }}
+        run: |
+          set -eu
+          run=""
+          if [ -n "${IN_RUN:-}" ]; then
+            run="$IN_RUN"
+          else
+            gh run list --workflow=port-images.yml --status success --limit 50 \
+              --json databaseId,headSha,createdAt > runs.json
+            while read -r id sha; do
+              [ -n "$sha" ] || continue
+              if git merge-base --is-ancestor "$sha" "${{ steps.t.outputs.target }}" 2>/dev/null; then
+                run="$id"; break
+              fi
+            done < <(jq -r 'sort_by(.createdAt) | reverse | .[] | "\(.databaseId) \(.headSha)"' runs.json)
+          fi
+          if [ -z "$run" ]; then
+            echo "::warning::no successful Port images run for this commit: publishing without an image"
+            echo "run=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          gh run view "$run" --json conclusion,headSha,createdAt,url \
+            --jq '"build \(.headSha[0:8]) \(.conclusion) \(.createdAt) \(.url)"' || true
+
+      - name: Collect the image
+        if: steps.run.outputs.run != ''
+        env:
+          RUN: ${{ steps.run.outputs.run }}
+          DEV_IN: ${{ inputs.device }}
+        run: |
+          set -eu
+          DEV="${DEV_IN:-xiaomi-wayne}"
+          mkdir -p assets
+          # per-run artifacts are the pinned evidence (the ports release moves)
+          if ! gh run download "$RUN" -p "image-$DEV-*" -D dl; then
+            echo "::warning::run $RUN has no image-$DEV-* artifact (14-day retention?): publishing without an image"
+            exit 0
+          fi
+          find dl -type f -size +0 -exec cp -v {} assets/ \;
+          ls -l assets
+
+      - name: Notes
+        env:
+          TAG: ${{ steps.t.outputs.tag }}
+          TITLE_IN: ${{ inputs.title }}
+          NOTES_IN: ${{ inputs.notes }}
+          DEV_IN: ${{ inputs.device }}
+          RUN: ${{ steps.run.outputs.run }}
+        run: |
+          set -eu
+          DEV="${DEV_IN:-xiaomi-wayne}"
+          TITLE="${TITLE_IN:-$TAG}"
+          {
+            echo "## $TITLE"
+            echo
+            if [ -n "${NOTES_IN:-}" ]; then
+              printf '%s\n\n' "$NOTES_IN"
+            else
+              # Newest section of the device changelog: its bold lead-ins become
+              # bullets (the Telegram card lifts up to three), then the prose.
+              SEC="devices/$DEV/CHANGELOG.md"
+              if [ -f "$SEC" ]; then
+                awk '/^## /{n++} n==1' "$SEC" > sec.md
+                grep -E '^\*\*[^*]+\*\*' sec.md | sed -E 's/^\*\*([^*]+)\*\*[[:space:]]*:?[[:space:]]*(.*)$/- \1/' | head -5 || true
+                echo
+                tail -n +2 sec.md
+              else
+                echo "Milestone build of the port."
+              fi
+            fi
+            echo
+            echo "### Provenance"
+            echo "- commit: \`$GITHUB_SHA\`"
+            if [ -n "${RUN:-}" ]; then
+              echo "- build: run $RUN — https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            fi
+            echo "- boot image: attached here, sha256 alongside"
+            echo "- system image: rolling bucket https://github.com/$GITHUB_REPOSITORY/releases/tag/ports"
+          } > release-notes.md
+          echo "TITLE=$TITLE" >> "$GITHUB_ENV"
+          echo "----- notes -----"; cat release-notes.md
+
+      - name: Publish the release
+        env:
+          TAG: ${{ steps.t.outputs.tag }}
+          IN_PRE: ${{ inputs.prerelease }}
+        run: |
+          set -eu
+          ARGS=(--title "$TITLE" --notes-file release-notes.md)
+          # A tag push is always a pre-release unless the tag says otherwise;
+          # the dispatch form decides with its checkbox.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            ARGS+=(--prerelease)
+          elif [ "${IN_PRE:-true}" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          # Idempotent: re-running a milestone re-points the same release page.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" "${ARGS[@]}"
+            echo "existing release $TAG updated"
+          else
+            gh release create "$TAG" --target "${{ steps.t.outputs.target }}" "${ARGS[@]}"
+            echo "release $TAG created"
+          fi
+          if [ -n "$(ls -A assets 2>/dev/null)" ]; then
+            gh release upload "$TAG" assets/* --clobber
+          fi
+          {
+            echo "### Milestone published"
+            echo "- release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+            echo "- assets: $(ls assets 2>/dev/null | wc -l) file(s)"
+          } >> "$GITHUB_STEP_SUMMARY"
