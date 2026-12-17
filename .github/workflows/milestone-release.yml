@@ -164,7 +164,9 @@ jobs:
               fi
             fi
             echo
-            echo "### Provenance"
+            # "####": the announce card treats a "### " heading as a changelog
+            # section (= "4 Provenance"), so provenance stays out of the counts
+            echo "#### Provenance"
             echo "- commit: \`$GITHUB_SHA\`"
             if [ -n "${RUN:-}" ]; then
               echo "- build: run $RUN — https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN"
