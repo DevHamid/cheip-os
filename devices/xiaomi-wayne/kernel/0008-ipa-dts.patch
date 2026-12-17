@@ -31,7 +31,7 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 
 --- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-@@ -2253,6 +2253,62 @@
+@@ -2253,6 +2253,72 @@
  			status = "disabled";
  		};
  
