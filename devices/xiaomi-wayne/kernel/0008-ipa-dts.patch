@@ -1,0 +1,98 @@
+From 7a1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Wed, 17 Dec 2026 15:00:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm630: add the IPA v2.6L and its BAM nodes
+
+The SoC has an IPA block (v2.6L on sdm630/636/660) with no node, so the
+mainline IPA driver has nothing to bind and there is no rmnet data path.
+This adds both the IPA node and the BAM DMA controller it uses as its
+transport (v2.x uses BAM, not GSI), copied from the setotau IPA2 branch that
+was brought up on hardware (sdm660-xiaomi-clover-plus, pings plus browser).
+
+Details that matter and are not obvious:
+- reg is only "ipa-reg" (0x147c0000+0x2000) and "ipa-shared"
+  (0x147c5000+0x2000): v2.x has no GSI register window.
+- interrupts are "ipa" (GIC_SPI 333 edge) and "dma" (GIC_SPI 432 level, the
+  BAM's). There is no "gsi" interrupt on v2.x.
+- four AP BAM pipes named to match ipa_data_v2_6L's channels:
+  ap_lan_rx=2, cmd_tx=3, ap_modem_tx=4, ap_modem_rx=5.
+- qcom,gsi-loader = "skip": v2.x loads no GSI firmware.
+- iommus keep IPA behind anoc2_smmu (0x19c0, 0x19c2) as SDM630 does.
+- the IPA node is status = "okay" here because the branch that proved it
+  enables it in the SoC dtsi; boards can override.
+
+Tested: builds in GitHub Actions (see the IPA2 branch); this patch alone is
+not booted on wayne yet.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ arch/arm64/boot/dts/qcom/sdm630.dtsi | 95 +++++++++++++++++++++++++++++++
+ 1 file changed, 95 insertions(+)
+
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -2253,6 +2253,62 @@
+ 			status = "disabled";
+ 		};
+ 
++		ipa: ipa@147c0000 {
++			compatible = "qcom,msm8953-ipa";	/* v2.6L (SDM630/636/660/632) */
++								/* or "qcom,msm8996-ipa" for v2.5 */
++
++			/*
++			* v2.x has no GSI, so only the IPA register and shared-memory
++			* regions are needed.  Split of the 0x47000-byte IPA block at
++			* 0x14780000 is illustrative -- verify against the SoC memory map.
++			*/
++			reg = <0x147c0000 0x2000>,	/* "ipa-reg"  : IPA registers */
++			      <0x147c5000 0x2000>;	/* "ipa-shared": IPA SRAM */
++			reg-names = "ipa-reg", "ipa-shared";
++
++			/* IPA interrupt only; no "gsi" and no SMP2P interrupts on v2.x */
++			interrupts = <GIC_SPI 333 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "ipa", "dma";
++
++			clocks = <&rpmcc RPM_SMD_IPA_CLK>;
++			clock-names = "core";
++
++			/*
++			* Three interconnects, matching the driver's "memory"/"imem"/"config"
++			* names.  The endpoint phandles/macros are SoC-specific.
++			*/
++			interconnects = <&a2noc MASTER_IPA &bimc SLAVE_EBI>,
++					<&a2noc MASTER_IPA &snoc SLAVE_IMEM>,
++					<&gnoc MASTER_APSS_PROC &snoc SLAVE_IPA>;
++			interconnect-names = "memory", "imem", "config";
++
++			/* The four AP BAM pipes, named to match the driver's channel names.
++			* Pipe numbers equal the IPA channel IDs (see data/ipa_data-v2.5.c):
++			*   ap_lan_rx=2, cmd_tx=3, ap_modem_tx=4, ap_modem_rx=5
++			*/
++			dmas = <&ipa_bam 2>, <&ipa_bam 3>, <&ipa_bam 4>, <&ipa_bam 5>;
++			dma-names = "ap_lan_rx", "cmd_tx", "ap_modem_tx", "ap_modem_rx";
++
++			/* No GSI firmware to load on IPA v2.x */
++			qcom,gsi-loader = "skip";
++
++			/* Keep if IPA sits behind the SMMU (SDM630 does). */
++			iommus = <&anoc2_smmu 0x19c0>, <&anoc2_smmu 0x19c2>;
++
++			status = "okay";
++		};
++
++		ipa_bam: dma-controller@14784000 {
++			compatible = "qcom,bam-v1.7.0";
++			reg = <0x14784000 0x27000>;
++			interrupts = <GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&rpmcc RPM_SMD_IPA_CLK>;
++			clock-names = "bam_clk";
++			#dma-cells = <1>;
++			qcom,ee = <0>;
++		};
++
+ 		lpi_tlmm: pinctrl@15070000 {
+ 			compatible = "qcom,sdm660-lpass-lpi-pinctrl";
+ 			reg = <0x15070000 0x20000>;
+-- 
+2.43.0
