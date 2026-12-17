@@ -50,3 +50,5 @@ CONFIG_I2C_QCOM_CCI=m
 # reversible, and also removes a slow pahole pass from every build.
 # CONFIG_DEBUG_INFO_BTF is not set
 # CONFIG_DEBUG_INFO_BTF_MODULES is not set
+CONFIG_CLK_CPU_660=y
+CONFIG_CPUFREQ_DT=y

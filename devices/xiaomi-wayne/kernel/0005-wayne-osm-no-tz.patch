@@ -1,0 +1,28 @@
+arm64: dts: qcom: opt wayne in to the no-TZ OSM init path
+
+Scratch branch t8ff2141a (PR 239 evaluation on wayne). This is NOT part of
+PR 239 and it is not a driver change: PR 239 adds the OSM clock node in
+sdm660.dtsi, but clk_osm_probe() refuses to register unless the board node
+carries qcom,osm-no-tz, because only the init path where Linux programs the
+PLL/GFMUX/APM/FSM itself is implemented (drivers/clk/qcom/clk-cpu-osm-sdm660.c,
+"only the no-TZ init path is implemented"). The PR sets the property only in
+sdm636-xiaomi-whyred-common.dtsi, the one board it was tested on, so without
+this wayne gets the OSM node and no clock provider at all, and cpufreq-dt
+sits in deferred probe.
+
+One property, no other change. It is a separate patch on purpose: the first
+boot on wayne must be PR 239 alone, so the failure (or the surprise) is the
+PR's own behaviour and not something this patch caused.
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -21,3 +21,8 @@
+ &wifi {
+ 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
+ };
++
++&cpu_clock_osm {
++	/* TZ does not initialise OSM on this device */
++	qcom,osm-no-tz;
++};
