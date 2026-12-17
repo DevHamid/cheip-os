@@ -6,6 +6,48 @@ the phone.
 
 ---
 
+## 17 December 2026 (evening) — a new flashable image with five more fixes
+
+The recovery zip in the downloads area is rebuilt and now contains everything
+found during today's live debugging. Flash it the same way as before
+(`adb sideload cheip-os-xiaomi-wayne-0.6.42.zip` from TWRP). I verified each
+fix is actually inside the built image, not just in the source.
+
+What is in this build that was not before:
+
+- **The screen shows a login prompt.** Last build left it black because the
+  program that draws text was missing. Fixed and confirmed present in the image.
+- **Wi-Fi can connect now.** The radio always worked — it can see your
+  networks (`Dev Hamid` at full strength, plus 5 GHz). What was broken was the
+  helper that manages the connection: it was running in a mode that ignores the
+  Wi-Fi chip. Fixed, so Wi-Fi can actually join a network.
+- **Wi-Fi knows which channels are legal.** A small database of country rules
+  was missing; added it, so the radio respects local channel/power limits
+  instead of guessing.
+- **Bluetooth works.** The Bluetooth program itself was missing from the build
+  (the chip was detected but nothing could use it). Added.
+- **The phone now throttles when it gets hot.** This is new: the phone can slow
+  its CPU down. It had temperature sensors and warning points at 70 °C, but
+  nothing was wired to actually act on them. I connected them, so at 70 °C the
+  little cores will now reduce their speed instead of just getting hotter. This
+  only became possible once CPU speed control worked, which it now does.
+- **The modem service starts itself** instead of relying on a startup system
+  the phone does not use.
+
+Still not working, and why:
+
+- **Mobile data (internet over the phone network).** The modem powers up and I
+  can read its IMEI, so the modem itself is fine. The piece that carries
+  internet traffic (called IPA) has no driver for this chip in the mainline
+  kernel at all — not a config problem, a missing driver. This is the one big
+  piece left.
+- **Camera pictures.** The camera engine runs, but there is no driver for your
+  specific camera sensors in the mainline kernel yet.
+- **Sound out of the speaker.** The sound card and all its controls are there;
+  I could not finish a speaker test before your PC went offline.
+
+---
+
 ## 17 December 2026 — it boots, and almost everything works
 
 **The phone now actually starts up and runs — not a black screen, a real
