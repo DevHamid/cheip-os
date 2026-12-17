@@ -198,3 +198,45 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
 - **Panel variants.** The Mi A2 DTS lists one panel (Tianma TL060FVXS16-00).
   If this phone shipped a BOE panel, the screen stays black on boot while
   everything else works — that is the single most likely first-boot surprise.
+
+## IPA v2 port: DTS audit (verified statically, not yet on hardware)
+
+The IPA v2 driver stack now **compiles** (run 50132750669, ipa2-port branch).
+Before flashing, every DTS value was checked against the driver source and the
+vendor device tree. Findings:
+
+- **Compatible -> data.** `qcom,msm8953-ipa` maps to `ipa_data_v2_6L` in the
+  driver's `ipa_match[]`, and the vendor DT reports `qcom,ipa-hw-ver = <6>`
+  (IPA v2.6L). Correct pairing.
+- **Register base.** The node uses `0x147c0000`. The vendor DT puts the IPA
+  wrapper at `0x14780000` (size `0x4effc`), and `ipa_reg.c` remaps
+  `res->start` with no offset -- so `0x147c0000` is only right if the register
+  block sits at wrapper + `0x40000`. That is the same relationship mainline
+  uses for sdm845 (`0x1e00000` wrapper, `0x1e40000` ipa-reg). Consistent, but
+  still an inference: confirm with one boot and `dmesg | grep ipa`.
+- **Register window size.** Largest register offset in `ipa_reg-v2.5.c` is
+  `0x101c`, so the `0x2000` mapping is adequate.
+- **Shared memory.** `ipa_mem.c` requires `ipa-shared` >= `smem_size`
+  (`0x2000` for v2.6L). The memory-part table ends at `0x1ffc`, so `0x2000`
+  fits exactly. Do not shrink it.
+- **Interrupts.** `ipa` = SPI 333 EDGE_RISING, `dma` = SPI 432 LEVEL_HIGH.
+  Both match the vendor DT and the mainline sdm845 pattern (ipa EDGE, second
+  LEVEL). The driver only requests the `ipa` one by name.
+- **Channel names.** `dma-names` = `ap_lan_rx cmd_tx ap_modem_tx ap_modem_rx`;
+  `bam.c` calls `dma_request_chan(dev, data->channel_name)` and
+  `ipa_data-v2.5.c` uses exactly those four names.
+- **Power.** Driver wants clock `core` (present) and three interconnects named
+  `memory`, `imem`, `config` (present). The vendor DT also lists
+  `AGGR2_NOC_SMMU_CLK`; the driver does not request it, so it is unused -- if
+  IPA DMA faults through the SMMU, that clock is the first suspect.
+- **Compiled DTB.** Parsed the built `boot.img` DTB: the `ipa@147c0000` node
+  carries reg `0x147c0000/0x2000 + 0x147c5000/0x2000`, both IRQ tuples, the
+  clock, the four dma channels, `qcom,gsi-loader = "skip"` and `status = okay`.
+  Neither the IPA nor the BAM range (`0x14784000 + 0x27000`) overlaps any
+  other `/soc` node.
+
+### Why a boot-only flash cannot test this
+`CONFIG_QCOM_IPA=m`: the driver is a **module** that lives in the rootfs image,
+not in `boot.img`. Flashing only `p58` boots the new kernel and DTB but keeps
+the old `ipa.ko`, which will not bind to the new node. A real test needs the
+matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
