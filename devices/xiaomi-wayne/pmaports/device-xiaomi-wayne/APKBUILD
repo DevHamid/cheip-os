@@ -45,6 +45,7 @@ depends="
 	qrtr
 	soc-qcom-sdm660
 	soc-qcom-sdm660-rproc
+	bluez
 	bluez-openrc
 	wpa_supplicant
 	iw
@@ -67,6 +68,7 @@ install="$pkgname.post-install"
 makedepends="devicepkg-dev"
 source="deviceinfo
 	modules-initfs
+	getty-tty1-busybox.conf
 	$pkgname.post-install"
 
 build() {
@@ -75,4 +77,9 @@ build() {
 
 package() {
 	devicepkg_package $startdir $pkgname
+	# systemd's getty@tty1 calls agetty (util-linux) which this image lacks, so
+	# the unit fails 203/EXEC and the panel stays black. Point it at busybox
+	# getty, which is present. See the file header for the on-device proof.
+	install -Dm644 "$srcdir"/getty-tty1-busybox.conf \
+		"$pkgdir"/etc/systemd/system/getty@tty1.service.d/busybox-getty.conf
 }
