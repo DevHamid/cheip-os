@@ -69,6 +69,7 @@ makedepends="devicepkg-dev"
 source="deviceinfo
 	modules-initfs
 	getty-tty1-busybox.conf
+	wpa_supplicant-wlan0.conf
 	$pkgname.post-install"
 
 build() {
@@ -82,4 +83,9 @@ package() {
 	# getty, which is present. See the file header for the on-device proof.
 	install -Dm644 "$srcdir"/getty-tty1-busybox.conf \
 		"$pkgdir"/etc/systemd/system/getty@tty1.service.d/busybox-getty.conf
+	# wpa_supplicant@wlan0 (template instance) drives wlan0; the stock
+	# wpa_supplicant.service (-u) only provides D-Bus and leaves the radio
+	# unmanaged. Verified on device: with this config wpa_cli scans 5 APs.
+	install -Dm600 "$srcdir"/wpa_supplicant-wlan0.conf \
+		"$pkgdir"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
 }
