@@ -59,3 +59,37 @@ and the battery pays for it. That is a known cost of this port, not a bug to
 chase. If the first boot is stable, a temporary mitigation exists: the CPU
 clocks can be lowered once at boot by the same driver code, which is step 3
 used in reverse.
+
+## 2026-12-16 — the ghost, pinned to three concrete absences
+
+Read directly from the `wayne-cheip` tree this run, not from memory:
+
+1. **No CPU OPP table.** `sdm630.dtsi` defines `cpu0:`..`cpu3:` (little) and
+   `cpu4:`..(big) with `#cooling-cells = <2>`, `capacity-dmips-mhz`, and
+   `cpu-idle-states`, but **no `operating-points-v2` and no `clocks`
+   property** on any CPU node. Grep for `operating-points-v2 = <&cpu` returns
+   nothing. cpufreq-dt has nothing to bind.
+2. **No sdm660 entry in `qcom-cpufreq-nvmem.c`.** Its `of_device_id`
+   `qcom_cpufreq_match_list` (`:616`) lists msm8909, msm8996, msm8994,
+   msm8974, msm8960, ipq6018/8064/8074 — no `qcom,sdm660` and no sdm630/636.
+   The nvmem speed-bin driver will not probe this SoC.
+3. **No CPU clock controller.** `drivers/clk/qcom/Kconfig` has `SDM_GCC_660`,
+   `SDM_MMCC_660`, `SDM_GPUCC_660` but no `CLK_CPU_660` / OSM symbol. The CPU
+   frequency PLL (the "OSM"/APCS CPU clock) has no driver, so even a hand-made
+   OPP table would have no `clocks` phandle to point at.
+
+The APCS that does exist is only the mailbox: `apcs_glb: mailbox@17911000`
+(`:2476`) with `qcom,sdm660-apcs-hmss-global` — RPM/RPMh IPC, not a CPU clock.
+
+`qcom-cpufreq-hw` is present in the tree and matches `qcom,cpufreq-hw`
+(`qcom-cpufreq-hw.c:438`), but sdm660 has no cpufreq-hw block in DT (its APCS is
+a mailbox, not a perf-state block), so that path is not available either.
+
+**Conclusion.** The DVFS ghost is not one missing thing, it is three: the CPU
+clock driver (step 3 above), the OPP table, and the cpufreq glue. That is why
+the only staged candidate is the OSM driver (PR 239, still open upstream, head
+`9c7be88a099f` unchanged since we staged it). It lands as
+`research/staged/0001-…`, not `kernel/`, because the one thing that decides
+whether it is a no-op or a partial init — a 30-second read on a booted device to
+see if TrustZone already programmed the OSM LUTs — cannot be done without the
+flash. Everything else about this ghost is now measured, not guessed.
