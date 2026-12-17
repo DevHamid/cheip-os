@@ -1,34 +1,36 @@
 From 0d1e6e3f6a8c7d1f0e3f1a2b3c4d5e6f7a8b9c0d Mon Sep 17 00:00:00 2001
 From: Hermes dbg-kernel <shifu@hermes.local>
-Date: Wed, 17 Dec 2026 12:20:00 +0000
+Date: Wed, 17 Dec 2026 13:15:00 +0000
 Subject: [PATCH] arm64: dts: qcom: sdm630: give the CPU thermal zones a cooling
  map
 
 The four little-core thermal zones (cpu0..cpu3-thermal) trip at 70 C
-"passive" but had no cooling-maps, so nothing happened at that trip: the
-thermal core had no actuator to drive. That was harmless only because the
-SoC had no cpufreq at all; with the OSM driver now providing it (0004 +
-0005), the cpufreq cooling devices exist (verified on device:
-/sys/class/thermal/cooling_device* shows cpufreq-cpu0 max_state=20 and
-cpufreq-cpu1 max_state=27), but no zone binds them, so the trips were
-still inert.
+"passive" but had no cooling-maps, so the thermal core had no actuator to
+drive. Harmless while the SoC had no cpufreq; with the OSM driver (0004 +
+0005) the cooling devices now exist on device
+(/sys/class/thermal/cooling_device*: cpufreq-cpu0 max_state=20,
+cpufreq-cpu1 max_state=27) but no zone binds them, so the trips were inert.
 
-Reference the cpu node itself as the cooling device: it carries
-#cooling-cells = <2>, and the thermal core resolves that to the cpufreq
-policy the cpu belongs to. THERMAL_NO_LIMIT for both lower and upper bound
-lets the governor use the full OPP range instead of a fixed subset.
+Each of the four zones is a separate temperature sensor on the same little
+cluster, and that cluster is one cpufreq policy. So all four maps point at
+&cpu0 - the CPU that owns the little-cluster cooling device. Pointing
+cpu1..cpu3-thermal at &cpu1..&cpu3 would be wrong: those CPUs share the
+cluster policy, there is no separate cooling device for them, and the
+binding would fail (verified against the device: only two cpufreq cooling
+devices exist, one per policy). The sc7180 DTS in mainline lists every CPU
+in the map, but there each CPU is its own policy.
 
-Measured on the device without this map: idle ~40 C, 8-core load 55.6 C,
-and the little cluster sat at its top OPP even while idle. With the map the
-70 C passive trip will actually pull the little cluster down.
+THERMAL_NO_LIMIT for both bounds lets the governor use the whole OPP range.
 
-Only the cpu0..cpu3 zones get a map here: their trips are the ones that are
-"passive" at 70 C. The cpuss0/1 and pwr-cluster zones carry 125 C "hot"
-trips (notification only, no passive point), so a cooling-map on them would
-bind nothing until a passive trip is added there separately.
+Only the cpu0..cpu3 zones get a map: their trips are "passive" at 70 C. The
+cpuss0/1 and pwr-cluster zones carry 125 C "hot" trips (notification only),
+so a cooling-map there would bind nothing until a passive trip is added.
 
-Tested: builds in GitHub Actions; DTB decoded from the artifact carries the
-four cooling-maps. Not yet booted with this patch alone.
+Mainline sdm660.dtsi has zero cooling-maps today, so this is new work, not a
+backport.
+
+Tested: builds in GitHub Actions; the DTB decoded from the artifact carries
+the four cooling-maps. Not yet booted with this patch alone.
 
 Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 ---
@@ -58,7 +60,7 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu1_alert0>;
-+					cooling-device = <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 +				};
 +			};
 +
@@ -72,7 +74,7 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu2_alert0>;
-+					cooling-device = <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 +				};
 +			};
 +
@@ -87,7 +89,7 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu3_alert0>;
-+					cooling-device = <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
 +				};
 +			};
  
