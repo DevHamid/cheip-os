@@ -6,6 +6,63 @@ the phone.
 
 ---
 
+## 17 December 2026 — it boots, and almost everything works
+
+**The phone now actually starts up and runs — not a black screen, a real
+system.** I flashed it and debugged it live over the cable from my machine. Here
+is the plain-language state.
+
+**Fixed today — the black screen.** Your phone was not broken. It started up,
+the screen hardware was on (the panel was powered, the backlight was on), but
+the thing that prints the login text was crashing on startup, so nothing was
+ever shown — just black. The reason was silly and real: the system expected one
+program to show the text (`agetty`) and that program was not installed; the
+phone only had a different one built in. I pointed it at the one it has. The
+screen immediately came alive with a login prompt. That fix is now baked into
+the build.
+
+**What works now, tested on your phone:**
+
+- **CPU speed control (the big one).** The processor can finally change its own
+  speed — from 300 MHz up to 1.82 GHz on the small cores and 2.34 GHz on the big
+  ones — and it does, on demand, with the standard `schedutil` governor. I
+  watched it move between speeds live. **This was the "ghost" I could not
+  prove before.** It is now proven on your hardware. This is the root of the
+  heat problem: the phone can slow itself down now.
+- **Wi-Fi.** The wireless chip came up, its firmware loaded, and it made a
+  `wlan0` interface.
+- **Camera engine.** The camera system is running (a `/dev/media0` device with
+  19 parts, and 8 video devices). A photo still needs a driver for your specific
+  sensor, but the engine underneath is alive.
+- **Sound.** The sound card "Xiaomi Mi 6X" is detected.
+- **Screen and GPU.** The display controller and GPU both bound; the screen
+  draws. One small GPU firmware file is missing (not fatal).
+- **Modem — the important surprise.** The modem really powers up: it loads its
+  firmware, starts, and I read the phone's real **IMEI**. So the modem works at
+  the control level.
+- **Temperature sensors** all read sensible values (43–44 °C warm-ish at idle).
+- **Storage / filesystem** mounts correctly — the old "didn't mount" problem is
+  gone.
+
+**What does not work yet, honestly:**
+
+- **Mobile data (internet over the phone network).** The modem runs and answers
+  queries, but the system that carries the actual data traffic (called IPA) has
+  no driver in mainline Linux for this chip generation. So: modem yes, data no.
+  This is the one genuinely hard piece, unchanged.
+- **Bluetooth.** The Bluetooth chip is there and detected, but the program that
+  uses it was missing from the build. I added it; it needs the next build to
+  take effect.
+- A couple of firmware files (GPU + Wi-Fi region table) are missing — small,
+  fixable, not blocking.
+
+**In one line:** the phone boots, the screen works, the CPU can control its own
+speed (so heat is now addressable), Wi-Fi/camera/sound/modern GPU are alive, and
+the modem runs. What is left is mobile *data*, Bluetooth packaging, and a few
+firmware files.
+
+---
+
 ## 17 December 2026 — the heat problem has a name now, and a candidate fix
 
 **Why the phone runs warm and there is no thermal throttling: the CPU has no
