@@ -45,6 +45,19 @@ depends="
 	qrtr
 	soc-qcom-sdm660
 	soc-qcom-sdm660-rproc
+	bluez-openrc
+	wpa_supplicant
+	iw
+	v4l-utils
+	libcamera
+	libcamera-tools
+	i2c-tools
+	usbutils
+	evtest
+	libqmi
+	alsa-utils
+	strace
+	libdrm-tests
 	"
 # The init scripts exist but nothing links them into a runlevel, and
 # postmarketos-base enables only its own list (udev, sshd, logbookd, ...), so
