@@ -93,3 +93,35 @@ the only staged candidate is the OSM driver (PR 239, still open upstream, head
 whether it is a no-op or a partial init — a 30-second read on a booted device to
 see if TrustZone already programmed the OSM LUTs — cannot be done without the
 flash. Everything else about this ghost is now measured, not guessed.
+
+## 2026-12-17 — the candidate fix compiles AND is in the shipped DTB
+
+The OSM driver from PR 239 (patch `0001`) plus the wayne no-TZ opt-in
+(`0002`) were put on a throwaway branch `dvfs-osm-test` (head `a2935781`) and
+built without touching `main`. Result: **build 49946671394, all green** — the
+driver compiles on 7.2.15. This is the one DVFS unknown that could be settled
+without the phone, and it is settled: it compiles.
+
+Then the artifact's DTB was decoded (`xiaomi-wayne-boot.img`, sha `9e…`), and
+the wiring is really there, not just "the build passed":
+
+- All 8 CPU nodes carry **both** `clocks = <&cpu_clock_osm>` and
+  `operating-points-v2` — the two things that were absent before (see the
+  three-absences note above).
+- `clock-controller@179c0000` with `compatible = "qcom,sdm660-cpu-clock-osm"`,
+  `#clock-cells = <1>`, and **`qcom,osm-no-tz`** applied (the `0002` property).
+- Real frequency ladders: little cluster 21 tiers, 300 MHz–1.82 GHz; big
+  cluster 28 tiers, 300 MHz–2.34 GHz.
+- `cpufreq-dt` will bind via the opp-v2 fallback (`cpufreq-dt-platdev.c:236`),
+  since sdm660 is not blocklisted — no platdev patch needed.
+
+**What this proves:** the DVFS stack is structurally complete in a real image.
+**What it does not prove:** that the OSM hardware accepts the programming on
+this board. The `qcom,osm-no-tz` path writes the PLL/APM/FSM itself; whether
+TrustZone on this phone has already claimed those registers (making the write a
+no-op or a fault) is the 30-second read that only a boot can answer. That is
+still the flash gate, but now the code is proven to build and the DTB to be
+correct — the remaining question is purely electrical, not a coding one.
+
+Rollback is trivial: the branch is `dvfs-osm-test`, nothing merged to `main`,
+`kernel/` on main still holds only 0001–0003.
