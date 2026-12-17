@@ -47,6 +47,7 @@ depends="
 	soc-qcom-sdm660-rproc
 	bluez
 	bluez-openrc
+	wireless-regdb
 	wpa_supplicant
 	iw
 	v4l-utils
