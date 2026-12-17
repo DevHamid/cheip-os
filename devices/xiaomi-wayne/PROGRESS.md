@@ -948,3 +948,51 @@ new files but never deleted `gsi.h`/`gsi_private.h`/`gsi_trans.c/h` (old headers
 stayed on the include path), and the BAM immediate-command flag was missing.
 
 All of this is on branch **`ipa2-port`**, not `main`. **Not booted.**
+
+## 2026-12-17 (night) — a release page per milestone, not per build
+
+The `ports` pre-release is a pointer: every successful `Port images` run
+clobbers it, so its links always move and nothing durable exists for the build
+that proved something on the phone. This adds a second, explicit lane.
+
+**`.github/workflows/milestone-release.yml`** (`Milestone release`):
+
+- Triggers: tag push `milestone-*` / `wayne-*` / `cheip-*`, or
+  `workflow_dispatch` (tag, title, notes, device, `source_run`, `prerelease`).
+  Nothing else: a release page exists because a person decided it mattered,
+  never because a CI run finished — the same "when it matters" gate as
+  `wayne-openwrt`'s `testbuild-*` tags.
+- Image provenance: resolves the newest **successful** `Port images` run whose
+  `headSha` is an ancestor of the tag's commit (`git merge-base --is-ancestor`),
+  then downloads that run's `image-<device>-<run_id>` artifact. Per-run
+  artifacts are the evidence; the `ports` release is not, because it moves.
+  14-day retention means an old milestone cannot be re-published with its
+  image — the tag must be published while the artifact lives.
+- Notes: newest section of `devices/<device>/CHANGELOG.md`; its bold lead-ins
+  become `- ` bullets (the announce card lifts three), the prose follows.
+  Provenance is written as `#### Provenance`, not `###`: the card treats a
+  `### ` heading as a changelog section and printed "4 Provenance" the first
+  time (run 50130207690, visible in the first card).
+- Idempotent: `gh release edit` + `gh release upload --clobber` when the tag
+  already has a release, so re-running a milestone re-points the same page
+  (run 50131570739 rewrote `milestone-wayne-0.6.42-m1`).
+- Tag-push path verified with a throwaway tag `milestone-smoke-1`
+  (run 50131947322, green, 2 assets, pre-release); the release and the tag were
+  deleted afterwards.
+
+Published: **`milestone-wayne-0.6.42-m1`** — built from run 50097321862
+(the speaker + display build), assets `xiaomi-wayne-boot.img` 23,085,056 B and
+`xiaomi-wayne.sha256`, notes from the top of this changelog.
+
+**Announcement is external, by design.** Releases created with `GITHUB_TOKEN`
+do not trigger workflows, so `.github/workflows` does not notify anything. A
+Hermes cron on the dev box (`release-announce-cheip-os`, job `e39a4fd1bd85`,
+`*/5 * * * *`, no-agent script `cheip_release_notify.py`) polls the Releases
+API, dedupes by **release id** (not tag: a nightly-style release recreated under
+the same tag must re-announce) and posts the card. Config:
+`/opt/data/config/release-announce/cheip-os.json`; `ignore_tags` drops
+`ci-logs` and `shell-dev`, which are infrastructure, not milestones.
+
+Not covered by a milestone: the system image. It is ~115 MB xz and only the
+rolling bucket keeps it; a milestone attaches the boot image of its exact run
+and links to `ports` for the system image. That is honest rather than complete.
