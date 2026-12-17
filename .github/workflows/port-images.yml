@@ -142,6 +142,22 @@ jobs:
           pmbootstrap config hostname cheip-os
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      # Compiler cache kept between runs. The kernel package is built with
+      # --force every run (see build.sh: without it a stale package silently
+      # ships the old code), which means a full ~25 minute kernel compile each
+      # time. ccache makes that full rebuild cheap: unchanged translation units
+      # are cache hits, and only edited files recompile. release.yml already
+      # caches ccache; this lane did not, so it paid full price every run.
+      # aarch64 is the target arch here; the x86_64 entry is kept because
+      # pmbootstrap also compiles host-side helpers inside that chroot.
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK }}/cache_ccache_aarch64
+            ${{ env.WORK }}/cache_ccache_x86_64
+          key: ccache-${{ env.DEV }}-${{ github.run_id }}
+          restore-keys: ccache-${{ env.DEV }}-
       # Packages already built for this device (the 45-minute kernel above all)
       # are kept between runs: a retry after an unrelated failure must not pay
       # for the kernel again.
@@ -256,12 +272,12 @@ jobs:
               ;;
             *)
               if [ -f "devices/$DEV/build.sh" ]; then
-                sh "devices/$DEV/build.sh" "$APORTS" "$PWD" || { tail -n 150 "$WORK/log.txt"; exit 1; }
+                sh "devices/$DEV/build.sh" "$APORTS" "$PWD" || { sh tools/show-build-error.sh "$WORK/log.txt" || tail -n 150 "$WORK/log.txt"; exit 1; }
                 pmbootstrap config ui "${{ inputs.ui }}"
               fi
               ADD=""
               [ -n "$EXTRA" ] && ADD="--add $EXTRA"
-              pmbootstrap -y install --zap --password "$PMOS_PASSWORD" $ADD || { tail -n 150 "$WORK/log.txt"; exit 1; }
+              pmbootstrap -y install --zap --password "$PMOS_PASSWORD" $ADD || { sh tools/show-build-error.sh "$WORK/log.txt" || tail -n 150 "$WORK/log.txt"; exit 1; }
               EXP=$(mktemp -d)
               pmbootstrap export "$EXP"
               cp -L "$EXP/boot.img" "out/boot.img"
