@@ -71,6 +71,8 @@ source="deviceinfo
 	modules-initfs
 	getty-tty1-busybox.conf
 	wpa_supplicant-wlan0.conf
+	wayne-audio-route.sh
+	wayne-audio-route.service
 	$pkgname.post-install"
 
 build() {
@@ -89,4 +91,11 @@ package() {
 	# unmanaged. Verified on device: with this config wpa_cli scans 5 APs.
 	install -Dm600 "$srcdir"/wpa_supplicant-wlan0.conf \
 		"$pkgdir"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+	# Speaker route: the sdm660 machine driver has no default FE->BE route, so
+	# MultiMedia1 refuses to open until PRI_MI2S_RX is enabled. Verified on
+	# device: with this route the owner heard sound from the speaker.
+	install -Dm755 "$srcdir"/wayne-audio-route.sh \
+		"$pkgdir"/usr/libexec/wayne-audio-route.sh
+	install -Dm644 "$srcdir"/wayne-audio-route.service \
+		"$pkgdir"/etc/systemd/system/wayne-audio-route.service
 }

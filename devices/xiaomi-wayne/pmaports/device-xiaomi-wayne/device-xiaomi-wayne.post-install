@@ -22,7 +22,7 @@
 		# offline enablement: this runs at package-install time, when systemd is
 		# not the running init, so use `--root=/` + enable, which only writes
 		# the .wants symlinks and does not talk to a (non-running) manager.
-		for svc in dbus polkit ModemManager wpa_supplicant@wlan0; do
+		for svc in dbus polkit ModemManager wpa_supplicant@wlan0 wayne-audio-route; do
 			if out=$(systemctl enable "$svc" 2>&1); then
 				printf '%s: systemctl enable ok\n' "$svc"
 			else
