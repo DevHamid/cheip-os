@@ -6,6 +6,45 @@ the phone.
 
 ---
 
+## 17 December 2026 (night) — the phone makes sound
+
+**You heard it. That's the headline.** The phone can now play audio out of its
+speaker, and the fix is built into the image so it survives every reflash.
+
+Why it was silent: not broken hardware. The sound system on this chip needs to
+be told which internal wire to use for the speaker, and nothing was telling it
+— the ready-made profiles that ship with Linux only cover *other* Xiaomi phones
+(the Mi A2, Redmi Note 7 and so on). Ours identifies itself as "X6X", which none
+of them match, so the routing never happened and playback refused to start. I
+found the right wire (`PRI_MI2S_RX`), switched it on, and sound came out. Now a
+small service does that automatically at every boot.
+
+**The screen is also fully proven now.** Linux reports the panel's real
+specification — 1080x2160 at 60 Hz — and I set that mode explicitly; the display
+kept working with the login prompt afterwards. So it is not just "a picture
+appears": the graphics hardware is driving your actual screen at its proper
+resolution and refresh rate.
+
+**Faster builds, and honest error messages.** Two things were wasting time:
+
+- Every build recompiled the whole kernel from scratch, because nothing was
+  being remembered between runs. I turned on the compiler cache that the other
+  build lane already used. The kernel still rebuilds fully (that safety rail
+  stays — it once caught an image quietly shipping with an old setting), but now
+  only the files that actually changed are recompiled.
+- When a build failed, the useful error was cut off before anyone could read it,
+  so failures were guesswork. I added a small tool that prints just the error,
+  the file and the line that broke. First use found the real cause in one line.
+
+**Mobile data — real progress but not done.** I found a working driver for the
+missing piece (IPA), written for exactly this chip generation and this kernel
+version, and someone has already proven it works on an SDM660 Xiaomi with
+internet access. I have ported it into our tree and I am iterating on getting it
+to compile — two bugs down, next one building now. This is on a side branch; the
+main image is untouched until it builds clean.
+
+---
+
 ## 17 December 2026 (evening) — a new flashable image with five more fixes
 
 The recovery zip in the downloads area is rebuilt and now contains everything
