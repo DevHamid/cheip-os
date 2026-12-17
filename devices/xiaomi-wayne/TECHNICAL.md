@@ -240,3 +240,47 @@ vendor device tree. Findings:
 not in `boot.img`. Flashing only `p58` boots the new kernel and DTB but keeps
 the old `ipa.ko`, which will not bind to the new node. A real test needs the
 matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
+
+## IPA v2 port: first hardware result (2026-12-17)
+
+Booted the `ipa2-port` image on wayne (kernel `7.2.15-sdm660`, p58 only, installed
+rootfs kept). The new `ipa.ko` (270336 B, from the `ports` image, sha
+`a91b8480...`) loads and **binds** to the DTB node:
+
+    ipa 147c0000.ipa: IPA driver initialized
+    ipa 147c0000.ipa: transaction timeout (ch3, 4 TREs)
+    ipa 147c0000.ipa: transaction timeout (ch3, 4 TREs)
+    ipa 147c0000.ipa: IPA driver setup completed successfully
+    ipa 147c0000.ipa: unexpected init_completed response
+
+So the register base, shared memory, IRQs, clock and DT binding are all correct
+enough to probe and configure the hardware. Two defects remain:
+
+- **SMMU context fault (fixed in c0954b6, pending re-test).**
+  `arm-smmu 16c0000.iommu: Unhandled context fault: fsr=0x402, iova=0xfcd382c8,
+  SID=0x19c0`. The `ipa` node is SMMU-attached but the `ipa_bam` dma-controller
+  was not, so `bam_dma` allocated descriptors/SG buffers as physical addresses
+  that stream 0x19c0 cannot translate. That is what the ch3 timeouts are: the
+  BAM never reads the 4 TREs, so `ipa_trans_commit_wait()` expires after 100 ms.
+  Fix: identical `iommus` fwspec on the BAM node so both devices share one
+  IOMMU group (a narrower fwspec would make two groups fight over 0x19c0).
+- **IPA microcontroller does not accept the init command.**
+  `unexpected init_completed response` means the uC answered with an opcode the
+  driver does not expect. The driver requests `ipa_fws.mdt` (`firmware-name`
+  resource), but there is no `ipa_fws` partition on this phone and no IPA
+  firmware on the rootfs, so whatever the uC runs is not the firmware this
+  driver expects. Open item.
+
+### Reboot hazard (from the same session)
+The freshly built boot image carries the *build's* `pmos_root_uuid` /
+`pmos_boot_uuid`, not the installed rootfs's, so the initramfs cannot find its
+root and drops to the debug shell:
+
+    Trying to mount subpartitions for 10 seconds...
+    ERROR: failed to mount subpartitions!
+
+Recovery: the debug shell is reachable by holding **Volume-Down** during boot
+(telnet `172.16.42.1:23`). From it, `losetup -fP /dev/mmcblk1p61` + `blkid`
+gives the real UUIDs. Patch them into the boot image *before* flashing with
+`tools/patch-boot-cmdline.py` (also fixes `loglevel=7`, which keeps the panel
+awake).
