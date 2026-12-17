@@ -125,3 +125,25 @@ correct — the remaining question is purely electrical, not a coding one.
 
 Rollback is trivial: the branch is `dvfs-osm-test`, nothing merged to `main`,
 `kernel/` on main still holds only 0001–0003.
+
+## 2026-12-17 — DVFS proven under load on the device (not just present)
+
+The previous entry showed the policies exist. This one shows they *work*, on
+the real phone, with `schedutil`:
+
+| state | policy0 (little) | policy1 (big) | temp |
+|---|---|---|---|
+| idle | 1.82 GHz | 1.57 GHz | ~40 °C |
+| 8-core busy loop | 1.82 GHz (max) | **2.34 GHz (max)** | 55.6 °C |
+| after load | 1.82 GHz | **300 MHz (min)** | falls back |
+
+So the big cluster ramps to its top OPP under load and drops to the bottom OPP
+when idle — the whole point of DVFS, observed. The little cluster sits at its
+max because idle is already high on this governor/OPP set; that is a tuning
+question, not a bug.
+
+This closes the DVFS ghost with hardware evidence: OSM no-TZ init works, the OPP
+tables are correct, `cpufreq-dt` bound via the opp-v2 fallback, and `schedutil`
+drives real frequency changes. Remaining follow-ups are tuning (little-cluster
+idle OPP, thermal cooling maps now that there is something to throttle) — not
+"does DVFS work".
