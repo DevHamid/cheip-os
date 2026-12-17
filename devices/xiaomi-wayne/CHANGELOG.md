@@ -6,6 +6,16 @@ the phone.
 
 ---
 
+## 17 December 2026 (late) — a download link that stays still
+
+Until now the only downloadable images were the rolling ones: every build
+replaced them, so the link always pointed at whatever was newest and never at
+"the build where the sound started working". Now a build that proves something
+gets its own page, its own notes and its own boot image attached, and the link
+never changes afterwards. The rolling links are still there for whoever wants
+the newest image. First one: **m1**, the build with sound and the verified
+display.
+
 ## 17 December 2026 (night) — the phone makes sound
 
 **You heard it. That's the headline.** The phone can now play audio out of its
