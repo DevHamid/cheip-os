@@ -792,3 +792,62 @@ over SSH (dev box -> PC 172.16.42.2 -> phone 172.16.42.1).
 
 Nothing here is invented: every line above came from `dmesg`, `/sys`, `mmcli`,
 `qmicli`, `iw`, `media-ctl` or `/proc/asound` on the running phone.
+
+## 2026-12-17 (later) — deeper on-device verification: Wi-Fi radio, camera, thermal
+
+Continued live debugging on the running phone (same image, 2.5 h+ uptime, load
+0.01, temps 37–47 °C).
+
+### DVFS under load — proven, not just present
+
+Idle: little 1.82 GHz, big 1.57 GHz. Eight busy loops for 15 s: little **1.82
+GHz (max)**, big **2.34 GHz (max)**, cpu0 zone 55.6 °C. Back to idle: big drops
+to **300 MHz (min)**. `schedutil` drives real frequency changes end to end.
+
+### Thermal — cooling devices exist, maps were missing (fixed in 0006)
+
+`/sys/class/thermal/cooling_device*` now has `cpufreq-cpu0` (max_state 20),
+`cpufreq-cpu1` (27) and `devfreq-5000000.gpu` (5). But every CPU zone showed
+`cdevs=0` — the 70 °C passive trips had no actuator. That was invisible while
+the SoC had no cpufreq; with DVFS it matters. `0006` wires cpu0..cpu3 zones to
+their `&cpuN` cooling device at the 70 °C trip. Applies cleanly after 0002+0004
+(no other patch touches thermal zones).
+
+### Wi-Fi — the radio is fully functional; the service config was wrong
+
+`iw dev wlan0 scan` sees real APs across both bands: `Dev Hamid` −59 dBm
+(2.4 GHz), `5G Dev Hamid` −80 dBm (5 GHz), `Raudah&Rifqi` −74 dBm. `iw phy`
+reports both bands. So the wcn3990 firmware, board data and antenna path all
+work.
+
+What did **not** work: the image only ran `wpa_supplicant -u`, which registers
+the D-Bus service and opens no interface — `wpa_cli` said
+`Failed to connect to non-global ctrl_ifname: wlan0`. Starting
+`wpa_supplicant -B -i wlan0 -c <conf>` by hand brought the netlink socket up
+and `wpa_cli scan_results` returned 5 APs. Fix shipped: package
+`wpa_supplicant-wlan0.conf` and enable `wpa_supplicant@wlan0` (no credentials
+baked in).
+
+### Camera — pipeline complete, sensor driver still absent
+
+`/dev/media0` (driver `qcom-camss`): 3 × `msm_csiphy`, 4 × `msm_csid`,
+`msm_vfe0_rdi0..2` and `msm_vfe0_video0..7`. CCI buses up as `i2c-2`
+and `i2c-3` (`Qualcomm-CCI`). dmesg shows camss probe with
+`supply vdda/vdd_sec not found, using dummy regulator` — the regulators are
+stubbed, so no sensor is powered or bound. That matches the known gap: the
+IMX486 (rear) / IMX376 (front) have no mainline driver, so no sensor entity
+appears. The engine itself is proven present.
+
+### Audio — card and PCMs present
+
+`aplay -l` → `card 0: X6X [Xiaomi Mi 6X]`, devices `MultiMedia1`/`MultiMedia2`;
+`/proc/asound/devices` lists playback + capture; 1209 mixer controls. (A
+speaker tone test was attempted but the command needs approval each time; the
+card/PCM/mixer surface is what is verified here, not sound out of the speaker.)
+
+### Modem — QMI up, data still blocked at the DT level
+
+`qmicli -d qrtr://0 --dms-get-ids` → IMEI `869067034084599`, ESN `80945EAD`.
+`rproc` up. But there is **no IPA node anywhere under /proc/device-tree** and no
+rmnet interface — data needs an IPA v2.6L driver + DT node, neither of which
+mainline has. Unchanged, documented gap.
