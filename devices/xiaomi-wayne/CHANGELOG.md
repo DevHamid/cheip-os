@@ -6,6 +6,35 @@ the phone.
 
 ---
 
+## 17 December 2026 — the heat problem has a name now, and a candidate fix
+
+**Why the phone runs warm and there is no thermal throttling: the CPU has no
+speed control at all.** This was suspected; today it was measured down to the
+exact missing pieces, by reading the kernel tree, not guessing:
+
+- The four little CPU cores (and the four big ones) in the phone's hardware
+  description have **no table of speeds to choose from** and **no link to a
+  clock** — so nothing can ever change their frequency.
+- The kernel's standard speed driver for this chip family has **no entry for
+  this chip** at all.
+- There is **no driver for the chip's CPU clock** ("OSM") in the kernel.
+
+The community patch that fixes all three exists (an open pull request, unchanged
+since we last looked). It adds the clock driver, the speed tables, and the
+links. There is a **second small patch** that tells the kernel "the phone's
+firmware does not set this clock up, so do it yourself" — which is exactly this
+phone's situation, and is the difference between the patch doing nothing and it
+actually working.
+
+**What I did about it today:** put both patches on a throwaway build branch (the
+real one stays clean) and started a cloud build to answer the one question that
+does not need the phone — *does the driver even compile on our kernel version?*
+If it compiles, the only thing left is a flash, and this phone could finally get
+real CPU speed control, which is the root of the heat and the missing thermal
+throttling.
+
+---
+
 ## 16 December 2026 — the desktop image exists
 
 **The full graphical build now comes out of the cloud build, complete.**
