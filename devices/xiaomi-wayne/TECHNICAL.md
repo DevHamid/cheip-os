@@ -167,6 +167,23 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
 - **No CPU frequency scaling.** Verified: no OPPs on the CPU nodes, no sdm660
   entry in `qcom-cpufreq-nvmem`, no `clk-cpu-660.c` in the tree. The phone runs
   at fixed clocks. See `CPUFREQ.md` for the full picture and the plan.
+- **CPU DVFS: SOLVED and proven on hardware (2026-12-17).** `schedutil` is live:
+  policy0 300 MHz–1.82 GHz, policy1 300 MHz–2.34 GHz; `dmesg` shows
+  `qcom-clk-cpu-osm-sdm660 179c0000.clock-controller: pwrcl/perfcl: enabled`.
+  The OSM no-TZ init path works on wayne, so PR239 + `0005-wayne-osm-no-tz` is
+  the correct, landed fix (`0004` + `0005` in `kernel/`). See `CPUFREQ.md`.
+- **Init is systemd, not OpenRC.** Verified on device: `/sbin/init ->
+  /usr/lib/systemd/systemd`. Package `depends` and hooks must use systemctl /
+  systemd units; an rc-update-only hook silently does nothing. The device
+  package now detects systemd and enables units accordingly.
+- **Console getty.** `getty@tty1.service` execs `agetty` (util-linux), absent in
+  this image; it failed `203/EXEC` → start-limit-hit → no text on the panel (the
+  "black screen after the boot log"). Fixed with a drop-in using busybox
+  `/sbin/getty` (`getty-tty1-busybox.conf`).
+- **Mobile data is the one real gap.** Modem QMI works (IMEI readable via
+  `qmicli -d qrtr://0 --dms-get-ids`), but ModemManager logs `Failed to find a
+  net port in the QMI modem` and `mmcli -L` is empty: rmnet needs IPA, and
+  mainline `drivers/net/ipa/` has no v2.x table (sdm660 = IPA v2.6L).
 - **Deep idle.** The `cpuidle.off=1` workaround has been **removed** (patch
   0002 keeps only the retention idle state per CPU, so nothing cpuidle can
   enter powers a CPU down; the flag is absent from the built images, verified
