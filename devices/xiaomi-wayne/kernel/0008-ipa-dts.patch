@@ -89,6 +89,16 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 +			clock-names = "bam_clk";
 +			#dma-cells = <1>;
 +			qcom,ee = <0>;
++			/* The BAM is the DMA master for the IPA pipes, so its
++			 * descriptors and client buffers must live in the same SMMU
++			 * domain as the IPA.  Use the *identical* fwspec as the ipa
++			 * node so the IOMMU core puts both devices in one group: a
++			 * narrower fwspec would make a second group fight over stream
++			 * id 0x19c0, and the BAM would keep reading unmapped physical
++			 * addresses (context fault, then "transaction timeout (chN)"
++			 * on every command).
++			 */
++			iommus = <&anoc2_smmu 0x19c0>, <&anoc2_smmu 0x19c2>;
 +		};
 +
  		lpi_tlmm: pinctrl@15070000 {
