@@ -57,6 +57,7 @@ depends="
 	usbutils
 	evtest
 	libqmi
+	qmi-utils
 	alsa-utils
 	strace
 	libdrm-tests
@@ -71,6 +72,8 @@ source="deviceinfo
 	modules-initfs
 	getty-tty1-busybox.conf
 	wpa_supplicant-wlan0.conf
+	wayne-dms-online
+	wayne-dms-online.service
 	$pkgname.post-install"
 
 build() {
@@ -89,4 +92,8 @@ package() {
 	# unmanaged. Verified on device: with this config wpa_cli scans 5 APs.
 	install -Dm600 "$srcdir"/wpa_supplicant-wlan0.conf \
 		"$pkgdir"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+	install -Dm755 "$srcdir"/wayne-dms-online \
+		"$pkgdir"/usr/libexec/wayne-dms-online
+	install -Dm644 "$srcdir"/wayne-dms-online.service \
+		"$pkgdir"/usr/lib/systemd/system/wayne-dms-online.service
 }

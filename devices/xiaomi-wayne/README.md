@@ -37,7 +37,11 @@ expensive each one is:
   starts at v3.1). The experimental driver now initializes on-device, and the
   BAM/SMMU DMA fault is fixed and verified. Mobile data still does not work:
   ModemManager cannot find the modem's network port, so cellular remains an
-  open integration task. See [PROGRESS.md](PROGRESS.md).
+  open integration task. A live check also found the modem's QMI radio mode
+  stuck at "shutting down"; setting the mode online did not create the missing
+  network interface, and the QMI control services were already responding. The
+  next build tests earlier IPA loading and brings QMI online before ModemManager
+  starts. See [PROGRESS.md](PROGRESS.md).
 - **CPU frequency scaling** — a real port too: no clock driver and no voltage
   table in mainline at any version, so the phone runs at fixed clocks and runs
   warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).

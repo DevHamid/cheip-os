@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore the QMI modem from its observed shutting-down mode
+After=systemd-modules-load.service
+Before=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wayne-dms-online
+TimeoutStartSec=90s
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
