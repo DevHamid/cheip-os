@@ -438,3 +438,19 @@ checker that compares the folder against it. If a patch is added without a
 manifest line, changed without updating its fingerprint, numbered with a hole,
 or copied twice, the build stops before compiling anything. It was tested both
 ways: it passes on the current set and catches a deliberately duplicated patch.
+
+## 18 December 2026 - sleep preparation and a sound profile
+
+Two more pieces were prepared, both checked as far as a computer without the
+phone allows:
+
+- **Sleep**: a patch that describes the phone's power domains to the kernel,
+  in the most cautious form first - the CPU is allowed to enter its light
+  "retention" sleep, not the deep power-off state. If the phone's firmware
+  refuses the deep mode (as it has so far), behaviour is exactly what we have
+  today. The patch was proven to apply cleanly to the real kernel source.
+- **Sound**: the phone's sound card had mixer controls but no profile telling
+  the system which ones to set, so nothing could be routed. The new profile
+  matches the card by its real name and sets up speaker, earpiece,
+  microphone, headphones and headset mic. It passed the ALSA project's own
+  validator; the actual tone and microphone test needs the phone.

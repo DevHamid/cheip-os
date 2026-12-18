@@ -1,0 +1,200 @@
+Subject: [PATCH] arm64: dts: qcom: sdm630: Describe the PSCI power domains
+
+sdm630.dtsi gives the psci node no power domain children, so
+cpuidle-psci-domain never enables OS-initiated mode. On SDM630 firmware PC
+mode is denied (failed to set PC mode: -3, seen on a Moto X4), and a denied
+request for the deepest CPU state is retried instead of slept, which is the
+loop kernel/0002 stops by deleting the power-collapse states.
+
+This is the first experiment from
+devices/xiaomi-wayne/research/reports/WAY-017/psci-power-domains.md: describe
+the topology, one power domain per CPU parented to its cluster's power
+domain, but keep every CPU and cluster state at retention level
+(arm,psci-suspend-param 0x2 and 0x01000022). If wayne's firmware rejects
+OSI mode, nothing power-collapses and the behaviour falls back to what 0002
+already ships; the dmesg line to look for is "OSI mode supported" versus
+"failed to set OSI mode". The cluster parameters are the vendor LPM values
+from sdm630-pm.dtsi, mapped as exit-latency = qcom,latency-us and
+min-residency = qcom,time-overhead.
+
+C3 and the cluster power-collapse composites are the second experiment and
+replace 0002 (CONFLICTS.md row 2 forbids shipping both).
+
+Tested: applies to the sdm630.dtsi of v7.2.15-sdm660 with 0002 applied;
+not built and not booted (no local kernel build in this run).
+
+Signed-off-by: Hermes worker-3-psci <shifu@hermes.local>
+---
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index 237b0a4..8eb6698 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -63,6 +63,8 @@ cpu0: cpu@100 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x100>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd0>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+@@ -79,6 +81,8 @@ cpu1: cpu@101 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x101>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd1>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+@@ -90,6 +94,8 @@ cpu2: cpu@102 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x102>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd2>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+@@ -101,6 +107,8 @@ cpu3: cpu@103 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x103>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd3>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+@@ -112,6 +120,8 @@ cpu4: cpu@0 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x0>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd4>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+@@ -128,6 +138,8 @@ cpu5: cpu@1 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x1>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd5>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+@@ -139,6 +151,8 @@ cpu6: cpu@2 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x2>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd6>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+@@ -150,6 +164,8 @@ cpu7: cpu@3 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x3>;
+ 			enable-method = "psci";
++			power-domains = <&cpu_pd7>;
++			power-domain-names = "psci";
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+@@ -217,6 +233,26 @@ perf_cpu_sleep_0: cpu-sleep-1-0 {
+ 			};
+ 
+ 		};
++
++		domain-idle-states {
++			pwr_cluster_sleep_0: cluster-sleep-0 {
++				compatible = "domain-idle-state";
++				idle-state-name = "pwr-cluster-retention";
++				arm,psci-suspend-param = <0x01000022>;
++				entry-latency-us = <284>;
++				exit-latency-us = <384>;
++				min-residency-us = <668>;
++			};
++
++			perf_cluster_sleep_0: cluster-sleep-1 {
++				compatible = "domain-idle-state";
++				idle-state-name = "perf-cluster-retention";
++				arm,psci-suspend-param = <0x01000022>;
++				entry-latency-us = <272>;
++				exit-latency-us = <329>;
++				min-residency-us = <601>;
++			};
++		};
+ 	};
+ 
+ 	firmware {
+@@ -255,9 +291,67 @@ pmu {
+ 		interrupts = <GIC_PPI 6 IRQ_TYPE_LEVEL_HIGH>;
+ 	};
+ 
+-	psci {
++	psci: psci {
+ 		compatible = "arm,psci-1.0";
+ 		method = "smc";
++
++		cpu_pd0: power-domain-cpu0 {
++			#power-domain-cells = <0>;
++			power-domains = <&perf_cluster_pd>;
++			domain-idle-states = <&perf_cpu_sleep_0>;
++		};
++
++		cpu_pd1: power-domain-cpu1 {
++			#power-domain-cells = <0>;
++			power-domains = <&perf_cluster_pd>;
++			domain-idle-states = <&perf_cpu_sleep_0>;
++		};
++
++		cpu_pd2: power-domain-cpu2 {
++			#power-domain-cells = <0>;
++			power-domains = <&perf_cluster_pd>;
++			domain-idle-states = <&perf_cpu_sleep_0>;
++		};
++
++		cpu_pd3: power-domain-cpu3 {
++			#power-domain-cells = <0>;
++			power-domains = <&perf_cluster_pd>;
++			domain-idle-states = <&perf_cpu_sleep_0>;
++		};
++
++		cpu_pd4: power-domain-cpu4 {
++			#power-domain-cells = <0>;
++			power-domains = <&pwr_cluster_pd>;
++			domain-idle-states = <&pwr_cpu_sleep_0>;
++		};
++
++		cpu_pd5: power-domain-cpu5 {
++			#power-domain-cells = <0>;
++			power-domains = <&pwr_cluster_pd>;
++			domain-idle-states = <&pwr_cpu_sleep_0>;
++		};
++
++		cpu_pd6: power-domain-cpu6 {
++			#power-domain-cells = <0>;
++			power-domains = <&pwr_cluster_pd>;
++			domain-idle-states = <&pwr_cpu_sleep_0>;
++		};
++
++		cpu_pd7: power-domain-cpu7 {
++			#power-domain-cells = <0>;
++			power-domains = <&pwr_cluster_pd>;
++			domain-idle-states = <&pwr_cpu_sleep_0>;
++		};
++
++		pwr_cluster_pd: power-domain-cluster0 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&pwr_cluster_sleep_0>;
++		};
++
++		perf_cluster_pd: power-domain-cluster1 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&perf_cluster_sleep_0>;
++		};
+ 	};
+ 
+ 	rpm: remoteproc {
