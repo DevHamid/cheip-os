@@ -9,6 +9,12 @@ PMA="$1"; REPO="$2"; DEV="$REPO/devices/xiaomi-wayne"
 SRC="$PMA/device/testing/linux-postmarketos-qcom-sdm660"
 DST="$PMA/device/testing/linux-xiaomi-wayne"
 
+# Fail fast, before any copy, if kernel/*.patch drifted from kernel/MANIFEST.md
+# (unlisted patch, edited hash, numbering gap, duplicate content). The record of
+# "tree, tag, commit" otherwise lives only in prose.
+python3 "$DEV/tools/patch-manifest-check.py" "$DEV/kernel"
+echo "pmaports: $(git -C "$PMA" rev-parse --short HEAD 2>/dev/null || echo 'not a git clone')"
+
 rm -rf "$DST"; cp -r "$SRC" "$DST"
 mv "$DST/config-postmarketos-qcom-sdm660.aarch64" "$DST/config-xiaomi-wayne.aarch64"
 cp "$DEV"/kernel/*.patch "$DST/"

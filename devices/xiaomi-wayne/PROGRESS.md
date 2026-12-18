@@ -1091,4 +1091,14 @@ Run 50269860918 (head 773c22f) failed in the device package, not the kernel: abu
 
 Run **50276980375** (head e9077c0, pkgrel 8) **succeeded**: the kernel package built with `0011-ipa-uc-late-load.patch` applied (the only kernel change in the run), and a byte scan of the decompressed `xiaomi-wayne.img` (1,212,153,856 B) finds `a512_zap.mbn`, `a512_zap.b00`, `a512_zap.b01`, `a512_zap.b02`, `crbtfw21.tlv` and `crnv21.bin`. Each name appears at three offsets - the live directory entry plus the ext4 metadata backups - so the files are really in the image, not just in a build log. On-device proof (GPU runs the zap shader; hci0 reports the real BD address) still needs the phone.
 
+### 2026-12-18 - Kernel patch manifest and a CI guard
+
+The WAY-026 audit found that nothing pinned what the kernel build actually compiles: the patches exist twice with contradictory status notes, and the pmaports/kernel commit is not in the log. Added:
+
+- `kernel/MANIFEST.md` - every patch with its sha256, purpose and origin; the two duplicated patches list their `research/staged/` copies.
+- `tools/patch-manifest-check.py` - fails on an unlisted patch, a listed-but-missing one, a hash mismatch, a numbering gap, or two patches with identical content. Negative-tested: an unlisted copy of 0001 is reported as both `unlisted` and `duplicate content`.
+- `build/prepare-aports.sh` runs it before copying anything and prints the pmaports commit, so a drifted patch set stops the build instead of silently changing the kernel.
+
+Current set passes: `OK: 11 kernel patches match MANIFEST.md`. No image rebuild needed for this change.
+
 Note on the vendor zip: its `vendor.new.dat.br` does not match its `vendor.transfer.list` (the list covers 5,810 blocks while the brotli stream decompresses to 559,542,272 bytes), so the vendor ext4 image was not reconstructed from it. The two firmware sets above came from sources that do not depend on that mapping.

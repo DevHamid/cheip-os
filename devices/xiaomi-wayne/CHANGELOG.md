@@ -425,3 +425,16 @@ of the finished image finds all the new firmware files inside it.
 One honest note: the vendor zip's internal block map did not match its data,
 so it was not used to rebuild the whole vendor partition. The files above came
 from sources that don't depend on that broken map.
+
+## 18 December 2026 - a checklist that keeps the kernel patches honest
+
+The kernel is not one program but the stock kernel plus a stack of patches we
+apply on top. Until now, nothing checked that stack: a patch could be edited,
+duplicated or forgotten and a build would still go through with the wrong
+kernel.
+
+We wrote a manifest - one line per patch with its fingerprint - and a small
+checker that compares the folder against it. If a patch is added without a
+manifest line, changed without updating its fingerprint, numbered with a hole,
+or copied twice, the build stops before compiling anything. It was tested both
+ways: it passes on the current set and catches a deliberately duplicated patch.
