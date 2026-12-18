@@ -1,0 +1,12 @@
+{
+  "name": "Razer Phone 2",
+  "codename": "razer-aura",
+  "arch": "aarch64",
+  "soc": "Qualcomm Snapdragon 845 (SDM845)",
+  "ram": "8 GB",
+  "status": "port",
+  "maintainer": "",
+  "works": [],
+  "missing": ["boot", "usb", "display", "touch", "gpu", "wifi", "audio", "charging", "modem", "camera", "suspend"],
+  "notes": "Host-side device tree prototype. No boot test or installer yet. The postmarketOS device name is provisional."
+}

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/dts-v1/;
+
+#include "sdm845.dtsi"
+
+/ {
+	model = "Razer Phone 2";
+	compatible = "razer,aura", "qcom,sdm845";
+
+	/* SDM845 v2 base DT. RC2 MP and PVT IDs belong to Android overlays. */
+	qcom,msm-id = <0x141 0x20000>;
+	qcom,board-id = <0 0>;
+
+	chosen {
+		bootargs = "loglevel=8 ignore_loglevel";
+	};
+};
+
+/* RC2 MP and PVT use QUP SE14 at 0xa98000 for the Synaptics DSX.
+ * Verify the RMI transport, regulator and reset polarity before probing.
+ */
+&i2c14 {
+	status = "disabled";
+};
