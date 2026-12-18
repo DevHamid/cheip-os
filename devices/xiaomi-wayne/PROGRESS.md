@@ -58,6 +58,20 @@ the feedback loop while the image lane is being fixed.
   merely at a wrong path, and Bluetooth has no firmware file to load.
 - Storage was cleaned before starting (4 GB of old run scratch), `/opt/data`
   went from 84% to 80%.
+- Second worker batch (reports in `research/reports/`): `WAY-026/upstream-audit.md`,
+  `WAY-016/osc-cpufreq-thermal.md`, `WAY-017/psci-power-domains.md`,
+  `WAY-008/ipa-mobile-data.md`, `WAY-010/audio.md`,
+  `WAY-013/camera-sensors-flash.md`.
+- Verified the duplicate-patch claim: `kernel/0004` and `research/staged/0001`
+  are byte-identical (sha256 `f01cf62a…`), as are `kernel/0005` and
+  `research/staged/0002` (`6a967574…`). Fixed the three stale statements that
+  still called DVFS unapplied: `kernel/config-additions`,
+  `research/staged/README.md`, `CONFLICTS.md` row 3.
+- Created `kernel/0011-ipa-uc-late-load.patch` from the IPA worker's analysis.
+  Verified it applies cleanly with `git apply --check` to the post-0007
+  `ipa_uc.c`/`ipa_uc.h`, reconstructed from
+  `sdm660-mainline/linux@v7.2.15-sdm660` plus `0007`. It is **not compiled
+  yet**; the Port images run is the compile test.
 
 ## 2026-12-16
 ### The console image's rootfs is verified in the artifact, not just in theory

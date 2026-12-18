@@ -1,0 +1,114 @@
+From 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Fri, 18 Dec 2026 09:30:00 +0000
+Subject: [PATCH] net: ipa: accept a microcontroller ready response that arrives early
+
+On SDM660 the modem boots at about 31 s and can load the IPA
+microcontroller long before ipa.ko probes (about 150 s).  The uC already
+answers INIT_COMPLETED, but the handler only accepted it inside
+`if (ipa->uc_powered)`, and uc_powered is set solely by the modem's
+BEFORE_POWERUP SSR event.  That event was missed, so the valid response
+was discarded with "unexpected init_completed response", uc_ready was
+never set, ipa_qmi_ready() never ran, and ipa_modem_start() never created
+rmnet_ipa0.
+
+Accept the response regardless of uc_powered (dropping the power
+reference only when it was taken), guard against double handling with
+uc_loaded, and recover a response that was latched before the UC
+interrupt was enabled by checking the shared response field in
+ipa_uc_config().
+
+ipa_power_retention() only sends a QMP message and is safe without a
+power reference (ipa_power.c).
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ drivers/net/ipa/ipa_uc.c | 30 ++++++++++++++++++++----------
+ drivers/net/ipa/ipa_uc.h |  6 ++++++
+ 2 files changed, 44 insertions(+), 8 deletions(-)
+
+--- a/drivers/net/ipa/ipa_uc.c
++++ b/drivers/net/ipa/ipa_uc.c
+@@ -181,15 +181,24 @@
+ 	 */
+ 	switch (response) {
+ 	case IPA_UC_RESPONSE_INIT_COMPLETED:
+-		if (ipa->uc_powered) {
+-			ipa->uc_loaded = true;
+-			ipa_power_retention(ipa, true);
++		if (ipa->uc_loaded)
++			break;
++		/* The modem can boot (and load the microcontroller) before
++		 * this driver probes, in which case no SSR "before powerup"
++		 * event has set uc_powered.  The uC-ready signal is what
++		 * completes the IPA QMI handshake on v2.x, so accept it
++		 * regardless, and only drop the power reference if we
++		 * actually took one.
++		 */
++		if (!ipa->uc_powered)
++			dev_dbg(dev, "uC ready before modem powerup event\n");
++		else
+ 			(void)pm_runtime_put_autosuspend(dev);
+-			ipa->uc_powered = false;
+-			ipa_qmi_signal_uc_loaded(ipa);
+-		} else {
+-			dev_warn(dev, "unexpected init_completed response\n");
+-		}
++		ipa->uc_powered = false;
++		ipa->uc_loaded = true;
++		ipa_power_retention(ipa, true);
++		dev_dbg(dev, "microcontroller ready; signalling QMI\n");
++		ipa_qmi_signal_uc_loaded(ipa);
+ 		break;
+ 	default:
+ 		dev_warn(dev, "unsupported microcontroller response %u\n",
+@@ -198,6 +207,20 @@
+ 	}
+ }
+ 
++/* Pick up a uC INIT_COMPLETED response that arrived before this driver
++ * enabled its interrupt (for example, the modem booted long before ipa.ko
++ * was loaded).  The response stays in the shared area until the AP writes
++ * a new command, so it can be recovered here.
++ */
++void ipa_uc_check_ready(struct ipa *ipa)
++{
++	if (UC_FIELD(ipa, response) != IPA_UC_RESPONSE_INIT_COMPLETED)
++		return;
++
++	/* Runs the normal handler: power reference, uc_loaded, QMI signal. */
++	ipa_uc_response_hdlr(ipa);
++}
++
+ void ipa_uc_interrupt_handler(struct ipa *ipa, enum ipa_irq_id irq_id)
+ {
+ 	/* Silently ignore anything unrecognized */
+@@ -212,6 +235,13 @@
+ {
+ 	ipa->uc_powered = false;
+ 	ipa->uc_loaded = false;
++
++	/* Recover a response that arrived before the interrupt was enabled,
++	 * while the UC interrupts are still masked (this keeps the handler
++	 * single-threaded).
++	 */
++	ipa_uc_check_ready(ipa);
++
+ 	ipa_interrupt_enable(ipa, IPA_IRQ_UC_0);
+ 	ipa_interrupt_enable(ipa, IPA_IRQ_UC_1);
+ }
+--- a/drivers/net/ipa/ipa_uc.h
++++ b/drivers/net/ipa/ipa_uc.h
+@@ -42,6 +42,12 @@
+ void ipa_uc_power(struct ipa *ipa);
+ 
+ /**
++ * ipa_uc_check_ready() - Recover a missed uC INIT_COMPLETED response
++ * @ipa:	IPA pointer
++ */
++void ipa_uc_check_ready(struct ipa *ipa);
++
++/**
+  * ipa_uc_panic_notifier()
+  * @ipa:	IPA pointer
+  *
