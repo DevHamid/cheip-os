@@ -21,6 +21,7 @@ Update after any edit: `sha256sum kernel/*.patch`.
 | 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | net: ipa: keep the tag-status mask a compile-time constant | local |
 | 0011-ipa-uc-late-load.patch | 386d7f69d562f987f899af998595b0c45e74128f362054ab566c7e37200f025d | net: ipa: accept a microcontroller ready response that arrives early | local |
 | 0012-arm64-dts-qcom-sdm630-psci-power-domains.patch | b2c25cdcd5c2cd5587c895e11efb8b733074f6eb86ed44330ff94180354a8854 | PSCI CPU/cluster power domains, retention-only first experiment (WAY-017) | local; research/reports/WAY-017 |
+| 0013-camss-pr267-pr270.patch | 06f21152e1fd7d364dbf46864a3d4fbda94ea0341f1d237e9febd9eaa861a0f5 | CAMSS SDM660 fixes: ISPIF allocation, CSID2/3 VFE mapping, VFE genpd runtime PM, CSIPHY clock rates, CAMSS TOP GDSC | sdm660-mainline/linux PR 270 (head 7bc1c5ef08e3); PR 267 repeats the same seven commits |
 
 ## Rules
 
