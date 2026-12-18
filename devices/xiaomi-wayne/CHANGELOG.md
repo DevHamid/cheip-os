@@ -6,6 +6,30 @@ the phone.
 
 ---
 
+## 18 December 2026 — a proper work list, and two missing firmware files confirmed
+
+I opened a numbered work list for the Mi 6X: 28 jobs covering everything an
+Android phone does (screen, sound, camera, calls, mobile data, sleep, heat,
+battery, and so on), each one tracked on two boards: one for doing the work and
+one for checking it. Two jobs are already marked done because you have seen
+them work: the screen with touch, and the phone recognising itself and its
+storage. A readable summary now lives in `PARITY.md`: 7 areas work today, 7 are
+built but untested, and 7 are still unknown.
+
+Two concrete gaps were confirmed by opening the newest built image and looking
+inside it, not by trusting a package list:
+
+- **The graphics chip's helper file is not in the image at all.** The driver
+  asks for `a512_zap.mbn`; the image contains the request in its hardware
+  description but not the file. Without it the graphics chip cannot start
+  normally.
+- **Bluetooth has no firmware file.** The image has no `qca/crbtfw21.tlv`, so
+  the Bluetooth chip falls back to its factory ROM and the address it reports
+  is not the phone's real one.
+
+Both are packaging problems, not hardware mysteries: the file has to be
+installed, at the exact path the driver asks for.
+
 ## 17 December 2026 (evening) — a new flashable image with five more fixes
 
 The recovery zip in the downloads area is rebuilt and now contains everything
