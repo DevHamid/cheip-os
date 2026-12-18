@@ -52,6 +52,9 @@ Dynamic allocations and bootloader changes still need runtime validation.
 See [console build and QEMU checks](CONSOLE.md) for Linux 6.18.68,
 the opt-in USB2 device tree and the limits of the virtual boot test.
 
+See [offline packaging and fallback checks](OFFLINE.md) for the Android v1
+container and the unresolved vendor overlay incompatibility.
+
 ## Next hardware work
 
 1. Map PMIC rails and confirm dynamic reservations.
