@@ -3,11 +3,16 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=7
+pkgrel=8
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
-options="!check !archcheck"
+# !strip: abuild's default "Stripping binaries" pass runs /usr/sbin/strip on
+# everything under usr/lib, including usr/lib/firmware. The a512 zap segments
+# are ELF-like blobs with no section headers, so strip aborts the package with
+# "/usr/sbin/strip: error: the input file './usr/lib/firmware/a512_zap.b00' has
+# no sections" (run 50269860918). Firmware is never stripped anyway.
+options="!check !archcheck !strip"
 # The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
 # the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
 # file may be needed later; see README.md.
