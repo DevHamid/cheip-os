@@ -1,5 +1,10 @@
 # Staged, not applied
 
+> **Update 2026-12-18:** `0001-clk-qcom-sdm660-cpu-osm-driver.patch` and
+> `0002-wayne-osm-no-tz.patch` are byte-identical to `kernel/0004-...` and
+> `kernel/0005-...`, which are applied to every build. The "not applied"
+> statements below now apply only to the remaining files.
+
 Patches here are **kept, reviewed, and deliberately not merged into `kernel/`**.
 A file in `kernel/` is applied to every image we build. A file here is not.
 Nothing in this directory is built; the port's `prepare-aports.sh` only copies

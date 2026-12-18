@@ -30,6 +30,13 @@ inside it, not by trusting a package list:
 Both are packaging problems, not hardware mysteries: the file has to be
 installed, at the exact path the driver asks for.
 
+The mobile-data problem also got a concrete next step: the modem can boot and
+be ready *before* the network driver starts, and the driver used to throw that
+"ready" signal away. A patch now accepts it (it still has to be compiled and
+tried on the phone). Three documents that still described CPU speed control as
+experimental were corrected: it is in every build and has been proven on the
+phone.
+
 ## 17 December 2026 (evening) — a new flashable image with five more fixes
 
 The recovery zip in the downloads area is rebuilt and now contains everything

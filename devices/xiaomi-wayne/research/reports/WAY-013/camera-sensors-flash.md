@@ -5,7 +5,7 @@
 | Worker | fix worker (subagent) on WAY-013, covering WAY-012 and WAY-014 |
 | Date | 2026-12-18 |
 | Level | L2 |
-| Scope | Camera (rear main IMX486, rear aux IMX376, front IMX376), sensors (light, proximity, accelerometer, gyroscope, compass), LED flash (rear and front) |
+| Scope | Camera (rear IMX376 on `camera@0`, rear IMX486 on `camera@1`, front IMX376), sensors (light, proximity, accelerometer, gyroscope, compass), LED flash (rear and front) |
 | Method | Source and document analysis only. Upstream references from git.kernel.org, lore/mail-archive and GitHub. The phone is unreachable (SSH down, the serial console belongs to a different Wayne device), so nothing below is tested on hardware. |
 | Rulings | CONFLICTS.md:21 row 8 says "Camera after DVFS, or accept and record the heat". CPU DVFS is now proven on hardware (PROGRESS.md:737-743), so the sequencing condition of row 8 is already met. |
 
@@ -34,7 +34,7 @@ Documented discrepancy: FEATURES.md:24 cites the CCI node at `sdm630.dtsi:2027`.
 | Claim | Evidence |
 |---|---|
 | The Android stack uses Qualcomm SSC (ADSP sensor service), not I2C IIO drivers. | Vendor `sdm660_defconfig:610` (`CONFIG_SENSORS_SSC=y`); the Wayne vendor tree ships the SSC registry `sensor_def_qcomdev.conf` (554 lines, axis mappings for accel/gyro/mag); TECHNICAL.md:145 says the ADSP firmware serves "audio, sensors, modem DSP". |
-| No sensor nodes exist in the Wayne vendor device tree. | The Wayne DTS files inspected (camera, base, common) contain no accelerometer, gyroscope, magnetometer, light or proximity nodes; only the Hall switch (`wayne.dts:108`). |
+| No sensor nodes exist in the Wayne vendor device tree. | The Wayne DTS files inspected (camera, base, common) contain no accelerometer, gyroscope, magnetometer, light or proximity nodes; only the Hall switch (`sdm660-mtp-wayne.dts:108`, `hall-switch,och175`). |
 | Nothing is implemented in mainline. | No IIO sensor nodes in `sdm660-xiaomi-jasmine.dts`; no driver was added by patches 0001-0010. |
 | The actual part numbers are unknown. | They do not appear in any DTS or in the SSC registry, which only carries axis mappings and hardware IDs. |
 
@@ -58,8 +58,8 @@ The three cameras and their Wayne wiring (all from `wayne-camera-sensor-mtp.dtsi
 
 | Camera | Role | CSI PHY / CSID | MCLK pin | Reset | VAF | AVDD | DVDD | CCI master | Downstream node |
 |---|---|---|---|---|---|---|---|---|---|
-| IMX376 | Rear aux | CSIPHY0 / CSID0 | TLMM 32 (`:134`) | TLMM 48 (`:135`) | TLMM 45 (`:136`) | TLMM 46, 2.8 V (`:44-52`, `:275`) | PM660L GPIO3, 1.35 V (`:54-62`, `:276`) | 0 (`:299`) | `qcom,camera@0` `:264` |
-| IMX486 | Rear main | CSIPHY1 / CSID1 | TLMM 35 (`:186`) | TLMM 52 (`:187`) | TLMM 50 (`:188`) | TLMM 51, 2.8 V (`:34-42`, `:317`) | PM660L GPIO4, 1.2 V (`:64-72`, `:318`) | 1 (`:341`) | `qcom,camera@1` `:306` |
+| IMX376 | Rear 0 | CSIPHY0 / CSID0 | TLMM 32 (`:134`) | TLMM 48 (`:135`) | TLMM 45 (`:136`) | TLMM 46, 2.8 V (`:44-52`, `:275`) | PM660L GPIO3, 1.35 V (`:54-62`, `:276`) | 0 (`:299`) | `qcom,camera@0` `:264` |
+| IMX486 | Rear 1 | CSIPHY1 / CSID1 | TLMM 35 (`:186`) | TLMM 52 (`:187`) | TLMM 50 (`:188`) | TLMM 51, 2.8 V (`:34-42`, `:317`) | PM660L GPIO4, 1.2 V (`:64-72`, `:318`) | 1 (`:341`) | `qcom,camera@1` `:306` |
 | IMX376 | Front | CSIPHY2 / CSID2 | TLMM 33 (`:240`) | TLMM 47 (`:241`) | none | TLMM 46, 2.8 V (`:359`) | PM660L GPIO3, 1.35 V (`:360`) | 1 (`:380`) | `qcom,camera@2` `:349` |
 
 VIO is PM660 L11 (1.8 V) for all three (`:274`, `:316`, `:358`); the downstream range is 1.78-1.95 V (`:231-232`).
@@ -75,9 +75,9 @@ Root causes, in the order they will block a capture:
    - `csiphy_set_clock_rates()` in `camss-csiphy.c` applies the timer clock rate to every clock in the list. PR #270 commit `7083263ebe2a` ("Fix CSIPHY clock rate").
    - `sdm630.dtsi` camss `power-domains` does not include `CAMSS_TOP_GDSC` while the CCI node does (`sdm630.dtsi:2122-2144`). PR #270 commit `6cbf8234beca` adds it to the camss node.
 4. **Per-sensor specifics.**
-   - IMX486 (rear main): needs MCLK3 and CSID1. It has its own AVDD (TLMM 51) and DVDD (PM660L GPIO4). Its VCM is on TLMM 50.
-   - IMX376 rear aux: shares AVDD (TLMM 46) and DVDD (PM660L GPIO3) with the front IMX376. Regulator refcounting should keep the rails on when both stream, but the two instances can still power-cycle each other's shared rails during probe or suspend. This is a design risk, not a proven failure.
-   - IMX376 front: same driver as the rear aux, but on CSID2, which is exactly the CSID affected by the VFE mapping bug above. Even with a working driver, the front camera cannot work before `7bc1c5ef08e3` is applied.
+   - IMX486 (rear 1): needs MCLK3 and CSID1. It has its own AVDD (TLMM 51) and DVDD (PM660L GPIO4). Its VCM is on TLMM 50.
+   - IMX376 (rear 0): shares AVDD (TLMM 46) and DVDD (PM660L GPIO3) with the front IMX376. Regulator refcounting should keep the rails on when both stream, but the two instances can still power-cycle each other's shared rails during probe or suspend. This is a design risk, not a proven failure.
+   - IMX376 (front): same driver as rear 0, but on CSID2, which is exactly the CSID affected by the VFE mapping bug above. Even with a working driver, the front camera cannot work before `7bc1c5ef08e3` is applied.
 
 The CCI addresses used by the open PR are 0x1a for IMX376 and 0x10 for IMX486 (PR #267 jasmine DTS). They are not in the vendor DTS, so they are unverified for Wayne. The VCM addresses from the same PR (0x0c and 0x0e) are also unverified; the vendor actuator nodes carry no address (`wayne-camera-sensor-mtp.dtsi:80-108`).
 
@@ -281,7 +281,7 @@ No kernel patch is justified yet. The next step is a baseline, which needs the p
 **Camera (WAY-013)**
 
 - The sensor drivers are from an open PR, not upstream. Pin the hashes and expect rebases.
-- Shared rails between front and rear aux IMX376 can cause power sequencing conflicts when both stream.
+- Shared rails between the front and rear 0 IMX376 can cause power sequencing conflicts when both stream.
 - The CSID2/CSID3 mapping change affects all CSIDs; re-test the rear cameras after it.
 - The VCM addresses are unverified; a wrong address only fails the VCM probe.
 - CONFLICTS row 8: streaming at fixed CPU clocks is a heat source. DVFS is proven now, but keep the thermal check.
