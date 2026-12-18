@@ -244,8 +244,24 @@ matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
 ## IPA v2 port: first hardware result (2026-12-17)
 
 **Critical new result — the BAM/IOMMU fix still has not been tested on the phone.**
-Run 50189297953 succeeded and its boot image is staged as
-`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. The rolling `ports` release has extra chunk assets from older builds; this is expected because upload uses `--clobber` but does not delete chunks beyond the current manifest. I validated all 93 chunks referenced by the current manifest against their length and SHA-256, reassembled the sparse image, and byte-compared it with the released `.img.xz` payload. The release boot image SHA-256 exactly matches this run's boot artifact. The staged boot image is valid (23,085,056 bytes, `ANDROID!`) and its UUIDs were patched to match the phone's installed partitions (60 bytes changed). **Not flashed.** A read-only check of the phone confirms it still runs the previous
+Run 50189297953 succeeded and its boot artifact is staged as
+`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. The boot image SHA-256
+matches the per-run artifact. I parsed its appended FDT directly: both
+`/soc@0/ipa@147c0000` and `/soc@0/dma-controller@14784000` carry the identical
+IOMMU specifier list `(phandle 0x85, SID 0x19c0), (phandle 0x85, SID 0x19c2)`.
+The phone's *live* FDT has those `iommus` on the IPA node but no `iommus` file
+on the BAM node, confirming that the staged boot image contains the exact
+hardware fix that is missing from the installed boot image.
+
+The rolling `ports` release has extra chunk assets from older builds; this is
+expected because upload uses `--clobber` but does not delete chunks beyond the
+current manifest. I validated all 93 manifest chunks against their lengths and
+SHA-256, reconstructed the sparse image and byte-compared it with the published
+`.img.xz` payload. The installed IPA module's source is the same as this run's
+driver patch; the only later driver change is the unbuilt NAPI teardown fix in
+commit `1e888dc`. The staged boot image is valid (23,085,056 bytes, `ANDROID!`)
+and its UUIDs are patched to the phone's installed partitions (60 bytes changed).
+**It is not flashed.** A read-only check of the phone confirms it still runs the previous
 7.2.15 image with `loglevel=7`, and dmesg still has SID `0x19c0` SMMU faults,
 channel-3 timeouts and an `-110` init-response timeout.
 
