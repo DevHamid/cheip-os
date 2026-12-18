@@ -287,4 +287,6 @@ device/install metadata); the image workflow defaults to one device
 (`xiaomi-wayne`); and failure to publish optional screenshots no longer marks
 the shell test job failed. Workflow-only edits do not trigger costly test/deploy
 jobs. Manual multi-device builds remain possible by explicitly entering more
-codenames. These workflow edits have not yet been exercised by GitHub.
+codenames. These guardrails are live on `main` at commit `f385c9d`. The
+workflow-only push triggered no costly jobs. They remain unexercised by a
+relevant code change.

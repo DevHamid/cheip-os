@@ -947,5 +947,6 @@ reads instead of every file under `devices/`; default image builds to one device
 (`xiaomi-wayne`); and allow optional screenshot publishing failures without
 failing the whole test job. Workflow-only edits do not trigger these costly
 jobs. Manual multi-device builds remain possible by explicitly entering more
-codenames. These workflow edits are being committed on `ipa2-port`; they have not
-yet been exercised by GitHub.
+codenames. The resource guardrails are now on `main` at `f385c9d`; the
+workflow-only push did not start shell/Pages/image jobs. They are registered as
+active, but their reduced triggers have not yet been exercised by a code change.
