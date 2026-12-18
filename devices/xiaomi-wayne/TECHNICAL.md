@@ -292,7 +292,13 @@ reboot, and did not produce the interface. Next safe route: build an image with
 IPA loaded from initramfs before the modem starts, then test it only with a
 fresh verified p58 backup. The prior full 64 MiB backup remains intact; no
 userdata was written. Screen blanking remains active.
-The release's extra unreferenced chunk assets are normal for a rolling release:
+I added `ipa` to the device's `modules-initfs` list on the source branch so the
+IPA module (and its `modprobe` dependencies) is present/loaded before the modem
+remoteproc starts. This is a hypothesis-driven change, not yet built or tested;
+no phone partitions have been written for it. Next: CI-build a run-pinned image,
+inspect its initramfs for IPA + required dependencies, then only test with an
+exact fresh backup of p58 and a readback hash check.
+
 all 93 chunks in its active manifest passed length/SHA checks and reconstruct the
 published `.img.xz` byte-for-byte. The boot image hash also matches the per-run
 artifact. Run `50189297953` succeeded; the follow-up teardown patch still needs
