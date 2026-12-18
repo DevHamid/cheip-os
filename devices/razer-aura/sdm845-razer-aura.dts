@@ -52,3 +52,7 @@
 #ifdef AURA_USB_CONSOLE
 #include "usb-console.dtsi"
 #endif
+
+#ifdef AURA_RGB_LOGO
+#include "rgb-logo.dtsi"
+#endif

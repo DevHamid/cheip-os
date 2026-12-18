@@ -42,4 +42,4 @@ file /init aura-init 0755 0 0
 MANIFEST
 usr/gen_init_cpio -t 0 aura.list > aura.cpio
 gzip -n -f aura.cpio
-sha256sum arch/arm64/boot/Image sdm845-razer-aura-usb.dtb aura.cpio.gz
+sha256sum arch/arm64/boot/Image sdm845-razer-aura-usb.dtb sdm845-razer-aura-rgb.dtb aura.cpio.gz

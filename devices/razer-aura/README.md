@@ -55,6 +55,8 @@ the opt-in USB2 device tree and the limits of the virtual boot test.
 See [offline packaging and fallback checks](OFFLINE.md) for the Android v1
 container and the unresolved vendor overlay incompatibility.
 
+See [rear RGB logo](RGB.md) for the optional LP5523 device tree and solid-color control.
+
 ## Next hardware work
 
 1. Map PMIC rails and confirm dynamic reservations.

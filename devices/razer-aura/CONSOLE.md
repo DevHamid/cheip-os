@@ -22,13 +22,14 @@ Tested against [Linux 6.18.68](https://cdn.kernel.org/pub/linux/kernel/v6.x/linu
 with archive SHA-256
 `9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b`.
 The build checks kernel options, compiles both board variants, validates
-memory ranges and USB routing, and produces three separate artifacts.
+memory ranges and USB routing, and produces four separate artifacts.
 
 | Output | Purpose |
 | --- | --- |
 | arch/arm64/boot/Image | ARM64 kernel with block support disabled |
 | aura.cpio.gz | Static PID 1 and minimal RAM filesystem |
 | sdm845-razer-aura-usb.dtb | Opt-in experimental USB device tree |
+| sdm845-razer-aura-rgb.dtb | USB diagnostics with the experimental LP5523 logo enabled |
 
 QEMU virt supplies its own device tree and PL011 console. The smoke test
 looks for PID 1 and ACM function creation in virt.log, then stops the VM
