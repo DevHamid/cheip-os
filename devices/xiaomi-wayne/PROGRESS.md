@@ -993,3 +993,37 @@ enabled by the device package. The existing `ipa` initramfs addition is the
 separate early-load test. Offline helper tests pass (4/4), shell syntax and
 `git diff --check` pass. No image build or flash has happened; both changes are
 unverified on the next boot. No userdata was written.
+
+### The built image shipped the unit disabled, and that is now fixed
+
+Build 50213470933 (commit `5a37734`, success) was checked by reading its own
+rootfs image, not by trusting the green run. Both changes are really in the
+image: the stage-1 initramfs contains
+`/usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa/ipa.ko.zst` **and** lists
+`ipa` in `/usr/lib/modules/initramfs.load`, and the rootfs has
+`/usr/libexec/wayne-dms-online` (mode 755), `/usr/lib/systemd/system/wayne-dms-online.service`
+and a `post-install` log line reading `wayne-dms-online: systemctl enable ok`.
+
+It would still never have run. The same log records
+
+```
+* Removed '/etc/systemd/system/multi-user.target.wants/wayne-dms-online.service'.
+```
+
+The image build runs systemd's preset pass after the device package's
+post-install. The unit has no preset line of its own, a directory-block scan of the
+`multi-user.target.wants` inode shows no entry for it, so the enablement was
+undone and the boot test would have shown a working helper that was never
+started. Shipped-but-dead is the exact failure the package comments warn about
+for the OpenRC path.
+
+Fixed by shipping `/usr/lib/systemd/system-preset/90-wayne-dms-online.preset`
+with a single `enable wayne-dms-online.service` line. It sorts after systemd's
+own `90-systemd.preset` and before `99-default.preset`, so its `enable` is the
+first matching preset line and the `.wants` symlink survives every later pass.
+The post-install now also reads the symlink back and writes
+`wayne-dms-online.service linked: yes|no` into `/etc/wayne-modem-control-plane`,
+so a future image states the outcome instead of implying it.
+
+Offline checks pass again: `sh -n` on the helper and the hook, helper tests 4/4,
+`tools/device_check.py` ok, `git diff --check` clean. Built but not flashed.
