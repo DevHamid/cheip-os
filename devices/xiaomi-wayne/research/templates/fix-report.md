@@ -1,0 +1,13 @@
+# Fix report: WAY-___ round ___
+- Worker / date:
+- Level used (L0-L3) and approval reference (L3 only):
+- Failing check IDs addressed:
+- Root cause (with log line / source file evidence):
+- Change (patch/commit, files):
+- Image hash: sha256:        Commit:
+- Before: reports/<ticket>/before/results.tsv    After: reports/<ticket>/fix-rN/results.tsv
+- Target IDs now PASS: yes/no (list)
+- Regressions seen: none / list
+- Rollback (exact steps):
+- Risks and what was NOT tested:
+- Human steps still needed from QC:
