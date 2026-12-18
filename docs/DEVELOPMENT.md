@@ -40,6 +40,16 @@ How the pieces fit: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Channels, signing and forks: [OTA.md](OTA.md).
 
+## CI and resource use
+
+- Shell tests run on pushes and pull requests that change `shell/`, `translations/`
+  or `RELEASE`; documentation-only changes skip the long Rust/screenshots job.
+- Pages rebuilds are limited to site sources, web demo, or device/install metadata.
+- Duplicate shell/image builds for the same ref and inputs cancel the older run.
+- `Port images` defaults to `xiaomi-wayne`; enter additional device codenames
+  explicitly when a multi-device image build is actually needed. This is a long,
+  resource-heavy job, so avoid retries until the failing step is understood.
+
 ## First setup of a fork
 
 1. `scripts/gen-key.sh`, then `gh secret set CHEIP_APK_KEY < cheip-os.rsa`

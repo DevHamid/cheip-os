@@ -11,7 +11,7 @@ on:
     inputs:
       devices:
         description: "Devices, separated by spaces"
-        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+        default: "xiaomi-wayne"
       ui:
         description: "cheip = full UI; none = console only (bring-up: no gst/webkit, so no libxml2)"
         type: choice
@@ -22,6 +22,13 @@ on:
         type: choice
         options: [ubuntu-24.04, ubuntu-24.04-arm]
         default: ubuntu-24.04
+
+# Avoid overlapping duplicate image builds on the same branch/input set.
+# A newer run supersedes an older one; retaining both would compile the same
+# kernel and contend on the rolling release assets.
+concurrency:
+  group: port-images-${{ github.ref }}-${{ inputs.devices }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -158,6 +165,16 @@ jobs:
             ${{ env.WORK }}/cache_ccache_x86_64
           key: ccache-${{ env.DEV }}-${{ github.run_id }}
           restore-keys: ccache-${{ env.DEV }}-
+      # actions/cache restores files as the runner user, but the compile runs
+      # as 'pmos' inside the chroot: without this the first ccache write dies
+      # with "failed to create temporary file ... Permission denied" and takes
+      # the whole kernel build with it (scripts/mod/devicetable-offsets.s).
+      - name: Fix ccache ownership
+        run: |
+          for d in "$WORK"/cache_ccache_aarch64 "$WORK"/cache_ccache_x86_64; do
+            [ -d "$d" ] && sudo chmod -R a+rwX "$d" && echo "::notice::ccache ready: $(sudo du -sh "$d" | cut -f1) in $(basename "$d")"
+          done
+          true
       # Packages already built for this device (the 45-minute kernel above all)
       # are kept between runs: a retry after an unrelated failure must not pay
       # for the kernel again.
@@ -335,7 +352,10 @@ jobs:
         # not the run under test - and with workers dispatching their own builds
         # the newest image is often not ours. That has already produced one
         # wrong conclusion. A per-run artifact makes a verification pinned: the
-        # sha of the boot image this run built, downloaded by run id.
+        # The per-run artifact must include the matched rootfs and manifest,
+        # not only boot.img. The rolling release is shared by concurrent workers
+        # and can have its chunks overwritten between upload and later download.
+        # Pinning boot + rootfs + manifest to this run prevents mixed generations.
         # always(): the release upload above is a convenience, this artifact is
         # the evidence. A 502 in the release step must not also discard the
         # image a 45-minute build just produced.
@@ -346,5 +366,7 @@ jobs:
           name: image-${{ env.DEV }}-${{ github.run_id }}
           path: |
             out/${{ env.DEV }}-boot.img
+            out/${{ env.DEV }}.img.xz
+            out/${{ env.DEV }}-manifest.json
             out/${{ env.DEV }}.sha256
           retention-days: 14
