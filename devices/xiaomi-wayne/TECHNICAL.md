@@ -280,11 +280,11 @@ seven days. All 34 shell runs failed at the final optional screenshot upload to
 was not available to this token, so these are measured job durations, not a
 billing statement.
 
-Mitigations pushed on `ipa2-port`: shell tests now run only when shell sources,
-translations, RELEASE, or their own workflow change; same-ref duplicate shell
-and image builds cancel older runs; Pages no longer redeploys for arbitrary
-`devices/**` changes (only device/install metadata); the image workflow defaults
-to one device (`xiaomi-wayne`); and failure to publish optional screenshots no
-longer marks the shell test job failed. Manual multi-device builds remain
-possible by explicitly entering more codenames. These are workflow source edits;
-GitHub has not yet run them on `main`.
+Mitigations on `ipa2-port`: shell tests run only when shell sources,
+translations or RELEASE change; same-ref duplicate shell and image builds cancel
+older runs; Pages no longer redeploys for arbitrary `devices/**` changes (only
+device/install metadata); the image workflow defaults to one device
+(`xiaomi-wayne`); and failure to publish optional screenshots no longer marks
+the shell test job failed. Workflow-only edits do not trigger costly test/deploy
+jobs. Manual multi-device builds remain possible by explicitly entering more
+codenames. These workflow edits have not yet been exercised by GitHub.
