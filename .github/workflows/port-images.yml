@@ -11,7 +11,7 @@ on:
     inputs:
       devices:
         description: "Devices, separated by spaces"
-        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+        default: "xiaomi-wayne"
       ui:
         description: "cheip = full UI; none = console only (bring-up: no gst/webkit, so no libxml2)"
         type: choice
@@ -22,6 +22,13 @@ on:
         type: choice
         options: [ubuntu-24.04, ubuntu-24.04-arm]
         default: ubuntu-24.04
+
+# Avoid overlapping duplicate image builds on the same branch/input set.
+# A newer run supersedes an older one; retaining both would compile the same
+# kernel and contend on the rolling release assets.
+concurrency:
+  group: port-images-${{ github.ref }}-${{ inputs.devices }}
+  cancel-in-progress: true
 
 permissions:
   contents: write

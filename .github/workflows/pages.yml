@@ -3,7 +3,7 @@ name: Sito installer
 on:
   push:
     branches: [main]
-    paths: ["site/**", "shell/**", "web-demo/**", "devices/**", "tools/site_build.py", ".github/workflows/pages.yml"]
+    paths: ["site/**", "shell/ui/shapes.slint", "web-demo/**", "devices/**/device.json", "devices/**/install.json", "tools/site_build.py", "tools/port_images.json", "STABLE", ".github/workflows/pages.yml"]
   workflow_dispatch:
   # once a day: ports whose pull request was closed leave the list
   schedule:

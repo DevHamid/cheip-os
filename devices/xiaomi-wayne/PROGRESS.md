@@ -931,9 +931,20 @@ still has the prior release; no matching module was copied to the device. This
 does not invalidate the boot artifact, whose hash exactly matches run
 50189297953, but the later cleanup fix in commit `1e888dc` is still unbuilt.
 
-Next: dispatch a build for commit `1e888dc`, which includes the cleanup fix and
-pins the full matched rootfs/manifest in the per-run artifact. The current GitHub
-API rejects workflow dispatch with HTTP 422 `Actions has been disabled for this
-repository`, despite repo permissions reporting `enabled: true` and the workflow
-state reporting `active`; re-enabling did not clear it. Until that GitHub-side
-contradiction is resolved, no new CI build or flashed SMMU test can be performed.
+On the prior dispatch attempt, GitHub returned HTTP 422 `Actions has been disabled for this repository` despite the settings API reporting `enabled: true` and workflow `active`. The owner has since re-enabled Actions; the API still reports enabled/active. No new image build has been dispatched while resource-spend safeguards are being applied.
+
+## CI spend audit and mitigations (2026-12-18)
+The API returned the 100 most recent workflow runs, all within seven days. Summed
+job durations show at least 34 shell tests = 12.30 runner-job hours, 30 site
+builds = 4.24 hours, and 22 image runs = 11.70 hours. All 34 shell runs failed
+at the optional final `shell-dev` screenshot upload, after the tests and
+screenshots ran. This is estimated runner time, not billing: billing endpoints
+were unavailable to the current token.
+
+To reduce waste, updated workflows to: limit shell tests to shell sources,
+translations, RELEASE or the workflow file; cancel older duplicate shell/image
+runs on the same ref/input; limit Pages deploys to the actual metadata/assets it
+reads instead of every file under `devices/`; default image builds to one device
+(`xiaomi-wayne`); and allow optional screenshot publishing failures without
+failing the whole test job. These workflow edits are being committed on
+`ipa2-port`; they have not yet been exercised by GitHub.
