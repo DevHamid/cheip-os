@@ -942,9 +942,10 @@ screenshots ran. This is estimated runner time, not billing: billing endpoints
 were unavailable to the current token.
 
 To reduce waste, updated workflows to: limit shell tests to shell sources,
-translations, RELEASE or the workflow file; cancel older duplicate shell/image
-runs on the same ref/input; limit Pages deploys to the actual metadata/assets it
+translations or RELEASE; cancel older duplicate shell/image runs on the same ref/input; limit Pages redeploys to actual metadata/assets it
 reads instead of every file under `devices/`; default image builds to one device
 (`xiaomi-wayne`); and allow optional screenshot publishing failures without
-failing the whole test job. These workflow edits are being committed on
-`ipa2-port`; they have not yet been exercised by GitHub.
+failing the whole test job. Workflow-only edits do not trigger these costly
+jobs. Manual multi-device builds remain possible by explicitly entering more
+codenames. These workflow edits are being committed on `ipa2-port`; they have not
+yet been exercised by GitHub.

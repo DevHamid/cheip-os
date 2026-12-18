@@ -7,13 +7,11 @@ on:
       - "shell/**"
       - "translations/**"
       - "RELEASE"
-      - ".github/workflows/shell.yml"
   pull_request:
     paths:
       - "shell/**"
       - "translations/**"
       - "RELEASE"
-      - ".github/workflows/shell.yml"
 
 concurrency:
   group: shell-${{ github.workflow }}-${{ github.ref }}
