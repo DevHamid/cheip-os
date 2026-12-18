@@ -158,6 +158,16 @@ jobs:
             ${{ env.WORK }}/cache_ccache_x86_64
           key: ccache-${{ env.DEV }}-${{ github.run_id }}
           restore-keys: ccache-${{ env.DEV }}-
+      # actions/cache restores files as the runner user, but the compile runs
+      # as 'pmos' inside the chroot: without this the first ccache write dies
+      # with "failed to create temporary file ... Permission denied" and takes
+      # the whole kernel build with it (scripts/mod/devicetable-offsets.s).
+      - name: Fix ccache ownership
+        run: |
+          for d in "$WORK"/cache_ccache_aarch64 "$WORK"/cache_ccache_x86_64; do
+            [ -d "$d" ] && sudo chmod -R a+rwX "$d" && echo "::notice::ccache ready: $(sudo du -sh "$d" | cut -f1) in $(basename "$d")"
+          done
+          true
       # Packages already built for this device (the 45-minute kernel above all)
       # are kept between runs: a retry after an unrelated failure must not pay
       # for the kernel again.
