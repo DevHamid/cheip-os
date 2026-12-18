@@ -906,10 +906,24 @@ partitions, changing exactly 60 bytes; staged as
 `/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img` (SHA256
 `dd77de17…`). This is prepared only — **not flashed**.
 
-The rolling release has extra chunk assets from older images; this is expected because `gh release upload --clobber` replaces matching names but does not delete assets beyond the active manifest. The current manifest lists 93 chunks. I checked every referenced chunk's length and SHA-256, rebuilt the sparse disk image, and byte-compared it with the published `.img.xz` payload. Its boot image SHA-256 exactly matches the per-run artifact for 50189297953. The rootfs is valid and was extractable; `/usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa/ipa.ko.zst` is 81,451 bytes (SHA-256 `8018773f…`). This differs from the phone's installed module (`a91b8480…`), so I have not copied it to the phone. The phone remains on its previous
-image; live read-only checks showed old `loglevel=7`, SID `0x19c0` SMMU
-translation faults, channel-3 timeouts and `error -110 awaiting init driver
-response`. The DTS fix has not been hardware-tested.
+I verified the actual boot image from run `50189297953`, not just the source
+patch: its appended FDT gives the BAM controller exactly the same two SMMU
+stream IDs as the IPA node (`0x19c0`, `0x19c2`). The live phone FDT has no BAM
+`iommus` property. That directly confirms the difference under test.
+
+The current release has 93 manifest-listed chunks plus stale extras. All 93
+manifest chunks passed length/SHA checks, their reconstructed sparse image matches
+the published `.img.xz` byte-for-byte, and the boot SHA matches this run's
+per-run artifact. (The previous note calling the release inconsistent was
+incorrect.)
+
+The phone's existing `ipa.ko` comes from the same IPA driver patch as the
+successful 50189297953 build; that run changed only the DTS relative to the
+installed driver. A fresh boot-only test of the new DTS therefore does not need
+a rootfs/module swap. The boot image was UUID-matched and is ready, but remains
+unflashed. Live phone dmesg still contains SID `0x19c0` context faults and
+channel-3 timeouts. The teardown safety fix in commit `1e888dc` is a later,
+separate, unbuilt change and is not required for this SMMU-only test.
 
 While checking driver teardown, unloading `ipa.ko` generated repeated
 `__netif_napi_del_locked` warnings through `bam_teardown()`. Source review found
