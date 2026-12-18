@@ -11,4 +11,6 @@ cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
 dtc -I dts -O dtb -o "$tmp/tree.tmp" "$tmp/source.tmp"
 test "$(fdtget "$tmp/tree.tmp" / compatible)" = "razer,aura qcom,sdm845"
 test "$(fdtget -tx "$tmp/tree.tmp" / qcom,msm-id)" = "141 20000"
+test "$(fdtget -tx "$tmp/tree.tmp" / qcom,board-id)" = "8 0"
+python3 check_memory.py "$tmp/tree.tmp"
 echo "Aura DTB compiled and identifiers verified"

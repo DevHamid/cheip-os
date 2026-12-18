@@ -32,12 +32,24 @@ A newer build may reorder fragments. Keep images outside this repository.
 
 The Android base tree maps qupv3_se14_i2c to 0xa98000, which matches
 mainline i2c14. Both overlays describe Synaptics DSX. They also include
-NT36830 dual-DSI panel configurations. Confirm the active panel and board
-revision from the running device before choosing timings or power sequences.
+NT36830 dual-DSI panel configurations. The running LineageOS 22.2 device identifies as RC2 PVT.
+Its touchscreen resolves to i2c@a98000/synaptics_dsx@20. The display
+selection is mdss_dsi_nt36830_wqhd_dualdsi_extclk_cmd_10bit. Android
+reports 1440 × 2560 at 48, 50, 60, 90 and 120 Hz.
+
+## Memory layout
+
+The PVT merged tree reports board ID 8,0. The standalone tree uses this
+value pending bootloader tests. The Android base tree alone uses 0,0.
+Linux 6.18 sdm845.dtsi splits the Android removed_region into several
+adjacent reservations. Keep those upstream definitions. The board adds
+36 MiB for the splash buffer and 16 MiB for FIH NV, ramoops and FIH data.
+The check script tests fixed ranges for overlaps and required coverage.
+Dynamic allocations and bootloader changes still need runtime validation.
 
 ## Next hardware work
 
-1. Compare live reserved-memory ranges and PMIC rails against sdm845.dtsi.
+1. Map PMIC rails and confirm dynamic reservations.
    Confirm the bootloader's DT selection and whether it applies vendor overlays.
 2. Establish an early logging path and USB peripheral mode with storage
    disabled. Check the Type-C controller and redriver wiring first.
