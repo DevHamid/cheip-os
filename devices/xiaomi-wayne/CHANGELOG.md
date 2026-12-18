@@ -419,8 +419,8 @@ They are now installed by the phone's own package, so every future image will
 contain them automatically. The first image build with them failed for a
 technical reason: the packaging tool tried to "strip" (shrink) the firmware
 files as if they were programs. Firmware is not a program, so we told the tool
-to leave these files alone, and the next build should carry them into the
-image.
+to leave these files alone. The next build finished successfully, and a check
+of the finished image finds all the new firmware files inside it.
 
 One honest note: the vendor zip's internal block map did not match its data,
 so it was not used to rebuild the whole vendor partition. The files above came

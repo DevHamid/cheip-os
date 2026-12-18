@@ -1089,4 +1089,6 @@ Where the vendor files are: `vendorUP.zip` is a 299,766,533-byte asset of the wa
 
 Run 50269860918 (head 773c22f) failed in the device package, not the kernel: abuild's default "Stripping binaries" pass ran `/usr/sbin/strip` on `usr/lib/firmware/a512_zap.b00` and aborted with `has no sections`. Fixed in pkgrel 8 by adding `!strip` to `options` - firmware blobs are never stripped.
 
+Run **50276980375** (head e9077c0, pkgrel 8) **succeeded**: the kernel package built with `0011-ipa-uc-late-load.patch` applied (the only kernel change in the run), and a byte scan of the decompressed `xiaomi-wayne.img` (1,212,153,856 B) finds `a512_zap.mbn`, `a512_zap.b00`, `a512_zap.b01`, `a512_zap.b02`, `crbtfw21.tlv` and `crnv21.bin`. Each name appears at three offsets - the live directory entry plus the ext4 metadata backups - so the files are really in the image, not just in a build log. On-device proof (GPU runs the zap shader; hci0 reports the real BD address) still needs the phone.
+
 Note on the vendor zip: its `vendor.new.dat.br` does not match its `vendor.transfer.list` (the list covers 5,810 blocks while the brotli stream decompresses to 559,542,272 bytes), so the vendor ext4 image was not reconstructed from it. The two firmware sets above came from sources that do not depend on that mapping.
