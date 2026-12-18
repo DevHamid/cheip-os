@@ -973,3 +973,23 @@ jobs. Manual multi-device builds remain possible by explicitly entering more
 codenames. The resource guardrails are now on `main` at `f385c9d`; the
 workflow-only push did not start shell/Pages/image jobs. They are registered as
 active, but their reduced triggers have not yet been exercised by a code change.
+
+### Adapted the OpenWrt DMS recovery after a live QMI check
+
+Inspected `DevHamid/wayne-openwrt`: `scripts/modem-boot-trigger.init` requests
+DMS online after the modem reaches PIL-online, before DPM/ModemManager, and
+`wayne-modem-ready` repeats that recovery before polling. The same failure state
+was present on this phone: QMI DMS reported `shutting-down`. A direct
+`qmicli -d qrtr://0 --dms-set-operating-mode=online` succeeded and a fresh DMS
+read returned `online`, but NAS stayed `not-registered-searching` with CS/PS
+`detached`, radio interface `none` and data capability `0`. There was still no
+`rmnet_ipa*` device and `mmcli -L` remained empty. This proves DMS recovery is
+relevant but not sufficient for IPA netdev creation.
+
+Added a systemd oneshot before ModemManager. It waits a bounded time for DMS,
+changes only the known `shutting-down` state, sends the setter once, and requires
+an `online` readback. Added `qmi-utils` explicitly for `qmicli`; the unit is
+enabled by the device package. The existing `ipa` initramfs addition is the
+separate early-load test. Offline helper tests pass (4/4), shell syntax and
+`git diff --check` pass. No image build or flash has happened; both changes are
+unverified on the next boot. No userdata was written.

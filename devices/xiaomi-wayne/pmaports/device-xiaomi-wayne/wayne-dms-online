@@ -1,0 +1,51 @@
+#!/bin/sh
+# Restore only the observed QMI DMS shut-down state before ModemManager probes.
+# This changes the modem's runtime radio mode; it never touches NV/EFS.
+set -eu
+
+QMICLI=${QMICLI:-/usr/sbin/qmicli}
+WAIT_TRIES=${WAIT_TRIES:-10}
+VERIFY_TRIES=${VERIFY_TRIES:-3}
+
+log() { logger -t wayne-dms-online "$*" 2>/dev/null || :; }
+mode_read() {
+    timeout 4 "$QMICLI" -d qrtr://0 --dms-get-operating-mode 2>/dev/null |
+        awk -F "'" '/^[[:space:]]*Mode:/ { print $2; exit }'
+}
+
+# Wait for the modem's DMS service to appear; never send a setter on an
+# unreadable/unknown response.
+i=0
+mode=
+while [ "$i" -lt "$WAIT_TRIES" ]; do
+    mode=$(mode_read || :)
+    case "$mode" in
+        online) log 'DMS already online'; exit 0 ;;
+        shutting-down) break ;;
+    esac
+    sleep 1
+    i=$((i + 1))
+done
+
+if [ "$mode" != shutting-down ]; then
+    log "DMS mode not safely identified (mode=${mode:-unreadable}); no change made"
+    exit 1
+fi
+
+# Exactly one state-changing request; do not retry an uncertain QMI send.
+if ! timeout 8 "$QMICLI" -d qrtr://0 --dms-set-operating-mode=online; then
+    log 'DMS online request failed or timed out; no retry'
+    exit 1
+fi
+
+# Verify with independent readback. A successful setter reply alone is not proof.
+i=0
+while [ "$i" -lt "$VERIFY_TRIES" ]; do
+    mode=$(mode_read || :)
+    [ "$mode" = online ] && { log 'DMS online confirmed'; exit 0; }
+    sleep 1
+    i=$((i + 1))
+done
+
+log "DMS online readback failed (mode=${mode:-unreadable})"
+exit 1

@@ -299,6 +299,18 @@ no phone partitions have been written for it. Next: CI-build a run-pinned image,
 inspect its initramfs for IPA + required dependencies, then only test with an
 exact fresh backup of p58 and a readback hash check.
 
+The matching OpenWrt fix is concrete: `scripts/modem-boot-trigger.init` sets
+QMI DMS online after the modem reaches PIL-online and before DPM/ModemManager;
+`wayne-modem-ready` also revives DMS before its readiness poll. On this phone,
+the DMS mode was actually `shutting-down`. Setting it online succeeded and
+readback confirmed `online`, but NAS still reported searching/detached, data
+capability 0, and no radio interface; no `rmnet_ipa*` appeared and `mmcli -L`
+remained empty. Therefore DMS recovery is a real contributing fix, not a proven
+standalone solution for the missing IPA netdev. I added a bounded systemd
+oneshot that only changes the explicitly observed `shutting-down` state, verifies
+the result, and orders before ModemManager. It is source-only and unbuilt; the
+initramfs IPA-load experiment remains required. No userdata was touched.
+
 all 93 chunks in its active manifest passed length/SHA checks and reconstruct the
 published `.img.xz` byte-for-byte. The boot image hash also matches the per-run
 artifact. Run `50189297953` succeeded; the follow-up teardown patch still needs
