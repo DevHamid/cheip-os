@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=8
+pkgrel=9
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -86,6 +86,8 @@ source="deviceinfo
 	a512_zap.b02
 	crbtfw21.tlv
 	crnv21.bin
+	ucm-X6X-longname.conf
+	ucm-X6X-HiFi.conf
 	$pkgname.post-install"
 
 build() {
@@ -131,4 +133,16 @@ package() {
 	# BTFM.bin, FAT16, files IMAGE/CRBTFW21.TLV and IMAGE/CRNV21.BIN).
 	install -Dm644 "$srcdir"/crbtfw21.tlv "$pkgdir"/usr/lib/firmware/qca/crbtfw21.tlv
 	install -Dm644 "$srcdir"/crnv21.bin "$pkgdir"/usr/lib/firmware/qca/crnv21.bin
+	# ALSA UCM2 profile for the Mi 6X sound card. alsa-lib looks a card up as
+	# ucm2/conf.d/${CardDriver}/${CardLongName}.conf - here sdm660/Xiaomi
+	# Mi 6X - so the file name must keep the spaces; it is stored in source=
+	# as ucm-X6X-longname.conf because abuild splits source on whitespace.
+	# The HiFi verb is standalone (no dependency on
+	# alsa-ucm-conf-qcom-sdm660) and enables speaker, earpiece, mic,
+	# headphones and headset mic. See devices/xiaomi-wayne/audio/ucm2/README.md
+	# for the offline validation and what still needs the phone.
+	install -Dm644 "$srcdir"/ucm-X6X-longname.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
+	install -Dm644 "$srcdir"/ucm-X6X-HiFi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/X6X/HiFi.conf
 }

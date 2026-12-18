@@ -1101,4 +1101,11 @@ The WAY-026 audit found that nothing pinned what the kernel build actually compi
 
 Current set passes: `OK: 11 kernel patches match MANIFEST.md`. No image rebuild needed for this change.
 
+### 2026-12-18 - WAY-017 PSCI DT patch (0012) and the UCM2 audio profile
+
+Two workers delivered; both artifacts were verified before being accepted.
+
+- `kernel/0012-arm64-dts-qcom-sdm630-psci-power-domains.patch` (sha256 `b2c25cdcd5c2cd5587c895e11efb8b733074f6eb86ed44330ff94180354a8854`, 10 hunks, +95/-1): one PSCI power domain per CPU plus the two cluster domains, every state kept at retention level. Independent check: fetched `sdm630.dtsi` from `sdm660-mainline/linux@v7.2.15-sdm660`, applied `0002`, then `git apply --check 0012` -> exit 0. MANIFEST.md updated, `patch-manifest-check.py` -> `OK: 12 kernel patches match MANIFEST.md`. Not built, not booted.
+- UCM2 profile for the `X6X` card: `ucm-X6X-longname.conf` (installed as `conf.d/sdm660/Xiaomi Mi 6X.conf` - the lookup key is driver + long name, never the short name) and `ucm-X6X-HiFi.conf` (standalone HiFi verb: speaker via TAS2557, earpiece, mic, headphones, headset mic). The worker validated both files with alsa-lib's parser and the ALSA `ucm-validator2` tool against the pinned sdm660 UCM tree (zero errors, coverage proven with an injected bogus device); `alsaucm` itself cannot run without a sound card. Wired into `device-xiaomi-wayne` pkgrel 9; `sh -n APKBUILD` passes. Real control names, tone, and mic capture need the phone.
+
 Note on the vendor zip: its `vendor.new.dat.br` does not match its `vendor.transfer.list` (the list covers 5,810 blocks while the brotli stream decompresses to 559,542,272 bytes), so the vendor ext4 image was not reconstructed from it. The two firmware sets above came from sources that do not depend on that mapping.
