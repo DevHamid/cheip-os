@@ -345,7 +345,10 @@ jobs:
         # not the run under test - and with workers dispatching their own builds
         # the newest image is often not ours. That has already produced one
         # wrong conclusion. A per-run artifact makes a verification pinned: the
-        # sha of the boot image this run built, downloaded by run id.
+        # The per-run artifact must include the matched rootfs and manifest,
+        # not only boot.img. The rolling release is shared by concurrent workers
+        # and can have its chunks overwritten between upload and later download.
+        # Pinning boot + rootfs + manifest to this run prevents mixed generations.
         # always(): the release upload above is a convenience, this artifact is
         # the evidence. A 502 in the release step must not also discard the
         # image a 45-minute build just produced.
@@ -356,5 +359,7 @@ jobs:
           name: image-${{ env.DEV }}-${{ github.run_id }}
           path: |
             out/${{ env.DEV }}-boot.img
+            out/${{ env.DEV }}.img.xz
+            out/${{ env.DEV }}-manifest.json
             out/${{ env.DEV }}.sha256
           retention-days: 14

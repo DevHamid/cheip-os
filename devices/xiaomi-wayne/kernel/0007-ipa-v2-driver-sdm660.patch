@@ -321,7 +321,7 @@ new file mode 100644
 index 0000000..d361e9f
 --- /dev/null
 +++ b/drivers/net/ipa/bam.c
-@@ -0,0 +1,515 @@
+@@ -0,0 +1,516 @@
 +// SPDX-License-Identifier: GPL-2.0
 +
 +/* Copyright (c) 2020, The Linux Foundation. All rights reserved.
@@ -597,6 +597,7 @@ index 0000000..d361e9f
 +	if (!channel->dma_subsys)
 +		return;		/* Ignore uninitialized channels */
 +
++	napi_disable(&channel->napi);
 +	netif_napi_del(&channel->napi);
 +}
 +
@@ -623,7 +624,7 @@ index 0000000..d361e9f
 +
 +	mutex_lock(&bam->mutex);
 +
-+	channel_id = BAM_CHANNEL_COUNT_MAX;
++	channel_id = BAM_CHANNEL_COUNT_MAX - 1;
 +	do
 +		bam_channel_teardown_one(bam, channel_id);
 +	while (channel_id--);

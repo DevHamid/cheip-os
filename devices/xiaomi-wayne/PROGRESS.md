@@ -892,3 +892,44 @@ built with. Flashing only the boot partition (keeping your data) made the
 phone stop at its debug shell because it could not find its root. New tool
 `tools/patch-boot-cmdline.py` rewrites those two UUIDs (and the log level)
 in the boot image before flashing, so boot-only updates work.
+
+|50189297953| Port images | `ipa2-port`, `ui: none`, `ubuntu-24.04-arm` | verify ccache fix and build BAM-SMMU DTS change | **success** — boot.img artifact downloaded (23,085,056 B); rolling `ports` image manifest is stale/inconsistent (91 chunks in manifest vs 135 release assets), so no rootfs assembled |
+
+## 2026-12-18
+### IPA retest blocked by stale rolling artifact; BAM cleanup defect found
+
+Run `50189297953` succeeded after the ccache permission fix. Its boot artifact
+`/opt/data/build/ipa4/xiaomi-wayne-boot.img` is 23,085,056 bytes, begins with
+`ANDROID!`, and matches the artifact SHA256 (`e0fad0a9…`). Patched the two
+36-byte cmdline UUID fields to match the currently installed boot/root
+partitions, changing exactly 60 bytes; staged as
+`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img` (SHA256
+`dd77de17…`). This is prepared only — **not flashed**.
+
+The rolling release manifest is out of sync: it lists 91 chunks, while the
+release asset list contains 135 chunk assets, many around 1 KiB. The image
+cannot be safely assembled from that release. The phone remains on its previous
+image; live read-only checks showed old `loglevel=7`, SID `0x19c0` SMMU
+translation faults, channel-3 timeouts and `error -110 awaiting init driver
+response`. The DTS fix has not been hardware-tested.
+
+While checking driver teardown, unloading `ipa.ko` generated repeated
+`__netif_napi_del_locked` warnings through `bam_teardown()`. Source review found
+that teardown deleted enabled NAPI instances and initialized its reverse index
+at 20 although the array has valid indices 0–19. Patched `bam.c` in
+`0007-ipa-v2-driver-sdm660.patch` to disable NAPI before deletion and start at
+19. `git apply --stat` parses the patch; this change is not yet built or tested.
+The phone remains up and the module was reloaded after diagnosis.
+
+**Correction to the earlier IPA entry:** the claim that `unexpected
+init_completed response` proves incompatible uC firmware was wrong. The handler
+prints it when INIT_COMPLETED arrives after `uc_powered` is already false.
+Current evidence indicates a late response after the timeout; firmware
+compatibility remains unknown. The earlier claim that the SMMU fix had been
+rebuilt was also premature: although this run succeeded, the rolling image and
+module artifacts are inconsistent, and no matching `ipa.ko` from this run was
+installed. No hardware conclusion about the fix can be made yet.
+
+Next: repair rolling artifact publication so each build provides a consistent
+boot image, rootfs/module and manifest; build again with the BAM teardown fix;
+then test the matched image on the phone.

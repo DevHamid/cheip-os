@@ -243,44 +243,33 @@ matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
 
 ## IPA v2 port: first hardware result (2026-12-17)
 
-Booted the `ipa2-port` image on wayne (kernel `7.2.15-sdm660`, p58 only, installed
-rootfs kept). The new `ipa.ko` (270336 B, from the `ports` image, sha
-`a91b8480...`) loads and **binds** to the DTB node:
+**Critical new result — the BAM/IOMMU fix still has not been tested on the phone.**
+Run 50189297953 succeeded and its boot image is staged as
+`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. But the rolling `ports`
+release is stale: its manifest lists only 91 image chunks while the release now
+contains 135, including many 1-KiB placeholders. Do not assemble or flash that
+rootfs. The staged boot image is a valid 23,085,056-byte Android boot image;
+its two UUIDs were patched to the phone's installed partitions, with only 60
+bytes changed. A read-only check of the phone confirms it still runs the previous
+7.2.15 image with `loglevel=7`, and dmesg still has SID `0x19c0` SMMU faults,
+channel-3 timeouts and an `-110` init-response timeout.
 
-    ipa 147c0000.ipa: IPA driver initialized
-    ipa 147c0000.ipa: transaction timeout (ch3, 4 TREs)
-    ipa 147c0000.ipa: transaction timeout (ch3, 4 TREs)
-    ipa 147c0000.ipa: IPA driver setup completed successfully
-    ipa 147c0000.ipa: unexpected init_completed response
+A fresh live repro exposed a separate **BAM cleanup bug** in the IPA port:
+unloading `ipa.ko` warns repeatedly in `__netif_napi_del_locked()` via
+`bam_teardown()`. The teardown code originally calls `netif_napi_del()` on
+enabled NAPI instances and starts its reverse loop at index 20 for an array of
+20 (valid indices 0–19). The working-tree patch now disables NAPI before delete
+and starts the loop at 19. Patch syntax parses (`git apply --stat`), but no kernel
+build has tested these latest edits yet. The module was reloaded for diagnosis;
+the phone remains up and screen-off service is active.
 
-So the register base, shared memory, IRQs, clock and DT binding are all correct
-enough to probe and configure the hardware. Two defects remain:
-
-- **SMMU context fault (fixed in c0954b6, pending re-test).**
-  `arm-smmu 16c0000.iommu: Unhandled context fault: fsr=0x402, iova=0xfcd382c8,
-  SID=0x19c0`. The `ipa` node is SMMU-attached but the `ipa_bam` dma-controller
-  was not, so `bam_dma` allocated descriptors/SG buffers as physical addresses
-  that stream 0x19c0 cannot translate. That is what the ch3 timeouts are: the
-  BAM never reads the 4 TREs, so `ipa_trans_commit_wait()` expires after 100 ms.
-  Fix: identical `iommus` fwspec on the BAM node so both devices share one
-  IOMMU group (a narrower fwspec would make two groups fight over 0x19c0).
-- **IPA microcontroller does not accept the init command.**
-  `unexpected init_completed response` means the uC answered with an opcode the
-  driver does not expect. The driver requests `ipa_fws.mdt` (`firmware-name`
-  resource), but there is no `ipa_fws` partition on this phone and no IPA
-  firmware on the rootfs, so whatever the uC runs is not the firmware this
-  driver expects. Open item.
-
-### Reboot hazard (from the same session)
-The freshly built boot image carries the *build's* `pmos_root_uuid` /
-`pmos_boot_uuid`, not the installed rootfs's, so the initramfs cannot find its
-root and drops to the debug shell:
-
-    Trying to mount subpartitions for 10 seconds...
-    ERROR: failed to mount subpartitions!
-
-Recovery: the debug shell is reachable by holding **Volume-Down** during boot
-(telnet `172.16.42.1:23`). From it, `losetup -fP /dev/mmcblk1p61` + `blkid`
-gives the real UUIDs. Patch them into the boot image *before* flashing with
-`tools/patch-boot-cmdline.py` (also fixes `loglevel=7`, which keeps the panel
-awake).
+Next: commit/push the cleanup fix and docs, build again, obtain a fresh matching
+image/driver artifact rather than combining this boot image with the stale rolling
+release, then test the SMMU fix on hardware.
+**Boot-image UUID hazard (resolved for the staged image):** Fresh images carry
+build-time `pmos_root_uuid` / `pmos_boot_uuid`; if these do not match the
+installed partitions, initramfs fails to find root and drops to the debug shell.
+The staged boot image has been patched with the phone's actual UUIDs using
+`tools/patch-boot-cmdline.py`. Recovery remains: hold Volume-Down during boot to
+reach telnet `172.16.42.1:23`, run `losetup -fP /dev/mmcblk1p61` + `blkid` to
+read the UUIDs, then patch before flashing.
