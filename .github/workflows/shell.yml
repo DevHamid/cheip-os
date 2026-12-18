@@ -3,7 +3,19 @@ name: Shell (test e screenshot)
 on:
   push:
     branches: [main]
+    paths:
+      - "shell/**"
+      - "translations/**"
+      - "RELEASE"
   pull_request:
+    paths:
+      - "shell/**"
+      - "translations/**"
+      - "RELEASE"
+
+concurrency:
+  group: shell-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -54,6 +66,7 @@ jobs:
           ls ../screens-apps
       - name: App pictures on shell-dev (to look at them on the phone or anywhere)
         if: github.event_name == 'push'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
