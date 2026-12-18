@@ -270,3 +270,21 @@ The staged boot image has been patched with the phone's actual UUIDs using
 `tools/patch-boot-cmdline.py`. Recovery remains: hold Volume-Down during boot to
 reach telnet `172.16.42.1:23`, run `losetup -fP /dev/mmcblk1p61` + `blkid` to
 read the UUIDs, then patch before flashing.
+
+## CI resource controls (2026-12-18)
+A read-only scan of the 100 most recent repository runs found at least 34
+`Shell (test e screenshot)` runs (~12.30 runner-job hours), 30 `Sito installer`
+runs (~4.24 hours), and 22 `Port images` runs (~11.70 hours) within the last
+seven days. All 34 shell runs failed at the final optional screenshot upload to
+`shell-dev`, after tests/builds had already run. The Actions billing-usage API
+was not available to this token, so these are measured job durations, not a
+billing statement.
+
+Mitigations pushed on `ipa2-port`: shell tests now run only when shell sources,
+translations, RELEASE, or their own workflow change; same-ref duplicate shell
+and image builds cancel older runs; Pages no longer redeploys for arbitrary
+`devices/**` changes (only device/install metadata); the image workflow defaults
+to one device (`xiaomi-wayne`); and failure to publish optional screenshots no
+longer marks the shell test job failed. Manual multi-device builds remain
+possible by explicitly entering more codenames. These are workflow source edits;
+GitHub has not yet run them on `main`.
