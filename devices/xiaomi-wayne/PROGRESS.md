@@ -1109,3 +1109,16 @@ Two workers delivered; both artifacts were verified before being accepted.
 - UCM2 profile for the `X6X` card: `ucm-X6X-longname.conf` (installed as `conf.d/sdm660/Xiaomi Mi 6X.conf` - the lookup key is driver + long name, never the short name) and `ucm-X6X-HiFi.conf` (standalone HiFi verb: speaker via TAS2557, earpiece, mic, headphones, headset mic). The worker validated both files with alsa-lib's parser and the ALSA `ucm-validator2` tool against the pinned sdm660 UCM tree (zero errors, coverage proven with an injected bogus device); `alsaucm` itself cannot run without a sound card. Wired into `device-xiaomi-wayne` pkgrel 9; `sh -n APKBUILD` passes. Real control names, tone, and mic capture need the phone.
 
 Note on the vendor zip: its `vendor.new.dat.br` does not match its `vendor.transfer.list` (the list covers 5,810 blocks while the brotli stream decompresses to 559,542,272 bytes), so the vendor ext4 image was not reconstructed from it. The two firmware sets above came from sources that do not depend on that mapping.
+
+### 2026-12-18 - live phone access restored (read-only probe)
+
+`ssh cheip@172.16.42.1` from the PC works with a key (user ran ssh-copy-id). The running system is the boot-only flash: kernel `7.2.15-sdm660` (new) on an old rootfs (`device-xiaomi-wayne-0.1-r5`, `linux-xiaomi-wayne-7.2.15-r2`, Nura edge). Observed as cheip (no root - sudo requires a password, dmesg_restrict=1):
+- GPU/display: `card1`, `renderD128`, `card1-DSI-1`; MDP5 bound (`qcom,sdm660-mdp5`).
+- Camera: `/dev/video0-5`, `media0`, `iio:device2-5`.
+- Modem data: `rmnet_ipa0` exists (state down); `usb0` up (172.16.42.1), `wlan0` down; no internet on the phone, so `apk` cannot fetch.
+- Bluetooth: `hci0` UP-able controller, BD address `02:00:5D:5E:9C:D2` (default - the real NVM is not in this rootfs), state DOWN.
+- Audio: card 0 `X6X` (sdm660, "Xiaomi Mi 6X") with `controlC0` and 4 PCM devices in /dev/snd; mixer access needs group `audio` (cheip has only wheel/netdev/plugdev). Existing UCM: `conf.d/sdm660/X6X.conf` and `Xiaomi Mi 6X.conf` both just include `/Xiaomi/jasmine/HiFi.conf`.
+- Power: `mem_sleep=[s2idle]` (deep available), battery 100% / 4382801 uV / Full.
+- Storage: / 10% of 5.3G, /boot 63% of 454M.
+
+Blocked: root is required for dmesg, firmware installs, mixer access and package upgrades; sudo asks for a password I do not have.
