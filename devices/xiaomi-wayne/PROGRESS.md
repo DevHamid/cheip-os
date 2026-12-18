@@ -920,10 +920,11 @@ incorrect.)
 The phone's existing `ipa.ko` comes from the same IPA driver patch as the
 successful 50189297953 build; that run changed only the DTS relative to the
 installed driver. A fresh boot-only test of the new DTS therefore does not need
-a rootfs/module swap. The boot image was UUID-matched and is ready, but remains
-unflashed. Live phone dmesg still contains SID `0x19c0` context faults and
-channel-3 timeouts. The teardown safety fix in commit `1e888dc` is a later,
-separate, unbuilt change and is not required for this SMMU-only test.
+a rootfs/module swap. The UUID-matched boot image remains unflashed. Read-only
+checks confirm current p58 SHA `de6ca6a8…` differs from
+`/boot/boot.p58.pre-ipa2.img` SHA `c768fcbf…`; that saved image is the older
+pre-IPA2 fallback, not a copy of the current boot. A new exact p58 backup and
+readback verification are required immediately before the SMMU-only write.
 
 While checking driver teardown, unloading `ipa.ko` generated repeated
 `__netif_napi_del_locked` warnings through `bam_teardown()`. Source review found
