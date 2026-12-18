@@ -938,12 +938,16 @@ broke QMI, and produced no netdev. The next safe experiment is to build and
 flash an image that loads IPA from initramfs before modem startup, with a fresh
 verified p58 backup first. Userdata remains untouched; screen blanking is active.
 
-The separate BAM teardown cleanup in commit `1e888dc` remains unbuilt: unloading
-the current module warns in `__netif_napi_del_locked()`. Do not unload the live
-module again until the `napi_disable()` + corrected reverse-loop patch is built.
-The existing old `pre-ipa2` backup is retained as a fallback; the fresh exact
-pre-flash backup is the immediate rollback image.
-
+I added `ipa` to `pmaports/device-xiaomi-wayne/modules-initfs` to test loading
+IPA early enough to catch the modem's startup notification. This is source-only
+and unverified: no build or flash yet. Next is a run-pinned CI build, artifact
+inspection of the initramfs and module dependencies, then a fresh exact p58
+backup before any hardware test. The prior full 64 MiB boot backup remains
+intact. Userdata has not been written.
+Separately, the BAM teardown cleanup in commit `1e888dc` remains unbuilt. It
+addresses the `__netif_napi_del_locked()` warning observed on module unload; do
+not unload the live module until that patch is built. The old `pre-ipa2` backup
+remains as another fallback.
 Correction: the old claim that the current release chunks were inconsistent was
 wrong. The 93 manifest-listed chunks validate and reconstruct the published
 image; extra release assets are unreferenced leftovers. The module extracted
