@@ -34,9 +34,10 @@ expensive each one is:
   not a new driver.
 - **Audio** — a real port: `sound/soc/qcom/` has no sdm660 machine driver.
 - **Mobile data** — a different driver family (the phone has IPA v2.6L; mainline
-  starts at v3.1). The experimental driver now binds and initializes on hardware,
-  but DMA still faults at the SMMU; mobile data is not working yet. See
-  [PROGRESS.md](PROGRESS.md) for the pending fix test.
+  starts at v3.1). The experimental driver now initializes on-device, and the
+  BAM/SMMU DMA fault is fixed and verified. Mobile data still does not work:
+  ModemManager cannot find the modem's network port, so cellular remains an
+  open integration task. See [PROGRESS.md](PROGRESS.md).
 - **CPU frequency scaling** — a real port too: no clock driver and no voltage
   table in mainline at any version, so the phone runs at fixed clocks and runs
   warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).

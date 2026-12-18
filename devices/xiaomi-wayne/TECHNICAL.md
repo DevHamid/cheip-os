@@ -180,10 +180,12 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
   this image; it failed `203/EXEC` → start-limit-hit → no text on the panel (the
   "black screen after the boot log"). Fixed with a drop-in using busybox
   `/sbin/getty` (`getty-tty1-busybox.conf`).
-- **Mobile data is the one real gap.** Modem QMI works (IMEI readable via
-  `qmicli -d qrtr://0 --dms-get-ids`), but ModemManager logs `Failed to find a
-  net port in the QMI modem` and `mmcli -L` is empty: rmnet needs IPA, and
-  mainline `drivers/net/ipa/` has no v2.x table (sdm660 = IPA v2.6L).
+- **Mobile data remains unproven.** The IPA v2.6L driver now binds and completes
+  setup on-device after the BAM/SMMU fix, but no `rmnet`/`wwan` network
+  interface appears. `mmcli -L` is empty and ModemManager says it cannot find a
+  net port in the QMI modem. QMI DMS/UIM work. This is now a kernel-to-modem
+  netdev/IPA integration problem, not the previously suspected missing IPA
+  driver or SMMU fault. See the latest hardware result below.
 - **Deep idle.** The `cpuidle.off=1` workaround has been **removed** (patch
   0002 keeps only the retention idle state per CPU, so nothing cpuidle can
   enter powers a CPU down; the flag is absent from the built images, verified
@@ -191,10 +193,12 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
   board must boot clean on the retention-only description across reboots, and
   the standby-current drop must be measured. Deep cluster states return with
   the PSCI power-domain series, not before.
-- **Modem.** The node, the firmware names and the rmtfs/qrtr plumbing all exist
-  and the built DTB is proven to carry them (run 49654958218; `FEATURES.md`).
-  What is missing is `ModemManager` in the image, and after that the SIM. Until
-  then this is a Wi-Fi tablet, not a phone.
+- **Modem control plane: SIM/QMI works; mobile data remains open.** QMI DMS/UIM
+  answer and the SIM is detected. ModemManager is installed and active, but it
+  cannot create a modem because its QMI modem has no associated net port. The
+  experimental IPA v2.6L driver now binds and clears setup; the BAM/SMMU fix is
+  verified. No rmnet/wwan interface appears yet. This remains a netdev/IPA
+  integration task, not merely a missing daemon. See [PROGRESS.md](PROGRESS.md).
 - **Panel variants.** The Mi A2 DTS lists one panel (Tianma TL060FVXS16-00).
   If this phone shipped a BOE panel, the screen stays black on boot while
   everything else works — that is the single most likely first-boot surprise.
@@ -235,62 +239,66 @@ vendor device tree. Findings:
   Neither the IPA nor the BAM range (`0x14784000 + 0x27000`) overlaps any
   other `/soc` node.
 
-### Why a boot-only flash cannot test this
-`CONFIG_QCOM_IPA=m`: the driver is a **module** that lives in the rootfs image,
-not in `boot.img`. Flashing only `p58` boots the new kernel and DTB but keeps
-the old `ipa.ko`, which will not bind to the new node. A real test needs the
-matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
+### Why the first IPA test needed a module
+`CONFIG_QCOM_IPA=m`, so a boot-only image does not change the module in the
+installed rootfs. The initial hardware test therefore installed the driver
+module separately. For the BAM/SMMU retest, the currently installed module was
+already the same driver source as run `50189297953`; that run changed the DTS,
+not the IPA driver. Thus the matched-UUID boot-only image was sufficient to
+verify the SMMU mapping without touching the rootfs.
 
-## IPA v2 port: first hardware result (2026-12-17)
+## IPA v2 port: hardware progress (2026-12-18)
 
-**Critical new result — the BAM/IOMMU fix still has not been tested on the phone.**
-Run 50189297953 succeeded and its boot artifact is staged as
-`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. The boot image SHA-256
-matches the per-run artifact. I parsed its appended FDT directly: both
-`/soc@0/ipa@147c0000` and `/soc@0/dma-controller@14784000` carry the identical
-IOMMU specifier list `(phandle 0x85, SID 0x19c0), (phandle 0x85, SID 0x19c2)`.
-The phone's *live* FDT has those `iommus` on the IPA node but no `iommus` file
-on the BAM node, confirming that the staged boot image contains the exact
-hardware fix that is missing from the installed boot image.
+The BAM/SMMU fix is now **verified on the phone**. Run `50189297953` built the
+boot image containing the fix. I parsed its appended FDT before flashing: both
+`/soc@0/ipa@147c0000` and `/soc@0/dma-controller@14784000` carried the same
+IOMMU stream IDs (`0x19c0`, `0x19c2`). The phone's previous live FDT had the
+IPA mapping but no BAM mapping.
 
-The rolling `ports` release has extra chunk assets from older builds; this is
-expected because upload uses `--clobber` but does not delete chunks beyond the
-current manifest. I validated all 93 manifest chunks against their lengths and
-SHA-256, reconstructed the sparse image and byte-compared it with the published
-`.img.xz` payload. The installed IPA module's source is the same as this run's
-driver patch; the only later driver change is the unbuilt NAPI teardown fix in
-commit `1e888dc`. The staged boot image is valid (23,085,056 bytes, `ANDROID!`)
-and its UUIDs are patched to the phone's installed partitions (60 bytes changed).
-**It is not flashed.** A read-only check of the phone confirms it still runs the previous
-7.2.15 image with `loglevel=7`, and dmesg still has SID `0x19c0` SMMU faults,
-channel-3 timeouts and an `-110` init-response timeout. The saved
-`/boot/boot.p58.pre-ipa2.img` is 64 MiB and bootable-looking (`ANDROID!`), but its
-SHA-256 (`c768fcbf…`) differs from the current p58 (`de6ca6a8…`): it is the older
-pre-IPA2 rollback image, not a backup of the currently running boot image. Before
-the SMMU test, take and verify a fresh p58 backup of the exact current image, then
-write only p58 and keep the old backup as the fallback.
+The 23,085,056-byte Android boot image was patched to the installed root/boot
+UUIDs and written to **p58 only**. Before writing, a fresh full 64 MiB backup of
+the current p58 was made at
+`/boot/boot.p58.pre-smmu-50189297953-20261209-182241.img`; its SHA matched the
+live partition exactly (`de6ca6a8…`). Readback of exactly the image length after
+the write matched the staged image SHA (`dd77de17…`). No rootfs or userdata
+partition was written. The phone rebooted into kernel `7.2.15-sdm660`.
 
-A fresh live repro exposed a separate **BAM cleanup bug** in the IPA port:
-unloading `ipa.ko` warns repeatedly in `__netif_napi_del_locked()` via
-`bam_teardown()`. The teardown code originally calls `netif_napi_del()` on
-enabled NAPI instances and starts its reverse loop at index 20 for an array of
-20 (valid indices 0–19). The working-tree patch now disables NAPI before delete
-and starts the loop at 19. Patch syntax parses (`git apply --stat`), but no kernel
-build has tested these latest edits yet. The module was reloaded for diagnosis;
-the phone remains up and screen-off service is active.
+After reboot, I manually loaded the already-installed `ipa.ko`. The live device
+tree now shows IPA and BAM in IOMMU group 0 with the identical stream IDs. The
+IPA driver reports `initialized` and `setup completed successfully`; within the
+observed boot/test period there are **zero** SID `0x19c0` translation faults,
+channel-3 transaction timeouts, or `-110` init-response timeouts. This validates
+the BAM/SMMU fix. The driver still prints `unexpected init_completed response`;
+its cause remains unresolved and it is not proof by itself that cellular works.
 
-Next: CI run for commit `1e888dc` is needed to compile the BAM teardown fix and
-produce a run-pinned full image. GitHub currently rejects dispatch with HTTP 422
-`Actions has been disabled for this repository` while API settings report
-`enabled: true` and workflow `active`. That inconsistency is the current blocker;
-the SMMU fix remains untested on-device.
-**Boot-image UUID hazard (resolved for the staged image):** Fresh images carry
-build-time `pmos_root_uuid` / `pmos_boot_uuid`; if these do not match the
-installed partitions, initramfs fails to find root and drops to the debug shell.
-The staged boot image has been patched with the phone's actual UUIDs using
-`tools/patch-boot-cmdline.py`. Recovery remains: hold Volume-Down during boot to
-reach telnet `172.16.42.1:23`, run `losetup -fP /dev/mmcblk1p61` + `blkid` to
-read the UUIDs, then patch before flashing.
+**Mobile data is still not working.** ModemManager is running but reports
+`Failed to find a net port in the QMI modem`; `mmcli -L` finds no modem and no
+`rmnet*`/`wwan*` interface exists. **Before the SSR probe**, QMI DMS read the IMEI and UIM reported the SIM
+present/USIM ready; IPA sysfs reported version 2.6L, modem TX/RX endpoint IDs
+4/5 and MAPv4 offload. After the SSR probe, QMI DMS began timing out. The
+remaining modem-data issue is above the SMMU/DMA layer: determine why the IPA
+modem netdev is not created and why the modem's QMI services stopped answering.
+
+A controlled remoteproc SSR probe was attempted to test whether the IPA driver
+missed the modem's boot event (the modem starts around 30 s after kernel boot;
+IPA was manually loaded around 216 s). Writing `stop` to remoteproc1 caused
+`ipa 147c0000.ipa: received modem stopping event`, but the command did not
+complete within 180 s. The state later read `running`, while QMI DMS timed out;
+`mmcli -L` stayed empty and no netdev appeared. A forced reboot was requested,
+but the phone has not returned to SSH: its USB gadget answers ping at
+172.16.42.1, but TCP/22 is closed and neither ADB nor fastboot enumerate. This
+is a recovery blocker; no userdata partition was written. The previous
+boot-image backup remains available, but the failure followed a remoteproc SSR
+attempt, not a boot-image write. Recover phone access before any further modem
+experiments.
+The release's extra unreferenced chunk assets are normal for a rolling release:
+all 93 chunks in its active manifest passed length/SHA checks and reconstruct the
+published `.img.xz` byte-for-byte. The boot image hash also matches the per-run
+artifact. Run `50189297953` succeeded; the follow-up teardown patch still needs
+CI. The cost-reduction workflows are on `main` (`f385c9d`). The previous Actions
+422 has not recurred in a test build, because no new costly build has been
+started since the cost controls were merged.
+
 
 ## CI resource controls (2026-12-18)
 A read-only scan of the 100 most recent repository runs found at least 34

@@ -336,7 +336,7 @@ our failure mode before we hit it.
 | firmware is requested as `mba.mbn`, then `modem.mdt`, then `modem.bNN` segments | **yes, and it confirms the DTS** — jasmine's `firmware-name = "mba.mbn", "modem.mdt"` is exactly this convention |
 | **without rmtfs the modem dies right after the MBA hand-off** — it asks for its RFSA/EFS files and gets nothing | **yes, and we are covered**: `rmtfs_mem: memory@85e00000` exists and `CONFIG_QCOM_RMTFS_MEM=m` |
 | `rmtfs -s` fails on their kernel ("Failed to get rprocfd") because 4.19 boots the modem through PIL, not remoteproc; they run `-r -o /var/lib/rmtfs` and hand-build a `/dev/qcom_rmtfs_uio1` symlink | **no** — mainline's modem *is* a remoteproc, so `-s` is the right flag and `qcom_rmtfs_mem` creates `/dev/qcom_rmtfs_uio1` itself. Their `sdm660-rmtfs-fix.patch` (moving a zero-base sharedmem node) is not needed |
-| mobile data is `rmnet` over **vendor IPA v2** (`drivers/platform/msm/ipa/ipa_v2/`) | **no** — that driver does not exist in mainline, and IPA v2.6L has no mainline driver. Data stays out |
+| mobile data is `rmnet` over **vendor IPA v2** (`drivers/platform/msm/ipa/ipa_v2/`) | **partially ported** — our experimental IPA v2.6L driver now binds and completes setup on the phone; its BAM DMA SMMU fault is fixed. But no rmnet/wwan netdev appears, so ModemManager still cannot create a modem. Driver/transport integration remains unresolved. |
 | their instability: modem-SSR panic from a QMI client handle use-after-free in `ipa_qmi_service.c` during `SUBSYS_BEFORE_POWERUP` | **no** — the fault lives inside the vendor IPA v2 driver, so mainline cannot hit it. Our SSR path is `qcom_q6v5_mss` + `qcom_sysmon` |
 | they carry `modem/registry` and `modem/radio-bin` blobs | **not needed** — our firmware comes from the phone's own partitions via `msm-firmware-loader` |
 
@@ -352,7 +352,9 @@ path and its SSR panic) are precisely the parts mainline does not contain.
 2. `rmtfs` + `ModemManager` → SIM detected, SMS works.
 3. Calls need **audio** (voice runs through ADSP), which this port does not
    have yet either.
-4. Mobile data needs **IPA v2.6**, which mainline does not have at all.
+4. Mobile data needs the IPA v2.6L transport. The experimental port now probes
+   and completes setup, but no network interface is exposed yet; see the latest
+   hardware result in [PROGRESS.md](PROGRESS.md).
 
 ## Verdict
 

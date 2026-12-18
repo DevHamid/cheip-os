@@ -896,57 +896,59 @@ in the boot image before flashing, so boot-only updates work.
 |50189297953| Port images | `ipa2-port`, `ui: none`, `ubuntu-24.04-arm` | verify ccache fix and build BAM-SMMU DTS change | **success** — exact boot artifact SHA matches release; all 93 manifest chunks validate and reconstruct the published rootfs; extra release assets are older, unreferenced chunks |
 
 ## 2026-12-18
-### IPA retest prepared; GitHub dispatch blocked; BAM cleanup defect found
+### IPA hardware test complete; modem networking remains open
 
-Run `50189297953` succeeded after the ccache permission fix. Its boot artifact
-`/opt/data/build/ipa4/xiaomi-wayne-boot.img` is 23,085,056 bytes, begins with
-`ANDROID!`, and matches the artifact SHA256 (`e0fad0a9…`). Patched the two
-36-byte cmdline UUID fields to match the currently installed boot/root
-partitions, changing exactly 60 bytes; staged as
-`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img` (SHA256
-`dd77de17…`). This is prepared only — **not flashed**.
+Run `50189297953` succeeded after the ccache permission fix. Its 23,085,056-byte
+boot artifact is a valid Android boot image (`ANDROID!`) with SHA256
+`e0fad0a9…`. I verified all 93 active manifest chunks and reconstructed the
+published image byte-for-byte. The appended FDT contains identical SMMU stream
+IDs on the IPA and BAM nodes (`0x19c0`, `0x19c2`); the previous live FDT lacked
+the BAM mapping.
 
-I verified the actual boot image from run `50189297953`, not just the source
-patch: its appended FDT gives the BAM controller exactly the same two SMMU
-stream IDs as the IPA node (`0x19c0`, `0x19c2`). The live phone FDT has no BAM
-`iommus` property. That directly confirms the difference under test.
+I patched the boot image's two UUID fields to match the installed partitions
+(changing 60 bytes; patched image SHA256 `dd77de17…`). Before flashing, I made a
+fresh 64 MiB backup of current p58 at
+`/boot/boot.p58.pre-smmu-50189297953-20261209-182241.img` and verified its SHA
+matched the live p58 (`de6ca6a8…`). Wrote only `/dev/mmcblk1p58`; exact-size
+readback matched `dd77de17…`. The phone rebooted on `7.2.15-sdm660`; rootfs and
+userdata were not written.
 
-The current release has 93 manifest-listed chunks plus stale extras. All 93
-manifest chunks passed length/SHA checks, their reconstructed sparse image matches
-the published `.img.xz` byte-for-byte, and the boot SHA matches this run's
-per-run artifact. (The previous note calling the release inconsistent was
-incorrect.)
+After reboot, manual `modprobe ipa` bound the driver. Live IPA and BAM nodes are
+in IOMMU group 0. dmesg shows `IPA driver initialized` and `IPA driver setup
+completed successfully`, with no SID `0x19c0` translation faults, channel-3
+transaction timeouts or `-110` init-response timeout in the observed run. The
+BAM/SMMU fix is hardware-verified. `unexpected init_completed response`
+remains, but alone does not prove that mobile data works.
 
-The phone's existing `ipa.ko` comes from the same IPA driver patch as the
-successful 50189297953 build; that run changed only the DTS relative to the
-installed driver. A fresh boot-only test of the new DTS therefore does not need
-a rootfs/module swap. The UUID-matched boot image remains unflashed. Read-only
-checks confirm current p58 SHA `de6ca6a8…` differs from
-`/boot/boot.p58.pre-ipa2.img` SHA `c768fcbf…`; that saved image is the older
-pre-IPA2 fallback, not a copy of the current boot. A new exact p58 backup and
-readback verification are required immediately before the SMMU-only write.
+**Cellular data is not working yet.** Before the SSR probe, QMI DMS returned the
+IMEI and UIM reported the SIM present/ready; the IPA sysfs reports v2.6L,
+modem endpoints TX=4/RX=5 and MAPv4. ModemManager logs `Failed to find a net
+port in the QMI modem`; `mmcli -L` returns none and no `rmnet*`/`wwan*` device
+exists. Restarting ModemManager after loading `rmnet` and `ipa` did not expose a
+netdev.
 
-While checking driver teardown, unloading `ipa.ko` generated repeated
-`__netif_napi_del_locked` warnings through `bam_teardown()`. Source review found
-that teardown deleted enabled NAPI instances and initialized its reverse index
-at 20 although the array has valid indices 0–19. Patched `bam.c` in
-`0007-ipa-v2-driver-sdm660.patch` to disable NAPI before deletion and start at
-19. `git apply --stat` parses the patch; this change is not yet built or tested.
-The phone remains up and the module was reloaded after diagnosis.
+A later controlled remoteproc stop/start test was attempted to test whether the
+late-loaded IPA driver missed the modem's initial boot event (modem up at ~30 s,
+IPA module loaded at ~216 s). The stop operation emitted `received modem
+stopping event` but hung past 180 s. Afterwards remoteproc read `running` but QMI
+DMS timed out. A forced reboot was requested; USB re-enumerated and the phone
+answers ping at `172.16.42.1`, but SSH/ADB/fastboot are currently unavailable.
+No userdata was written. Phone recovery is required before any further
+experiments. Details are in `TECHNICAL.md`.
 
-**Correction to the earlier IPA entry:** the claim that `unexpected
-init_completed response` proves incompatible uC firmware was wrong. The handler
-prints it when INIT_COMPLETED arrives after `uc_powered` is already false.
-Current evidence indicates a late response after the timeout; firmware
-compatibility remains unknown. The earlier claim that the rolling rootfs artifact was inconsistent was also
-wrong: the current manifest and every referenced chunk validate, and the
-reassembled disk matches the published xz image byte-for-byte. The module
-extracted from that image differs from the installed module because the phone
-still has the prior release; no matching module was copied to the device. This
-does not invalidate the boot artifact, whose hash exactly matches run
-50189297953, but the later cleanup fix in commit `1e888dc` is still unbuilt.
+The separate BAM teardown cleanup in commit `1e888dc` remains unbuilt: unloading
+the current module warns in `__netif_napi_del_locked()`. Do not unload the live
+module again until the `napi_disable()` + corrected reverse-loop patch is built.
+The existing old `pre-ipa2` backup is retained as a fallback; the fresh exact
+pre-flash backup is the immediate rollback image.
 
-On the prior dispatch attempt, GitHub returned HTTP 422 `Actions has been disabled for this repository` despite the settings API reporting `enabled: true` and workflow `active`. The owner has since re-enabled Actions; the API still reports enabled/active. No new image build has been dispatched while resource-spend safeguards are being applied.
+Correction: the old claim that the current release chunks were inconsistent was
+wrong. The 93 manifest-listed chunks validate and reconstruct the published
+image; extra release assets are unreferenced leftovers. The module extracted
+from that rootfs differed in binary hash from the installed module, but the
+source patch matches; the SMMU retest needed only the boot/DT change, and no
+module or rootfs update was done.
+
 
 ## CI spend audit and mitigations (2026-12-18)
 The API returned the 100 most recent workflow runs, all within seven days. Summed
