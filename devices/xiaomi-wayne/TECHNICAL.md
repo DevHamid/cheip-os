@@ -279,18 +279,19 @@ present/USIM ready; IPA sysfs reported version 2.6L, modem TX/RX endpoint IDs
 remaining modem-data issue is above the SMMU/DMA layer: determine why the IPA
 modem netdev is not created and why the modem's QMI services stopped answering.
 
-A controlled remoteproc SSR probe was attempted to test whether the IPA driver
-missed the modem's boot event (the modem starts around 30 s after kernel boot;
-IPA was manually loaded around 216 s). Writing `stop` to remoteproc1 caused
-`ipa 147c0000.ipa: received modem stopping event`, but the command did not
-complete within 180 s. The state later read `running`, while QMI DMS timed out;
-`mmcli -L` stayed empty and no netdev appeared. A forced reboot was requested,
-but the phone has not returned to SSH: its USB gadget answers ping at
-172.16.42.1, but TCP/22 is closed and neither ADB nor fastboot enumerate. This
-is a recovery blocker; no userdata partition was written. The previous
-boot-image backup remains available, but the failure followed a remoteproc SSR
-attempt, not a boot-image write. Recover phone access before any further modem
-experiments.
+The remoteproc test hung, then a forced reboot eventually succeeded. SSH is back
+on `7.2.15-sdm660`; QMI DMS and UIM respond again. On this clean boot, the
+modem remoteproc reached `running` at ~31 s. I manually loaded `ipa` at ~150 s;
+its driver initialized and setup completed but still produced
+`unexpected init_completed response`. There is no `rmnet_ipa*` or other modem
+netdev, and ModemManager still cannot find a QMI net port. No modem starting or
+running SSR notification appears after that late module load. This strengthens
+(but does not prove) the missed-modem-start-event hypothesis. Do not repeat the
+remoteproc stop/start experiment; it hung, left QMI unresponsive until a full
+reboot, and did not produce the interface. Next safe route: build an image with
+IPA loaded from initramfs before the modem starts, then test it only with a
+fresh verified p58 backup. The prior full 64 MiB backup remains intact; no
+userdata was written. Screen blanking remains active.
 The release's extra unreferenced chunk assets are normal for a rolling release:
 all 93 chunks in its active manifest passed length/SHA checks and reconstruct the
 published `.img.xz` byte-for-byte. The boot image hash also matches the per-run
