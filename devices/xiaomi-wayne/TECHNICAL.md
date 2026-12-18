@@ -245,12 +245,7 @@ matched ROM (boot + rootfs module), i.e. a rom-zip for this branch.
 
 **Critical new result — the BAM/IOMMU fix still has not been tested on the phone.**
 Run 50189297953 succeeded and its boot image is staged as
-`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. But the rolling `ports`
-release is stale: its manifest lists only 91 image chunks while the release now
-contains 135, including many 1-KiB placeholders. Do not assemble or flash that
-rootfs. The staged boot image is a valid 23,085,056-byte Android boot image;
-its two UUIDs were patched to the phone's installed partitions, with only 60
-bytes changed. A read-only check of the phone confirms it still runs the previous
+`/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img`. The rolling `ports` release has extra chunk assets from older builds; this is expected because upload uses `--clobber` but does not delete chunks beyond the current manifest. I validated all 93 chunks referenced by the current manifest against their length and SHA-256, reassembled the sparse image, and byte-compared it with the released `.img.xz` payload. The release boot image SHA-256 exactly matches this run's boot artifact. The staged boot image is valid (23,085,056 bytes, `ANDROID!`) and its UUIDs were patched to match the phone's installed partitions (60 bytes changed). **Not flashed.** A read-only check of the phone confirms it still runs the previous
 7.2.15 image with `loglevel=7`, and dmesg still has SID `0x19c0` SMMU faults,
 channel-3 timeouts and an `-110` init-response timeout.
 
@@ -263,9 +258,11 @@ and starts the loop at 19. Patch syntax parses (`git apply --stat`), but no kern
 build has tested these latest edits yet. The module was reloaded for diagnosis;
 the phone remains up and screen-off service is active.
 
-Next: commit/push the cleanup fix and docs, build again, obtain a fresh matching
-image/driver artifact rather than combining this boot image with the stale rolling
-release, then test the SMMU fix on hardware.
+Next: CI run for commit `1e888dc` is needed to compile the BAM teardown fix and
+produce a run-pinned full image. GitHub currently rejects dispatch with HTTP 422
+`Actions has been disabled for this repository` while API settings report
+`enabled: true` and workflow `active`. That inconsistency is the current blocker;
+the SMMU fix remains untested on-device.
 **Boot-image UUID hazard (resolved for the staged image):** Fresh images carry
 build-time `pmos_root_uuid` / `pmos_boot_uuid`; if these do not match the
 installed partitions, initramfs fails to find root and drops to the debug shell.

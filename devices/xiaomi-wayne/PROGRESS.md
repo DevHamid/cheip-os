@@ -893,10 +893,10 @@ phone stop at its debug shell because it could not find its root. New tool
 `tools/patch-boot-cmdline.py` rewrites those two UUIDs (and the log level)
 in the boot image before flashing, so boot-only updates work.
 
-|50189297953| Port images | `ipa2-port`, `ui: none`, `ubuntu-24.04-arm` | verify ccache fix and build BAM-SMMU DTS change | **success** — boot.img artifact downloaded (23,085,056 B); rolling `ports` image manifest is stale/inconsistent (91 chunks in manifest vs 135 release assets), so no rootfs assembled |
+|50189297953| Port images | `ipa2-port`, `ui: none`, `ubuntu-24.04-arm` | verify ccache fix and build BAM-SMMU DTS change | **success** — exact boot artifact SHA matches release; all 93 manifest chunks validate and reconstruct the published rootfs; extra release assets are older, unreferenced chunks |
 
 ## 2026-12-18
-### IPA retest blocked by stale rolling artifact; BAM cleanup defect found
+### IPA retest prepared; GitHub dispatch blocked; BAM cleanup defect found
 
 Run `50189297953` succeeded after the ccache permission fix. Its boot artifact
 `/opt/data/build/ipa4/xiaomi-wayne-boot.img` is 23,085,056 bytes, begins with
@@ -906,9 +906,7 @@ partitions, changing exactly 60 bytes; staged as
 `/opt/data/build/ipa4/xiaomi-wayne-boot-matched.img` (SHA256
 `dd77de17…`). This is prepared only — **not flashed**.
 
-The rolling release manifest is out of sync: it lists 91 chunks, while the
-release asset list contains 135 chunk assets, many around 1 KiB. The image
-cannot be safely assembled from that release. The phone remains on its previous
+The rolling release has extra chunk assets from older images; this is expected because `gh release upload --clobber` replaces matching names but does not delete assets beyond the active manifest. The current manifest lists 93 chunks. I checked every referenced chunk's length and SHA-256, rebuilt the sparse disk image, and byte-compared it with the published `.img.xz` payload. Its boot image SHA-256 exactly matches the per-run artifact for 50189297953. The rootfs is valid and was extractable; `/usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa/ipa.ko.zst` is 81,451 bytes (SHA-256 `8018773f…`). This differs from the phone's installed module (`a91b8480…`), so I have not copied it to the phone. The phone remains on its previous
 image; live read-only checks showed old `loglevel=7`, SID `0x19c0` SMMU
 translation faults, channel-3 timeouts and `error -110 awaiting init driver
 response`. The DTS fix has not been hardware-tested.
@@ -925,11 +923,17 @@ The phone remains up and the module was reloaded after diagnosis.
 init_completed response` proves incompatible uC firmware was wrong. The handler
 prints it when INIT_COMPLETED arrives after `uc_powered` is already false.
 Current evidence indicates a late response after the timeout; firmware
-compatibility remains unknown. The earlier claim that the SMMU fix had been
-rebuilt was also premature: although this run succeeded, the rolling image and
-module artifacts are inconsistent, and no matching `ipa.ko` from this run was
-installed. No hardware conclusion about the fix can be made yet.
+compatibility remains unknown. The earlier claim that the rolling rootfs artifact was inconsistent was also
+wrong: the current manifest and every referenced chunk validate, and the
+reassembled disk matches the published xz image byte-for-byte. The module
+extracted from that image differs from the installed module because the phone
+still has the prior release; no matching module was copied to the device. This
+does not invalidate the boot artifact, whose hash exactly matches run
+50189297953, but the later cleanup fix in commit `1e888dc` is still unbuilt.
 
-Next: repair rolling artifact publication so each build provides a consistent
-boot image, rootfs/module and manifest; build again with the BAM teardown fix;
-then test the matched image on the phone.
+Next: dispatch a build for commit `1e888dc`, which includes the cleanup fix and
+pins the full matched rootfs/manifest in the per-run artifact. The current GitHub
+API rejects workflow dispatch with HTTP 422 `Actions has been disabled for this
+repository`, despite repo permissions reporting `enabled: true` and the workflow
+state reporting `active`; re-enabling did not clear it. Until that GitHub-side
+contradiction is resolved, no new CI build or flashed SMMU test can be performed.
