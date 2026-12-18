@@ -41,7 +41,11 @@ expensive each one is:
   stuck at "shutting down"; setting the mode online did not create the missing
   network interface, and the QMI control services were already responding. The
   next build tests earlier IPA loading and brings QMI online before ModemManager
-  starts. See [PROGRESS.md](PROGRESS.md).
+  starts. That QMI step needed a second fix before it could run at all: the
+  image build's systemd preset pass silently disabled the new unit after the
+  package had enabled it, so the unit shipped but never started. A shipped
+  preset file now keeps it enabled, and the image records whether the link
+  survived. See [PROGRESS.md](PROGRESS.md).
 - **CPU frequency scaling** — a real port too: no clock driver and no voltage
   table in mainline at any version, so the phone runs at fixed clocks and runs
   warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).

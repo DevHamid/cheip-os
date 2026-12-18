@@ -1,0 +1,14 @@
+# Keep the DMS recovery unit enabled across every systemctl preset pass.
+#
+# The image build runs a preset pass (systemd's apk trigger) AFTER the device
+# package's post-install has enabled this unit. With no preset line of its own
+# the unit gets "Removed '/etc/systemd/system/multi-user.target.wants/
+# wayne-dms-online.service'" and never runs at boot. Verified in image
+# 50213470933: the unit file, the helper and the enable log were all present,
+# and the multi-user.target.wants directory block had no symlink for it.
+#
+# systemd applies the FIRST matching preset line, reading files in
+# lexicographic order. This file sorts after systemd's own 90-systemd.preset
+# (which does not name this unit) and before 99-default.preset, so "enable"
+# here wins and the symlink survives every later preset pass.
+enable wayne-dms-online.service

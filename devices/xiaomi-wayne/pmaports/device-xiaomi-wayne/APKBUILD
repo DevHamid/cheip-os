@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=5
+pkgrel=6
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -74,6 +74,7 @@ source="deviceinfo
 	wpa_supplicant-wlan0.conf
 	wayne-dms-online
 	wayne-dms-online.service
+	wayne-dms-online.preset
 	$pkgname.post-install"
 
 build() {
@@ -96,4 +97,10 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-dms-online
 	install -Dm644 "$srcdir"/wayne-dms-online.service \
 		"$pkgdir"/usr/lib/systemd/system/wayne-dms-online.service
+	# A preset line, so the .wants symlink survives systemd's preset pass
+	# (which ran after the post-install in image 50213470933 and removed it,
+	# leaving a shipped-but-never-started unit). Sorts before
+	# 99-default.preset, so this "enable" is the first matching line.
+	install -Dm644 "$srcdir"/wayne-dms-online.preset \
+		"$pkgdir"/usr/lib/systemd/system-preset/90-wayne-dms-online.preset
 }

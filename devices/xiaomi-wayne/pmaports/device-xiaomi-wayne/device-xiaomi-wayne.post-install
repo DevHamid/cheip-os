@@ -29,6 +29,15 @@
 				printf '%s: systemctl enable failed [%s]\n' "$svc" "$out"
 			fi
 		done
+		# Read the state back instead of trusting the enable output: a later
+		# systemd preset pass can remove the symlink again, which is exactly
+		# how the unit in image 50213470933 shipped but never ran. The preset
+		# file shipped by this package is what keeps it linked.
+		if [ -e /etc/systemd/system/multi-user.target.wants/wayne-dms-online.service ]; then
+			printf 'wayne-dms-online.service linked: yes\n'
+		else
+			printf 'wayne-dms-online.service linked: no\n'
+		fi
 	else
 		printf 'mode: openrc\n'
 		for svc in dbus polkit modemmanager wpa_supplicant; do

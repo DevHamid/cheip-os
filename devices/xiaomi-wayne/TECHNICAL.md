@@ -311,6 +311,25 @@ oneshot that only changes the explicitly observed `shutting-down` state, verifie
 the result, and orders before ModemManager. It is source-only and unbuilt; the
 initramfs IPA-load experiment remains required. No userdata was touched.
 
+Build 50213470933 (`5a37734`) was then verified by reading its artifacts rather
+than by its status. The boot image's stage-1 initramfs carries
+`ipa.ko.zst` and lists `ipa` in `/usr/lib/modules/initramfs.load`; the rootfs
+carries `/usr/libexec/wayne-dms-online` and the unit file, and the package hook
+logged `wayne-dms-online: systemctl enable ok`.
+
+That image would still have booted without running the unit. The same package
+log contains `* Removed '/etc/systemd/system/multi-user.target.wants/
+wayne-dms-online.service'.`, and an ext4 directory-block scan of that `.wants`
+inode finds no entry for the unit. The image build's systemd preset pass runs
+after the device post-install and undoes a bare `systemctl enable` for any unit
+without a preset line. The fix is a shipped preset file,
+`/usr/lib/systemd/system-preset/90-wayne-dms-online.preset`, whose `enable` line
+is the first match because it sorts after `90-systemd.preset` and before
+`99-default.preset`. The post-install additionally records
+`wayne-dms-online.service linked: yes|no` in `/etc/wayne-modem-control-plane`
+so the image reports the outcome itself. This class of failure applies to every
+unit a future device package enables without a preset line.
+
 all 93 chunks in its active manifest passed length/SHA checks and reconstruct the
 published `.img.xz` byte-for-byte. The boot image hash also matches the per-run
 artifact. Run `50189297953` succeeded; the follow-up teardown patch still needs
