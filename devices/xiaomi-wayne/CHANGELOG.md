@@ -397,3 +397,31 @@ sensors this phone has do not have drivers in the mainline kernel yet, and
 adding a fake entry for them would just make the system look like it has a
 camera while nothing works. So: hardware on, sensor driver still to write. The
 next step after that is one captured frame.
+
+## 18 December 2026 - the two missing firmware files are now in the phone's package
+
+Two small helper programs the phone needs were missing from the image:
+
+- the **zap shader** for the graphics chip (Adreno 512). The graphics driver
+  loads it to unlock the GPU; without it the driver has to fall back to a
+  generic mode and the chip can't run at full power.
+- the **Bluetooth firmware and its settings file** for the Wi-Fi/Bluetooth
+  chip (WCN3990). Without them the Bluetooth stack quietly uses the chip's
+  built-in factory firmware, which is why Bluetooth "existed" but the phone's
+  own Bluetooth address was not used.
+
+Where they came from: the graphics files from Xiaomi's published vendor
+files for this phone family, and the Bluetooth files from the phone's own
+vendor image, so the Bluetooth settings are this device's real ones and not a
+generic copy.
+
+They are now installed by the phone's own package, so every future image will
+contain them automatically. The first image build with them failed for a
+technical reason: the packaging tool tried to "strip" (shrink) the firmware
+files as if they were programs. Firmware is not a program, so we told the tool
+to leave these files alone, and the next build should carry them into the
+image.
+
+One honest note: the vendor zip's internal block map did not match its data,
+so it was not used to rebuild the whole vendor partition. The files above came
+from sources that don't depend on that broken map.
