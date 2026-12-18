@@ -73,3 +73,21 @@ A hung kernel also needs an independent reset. Stored counters cannot
 demonstrate either a reset or an automatic switch. A working bootloader
 USB connection or another independently tested recovery path is still
 needed before an on-device experiment.
+
+## Diagnostic Android DT table
+
+`build_diagnostic_dtbo.py` builds a separate Android v0 table containing
+minimal MP and PVT identity overlays for the USB diagnostic kernel.
+It preserves the entry selection fields from a local Aura reference and
+checks each overlay with libfdt, the memory map and the USB topology.
+
+```sh
+python3 build_diagnostic_dtbo.py "$ANDROID_DTBO" \
+    "$out/sdm845-razer-aura-usb.dtb" "$out/aura-diagnostic.dtbo"
+```
+
+Use a new output path. The result demonstrates that the Linux diagnostic
+tree can merge with purpose-built overlays. The stock Android DTBO belongs
+with its Android kernel. The new table is an offline artifact pending
+verification of bootloader selection and a working recovery path. It is
+not a Cheip OS installer.
