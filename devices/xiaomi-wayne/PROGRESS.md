@@ -34,6 +34,31 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-18
+### The parity line: two boards, nine workers, firmware checked inside the image
+
+- Installed the research pack workflow into `devices/xiaomi-wayne/research`
+  (`AGENT-RUNBOOK.md`, `CHECKLIST.md`, `WORKFLOW.md`, `agents/`, `templates/`,
+  `scripts/board.py`, `parity-check.sh`, `android-baseline.sh`) and created the
+  two boards: `board/linux-wayne-mainline` (28 cards) and `board/QC-linux-wayne`
+  (commit `530d038`). WAY-001 (display/touch) and WAY-028 (device info) are
+  closed because they were seen working on the phone; device-dependent cards
+  stay in the backlog until the phone is reachable again.
+- Audit worker: `research/PARITY-AUDIT.md` (26 areas: works 7, built-only 7,
+  port-needed 2, blocked 3, unknown 7) and the owner page `PARITY.md`.
+- Reports: `research/reports/WAY-005/connectivity-firmware.md`,
+  `research/reports/WAY-019/power-battery-rtc.md`.
+- Verified independently in the unpacked `50219120852` rootfs (`system.img`,
+  byte scan, not the package tar): there is **no** `postmarketos/` firmware
+  directory and **no** `a512_zap.mbn` file anywhere; the only occurrences are DT
+  `firmware-name` strings (`zap-shader ... a512_zap.mbn`, plus other boards'
+  `qcom/sdm636/luna/...`). `qcom/a530_pm4.fw` and `qcom/a530_pfp.fw` are
+  present. `qca/crbtfw21.tlv` is absent and `qca/crnv21.bin` appears only as a
+  DT string. So the GPU zap shader is missing from the image entirely, not
+  merely at a wrong path, and Bluetooth has no firmware file to load.
+- Storage was cleaned before starting (4 GB of old run scratch), `/opt/data`
+  went from 84% to 80%.
+
 ## 2026-12-16
 ### The console image's rootfs is verified in the artifact, not just in theory
 Re-downloaded the current `ports` release image (`xiaomi-wayne.img.xz`,
