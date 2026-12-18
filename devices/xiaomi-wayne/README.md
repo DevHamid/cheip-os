@@ -39,13 +39,14 @@ expensive each one is:
   ModemManager cannot find the modem's network port, so cellular remains an
   open integration task. A live check also found the modem's QMI radio mode
   stuck at "shutting down"; setting the mode online did not create the missing
-  network interface, and the QMI control services were already responding. The
-  next build tests earlier IPA loading and brings QMI online before ModemManager
-  starts. That QMI step needed a second fix before it could run at all: the
-  image build's systemd preset pass silently disabled the new unit after the
-  package had enabled it, so the unit shipped but never started. A shipped
-  preset file now keeps it enabled, and the image records whether the link
-  survived. See [PROGRESS.md](PROGRESS.md).
+  QMI control services were already responding. A boot image with earlier IPA
+  loading and a fail-closed DMS recovery unit was built; artifact inspection
+  confirmed the IPA module is in initramfs and the unit is enabled in the image.
+  Only the boot partition was tested (UUIDs matched to the installed system),
+  with exact readback and a fresh rollback backup. After reboot the phone's USB
+  gadget still pings but SSH and debug ports are closed, so the runtime result
+  is unknown. The DMS unit is in the image's rootfs, which was not written in
+  this boot-only test. See [PROGRESS.md](PROGRESS.md).
 - **CPU frequency scaling** — a real port too: no clock driver and no voltage
   table in mainline at any version, so the phone runs at fixed clocks and runs
   warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).

@@ -1026,4 +1026,15 @@ The post-install now also reads the symlink back and writes
 so a future image states the outcome instead of implying it.
 
 Offline checks pass again: `sh -n` on the helper and the hook, helper tests 4/4,
-`tools/device_check.py` ok, `git diff --check` clean. Built but not flashed.
+`tools/device_check.py` ok, `git diff --check` clean. Build 50219120852 made the
+fixed preset image; boot-only flash and post-reboot evidence are recorded below.
+
+### Boot-only test of build 50219120852: write verified; runtime state unresolved
+
+The follow-up Actions run completed successfully on commit `ef2e8dbc81f1bbe3402263b1f41aa386fbd56459`. I downloaded the run's own artifact, decompressed its rootfs, and verified the DMS unit is enabled after systemd's preset pass: `/etc/wayne-modem-control-plane` says `wayne-dms-online.service linked: yes`; the `.wants` directory has an actual symlink dirent for the unit; and the previous `Removed ...wayne-dms-online.service` log marker is absent. The boot artifact includes `ipa` in `initramfs.load` and contains `ipa.ko.zst`.
+
+Before the boot-only test, SSH confirmed the existing `/boot` and `/` UUIDs (`d1cf7615-3d57-49f9-8904-992430266d9a` and `f8131399-982d-4200-b793-c89d6dd6c5dd`). The CI boot image had different UUIDs, so I used the existing `tools/patch-boot-cmdline.py` to replace only those two 36-byte cmdline fields. Verification showed the patched image is exactly 23,191,552 bytes, has `ANDROID!` magic, and differs from the artifact only within header bytes 64–575. Its SHA-256 is `56c6e0f6ca51609042b433ecd0d5bc6677ea7032c924e78c60d8cafc087810d4`; the staged device copy matched length, magic, and hash.
+
+Flashed only `/dev/mmcblk1p58`. The procedure first created a fresh 64 MiB backup at `/boot/boot.p58.pre-ef2e8db-50219120852.img` and verified its hash against a fresh full-partition read (`da28313fe2aa23d16f8328e5813b75376f9ca0b6d2eca4982906b708c1240393`). The 23,191,552-byte image read back from p58 exactly matched the staged image hash. The procedure did not access or write p64/userdata, and p61 was not written.
+
+After requesting reboot, the USB gadget at `172.16.42.1` answered ping, but SSH port 22, telnet/debug port 23, and ports 80/443/5555 remained closed after over two minutes. I checked USB topology before opening serial: the attached `/dev/ttyACM0` is a different Wayne M5 (`deadbeef001155`) running ImmortalWrt 4.19, not the target USB gadget device (`Xiaomi Mi 6X`, serial `postmarketOS`); its serial console therefore gives no evidence about the flashed target. There is no serial console exposed for the target on the host. So the write and readback are verified, but I cannot yet confirm which kernel/userspace the target reached, whether `ipa` loaded early, whether the DMS unit ran, or whether `rmnet_ipa*` appeared. No further reboot, modem SSR, or flash attempt was made. Next step requires restoring the target's SSH access or attaching a serial console to that same target; do not confuse it with the other phone.

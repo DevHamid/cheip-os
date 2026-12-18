@@ -308,8 +308,15 @@ capability 0, and no radio interface; no `rmnet_ipa*` appeared and `mmcli -L`
 remained empty. Therefore DMS recovery is a real contributing fix, not a proven
 standalone solution for the missing IPA netdev. I added a bounded systemd
 oneshot that only changes the explicitly observed `shutting-down` state, verifies
-the result, and orders before ModemManager. It is source-only and unbuilt; the
-initramfs IPA-load experiment remains required. No userdata was touched.
+the result, and orders before ModemManager. The run-50219120852 build includes it,
+but the already installed rootfs on the device was not replaced by the boot-only
+test, so the DMS unit is not yet present there. The boot-only artifact was
+patched to the currently installed boot/root UUIDs and written only to p58; its
+exact-length readback matched and a fresh 64 MiB rollback copy on `/boot` matched
+the live partition before writing. After reboot the target USB gadget answers
+ping but SSH/debug ports stay closed, so runtime state is unknown. The serial
+console found on the PC belongs to a second Wayne running ImmortalWrt, not the
+target. No userdata was touched; see `PROGRESS.md` for hashes and evidence.
 
 Build 50213470933 (`5a37734`) was then verified by reading its artifacts rather
 than by its status. The boot image's stage-1 initramfs carries
