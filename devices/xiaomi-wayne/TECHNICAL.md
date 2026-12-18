@@ -263,7 +263,12 @@ commit `1e888dc`. The staged boot image is valid (23,085,056 bytes, `ANDROID!`)
 and its UUIDs are patched to the phone's installed partitions (60 bytes changed).
 **It is not flashed.** A read-only check of the phone confirms it still runs the previous
 7.2.15 image with `loglevel=7`, and dmesg still has SID `0x19c0` SMMU faults,
-channel-3 timeouts and an `-110` init-response timeout.
+channel-3 timeouts and an `-110` init-response timeout. The saved
+`/boot/boot.p58.pre-ipa2.img` is 64 MiB and bootable-looking (`ANDROID!`), but its
+SHA-256 (`c768fcbf…`) differs from the current p58 (`de6ca6a8…`): it is the older
+pre-IPA2 rollback image, not a backup of the currently running boot image. Before
+the SMMU test, take and verify a fresh p58 backup of the exact current image, then
+write only p58 and keep the old backup as the fallback.
 
 A fresh live repro exposed a separate **BAM cleanup bug** in the IPA port:
 unloading `ipa.ko` warns repeatedly in `__netif_napi_del_locked()` via
