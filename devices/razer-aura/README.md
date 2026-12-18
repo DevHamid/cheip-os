@@ -47,6 +47,11 @@ adjacent reservations. Keep those upstream definitions. The board adds
 The check script tests fixed ranges for overlaps and required coverage.
 Dynamic allocations and bootloader changes still need runtime validation.
 
+## Experimental console
+
+See [console build and QEMU checks](CONSOLE.md) for Linux 6.18.68,
+the opt-in USB2 device tree and the limits of the virtual boot test.
+
 ## Next hardware work
 
 1. Map PMIC rails and confirm dynamic reservations.

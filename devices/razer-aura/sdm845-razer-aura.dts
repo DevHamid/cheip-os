@@ -48,3 +48,7 @@
 &i2c14 {
 	status = "disabled";
 };
+
+#ifdef AURA_USB_CONSOLE
+#include "usb-console.dtsi"
+#endif
