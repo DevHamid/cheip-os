@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=6
+pkgrel=7
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -75,6 +75,12 @@ source="deviceinfo
 	wayne-dms-online
 	wayne-dms-online.service
 	wayne-dms-online.preset
+	a512_zap.mbn
+	a512_zap.b00
+	a512_zap.b01
+	a512_zap.b02
+	crbtfw21.tlv
+	crnv21.bin
 	$pkgname.post-install"
 
 build() {
@@ -103,4 +109,21 @@ package() {
 	# 99-default.preset, so this "enable" is the first matching line.
 	install -Dm644 "$srcdir"/wayne-dms-online.preset \
 		"$pkgdir"/usr/lib/systemd/system-preset/90-wayne-dms-online.preset
+	# GPU zap shader for a512. The DT node says firmware-name = "a512_zap.mbn";
+	# qcom_mdt_load loads that file as the MDT header and then the .b00/.b01/
+	# .b02 segments by stem. The vendor ships a512_zap.mdt + segments, so the
+	# .mdt is installed under the .mbn name the DT asks for. Without it the
+	# a5xx driver falls back to SECVID_TRUST_CNTL and the zap shader never
+	# runs. Source: TheMuppets/proprietary_vendor_xiaomi_wayne-common
+	# proprietary/vendor/firmware (sha256 of each file recorded in PROGRESS.md).
+	for f in a512_zap.mbn a512_zap.b00 a512_zap.b01 a512_zap.b02; do
+		install -Dm644 "$srcdir"/$f "$pkgdir"/usr/lib/firmware/$f
+	done
+	# WCN3990 Bluetooth firmware and NVM. hci_qca requests qca/crbtfw21.tlv and
+	# qca/crnv21.bin; on -ENOENT it silently falls back to ROM firmware, which
+	# is why hci0 existed but the BD address was the 02:00 default. Taken from
+	# the device's own BTFM partition image (vendorUP.zip -> firmware-update/
+	# BTFM.bin, FAT16, files IMAGE/CRBTFW21.TLV and IMAGE/CRNV21.BIN).
+	install -Dm644 "$srcdir"/crbtfw21.tlv "$pkgdir"/usr/lib/firmware/qca/crbtfw21.tlv
+	install -Dm644 "$srcdir"/crnv21.bin "$pkgdir"/usr/lib/firmware/qca/crnv21.bin
 }
