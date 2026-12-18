@@ -927,14 +927,16 @@ port in the QMI modem`; `mmcli -L` returns none and no `rmnet*`/`wwan*` device
 exists. Restarting ModemManager after loading `rmnet` and `ipa` did not expose a
 netdev.
 
-A later controlled remoteproc stop/start test was attempted to test whether the
-late-loaded IPA driver missed the modem's initial boot event (modem up at ~30 s,
-IPA module loaded at ~216 s). The stop operation emitted `received modem
-stopping event` but hung past 180 s. Afterwards remoteproc read `running` but QMI
-DMS timed out. A forced reboot was requested; USB re-enumerated and the phone
-answers ping at `172.16.42.1`, but SSH/ADB/fastboot are currently unavailable.
-No userdata was written. Phone recovery is required before any further
-experiments. Details are in `TECHNICAL.md`.
+The remoteproc test hung. A forced reboot eventually completed; SSH is restored
+on `7.2.15-sdm660`, and QMI DMS/UIM respond again. On the fresh boot, the modem
+remoteproc reached `running` at ~31 s; manually loading IPA at ~150 s again
+produced successful IPA setup plus `unexpected init_completed response`, but
+no `rmnet_ipa*` netdev. There was no `received modem starting/running event`
+after the module loaded. This supports—but does not prove—the missed modem
+startup event theory. Do not repeat remoteproc stop/start: it hung, temporarily
+broke QMI, and produced no netdev. The next safe experiment is to build and
+flash an image that loads IPA from initramfs before modem startup, with a fresh
+verified p58 backup first. Userdata remains untouched; screen blanking is active.
 
 The separate BAM teardown cleanup in commit `1e888dc` remains unbuilt: unloading
 the current module warns in `__netif_napi_del_locked()`. Do not unload the live
