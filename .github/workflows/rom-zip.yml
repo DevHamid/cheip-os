@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test the installer
+        run: sh tools/romzip/test.sh
+
       - name: The images of this device
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
