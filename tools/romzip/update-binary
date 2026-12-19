@@ -108,11 +108,11 @@ fit_image() {
 	ui_print "  moving the root filesystem down (this takes a few minutes)..."
 	# p2 is streamed from the zip straight to its new place: the partition
 	# cannot hold the image at its old offset (that is why it does not fit),
-	# and nothing written before this point is relied on. Both offsets are
-	# MiB-aligned (checked above), so 1 MB blocks keep it fast.
+	# and nothing written before this point is relied on. 512-byte blocks:
+	# a pipe can return short reads for bigger blocks and dd would stop early.
 	unzip -p "$ZIPFILE" rootfs.img.gz 2>/dev/null | gzip -dc | \
-		dd bs=1M skip=$(( P2F / 2048 )) count=$(( P2SZ / 2048 )) 2>/dev/null | \
-		dd of="$SYSTEM" bs=1M seek=$(( P2NEW / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
+		dd bs=512 skip=$P2F count=$P2SZ 2>/dev/null | \
+		dd of="$SYSTEM" bs=512 seek=$P2NEW conv=notrunc,fsync 2>/dev/null || return 1
 	ui_print "  writing the partition table..."
 	parted -s "$SYSTEM" mklabel gpt \
 		mkpart primary ext4 $(( P1F / 2048 ))MiB $(( (P1F + NEWP1SZ) / 2048 ))MiB \
