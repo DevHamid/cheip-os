@@ -1,0 +1,161 @@
+From 6f2d6e4a4c3d5b6a7980a1b2c3d4e5f60718293a Mon Sep 17 00:00:00 2001
+From: Hermes diagnostic worker <shifu@hermes.local>
+Date: Sat, 19 Dec 2026 06:30:00 +0000
+Subject: [PATCH] net: ipa: temporary EP4/EP5 diagnostic dumps
+
+TEMPORARY DIAGNOSTIC for WAY-008; remove after the EP4/EP5 modem assert
+investigation. Dump only IPA endpoint register values and software-owned
+DMA ring bookkeeping, never packet payloads.
+
+The IPA driver does not send ModemManager's WDS Start Network request. The
+qmi-pre/qmi-post points therefore bracket this driver's IPA INIT_DRIVER QMI
+handshake request and are the nearest available kernel QMI boundary; they are
+not a literal WDS hook.
+
+Signed-off-by: Hermes diagnostic worker <shifu@hermes.local>
+---
+diff --git a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
+index 29e865c1cffdbaaf4465229339aec642917e3d45..6edda930c4d7c0923d235f1801dcf3ad712ca6f1 100644
+--- a/drivers/net/ipa/ipa_endpoint.c
++++ b/drivers/net/ipa/ipa_endpoint.c
+@@ -1826,6 +1826,87 @@ static void ipa_endpoint_program(struct ipa_endpoint *endpoint)
+ 		ipa_endpoint_init_seq(endpoint);
+ 	}
+ 	ipa_endpoint_status(endpoint);
++	if (endpoint->endpoint_id == 4 || endpoint->endpoint_id == 5)
++		ipa_endpoint_dump_ep45(endpoint->ipa, "program");
++}
++
++/*
++ * TEMPORARY DIAGNOSTIC: remove after WAY-008.
++ *
++ * Dump only endpoint registers and software-owned DMA ring bookkeeping.  The
++ * IPA driver has no access to the userspace WDS transaction; the QMI callsite
++ * below is the IPA INIT_DRIVER handshake boundary, not WDS Start Network.
++ */
++static u32 ipa_endpoint_dump_reg(struct ipa *ipa, enum ipa_reg_id reg_id,
++				 u32 endpoint_id)
++{
++	const struct reg *reg = ipa_reg(ipa, reg_id);
++
++	return ioread32(ipa->reg_virt + reg_n_offset(reg, endpoint_id));
++}
++
++void ipa_endpoint_dump_ep45(struct ipa *ipa, const char *point)
++{
++	static const u32 endpoint_ids[] = { 4, 5 };
++	u32 i;
++
++	for (i = 0; i < ARRAY_SIZE(endpoint_ids); i++) {
++		struct ipa_endpoint *endpoint = &ipa->endpoint[endpoint_ids[i]];
++		struct ipa_channel *channel;
++		struct gsi_evt_ring *evt_ring = NULL;
++
++		if (endpoint->ipa != ipa) {
++			pr_info("IPA-DUMP[%s]: EP%u not initialized\n",
++				point, endpoint_ids[i]);
++			continue;
++		}
++
++		channel = &ipa->dma_subsys.channel[endpoint->channel_id];
++		if (endpoint->evt_ring_id < GSI_EVT_RING_COUNT_MAX)
++			evt_ring = &ipa->dma_subsys.evt_ring[endpoint->evt_ring_id];
++
++		pr_info("IPA-DUMP[%s]: EP%u regs "
++			"ENDP_INIT_HDR=0x%08x "
++			"ENDP_INIT_HDR_EXT=0x%08x "
++			"ENDP_INIT_HDR_METADATA_MASK=0x%08x "
++			"ENDP_INIT_AGGR=0x%08x "
++			"ENDP_INIT_CFG=0x%08x "
++			"ENDP_INIT_MODE=0x%08x "
++			"ENDP_STATUS=0x%08x\n",
++			point, endpoint->endpoint_id,
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_HDR,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_HDR_EXT,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_HDR_METADATA_MASK,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_AGGR,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_CFG,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_INIT_MODE,
++					      endpoint->endpoint_id),
++			ipa_endpoint_dump_reg(ipa, ENDP_STATUS,
++					      endpoint->endpoint_id));
++
++		pr_info("IPA-DUMP[%s]: EP%u ring "
++			"channel=%u evt_ring=%u enabled=%u dma_chan=%u "
++			"tre_count=%u tre_index=%u tre_avail=%d "
++			"evt_count=%u evt_index=%u "
++			"allocated=%u committed=%u pending=%u completed=%u\n",
++			point, endpoint->endpoint_id, endpoint->channel_id,
++			endpoint->evt_ring_id,
++			test_bit(endpoint->endpoint_id, ipa->enabled),
++			!!channel->dma_chan, channel->tre_ring.count,
++			channel->tre_ring.index,
++			atomic_read(&channel->trans_info.tre_avail),
++			evt_ring ? evt_ring->ring.count : 0,
++			evt_ring ? evt_ring->ring.index : 0,
++			channel->trans_info.allocated_id,
++			channel->trans_info.committed_id,
++			channel->trans_info.pending_id,
++			channel->trans_info.completed_id);
++	}
+ }
+ 
+ int ipa_endpoint_enable_one(struct ipa_endpoint *endpoint)
+diff --git a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
+index 383c1085a36b3824ccdbc6a93ed8ace8995a4189..33e1d9e13adb54ce20e3f456aa60fa4383ea68de 100644
+--- a/drivers/net/ipa/ipa_endpoint.h
++++ b/drivers/net/ipa/ipa_endpoint.h
+@@ -177,6 +177,9 @@ int ipa_endpoint_modem_exception_reset_all(struct ipa *ipa);
+ 
+ int ipa_endpoint_skb_tx(struct ipa_endpoint *endpoint, struct sk_buff *skb);
+ 
++/* TEMPORARY DIAGNOSTIC: remove after WAY-008. */
++void ipa_endpoint_dump_ep45(struct ipa *ipa, const char *point);
++
+ int ipa_endpoint_enable_one(struct ipa_endpoint *endpoint);
+ void ipa_endpoint_disable_one(struct ipa_endpoint *endpoint);
+ 
+diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+index 9b136f6b8b4ae8d5005b34b5c5780c4cc0e5a674..97b8ef2e9e4b6451b1b1f17d3c9e6223c09a7b60 100644
+--- a/drivers/net/ipa/ipa_modem.c
++++ b/drivers/net/ipa/ipa_modem.c
+@@ -69,6 +69,9 @@ static int ipa_open(struct net_device *netdev)
+ 	if (ret)
+ 		goto err_disable_tx;
+ 
++	/* TEMPORARY DIAGNOSTIC: remove after WAY-008. */
++	ipa_endpoint_dump_ep45(ipa, "open");
++
+ 	netif_start_queue(netdev);
+ 
+ 	(void)pm_runtime_put_autosuspend(dev);
+diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+index de7678059eb2bb7a4ebe00997e9bcebf21dd3ac2..e9e07ed6112c2dc639d446f3a610a007dc8bc3a5 100644
+--- a/drivers/net/ipa/ipa_qmi.c
++++ b/drivers/net/ipa/ipa_qmi.c
+@@ -9,6 +9,7 @@
+ #include <linux/types.h>
+ 
+ #include "ipa.h"
++#include "ipa_endpoint.h"
+ #include "ipa_mem.h"
+ #include "ipa_modem.h"
+ #include "ipa_qmi_msg.h"
+@@ -436,9 +437,12 @@ static void ipa_client_init_driver_work(struct work_struct *work)
+ 
+ 	/* Send the request, and if successful wait for its response */
+ 	req = init_modem_driver_req(ipa_qmi);
++	/* TEMPORARY DIAGNOSTIC: remove after WAY-008. */
++	ipa_endpoint_dump_ep45(ipa, "qmi-pre");
+ 	ret = qmi_send_request(qmi, &ipa_qmi->modem_sq, &txn,
+ 			       IPA_QMI_INIT_DRIVER, IPA_QMI_INIT_DRIVER_REQ_SZ,
+ 			       ipa_init_modem_driver_req_ei, req);
++	ipa_endpoint_dump_ep45(ipa, "qmi-post");
+ 	if (ret)
+ 		dev_err(dev, "error %d sending init driver request\n", ret);
+ 	else if ((ret = qmi_txn_wait(&txn, timeout)))
