@@ -1149,3 +1149,4 @@ size was empty space.
   skipped where they are missing (this dev box); the other cases still pass.
 - The fake `unzip` in the harness learned `-p` (print a member to stdout), which
   the fit path uses to stream without unpacking the image whole.
+- `.github/workflows/rom-zip.yml` now runs `tools/romzip/test.sh` before packing, so the shrink path is exercised on a runner (e2fsprogs and parted are there) on every recovery zip, not just on hosts that happen to have the tools.
