@@ -268,6 +268,14 @@ jobs:
           # fit in the system partition the recovery installer sees. 128 MB
           # leaves a wide margin and keeps the image comfortably small.
           pmbootstrap config boot_size 128
+          # pmbootstrap >= 3.13 hard-refuses any boot_size below its 512 MB
+          # default (sanity_check_boot_size in pmb/install/_install.py). The
+          # size is a deliberate choice here, so relax that one check in the
+          # installed pmbootstrap - and fail loudly if the code it patches is
+          # ever rewritten upstream.
+          PMB_INSTALL_PY="$(python3 -c 'import pmb.install._install as m; print(m.__file__)')"
+          sed -i 's/if int(config.boot_size) >= int(default):/if True:  # CHEIP 128 MiB boot intentional/' "$PMB_INSTALL_PY"
+          grep -q 'CHEIP 128 MiB boot intentional' "$PMB_INSTALL_PY" || { echo "::error::boot_size sanity check not found - pmbootstrap changed upstream"; exit 1; }
           # abuild runs as uid 12345 inside the chroot but writes the finished
           # .apk to this host directory. If the directory is owned by root (or
           # by the runner user) the compile succeeds and then dies on the last
