@@ -247,6 +247,10 @@ with open('fit.img', 'wb') as f:
 PYEOF
 	dd if=p1.fs of=fit.img bs=512 seek=2048 conv=notrunc status=none
 	dd if=p2.fs of=fit.img bs=512 seek=$((2048 + 128 * 2048)) conv=notrunc status=none
+	for f in p1.fs p2.fs; do	# the two filesystems must be real before testing the installer
+		printf '%s: ' "$f"
+		dd if=$f bs=1 skip=1080 count=2 status=none | od -An -tx1
+	done
 	sh "$HERE/pack.sh" boot.img fit.img 0.0.0-test fit.zip >/dev/null
 	cp dev/system dev/system.save
 	python3 -c "open('dev/system','wb').write(bytes(150 << 20))"
