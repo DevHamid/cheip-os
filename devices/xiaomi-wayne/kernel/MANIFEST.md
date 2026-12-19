@@ -22,7 +22,6 @@ Update after any edit: `sha256sum kernel/*.patch`.
 | 0011-ipa-uc-late-load.patch | 386d7f69d562f987f899af998595b0c45e74128f362054ab566c7e37200f025d | net: ipa: accept a microcontroller ready response that arrives early | local |
 | 0012-arm64-dts-qcom-sdm630-psci-power-domains.patch | dc3507e18291b5b76665125026679c9758fe5aa4dec7c13759fbabf5dbec5782 | PSCI CPU/cluster power domains, retention-only first experiment (WAY-017) | local; research/reports/WAY-017 |
 | 0013-camss-pr267-pr270.patch | 06f21152e1fd7d364dbf46864a3d4fbda94ea0341f1d237e9febd9eaa861a0f5 | CAMSS SDM660 fixes: ISPIF allocation, CSID2/3 VFE mapping, VFE genpd runtime PM, CSIPHY clock rates, CAMSS TOP GDSC | sdm660-mainline/linux PR 270 (head 7bc1c5ef08e3); PR 267 repeats the same seven commits |
-| 0014-ipa-ep45-dump.patch | 0d4f9d55fd19b1a2abaedd3a80c75225e1b40bcfff7e7d410b9820e8433dd1b9 | TEMPORARY WAY-008 diagnostic: dump IPA EP4/EP5 registers and software DMA ring state at programming, rmnet open, and IPA QMI pre/post points; remove after investigation | local |
 
 ## Rules
 

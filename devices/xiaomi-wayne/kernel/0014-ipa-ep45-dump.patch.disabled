@@ -159,3 +159,11 @@ index de7678059eb2bb7a4ebe00997e9bcebf21dd3ac2..e9e07ed6112c2dc639d446f3a610a007
  	if (ret)
  		dev_err(dev, "error %d sending init driver request\n", ret);
  	else if ((ret = qmi_txn_wait(&txn, timeout)))
+
+# DISABLED 2026-12-19: this diagnostic hung boot (verbose console, then reboot
+# loop).  The kernel built without it (7.2.15-sdm660 #3-xiaomi-wayne, 2026-12-18
+# 15:46) boots the identical rootfs fine, and this patch is the only kernel
+# delta after it.  Suspected fault: ipa_endpoint_dump_ep45() is called from
+# ipa_endpoint_program() during probe, before the IPA registers are reliably
+# accessible; a read there can raise a bus error that resets the board.
+# Re-enable only behind a module parameter, default off.
