@@ -273,7 +273,8 @@ jobs:
           # size is a deliberate choice here, so relax that one check in the
           # installed pmbootstrap - and fail loudly if the code it patches is
           # ever rewritten upstream.
-          PMB_INSTALL_PY="$(python3 -c 'import pmb.install._install as m; print(m.__file__)')"
+          PMB_PY="$(head -1 "$(command -v pmbootstrap)" | sed 's|^#!||; s| .*||')"
+          PMB_INSTALL_PY="$("$PMB_PY" -c 'import pmb.install._install as m; print(m.__file__)')"
           sed -i 's/if int(config.boot_size) >= int(default):/if True:  # CHEIP 128 MiB boot intentional/' "$PMB_INSTALL_PY"
           grep -q 'CHEIP 128 MiB boot intentional' "$PMB_INSTALL_PY" || { echo "::error::boot_size sanity check not found - pmbootstrap changed upstream"; exit 1; }
           # abuild runs as uid 12345 inside the chroot but writes the finished
