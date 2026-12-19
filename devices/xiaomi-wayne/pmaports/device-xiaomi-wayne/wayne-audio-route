@@ -1,0 +1,38 @@
+#!/bin/sh
+# Apply the speaker route for the Mi 6X sound card at boot.
+#
+# Why this exists: the ALSA UCM2 profile in /usr/share/alsa/ucm2 does the same
+# cset, but nothing applies the verb at boot, so MultiMedia1 has no backend DAI
+# and every playback open fails EINVAL with
+#   "no backend DAIs enabled for MultiMedia1".
+# Setting the mixer route makes aplay succeed (verified on the phone: the
+# owner hears the tone). This service makes that survive a reboot.
+#
+# It is deliberately idempotent and tolerant: the card may appear after this
+# runs, and a future kernel may rename a control, so every cset is best-effort
+# and a missing control is only logged.
+
+CARD=0
+LOG=/dev/null
+
+# wait up to 15 s for the sound card
+i=0
+while [ ! -e "/proc/asound/card$CARD" ]; do
+    i=$((i + 1))
+    [ "$i" -gt 15 ] && break
+    sleep 1
+done
+[ -e "/proc/asound/card$CARD" ] || exit 0
+
+cset() {
+    if amixer -c "$CARD" scontrols 2>/dev/null | grep -qF "$1"; then
+        amixer -c "$CARD" cset "name='$1'" "$2" >/dev/null 2>&1 || true
+    fi
+}
+
+# speaker path: MultiMedia1 front end -> PRI_MI2S_RX backend
+cset "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
+# TAS2557 smart amp level, kept conservative for bring-up
+cset "Speaker Playback Volume" 8
+
+exit 0

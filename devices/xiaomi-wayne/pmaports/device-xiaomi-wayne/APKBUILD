@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=10
+pkgrel=11
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -80,6 +80,9 @@ source="deviceinfo
 	wayne-dms-online
 	wayne-dms-online.service
 	wayne-dms-online.preset
+	wayne-audio-route
+	wayne-audio-route.service
+	wayne-audio-route.preset
 	a512_zap.mbn
 	a512_zap.b00
 	a512_zap.b01
@@ -117,6 +120,17 @@ package() {
 	# 99-default.preset, so this "enable" is the first matching line.
 	install -Dm644 "$srcdir"/wayne-dms-online.preset \
 		"$pkgdir"/usr/lib/systemd/system-preset/90-wayne-dms-online.preset
+	# Audio route at boot. The UCM2 HiFi verb is never applied by anything, so
+	# MultiMedia1 has no backend DAI and aplay fails EINVAL on every format.
+	# Setting "PRI_MI2S_RX Audio Mixer MultiMedia1" 1 makes playback work
+	# (verified on the phone 2026-12-19: the owner hears the tone). The preset
+	# keeps the unit enabled across the image build's preset pass.
+	install -Dm755 "$srcdir"/wayne-audio-route \
+		"$pkgdir"/usr/libexec/wayne-audio-route
+	install -Dm644 "$srcdir"/wayne-audio-route.service \
+		"$pkgdir"/usr/lib/systemd/system/wayne-audio-route.service
+	install -Dm644 "$srcdir"/wayne-audio-route.preset \
+		"$pkgdir"/usr/lib/systemd/system-preset/90-wayne-audio-route.preset
 	# GPU zap shader for a512. The DT node says firmware-name = "a512_zap.mbn";
 	# qcom_mdt_load loads that file as the MDT header and then the .b00/.b01/
 	# .b02 segments by stem. The vendor ships a512_zap.mdt + segments, so the

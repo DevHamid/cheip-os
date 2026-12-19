@@ -1,0 +1,9 @@
+# Keep the audio route unit enabled across every systemctl preset pass.
+#
+# Same trap as wayne-dms-online.preset: the image build runs a preset pass
+# (systemd's apk trigger) AFTER the device package's post-install has enabled
+# the unit, and without a preset line of its own the unit is disabled again and
+# never runs at boot. systemd applies the FIRST matching line, reading files in
+# lexicographic order; this file sorts after 90-systemd.preset (which does not
+# name it) and before 99-default.preset, so "enable" here wins.
+enable wayne-audio-route.service

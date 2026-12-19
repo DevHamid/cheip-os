@@ -1,0 +1,15 @@
+[Unit]
+Description=Route the Mi 6X sound card (speaker backend DAI)
+# The card only exists once the sound machine driver bound, and the mixer
+# controls after that; starting after sound.target is the documented hook.
+After=sound.target
+Wants=sound.target
+ConditionPathExists=/proc/asound/card0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wayne-audio-route
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
