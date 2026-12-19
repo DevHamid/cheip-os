@@ -107,7 +107,7 @@ fit_image() {
 	rm -f "$WORK/p1.img"
 	ui_print "  moving the root filesystem down (this takes a few minutes)..."
 	# in place: the write position always stays behind the read position
-	dd if="$SYSTEM" of="$SYSTEM" bs=1M skip=$(( P2NEW / 2048 )) seek=$(( P2NEW / 2048 )) \
+	dd if="$SYSTEM" of="$SYSTEM" bs=1M skip=$(( P2F / 2048 )) seek=$(( P2NEW / 2048 )) \
 		count=$(( P2SZ / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
 	ui_print "  writing the partition table..."
 	parted -s "$SYSTEM" mklabel gpt \
@@ -115,12 +115,15 @@ fit_image() {
 		mkpart primary ext4 $(( P2NEW / 2048 ))MiB $(( (P2NEW + P2SZ) / 2048 ))MiB \
 		>/dev/null 2>&1
 	# verify: the table, then both filesystems (ext4 magic 53ef) where expected
-	[ "$(dd if="$SYSTEM" bs=512 skip=1 count=1 2>/dev/null | head -c 8)" = "EFI PART" ] || return 1
+	if [ "$(dd if="$SYSTEM" bs=512 skip=1 count=1 2>/dev/null | head -c 8)" != "EFI PART" ]; then
+		ui_print "  partition table not written"; return 1
+	fi
 	ext4_at() {
 		[ "$(dd if="$SYSTEM" bs=512 skip="$1" count=1 2>/dev/null | \
 			dd bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' ')" = "53ef" ]
 	}
-	ext4_at "$P1F" && ext4_at "$P2NEW" || return 1
+	ext4_at "$P1F" || { ui_print "  boot filesystem not found at its new place"; return 1; }
+	ext4_at "$P2NEW" || { ui_print "  root filesystem not found at its new place"; return 1; }
 	rm -f "$ENT"
 	ui_print "  made room: boot $(( NEWP1SZ / 2048 )) MB, root at $(( P2NEW / 2048 )) MB, both filesystems verified"
 	return 0
