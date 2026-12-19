@@ -70,7 +70,8 @@ export global Sys {
     in property <string> dev: "phone";
     // Display & touch
     in-out property <int> display-size: 1;
-    in-out property <int> screen-timeout: 1;
+    // 60 seconds out of the box (2 = 1 minute in the settings list)
+    in-out property <int> screen-timeout: 2;
     callback set-display-size(int);
     callback set-screen-timeout(int);
     // System sounds and keyboard (saved by Rust through pref)
