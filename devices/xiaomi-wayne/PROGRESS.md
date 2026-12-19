@@ -1175,3 +1175,13 @@ Further modem evidence (same day):
 - Bare qmicli calls on `qrtr://0` do not crash the modem (WDA get/set rejected with 48/70, WDS start rejected 70, DPM open-port on `rmnet_ipa0` succeeds) - the modem stays running.
 - With ModemManager debug logging, the journal shows the killer sequence: QMAP mux `qmapmux0.0` created (mux id 1, stays DOWN), `rmnet_ipa0` up, a mux-bound WDS client bound, `starting IPv4 connection` answered by the modem, then the firmware assert ~6 s later.
 - Working hypothesis: the PDN activation on a half-provisioned QMAP mux trips the firmware assert. Next test: a data call on the plain `rmnet_ipa0` without a mux.
+
+### 2026-12-19 - GPU: the firmware must be in the initramfs (fixed)
+
+The GPU probe runs at ~3.8 s, before the rootfs is mounted, so `request_firmware`
+could not find `qcom/a530_pm4.fw` (error -2) even though the file is installed -
+and the driver never retries. The zap shader failed the same way. On this system
+mkinitfs takes extra files from `/etc/mkinitfs/files-extra/*.files`; adding the
+pm4/pfp firmware and the four a512 zap files there makes both load and the GPU
+hardware init succeed (verified live: `/dev/dri/renderD128` appears, no
+"gpu hw init failed"). The device package now ships that list (pkgrel 10).

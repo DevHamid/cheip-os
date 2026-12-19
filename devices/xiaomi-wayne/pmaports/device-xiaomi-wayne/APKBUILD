@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=9
+pkgrel=10
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -88,6 +88,7 @@ source="deviceinfo
 	crnv21.bin
 	ucm-X6X-longname.conf
 	ucm-X6X-HiFi.conf
+	mkinitfs-adreno.files
 	$pkgname.post-install"
 
 build() {
@@ -126,6 +127,15 @@ package() {
 	for f in a512_zap.mbn a512_zap.b00 a512_zap.b01 a512_zap.b02; do
 		install -Dm644 "$srcdir"/$f "$pkgdir"/usr/lib/firmware/$f
 	done
+	# The GPU probe runs at ~3.8 s, before the rootfs (and its /lib/firmware) is
+	# mounted, so the adreno firmware and the zap shader must be in the
+	# initramfs. mkinitfs on this system reads extra files from
+	# /etc/mkinitfs/files-extra/*.files. Verified on the phone: without it
+	# "Direct firmware load for qcom/a530_pm4.fw failed with error -2" and
+	# "Unable to load a512_zap.mbn"; with it both load and the GPU hw init
+	# succeeds (/dev/dri/renderD128 present).
+	install -Dm644 "$srcdir"/mkinitfs-adreno.files \
+		"$pkgdir"/etc/mkinitfs/files-extra/99-adreno.files
 	# WCN3990 Bluetooth firmware and NVM. hci_qca requests qca/crbtfw21.tlv and
 	# qca/crnv21.bin; on -ENOENT it silently falls back to ROM firmware, which
 	# is why hci0 existed but the BD address was the 02:00 default. Taken from
