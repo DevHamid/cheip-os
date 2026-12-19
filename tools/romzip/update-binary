@@ -106,9 +106,11 @@ fit_image() {
 	dd if="$WORK/p1.img" of="$SYSTEM" bs=512 seek=$P1F conv=fsync,notrunc 2>/dev/null || return 1
 	rm -f "$WORK/p1.img"
 	ui_print "  moving the root filesystem down (this takes a few minutes)..."
-	# in place: the write position always stays behind the read position
-	dd if="$SYSTEM" of="$SYSTEM" bs=1M skip=$(( P2F / 2048 )) seek=$(( P2NEW / 2048 )) \
-		count=$(( P2SZ / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
+	# through a pipe, so the two ends are plain sequential read/write (a direct
+	# in-place dd can be turned into a kernel-side copy that overlaps badly);
+	# the write position always stays behind the read position
+	dd if="$SYSTEM" bs=1M skip=$(( P2F / 2048 )) count=$(( P2SZ / 2048 )) 2>/dev/null | \
+		dd of="$SYSTEM" bs=1M seek=$(( P2NEW / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
 	ui_print "  writing the partition table..."
 	parted -s "$SYSTEM" mklabel gpt \
 		mkpart primary ext4 $(( P1F / 2048 ))MiB $(( (P1F + NEWP1SZ) / 2048 ))MiB \

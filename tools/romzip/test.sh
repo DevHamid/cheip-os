@@ -252,7 +252,13 @@ PYEOF
 	python3 -c "open('dev/system','wb').write(bytes(150 << 20))"
 	: > ui.log
 	if ! PATH="$T/bin:$PATH" sh installer.sh 3 fd.log fit.zip >/dev/null 2>&1; then
-		echo "FAIL: installer refused an image it could have shrunk"; cat ui.log; exit 1
+		echo "FAIL: installer refused an image it could have shrunk"; cat ui.log
+		for o in 2048 174080 264192; do	# p1, p2 moved, p2 original
+			printf 'magic at sector %s: ' "$o"
+			dd if=dev/system bs=512 skip=$o count=3 2>/dev/null | dd bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1
+		done
+		ls -la dev/system
+		exit 1
 	fi
 	grep -q "made room" ui.log || { echo "FAIL: no shrink report"; cat ui.log; exit 1; }
 	python3 - <<'PYEOF' || { echo "FAIL: shrunk image is not valid"; exit 1; }
