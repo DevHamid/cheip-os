@@ -27,6 +27,10 @@ cat > bin/unzip <<'PYEOF'
 import sys, zipfile
 a = sys.argv[1:]
 out = None
+if a and a[0] == "-p":
+    with zipfile.ZipFile(a[1]) as z:
+        sys.stdout.buffer.write(z.read(a[2]))
+    sys.exit(0)
 if "-d" in a:
     i = a.index("-d"); out = a[i + 1]; a = a[:i] + a[i + 2:]
 a = [x for x in a if x != "-o"]
@@ -206,3 +210,75 @@ fi
 grep -q "does not fit" ui.log || { echo "FAIL: no 'does not fit' message"; cat ui.log; exit 1; }
 echo "ok: installer refuses an image that does not fit in system"
 mv dev/system.big dev/system
+
+# --- 5. an image slightly too big is made to fit, not refused --------------
+# The shrink path edits a real boot filesystem, so it is tested only where
+# real tools exist (e2fsck, resize2fs, mke2fs, parted). The image built here
+# has a real ext4 boot partition (128 MB) and a real ext4 root (32 MB), and
+# the fake system is 150 MB: the image is bigger, the boot partition has room
+# to give, so the installer must shrink, move and still succeed.
+if command -v mke2fs >/dev/null 2>&1 && command -v e2fsck >/dev/null 2>&1 && \
+   command -v resize2fs >/dev/null 2>&1 && command -v parted >/dev/null 2>&1; then
+	python3 -c "open('p1.fs','wb').write(bytes(128 << 20))" && mke2fs -q -F -t ext4 p1.fs
+	python3 -c "open('p2.fs','wb').write(bytes(32 << 20))" && mke2fs -q -F -t ext4 p2.fs
+	python3 - <<'PYEOF'
+import struct, zlib
+p1, p2 = 128, 32
+s1 = 2048; e1 = s1 + p1 * 2048 - 1
+s2 = e1 + 1; e2 = s2 + p2 * 2048 - 1
+total = e2 + 34
+with open('fit.img', 'wb') as f:
+    f.truncate(total * 512)
+    ents = bytearray(128 * 128)
+    for i, (first, last) in enumerate(((s1, e1), (s2, e2))):
+        struct.pack_into('<16s16sQQQ72s', ents, i * 128, b'l' * 16, b'u' * 16,
+                         first, last, 0, 'primary'.encode('utf-16le'))
+    ecrc = zlib.crc32(bytes(ents)) & 0xffffffff
+    def hdr(my, alt, elba):
+        return struct.pack('<8sIIIIQQQQ16sQIII', b'EFI PART', 0x10000, 92, 0, 0,
+                          my, alt, 34, total - 34, b'\0' * 16, elba, 128, 128, ecrc)
+    f.seek(0)
+    f.write(b'\0' * 446 + struct.pack('<B3sB3sII', 0, b'\x00\x02\x00', 0xee,
+                                     b'\xff\xff\xff', 1, 0xffffffff) + b'\x55\xaa')
+    f.seek(512); f.write(hdr(1, total - 1, 2))
+    f.seek(1024); f.write(bytes(ents))
+    f.seek((total - 33) * 512); f.write(bytes(ents))
+    f.seek((total - 1) * 512); f.write(hdr(total - 1, 1, total - 33))
+PYEOF
+	dd if=p1.fs of=fit.img bs=512 seek=2048 conv=notrunc status=none
+	dd if=p2.fs of=fit.img bs=512 seek=$((2048 + 128 * 2048)) conv=notrunc status=none
+	sh "$HERE/pack.sh" boot.img fit.img 0.0.0-test fit.zip >/dev/null
+	cp dev/system dev/system.save
+	python3 -c "open('dev/system','wb').write(bytes(150 << 20))"
+	: > ui.log
+	if ! PATH="$T/bin:$PATH" sh installer.sh 3 fd.log fit.zip >/dev/null 2>&1; then
+		echo "FAIL: installer refused an image it could have shrunk"; cat ui.log; exit 1
+	fi
+	grep -q "made room" ui.log || { echo "FAIL: no shrink report"; cat ui.log; exit 1; }
+	python3 - <<'PYEOF' || { echo "FAIL: shrunk image is not valid"; exit 1; }
+import struct, sys
+f = open('dev/system', 'rb')
+h = f.read(1024)[512:1024]
+assert h[:8] == b'EFI PART', 'no GPT'
+n = struct.unpack('<I', h[80:84])[0]; esz = struct.unpack('<I', h[84:88])[0]
+elba = struct.unpack('<Q', h[72:80])[0]
+f.seek(elba * 512)
+for i in range(2):
+    e = f.read(esz)[:esz]
+    first, last = struct.unpack('<QQ', e[32:48])
+    f.seek(first * 512 + 1080)
+    magic = f.read(2).hex()
+    print('partition', i + 1, 'start', first, 'size MiB', (last - first + 1) // 2048, 'magic', magic)
+    assert magic == '53ef', 'filesystem magic missing'
+    f.seek(elba * 512 + (i + 1) * esz)
+assert struct.unpack('<Q', h[32:40])[0] > 0
+PYEOF
+	# the boot filesystem must still be consistent after the resize
+	dd if=dev/system of=.chk-p1 bs=512 skip=2048 count=$((96 * 2048)) status=none
+	e2fsck -fn .chk-p1 >/dev/null 2>&1 || { echo "FAIL: boot filesystem damaged by the shrink"; exit 1; }
+	rm -f .chk-p1
+	mv dev/system.save dev/system
+	echo "ok: installer shrinks and re-lays-out an image that is slightly too big"
+else
+	echo "skip: shrink path (needs e2fsck, resize2fs, mke2fs, parted)"
+fi

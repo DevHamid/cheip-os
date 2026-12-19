@@ -1122,3 +1122,30 @@ Note on the vendor zip: its `vendor.new.dat.br` does not match its `vendor.trans
 - Storage: / 10% of 5.3G, /boot 63% of 454M.
 
 Blocked: root is required for dmesg, firmware installs, mixer access and package upgrades; sudo asks for a password I do not have.
+
+### 2026-12-19 - the image now always fits the system partition
+
+The recovery install of the 0.6.42 zip stopped with `!! the image (1989 MB) does
+not fit in system (1968 MB)` (TWRP's view of the partition; the running system
+shows the real `mmcblk1p61` at 6.36 GB, where the same image booted fine). The
+image's boot partition is 487 MB and held about 13 MB of files, so most of the
+size was empty space.
+
+- `tools/romzip/update-binary`: the fit check no longer only refuses. When the
+  image is bigger than system, `fit_image` (a) extracts the boot partition from
+  the zip stream, runs `e2fsck -f -y` and shrinks its ext4 with `resize2fs`,
+  (b) writes it back, (c) moves the root partition down in place with `dd`
+  (the write position always stays behind the read position), (d) rewrites the
+  table with `parted mklabel gpt mkpart`, (e) verifies `EFI PART` and the ext4
+  magic at both new offsets before continuing. Every file of both filesystems is
+  kept; root is copied byte for byte, never edited. Tools used are all in TWRP.
+- `.github/workflows/port-images.yml`: `pmbootstrap config boot_size 128` before
+  install. The default is 512 MB; boot holds the kernel and a small initramfs.
+  New images will be ~400 MB smaller and fit without the shrink path.
+- `tools/romzip/test.sh`: a new case builds a real GPT image (real ext4 boot
+  128 MB, real ext4 root 32 MB) against a 150 MB fake system and checks the
+  installer shrinks, moves, rewrites, verifies, and leaves a consistent boot
+  filesystem (`e2fsck -fn`). It needs e2fsck/resize2fs/mke2fs/parted and is
+  skipped where they are missing (this dev box); the other cases still pass.
+- The fake `unzip` in the harness learned `-p` (print a member to stdout), which
+  the fit path uses to stream without unpacking the image whole.

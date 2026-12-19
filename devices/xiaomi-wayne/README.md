@@ -79,6 +79,13 @@ fits in `system` before touching a byte, reads the boot image back and compares
 md5, then streams the root filesystem into the system partition and proves a
 partition table landed there. It does not reboot on its own.
 
+If the image is only a little bigger than the system partition, the zip does not
+stop: it first shrinks the boot partition inside the image (it holds the kernel
+and a small initramfs, about 15 MB of files, in hundreds of MB of space) and
+moves the root filesystem down, keeping every file, and only then continues.
+New builds are also made with a small boot partition from the start
+(`boot_size` 128 in pmbootstrap), so this is a safety net, not the normal path.
+
 ### Option B — fastboot (two images)
 
 ```sh
