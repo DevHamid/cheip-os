@@ -71,10 +71,10 @@ part_bytes() {
 
 # Shrinks the disk image until it fits in $SYSTEM, in place:
 #   - the image's boot filesystem (p1) is resized down (its files are kept),
-#   - the root partition (p2) is moved down by the same amount, byte for byte,
+#   - the root partition (p2) is streamed from the zip to its new offset,
 #   - the partition table is rewritten with parted, and both filesystems are
 #     verified at their new offsets before returning success.
-# Only p1's filesystem is modified; p2 is copied, never edited. Tools used:
+# Only p1's filesystem is modified; p2's bytes are copied, never edited. Tools used:
 # unzip -p, gzip, dd, od, e2fsck, resize2fs, parted - all present in TWRP.
 fit_image() {
 	EXCESS=$(( IMG_BYTES - SYSBYTES + 33554432 ))	# + 32 MB margin
@@ -106,10 +106,12 @@ fit_image() {
 	dd if="$WORK/p1.img" of="$SYSTEM" bs=512 seek=$P1F conv=fsync,notrunc 2>/dev/null || return 1
 	rm -f "$WORK/p1.img"
 	ui_print "  moving the root filesystem down (this takes a few minutes)..."
-	# through a pipe, so the two ends are plain sequential read/write (a direct
-	# in-place dd can be turned into a kernel-side copy that overlaps badly);
-	# the write position always stays behind the read position
-	dd if="$SYSTEM" bs=1M skip=$(( P2F / 2048 )) count=$(( P2SZ / 2048 )) 2>/dev/null | \
+	# p2 is streamed from the zip straight to its new place: the partition
+	# cannot hold the image at its old offset (that is why it does not fit),
+	# and nothing written before this point is relied on. Both offsets are
+	# MiB-aligned (checked above), so 1 MB blocks keep it fast.
+	unzip -p "$ZIPFILE" rootfs.img.gz 2>/dev/null | gzip -dc | \
+		dd bs=1M skip=$(( P2F / 2048 )) count=$(( P2SZ / 2048 )) 2>/dev/null | \
 		dd of="$SYSTEM" bs=1M seek=$(( P2NEW / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
 	ui_print "  writing the partition table..."
 	parted -s "$SYSTEM" mklabel gpt \
