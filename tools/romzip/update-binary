@@ -119,8 +119,8 @@ fit_image() {
 		ui_print "  partition table not written"; return 1
 	fi
 	ext4_at() {
-		# the superblock starts at 1024, its magic at 1080: two sectors
-		[ "$(dd if="$SYSTEM" bs=512 skip="$1" count=2 2>/dev/null | \
+		# the superblock starts at 1024, its magic at 1080: three sectors
+		[ "$(dd if="$SYSTEM" bs=512 skip="$1" count=3 2>/dev/null | \
 			dd bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' ')" = "53ef" ]
 	}
 	ext4_at "$P1F" || { ui_print "  boot filesystem not found at its new place"; return 1; }
