@@ -1185,3 +1185,52 @@ mkinitfs takes extra files from `/etc/mkinitfs/files-extra/*.files`; adding the
 pm4/pfp firmware and the four a512 zap files there makes both load and the GPU
 hardware init succeed (verified live: `/dev/dri/renderD128` appears, no
 "gpu hw init failed"). The device package now ships that list (pkgrel 10).
+
+
+### 2026-12-19 - The image does not boot: bisect started, 0014 parked
+
+Run `50461283154` (kernel `7.2.15-sdm660 #3-xiaomi`, with the 0014 IPA
+diagnostic) shows a verbose console for about a second, then hangs and
+reboot-loops. Bisect by substitution rather than by guessing:
+
+- The boot.img from `/sdcard/wayne-backup/boot-p58-20261219-014939.img`
+  (md5 `e0f2811c…`) was restored with only its cmdline UUIDs swapped to the new
+  rootfs (`pmos_boot_uuid=ae8bcff2…`, `pmos_root_uuid=d8222616…`). It **boots**.
+- What that proves: the rootfs and the partition layout are good. The USB
+  gadget comes up, `172.16.42.1` answers, sshd takes the password.
+- What it does **not** prove: which patch breaks the boot. The working kernel
+  reports `#3-xiaomi-wayne` and its device tree has no IPA node, no BAM node and
+  no OSM platform device, so it is the release kernel (0001-0006). It carries
+  none of the IPA-port patches. The delta to the failing kernel is 0007-0014 as
+  a group.
+
+So 0014 is parked (`0014-ipa-ep45-dump.patch.disabled`, dropped from
+`MANIFEST.md`; `patch-manifest-check.py` reports "OK: 13 kernel patches match")
+as the first step of the bisect. If the next build boots, 0014 was the cause; if
+it still loops, the fault is in 0007-0013. The suspicion is still reasonable -
+`ipa_endpoint_dump_ep45()` runs from `ipa_endpoint_program()` during probe,
+where a register read can fault - but it is not yet proven.
+
+Live inventory taken under the known-good kernel, the first of the day:
+
+| Subsystem | State |
+|---|---|
+| USB gadget, ssh, shell | up (`cheip-shell` supervised, httpd on 172.16.42.1:80) |
+| Wi-Fi (ath10k SNOC) | up, `wlan0` |
+| Bluetooth | `hci0` UP RUNNING over UART |
+| GPU | `/dev/dri/renderD128` present |
+| Sensors | rradc, spmi adc, prox, mag, gyro, accel - six IIO devices |
+| Camera | `/dev/video0..7` |
+| Audio | `card0`, playback and capture PCM |
+| Thermal | 12 zones, 3 cooling devices |
+| Battery | reports `100`, `Full` (flat - see WAY-019) |
+| Modem | mpss boots: "remote processor 4080000.remoteproc is now up" |
+| Mobile data | not testable on this kernel: no IPA node in the DT |
+| RTC | still 1970 (WAY-021) |
+| Deferred probes | none |
+
+`ipa: Unknown symbol bam_dma_poll` appears when `modprobe ipa` is run under the
+substituted kernel. That is a module/kernel mismatch, not a defect in 0007: the
+rootfs ships `ipa.ko` built against the IPA-port kernel, whose built-in bam_dma
+exports `bam_dma_poll`; the release kernel's does not. It must not be read as
+evidence about mobile data.
