@@ -19,9 +19,6 @@ Update after any edit: `sha256sum kernel/*.patch`.
 | 0008-ipa-dts.patch | 0c6c60645a0a912f65ce93a36e61edf5436e0ee35ed4264ba81ab12a2e7a04eb | IPA v2.6L and BAM nodes in DT | local |
 | 0009-dma-prep-imm-cmd.patch | e4bda9df8f45ab4a63958d23241fae96995f942055da5fb1a1fc160ef30f524a | dmaengine: add DMA_PREP_IMM_CMD | local (upstream uses a BAM vendor-range flag) |
 | 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | net: ipa: keep the tag-status mask a compile-time constant | local |
-| 0011-ipa-uc-late-load.patch | 386d7f69d562f987f899af998595b0c45e74128f362054ab566c7e37200f025d | net: ipa: accept a microcontroller ready response that arrives early | local |
-| 0012-arm64-dts-qcom-sdm630-psci-power-domains.patch | dc3507e18291b5b76665125026679c9758fe5aa4dec7c13759fbabf5dbec5782 | PSCI CPU/cluster power domains, retention-only first experiment (WAY-017) | local; research/reports/WAY-017 |
-| 0013-camss-pr267-pr270.patch | 06f21152e1fd7d364dbf46864a3d4fbda94ea0341f1d237e9febd9eaa861a0f5 | CAMSS SDM660 fixes: ISPIF allocation, CSID2/3 VFE mapping, VFE genpd runtime PM, CSIPHY clock rates, CAMSS TOP GDSC | sdm660-mainline/linux PR 270 (head 7bc1c5ef08e3); PR 267 repeats the same seven commits |
 
 ## Rules
 
