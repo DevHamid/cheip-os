@@ -1169,3 +1169,9 @@ Evidence from the r8 install (CI artifact of run `50276980375`):
   polkit path answers "The name is not activatable", and the systemd reboot action needs
   interactive auth). After the forced reboot the phone's usb0 answers but sshd does not listen
   (connection refused) for 15+ minutes - state to be resolved with physical access.
+
+Further modem evidence (same day):
+
+- Bare qmicli calls on `qrtr://0` do not crash the modem (WDA get/set rejected with 48/70, WDS start rejected 70, DPM open-port on `rmnet_ipa0` succeeds) - the modem stays running.
+- With ModemManager debug logging, the journal shows the killer sequence: QMAP mux `qmapmux0.0` created (mux id 1, stays DOWN), `rmnet_ipa0` up, a mux-bound WDS client bound, `starting IPv4 connection` answered by the modem, then the firmware assert ~6 s later.
+- Working hypothesis: the PDN activation on a half-provisioned QMAP mux trips the firmware assert. Next test: a data call on the plain `rmnet_ipa0` without a mux.
