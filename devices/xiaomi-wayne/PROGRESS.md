@@ -1234,3 +1234,24 @@ substituted kernel. That is a module/kernel mismatch, not a defect in 0007: the
 rootfs ships `ipa.ko` built against the IPA-port kernel, whose built-in bam_dma
 exports `bam_dma_poll`; the release kernel's does not. It must not be read as
 evidence about mobile data.
+
+### 2026-12-19 - Bisect result: 0014 is NOT the boot loop
+
+Built `ipa2-port` with `0014-ipa-ep45-dump.patch` disabled (run `50544863987`,
+boot image md5 `03382da5…`), flashed it to boot (readback md5 matched) and
+rebooted. The phone never came back: it did not enumerate on USB and
+`172.16.42.1` never answered, while the earlier release-kernel boot came up in
+seconds.
+
+So the hang is in `0007`-`0013`, not in the 0014 diagnostic. That fits the
+history: the last boot that worked (2026-12-17, build 49974100474, head
+`99e6286`) predates `0007`/`0008` (added 2026-12-17 15:12), so the whole IPA
+series has never been booted on this board. The next bisect step is a build
+with only `0007` + `0008` (IPA driver and its DT nodes) and `0009`-`0013`
+disabled: if it boots, the culprit is in `0009`-`0013`; if not, it is in the
+IPA driver or its DT.
+
+Consequence: the phone now runs the non-booting kernel and needs a physical
+key-press (fastboot or recovery) before anything else can be flashed. The
+known-good boot image is still on the PC at `/tmp/oldboot-fix.img`
+(md5 `e0c1d21150669146abda8156ee0348e1`), so recovery is one flash away.
