@@ -30,7 +30,7 @@ diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm
 index 237b0a4..8eb6698 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-@@ -63,6 +63,8 @@ cpu0: cpu@100 {
+@@ -63,8 +63,10 @@ cpu0: cpu@100 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x100>;
  			enable-method = "psci";
@@ -38,8 +38,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
+ 			clocks = <&cpu_clock_osm 1>;
+ 			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -79,6 +81,8 @@ cpu1: cpu@101 {
+@@ -79,8 +81,10 @@ cpu1: cpu@101 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x101>;
  			enable-method = "psci";
@@ -47,8 +49,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
+ 			clocks = <&cpu_clock_osm 1>;
+ 			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -90,6 +94,8 @@ cpu2: cpu@102 {
+@@ -90,8 +94,10 @@ cpu2: cpu@102 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x102>;
  			enable-method = "psci";
@@ -56,8 +60,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
+ 			clocks = <&cpu_clock_osm 1>;
+ 			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -101,6 +107,8 @@ cpu3: cpu@103 {
+@@ -101,8 +107,10 @@ cpu3: cpu@103 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x103>;
  			enable-method = "psci";
@@ -65,8 +71,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
+ 			clocks = <&cpu_clock_osm 1>;
+ 			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -112,6 +120,8 @@ cpu4: cpu@0 {
+@@ -112,8 +120,10 @@ cpu4: cpu@0 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x0>;
  			enable-method = "psci";
@@ -74,8 +82,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
+ 			clocks = <&cpu_clock_osm 0>;
+ 			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -128,6 +138,8 @@ cpu5: cpu@1 {
+@@ -128,8 +138,10 @@ cpu5: cpu@1 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x1>;
  			enable-method = "psci";
@@ -83,8 +93,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
+ 			clocks = <&cpu_clock_osm 0>;
+ 			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -139,6 +151,8 @@ cpu6: cpu@2 {
+@@ -139,8 +151,10 @@ cpu6: cpu@2 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x2>;
  			enable-method = "psci";
@@ -92,8 +104,10 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
+ 			clocks = <&cpu_clock_osm 0>;
+ 			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
-@@ -150,6 +164,8 @@ cpu7: cpu@3 {
+@@ -150,8 +164,10 @@ cpu7: cpu@3 {
  			compatible = "arm,cortex-a53";
  			reg = <0x0 0x3>;
  			enable-method = "psci";
@@ -101,6 +115,8 @@ index 237b0a4..8eb6698 100644
 +			power-domain-names = "psci";
  			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
+ 			clocks = <&cpu_clock_osm 0>;
+ 			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
 @@ -217,6 +233,26 @@ perf_cpu_sleep_0: cpu-sleep-1-0 {
  			};
