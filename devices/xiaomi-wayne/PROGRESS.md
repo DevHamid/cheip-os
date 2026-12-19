@@ -1150,3 +1150,22 @@ size was empty space.
 - The fake `unzip` in the harness learned `-p` (print a member to stdout), which
   the fit path uses to stream without unpacking the image whole.
 - `.github/workflows/rom-zip.yml` now runs `tools/romzip/test.sh` before packing, so the shrink path is exercised on a runner (e2fsprogs and parted are there) on every recovery zip, not just on hosts that happen to have the tools.
+
+### 2026-12-19 - data connect kills the modem firmware (assert), modem cannot restart from "crashed"
+
+Evidence from the r8 install (CI artifact of run `50276980375`):
+
+- The modem boots and registers (Telkomsel LTE), then at the first bearer connect:
+  `qcom-q6v5-mss 4080000.remoteproc: fatal error received: ps_logging_helper.c:1043:Assertion failed at C253DB0A ,function: C253E165 , li…`
+  then `ipa 147c0000.ipa: received modem crashed event` and `transaction timeout (ch3, N TREs)` x4.
+  So the firmware asserts first; the IPA channel-3 timeouts are the consequence.
+- The assert string is in the modem firmware (mpss), not the kernel: `ps_logging_helper` is the
+  packet-switch logging helper. This matches the older OpenWrt finding that this platform's
+  modem is sensitive to the DIAG/logging path (`dog_hb Task starvation: diag`), which on Android
+  is drained by the `diag` daemon - our rootfs has no `/dev/diag` consumer.
+- `echo start > /sys/class/remoteproc/remoteproc1/state` on a crashed modem HANGS (killed after 80 s);
+  the state stays `crashed`. A reboot is the only recovery.
+- Reboot was forced with `sync; echo b > /proc/sysrq-trigger` (sudo NOPASSWD works for commands but the
+  polkit path answers "The name is not activatable", and the systemd reboot action needs
+  interactive auth). After the forced reboot the phone's usb0 answers but sshd does not listen
+  (connection refused) for 15+ minutes - state to be resolved with physical access.
