@@ -263,6 +263,11 @@ jobs:
           ls "$APORTS/device/testing" | grep -E "$PMDEV|sm8150|sdm660|sdm845" || true
           pmbootstrap config device "$PMDEV" || { tail -n 40 "$WORK/log.txt"; exit 1; }
           pmbootstrap config ui cheip
+          # boot holds only the kernel and a small initramfs (about 15 MB), so
+          # the 512 MB default wastes 400+ MB: the whole disk image then did not
+          # fit in the system partition the recovery installer sees. 128 MB
+          # leaves a wide margin and keeps the image comfortably small.
+          pmbootstrap config boot_size 128
           # abuild runs as uid 12345 inside the chroot but writes the finished
           # .apk to this host directory. If the directory is owned by root (or
           # by the runner user) the compile succeeds and then dies on the last

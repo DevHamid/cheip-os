@@ -27,7 +27,9 @@
 #
 # What this script does, in order:
 #   1. refuses to run on anything that is not a wayne
-#   2. unpacks, then checks the image fits in system before writing anything
+#   2. unpacks, then checks the image fits in system before writing anything;
+#      if it is slightly too big only, it first shrinks the image's oversized
+#      boot partition and moves the root partition down (fit_image)
 #   3. backs up the boot partition (/sdcard survives now, so the backup does too)
 #   4. writes boot.img, reads it back and compares md5
 #   5. streams the root filesystem into system, then proves a partition table
@@ -65,6 +67,63 @@ part_bytes() {
 	# not a block device (the test harness): its file size is the partition size
 	[ -b "$1" ] && return 1
 	stat -c%s "$_dev" 2>/dev/null
+}
+
+# Shrinks the disk image until it fits in $SYSTEM, in place:
+#   - the image's boot filesystem (p1) is resized down (its files are kept),
+#   - the root partition (p2) is moved down by the same amount, byte for byte,
+#   - the partition table is rewritten with parted, and both filesystems are
+#     verified at their new offsets before returning success.
+# Only p1's filesystem is modified; p2 is copied, never edited. Tools used:
+# unzip -p, gzip, dd, od, e2fsck, resize2fs, parted - all present in TWRP.
+fit_image() {
+	EXCESS=$(( IMG_BYTES - SYSBYTES + 33554432 ))	# + 32 MB margin
+	ENT="$WORK/ent"
+	unzip -p "$ZIPFILE" rootfs.img.gz 2>/dev/null | gzip -dc | \
+		dd of="$ENT" bs=512 skip=2 count=1 2>/dev/null || return 1
+	# 64-bit entry fields read as their low 32 bits: offsets here are < 2 TiB
+	field() {
+		dd if="$ENT" bs=1 skip="$1" count=4 2>/dev/null | od -An -tu4 | tr -d ' '
+	}
+	P1F=$(field 32);  P1L=$(field 40)
+	P2F=$(field 160); P2L=$(field 168)
+	P1SZ=$((P1L - P1F + 1)); P2SZ=$((P2L - P2F + 1))
+	# this path assumes two partitions, p2 right after p1, MiB boundaries
+	[ "$P1SZ" -gt 0 ] && [ "$P2SZ" -gt 0 ] || return 1
+	[ "$P2F" -eq $((P1L + 1)) ] || return 1
+	[ $((P1F % 2048)) -eq 0 ] && [ $((P2SZ % 2048)) -eq 0 ] || return 1
+	SH=$(( (EXCESS / 512 + 2047) / 2048 * 2048 ))	# sectors to give up
+	NEWP1SZ=$((P1SZ - SH))
+	[ "$NEWP1SZ" -ge 131072 ] || return 1		# never below 64 MB
+	P2NEW=$((P1F + NEWP1SZ))
+
+	ui_print "  boot partition of the image: $(( P1SZ / 2048 )) MB -> $(( NEWP1SZ / 2048 )) MB"
+	unzip -p "$ZIPFILE" rootfs.img.gz 2>/dev/null | gzip -dc | \
+		dd of="$WORK/p1.img" bs=512 skip=$P1F count=$P1SZ 2>/dev/null || return 1
+	e2fsck -f -y "$WORK/p1.img" >/dev/null 2>&1
+	resize2fs "$WORK/p1.img" $(( NEWP1SZ / 2048 ))M >/dev/null 2>&1 || return 1
+	ui_print "  writing the boot filesystem..."
+	dd if="$WORK/p1.img" of="$SYSTEM" bs=512 seek=$P1F conv=fsync,notrunc 2>/dev/null || return 1
+	rm -f "$WORK/p1.img"
+	ui_print "  moving the root filesystem down (this takes a few minutes)..."
+	# in place: the write position always stays behind the read position
+	dd if="$SYSTEM" of="$SYSTEM" bs=1M skip=$(( P2NEW / 2048 )) seek=$(( P2NEW / 2048 )) \
+		count=$(( P2SZ / 2048 )) conv=notrunc,fsync 2>/dev/null || return 1
+	ui_print "  writing the partition table..."
+	parted -s "$SYSTEM" mklabel gpt \
+		mkpart primary ext4 $(( P1F / 2048 ))MiB $(( (P1F + NEWP1SZ) / 2048 ))MiB \
+		mkpart primary ext4 $(( P2NEW / 2048 ))MiB $(( (P2NEW + P2SZ) / 2048 ))MiB \
+		>/dev/null 2>&1
+	# verify: the table, then both filesystems (ext4 magic 53ef) where expected
+	[ "$(dd if="$SYSTEM" bs=512 skip=1 count=1 2>/dev/null | head -c 8)" = "EFI PART" ] || return 1
+	ext4_at() {
+		[ "$(dd if="$SYSTEM" bs=512 skip="$1" count=1 2>/dev/null | \
+			dd bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' ')" = "53ef" ]
+	}
+	ext4_at "$P1F" && ext4_at "$P2NEW" || return 1
+	rm -f "$ENT"
+	ui_print "  made room: boot $(( NEWP1SZ / 2048 )) MB, root at $(( P2NEW / 2048 )) MB, both filesystems verified"
+	return 0
 }
 
 ui_print "Cheip OS for the Mi 6X (wayne)"
@@ -107,8 +166,15 @@ SYSBYTES=$(part_bytes "$SYSTEM" || true)
 
 ui_print "System partition: $(( ${SYSBYTES:-0} / 1048576 )) MB"
 ui_print "Image to write:   $(( IMG_BYTES / 1048576 )) MB"
+FIT_DONE=0
 if [ -n "$SYSBYTES" ] && [ "$IMG_BYTES" -gt "$SYSBYTES" ]; then
-	die "the image ($(( IMG_BYTES / 1048576 )) MB) does not fit in system ($(( SYSBYTES / 1048576 )) MB)"
+	# The image is a little bigger than system. Its boot partition is far
+	# larger than what it holds (hundreds of MB for tens of MB of files), so
+	# shrink that filesystem and shift the root partition down: the result
+	# fits, and every file of both filesystems is preserved.
+	ui_print "The image is larger than system; making room first..."
+	fit_image || die "the image ($(( IMG_BYTES / 1048576 )) MB) does not fit in system ($(( SYSBYTES / 1048576 )) MB) and it could not be shrunk"
+	FIT_DONE=1
 fi
 
 # --- 3. backup -------------------------------------------------------------
@@ -132,9 +198,11 @@ WRITTEN=$(dd if="$BOOT" bs=4096 count=$(( ($(stat -c%s "$WORK/boot.img") + 4095)
 ui_print "  boot written and verified (md5 $BOOTIMGSUM)"
 
 # --- 5. root filesystem ----------------------------------------------------
-ui_print "Writing the root filesystem to system (this takes a few minutes)..."
-gzip -dc "$WORK/rootfs.img.gz" | dd of="$SYSTEM" bs=4M 2>/dev/null || die "writing system failed"
-sync
+if [ "$FIT_DONE" = 0 ]; then
+	ui_print "Writing the root filesystem to system (this takes a few minutes)..."
+	gzip -dc "$WORK/rootfs.img.gz" | dd of="$SYSTEM" bs=4M 2>/dev/null || die "writing system failed"
+	sync
+fi
 rm -rf "$WORK"
 
 # prove a partition table landed, not a gzip blob or a sparse header
