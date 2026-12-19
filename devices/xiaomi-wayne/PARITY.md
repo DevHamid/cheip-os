@@ -1,6 +1,6 @@
 # Where the Mi 6X stands
 
-A plain-language progress page for whoever owns the phone. Updated 2026-12-18.
+A plain-language progress page for whoever owns the phone. Updated 2026-12-19.
 Nothing here is a promise; it is what has actually been seen or built.
 
 ## What works today
@@ -16,7 +16,14 @@ Nothing here is a promise; it is what has actually been seen or built.
   and the helper that manages connections has been fixed in the newest build.
   Joining a network and downloading something has not been re-tested yet.
 - **The modem at the control level.** It powers up, loads its firmware, and
-  answers queries: the phone's own IMEI and the SIM can be read.
+  answers queries: the phone's own IMEI and the SIM can be read. It registers
+  on the mobile network (seen: Telkomsel, LTE, 70% signal).
+- **Sound.** The speaker plays a test tone once its mixer setting is enabled
+  (heard on the phone). The microphone is still unchecked.
+- **The graphics chip, up to "ready".** Its firmware now loads at boot (it was
+  being asked for before the filesystem with the files existed - fixed), the
+  graphics device appears and no error is logged. No 3D program has been run
+  through it yet, so "draws properly" is still unproven.
 - **CPU speed control.** The processor now changes speed on demand, from
   300 MHz up to 1.82 GHz on the small cores and 2.34 GHz on the big ones. This
   was the root of the heat problem.
@@ -25,10 +32,6 @@ Nothing here is a promise; it is what has actually been seen or built.
 
 - **Bluetooth.** The chip was always detected; the program that uses it was
   missing and has now been added. Pairing a headset is still to be tried.
-- **Sound.** The sound card and its controls are present, but no tone has come
-  out of the speaker and the microphone has not been checked.
-- **Graphics.** The graphics chip starts and its device appears, but one
-  firmware file is missing and no 3D program has been run.
 - **Sleep and power saving.** The old workaround that disabled sleep has been
   removed and the phone boots without it. Whether it sleeps, wakes and saves
   power has not been measured.
@@ -41,10 +44,13 @@ Nothing here is a promise; it is what has actually been seen or built.
 
 ## What needs a real driver
 
-- **Mobile internet.** The modem runs, but the piece that carries internet
-  traffic over the mobile network has no Linux driver for this older chip
-  generation. An experimental driver now starts and sets itself up, but it does
-  not yet create the network connection the modem needs.
+- **Mobile internet.** The modem runs and registers, but the moment a data
+  connection is switched on, the modem's own firmware stops itself. The
+  internet-carrying driver is an experimental one we ported; a deep comparison
+  with the vendor's driver showed the piece that prepares the shared data
+  channels is incomplete. Next step: log the chip's channel registers during
+  the attempt (a diagnostic build). The phone also has no Android-style logging
+  service for the modem, because that driver does not exist in Linux at all.
 - **Camera.** The camera engine and its control bus run, but there is no
   software for the two camera sensors in this phone. That is per-sensor work.
 
