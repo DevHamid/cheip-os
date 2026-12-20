@@ -55,3 +55,6 @@ CONFIG_I2C_QCOM_CCI=m
 # symbol is added here. cpufreq-dt binds via the opp-v2 fallback path
 # (cpufreq-dt-platdev.c:236) because sdm660 is not in the blocklist.
 CONFIG_SDM_CPU_OSM_660=y
+
+# IPA v2.x data path (bisect F): the rmnet transport for the ported IPA driver.
+CONFIG_RMNET=m
