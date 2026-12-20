@@ -6,6 +6,27 @@ the phone.
 
 ---
 
+## 20 December 2026 — vibration and sound confirmed by you, and the boot hang narrowed to four patches
+
+Two things you felt and heard are now recorded as working on the real phone:
+the vibration motor, and the speaker. Vibration needed no code at all once
+tested properly. Sound needed one missing connection: the audio mixer was not
+routing playback to the speaker amplifier, so every player failed with
+"invalid argument". With the route set, tones play. That route is now applied
+automatically at every boot, so you do not have to set it by hand.
+
+The bigger news is the boot hang. The kernel we had been testing would start,
+print a few lines, and then stop, with no way back in except a physical
+restart. I tried a kernel with one suspect change removed: it still hung. That
+proved that change innocent and moved the search to the seven remaining
+changes, then to four. The log on your screen also gave the first real error:
+a driver asked for its interrupt and the interrupt controller refused it,
+followed by a memory-management-unit fault. Each test costs one build and one
+phone boot, so this part is slow by nature, but the range is now small.
+
+Your phone is back on the known-good kernel and works normally while the next
+test kernel builds.
+
 ## 18 December 2026 — a proper work list, and two missing firmware files confirmed
 
 I opened a numbered work list for the Mi 6X: 28 jobs covering everything an
