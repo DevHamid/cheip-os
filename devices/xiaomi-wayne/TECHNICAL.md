@@ -187,10 +187,20 @@ Patch rules: one change per patch, header says what/why/how it was tested, and
 - **Deep idle.** The `cpuidle.off=1` workaround has been **removed** (patch
   0002 keeps only the retention idle state per CPU, so nothing cpuidle can
   enter powers a CPU down; the flag is absent from the built images, verified
-  on runs 49783269058 and 49789998345). What remains is hardware proof: the
-  board must boot clean on the retention-only description across reboots, and
-  the standby-current drop must be measured. Deep cluster states return with
-  the PSCI power-domain series, not before.
+  on runs 49783269058 and 49789998345, and live on the phone). The proper fix is
+  now written: `0001-…-psci-power-domains` (task `t_267ccbb2`, branch
+  `idle/t267ccbb2-psci-pd` @ `7de2e20`) describes the eight CPUs as PSCI power
+  domains with one domain per cluster, so OS-initiated mode is used and the
+  cluster states `0x41000023/0x41000033/0x41000043` can only be requested by a
+  cluster's last running CPU. Proven as far as a build can prove it (`DTS check`
+  run 50685463707; the decoded DTB passes `verify-psci-pd.py`, and the same
+  check fails 34 times on the unpatched tree). The system state `0x42000343` is
+  deliberately absent until `sdm630.dtsi` has an MPM node: without vMPM
+  programming and an RPM kick only the arch timer would wake the SoC. What
+  remains is hardware: read `CPUidle PSCI: Initialized CPU PM domain topology
+  using OSI mode`, see the cluster domains go off in `pm_genpd_summary`, and
+  take the standby-current number (card `t_4cfa5b49`). This patch supersedes
+  0002.
 - **Modem.** The node, the firmware names and the rmtfs/qrtr plumbing all exist
   and the built DTB is proven to carry them (run 49654958218; `FEATURES.md`).
   What is missing is `ModemManager` in the image, and after that the SIM. Until

@@ -35,6 +35,9 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 50956638364 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `56038c9` | first image with Skia for aarch64, the wayne `shell.env` and the vram guard | **success** — `image (xiaomi-wayne)` 376,894,070 B, `port-shell-aarch64` 27,305,622 B |
 | 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | **success** — `image (xiaomi-wayne)` built with all four fixes |
 
+| 50684872471 | DTS check | `wayne-cheip` `bf699c3` | negative control for the PSCI power-domain check: build the *unpatched* tree and run the same assertion on it | **success** — builds (53 s); the assertion fails 34 checks, so the check is not vacuous |
+| 50685463707 | DTS check | `idle/t267ccbb2-psci-pd` `7de2e20` | assert the PSCI power-domain shape in the built DTB | **success** — DTB 50 s, 62,397 B; 8 CPU domains, 2 cluster domains carrying `0x41000023/0x41000033/0x41000043`, no `cpu-idle-states` left, CPU→cluster parenting matches `cpu-map` |
+
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
@@ -1807,3 +1810,50 @@ run 50628787201.
   Validation: `Port images` run 50952834228 on the device branch (wayne, ui cheip)
   compiles the `device-skia` shell - the one change that could break every
   aarch64 image - and publishes boot.img + system image if it passes.
+
+
+## 2026-12-20 (evening) — the deep-idle fix is written: CPUs as PSCI power domains
+
+The interim patch (0002, retention only) was the workaround. The real fix is now
+a patch: `arch/arm64/boot/dts/qcom/sdm630.dtsi` describes all eight CPUs as PSCI
+power domains, with one power domain per cluster, so the firmware's OS-initiated
+mode is used and the cluster states are only requested by a cluster's last
+running CPU. Branch `idle/t267ccbb2-psci-pd` @ `7de2e20` on
+`DevHamid/linux-sdm660`; patch and notes in `cheip-os-work/t_267ccbb2/`.
+
+- **Why this shape.** This firmware refuses platform-coordinated mode
+  (`failed to set PC mode: -3`) and only accepts OS-initiated mode, which Linux
+  enables only when the DT describes PSCI power domains
+  (`cpuidle-psci-domain.c:158-164`, `cpuidle-psci.c:252-255`). A flat
+  `cpu-idle-states` list cannot say "only the last CPU of the cluster may ask
+  for this", and putting the cluster parameter in the flat list makes the
+  firmware deny nearly every request — the retry spin that cost 277 → 115 mA
+  when the cluster states were dropped on a Moto X4.
+- **What is described.** Eight CPU domains, each keeping the two existing CPU
+  states (retention `0x00000002`, power collapse `0x40000003` — unchanged
+  values, they just moved onto the domains); two cluster domains with the three
+  vendor L2 states `0x41000023` (dynamic retention), `0x41000033` (retention),
+  `0x41000043` (power collapse), timings converted from the downstream
+  `qcom,lpm-levels` numbers the way the vendor driver uses them. The same
+  numbers were independently derived for the same SoC in the Hiby RS6 tree.
+- **The system state `0x42000343` is deliberately left out.** It needs vMPM
+  programming and an RPM kick before the last CPU goes down, i.e. the MPM genpd
+  as the system domain's parent, and `sdm630.dtsi` has no MPM node. Without it
+  only the arch timer would wake the SoC. That is the next patch, not this one.
+- **Proven as far as a build can prove it.** `DTS check` run `50685463707`
+  builds the wayne DTB (62,397 B) and the decoded artifact passes every
+  structural check (`verify-psci-pd.py`: 8 CPU domains, 2 cluster domains with
+  the three params, no `cpu-idle-states`, CPU→cluster parenting matching
+  `cpu-map`); the same check fails 34 times on the unpatched tree (run
+  `50684872471`), so it is not vacuous. `checkpatch.pl` clean, `git apply
+  --check` clean against `wayne-cheip` `bf699c3`.
+- **Not proven: anything on hardware.** The phone is running the
+  ImmortalWrt/LTE image (`4.19.325-LKGeek-perf-devhamid`), so proving it means
+  swapping `boot` + `system` and swapping back — the owner's decision, not a
+  side effect of a DT patch. Still to read on device: `CPUidle PSCI:
+  Initialized CPU PM domain topology using OSI mode` in `dmesg`, the cluster
+  domains going off in `pm_genpd_summary`, three cpuidle states per CPU, and the
+  standby-current number (card `t_4cfa5b49`).
+- **Integration.** This patch supersedes 0002: it restores power collapse
+  (legitimate under OSI) and 0002 deletes the very nodes it expects. Drop 0002
+  from the series when this one gets its number.
