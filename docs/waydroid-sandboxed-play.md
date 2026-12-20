@@ -456,8 +456,123 @@ python3 tools/waydroid/ota-json.py --check VANILLA.json
 
 ---
 
-## 5. Evidence index
+## 5. Owner decision (2026-12-20): the image is built in this repository's CI
 
+Decision: **no `waydroid/waydroid` fork.** The modified system image is produced
+by a workflow in this repository, which downloads the stock VANILLA system image,
+injects the Play layer, repacks it, and publishes the zip **and** the OTA JSON on
+a GitHub release tagged `waydroid-sandbox-<run>`. `cheip-helper` then points its
+system-image URL at that release asset; the vendor image keeps coming from
+`ota.waydro.id` (`MAINLINE`). A Waydroid fork stays reserved for container-runtime
+changes, never image content.
+
+### 5.1 The pipeline
+
+| piece | file | what it does |
+| --- | --- | --- |
+| layer fetch | `tools/waydroid/gos-play-fetch.py` | picks the newest variant of each Play package that fits `--api`/`--abi` in GrapheneOS's repository, downloads every file (base APK + splits), verifies each SHA-256 against the repository metadata, writes `layer.json` |
+| image build | `tools/waydroid/inject-play-layer.py` | channel JSON → newest build → download → sha256 vs OTA `id` → extract `system.img` → grow the ext4 (`resize2fs`) → inject the layer with `debugfs` (mode, uid/gid, `security.selinux`) → `e2fsck` → repack a single-member zip → OTA JSON → offline verification |
+| CI | `.github/workflows/waydroid-sandbox-image.yml` | `workflow_dispatch` (channel, api, placement, grow, publish) on `ubuntu-24.04`; uploads the build log as an artifact and, when publishing, creates the release with `gh release create` |
+| local test | `tools/waydroid/test-inject-local.sh` | builds a 160 MB ext4 that mimics a Waydroid `system.img`, runs both placements through the real builder, verifies the result, serves the zip over HTTP and runs the helper's own download + sha256 check |
+
+The release asset **must stay under 2 GiB** (GitHub's per-asset cap). The stock
+zip is 912 MB and the unpacked `system.img` 1.86 GiB, so the repacked zip lands
+around 1.0–1.2 GB — the builder refuses to write an oversized asset rather than
+fail at upload time. Runner disk budget for the job: source zip 0.9 GB +
+`system.img` 1.86 GB + growth 0.8 GB + output zip ~1.2 GB ≈ 4.8 GB peak, which
+is why the workflow frees the runner's preinstalled toolchains first.
+
+### 5.2 The two placements, and the privilege each one buys
+
+| | `--place user-app` (default) | `--place system-app` |
+| --- | --- | --- |
+| where the APKs live | `/system/etc/cheip-play/<package>/` — a path the package manager never scans | `/system/app/<package>/` |
+| how they get installed | a one-shot init service (`/system/etc/init/cheip-play.rc` → `install.sh`) runs `pm install-create/write/commit` after `sys.boot_completed`, so they land in `/data/app` | scanned at boot, no install step |
+| what the platform grants | exactly what an app the user installed from a store gets: no privileged permissions, no `privapp-permissions` entry, no shared UID | the same permission set, **but** as a *system* app: not uninstallable, exempt from some restrictions, updated in place |
+| `privapp-permissions` written? | no | no |
+| GrapheneOS's model? | yes — Play is an ordinary app in the user's data partition | no, closer to the GAPPS image |
+
+Neither placement touches `/system/priv-app`, so the sandbox invariant is
+mechanical and checkable offline: **no Google package appears in
+`/system/priv-app`, and no allowlist entry names one**. That is what
+`--verify` asserts on the built zip (plus: single `system.img` member, `e2fsck`
+clean, payload present, installer present).
+
+### 5.3 What was actually run
+
+`docs/evidence/waydroid-image-build-local.txt` is the verbatim output of
+`tools/waydroid/test-inject-local.sh` and of a real layer fetch:
+
+| step | result |
+| --- | --- |
+| build `user-app` on a synthetic Waydroid-shaped ext4 | grow 168 MB → 252 MB, 3 APK files injected into `/system/etc/cheip-play`, installer + `init.rc` in place, `e2fsck` clean, zip repacked (single member), OTA JSON written, verify **PASS** |
+| build `system-app` on the same stock image | 2 packages in `/system/app`, `/system/priv-app` untouched, verify **PASS** |
+| injected file metadata | `debugfs ea_list` → `security.selinux = u:object_r:system_file:s0`; mode `100644`, uid/gid 0; directories `40755` |
+| helper compatibility | zip served over HTTP, `ota-json.py --check` downloaded it, `size` and `sha256` matched the JSON entry the helper reads (`response[-1]`) |
+| real layer fetch | `gos-play-fetch.py --api 33 --abi arm64-v8a --packages gsf` → GSF `33` (7 309 894 B), SHA-256 identical to the repository metadata |
+
+Not run here, on purpose: the real 912 MB image (this host has 2 GB free and no
+root) and a boot of the result (needs a Waydroid host). The workflow does the
+first; the second is the on-device acceptance test in §4.2.
+
+### 5.4 The honest limit: placement is not compatibility
+
+The pipeline above gets two of the three properties right — the Play code is
+Google's unmodified signed APK, and it holds no privilege the image grants. The
+third property, the one that makes Play *run*, is the compatibility layer, and
+that lives in `framework.jar`, `libcore` and the linker of the image. It is not
+files; it cannot be injected into a stock image. So this release is a **delivery
+vehicle with the correct privilege shape**, not a working Play stack: on a stock
+LineageOS 20 image the sandboxed APKs will not be usable until the system image
+itself is built from LineageOS source with the patch set applied (§3, Route A).
+
+That is worth saying plainly because the alternative — dropping the same APKs
+into `/system/priv-app` with an allowlist — is the one arrangement that *does*
+work today (it is what the stock GAPPS channel is), and it is precisely the
+privilege the sandbox exists to remove.
+
+### 5.5 The source-build lane got much cheaper (evidence, 2026-12-20)
+
+While this was being written, a maintained port of GrapheneOS's layer to a
+current LineageOS tree appeared and is running on hardware:
+`coffeegrind123/cancunf-lineage24-hardened` (LineageOS 24.0, AOSP
+`android-17.0.0_r1`), whose `docs/06-gmscompat-port.md` records the whole port —
+which commits, from which GrapheneOS branches, in which order, and what broke on
+the way. As of build 68 (2026-12-20) its own status line reads: GmsCore runs
+sandboxed, FCM registers, Play Store sign-in and installs work.
+
+Three facts from it that change our plan:
+
+* the layer is **not 37 patches in one tree** but ~80 commits in `frameworks/base`
+  plus commits in 10+ other repos (AppSearch, Bluetooth, Connectivity, Nfc, StatsD,
+  Wifi, DownloadProvider, TelephonyProvider, `system/tools/aidl`, …), found by
+  blame-tracing and class-reference checks — a port is a cherry-pick exercise
+  against a known list, not research from scratch;
+* `GmsCompatConfig` (the flag set the Play packages expect) **names framework
+  classes and methods it will stub**; on a `userdebug` build the config is parsed
+  strictly, so one missing class means the layer refuses to start. This is another
+  reason image injection cannot work: the config and the framework it names must
+  ship in the same build;
+* a package-parser-cache commit is mandatory: the layer keys on a package ID set
+  while parsing the APK, and the parser cache does not carry it, so without the
+  cache disabled Play works only on the first boot after an update.
+
+Consequence for the source-build lane: the cost moves from "write the port" to
+"choose the branch Waydroid can build". Waydroid's image scripts target
+`lineage-20` (Android 13); the maintained port targets Android 17. The go/no-go
+gate for that lane is therefore whether the Waydroid patches apply to a
+`lineage-24` tree; if they do not, the port has to be walked back two Android
+releases, which is the expensive direction. Tracked as its own card — it is a
+ROM project, not a configuration change.
+
+---
+
+## 6. Evidence index
+
+* `docs/evidence/waydroid-image-build-local.txt` — the CI pipeline's builder and
+  verifier run end to end on a synthetic Waydroid-shaped ext4 (both placements,
+  `e2fsck` clean, OTA JSON served over HTTP and hash-checked), the SELinux label
+  on an injected APK, and a real Play-layer fetch from GrapheneOS's repository.
 * `docs/evidence/waydroid-image-pinned-17.1.txt` — the image the phone runs:
   OTA entry, sha256 match, Android 10 / LineageOS 17.1, no GMS/microG/compat.
 * `docs/evidence/waydroid-image-newest-20.0.txt` — the current channel head:
