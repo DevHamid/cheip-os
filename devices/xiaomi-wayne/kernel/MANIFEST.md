@@ -17,8 +17,6 @@ Update after any edit: `sha256sum kernel/*.patch`.
 | 0006-arm64-dts-qcom-sdm630-cpu-thermal-cooling-maps.patch | 7c65cc925042d1756d69f4d5dccca619ff0f9a9c32bf8dca370e3dde74de3067 | CPU thermal zones: cooling maps | local |
 | 0007-ipa-v2-driver-sdm660.patch | 03b283d7377cf27754ea5f33b9143252781894a1ce4499bef45f22dc03aafd1f | IPA v2 driver backport | LKML IPA series, v2-era snapshot |
 | 0008-ipa-dts.patch | 0c6c60645a0a912f65ce93a36e61edf5436e0ee35ed4264ba81ab12a2e7a04eb | IPA v2.6L and BAM nodes in DT | local |
-| 0009-dma-prep-imm-cmd.patch | e4bda9df8f45ab4a63958d23241fae96995f942055da5fb1a1fc160ef30f524a | dmaengine: add DMA_PREP_IMM_CMD | local (upstream uses a BAM vendor-range flag) |
-| 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | net: ipa: keep the tag-status mask a compile-time constant | local |
 
 ## Rules
 
