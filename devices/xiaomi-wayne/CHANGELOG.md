@@ -415,3 +415,16 @@ sensors this phone has do not have drivers in the mainline kernel yet, and
 adding a fake entry for them would just make the system look like it has a
 camera while nothing works. So: hardware on, sensor driver still to write. The
 next step after that is one captured frame.
+
+## Mobile data: we have cornered the boot hang
+
+The long hunt for why the new mobile-data (IPA) support sometimes hangs the
+phone has a real answer now. We tested the pieces one at a time: the kernel
+alone boots fine, the device-tree changes are not the cause, the DMA driver
+the mobile-data driver depends on is innocent - and when the mobile-data
+driver is compiled directly into the kernel, the phone hangs at boot. So the
+suspect is narrowed to the driver's own startup code, which is exactly where
+we will look next with step-by-step boot messages.
+
+The phone itself is fine: the previous test image is back on it and it boots
+normally.
