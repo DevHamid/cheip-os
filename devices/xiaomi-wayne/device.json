@@ -10,10 +10,10 @@
   "works": [
     "boots to the postmarketOS initramfs debug shell",
     "display (kernel console renders on the panel)",
-    "touch (novatek-nvt-ts binds and registers input; the on-screen keyboard runs on it)"
+    "touch (novatek-nvt-ts binds and registers input; the on-screen keyboard runs on it)",
+    "GPU (Adreno 512 rendered a GLES frame with Mesa freedreno FD512 on kernel 7.2.15-sdm660 #3; post-reboot boot path still needs verification)"
   ],
   "missing": [
-    "gpu",
     "wifi",
     "bluetooth",
     "audio",
@@ -28,5 +28,5 @@
     "battery"
   ],
   "install": "fastboot",
-  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. On 2026-12-15 the phone reached the initramfs debug shell: kernel 7.2.15-sdm660, panel and touch both came up, the USB gadget was created, and then the root filesystem did not mount because the packed image was sparse (see PROGRESS.md). Nothing else has been tried on hardware, so every other part stays listed as missing. The cpuidle.off=1 kernel argument has been removed: the interim DTS fix (0002) keeps only the retention idle state per CPU, so no state cpuidle can enter powers a CPU down. The flag is gone from the cmdline and absent from the built images (verified on run 49783269058, boot 64389f80, and run 49789998345, boot 5aab7d46); the on-hardware lower-standby-current measurement is still pending. Wi-Fi firmware comes from the Mi A2 package for now; this board's own board file may be needed."
+  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. On 2026-12-15 the phone reached the initramfs debug shell: kernel 7.2.15-sdm660, panel and touch both came up, the USB gadget was created, and then the root filesystem did not mount because the packed image was sparse (see PROGRESS.md). The GPU was subsequently proven on hardware (Adreno 512 GLES frame, kernel 7.2.15 #3; see PROGRESS.md) and removed from missing[]. The post-mkinitfs reboot returned to the older ImmortalWrt 4.19 boot path, so retesting the regenerated initramfs is still open. The cpuidle.off=1 kernel argument has been removed: the interim DTS fix (0002) keeps only the retention idle state per CPU, so no state cpuidle can enter powers a CPU down. The flag is gone from the cmdline and absent from the built images (verified on run 49783269058, boot 64389f80, and run 49789998345, boot 5aab7d46); the on-hardware lower-standby-current measurement is still pending. Wi-Fi firmware comes from the Mi A2 package for now; this board's own board file may be needed."
 }
