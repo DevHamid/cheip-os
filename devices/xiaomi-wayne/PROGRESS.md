@@ -1015,6 +1015,16 @@ and links to `ports` for the system image. That is honest rather than complete.
   from recovery (verified readback). The flash path now checks the source md5
   and the readback before it writes, and refuses to reboot on a mismatch.
 
+## 2026-12-20 (later) - sandboxed-Play Waydroid image published
+
+- The waydroid-sandbox-image workflow (run 50643788096, branch
+  waydroid-sandboxed-play merged to main as 5a7692a) built the first
+  sandboxed-Play system image and published release `waydroid-sandbox-1`:
+  `lineage-20.0-20260927-CHEIP-waydroid_arm64-system.zip` (973728033 bytes)
+  plus `VANILLA.json` (sha256 id, size, GitHub asset URL). cheip-helper now
+  downloads the system image from that JSON (6a08744); the vendor image stays
+  on ota.waydro.id. Boot test of the image on the phone is still pending.
+
 ## 2026-12-20 (later) - femtovg atlas patch: insufficient on device
 
 - **Skia cross-build WORKS.** After the fix that made the toolchain bypass

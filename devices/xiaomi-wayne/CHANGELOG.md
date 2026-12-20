@@ -6,7 +6,18 @@ the phone.
 
 ---
 
-## 20 December 2026 — the graphics engine we wanted finally compiles
+## 20 December 2026 - Android apps can now come with sandboxed Play services
+
+The "Android apps" download in Settings used to pull the plain AOSP image
+from Waydroid's own server - no Google services at all. Today the pipeline
+that builds our OWN version of that image - stock image plus a sandboxed
+Play services layer, the same approach GrapheneOS uses - ran for the first
+time and published a real release (`waydroid-sandbox-1`, about 930 MB). The
+Settings button now downloads from that release instead, still checking the
+checksum before installing. The only thing left is booting it on the phone
+to prove it.
+
+## 20 December 2026 - the graphics engine we wanted finally compiles
 
 For months the phone's interface has been drawn with femtovg, a small
 renderer, while Skia — the engine Android itself uses for drawing, and the
