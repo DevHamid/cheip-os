@@ -1,0 +1,52 @@
+# The image the phone actually downloads: cheip-helper's pick
+# source: devices/xiaomi-beryllium/files/cheip-helper-beryllium, action "setup"
+# (the same code is in system/cheip-helper with waydroid_arm instead of arm64)
+
+			setup)
+				P=/run/cheip-android-setup
+				if [ -s "$P.pid" ] && kill -0 "$(cat "$P.pid")" 2>/dev/null; then exit 0; fi
+				(
+					: > "$P.log"
+					I=/var/lib/waydroid/images; C=/var/lib/waydroid/cache_http
+					mkdir -p "$I" "$C"
+					rc=0
+					for kind in system vendor; do
+						case "$kind" in
+							system) J=https://ota.waydro.id/system/lineage/waydroid_arm64/VANILLA.json ;;
+							vendor) J=https://ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json ;;
+						esac
+						[ -s "$I/$kind.img" ] && [ -e "$C/$kind.done" ] && continue
+						set -- $(wget -qO- "$J" | python3 -c 'import json,sys; r=json.load(sys.stdin)["response"][-1]; print(r["url"], r["id"])' 2>/dev/null)
+						U=${1:-}; H=${2:-}; F=$C/$kind.zip
+						[ -n "$U" ] || { echo "no OTA info for $kind" >> "$P.log"; rc=1; break; }
+						T=$(wget --spider -S "$U" 2>&1 | sed -n 's/.*Content-Length: *\([0-9]*\).*/\1/p' | tail -n 1)
+						ok=0
+						for t in 1 2 3 4 5 6 7 8 9 10; do
+							wget -q -c -T 30 -O "$F" "$U" &
+							w=$!
+							while kill -0 "$w" 2>/dev/null; do
+								n=$(stat -c %s "$F" 2>/dev/null || echo 0)
+								echo "[Downloading] $kind $((n / 1048576)) MB/$(( ${T:-0} / 1048576 )) MB" >> "$P.log"
+								sleep 3
+							done
+							[ "$(sha256sum "$F" | cut -d' ' -f1)" = "$H" ] && { ok=1; break; }
+							sleep 5
+						done
+						[ "$ok" = 1 ] || { echo "$kind download failed" >> "$P.log"; rc=1; break; }
+						echo "Unpacking $kind" >> "$P.log"
+						( cd "$I" && unzip -o "$F" >> "$P.log" 2>&1 ) && rm -f "$F" && touch "$C/$kind.done" || { rc=1; break; }
+					done
+					if [ "$rc" = 0 ]; then
+						waydroid init -f -i "$I" >> "$P.log" 2>&1 || rc=$?
+					fi
+					if [ "$rc" = 0 ]; then
+						CFG=/var/lib/waydroid/waydroid.cfg
+						grep -q '^\[properties\]' "$CFG" || printf '\n[properties]\n' >> "$CFG"
+						grep -q multi_windows "$CFG" || sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true' "$CFG"
+						grep -q '^ro.hardware.egl' "$CFG" || sed -i '/^\[properties\]/a ro.hardware.gralloc = gbm\nro.hardware.egl = mesa' "$CFG"
+						waydroid upgrade --offline >> "$P.log" 2>&1 || true
+					fi
+					echo "cheip-exit $rc" >> "$P.log"
+				) >/dev/null 2>&1 &
+				echo $! > "$P.pid"
+				exit 0
