@@ -1281,6 +1281,31 @@ are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
 phone was recovered again from recovery adb (readback md5
 `e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
 
+### 2026-12-20 - Bisect conclusion: the whole IPA series BOOTS; earlier hangs not reproducible
+
+Matrix on hardware (each flashed, verified by readback md5, and identified by
+`uname -v`'s build time after a real reboot):
+
+| variant | content | result |
+|---|---|---|
+| `main` | 0001-0006 | boots |
+| `bisect/e` | bam_dma.c half of 0007 + DMA_PREP_IMM_CMD | boots |
+| `bisect/f` | E + the 40 IPA driver files + 0010 | boots |
+| `bisect/g` | F + the IPA device tree (0008) | boots |
+| `bisect/a`,`c`,`d` | earlier splits | hung (NOT reproducible) |
+
+G carries the complete series (split across 0011 + 0007/0008/0009/0010) and
+boots, so the earlier hangs of A/C/D were flash or reboot flakiness - the
+"IPA series hangs the boot" attribution is retracted, as is the earlier
+bam_dma.c suspicion. Two hard lessons: a single hang is not evidence (this
+phone intermittently fails to come back after a reboot), and `/tmp` on the
+phone is wiped by a reboot, so helper scripts must be re-pushed each time
+(a "failed" reboot command looked like a hung kernel).
+
+Next: the rootfs modules were built from the release kernel, so `ipa.ko`
+still cannot load (vermagic mismatch). Copy the matching `/lib/modules` out
+of this run's system image and `modprobe ipa` before flashing a full install.
+
 ### 2026-12-20 - Bisect E BOOTS: the bam_dma.c half is innocent
 
 `bisect/e` (run `50586434866`) = `main` + only the `bam_dma.c` half of 0007

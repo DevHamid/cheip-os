@@ -6,6 +6,22 @@ the phone.
 
 ---
 
+## 20 December 2026 — good news: the whole IPA work boots; I was chasing a ghost
+
+Careful re-testing today: every slice of the IPA work I rebuilt and flashed -
+the BAM driver alone, the IPA driver, and finally the IPA driver plus its
+device-tree entries - **boots the phone**. The earlier builds that seemed to
+hang did not hang when retried, so the "this change breaks boot" theory was
+wrong: this phone occasionally fails to come back after a reboot, and a
+single bad boot had looked like a kernel bug. I have retracted that claim in
+the technical docs.
+
+What is still true: the phone boots this kernel, but the installed system's
+driver files were built for an older kernel, so the IPA driver cannot load
+yet (`Unknown symbol` / version mismatch). Next: take the matching driver
+files out of the freshly built system image and load the IPA driver before
+doing a full install.
+
 ## 20 December 2026 — one step closer: the BAM driver alone is not the boot hang
 
 The next slice is done: a kernel with only the BAM driver changes (the code
