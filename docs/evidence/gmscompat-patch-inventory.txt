@@ -1,0 +1,48 @@
+# GmsCompat patch inventory - sn-00-x/lineage-gmscompat @ master
+# fetched 2026-12-20; repo pushed_at 2021-09-24 (dead for 4 years)
+# total patch files: 39
+src/gmscompat_patches/bionic 1
+src/gmscompat_patches/frameworks 34
+src/gmscompat_patches/libcore 2
+src/low_ram_patches/0001-Specify-heap-size-for-metalava-for-R.patch 1
+src/low_ram_patches/0002-Tune-java-compiler-flags-for-low-ram-systems.patch 1
+
+src/gmscompat_patches/bionic/0001-linker-Add-support-for-opening-zip-files-by-fd-paths.patch
+src/gmscompat_patches/frameworks/base/0001-gmscompat-Add-helpers-for-Google-Play-Services-compa.patch
+src/gmscompat_patches/frameworks/base/0002-gmscompat-Enable-compatibility-change-for-GMS-apps.patch
+src/gmscompat_patches/frameworks/base/0003-gmscompat-Add-overload-to-get-signatures-from-Applic.patch
+src/gmscompat_patches/frameworks/base/0004-gmscompat-Check-for-privileged-flag-instead-of-syste.patch
+src/gmscompat_patches/frameworks/base/0005-gmscompat-Keep-GMS-services-alive-by-converting-to-f.patch
+src/gmscompat_patches/frameworks/base/0006-gmscompat-reuse-one-notification-for-GMS-foreground-.patch
+src/gmscompat_patches/frameworks/base/0007-gmscompat-Skip-notification-posting-in-isolated-proc.patch
+src/gmscompat_patches/frameworks/base/0008-gmscompat-Add-baseline-compatibility-for-unprivilege.patch
+src/gmscompat_patches/frameworks/base/0009-gmscompat-Add-REQUEST_INSTALL_PACKAGES-permission-to.patch
+src/gmscompat_patches/frameworks/base/0010-gmscompat-Handle-user-action-requests-for-package-in.patch
+src/gmscompat_patches/frameworks/base/0011-gmscompat-Provide-a-dummy-implementation-of-AppInteg.patch
+src/gmscompat_patches/frameworks/base/0012-gmscompat-Automatically-force-GMS-apps-to-be-queryab.patch
+src/gmscompat_patches/frameworks/base/0013-gmscompat-add-hook-for-isIccLockEnabled.patch
+src/gmscompat_patches/frameworks/base/0014-gmscompat-Fix-crash-when-getting-package-info.patch
+src/gmscompat_patches/frameworks/base/0015-gmscompat-Make-notification-channel-more-user-friend.patch
+src/gmscompat_patches/frameworks/base/0016-gmscompat-Improve-foreground-service-notification-UX.patch
+src/gmscompat_patches/frameworks/base/0017-gmscompat-Add-support-for-running-GMS-in-secondary-u.patch
+src/gmscompat_patches/frameworks/base/0018-gmscompat-Add-compatibility-change-for-Dynamite-clie.patch
+src/gmscompat_patches/frameworks/base/0019-gmscompat-Add-support-for-loading-Dynamite-modules.patch
+src/gmscompat_patches/frameworks/base/0020-gmscompat-Call-Application-init-hook-before-ContentP.patch
+src/gmscompat_patches/frameworks/base/0021-gmscompat-Optimize-compatibility-change-checks.patch
+src/gmscompat_patches/frameworks/base/0022-gmscompat-dynamite-Create-proxy-service-with-applica.patch
+src/gmscompat_patches/frameworks/base/0023-gmscompat-dynamite-Remove-redundant-File-isDirectory.patch
+src/gmscompat_patches/frameworks/base/0024-gmscompat-Check-shared-user-ID-of-GMS-and-GSF-packag.patch
+src/gmscompat_patches/frameworks/base/0025-gmscompat-Fix-detection-of-system-processes-in-secon.patch
+src/gmscompat_patches/frameworks/base/0026-gmscompat-Don-t-use-Context-to-get-device-protected-.patch
+src/gmscompat_patches/frameworks/base/0027-gmscompat-Check-past-signing-certificates-for-forceQ.patch
+src/gmscompat_patches/frameworks/base/0028-gmscompat-add-hook-for-requestCellInfoUpdate.patch
+src/gmscompat_patches/frameworks/base/0029-gmscompat-add-AppOps-compatibility-layer.patch
+src/gmscompat_patches/frameworks/base/0030-gmscompat-map-hasBaseUserRestriction-to-hasUserRestr.patch
+src/gmscompat_patches/frameworks/base/0031-gmscompat-stub-out-DeviceConfig-APIs.patch
+src/gmscompat_patches/frameworks/base/0032-gmscompat-stub-out-DropBoxManager.patch
+src/gmscompat_patches/frameworks/base/0033-gmscompat-stub-out-getImei.patch
+src/gmscompat_patches/frameworks/base/0034-gmscompat-update-comment-Google-Camera-works-fine.patch
+src/gmscompat_patches/libcore/0001-ZipFile-Add-support-for-opening-zip-files-by-fd-path.patch
+src/gmscompat_patches/libcore/0002-libcore-Add-hooks-for-Dynamite-module-support-in-Gms.patch
+src/low_ram_patches/0001-Specify-heap-size-for-metalava-for-R.patch
+src/low_ram_patches/0002-Tune-java-compiler-flags-for-low-ram-systems.patch
