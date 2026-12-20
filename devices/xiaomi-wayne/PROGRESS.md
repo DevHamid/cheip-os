@@ -996,3 +996,36 @@ the same tag must re-announce) and posts the card. Config:
 Not covered by a milestone: the system image. It is ~115 MB xz and only the
 rolling bucket keeps it; a milestone attaches the boot image of its exact run
 and links to `ports` for the system image. That is honest rather than complete.
+
+## 2026-12-20 - IPA boot-hang bisection: the hang is IPA's own init
+
+- Series bisect: plain `main` boots; all-driver-code with the device tree
+  parked hangs; BAM driver alone boots; the full IPA series boots with IPA
+  built as a module (never loaded).
+- **H (`CONFIG_QCOM_IPA=y`, branch `bisect/h`) hangs the boot.** The kernel
+  builds and flashes cleanly, then the phone never reaches userspace: no ping,
+  no SSH, no adb. pstore is empty after the power-cycle reset, so there is no
+  crash log to read.
+- Conclusion: the hang lives in the IPA driver's own initialisation at boot,
+  not in BAM and not in the device tree.
+- Next: instrument `ipa_probe` with breadcrumbs so the last line on the panel
+  names the exact init step that hangs.
+- Process note: an earlier H flash was truncated mid-transfer and written
+  without a guard - the phone half-booted and was restored to the G kernel
+  from recovery (verified readback). The flash path now checks the source md5
+  and the readback before it writes, and refuses to reboot on a mismatch.
+
+## 2026-12-20 (later) - femtovg atlas patch: insufficient on device
+
+- Vendored femtovg 0.28.0 with an atlas cap+reset and installed the built
+  shell on the phone (md5 verified, old binary kept at
+  /usr/bin/cheip-shell.bak-fem). **Glyphs still drop out** in the settings UI,
+  so the cap alone is not the fix (the section 8b falsifier). Remaining suspects:
+  atlas packing fragmentation needs a real eviction policy, not a cap; or the
+  dropout is a different layer (blend/texture format). Skia A/B is still the
+  decisive experiment and its cross-build is being worked.
+- Modem state on the running G kernel: the modem remoteproc reads `crashed`
+  and QMI over QRTR times out, so ModemManager sees no modem. The IPA driver IS
+  bound (147c0000.ipa) and rmnet_ipa0 exists - the netdev side is there, the
+  modem died on its own. Starting a crashed rproc hangs (do not retry); only a
+  reboot recovers it, and that is deferred until the QC long session ends.
