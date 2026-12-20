@@ -1,0 +1,126 @@
+name: Waydroid sandboxed-Play system image
+
+# Builds the Waydroid *system* image that carries the sandboxed-Play layer and
+# publishes it as an OTA channel cheip-helper can point at (owner decision
+# 2026-12-20: no Waydroid fork, the image is built here).
+#
+# What happens:
+#   1. the official Google-signed Play APKs are fetched from GrapheneOS's app
+#      repository for the requested API level / ABI, every digest verified
+#      against the repository metadata (tools/waydroid/gos-play-fetch.py);
+#   2. the stock VANILLA system image is downloaded from ota.waydro.id, its
+#      sha256 checked against the channel JSON, the ext4 grown, the layer
+#      injected, the filesystem checked, and the result repacked with the
+#      member name cheip-helper unzips (tools/waydroid/inject-play-layer.py);
+#   3. the zip and the OTA JSON are attached to a release tagged
+#      waydroid-sandbox-<run number>; cheip-helper reads the JSON, downloads
+#      the zip, checks sha256, unzips and runs `waydroid init -f -i`.
+#
+# The vendor image stays on ota.waydro.id (MAINLINE): only the system image is
+# ours. See docs/waydroid-sandboxed-play.md, section 5.
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'stock system-image OTA channel (VANILLA, arm64)'
+        required: true
+        default: 'https://ota.waydro.id/system/lineage/waydroid_arm64/VANILLA.json'
+      api:
+        description: 'Android API level of the Play layer (33 = Android 13, the stock image)'
+        required: true
+        default: '33'
+      place:
+        description: 'where the Play APKs live in the image'
+        required: true
+        type: choice
+        default: user-app
+        options:
+          - user-app      # payload in /system/etc/cheip-play + init installer -> /data/app
+          - system-app    # /system/app/<pkg>, no priv-app allowlist
+      grow_mb:
+        description: 'extra megabytes to add to the ext4 on top of the payload'
+        required: true
+        default: '768'
+      publish:
+        description: 'create the GitHub release (uncheck to only build + verify)'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Install e2fsprogs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq e2fsprogs
+          debugfs -V | head -1
+
+      - name: Fetch the sandboxed-Play layer (GrapheneOS mirror, digests verified)
+        run: |
+          python3 tools/waydroid/gos-play-fetch.py \
+            --out play-layer --api '${{ inputs.api }}' --abi arm64-v8a
+          du -sh play-layer
+
+      - name: Build and verify the system image
+        id: build
+        env:
+          TAG: waydroid-sandbox-${{ github.run_number }}
+        run: |
+          python3 tools/waydroid/inject-play-layer.py \
+            --channel-url '${{ inputs.channel }}' --pick newest \
+            --layer play-layer --place '${{ inputs.place }}' \
+            --grow-mb '${{ inputs.grow_mb }}' --out out \
+            --url-prefix "https://github.com/${{ github.repository }}/releases/download/$TAG" \
+            | tee out/build.log
+          echo "zip=$(ls out/*.zip)" >> "$GITHUB_OUTPUT"
+          ls -l out
+
+      - name: Keep the build log
+        uses: actions/upload-artifact@v4
+        with:
+          name: waydroid-sandbox-build-log
+          path: |
+            out/build.log
+            out/VANILLA.json
+          retention-days: 30
+
+      - name: Publish the OTA channel on a release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: waydroid-sandbox-${{ github.run_number }}
+        run: |
+          cat > notes.md <<EOF
+          Waydroid system image with the sandboxed-Play layer.
+
+          * stock image: \`${{ inputs.channel }}\` (newest build)
+          * Play layer: GrapheneOS app repository, api ${{ inputs.api }}, arm64-v8a, digests verified
+          * placement: \`${{ inputs.place }}\`
+          * verified offline: single \`system.img\` member, e2fsck clean, no Google package in
+            \`/system/priv-app\`
+
+          cheip-helper: point the system-image channel at this release's
+          \`VANILLA.json\`; the vendor image stays on ota.waydro.id (MAINLINE).
+          Technical detail: docs/waydroid-sandboxed-play.md
+          EOF
+          gh release create "$TAG" out/*.zip out/VANILLA.json \
+            --title "Waydroid sandboxed-Play image ($TAG)" \
+            --notes-file notes.md
+          echo "### OTA channel" >> "$GITHUB_STEP_SUMMARY"
+          echo "system JSON: https://github.com/${{ github.repository }}/releases/download/$TAG/VANILLA.json" >> "$GITHUB_STEP_SUMMARY"
+          cat out/VANILLA.json >> "$GITHUB_STEP_SUMMARY"
