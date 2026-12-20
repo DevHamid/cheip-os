@@ -6,6 +6,26 @@ the phone.
 
 ---
 
+## 20 December 2026 — the boot hang is not the device tree, and a baseline check is running
+
+The kernel that hangs was rebuilt with every IPA and BAM description removed
+from the device tree - only the driver code left. It still hung, so the
+device tree entries are not the problem. What remains is the shared BAM DMA
+driver code, which also serves the serial console and crypto engine.
+
+Because four different kernels have all hung the same way, I am now building
+the plain `main` kernel - the same code the working release came from - to
+check the baseline itself. If that one also hangs, the recent changes on
+`main` (not the IPA work) are the real cause, and the earlier tests will be
+re-read with that in mind.
+
+Meanwhile the phone is back on the good kernel and I confirmed the memory
+figures: 3594 MB usable is normal for a 4 GB Mi 6X once the modem, GPU and
+firmware carve-outs are taken. The touchscreen lag (28-236 ms) in the log is
+real evidence for the "below 60 fps" feeling - the UI process is waiting on
+touch events, so the governor/CPU side of rendering is the next thing to
+check.
+
 ## 20 December 2026 — vibration and sound confirmed by you, and the boot hang narrowed to four patches
 
 Two things you felt and heard are now recorded as working on the real phone:

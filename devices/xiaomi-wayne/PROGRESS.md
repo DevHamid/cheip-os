@@ -1281,6 +1281,26 @@ are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
 phone was recovered again from recovery adb (readback md5
 `e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
 
+### 2026-12-20 - Bisect D: all IPA/BAM DT nodes parked - STILL hangs
+
+Branch `bisect/d` (0001-0006, 0007, 0009, 0010 applied; `0008` is a
+comment-only placeholder so neither the IPA nor the BAM node exists) was
+built (run `50573529451`, success) and flashed (readback md5
+`04e50f423f21cd941b90223409453f8a`, verified twice). The phone fell back to
+recovery: **it hangs with the whole device tree parked**. The only boot-time
+code left from the series is the built-in `bam_dma.c` changes (the IRQ path
+refactor that moves the per-channel work into `bam_chan_process_done`), the
+`DMA_PREP_IMM_CMD` bit (bit 10 was free in 7.2.15, verified) and the `ipa`
+module sources (never loaded pre-USB).
+
+An old-vs-new comparison of the refactored function shows the loop body is
+faithful (same FIFO math, same locking, `bchan->id` equals the array index).
+Since four variants have hung, the next run builds **plain `main`**
+(run `50578490155`): if the baseline itself hangs, the recent main drift -
+not the IPA series - is the cause and every earlier bisect result needs to
+be re-read with that in mind. The phone was recovered from recovery adb
+and is back on the good kernel (`e0c1d21150669146abda8156ee0348e1`).
+
 ### 2026-12-19 - Bisect A: 0001-0010 does NOT boot
 
 Branch `bisect/a` (0001-0010 enabled, 0011-0014 parked) was built (run
