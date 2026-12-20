@@ -18,3 +18,4 @@ Update after any edit: `sha256sum *.patch`.
 | 0008-dma-prep-imm-cmd.patch | e4bda9df8f45ab4a63958d23241fae96995f942055da5fb1a1fc160ef30f524a | dmaengine: add DMA_PREP_IMM_CMD | local (upstream uses a BAM vendor-range flag) |
 | 0009-ipa-driver-sdm660.patch | 417094e07cb00f79b3f7e9aa3d711b08fa5446b66af5e2c898e63f8e090b6289 | the 40 IPA driver file diffs of the IPA v2 series (bisect F: driver code, no device tree) | LKML IPA series, bisect split |
 | 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | ipa_cmd: keep the tag mask a compile-time constant (FIELD_PREP) | local |
+| 0011-ipa-dt-node.patch | 0c6c60645a0a912f65ce93a36e61edf5436e0ee35ed4264ba81ab12a2e7a04eb | IPA/BAM/GSI/imem/SMP2P device tree for wayne (bisect G: the DT that hung A/C) | LKML IPA series, bisect split |
