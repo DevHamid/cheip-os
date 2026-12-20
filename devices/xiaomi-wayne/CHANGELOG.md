@@ -6,6 +6,26 @@ the phone.
 
 ---
 
+## 20 December 2026 — the graphics engine we wanted finally compiles
+
+For months the phone's interface has been drawn with femtovg, a small
+renderer, while Skia — the engine Android itself uses for drawing, and the
+one most likely to reach a smooth 60 frames per second on this hardware —
+could not be built for the phone at all. Its build pulls in the wrong
+compiler headers from the build machine instead of the phone's own, and it
+failed every time with a confusing error about a missing type.
+
+That is fixed. Today the build finally produced a working Skia version of
+the interface program. It is sitting on the phone, checksum-verified, and
+will be switched in for a side-by-side test as soon as the current
+long-running text test with the old renderer finishes. If the screen looks
+smoother and the text stops dropping letters, we keep it; if not, we go back
+in one command.
+
+Same day, two more honesty notes: the earlier fix to the old renderer's
+text-dropping did **not** cure it (letters still vanish), and the modem
+crashed on its own during testing and needs a reboot to come back.
+
 ## 17 December 2026 (late) — a download link that stays still
 
 Until now the only downloadable images were the rolling ones: every build
