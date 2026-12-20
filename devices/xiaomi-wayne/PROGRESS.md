@@ -1256,6 +1256,31 @@ key-press (fastboot or recovery) before anything else can be flashed. The
 known-good boot image is still on the PC at `/tmp/oldboot-fix.img`
 (md5 `e0c1d21150669146abda8156ee0348e1`), so recovery is one flash away.
 
+### 2026-12-19 - Bisect B/C: the BAM node is NOT the hang, and ipa.ko cannot run that early
+
+`bisect/b` (0001-0008) failed to *compile*: `0007` uses `DMA_PREP_IMM_CMD`,
+which `0009` defines, so 0007 and 0009 are one unit - the split has to be
+`{0007,0009}` vs `{0008,0010}`.
+
+`bisect/c` then applied every patch but set the BAM node from `0008` to
+`status = "disabled"` (run `50568550177`, head `db92170`, boot image md5
+`456eda20…`, flashed with readback match). It **hung too**, so the BAM DT
+node is not the boot hang.
+
+That result plus the initramfs contents says a lot: the boot image's
+initramfs contains **zero kernel modules** (the cpio was extracted and
+searched), and `CONFIG_QCOM_IPA=m` - so `ipa.ko` is only loaded from the
+rootfs *after* the USB gadget is up, and it cannot hang the pre-USB boot.
+The only IPA-series code that runs that early is the built-in parts:
+`CONFIG_QCOM_BAM_DMA=y` (the shared BAM driver, also used by the serial
+console / BLSP) and the device tree itself.
+
+So `bisect/d` keeps all driver code (0007/0009/0010) and replaces `0008`
+with a comment-only placeholder (run `50573529451`): boots => the DT nodes
+are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
+phone was recovered again from recovery adb (readback md5
+`e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
+
 ### 2026-12-19 - Bisect A: 0001-0010 does NOT boot
 
 Branch `bisect/a` (0001-0010 enabled, 0011-0014 parked) was built (run
