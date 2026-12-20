@@ -81,13 +81,24 @@ jobs:
         env:
           TAG: waydroid-sandbox-${{ github.run_number }}
         run: |
+          set -o pipefail          # fail on the builder's status, not on tee's
+          mkdir -p out             # tee opens out/build.log before python makes out/
           python3 tools/waydroid/inject-play-layer.py \
             --channel-url '${{ inputs.channel }}' --pick newest \
             --layer play-layer --place '${{ inputs.place }}' \
             --grow-mb '${{ inputs.grow_mb }}' --out out \
             --url-prefix "https://github.com/${{ github.repository }}/releases/download/$TAG" \
             | tee out/build.log
-          echo "zip=$(ls out/*.zip)" >> "$GITHUB_OUTPUT"
+          # out/ holds exactly one zip: the CHEIP one. The builder drops the
+          # downloaded stock zip, and this guard keeps that true.
+          stray=$(ls out/*.zip 2>/dev/null | grep -v -- '-CHEIP-' || true)
+          if [ -n "$stray" ]; then
+            echo "::error::unexpected zip in out/ (would be published): $stray"
+            exit 1
+          fi
+          zip=$(python3 -c 'import json; print(json.load(open("out/build.json"))["zip"])')
+          [ -f "$zip" ] || { echo "::error::build.json names a missing zip: $zip"; exit 1; }
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
           ls -l out
 
       - name: Keep the build log
@@ -96,6 +107,7 @@ jobs:
           name: waydroid-sandbox-build-log
           path: |
             out/build.log
+            out/build.json
             out/VANILLA.json
           retention-days: 30
 
@@ -104,6 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: waydroid-sandbox-${{ github.run_number }}
+          ZIP: ${{ steps.build.outputs.zip }}
         run: |
           cat > notes.md <<EOF
           Waydroid system image with the sandboxed-Play layer.
@@ -112,13 +125,13 @@ jobs:
           * Play layer: GrapheneOS app repository, api ${{ inputs.api }}, arm64-v8a, digests verified
           * placement: \`${{ inputs.place }}\`
           * verified offline: single \`system.img\` member, e2fsck clean, no Google package in
-            \`/system/priv-app\`
+            \`/system/priv-app\` and none in a privapp allowlist
 
           cheip-helper: point the system-image channel at this release's
           \`VANILLA.json\`; the vendor image stays on ota.waydro.id (MAINLINE).
           Technical detail: docs/waydroid-sandboxed-play.md
           EOF
-          gh release create "$TAG" out/*.zip out/VANILLA.json \
+          gh release create "$TAG" "$ZIP" out/VANILLA.json \
             --title "Waydroid sandboxed-Play image ($TAG)" \
             --notes-file notes.md
           echo "### OTA channel" >> "$GITHUB_STEP_SUMMARY"
