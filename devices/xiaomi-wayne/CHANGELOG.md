@@ -6,6 +6,20 @@ the phone.
 
 ---
 
+## 20 December 2026 — one step closer: the BAM driver alone is not the boot hang
+
+The next slice is done: a kernel with only the BAM driver changes (the code
+shared by the serial console and the crypto engine) boots the phone fine. So
+that file is cleared, and the hang must come from the IPA driver code itself.
+The next build puts the IPA driver back on top of this booting kernel - if
+that one hangs, the IPA driver is confirmed and I can split it further; if it
+boots, the earlier hung build was misleading and I will recheck it.
+
+Two builds in a row had failed for boring reasons: a fix had been saved on
+the wrong branch, so it never reached the build. That is corrected, and the
+build-error report now always shows the lines just before the failure, so the
+next failure cannot hide its reason again.
+
 ## 20 December 2026 — the plain baseline boots: the hang really is in the IPA work
 
 The baseline check finished: I built the plain `main` kernel (no IPA work at

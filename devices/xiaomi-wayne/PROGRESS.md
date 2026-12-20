@@ -1281,6 +1281,23 @@ are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
 phone was recovered again from recovery adb (readback md5
 `e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
 
+### 2026-12-20 - Bisect E BOOTS: the bam_dma.c half is innocent
+
+`bisect/e` (run `50586434866`) = `main` + only the `bam_dma.c` half of 0007
+(metadata support, per-channel IRQ retire, `bam_dma_poll`) + `DMA_PREP_IMM_CMD`
++ the `qcom_bam_dma.h` metadata struct. Flashed (boot md5
+`c8eb7c87920b371aebbdb963fff96a5f`, verified) and the phone booted: fresh
+uptime, `grep -c bam_dma_poll /proc/kallsyms` = 3 (only this kernel exports
+it), `CONFIG_QCOM_BAM_DMA=y`.
+
+Since D (all driver code, DT parked) hung and E (bam half only) boots, the
+hang lies in the IPA driver files of 0007 (or 0010). Next: `bisect/f` (run
+`50589159967`) = E + the 41 IPA driver file diffs + 0010, still without the
+IPA device tree. Note the two E run failures first: both were patch
+bookkeeping - the `qcom_bam_dma.h` hunk had been committed to the wrong
+branch - not code. `tools/show-build-error.sh` now also prints the 40 lines
+before the first make error so an unpatterned failure is diagnosable.
+
 ### 2026-12-20 - UI glyph dropout ROOT-CAUSED: femtovg glyph atlas, software renderer is clean
 
 The owner's photo is finally readable (vision via the provider API with
