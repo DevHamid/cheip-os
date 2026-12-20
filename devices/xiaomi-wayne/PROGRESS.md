@@ -1079,3 +1079,52 @@ and links to `ports` for the system image. That is honest rather than complete.
   reboot or flash. The frame is proven on the previous 7.2.15 boot; verifying
   regenerated initramfs on a post-reboot 7.2.15 boot is blocked until the owner
   restores/selects the intended boot path.
+
+## 20 December 2026 (evening run) - live sweep: audio proven, camera pipe enumerated, modem QMI dead
+
+All checks below ran over SSH on the phone (CheipOS 7.2.15-sdm660
+`#3-xiaomi-wayne`, built 2026-12-20 07:20), reached through the owner's PC at
+`100.86.22.114` -> `cheip@172.16.42.1`. The dev box's own user-mode
+`tailscaled` (`/opt/data/.local/lib/tailscale-wayne/`) had been stopped since
+7 December; restarting it from its saved state restored the PC link - the PC
+itself was never down.
+
+- **Audio playback proven, with a negative control.** `aplay` of a 48 kHz mono
+  tone succeeds only when `PRI_MI2S_RX Audio Mixer MultiMedia1` (numid=150) is
+  on. With it off: `aplay: main:850: audio open error: Invalid argument`;
+  re-enabled: plays cleanly (rc=0). Left ON. Capture is still open:
+  `arecord` is not installed on the image and the TX/ADC/DEC capture chain has
+  no route yet.
+- **Battery fuel gauge now exists.** `/sys/class/power_supply/qcom-battery`
+  exposes `current_now`, `voltage_now`, `capacity`, `temp`, `status` (earlier
+  the same day only `ADP1` was present). Six 10 s samples: -34179 / -13671 uA
+  at 3.776-3.778 V on battery (~50-130 mW), then +89843 / +65429 / +82031 /
+  +48339 uA once USB charging negotiated. Screen was ON (`backlight`
+  brightness 2048), so this is a screen-on idle baseline, not deep standby.
+  `/sys/power/state` = `freeze mem disk`, `mem_sleep` = `s2idle`,
+  `suspend_stats` success=1 fail=1.
+- **Camera pipeline fully enumerated, sensor still missing.**
+  `media-ctl -d /dev/media0 -p`: `msm_csiphy1/2`, `msm_csid0-3`,
+  `msm_ispif0-3`, `msm_vfe0_rdi0`, `msm_vfe0_video0` -> `/dev/video0`
+  (`/dev/v4l-subdev0..14`). No sensor entity - consistent with there being no
+  mainline IMX486/IMX376 driver. Frame capture is blocked on the sensor
+  driver, not on camss, CCI or DT.
+- **Modem: rproc running but QMI not answering.** After the bootloop
+  recovery, all three remoteprocs report `running` and `rmnet_ipa0` is
+  UP/LOWER_UP, but `qmicli -d qrtr://0 --dms-get-ids` returns
+  `operation failed: Transaction timed out` and `mmcli -m 0` prints nothing.
+  Do not start a data test from this state.
+- **Bootloop forensics: no kernel-level evidence.** `/var/log/cheip-kmsg-prev.log`
+  ends at ~548 s uptime right after normal SPMI IRQ cleanup - no panic, no
+  OOM, no hung-task/RCU stall. `pstore` is empty (DRAM content is lost on
+  power-off). Current boot is healthy: 3/3 remoteprocs running, rootfs 56%.
+- **Fresh `main` image pulled locally** from CI run `50681528903`
+  (`completed success`): `xiaomi-wayne-boot.img` 22220800 B
+  sha256 `5d58c13d7765874a38dd506f4df84faf09d3f934fb0d6962d0be136dd2c09c31`,
+  `xiaomi-wayne.img.xz` 354981684 B sha256
+  `cd67139937bfac421ddb8d9406a47b44de9429146231e33a215980c9c7465514`.
+
+Kanban `linux-wayne-mainline`: these findings are commented on
+`t_66379269` (audio), `t_4062c74f` (camera), `t_1a2b7d2a` (modem),
+`t_4cfa5b49` (standby current) and `t_d24f4a9c` (bootloop). Two dbg-kernel
+workers were running (`t_267ccbb2` PSCI power domains, `t_8ff2141a` OSM DVFS).
