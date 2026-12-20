@@ -30,7 +30,7 @@ Rust + Slint. The UI is in `shell/ui/*.slint`, the logic in `shell/src/`.
 | `ctl_browser.rs`, `ctl_pick.rs` | the browser's tabs, downloads and text selection; the file picker shared by the browser and Linux apps (`system/portal`) |
 | `update.rs` | update channels and manifest |
 | `store.rs` | the user's data (notes, contacts, settings) in JSON |
-| `vendor/` | patched Slint backend: Skia and FemtoVG straight to the MDP display pipe, frame stats |
+| `vendor/` | patched Slint backend: Skia and FemtoVG straight to the MDP display pipe, frame stats; femtovg 0.28.0 with a capped glyph atlas (`CHEIP-PATCH.md` there) |
 
 Rendering: Skia (GPU) first, FemtoVG if Skia fails, CPU only after two
 crashes in a row (`system/cheip-session`).
