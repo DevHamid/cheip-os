@@ -6476,25 +6476,6 @@ index 0000000..2f55187
 +	.reg_count	= ARRAY_SIZE(reg_array),
 +	.reg		= reg_array,
 +};
-diff --git a/include/linux/dma/qcom_bam_dma.h b/include/linux/dma/qcom_bam_dma.h
-index d9d07a9..726c3a8 100644
---- a/include/linux/dma/qcom_bam_dma.h
-+++ b/include/linux/dma/qcom_bam_dma.h
-@@ -8,6 +8,14 @@
- 
- #include <asm/byteorder.h>
- 
-+/*
-+ * This data type is used as client metadata buffer in bam driver.
-+ */
-+struct bam_dma_metadata {
-+	/* Actual number of bytes transferred by hardware */
-+	size_t xfer_len_bytes;
-+};
-+
- /*
-  * This data type corresponds to the native Command Element
-  * supported by BAM DMA Engine.
 diff --git a/drivers/net/ipa/gsi.h b/drivers/net/ipa/gsi.h
 deleted file mode 100644
 --- a/drivers/net/ipa/gsi.h

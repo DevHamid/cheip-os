@@ -16,3 +16,5 @@ Update after any edit: `sha256sum *.patch`.
 | 0006-arm64-dts-qcom-sdm630-cpu-thermal-cooling-maps.patch | 7c65cc925042d1756d69f4d5dccca619ff0f9a9c32bf8dca370e3dde74de3067 | CPU thermal zones: cooling maps | local |
 | 0007-bam-irq-metadata.patch | 9653ae3f8d31d58a138398168daa09d5a70a66448faef08ec35719e5b39b08dd | bam_dma: metadata buffer support, per-channel IRQ retire, bam_dma_poll() for IPA (bisect E: the bam_dma.c half of the IPA v2 series, alone) | LKML IPA series (bam-dma-immediate + metadata), bisect split |
 | 0008-dma-prep-imm-cmd.patch | e4bda9df8f45ab4a63958d23241fae96995f942055da5fb1a1fc160ef30f524a | dmaengine: add DMA_PREP_IMM_CMD | local (upstream uses a BAM vendor-range flag) |
+| 0009-ipa-driver-sdm660.patch | 417094e07cb00f79b3f7e9aa3d711b08fa5446b66af5e2c898e63f8e090b6289 | the 40 IPA driver file diffs of the IPA v2 series (bisect F: driver code, no device tree) | LKML IPA series, bisect split |
+| 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | ipa_cmd: keep the tag mask a compile-time constant (FIELD_PREP) | local |
