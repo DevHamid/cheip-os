@@ -36,6 +36,11 @@ Pipeline
   system.img -> grow the ext4 -> inject payload -> e2fsck -fn -> repack zip
   -> sha256 -> OTA JSON -> offline verification report
 
+`--out` holds exactly what gets published: the CHEIP zip, VANILLA.json and (on a
+passing build) build.json, which names the zip.  The stock zip is downloaded
+there only long enough to unpack it and is then deleted, so a `out/*.zip` glob
+can never pick up the unmodified 912 MB image.
+
 usage:
   # build from the stock channel, deliver as an OTA channel we host
   inject-play-layer.py --channel-url https://ota.waydro.id/system/lineage/waydroid_arm64/VANILLA.json \
@@ -319,20 +324,35 @@ def write_ota(out_zip, url, version, variant, dest):
 # --------------------------------------------------------------------------- #
 # verification (offline, no phone, no root)
 # --------------------------------------------------------------------------- #
+def ext4_read(img, path):
+    """Read one path out of the image and say *why* when it failed.
+
+    Returns (kind, payload):
+      'ok'       the path was read, payload is the reader's stdout
+      'missing'  the image parsed and the path is not in it
+      'error'    the image itself could not be parsed (not ext4, truncated, ...)
+
+    The distinction matters: collapsing both failures to '' turned an image our
+    reader never understood into "0 entries, invariant holds".
+    """
+    ei = os.path.join(HERE, 'ext4img.py')
+    rc, out = run([sys.executable, ei, img, path], check=False)
+    if rc == 0:
+        return 'ok', out
+    if 'no such path:' in out:
+        return 'missing', out
+    return 'error', out
+
+
 def ext4_report(img):
     """Read the image back with our own ext4 reader (no root, no e2fsprogs)."""
-    ei = os.path.join(HERE, 'ext4img.py')
-    report = {}
-    for key, path in (
-            ('build_prop', '/system/build.prop'),
-            ('priv_app', '/system/priv-app'),
-            ('app', '/system/app'),
-            ('permissions', '/system/etc/permissions'),
-            ('cheip_play', '/system/etc/cheip-play'),
-            ('init', '/system/etc/init')):
-        rc, out = run([sys.executable, ei, img, path], check=False)
-        report[key] = out if rc == 0 else ''
-    return report
+    return {key: ext4_read(img, path) for key, path in (
+        ('build_prop', '/system/build.prop'),
+        ('priv_app', '/system/priv-app'),
+        ('app', '/system/app'),
+        ('permissions', '/system/etc/permissions'),
+        ('cheip_play', '/system/etc/cheip-play'),
+        ('init', '/system/etc/init'))}
 
 
 def verify(out_zip, layer_dir=None, place=None):
@@ -356,38 +376,109 @@ def verify(out_zip, layer_dir=None, place=None):
         rc, out = fsck(tmp, fix=False)
         print('e2fsck -fn: clean (rc=%d)' % rc)
         rep = ext4_report(tmp)
-        for line in rep['build_prop'].splitlines():
-            if 'ro.build.version.sdk=' in line or 'ro.build.type=' in line:
-                print('  %s' % line.strip())
-        priv = [p for p in rep['priv_app'].split() if p]
-        app = [p for p in rep['app'].split() if p]
+
+        # An image our reader cannot parse is a FAILURE, never an empty directory:
+        # 'error' means ext4img.py gave up (not ext4, truncated, bad superblock),
+        # and reporting "0 entries / invariant holds" for that is a false PASS.
+        for key, (kind, msg) in sorted(rep.items()):
+            if kind == 'error':
+                last = (msg.strip().splitlines() or ['no output'])[-1]
+                print('  FAIL: %s: the image could not be read (%s)' % (key, last))
+                ok = False
+        for key in ('build_prop', 'priv_app', 'app'):
+            if rep[key][0] == 'missing':
+                print('  FAIL: %s is not in the image' % key)
+                ok = False
+
+        def text(key):
+            return rep[key][1] if rep[key][0] == 'ok' else ''
+
+        def entries(key):
+            return [p for p in text(key).split() if p]
+
+        sdk = [ln.strip() for ln in text('build_prop').splitlines()
+               if 'ro.build.version.sdk=' in ln or 'ro.build.type=' in ln]
+        for line in sdk:
+            print('  %s' % line)
+        if rep['build_prop'][0] == 'ok' and not [ln for ln in sdk
+                                                 if 'ro.build.version.sdk=' in ln]:
+            print('  FAIL: /system/build.prop carries no ro.build.version.sdk')
+            ok = False
+
+        priv, app = entries('priv_app'), entries('app')
         print('  /system/priv-app: %d entries, /system/app: %d entries'
               % (len(priv), len(app)))
+        if rep['priv_app'][0] == 'ok' and not priv:
+            print('  FAIL: /system/priv-app is empty - not a Waydroid system image')
+            ok = False
+
+        allow = []
+        allow_files = [n for n in entries('permissions') if n.endswith('.xml')]
+        for name in allow_files:
+            kind, body = ext4_read(tmp, '/system/etc/permissions/' + name)
+            if kind == 'error':
+                print('  FAIL: /system/etc/permissions/%s could not be read' % name)
+                ok = False
+            elif kind == 'ok' and 'google' in body.lower():
+                allow.append(name)
         if [p for p in priv if 'google' in p]:
             print('  FAIL: Google packages are privileged: %s' % priv)
             ok = False
-        else:
-            print('  sandbox invariant: no Google package in /system/priv-app')
-        if place == 'user-app' and [p for p in app if 'google' in p]:
-            print('  FAIL: user-app placement must not put Play in /system/app')
+        elif allow:
+            print('  FAIL: a privapp allowlist names a Google package: %s' % allow)
             ok = False
+        elif rep['priv_app'][0] == 'ok' and rep['permissions'][0] == 'ok':
+            print('  sandbox invariant: no Google package in /system/priv-app and'
+                  ' none in the %d allowlist file(s) read' % len(allow_files))
+        else:
+            print('  sandbox invariant: NOT CHECKED (priv-app: %s, permissions: %s)'
+                  % (rep['priv_app'][0], rep['permissions'][0]))
+
         print('  /system/app:        %s' % (', '.join(app) or '(empty)'))
-        payload = [p for p in rep['cheip_play'].split() if p]
+        payload = entries('cheip_play')
         print('  payload dir:        %s' % (', '.join(payload) or '(none)'))
+        expected = []
+        if layer_dir:
+            layer = json.load(open(os.path.join(layer_dir, 'layer.json')))
+            expected = sorted(layer['packages'])
+            for pkg, rec in sorted(layer['packages'].items()):
+                print('  layer %s versionCode %s: %d file(s), %.1f MB'
+                      % (pkg, rec['versionCode'], len(rec['files']), rec['bytes'] / 1e6))
+            if not expected:
+                print('  FAIL: %s/layer.json lists no packages' % layer_dir)
+                ok = False
+
+        missing = []
         if place == 'user-app':
-            if not payload:
+            if rep['cheip_play'][0] != 'ok':
+                print('  FAIL: /system/etc/cheip-play is %s in the image'
+                      % rep['cheip_play'][0])
+                ok = False
+            elif not payload:
                 print('  FAIL: no payload directory in the image')
                 ok = False
-            if 'cheip-play.rc' not in rep['init']:
+            if [p for p in app if 'google' in p]:
+                print('  FAIL: user-app placement must not put Play in /system/app')
+                ok = False
+            if 'cheip-play.rc' not in text('init'):
                 print('  FAIL: /system/etc/init/cheip-play.rc missing')
                 ok = False
             else:
                 print('  installer:          /system/etc/init/cheip-play.rc + install.sh')
-        if layer_dir:
-            layer = json.load(open(os.path.join(layer_dir, 'layer.json')))
-            for pkg, rec in sorted(layer['packages'].items()):
-                print('  layer %s versionCode %s: %d file(s), %.1f MB'
-                      % (pkg, rec['versionCode'], len(rec['files']), rec['bytes'] / 1e6))
+            missing = [p for p in expected if p not in payload]
+        elif place == 'system-app':
+            missing = [p for p in expected if p not in app]
+            if payload:
+                print('  FAIL: system-app placement must not carry a payload dir: %s'
+                      % payload)
+                ok = False
+        if missing:
+            print('  FAIL: layer package(s) absent from the %s placement: %s'
+                  % (place, missing))
+            ok = False
+        elif place and expected:
+            print('  placement:          %s, all %d layer package(s) in place'
+                  % (place, len(expected)))
     finally:
         os.unlink(tmp)
     print('VERDICT: %s' % ('PASS' if ok else 'FAIL'))
@@ -428,6 +519,7 @@ def main(argv):
     print('layer:      %d package(s), %.1f MB' % (len(layer['packages']), layer_mb))
 
     # 1. source image
+    downloaded = False
     if '--src' in a:
         src_zip = a['--src']
         print('source:     %s (local)' % src_zip)
@@ -442,12 +534,19 @@ def main(argv):
         src_zip = os.path.join(out_dir, name)
         download(url, src_zip, sha)
         version = name.split('-')[1]
+        downloaded = True
+    src_name = os.path.basename(src_zip)
 
     img = os.path.join(out_dir, MEMBER)
     if os.path.exists(img):
         os.unlink(img)
     n = extract_member(src_zip, img)
     print('extracted:  %s, %.0f MB' % (MEMBER, n / 1e6))
+    if downloaded:
+        # `--out` is the publish directory: the unmodified stock zip must not sit
+        # next to the CHEIP zip, or a `out/*.zip` glob publishes the wrong image.
+        os.unlink(src_zip)
+        print('dropped:    %s (stock source, not an artifact)' % src_name)
 
     # 2. ext4 surgery
     print('grow:')
@@ -460,9 +559,9 @@ def main(argv):
     print('  clean after injection (rc=%d)' % rc)
 
     # 3. repack + OTA JSON
-    base = os.path.basename(src_zip).replace('-VANILLA-', '-CHEIP-')
-    if base == os.path.basename(src_zip):
-        base = os.path.basename(src_zip).replace('.zip', '-CHEIP.zip')
+    base = src_name.replace('-VANILLA-', '-CHEIP-')
+    if base == src_name:
+        base = src_name.replace('.zip', '-CHEIP.zip')
     out_zip = os.path.join(out_dir, base)
     size = repack(img, out_zip, int(a.get('--zip-level', '6')))
     print('repacked:   %s (%.1f MB, sha256 %s)'
@@ -474,7 +573,20 @@ def main(argv):
     write_ota(out_zip, url, version, a.get('--variant', 'CHEIP'), json_path)
     os.unlink(img)                       # 1.9 GB of scratch we no longer need
     print()
-    return verify(out_zip, a['--layer'], place)
+    rc = verify(out_zip, a['--layer'], place)
+    if rc == 0:
+        # build.json is the only thing CI needs to name the artifact: it removes
+        # the `ls out/*.zip` glob that could pick up a second zip.
+        manifest = os.path.join(out_dir, 'build.json')
+        with open(manifest, 'w') as f:
+            json.dump({'zip': os.path.abspath(out_zip), 'filename': base,
+                       'sha256': sha256_file(out_zip), 'size': size,
+                       'ota_json': os.path.abspath(json_path), 'place': place,
+                       'source': src_name, 'url': url},
+                      f, indent=1, sort_keys=True)
+            f.write('\n')
+        print('manifest:   %s' % manifest)
+    return rc
 
 
 if __name__ == '__main__':

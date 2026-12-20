@@ -84,6 +84,112 @@ python3 "$HERE/inject-play-layer.py" \
 tail -n 25 "$WORK/out2.log"
 
 echo
+echo "== checking the publish directory: exactly one zip, named by build.json"
+n=$(ls "$WORK/out"/*.zip | wc -l)
+[ "$n" -eq 1 ] || { echo "FAIL: out/ holds $n zip(s), expected 1"; exit 1; }
+python3 - "$WORK" <<'PY'
+import json, os, sys
+w = sys.argv[1]
+m = json.load(open(os.path.join(w, 'out', 'build.json')))
+assert os.path.isfile(m['zip']), m['zip']
+assert os.path.basename(m['zip']).endswith('-CHEIP-waydroid_arm64-system.zip'), m['zip']
+assert m['sha256'] and m['size'] > 0 and m['place'] == 'user-app', m
+print('build.json: %s, sha256 %s, %d bytes' % (os.path.basename(m['zip']), m['sha256'][:16], m['size']))
+PY
+
+echo
+echo "== ext4_read() tells 'image unreadable' apart from 'path missing'"
+head -c 3000000 /dev/urandom > "$WORK/not-ext4.bin"
+python3 - "$HERE" "$WORK" <<'PY'
+import sys
+from importlib.machinery import SourceFileLoader
+here, w = sys.argv[1], sys.argv[2]
+m = SourceFileLoader('inj', here + '/inject-play-layer.py').load_module()
+for path, want in ((w + '/not-ext4.bin', 'error'),
+                   (w + '/stock/system.img', 'missing'),
+                   (w + '/stock/system.img', 'ok')):
+    probe = '/system/priv-app' if want == 'ok' else (
+        '/system/nope' if want == 'missing' else '/system/priv-app')
+    kind, _ = m.ext4_read(path, probe)
+    assert kind == want, (path, probe, kind, want)
+print('ext4_read: error / missing / ok classified correctly')
+PY
+
+echo
+echo "== negative test: a clean but empty system image must FAIL, not pass vacuously"
+mkdir -p "$WORK/emptystage" "$WORK/empty"
+mke2fs -q -t ext4 -d "$WORK/emptystage" -L / -b 4096 "$WORK/empty/system.img" 64M
+python3 - "$WORK" <<'PY'
+import sys, zipfile, os
+w = sys.argv[1]
+with zipfile.ZipFile(os.path.join(w, 'empty', 'lineage-20.0-EMPTY-VANILLA-waydroid_arm64-system.zip'),
+                     'w', zipfile.ZIP_DEFLATED) as z:
+    z.write(os.path.join(w, 'empty', 'system.img'), 'system.img')
+PY
+set +e
+python3 "$HERE/inject-play-layer.py" \
+    --verify "$WORK/empty/lineage-20.0-EMPTY-VANILLA-waydroid_arm64-system.zip" \
+    --place system-app --layer "$WORK/layer" > "$WORK/neg-verify.log" 2>&1
+rc=$?
+set -e
+tail -n 14 "$WORK/neg-verify.log"
+[ "$rc" -eq 1 ] || { echo "FAIL: empty image verified as PASS (rc=$rc)"; exit 1; }
+grep -q 'VERDICT: FAIL' "$WORK/neg-verify.log" || { echo "FAIL: no 'VERDICT: FAIL'"; exit 1; }
+grep -q 'layer package(s) absent' "$WORK/neg-verify.log" || { echo "FAIL: layer packages not reported missing"; exit 1; }
+echo "negative test OK: empty image -> VERDICT: FAIL (rc=1)"
+
+echo
+echo "== negative test: a zip whose system.img is not ext4 exits non-zero"
+mkdir -p "$WORK/neg"
+python3 - "$WORK" <<'PY'
+import sys, zipfile, os
+w = sys.argv[1]
+with zipfile.ZipFile(os.path.join(w, 'neg', 'lineage-20.0-NEG-VANILLA-waydroid_arm64-system.zip'), 'w') as z:
+    z.write(os.path.join(w, 'not-ext4.bin'), 'system.img')
+PY
+set +e
+python3 "$HERE/inject-play-layer.py" \
+    --verify "$WORK/neg/lineage-20.0-NEG-VANILLA-waydroid_arm64-system.zip" \
+    --place system-app --layer "$WORK/layer" > "$WORK/neg2.log" 2>&1
+rc=$?
+set -e
+tail -n 3 "$WORK/neg2.log"
+[ "$rc" -ne 0 ] || { echo "FAIL: a non-ext4 image verified as PASS"; exit 1; }
+echo "negative test OK: non-ext4 image -> rc=$rc"
+
+echo
+echo "== negative test: a privapp allowlist naming a Google package must FAIL"
+mkdir -p "$WORK/badstage/system/app/com.google.android.gsf" \
+         "$WORK/badstage/system/priv-app/Shell" \
+         "$WORK/badstage/system/etc/permissions" "$WORK/bad"
+printf 'ro.build.version.sdk=33\nro.build.type=userdebug\n' > "$WORK/badstage/system/build.prop"
+printf 'x\n' > "$WORK/badstage/system/app/com.google.android.gsf/base.apk"
+printf 'x\n' > "$WORK/badstage/system/priv-app/Shell/Shell.apk"
+cat > "$WORK/badstage/system/etc/permissions/privapp-permissions-gms.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<permissions><privapp-permissions package="com.google.android.gms"><permission name="android.permission.INSTALL_PACKAGES"/></privapp-permissions></permissions>
+EOF
+mke2fs -q -t ext4 -d "$WORK/badstage" -L / -b 4096 "$WORK/bad/system.img" 64M
+python3 - "$WORK" <<'PY'
+import sys, zipfile, os
+w = sys.argv[1]
+with zipfile.ZipFile(os.path.join(w, 'bad', 'lineage-20.0-BAD-VANILLA-waydroid_arm64-system.zip'),
+                     'w', zipfile.ZIP_DEFLATED) as z:
+    z.write(os.path.join(w, 'bad', 'system.img'), 'system.img')
+PY
+set +e
+python3 "$HERE/inject-play-layer.py" \
+    --verify "$WORK/bad/lineage-20.0-BAD-VANILLA-waydroid_arm64-system.zip" \
+    --place system-app --layer "$WORK/layer" > "$WORK/bad.log" 2>&1
+rc=$?
+set -e
+grep -E 'FAIL|invariant|VERDICT' "$WORK/bad.log"
+[ "$rc" -eq 1 ] || { echo "FAIL: an image with a Google privapp allowlist verified as PASS"; exit 1; }
+grep -q 'allowlist names a Google package' "$WORK/bad.log" \
+    || { echo "FAIL: the allowlist check did not fire"; exit 1; }
+echo "negative test OK: Google privapp allowlist -> VERDICT: FAIL (rc=1)"
+
+echo
 echo "== serving out/ and running the helper's own download+sha256 path"
 python3 - "$WORK" <<'PY'
 import json, os, sys
