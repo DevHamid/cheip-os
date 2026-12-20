@@ -1,0 +1,109 @@
+# Google Play inside our Android container: what is possible, and in what order
+
+This is the plain-language companion to `docs/waydroid-sandboxed-play.md`
+(the technical research). It answers one question: **can we run Google Play as a
+sandboxed layer, the way GrapheneOS does, instead of using microG?**
+
+Short answer: yes, but only by building our own Android image with
+GrapheneOS's compatibility layer inside it. Nothing that can be installed onto
+the current image gets us there. Below is why, and the order to do it in.
+
+---
+
+## 1. What we run today
+
+Our phone runs the Waydroid Android container with the **VANILLA** image — pure
+LineageOS, no Google apps, no microG. Two surprises found while checking it:
+
+* the image is **LineageOS 17.1, Android 10, from August 2021**, because the
+  setup helper asks the update server for the *last* entry of a list that is
+  sorted newest-first;
+* the server has been offering **Android 13** builds since then, and the helper
+  never picks them.
+
+So the container is Google-free — and also four years behind. That matters for
+this project: see step 2.
+
+## 2. Two hard facts about GrapheneOS's sandboxed Play
+
+GrapheneOS does not sign or rewrite Play services. It distributes **Google's own
+signed APKs** and ships a compatibility layer inside its Android build that
+teaches them to live without privileged access. We verified this in GrapheneOS's
+own app repository: every Play entry there says `source: Google`, and each one
+declares that it needs `app.grapheneos.gmscompat` version 1000 or newer.
+
+Fact one: **there is no "GrapheneOS-signed Play" to borrow, and no signature
+spoofing is involved.** The apps are ordinary apps. That part is easy.
+
+Fact two: **the Play apps need Android 12 or newer** (the newest need Android
+15). Android 11 — the only Android version anyone has ported the compatibility
+layer to — fits *none* of them. Android 10 (ours) is out of the question.
+
+So the target is **Android 13** (the LineageOS 20 image the server already
+publishes), not Android 11.
+
+## 3. Why the compatibility layer cannot be "installed"
+
+It is not an app. It is about **37 patches inside Android itself** — the
+framework, the core Java library and the linker — plus a helper app that is
+compiled as part of the system, signed with the image's own key, and loaded into
+Play's processes. The one existing port of those patches is a snapshot from
+September 2021 for Android 11 and has not moved since.
+
+Consequence: this is a **ROM project**, not a settings change. Days of build
+environment work and weeks of patch porting, done on a build machine or CI —
+never on the phone.
+
+## 4. What we can already do, and what we built
+
+Already done in this branch (usable now, no phone changes):
+
+* `tools/waydroid/gos-play-mirror.py` — reads GrapheneOS's Play repository and
+  tells you exactly which Play version fits a given Android version. Today:
+  Android 13 → Play services 24.40.34; Android 11 → nothing.
+* `tools/waydroid/apk-inspect.py` — reads any APK offline: package, Android
+  version range, signature scheme, and the permissions it asks for, split into
+  "normal", "dangerous" and "privileged".
+* `tools/waydroid/play-sandbox.sh` — installs Play APKs into the container as
+  **ordinary user apps** (never into the system), then proves they landed in
+  `/data/app` and hold **no privileged permission**.
+* `tools/waydroid/sandbox-audit.sh` — the same audit for whatever is already on
+  the phone.
+
+Proof it works on real files: we downloaded the real Play services APK
+(151 MB, Android 12–14, arm64) from GrapheneOS's repository; its checksum
+matches the repository, it is signed with Google's certificate chain, and it
+asks for 24 privileged-class permissions that an ordinary app simply never gets.
+That is the sandbox, measured.
+
+## 5. The order to do things in
+
+1. **Fix the image pick** in the setup helper (`response[-1]` → `response[0]`)
+   and invalidate the cached image stamps. Without this every phone keeps
+   getting the 2021 image forever.
+2. **Move the container to Android 13 VANILLA** when there is a maintenance
+   window. This is a ~900 MB download and a data reset, so it is the owner's
+   call; nothing else in this plan works before it.
+3. **Then, and only then, try installing Play as ordinary apps** with
+   `play-sandbox.sh` on the Android 13 image. Expect Play services to start but
+   misbehave — no privileged access, no compatibility layer. Record what fails;
+   that list is the acceptance test for step 4.
+4. **Port the compatibility layer to Android 13** in a build of the LineageOS 20
+   Waydroid image: the 37 patches, the helper app and its library, the SELinux
+   policy, and the helper's version number above 1000. Verify with
+   `sandbox-audit.sh`: Play present, not in `/system`, zero privileged grants,
+   Play Store login works, push notifications arrive.
+5. **Only then decide about shipping** a custom image channel.
+
+## 6. What this will not fix, even when it works
+
+Play Integrity / SafetyNet device checks fail inside a container — there is no
+verified boot and no hardware attestation. Banking apps, some games and
+DRM-protected streaming will refuse to run regardless of the compatibility
+layer. The sandbox gives compatibility, not certification.
+
+## 7. Meanwhile
+
+The container stays VANILLA. Apps from F-Droid or sideloaded APKs work or
+degrade; no Google code runs on the phone at all. That is strictly more private
+than sandboxed Play, just less capable — and it costs nothing to keep.
