@@ -1,0 +1,129 @@
+# Waydroid sandboxed-Play image build - local evidence (no phone, no Waydroid)
+#
+# Everything below is real command output from this workspace. The stock image is a
+# 160 MB ext4 built to look like a Waydroid system.img, so the pipeline runs end to
+# end without a 900 MB download; the same commands run against the real stock image
+# in CI (.github/workflows/waydroid-sandbox-image.yml).
+#
+# tools/waydroid/test-inject-local.sh, e2fsprogs 1.47.2, python3
+
+===== tools/waydroid/test-inject-local.sh =====
+== building a 160 MB ext4 image that looks like a Waydroid system.img
+== wrapping it as the OTA zip cheip-helper would download
+== fabricating a Play layer (2 packages, real sha256, APK-sized payload)
+
+== running the real builder (place=user-app)
+layer:      2 package(s), 8.5 MB
+source:     /opt/data/profiles/dbg-ui/cache/scratch/playtest/stock/lineage-20.0-TEST-VANILLA-waydroid_arm64-system.zip (local)
+extracted:  system.img, 168 MB
+grow:
+  grew system.img: 168 MB -> 252 MB (The filesystem on /opt/data/profiles/dbg-ui/cache/scratch/playtest/out/system.img is now 61440 (4k) blocks long.)
+inject:
+  injected 3 apk file(s), 8.5 MB into /system/etc/cheip-play (user-app)
+fsck:
+  clean after injection (rc=0)
+repacked:   lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip (8.7 MB, sha256 a75d42f5cf6031f7)
+wrote /opt/data/profiles/dbg-ui/cache/scratch/playtest/out/VANILLA.json
+{
+ "response": [
+  {
+   "datetime": 1797777897,
+   "filename": "lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip",
+   "id": "a75d42f5cf6031f7f4ae9cb63dbf58487bccce5e8614beda5480e627001a2da6",
+   "romtype": "CHEIP",
+   "size": 8744581,
+   "url": "https://example.invalid/lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip",
+   "version": "20.0"
+  }
+ ]
+}
+
+zip:        /opt/data/profiles/dbg-ui/cache/scratch/playtest/out/lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip
+members:    ['system.img']
+zip sha256: a75d42f5cf6031f7f4ae9cb63dbf58487bccce5e8614beda5480e627001a2da6
+zip size:   8744581 bytes (8.7 MB)  (GitHub asset cap: 2048 MiB)
+system.img: 251658240 bytes uncompressed
+e2fsck -fn: clean (rc=0)
+  ro.build.version.sdk=33
+  ro.build.type=userdebug
+  /system/priv-app: 1 entries, /system/app: 0 entries
+  sandbox invariant: no Google package in /system/priv-app
+  /system/app:        (empty)
+  payload dir:        com.android.vending, com.google.android.gsf, init.rc, install.sh
+  installer:          /system/etc/init/cheip-play.rc + install.sh
+  layer com.android.vending versionCode 85202230: 2 file(s), 1.5 MB
+  layer com.google.android.gsf versionCode 33: 1 file(s), 7.0 MB
+VERDICT: PASS
+
+== running the real builder (place=system-app) on the same stock image
+   "filename": "lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip",
+   "id": "c7d7be537e7316fca508f1a12da87507791751d5d6d06b18c2efea6a9355cf81",
+   "romtype": "CHEIP",
+   "size": 8743337,
+   "url": "https://example.invalid/lineage-20.0-TEST2-CHEIP-waydroid_arm64-system.zip",
+   "version": "20.0"
+  }
+ ]
+}
+
+zip:        /opt/data/profiles/dbg-ui/cache/scratch/playtest/out2/lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip
+members:    ['system.img']
+zip sha256: c7d7be537e7316fca508f1a12da87507791751d5d6d06b18c2efea6a9355cf81
+zip size:   8743337 bytes (8.7 MB)  (GitHub asset cap: 2048 MiB)
+system.img: 251658240 bytes uncompressed
+e2fsck -fn: clean (rc=0)
+  ro.build.version.sdk=33
+  ro.build.type=userdebug
+  /system/priv-app: 1 entries, /system/app: 2 entries
+  sandbox invariant: no Google package in /system/priv-app
+  /system/app:        com.android.vending, com.google.android.gsf
+  payload dir:        (none)
+  layer com.android.vending versionCode 85202230: 2 file(s), 1.5 MB
+  layer com.google.android.gsf versionCode 33: 1 file(s), 7.0 MB
+VERDICT: PASS
+
+== serving out/ and running the helper's own download+sha256 path
+http://127.0.0.1:8731/lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip
+/opt/data/profiles/dbg-ui/cache/scratch/playtest/out/VANILLA.json: 1 entries, using the first: lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip
+  size: 8744581  sha256: a75d42f5cf6031f7f4ae9cb63dbf58487bccce5e8614beda5480e627001a2da6
+  url:  http://127.0.0.1:8731/lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip
+  downloaded 8744581 bytes, sha256 a75d42f5cf6031f7f4ae9cb63dbf58487bccce5e8614beda5480e627001a2da6
+  OK: size and sha256 match the entry
+ota-json --check exit: 0
+
+===== SELinux label and mode on an injected APK (debugfs) =====
+Extended attributes:
+  security.selinux (25) = "u:object_r:system_file:s0"
+26   40755 (2)      0      0    4096 20-Dec-2026 14:44 .
+     22   40755 (2)      0      0    4096 20-Dec-2026 14:44 ..
+     27  100644 (1)      0      0   7000000 20-Dec-2026 14:44 base.apk
+
+===== real layer fetch from the GrapheneOS app repository =====
+repository:  https://apps.grapheneos.org/metadata.1.0.sjson (102 bytes of Ed25519 signature after the JSON)
+target:      api=33 abi=arm64-v8a
+layer dir:   /opt/data/profiles/dbg-ui/cache/scratch/play-layer3
+
+com.google.android.gsf  versionCode 33 (13), minSdk 33
+  1 file(s), 7.3 MB, all digests match the repository
+
+wrote /opt/data/profiles/dbg-ui/cache/scratch/play-layer3/layer.json (1 packages)
+
+===== the layer manifest this produces (layer.json, trimmed) =====
+{
+ "api": 33,
+ "abi": "arm64-v8a",
+ "packages": {
+  "com.google.android.gsf": {
+   "versionCode": 33,
+   "minSdk": 33,
+   "files": [
+    {
+     "name": "base.apk",
+     "sha256": "33bf955d8a57777d186e3bcd9279c71f0ab21deff12dc4b1c90de115b820eb0b",
+     "size": 7309894,
+     "url": "https://apps.grapheneos.org/packages/com.google.android.gsf/33/base.apk"
+    }
+   ]
+  }
+ }
+}

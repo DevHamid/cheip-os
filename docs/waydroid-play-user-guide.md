@@ -121,3 +121,40 @@ layer. The sandbox gives compatibility, not certification.
 The container stays VANILLA. Apps from F-Droid or sideloaded APKs work or
 degrade; no Google code runs on the phone at all. That is strictly more private
 than sandboxed Play, just less capable — and it costs nothing to keep.
+
+## 8. What changed on 2026-12-20: the image is built for us, in CI
+
+The owner decided how this ships: **no Waydroid fork.** A workflow in our own
+repository builds the Android image that carries the Play layer and publishes it
+as a download the setup helper can point at. In plain words:
+
+1. A maintainer opens *Actions → "Waydroid sandboxed-Play system image" → Run
+   workflow* and picks:
+   * `place`: `user-app` (recommended — Play lands in the normal app storage, with
+     no special rights) or `system-app` (Play is a built-in app, still without
+     privileged rights);
+   * `api`: `33` — Android 13, which is what the current stock image is.
+2. The job downloads the stock Google-free image, the official Google-signed Play
+   apps, checks every checksum, puts the apps into the image in a place that
+   grants them nothing, and re-packs it.
+3. It publishes two files on a release: the image zip and a small JSON file. That
+   JSON is the "channel" the setup helper reads instead of Waydroid's server. The
+   phone keeps getting its vendor image from Waydroid, unchanged.
+4. Point the helper's system-image channel at that JSON, then run *Settings →
+   Android apps → set up* as usual. Same user flow, same button.
+
+What this does **not** do, and why step 4 of §5 is still ahead of us: the apps
+arrive without special rights, which is exactly right, but they still cannot
+*run* without the compatibility layer that lives inside Android itself. Our image
+delivers the apps and the correct permission shape; the layer needs a real
+Android build (§5, step 3). Everything about the delivery — channel, checksums,
+placement, the audit that proves nothing is privileged — is now automatic.
+
+Two things to expect while testing, before the layer exists: Play services will
+not stay running (that is the missing layer, not a broken image), and the install
+step writes its progress to `/data/local/tmp/cheip-play-install.log` inside the
+container.
+
+The one-line version for the owner: **the plumbing is done and tested offline;
+what is left is the ROM work, and there is now a maintained GrapheneOS-layer port
+for a current LineageOS to start from instead of a four-year-old snapshot.**
