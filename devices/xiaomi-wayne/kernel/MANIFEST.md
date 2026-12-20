@@ -4,7 +4,9 @@ Every `*.patch` in this directory is applied by `build/prepare-aports.sh` to the
 postmarketOS sdm660 kernel package. This table is the record of what each one
 is and its exact content hash.
 
-Update after any edit: `sha256sum *.patch`.
+Update after any edit: `sha256sum *.patch`, then `tools/check-patch-manifest.py`
+(it hashes every patch against this table and fails on a missing row, a stale
+row or a hash that does not match).
 
 | patch | sha256 | purpose | origin |
 |---|---|---|---|
@@ -19,3 +21,4 @@ Update after any edit: `sha256sum *.patch`.
 | 0009-ipa-driver-sdm660.patch | 417094e07cb00f79b3f7e9aa3d711b08fa5446b66af5e2c898e63f8e090b6289 | the 40 IPA driver file diffs of the IPA v2 series (bisect F: driver code, no device tree) | LKML IPA series, bisect split |
 | 0010-ipa-cmd-const-tag-mask.patch | d235df8665dd6a2661c3671cd8751f7dc3eb690a097b0f44e6ac6ccfcc82e4ca | ipa_cmd: keep the tag mask a compile-time constant (FIELD_PREP) | local |
 | 0011-ipa-dt-node.patch | 0c6c60645a0a912f65ce93a36e61edf5436e0ee35ed4264ba81ab12a2e7a04eb | IPA/BAM/GSI/imem/SMP2P device tree for wayne (bisect G: the DT that hung A/C) | LKML IPA series, bisect split |
+| 0012-ipa-probe-breadcrumbs.patch | 1fabada6037f6fc6595ece74ed5b1d58ebfe0b47146ff4cc529083d134e6d323 | "CHIP: ipa stage N" dev_info breadcrumbs through ipa_probe, ipa_config, ipa_power_init and ipa_setup, so the last line on the panel names the step a boot hang died in (bisect H hang) | local (debug instrumentation) |

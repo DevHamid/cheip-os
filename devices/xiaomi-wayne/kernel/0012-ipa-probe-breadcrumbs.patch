@@ -1,0 +1,291 @@
+From 4d1a7c9e2b6f8a3d5c0e1b4a7f2d9c6e3b8a5f10 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Sun, 20 Dec 2026 13:20:00 +0000
+Subject: [PATCH] net: ipa: breadcrumbs through ipa_probe so a boot hang names
+ its stage
+
+On branch bisect/h the phone hangs during boot with the IPA driver built in
+(CONFIG_QCOM_IPA=y, CONFIG_RMNET=y): no userspace, no ping/ssh/adb, and
+pstore is empty, so nothing is left behind to point at the step that never
+returned.  The panel console is the only output there is.
+
+Emit one dev_info() line per major step of ipa_probe(), of ipa_config() and
+ipa_power_init() which it calls first, and of ipa_setup() which ends it.  The
+lines are prefixed "CHIP: ipa stage N", "CHIP: ipa config stage N", "CHIP:
+ipa power stage N" and "CHIP: ipa setup stage N", so the last line on the
+panel names the step the probe did not come back from:
+
+  probe   1 start                    10 endpoint init done
+          2 match data (version)     11 table init done
+          3 firmware loader          12 modem/smp2p init done
+          4 irq setup done           13 runtime power on done
+          5 power/clocks done        14 config done
+          6 register mapping done    15 firmware load done
+          7 memory/IMEM lookup done  16 setup start
+          8 command channel init     17 probe complete
+          9 dma (gsi/bam) init
+
+  config  1 hardware config (v2.x software reset and the first iowrite32)
+          2 mem  3 interrupt  4 uc  5 endpoint  6 table  7 resource  8 modem
+
+  power   1 clk_get  2 clk_set_rate  3 interconnect  4 retention  5 done
+
+  setup   1 dma setup  2 endpoint setup  3 command endpoint enabled
+          4 mem setup  5 table setup  6 exception endpoint enabled
+          7 qmi setup
+
+ipa_config() is split up because the IPA v2.x software reset and the first
+register write land inside it, and ipa_power_init() because a clk_get() or
+clk_set_rate() against a clock provider that is not up yet looks exactly like
+a hang at this point.
+
+The lines are dev_info(), not dev_dbg(): the default console loglevel is 7
+and the kernel console is on the panel, so dev_dbg() would be invisible.
+
+No functional change.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ drivers/net/ipa/ipa_main.c | 35 +++++++++++++++++++++++++++++++++++
+ drivers/net/ipa/ipa_power.c |  7 +++++++
+ 2 files changed, 42 insertions(+)
+
+diff --git a/drivers/net/ipa/ipa_main.c b/drivers/net/ipa/ipa_main.c
+--- a/drivers/net/ipa/ipa_main.c
++++ b/drivers/net/ipa/ipa_main.c
+@@ -118,8 +118,10 @@ int ipa_setup(struct ipa *ipa)
+ 	ret = ipa_dma_setup(&ipa->dma_subsys);
+ 	if (ret)
+ 		return ret;
++	dev_info(dev, "CHIP: ipa setup stage 1 dma setup done\n");
+ 
+ 	ipa_endpoint_setup(ipa);
++	dev_info(dev, "CHIP: ipa setup stage 2 endpoint setup done\n");
+ 
+ 	/* We need to use the AP command TX endpoint to perform other
+ 	 * initialization, so we enable first.
+@@ -128,14 +130,17 @@ int ipa_setup(struct ipa *ipa)
+ 	ret = ipa_endpoint_enable_one(command_endpoint);
+ 	if (ret)
+ 		goto err_endpoint_teardown;
++	dev_info(dev, "CHIP: ipa setup stage 3 command endpoint enabled\n");
+ 
+ 	ret = ipa_mem_setup(ipa);	/* No matching teardown required */
+ 	if (ret)
+ 		goto err_command_disable;
++	dev_info(dev, "CHIP: ipa setup stage 4 mem setup done\n");
+ 
+ 	ret = ipa_table_setup(ipa);	/* No matching teardown required */
+ 	if (ret)
+ 		goto err_command_disable;
++	dev_info(dev, "CHIP: ipa setup stage 5 table setup done\n");
+ 
+ 	/* Enable the exception handling endpoint, and tell the hardware
+ 	 * to use it by default.
+@@ -144,6 +149,7 @@ int ipa_setup(struct ipa *ipa)
+ 	ret = ipa_endpoint_enable_one(exception_endpoint);
+ 	if (ret)
+ 		goto err_command_disable;
++	dev_info(dev, "CHIP: ipa setup stage 6 exception endpoint enabled\n");
+ 
+ 	ipa_endpoint_default_route_set(ipa, exception_endpoint->endpoint_id);
+ 
+@@ -151,6 +157,7 @@ int ipa_setup(struct ipa *ipa)
+ 	ret = ipa_qmi_setup(ipa);
+ 	if (ret)
+ 		goto err_default_route_clear;
++	dev_info(dev, "CHIP: ipa setup stage 7 qmi setup done\n");
+ 
+ 	ipa->setup_complete = true;
+ 
+@@ -544,32 +551,40 @@ static int ipa_config(struct ipa *ipa, const struct ipa_data *data)
+ {
+ 	int ret;
+ 
++	dev_info(ipa->dev, "CHIP: ipa config stage 1 hardware config\n");
+ 	ipa_hardware_config(ipa, data);
+ 
+ 	ret = ipa_mem_config(ipa);
+ 	if (ret)
+ 		goto err_hardware_deconfig;
++	dev_info(ipa->dev, "CHIP: ipa config stage 2 mem config done\n");
+ 
+ 	ret = ipa_interrupt_config(ipa);
+ 	if (ret)
+ 		goto err_mem_deconfig;
++	dev_info(ipa->dev, "CHIP: ipa config stage 3 interrupt config done\n");
+ 
+ 	ipa_uc_config(ipa);
++	dev_info(ipa->dev, "CHIP: ipa config stage 4 uc config done\n");
+ 
+ 	ret = ipa_endpoint_config(ipa);
+ 	if (ret)
+ 		goto err_uc_deconfig;
++	dev_info(ipa->dev, "CHIP: ipa config stage 5 endpoint config done\n");
+ 
+ 	ipa_table_config(ipa);		/* No deconfig required */
++	dev_info(ipa->dev, "CHIP: ipa config stage 6 table config done\n");
+ 
+ 	/* Assign resource limitation to each group; no deconfig required */
+ 	ret = ipa_resource_config(ipa, data->resource_data);
+ 	if (ret)
+ 		goto err_endpoint_deconfig;
++	dev_info(ipa->dev, "CHIP: ipa config stage 7 resource config done\n");
+ 
+ 	ret = ipa_modem_config(ipa);
+ 	if (ret)
+ 		goto err_endpoint_deconfig;
++	dev_info(ipa->dev, "CHIP: ipa config stage 8 modem config done\n");
+ 
+ 	return 0;
+ 
+@@ -822,6 +837,8 @@ static int ipa_probe(struct platform_device *pdev)
+ 	struct ipa *ipa;
+ 	int ret;
+ 
++	dev_info(dev, "CHIP: ipa stage 1 probe start\n");
++
+ 	ipa_validate_build();
+ 
+ 	/* Get configuration data early; needed for power initialization */
+@@ -830,6 +847,8 @@ static int ipa_probe(struct platform_device *pdev)
+ 		dev_err(dev, "matched hardware not supported\n");
+ 		return -ENODEV;
+ 	}
++	dev_info(dev, "CHIP: ipa stage 2 match data (version %d)\n",
++		 (int)data->version);
+ 
+ 	if (!data->modem_route_count) {
+ 		dev_err(dev, "modem_route_count cannot be zero\n");
+@@ -842,12 +861,15 @@ static int ipa_probe(struct platform_device *pdev)
+ 	if (loader == IPA_LOADER_DEFER)
+ 		return -EPROBE_DEFER;
+ 
++	dev_info(dev, "CHIP: ipa stage 3 firmware loader %d\n", (int)loader);
++
+ 	/* The IPA interrupt might not be ready when we're probed, so this
+ 	 * might return -EPROBE_DEFER.
+ 	 */
+ 	interrupt = ipa_interrupt_init(pdev);
+ 	if (IS_ERR(interrupt))
+ 		return PTR_ERR(interrupt);
++	dev_info(dev, "CHIP: ipa stage 4 irq setup done\n");
+ 
+ 	/* The clock and interconnects might not be ready when we're probed,
+ 	 * so this might return -EPROBE_DEFER.
+@@ -857,6 +879,7 @@ static int ipa_probe(struct platform_device *pdev)
+ 		ret = PTR_ERR(power);
+ 		goto err_interrupt_exit;
+ 	}
++	dev_info(dev, "CHIP: ipa stage 5 power/clocks done\n");
+ 
+ 	/* No more EPROBE_DEFER.  Allocate and initialize the IPA structure */
+ 	ipa = kzalloc_obj(*ipa);
+@@ -876,14 +899,17 @@ static int ipa_probe(struct platform_device *pdev)
+ 	ret = ipa_reg_init(ipa, pdev);
+ 	if (ret)
+ 		goto err_kfree_ipa;
++	dev_info(dev, "CHIP: ipa stage 6 register mapping done\n");
+ 
+ 	ret = ipa_mem_init(ipa, pdev, data->mem_data);
+ 	if (ret)
+ 		goto err_reg_exit;
++	dev_info(dev, "CHIP: ipa stage 7 memory/IMEM lookup done\n");
+ 
+ 	ret = ipa_cmd_init(ipa);
+ 	if (ret)
+ 		goto err_mem_exit;
++	dev_info(dev, "CHIP: ipa stage 8 command channel init done\n");
+ 
+ 	if (IPA_HAS_GSI(ipa->version))
+ 		ret = gsi_init(&ipa->dma_subsys, pdev, ipa->version,
+@@ -893,28 +919,34 @@ static int ipa_probe(struct platform_device *pdev)
+ 			       data->endpoint_count, data->endpoint_data);
+ 	if (ret)
+ 		goto err_mem_exit;
++	dev_info(dev, "CHIP: ipa stage 9 dma (gsi/bam) init done\n");
+ 
+ 	/* Result is a non-zero mask of endpoints that support filtering */
+ 	ret = ipa_endpoint_init(ipa, data->endpoint_count, data->endpoint_data);
+ 	if (ret)
+ 		goto err_dma_exit;
++	dev_info(dev, "CHIP: ipa stage 10 endpoint init done\n");
+ 
+ 	ret = ipa_table_init(ipa);
+ 	if (ret)
+ 		goto err_endpoint_exit;
++	dev_info(dev, "CHIP: ipa stage 11 table init done\n");
+ 
+ 	ret = ipa_smp2p_init(ipa, pdev, loader == IPA_LOADER_MODEM);
+ 	if (ret)
+ 		goto err_table_exit;
++	dev_info(dev, "CHIP: ipa stage 12 modem/smp2p init done\n");
+ 
+ 	/* Power needs to be active for config and setup */
+ 	ret = pm_runtime_get_sync(dev);
+ 	if (WARN_ON(ret < 0))
+ 		goto err_power_put;
++	dev_info(dev, "CHIP: ipa stage 13 runtime power on done\n");
+ 
+ 	ret = ipa_config(ipa, data);
+ 	if (ret)
+ 		goto err_power_put;
++	dev_info(dev, "CHIP: ipa stage 14 config done\n");
+ 
+ 	dev_info(dev, "IPA driver initialized");
+ 
+@@ -932,12 +964,15 @@ static int ipa_probe(struct platform_device *pdev)
+ 			ret = ipa_firmware_load(dev);
+ 		if (ret)
+ 			goto err_deconfig;
++		dev_info(dev, "CHIP: ipa stage 15 firmware load done\n");
+ 	} /* Otherwise loader == IPA_LOADER_SKIP */
+ 
+ 	/* GSI firmware is loaded; proceed to setup */
++	dev_info(dev, "CHIP: ipa stage 16 setup start\n");
+ 	ret = ipa_setup(ipa);
+ 	if (ret)
+ 		goto err_deconfig;
++	dev_info(dev, "CHIP: ipa stage 17 probe complete\n");
+ done:
+ 	(void)pm_runtime_put_autosuspend(dev);
+ 
+diff --git a/drivers/net/ipa/ipa_power.c b/drivers/net/ipa/ipa_power.c
+--- a/drivers/net/ipa/ipa_power.c
++++ b/drivers/net/ipa/ipa_power.c
+@@ -241,10 +241,13 @@ ipa_power_init(struct device *dev, const struct ipa_power_data *data)
+ 	size_t size;
+ 	int ret;
+ 
++	dev_info(dev, "CHIP: ipa power stage 1 clock get\n");
+ 	clk = clk_get(dev, "core");
+ 	if (IS_ERR(clk))
+ 		return dev_err_cast_probe(dev, clk, "error getting core clock\n");
+ 
++	dev_info(dev, "CHIP: ipa power stage 2 core clock rate %u\n",
++		 data->core_clock_rate);
+ 	ret = clk_set_rate(clk, data->core_clock_rate);
+ 	if (ret) {
+ 		dev_err(dev, "error %d setting core clock rate to %u\n",
+@@ -262,10 +265,12 @@ ipa_power_init(struct device *dev, const struct ipa_power_data *data)
+ 	power->core = clk;
+ 	power->interconnect_count = data->interconnect_count;
+ 
++	dev_info(dev, "CHIP: ipa power stage 3 interconnect init\n");
+ 	ret = ipa_interconnect_init(power, data->interconnect_data);
+ 	if (ret)
+ 		goto err_kfree;
+ 
++	dev_info(dev, "CHIP: ipa power stage 4 retention init\n");
+ 	ret = ipa_power_retention_init(power);
+ 	if (ret)
+ 		goto err_interconnect_exit;
+@@ -274,6 +279,8 @@ ipa_power_init(struct device *dev, const struct ipa_power_data *data)
+ 	pm_runtime_use_autosuspend(dev);
+ 	pm_runtime_enable(dev);
+ 
++	dev_info(dev, "CHIP: ipa power stage 5 power init done\n");
++
+ 	return power;
+ 
+ err_interconnect_exit:
