@@ -32,4 +32,22 @@ open(a, "w").write(t)
 PY
 mkdir -p "$PMA/device/testing/device-xiaomi-wayne"
 cp "$DEV"/pmaports/device-xiaomi-wayne/* "$PMA/device/testing/device-xiaomi-wayne/"
+
+# --- test/osm-pr239 probe branch only ---------------------------------------
+# Build the kernel from the linux-sdm660 branch that already carries
+# sdm660-mainline PR #239 (SDM660/636 CPU OSM clock driver, CPU DVFS) in-tree,
+# instead of the released tag plus 0004. 0004 IS that PR as a patch
+# (byte-identical to `gh pr diff 239`), so keeping both would apply it twice.
+# Nothing here changes main: this file only exists on the probe branch.
+sed -i 's|linux-$_tag.tar.gz::https://github.com/sdm660-mainline/linux/archive/refs/tags/$_tag.tar.gz|linux-osm-pr239-probe.tar.gz::https://github.com/DevHamid/linux-sdm660/archive/refs/heads/osm-pr239-probe.tar.gz|' "$A"
+# the GitHub archive of a branch unpacks as <repo>-<branch>
+sed -i 's|^builddir=.*|builddir="$srcdir/linux-sdm660-osm-pr239-probe"|' "$A"
+rm -f "$DST/0004-clk-qcom-sdm660-cpu-osm-driver.patch"
+python3 - "$A" <<'PY'
+import sys
+a = sys.argv[1]
+t = open(a).read().replace("\t0004-clk-qcom-sdm660-cpu-osm-driver.patch\n", "")
+open(a, "w").write(t)
+PY
+# ---------------------------------------------------------------------------
 echo "prepared: $DST"; grep -n -A8 '^source=' "$A"
