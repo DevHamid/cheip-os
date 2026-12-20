@@ -99,6 +99,10 @@ Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 +			 * on every command).
 +			 */
 +			iommus = <&anoc2_smmu 0x19c0>, <&anoc2_smmu 0x19c2>;
++
++			/* bisect probe: bam_dma is built-in and probes at boot; keep it out
++			 * of the way to tell whether its DT node is what hangs the boot. */
++			status = "disabled";
 +		};
 +
  		lpi_tlmm: pinctrl@15070000 {
