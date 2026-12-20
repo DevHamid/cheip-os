@@ -93,7 +93,21 @@ That is the sandbox, measured.
    policy, and the helper's version number above 1000. Verify with
    `sandbox-audit.sh`: Play present, not in `/system`, zero privileged grants,
    Play Store login works, push notifications arrive.
-5. **Only then decide about shipping** a custom image channel.
+5. **Only then decide about shipping** a custom image channel. Two ways:
+   * **(A) host our own OTA** — the setup helper only needs two JSON files that
+     point at a `system.img` zip we publish, with a checksum. The user flow does
+     not change at all, and the vendor image stays the stock one. This is the
+     clean route, and `tools/waydroid/ota-json.py` already writes and verifies
+     that JSON.
+   * **(B) keep the stock download and inject afterwards** — mount the stock
+     image, add files, repack, on the phone. It saves hosting 900 MB, but it
+     **cannot deliver sandboxed Play**: the compatibility layer is not files
+     that can be added to an image, and adding Play to `/system/priv-app`
+     actually gives it the privileged access we are trying to avoid. It also
+     means repacking a 2 GB image on a 1 GB phone, and every stock image update
+     undoes it.
+
+   Recommendation: (A), after the plain Android 13 image builds and boots.
 
 ## 6. What this will not fix, even when it works
 
