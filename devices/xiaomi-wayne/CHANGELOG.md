@@ -6,6 +6,24 @@ the phone.
 
 ---
 
+## 20 December 2026 — the plain baseline boots: the hang really is in the IPA work
+
+The baseline check finished: I built the plain `main` kernel (no IPA work at
+all), flashed it, and the phone booted normally and stayed up. That clears
+`main` itself, and it means every hang I chased came from the IPA series - and
+since the version with every IPA and BAM device-tree entry switched off still
+hung, the culprit is the BAM DMA driver code that the series rewrites.
+
+So the next build is that single file's change, alone on top of `main`. If it
+hangs, the file is confirmed and I can split its changes one by one; if it
+boots, the remaining suspect is the `ipa` driver module loading at startup.
+
+Meanwhile, the photo you sent earlier is finally readable with the new vision
+route: it shows the Settings list with most letters missing from the text
+("Ac e ibi t" where "Accessibility" should be) - a glyph-rendering failure,
+not a layout bug. The "VSWR / RF Frequency" text puzzled me for days; it turns
+out to be a printed document lying under the phone, not on the screen at all.
+
 ## 20 December 2026 — the boot hang is not the device tree, and a baseline check is running
 
 The kernel that hangs was rebuilt with every IPA and BAM description removed

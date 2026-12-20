@@ -1281,6 +1281,23 @@ are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
 phone was recovered again from recovery adb (readback md5
 `e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
 
+### 2026-12-20 - BASELINE: plain `main` boots - the hang is inside 0007
+
+Run `50578490155` (port-images on `main`, no IPA series at all) was built and
+flashed (boot md5 `b87be7ecaec3c065f62f64b3703db6d2`, readback verified). The
+phone came up and stayed up: `7.2.15-sdm660`, no `ipa` node in
+`/proc/device-tree`, `CONFIG_QCOM_BAM_DMA=y` still built in and running.
+**So mainline main is fine and every earlier hang came from the IPA series
+files - and since bisect D (all DT nodes parked, driver code kept) hung, the
+hang is the built-in `bam_dma.c` changes, not the DT and not the `ipa`
+module.** The `main` build stays flashed while the next experiment runs.
+
+Next: `bisect/e` (run `50581674383`) = `main` + only the `bam_dma.c` half of
+0007 (metadata support, the per-channel IRQ retire refactor, `bam_dma_poll`)
+plus `DMA_PREP_IMM_CMD` (re-numbered 0008 on that branch, MANIFEST added).
+Hangs => confirmed to the exact file; boots => the remaining suspect is the
+`ipa` module init, which loads from the rootfs before the USB gadget.
+
 ### 2026-12-20 - Bisect D: all IPA/BAM DT nodes parked - STILL hangs
 
 Branch `bisect/d` (0001-0006, 0007, 0009, 0010 applied; `0008` is a
