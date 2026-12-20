@@ -1281,6 +1281,36 @@ are the hang; hangs => the shared `bam_dma.c` rewrite is. Meanwhile the
 phone was recovered again from recovery adb (readback md5
 `e0c1d21150669146abda8156ee0348e1`) and is running the good kernel.
 
+### 2026-12-20 - UI glyph dropout ROOT-CAUSED: femtovg glyph atlas, software renderer is clean
+
+The owner's photo is finally readable (vision via the provider API with
+`temperature=1`; the built-in tool sends a different temperature and the
+service rejects image requests). Findings:
+
+- The "VSWR / RF Frequency / Electrical Performance" text was a **printed
+  document under the phone**, not UI content - no such strings exist in the
+  shell.
+- The real bug: **glyph dropout in the Settings list** - subtitles render as
+  "Rec nt app", "Do No Di turb", "2.3 GB u d of 5.6 GB" (letters e/t/s/se
+  missing), while titles are intact.
+- A/B on the phone, driven by a uinput touch+keys driver (`driver.py`) that
+  can unlock, tap apps and trigger the built-in screenshot:
+  - **femtovg (GPU), fresh shell**: Settings text is CLEAN.
+  - **femtovg after some use**: garbled - so the glyph atlas fills up
+    progressively and femtovg 0.28 silently drops glyphs when it cannot fit.
+  - **software renderer (CPU)**: CLEAN in every case.
+- Renderers compiled into the release shell: femtovg (and femtovg-mdp);
+  **skia is NOT in the binary**, so the alternatives are femtovg or software.
+- Slint 1.19.1 + femtovg 0.28.0 (shell/Cargo.toml, Cargo.lock).
+
+Practical options: ship the software renderer (text always correct, speed to
+be judged), or fix the atlas eviction upstream in Slint/femtovg. A shell
+restart clears it (fresh process = clean). The phone is back on femtovg.
+
+The remote touch driver: `/tmp/driver.py` on the phone (commands appended to
+`/tmp/gestures.cmd`: tap/swipe/power/shot/sleep), `uistep.sh` wakes the screen
+(60 s blank timeout) and drives one gesture + screenshot.
+
 ### 2026-12-20 - BASELINE: plain `main` boots - the hang is inside 0007
 
 Run `50578490155` (port-images on `main`, no IPA series at all) was built and
