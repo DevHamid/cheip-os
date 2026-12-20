@@ -372,7 +372,7 @@ case "${1:-}" in
 					rc=0
 					for kind in system vendor; do
 						case $kind in
-							system) J=https://ota.waydro.id/system/lineage/waydroid_arm/VANILLA.json ;;
+							system) J=https://github.com/DevHamid/cheip-os/releases/download/waydroid-sandbox-1/VANILLA.json ;;
 							vendor) J=https://ota.waydro.id/vendor/waydroid_arm/MAINLINE.json ;;
 						esac
 						[ -s $I/$kind.img ] && [ -e $C/$kind.done ] && continue
