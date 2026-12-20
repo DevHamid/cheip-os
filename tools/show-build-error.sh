@@ -56,7 +56,18 @@ emit "failing unit / make target" \
 emit "patch / hunk problems" \
 	'hunk .* FAILED|does not apply|Reversed \(or previously applied\)|patch failed|malformed patch|can.t find file to patch'
 
-# 4. The last 40 lines regardless, so ordering is visible if nothing matched.
+# 4. The context right before the FIRST make error: whatever the failing rule
+#    printed (a linker error, an assembler error, a missing tool) sits directly
+#    above the first "Error N" line, even when no pattern in section 1 matches.
+FIRST_ERR=$(grep -n -m1 -E 'Error [0-9]' "$LOG" 2>/dev/null | cut -d: -f1)
+if [ -n "${FIRST_ERR:-}" ]; then
+	echo ""
+	echo "===== 40 lines before the first make error (log line $FIRST_ERR) ====="
+	START=$(( FIRST_ERR > 40 ? FIRST_ERR - 40 : 1 ))
+	sed -n "${START},${FIRST_ERR}p" "$LOG" | clip
+fi
+
+# 5. The last 40 lines regardless, so ordering is visible if nothing matched.
 echo ""
 echo "===== last 40 log lines ====="
 tail -n 40 "$LOG" | clip

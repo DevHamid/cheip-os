@@ -76,6 +76,44 @@ in one command.
 Same day, two more honesty notes: the earlier fix to the old renderer's
 text-dropping did **not** cure it (letters still vanish), and the modem
 crashed on its own during testing and needs a reboot to come back.
+## 20 December 2026 (later) — the fix was in the wrong place
+
+The Skia build failed twice with the same error, and the second failure was not a
+new problem: the fix from earlier today never reached the branch the build machine
+reads, so it built the old code again. That is now confirmed from both sides — the
+GitHub branch still points at the commit before the fix, and the failed run's log
+shows none of the flags the fix adds.
+
+The fix itself is unchanged, and it is now harder to lose quietly: the build
+stops immediately, with a clear message, if the phone's C++ headers are missing
+from the cross-build environment or if the compiler it is about to use is the
+build machine's own. It also prints which headers it chose, so the next log says
+it outright instead of leaving it to be guessed. Reproducing the old mix still
+fails on the same line; the new one compiles.
+
+Nothing changes for the phone yet: the Skia binary has to come out of a real
+build before it can be compared with FemtoVG.
+
+## 20 December 2026 — the second drawing engine, unblocked at the build
+
+The shell can paint the screen two ways. Today's build uses FemtoVG; a second,
+faster engine called **Skia** is already in the code and was never actually
+compiled into the phone's binary, so it could not be compared. Turning it on
+made the build fail.
+
+The cause was not Skia and not the phone: the build machine has one set of C++
+system headers (version 13, made for the *build* machine) and the cross-build
+environment has another (version 15, made for the *phone*). Skia's build helper
+asked the machine for its own version, then pointed the compiler at those
+build-machine headers while the rest of the compilation came from the phone
+headers. Two different versions of the same standard library in one file — it
+stopped on the first thing that had changed between them.
+
+Now the compiler is given exactly one set of headers: the phone's, taken from
+the build environment. Verified here by reproducing the old mix, which fails on
+the same line, and the new one, which compiles. **Not yet proven in CI**: the
+next full image build is what will say whether the Skia binary comes out, and
+only then can it be A/B compared with FemtoVG on the phone.
 
 ## 17 December 2026 (late) — a download link that stays still
 
