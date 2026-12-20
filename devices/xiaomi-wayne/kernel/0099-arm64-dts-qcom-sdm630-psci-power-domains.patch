@@ -1,0 +1,308 @@
+From 7de2e20d6ae692410502cb87164834cc47da6d39 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Sun, 20 Dec 2026 21:58:23 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm630: Describe the CPUs as PSCI power
+ domains
+
+sdm630.dtsi lists the per-CPU idle states flat, so the only states cpuidle
+can request are the two context-preserving CPU ones. The cluster states
+that the vendor kernel enters cannot be expressed that way: on this SoC
+(and on every sdm660/sdm630 board) the firmware refuses
+platform-coordinated mode - "psci: [Firmware Bug]: failed to set PC mode:
+-3", PSCI_RET_DENIED - and only accepts OS-initiated mode. In OSI mode a
+cluster state may only be requested by the last running CPU of that
+cluster, and a flat cpu-idle-states list has no way to say that. With the
+cluster parameter (0x41000043) put in the flat list the firmware denies
+nearly every request, the idle CPUs spin on the retry instead of sleeping,
+and battery current roughly doubles (measured by Fabricio Akio on a Moto
+X4, October 2026 thread).
+
+Linux runs OSI mode only when the device tree describes the CPUs as PSCI
+power domains: cpuidle-psci-domain.c:158-164 calls psci_set_osi_mode()
+after the genpd topology is built, and cpuidle-psci.c:252-255 uses the
+hierarchical topology only in OSI mode. Describe it, following the binding
+example in Documentation/devicetree/bindings/arm/psci.yaml:198-262 and the
+same layout in sdm845.dtsi, sdm670.dtsi and monaco.dtsi:
+
+ - each CPU gets power-domains = <&cpu_pdN> and power-domain-names = "psci"
+   and drops cpu-idle-states: a CPU's idle states now come from its PSCI
+   power domain (of_get_cpu_state_node() reads domain-idle-states first,
+   drivers/of/cpu.c:191-209), so the two existing per-cluster CPU states,
+   retention (0x00000002) and power collapse (0x40000003), are attached to
+   the cpu_pdN nodes instead;
+ - one PSCI power domain per cluster (cluster0 = cpu@0-3, the power
+   cluster; cluster1 = cpu@100-103, the performance cluster), each with the
+   three cluster states of the vendor lpm-levels: L2 dynamic retention
+   (0x41000023), L2 retention (0x41000033) and L2 power collapse
+   (0x41000043).
+
+genpd powers a cluster domain off only once every CPU in it has gone down
+to its deepest state, which is exactly the "last CPU of the cluster"
+constraint, and the domain's state replaces the CPU's in
+__psci_enter_domain_idle_state().
+
+None of the values are invented. The parameters are the vendor encoding,
+is_reset << 30 | affinity level << 24 | L2 mode << 4 | CPU mode, where only
+the last CPU of a cluster adds an L2 mode and every non-default cluster
+level adds one to the affinity level; C2D is 0x00000002, C3 0x40000003,
+L2 D2D+C3 0x41000023, L2 D2E+C3 0x41000033, L2 D4+C3 0x41000043 (Konrad
+Dybcio decoding the downstream tree,
+2e5bfe2f-f639-4c55-bb4e-e8893e9f098d@oss.qualcomm.com). The timings are the
+downstream qcom,lpm-levels numbers converted the way the vendor driver uses
+them: exit-latency-us = qcom,latency-us, entry-latency-us =
+qcom,time-overhead - qcom,latency-us, min-residency-us = the level's
+break-even residency (parse_cpu_levels(), parse_cluster(),
+set_optimum_cpu_residency()). SM6115, also Kryo 260, carries the same
+numbers for the states it shares.
+
+The system power-collapse state (0x42000343) is deliberately not described
+here. It may only be requested once both clusters are in L2 power collapse,
+and the vendor only enters it with qcom,notify-rpm: vMPM programming plus
+an RPM kick before the last CPU goes down. A system domain would need the
+MPM genpd (irq-qcom-mpm) as its parent, and sdm630.dtsi has no MPM node;
+entering 0x42000343 without it would sleep the SoC with only the arch timer
+armed, so any wakeup that is not the timer - power key, charger, modem -
+would not come back. It can follow once the MPM node lands.
+
+This supersedes the board-local "keep only the retention idle state" patch:
+power collapse is legitimate once OSI mode is in use, and the cluster
+states need the CPUs in it.
+
+Tested: sdm660-xiaomi-wayne.dtb builds in GitHub Actions, DTS check run
+50684483118 (1m16s). Decoded from that run's artifact: all eight CPUs name
+their own psci power domain and no longer carry cpu-idle-states, the eight
+CPU domains carry retention (0x00000002) and power collapse (0x40000003),
+both cluster domains carry 0x41000023/0x41000033/0x41000043, and the
+CPU-to-cluster parenting matches cpu-map cluster0/cluster1. The same check
+on the unpatched tree fails, so it is not vacuous. Not booted: the phone
+was running the OpenWrt/LTE image, so the standby-current and the 5/5
+resume numbers are still to be taken (board card t_4cfa5b49).
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ arch/arm64/boot/dts/qcom/sdm630.dtsi | 149 +++++++++++++++++++++++++--
+ 1 file changed, 141 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index 35e33e7..e42f0ba 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -63,7 +63,8 @@ cpu0: cpu@100 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x100>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			power-domains = <&cpu_pd0>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -79,7 +80,8 @@ cpu1: cpu@101 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x101>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			power-domains = <&cpu_pd1>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -90,7 +92,8 @@ cpu2: cpu@102 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x102>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			power-domains = <&cpu_pd2>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -101,7 +104,8 @@ cpu3: cpu@103 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x103>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			power-domains = <&cpu_pd3>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -112,7 +116,8 @@ cpu4: cpu@0 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x0>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			power-domains = <&cpu_pd4>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -128,7 +133,8 @@ cpu5: cpu@1 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x1>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			power-domains = <&cpu_pd5>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -139,7 +145,8 @@ cpu6: cpu@2 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x2>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			power-domains = <&cpu_pd6>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -150,7 +157,8 @@ cpu7: cpu@3 {
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x3>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			power-domains = <&cpu_pd7>;
++			power-domain-names = "psci";
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -235,6 +243,71 @@ perf_cpu_sleep_1: cpu-sleep-1-1 {
+ 				local-timer-stop;
+ 			};
+ 		};
++
++		domain-idle-states {
++			/*
++			 * The cluster states. genpd requests them through the PSCI
++			 * power domain of the cluster once every CPU in it is in its
++			 * deepest state, so only a cluster's last running CPU ever
++			 * asks for one. Params use the vendor encoding,
++			 * is_reset << 30 | affinity level << 24 | L2 mode << 4 |
++			 * CPU mode, on top of CPU power collapse (0x40000003):
++			 * L2 dynamic retention (2), retention (3), power collapse (4).
++			 */
++			pwr_l2_dynret: cluster-sleep-0-0 {
++				compatible = "domain-idle-state";
++				idle-state-name = "pwr-l2-dynret";
++				arm,psci-suspend-param = <0x41000023>;
++				entry-latency-us = <360>;
++				exit-latency-us = <421>;
++				min-residency-us = <782>;
++			};
++
++			pwr_l2_ret: cluster-sleep-0-1 {
++				compatible = "domain-idle-state";
++				idle-state-name = "pwr-l2-ret";
++				arm,psci-suspend-param = <0x41000033>;
++				entry-latency-us = <405>;
++				exit-latency-us = <517>;
++				min-residency-us = <6129>;
++			};
++
++			pwr_l2_pc: cluster-sleep-0-2 {
++				compatible = "domain-idle-state";
++				idle-state-name = "pwr-l2-pc";
++				arm,psci-suspend-param = <0x41000043>;
++				entry-latency-us = <800>;
++				exit-latency-us = <2118>;
++				min-residency-us = <8078>;
++			};
++
++			perf_l2_dynret: cluster-sleep-1-0 {
++				compatible = "domain-idle-state";
++				idle-state-name = "perf-l2-dynret";
++				arm,psci-suspend-param = <0x41000023>;
++				entry-latency-us = <314>;
++				exit-latency-us = <345>;
++				min-residency-us = <660>;
++			};
++
++			perf_l2_ret: cluster-sleep-1-1 {
++				compatible = "domain-idle-state";
++				idle-state-name = "perf-l2-ret";
++				arm,psci-suspend-param = <0x41000033>;
++				entry-latency-us = <318>;
++				exit-latency-us = <419>;
++				min-residency-us = <7114>;
++			};
++
++			perf_l2_pc: cluster-sleep-1-2 {
++				compatible = "domain-idle-state";
++				idle-state-name = "perf-l2-pc";
++				arm,psci-suspend-param = <0x41000043>;
++				entry-latency-us = <640>;
++				exit-latency-us = <1654>;
++				min-residency-us = <8444>;
++			};
++		};
+ 	};
+ 
+ 	firmware {
+@@ -276,6 +349,66 @@ pmu {
+ 	psci {
+ 		compatible = "arm,psci-1.0";
+ 		method = "smc";
++
++		/* cpu@100-103: performance cluster (cpu-map cluster1) */
++		cpu_pd0: power-domain-cpu0 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd1>;
++			domain-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++		};
++
++		cpu_pd1: power-domain-cpu1 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd1>;
++			domain-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++		};
++
++		cpu_pd2: power-domain-cpu2 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd1>;
++			domain-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++		};
++
++		cpu_pd3: power-domain-cpu3 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd1>;
++			domain-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++		};
++
++		/* cpu@0-3: power cluster (cpu-map cluster0) */
++		cpu_pd4: power-domain-cpu4 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd0>;
++			domain-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++		};
++
++		cpu_pd5: power-domain-cpu5 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd0>;
++			domain-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++		};
++
++		cpu_pd6: power-domain-cpu6 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd0>;
++			domain-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++		};
++
++		cpu_pd7: power-domain-cpu7 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster_pd0>;
++			domain-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++		};
++
++		cluster_pd0: power-domain-cluster0 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&pwr_l2_dynret &pwr_l2_ret &pwr_l2_pc>;
++		};
++
++		cluster_pd1: power-domain-cluster1 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&perf_l2_dynret &perf_l2_ret &perf_l2_pc>;
++		};
+ 	};
+ 
+ 	rpm: remoteproc {
