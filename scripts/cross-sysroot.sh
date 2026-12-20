@@ -14,7 +14,13 @@ sudo /tmp/sbin/apk.static --arch $A -X $M/main -X $M/community -U --allow-untrus
 	add musl-dev gcc g++ libgcc libstdc++-dev eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev freetype-dev libseat-dev gstreamer-dev gst-plugins-base-dev
 sudo chown -R "$USER" "$S"
 # Skia compiles with --target=<rust triple>: give that triple (and the short
-# ones) the Alpine libstdc++ config headers and gcc dir
+# ones) the Alpine libstdc++ config headers and gcc dir. cross-env.sh points
+# the compiler at these, so a sysroot without them is a sysroot the Skia shell
+# cannot be built against: say so here, not 20 minutes into the Skia build.
+if [ -z "$(find "$S/usr/include/c++" -path '*/bits/c++config.h' 2>/dev/null | head -1)" ]; then
+	echo "cross-sysroot.sh: no libstdc++ headers in $S (g++ did not install)" >&2
+	exit 1
+fi
 C=$(dirname "$(dirname "$(find "$S/usr/include/c++" -path '*/bits/c++config.h' | head -1)")")
 V=$(dirname "$C")
 case $A in

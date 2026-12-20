@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 180
     env:
       CHEIP_ARCH: aarch64
-      CHEIP_FEATURES: device
+      CHEIP_FEATURES: device-skia
     steps:
       - uses: actions/checkout@v4
       - name: Version
