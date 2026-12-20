@@ -1017,6 +1017,14 @@ and links to `ports` for the system image. That is honest rather than complete.
 
 ## 2026-12-20 (later) - femtovg atlas patch: insufficient on device
 
+- **Skia cross-build WORKS.** After the fix that made the toolchain bypass
+  impossible (1f67a68, on top of b05a978), port-images run 50636376447 on
+  branch ui-skia succeeded and produced `cheip-shell-aarch64`
+  (66830128 bytes, md5 14f8855a24466ee11cd9382313b23158). The binary is staged
+  on the phone at /home/cheip/cheip-shell-skia.new for the A/B; the first
+  transfer arrived corrupted, so always verify md5 after pushing. The A/B
+  switch waits until the running femtovg QC session ends.
+
 - Vendored femtovg 0.28.0 with an atlas cap+reset and installed the built
   shell on the phone (md5 verified, old binary kept at
   /usr/bin/cheip-shell.bak-fem). **Glyphs still drop out** in the settings UI,
