@@ -1255,3 +1255,21 @@ Consequence: the phone now runs the non-booting kernel and needs a physical
 key-press (fastboot or recovery) before anything else can be flashed. The
 known-good boot image is still on the PC at `/tmp/oldboot-fix.img`
 (md5 `e0c1d21150669146abda8156ee0348e1`), so recovery is one flash away.
+
+### 2026-12-19 - Bisect A: 0001-0010 does NOT boot
+
+Branch `bisect/a` (0001-0010 enabled, 0011-0014 parked) was built (run
+50550206953) and flashed. The owner reports it hung again and had to force a
+restart into recovery, so **the hang is in 0007-0010**, not in 0011-0013. The
+phone was recovered twice from TWRP recovery adb (root): `adb push` the
+known-good boot image, `dd` to `/dev/block/by-name/boot`, readback md5
+`e0c1d21150669146abda8156ee0348e1` - a 64 MiB partition, exact match.
+
+Next: `bisect/b` = 0001-0008 only (0009-0014 parked), run 50563414482. If it
+boots the culprit is 0009/0010; if it hangs it is the IPA driver (0007) or
+its DT nodes (0008).
+
+Recovery lesson: after a failed boot the phone falls back to recovery, which
+exposes root adb (`884402d recovery`). That is the fastest way back - no
+fastboot key dance needed; a restart from recovery adb returns to the good
+kernel.
