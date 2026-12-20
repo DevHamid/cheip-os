@@ -1,4 +1,12 @@
-use std::{borrow::Borrow, cell::RefCell, ffi::OsStr, fs, hash::Hash, path::Path as FilePath, rc::Rc};
+use std::{
+    borrow::Borrow,
+    cell::{Cell, RefCell},
+    ffi::OsStr,
+    fs,
+    hash::Hash,
+    path::Path as FilePath,
+    rc::Rc,
+};
 
 use fnv::FnvHashMap;
 #[cfg(feature = "textlayout")]
@@ -157,6 +165,9 @@ pub struct RenderedGlyph {
 pub struct FontTexture {
     pub atlas: Atlas,
     pub(crate) image_id: ImageId,
+    // Cheip OS: last frame (Canvas::frame()) in which a glyph from this atlas
+    // was drawn. Eviction frees the coldest atlas, never a hot one.
+    last_used: Cell<u64>,
 }
 
 /// `TextContext` provides functionality for text processing in femtovg.
@@ -532,6 +543,8 @@ impl PendingMask<'_> {
 pub struct GlyphAtlas {
     pub rendered_glyphs: RefCell<FnvHashMap<RenderedGlyphId, Option<RenderedGlyph>>>,
     pub glyph_textures: RefCell<Vec<FontTexture>>,
+    // Cheip OS: monotonically increasing frame counter for LRU eviction.
+    frame: Cell<u64>,
     #[cfg(feature = "swash")]
     swash_scale_context: Rc<RefCell<swash::scale::ScaleContext>>,
 }
@@ -541,6 +554,7 @@ impl GlyphAtlas {
         Self {
             rendered_glyphs: RefCell::default(),
             glyph_textures: RefCell::default(),
+            frame: Cell::new(0),
             #[cfg(feature = "swash")]
             swash_scale_context: (**_text_context).borrow().swash_scale_context(),
         }
@@ -557,6 +571,71 @@ impl std::fmt::Debug for GlyphAtlas {
 }
 
 impl GlyphAtlas {
+    // Cheip OS: LRU glyph-atlas eviction. Called at flush when the atlas count
+    // is at the cap. Instead of clearing every atlas (which resets the whole
+    // cache and re-rasterises every glyph next frame), free only the coldest
+    // atlas, keeping hot glyphs resident.
+    pub(crate) fn begin_frame(&self) {
+        self.frame.set(self.frame.get().wrapping_add(1));
+    }
+
+    fn frame_index(&self) -> u64 {
+        self.frame.get()
+    }
+
+    fn touch_texture(&self, index: usize) {
+        if let Some(texture) = self.glyph_textures.borrow().get(index) {
+            texture.last_used.set(self.frame_index());
+        }
+    }
+
+    fn evict_one_lru<T: Renderer>(&self, canvas: &mut Canvas<T>) {
+        // The coldest atlas (smallest last_used) is evicted. Canvas::frame() is
+        // never called by upstream, so last_used is 0 for a freshly allocated
+        // atlas; eviction still prefers an older, colder atlas, and the 0
+        // default only matters when every atlas is untouched.
+        let coldest = {
+            let textures = self.glyph_textures.borrow();
+            let mut best = 0usize;
+            for i in 1..textures.len() {
+                if textures[i].last_used.get() < textures[best].last_used.get() {
+                    best = i;
+                }
+            }
+            best
+        };
+
+        let image_id = self.glyph_textures.borrow()[coldest].image_id;
+        canvas.delete_image(image_id);
+
+        // Remove the atlas; drop glyphs that lived in it, reindex the rest.
+        self.glyph_textures.borrow_mut().remove(coldest);
+
+        let mut glyphs = self.rendered_glyphs.borrow_mut();
+        glyphs.retain(|_, v| match v {
+            Some(r) => r.texture_index != coldest,
+            None => true,
+        });
+        for v in glyphs.values_mut() {
+            if let Some(r) = v {
+                if r.texture_index > coldest {
+                    r.texture_index -= 1;
+                }
+            }
+        }
+        drop(glyphs);
+    }
+
+    /// Evict atlases until the count is below `max`. Returns the number freed.
+    pub(crate) fn evict_to<T: Renderer>(&self, canvas: &mut Canvas<T>, max: usize) -> usize {
+        let mut freed = 0usize;
+        while self.glyph_textures.borrow().len() > max {
+            self.evict_one_lru(canvas);
+            freed += 1;
+        }
+        freed
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_atlas<T: Renderer>(
         &self,
@@ -631,6 +710,7 @@ impl GlyphAtlas {
                 let size = texture.atlas.size();
                 let itw = 1.0 / size.0 as f32;
                 let ith = 1.0 / size.1 as f32;
+                self.touch_texture(rendered.texture_index);
 
                 let cmd_map = if rendered.color_glyph {
                     &mut color_cmd_map
@@ -1059,7 +1139,11 @@ impl GlyphAtlas {
                 }
             }
 
-            self.glyph_textures.borrow_mut().push(FontTexture { atlas, image_id });
+            self.glyph_textures.borrow_mut().push(FontTexture {
+                atlas,
+                image_id,
+                last_used: Cell::new(self.frame_index()),
+            });
 
             let index = self.glyph_textures.borrow().len() - 1;
             texture_search_result = Some((index, image_id, loc));

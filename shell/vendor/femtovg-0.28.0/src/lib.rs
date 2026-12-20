@@ -738,16 +738,15 @@ where
         if let Some(atlas) = self.ephemeral_glyph_atlas.take() {
             atlas.clear(self);
         }
-        // Cheip OS: bound the persistent glyph atlas. Upstream only ever appends
-        // atlases, so once the driver refuses one every glyph placed in it is
-        // lost for the rest of the process (the cache keeps the key). Past the
-        // cap, drop the whole atlas: this frame already drew from the old ones,
-        // clear() only defers the image deletions, and the next flush's
-        // release_pending_images() frees them.
-        let atlases = self.glyph_atlas.glyph_textures.borrow().len();
+        // Cheip OS: the persistent glyph atlas is bounded, and a reset at the cap
+        // is not enough: it thrashes (every glyph re-rasterises next frame). Use
+        // LRU eviction instead, freeing only the coldest atlas while hot glyphs
+        // stay resident. begin_frame() advances the LRU clock once per flush.
+        self.glyph_atlas.begin_frame();
+        let atlas = self.glyph_atlas.clone();
+        let atlases = atlas.glyph_textures.borrow().len();
         if atlases >= text::MAX_GLYPH_ATLASES {
-            let atlas = self.glyph_atlas.clone();
-            atlas.clear(self);
+            atlas.evict_to(self, text::MAX_GLYPH_ATLASES - 1);
         }
         self.reissue_render_target_after_flush();
         command_buffer
@@ -2678,16 +2677,12 @@ where
         if let Some(atlas) = self.ephemeral_glyph_atlas.take() {
             atlas.clear(self);
         }
-        // Cheip OS: bound the persistent glyph atlas. Upstream only ever appends
-        // atlases, so once the driver refuses one every glyph placed in it is
-        // lost for the rest of the process (the cache keeps the key). Past the
-        // cap, drop the whole atlas: this frame already drew from the old ones,
-        // clear() only defers the image deletions, and the next flush's
-        // release_pending_images() frees them.
-        let atlases = self.glyph_atlas.glyph_textures.borrow().len();
+        // Cheip OS: LRU atlas eviction (see flush_to_output).
+        self.glyph_atlas.begin_frame();
+        let atlas = self.glyph_atlas.clone();
+        let atlases = atlas.glyph_textures.borrow().len();
         if atlases >= text::MAX_GLYPH_ATLASES {
-            let atlas = self.glyph_atlas.clone();
-            atlas.clear(self);
+            atlas.evict_to(self, text::MAX_GLYPH_ATLASES - 1);
         }
         self.reissue_render_target_after_flush();
     }
