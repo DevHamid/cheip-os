@@ -61,5 +61,23 @@ CONFIG_RMNET=m
 
 # Bisect H: build IPA into the kernel image so it initialises at boot
 # without needing matching modules in the rootfs.
+#
+# CONFIG_QCOM_IPA=y on its own does NOT do that. drivers/net/ipa/Kconfig caps
+# the value at the state of its dependencies:
+#
+#   depends on QCOM_RPROC_COMMON || (QCOM_RPROC_COMMON=n && COMPILE_TEST)
+#   depends on QCOM_AOSS_QMP    || (QCOM_AOSS_QMP=n && COMPILE_TEST)
+#
+# and the pmOS sdm660 base config has both as =m, so olddefconfig silently
+# turns the =y into =m: no error, no warning, just ipa.ko. Evidence from run
+# 50631676529 (branch bisect/h, the run that added the CHIP breadcrumbs): the
+# boot.img kernel image contains no IPA strings at all ("IPA driver
+# initialized", "qcom,msm8953-ipa", "ipa-reg" all absent) while the initramfs'
+# modules.dep lists kernel/drivers/net/ipa/ipa.ko.zst. The 0012 breadcrumbs
+# were compiled - into a module nothing loads before userspace. Force the two
+# dependencies to =y so the driver really is part of the image; QMI_HELPERS
+# and MDT_LOADER follow via select.
+CONFIG_QCOM_RPROC_COMMON=y
+CONFIG_QCOM_AOSS_QMP=y
 CONFIG_QCOM_IPA=y
 CONFIG_RMNET=y
