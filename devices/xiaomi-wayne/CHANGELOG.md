@@ -6,6 +6,34 @@ the phone.
 
 ---
 
+## 20 December 2026 (evening) — sound plays, the battery can be read, and an honest map of what's left
+
+Checked live on the phone this evening:
+
+- **Sound now plays.** A test tone came out of the speaker cleanly. I also
+  proved it wasn't a coincidence: with the speaker route switched off the same
+  tone is rejected, and with it on it plays. Recording from the microphone is
+  still open - the tool for it isn't even installed yet.
+- **The battery is readable now.** The phone reports its charge current and
+  voltage, so we can finally measure how much power it uses. While sitting
+  idle with the screen on it draws roughly 50-130 mW on battery. A proper
+  deep-sleep measurement still needs the screen off.
+- **The camera's receiving hardware is all there** - every stage from the
+  sensor connector to the video device is detected - but there is still no
+  driver for the two camera sensors themselves in the mainline kernel. That,
+  not the device tree, is what stands between us and one captured photo.
+- **The modem needs a restart before we test mobile data.** It reports as
+  running, but it doesn't answer its control channel, so a data test from
+  here would only confuse things.
+- **About the bootloop:** the system's own log from the previous boot ends
+  without any kernel error - no crash message, no out-of-memory, no stuck
+  driver. That points at something in userspace or a power-off, and there is
+  nothing saved in the crash storage to read afterwards. The phone booted
+  normally the next time.
+
+A fresh image built from the current project state is downloaded and ready
+for the next install.
+
 ## 20 December 2026 — Adreno 512 rendered a real frame; boot path needs attention
 
 On the running Cheip OS kernel, the GPU rendered a small test image and the
