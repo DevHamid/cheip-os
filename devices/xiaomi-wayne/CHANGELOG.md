@@ -6,6 +6,24 @@ the phone.
 
 ---
 
+## 20 December 2026 (later) — the fix was in the wrong place
+
+The Skia build failed twice with the same error, and the second failure was not a
+new problem: the fix from earlier today never reached the branch the build machine
+reads, so it built the old code again. That is now confirmed from both sides — the
+GitHub branch still points at the commit before the fix, and the failed run's log
+shows none of the flags the fix adds.
+
+The fix itself is unchanged, and it is now harder to lose quietly: the build
+stops immediately, with a clear message, if the phone's C++ headers are missing
+from the cross-build environment or if the compiler it is about to use is the
+build machine's own. It also prints which headers it chose, so the next log says
+it outright instead of leaving it to be guessed. Reproducing the old mix still
+fails on the same line; the new one compiles.
+
+Nothing changes for the phone yet: the Skia binary has to come out of a real
+build before it can be compared with FemtoVG.
+
 ## 20 December 2026 — the second drawing engine, unblocked at the build
 
 The shell can paint the screen two ways. Today's build uses FemtoVG; a second,

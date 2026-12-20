@@ -31,6 +31,7 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 49711145057 | Port images | `ui: none`, `t1a2b7d2a-modemmanager-qrtr` | ModemManager retry | **failure** — device-package `Permission denied` again (comment fixed; chown still gated) |
 | 49699961189 | DTS check | `idle/t6e7290d5-interim` `8d34b51` | assert the idle states in the built DTB after dropping power collapse | **success** — DTB 2.53 s, 59,901 B; decoded DTB has two retention states (`0x02`) and one phandle per CPU |
 | 50597004512 | Port images | `ui: cheip`, `ui-skia` `8cdb97e` | first phone build with the Skia renderer (`device-skia`) | **failure** — `skia-bindings` 0.157.0 source build died 137/1134 files in: `/usr/include/c++/13/bits/chrono.h:1242: error: unknown type name _GLIBCXX_TIME_BITS64_ABI_TAG` (host libstdc++ mixed with the sysroot's) |
+| 50628787201 | Port images | `ui: cheip`, `ui-skia` — branch head `8cdb97e`, not `b05a978` | Skia renderer build after the `cross-env.sh` fix | **failure** — the same `chrono.h:1242` error: the branch was still at `8cdb97e`, so the run compiled the *unfixed* script (see below) |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -1074,4 +1075,69 @@ sysroot ones (`/tmp/cxx-aarch64 --target=aarch64-alpine-linux-musl
 unchanged apart from the same include handling, and the host/glibc mix above is
 what fails while the sysroot-only pair is clean. **Not built in CI yet** — the
 next `Port images` dispatch is the evidence.
+
+## 2026-12-20 (later) — the same error twice: the fix was never on the branch
+
+Run 50628787201 (`ui: cheip`, `ui-skia`) died 137/1134 files into Skia with the
+identical `chrono.h:1242: unknown type name _GLIBCXX_TIME_BITS64_ABI_TAG`. Not a
+new failure mode: `origin/ui-skia` was still at `8cdb97e`, the commit *before*
+the fix, so the run compiled the unfixed `scripts/cross-env.sh`.
+
+What settles it, in this order:
+
+- `git ls-remote origin refs/heads/ui-skia` → `8cdb97e3195…`, and `b05a978`
+  appears nowhere in `git ls-remote origin` (0 hits). The checkout had no fix in
+  it, whatever the dispatch intended.
+- The log of 50628787201 contains no `/tmp/cc-aarch64`, no `/tmp/cxx-aarch64`,
+  no `-nostdinc++`, no `-isystem`: `b05a978` writes all of them.
+- Its Skia args line says `cc="clang" cxx="clang++"` — the fallback in
+  `skia-bindings/build_support/skia/config.rs:45-50`, reached only when
+  `CLANGCC`/`CC` are unset, and `b05a978` exports `CC`/`CXX`.
+- Its compile line carries `-I/usr/include/c++/13` (the host g++) and no
+  `-I/usr/include/c++/0`: the `g++ -dumpversion` shim was not on `PATH` either.
+
+The diagnosis of run 50597004512 stands unchanged; the fix is still unverified
+in CI.
+
+### The include order, reproduced with the real Alpine headers
+
+Alpine edge aarch64 `libstdc++-dev-15.2.0-r9` headers (unpacked under
+`evidence/sr`), a file that includes `<thread>` as `SkExecutors.cpp` does:
+
+| flags | `<chrono>` from | `<bits/c++config.h>` from | result |
+|---|---|---|---|
+| `-nostdinc++ -I<host c++/13> -isystem <sr>/15.2.0 -isystem <sr>/15.2.0/aarch64-alpine-linux-musl` | host `c++/13` | sysroot | `chrono.h:1242: error: '_GLIBCXX_TIME_BITS64_ABI_TAG' does not name a type` |
+| `-nostdinc++ -isystem <sr>/15.2.0 -isystem <sr>/15.2.0/aarch64-alpine-linux-musl` | sysroot | sysroot | clean, rc=0 |
+
+`-I` outranks `-isystem` even with `-nostdinc++`, so dropping the host `-I` is
+the whole fix; the Alpine package never defines
+`_GLIBCXX_TIME_BITS64_ABI_TAG` (0 occurrences), the host's `chrono.h` uses it
+unconditionally. Fed the exact CI argv (log line 901) the generated wrapper emits
+`--target=aarch64-alpine-linux-musl --sysroot=… -mcpu=cortex-a53 -nostdinc++
+-isystem …/c++/15.2.0 -isystem …/c++/15.2.0/aarch64-alpine-linux-musl
+-fuse-ld=lld` with both `-I/usr/include/c++/13…` arguments removed.
+
+### Hardened, so a bypass cannot look like a fresh failure
+
+`scripts/cross-env.sh` now resolves the real `clang`/`clang++`/`g++` by absolute
+path before touching `PATH` and execs those (a wrapper on `PATH` under its own
+name would otherwise re-enter itself); keeps `clang`, `clang++` and the `g++`
+shim in one `/tmp/wrap-<arch>` directory first in `PATH`, so a bare `clang++`
+gets the target and the sysroot too; exports `CLANGCC`/`CLANGCXX` next to
+`CC`/`CXX` (`config.rs` reads the `CLANG` pair first, and that is what `gn`
+turns into `cc`/`cxx`); picks the libstdc++ directory by name (digits) and
+requires the `<arch>-alpine-linux-musl` subdirectory instead of taking the last
+glob match (the sysroot also holds triple-named symlinks); and fails at the
+start of the build — not 20 minutes into Skia — when the sysroot has no
+libstdc++, when `g++ -dumpversion` does not answer `0` (shim not first in
+`PATH`), or when `clang++` does not resolve to the wrapper, printing the
+resolved `CC`/`CXX`, the version and the `-isystem` pair into the log.
+
+Local checks: `sh -n` clean; each fail-fast path aborts with its message; the
+wrapper applied to the real CI argv drops the host paths and adds the sysroot
+pair.
+
+**Blocked on a push:** `b05a978` and this commit exist only in the
+orchestrator's clone. Until `ui-skia` reaches GitHub, any dispatched run repeats
+run 50628787201.
 
