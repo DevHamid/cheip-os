@@ -1255,3 +1255,26 @@ Consequence: the phone now runs the non-booting kernel and needs a physical
 key-press (fastboot or recovery) before anything else can be flashed. The
 known-good boot image is still on the PC at `/tmp/oldboot-fix.img`
 (md5 `e0c1d21150669146abda8156ee0348e1`), so recovery is one flash away.
+
+### 2026-12-19 - What the hanging screen actually says (owner photo, local OCR)
+
+The owner photographed the looping screen. `vision_analyze` was unavailable
+(the vision provider returned 400), so the text was read with the offline
+rapidocr engine from the `offline-image-ocr` skill. The photo is a hand-held
+shot of a scrolling console, so single characters are unreliable, but the
+repeated words across three separate crops agree:
+
+    genirq: Setting trigger mode 8 for irq 25 failed (gic_set_type+...)
+    ... iommu ... context-fault ...
+    error
+    failed to request context ...
+    -EINVAL: request_irq(25)
+
+That is a driver probing, asking for its interrupt, and getting `-EINVAL`
+because the GIC refuses the trigger mode it asked for. It is the first
+concrete error from the hanging kernel, and it points at an interrupt
+descriptor in a DT node of the IPA series rather than at the rootfs.
+
+Read it as a lead, not a verdict: OCR mangles digits, so "irq 25" and the
+address fragments must be confirmed against the real console before a patch
+is changed.
