@@ -43,6 +43,21 @@ sed -i 's|linux-$_tag.tar.gz::https://github.com/sdm660-mainline/linux/archive/r
 # the GitHub archive of a branch unpacks as <repo>-<branch>
 sed -i 's|^builddir=.*|builddir="$srcdir/linux-sdm660-osm-pr239-probe"|' "$A"
 rm -f "$DST/0004-clk-qcom-sdm660-cpu-osm-driver.patch"
+# codeload.github.com answers 429 Too Many Requests for this archive on the
+# runner IPs (runs 50695881523 attempts 1 and 2, both at `abuild checksum`),
+# so materialise the distfile from a git clone instead of wget. git clone is
+# a different service and is not rate limited the same way. The prefix must be
+# exactly what the tarball would contain: <repo>-<branch>.
+T="$WORK/cache_distfiles/linux-osm-pr239-probe.tar.gz"
+if [ ! -s "$T" ]; then
+	mkdir -p "$WORK/cache_distfiles"
+	rm -rf /tmp/osm-src
+	git clone --quiet --depth 1 --branch osm-pr239-probe https://github.com/DevHamid/linux-sdm660.git /tmp/osm-src
+	git -C /tmp/osm-src archive --format=tar.gz \
+		--prefix=linux-sdm660-osm-pr239-probe/ -o "$T" HEAD
+	rm -rf /tmp/osm-src
+fi
+ls -la "$T"
 python3 - "$A" <<'PY'
 import sys
 a = sys.argv[1]
