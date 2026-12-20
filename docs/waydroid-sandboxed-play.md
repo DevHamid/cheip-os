@@ -59,7 +59,8 @@ set -- $(wget -qO- "$J" | python3 -c 'import json,sys; r=json.load(sys.stdin)["r
 ```
 
 The same code exists in the generic `system/cheip-helper` (`setup`, lines
-358-412) with `waydroid_arm` instead of `waydroid_arm64`. Both then call
+375-412) with **`waydroid_arm`** — the 32-bit ARM channel — instead of
+`waydroid_arm64`. Both then call
 
 ```sh
 waydroid init -f -i /var/lib/waydroid/images
@@ -368,6 +369,7 @@ project with its own card — not as a configuration change to the current setup
 | `gos-play-mirror.py [--api N --abi ABI] [--local APK]` | read GrapheneOS's Play repository metadata: source, signing certs, `staticDeps`, and which variant fits a given API level/ABI; `--local` checks a downloaded APK's hash against the repository entry |
 | `apk-inspect.py APK...` | read an APK with no aapt/apksigner: package, versionCode, min/target SDK, `sharedUserId`, ABIs, v1/v2/v3 signatures, and requested permissions split into dangerous / privileged / signature groups |
 | `play-sandbox.sh --dir DIR [--dry-run]` | on the phone: install Play APKs as ordinary user apps inside the container (`pm install-create/write/commit`), then prove they landed in `/data/app` and hold no privileged grant |
+| `ota-json.py` | write the OTA JSON cheip-helper reads (`url` + sha256 `id` + size) for a zip we host, and verify a published entry by downloading and hashing it |
 | `sandbox-audit.sh` | on the phone (inside the container): which packages are present, where they live, and which privileged permissions they actually hold — the acceptance test for Route A |
 
 Reproduce the two evidence files exactly:
@@ -412,6 +414,45 @@ In `devices/xiaomi-beryllium/files/cheip-helper-beryllium` and
 Not applied here on purpose: switching the phone from Android 10 to Android 13
 is a 900 MB download and a full data reset, which is the owner's call, and it
 must be sequenced with the Waydroid data migration. Tracked as a follow-up card.
+
+### 4.4 How the image would reach the phone: two integration routes
+
+Both the generic helper (`system/cheip-helper`, lines 375-376, which uses the
+**`waydroid_arm`** 32-bit channel) and the beryllium helper
+(`waydroid_arm64`) only need two JSON URLs plus `waydroid init -f -i`. The
+helper downloads, checks `sha256 == id`, unzips one member into
+`/var/lib/waydroid/images`, runs `waydroid init`, then edits `waydroid.cfg`
+properties. That narrows the shipping question to how a custom `system.img`
+gets in.
+
+| | Route A — host our own OTA | Route B — post-init injection |
+| --- | --- | --- |
+| mechanism | point the two `J=` URLs at our JSON; `system` comes from us, `vendor` stays `MAINLINE` | keep the stock download; after `waydroid init`, mount `system.img`, add files, repack |
+| helper change | two URL constants (+ the `response[-1]` → `response[0]` fix) | a new post-init step, mount/repack tooling, and a re-run on every stock image update |
+| user flow | identical to today: "Android apps → setup" | identical, but a much longer, riskier setup step on a 1 GB phone |
+| image we serve | ~900 MB `system.img` zip, unchanged format | none |
+| can it deliver sandboxed Play? | **yes** — the framework patches, GmsCompat, GmsCompatLib and SELinux policy are simply part of the build | **no** — see below |
+| failure modes | we must publish and keep the JSON/zip; helper still works if our host is down only at first setup | repacking a 2 GB ext4 on-device (free space, partial writes), and stock-image updates silently revert it |
+
+Route B's fatal problem is the premise: **GmsCompat is not an app that can be
+injected into `/system`**. It is 37 patches inside `framework.jar`, `libcore`
+and the linker, plus an app compiled against the framework's hidden API. Adding
+the Play APKs to `/system/priv-app` in a stock image does the opposite of the
+goal: it hands Play services the privileged permissions (`privapp-permissions`
+allowlist + `ro.control_privapp_permissions=enforce` decides whether the image
+boots at all), so the result is neither sandboxed nor functional.
+
+Recommendation: **Route A**, and only after the Android 13 baseline image builds
+and boots unmodified. `tools/waydroid/ota-json.py` already writes and verifies
+the JSON half of the channel:
+
+```sh
+python3 tools/waydroid/ota-json.py --kind system --variant CHEIP --version 20.0 \
+  --zip lineage-20.0-CHEIP-waydroid_arm64-system.zip \
+  --url https://<host>/lineage-20.0-CHEIP-waydroid_arm64-system.zip \
+  --out VANILLA.json          # then verify the published entry
+python3 tools/waydroid/ota-json.py --check VANILLA.json
+```
 
 ---
 
