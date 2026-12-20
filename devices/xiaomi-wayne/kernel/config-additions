@@ -58,3 +58,8 @@ CONFIG_SDM_CPU_OSM_660=y
 
 # IPA v2.x data path (bisect F): the rmnet transport for the ported IPA driver.
 CONFIG_RMNET=m
+
+# Bisect H: build IPA into the kernel image so it initialises at boot
+# without needing matching modules in the rootfs.
+CONFIG_QCOM_IPA=y
+CONFIG_RMNET=y
