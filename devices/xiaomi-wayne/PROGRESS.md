@@ -1047,3 +1047,35 @@ and links to `ports` for the system image. That is honest rather than complete.
   bound (147c0000.ipa) and rmnet_ipa0 exists - the netdev side is there, the
   modem died on its own. Starting a crashed rproc hangs (do not retry); only a
   reboot recovers it, and that is deferred until the QC long session ends.
+
+## 2026-12-20 (later) - Adreno 512 GLES frame proven; reboot returned to ImmortalWrt
+
+- Before reboot, the phone was `Linux cheip-os 7.2.15-sdm660 #3-xiaomi-wayne`
+  (build `Sun Dec 20 07:20:10 UTC 2026`), uptime about 20 min. `/dev/dri` listed
+  `card1` and `renderD128`; `/sys/class/drm/card1-DSI-1/status` was `connected`.
+- `/run/cheip-www/log.txt` contained:
+  - `[2.142402] adreno 5000000.gpu: GPU speedbin fuse 135 (0x87), mapped to opp-supp-hw 0x10`
+  - `[2.274619] msm_dpu c901000.display-controller: Direct firmware load for qcom/a530_pm4.fw failed with error -2`
+  - `[2.274648] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] failed to load a530_pm4.fw (will try again later)`
+  - `[31.245387] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pm4.fw from new location`
+  - `[31.248402] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pfp.fw from new location`
+- No `a5xx` or `a512_zap` success line was in the captured ring. The running
+  rootfs had `/lib/firmware/a512_zap.mbn` and `.b00/.b01/.b02`, plus
+  `/lib/firmware/qcom/a530_pm4.fw` and `a530_pfp.fw`. Its
+  `/etc/mkinitfs/files-extra/99-adreno.files` listed all six files.
+- `eglinfo -B` reported `freedreno`, `FD512`, OpenGL ES 3.1, Mesa 26.3.2. The
+  read-only `egl-frame-proof.py` called GLES `glClear`, `glFinish` and
+  `glReadPixels(8,8)`; output was
+  `PASS: renderer=FD512; GLES=OpenGL ES 3.1 Mesa 26.3.2; glClear -> glFinish -> glReadPixels(8,8)=(51, 128, 204, 255)` and
+  `PASS: one GPU-rendered 16x16 pbuffer frame cleared and read back`. This
+  proves real GPU command execution and readback, not only EGL initialization.
+- `sudo mkinitfs` included `/etc/mkinitfs/files-extra/99-adreno.files`, generated
+  the initramfs, and boot-deploy reported `Flashing boot.img to 'boot'`. The one
+  forced reboot did not return to this kernel. Matched PC serial `/dev/ttyACM0`
+  and gadget NIC to the same USB device path; serial reported
+  `Linux ImmortalWrt 4.19.325-LKGeek-perf-devhamid #1 ...`,
+  `ImmortalWrt 25.12.1`, and cmdline `root=/dev/dm-0 ... /dev/mmcblk0p61`.
+  SSH to `172.16.42.1` did not return. No userdata/p64 operation and no further
+  reboot or flash. The frame is proven on the previous 7.2.15 boot; verifying
+  regenerated initramfs on a post-reboot 7.2.15 boot is blocked until the owner
+  restores/selects the intended boot path.

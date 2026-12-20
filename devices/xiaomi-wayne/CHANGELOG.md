@@ -6,6 +6,18 @@ the phone.
 
 ---
 
+## 20 December 2026 — Adreno 512 rendered a real frame; boot path needs attention
+
+On the running Cheip OS kernel, the GPU rendered a small test image and the
+pixels read back correctly from Mesa's `FD512` renderer. This proves more than
+"the driver is present": the Adreno 512 actually executed graphics work.
+
+The graphics firmware list was rebuilt into the initramfs and the phone was
+rebooted once. It came back to ImmortalWrt on an older 4.19 kernel instead of
+the tested Cheip OS kernel, so that regenerated image still needs a safe
+boot-path check before calling the change verified across reboot. No personal
+data partition was touched, and no second reboot or flash was attempted.
+
 ## 20 December 2026 - Android apps can now come with sandboxed Play services
 
 The "Android apps" download in Settings used to pull the plain AOSP image

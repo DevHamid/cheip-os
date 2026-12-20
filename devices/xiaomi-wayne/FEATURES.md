@@ -14,7 +14,7 @@ exists but nobody has watched it work on a phone.
 | subsystem | in this tree | what is actually missing | verdict |
 |---|---|---|---|
 | Display + touch | `DRM_MSM=m`, panel + `novatek-nvt-ts` bound | nothing | **works** (seen on the phone) |
-| GPU (Adreno 512) | `DRM_MSM=m`, `drivers/gpu/drm/msm/adreno/a5xx_*`, `drivers/clk/qcom/gpucc-sdm660.c`, jasmine DTS has `&adreno_gpu { status = "okay"; }` and `&adreno_gpu_zap { firmware-name = "a512_zap.mbn"; }`, `firmware-qcom-adreno-a530` in `depends=` | nothing obvious — needs a look on hardware | **enablement, already done** |
+| GPU (Adreno 512) | `DRM_MSM=m` in the shipped sdm660 config (line 4048), A5xx driver + GPUCC, jasmine DTS enables the GPU and names `a512_zap.mbn`; on-device `/dev/dri/renderD128` and EGL renderer `FD512` | No dedicated success printk for zap load was emitted; firmware is present in `/lib/firmware/a512_zap.{mbn,b00,b01,b02}` and the initramfs list includes it. The one-frame readback below proves successful GPU execution. Post-test boot returned to the 4.19 ImmortalWrt system, so re-check the 7.2.15 lane after boot-path recovery. | **GPU frame proven on 7.2.15; current mainline boot verification open** |
 | Wi-Fi (WCN3990) | `ATH10K_SNOC=m`; `sdm630.dtsi` `wifi@18800000` compatible `qcom,wcn3990-wifi`, `status = "disabled"`; jasmine DTS enables it with four supplies | the **BDF**: `board-2.bin` is device-specific and jasmine's package ships jasmine's. Wayne may need its own (`c2-00369` vs `c2-00811`) | **enablement + one unknown blob** |
 | Bluetooth (WCN3990 over UART) | `BT_QCOMSMD=m`, `hci_qca`; jasmine enables `blsp1_uart2` and `blsp2_uart1` | a serdev node for the wayne UART (if it differs) | **enablement** |
 | Audio | codecs `wcd9335.c` and `wsa881x.c` exist, `SND_SOC_QCOM=m`, `QCOM_APR=m`, `QCOM_Q6V5_PAS=m` | **no sdm660 machine driver**: `sound/soc/qcom/` holds only `apq8016_sbc.c apq8096.c sc7180.c sc7280.c sc8280xp.c sdm845.c sm8250.c storm.c x1e80100.c`. `&sound` in the jasmine DTS points at a driver that does not exist | **port** |
@@ -25,20 +25,18 @@ exists but nobody has watched it work on a phone.
 | CPU DVFS | no `clk-cpu-660.c`, no sdm660 entry in `qcom-cpufreq-nvmem.c`, `operating-points-v2` deleted in `sdm660.dtsi` | a driver (OSM + CPRh); an open PR exists for SDM636, see `CPUFREQ.md` | **port** (see `CPUFREQ.md`) |
 | Thermal | `sdm630.dtsi:2588` nine zones; only `gpu-thermal` has `cooling-maps` (`:2742`, `&adreno_gpu`) | CPU zones trip at 70 °C `passive` with **no** cooling map, and `#cooling-cells` on cpu0-7 is inert while there is no cpufreq | **works only for the GPU** |
 
-Two of the three "missing" subsystems in `device.json` are in fact already wired
-up in the tree and have simply never been looked at on this phone. That is worth
-saying plainly: `missing[]` currently means "not yet observed", not "not
-supported".
+Two of the three "missing" subsystems in `device.json` were already wired up in the tree; GPU is now also phone-proven rather than merely wired. The GPU remains marked present only for the tested 7.2.15 boot; its post-reboot lane is being restored and rechecked.
 
-## Next five changes, in order
+## Next changes, in order
 
-Each one is one flash. Do not stack them.
+Each remaining item is one flash. Do not stack them.
 
-1. **Look at the GPU before touching it.** No code change. After the rootfs
-   mounts, `bootcheck.sh` greps dmesg for `msm` and `adreno`; if `a5xx` and the
-   `zap` firmware loaded, the GPU is up and `missing[]` loses a row. Verify:
-   `/sys/class/drm/card0/device/gpu_busy_percentage` exists, and `dmesg | grep -i
-   adreno` shows the GPU id.
+1. **GPU frame test — complete on kernel #3; retest after mainline boot recovery.**
+   `/dev/dri/renderD128` was present, `eglinfo -B` identified `FD512`, and
+   `egl-frame-proof.py` cleared a pbuffer, waited with `glFinish`, then read the
+   expected pixel back from GLES. See the 2026-12-20 evidence in `PROGRESS.md`.
+   No `a512_zap` success printk exists in this boot's kernel log; the file and
+   initramfs list were present, and the real GPU frame succeeded.
 2. **Wi-Fi, starting with the BDF question.** The driver and node are there, so
    the first failure mode is `board-2.bin` for the wrong board. Read the phone's
    own WLAN partition (`p… wlan`/`persist`) for `bdwlan.b*` / `board-2.bin` and
@@ -91,14 +89,16 @@ Camera is **not** on this list any more — see the corrections below.
 
 ## Unverified, stated as such
 
-- The GPU may be fine already; nobody has read `dmesg` for it on this phone.
+- The GPU frame is proven on the running 7.2.15 kernel #3, but the dmesg ring
+  did not emit an `a512_zap` success line. Firmware files and the initramfs list
+  were present; the boot path after `mkinitfs` must be restored before confirming
+  the regenerated initramfs on another 7.2.15 boot.
 - Wi-Fi/BT may work with jasmine's BDF, or may need wayne's. Unknown until the
   phone's own WLAN partition is read.
 - The fuel-gauge node status in the wayne board DTS has not been checked against
   the vendor tree.
-- Everything above is *tree evidence*, not phone evidence. `works[]` in
-  `device.json` stays as it is until something is seen on the panel.
-- A desktop image now exists in the `ports` release (run 49690148922, 360 MB
-  compressed, shell included) and has never been booted. The console image is
-  still the only one with phone evidence behind it, so a successful build moves
-  no row in this file.
+- Everything above is *tree evidence* unless the row names a phone observation.
+  `device.json` now removes only the GPU row; other missing rows remain unchanged.
+- A desktop image exists in the `ports` release (run 49690148922, 360 MB
+  compressed) and the console image has phone evidence behind it. A successful
+  build moves no row in this file.
