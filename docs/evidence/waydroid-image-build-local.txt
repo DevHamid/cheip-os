@@ -127,3 +127,36 @@ wrote /opt/data/profiles/dbg-ui/cache/scratch/play-layer3/layer.json (1 packages
   }
  }
 }
+
+# Review round 2 evidence (2026-12-20): the three CI-path defects and their fixes
+# Reproduced verbatim from tools/waydroid/test-inject-local.sh (real build, real builder,
+# synthetic 160 MB ext4 as in the CI job; e2fsprogs 1.47.2 unpacked from Debian packages).
+
+## 1. Publish dir: exactly one zip, named by build.json
+== checking the publish directory: exactly one zip, named by build.json
+build.json: lineage-20.0-TEST-CHEIP-waydroid_arm64-system.zip, sha256 635b1abb404d3c48, 8744590 bytes
+
+## 2. ext4_read() classifies error / missing / ok
+next4_read: error / missing / ok classified correctly
+
+## 3. Negative test: a clean but empty system image must FAIL, not pass vacuously
+== negative test: a clean but empty system image must FAIL, not pass vacuously
+  FAIL: build_prop is not in the image
+  FAIL: priv_app is not in the image
+  FAIL: app is not in the image
+  FAIL: layer package(s) absent from the system-app placement: ['com.android.vending', 'com.google.android.gsf']
+VERDICT: FAIL
+negative test OK: empty image -> VERDICT: FAIL (rc=1)
+
+## 4. Negative test: a zip whose system.img is not ext4 exits non-zero (rc=1)
+negative test OK: non-ext4 image -> rc=1
+
+## 5. Negative test: a privapp allowlist naming a Google package must FAIL
+== negative test: a privapp allowlist naming a Google package must FAIL
+  FAIL: a privapp allowlist names a Google package: ['privapp-permissions-gms.xml']
+VERDICT: FAIL
+negative test OK: Google privapp allowlist -> VERDICT: FAIL (rc=1)
+
+## 6. Full local test script exit: 0 (all placements PASS, all three negative tests FAIL as expected)
+script rc=0
+
