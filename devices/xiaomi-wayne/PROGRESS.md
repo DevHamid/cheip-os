@@ -30,6 +30,7 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 49709622880 | Port images | `ui: none`, `t1a2b7d2a-modemmanager-qrtr` | ModemManager worker CI run | **failure** — `dependency not found: #` (comment inside `depends=` parsed as a package) |
 | 49711145057 | Port images | `ui: none`, `t1a2b7d2a-modemmanager-qrtr` | ModemManager retry | **failure** — device-package `Permission denied` again (comment fixed; chown still gated) |
 | 49699961189 | DTS check | `idle/t6e7290d5-interim` `8d34b51` | assert the idle states in the built DTB after dropping power collapse | **success** — DTB 2.53 s, 59,901 B; decoded DTB has two retention states (`0x02`) and one phandle per CPU |
+| 50597004512 | Port images | `ui: cheip`, `ui-skia` `8cdb97e` | first phone build with the Skia renderer (`device-skia`) | **failure** — `skia-bindings` 0.157.0 source build died 137/1134 files in: `/usr/include/c++/13/bits/chrono.h:1242: error: unknown type name _GLIBCXX_TIME_BITS64_ABI_TAG` (host libstdc++ mixed with the sysroot's) |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -996,3 +997,81 @@ the same tag must re-announce) and posts the card. Config:
 Not covered by a milestone: the system image. It is ~115 MB xz and only the
 rolling bucket keeps it; a milestone attaches the boot image of its exact run
 and links to `ports` for the system image. That is honest rather than complete.
+
+## 2026-12-20 — Skia cross build: the host's libstdc++ against the sysroot's
+
+Branch `ui-skia` (`9889d69`) builds the phone shell with
+`CHEIP_FEATURES=device-skia` so the Ganesh GLES renderer can be A/B compared
+with FemtoVG on the phone. Run 50597004512 died 137 files into a 1134-file Skia
+source build (rust-skia publishes no aarch64-musl binary, so `skia-bindings`
+0.157.0 compiles Skia itself):
+
+```
+/usr/include/c++/13/bits/chrono.h:1242:7: error: unknown type name
+'_GLIBCXX_TIME_BITS64_ABI_TAG'
+  In file included from .../SkExecutors.cpp:17:
+  In file included from /usr/include/c++/13/thread:42:  (-> stop_token -> semaphore -> bits/chrono.h)
+```
+
+The `ninja` command line says why:
+
+```
+... --sysroot=/home/runner/work/cheip-os/cheip-os/sysroot -O3 \
+    -I/usr/include/c++/13 -I/usr/include/c++/13/aarch64-alpine-linux-musl \
+    --target=aarch64-unknown-linux-musl -std=c++20 ...
+```
+
+`skia-bindings/build_support/platform/alpine.rs` adds those two `-I` lines for
+every musl target, built from the **host** `g++ -dumpversion`, because it
+assumes the build runs *on* Alpine. On the Ubuntu runner the host has gcc 13
+whose only `bits/c++config.h` lives in `/usr/include/x86_64-linux-gnu/c++/13`,
+while the sysroot has gcc **15.2.0** (`libstdc++-dev-15.2.0-r9`, headers under
+`/usr/include/c++/15.2.0`). So `<chrono>` came from the host and
+`<bits/c++config.h>` from the sysroot: two libstdc++ versions in one
+translation unit. GCC 14/15 uses `_GLIBCXX_TIME_BITS64_ABI_TAG`
+unconditionally in `chrono.h` and defines it in `bits/c++config.h`; the 13 side
+defines it, the 15.2.0 side has no such macro — hence the error.
+
+Reproduced on the dev box with the real Alpine headers (host gcc 14.2 standing
+in for the runner's 13, same failure, same line):
+
+```
+g++ -fsyntax-only -x c++ -nostdinc++ -I/usr/include/c++/14 \
+    -I<sysroot>/usr/include/c++/15.2.0/aarch64-alpine-linux-musl t.cpp
+  -> chrono.h:1242: error: '_GLIBCXX_TIME_BITS64_ABI_TAG' does not name a type
+g++ -fsyntax-only -x c++ -nostdinc++ \
+    -isystem <sysroot>/usr/include/c++/15.2.0 \
+    -isystem <sysroot>/usr/include/c++/15.2.0/aarch64-alpine-linux-musl t.cpp
+  -> rc=0
+```
+
+`scripts/cross-env.sh` now makes the sysroot's libstdc++ the only one reachable:
+
+- the `clang`/`clang++` wrappers drop `-I/usr/include/c++/*` from the incoming
+  arguments and add `-nostdinc++ -isystem <sysroot>/usr/include/c++/<ver>
+  -isystem <sysroot>/usr/include/c++/<ver>/<arch>-alpine-linux-musl`, with
+  `<ver>` discovered in the sysroot (`15.2.0`) instead of taken from the host;
+- a `g++` shim answers `-dumpversion` with `0`, so the include paths
+  skia-bindings derives from it point at nothing on the host (the wrappers
+  supply the real headers), and forwards every other call to the real compiler;
+- `CC`/`CXX` point at the wrappers: skia-bindings takes Skia's `gn` `cc`/`cxx`
+  from them (`build_support/skia/config.rs`) and otherwise falls back to a bare
+  `clang`/`clang++` that carries no `--target` and no `--sysroot`;
+- `BINDGEN_EXTRA_CLANG_ARGS` gets the same pair, because `bindgen`'s argument
+  list cannot have skia-bindings' `-I` entries removed.
+
+`scripts/cross-sysroot.sh` now fails on the sysroot step if no libstdc++ headers
+landed there, instead of 20 minutes later inside Skia.
+
+Runtime side is already covered: `packaging/cheip-shell/APKBUILD` depends on
+`libstdc++`, which the Skia shell needs at run time (Skia is linked
+dynamically, `-C target-feature=-crt-static`).
+
+Verified locally: the generated wrappers drop the host paths and emit the
+sysroot ones (`/tmp/cxx-aarch64 --target=aarch64-alpine-linux-musl
+--sysroot=… -mcpu=cortex-a53 -nostdinc++ -isystem …/c++/15.2.0 -isystem
+…/c++/15.2.0/aarch64-alpine-linux-musl -fuse-ld=lld`), the armv7 path is
+unchanged apart from the same include handling, and the host/glibc mix above is
+what fails while the sysroot-only pair is clean. **Not built in CI yet** — the
+next `Port images` dispatch is the evidence.
+

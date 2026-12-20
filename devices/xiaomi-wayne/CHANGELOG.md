@@ -6,6 +6,27 @@ the phone.
 
 ---
 
+## 20 December 2026 — the second drawing engine, unblocked at the build
+
+The shell can paint the screen two ways. Today's build uses FemtoVG; a second,
+faster engine called **Skia** is already in the code and was never actually
+compiled into the phone's binary, so it could not be compared. Turning it on
+made the build fail.
+
+The cause was not Skia and not the phone: the build machine has one set of C++
+system headers (version 13, made for the *build* machine) and the cross-build
+environment has another (version 15, made for the *phone*). Skia's build helper
+asked the machine for its own version, then pointed the compiler at those
+build-machine headers while the rest of the compilation came from the phone
+headers. Two different versions of the same standard library in one file — it
+stopped on the first thing that had changed between them.
+
+Now the compiler is given exactly one set of headers: the phone's, taken from
+the build environment. Verified here by reproducing the old mix, which fails on
+the same line, and the new one, which compiles. **Not yet proven in CI**: the
+next full image build is what will say whether the Skia binary comes out, and
+only then can it be A/B compared with FemtoVG on the phone.
+
 ## 17 December 2026 (late) — a download link that stays still
 
 Until now the only downloadable images were the rolling ones: every build
