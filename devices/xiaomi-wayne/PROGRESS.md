@@ -1555,3 +1555,25 @@ run 50628787201.
   need a 500-700 GB / 64+ GB RAM runner and 4-10 h per build, and neither can
   deliver Play Integrity or hardware attestation inside a container. Nothing was
   built; this is a decision document, not a result.
+
+- **2026-12-21 (later) - Wi-Fi is association-only; the AP was never the problem.**
+  Measured on serial `884402d` while the owner's PC on the same LAN downloaded at
+  ~1.3 MB/s: the phone's station is `authorized: yes` at -62 dBm with 18586
+  beacons received, but `ping` to the gateway and to the PC (`192.168.8.105`,
+  same subnet) both fail 100% with ARP `FAILED`/`INCOMPLETE`, and `station dump`
+  shows `inactive time: 23431360 ms`. Power-save was already off. So the earlier
+  "the AP went silent" caveat is withdrawn: the phone's data path is broken after
+  association (encryption/key-install or ath10k TX/RX with `hwcrypto 1`), and it
+  fails in both directions. Also re-confirmed: cycling the connection kills the
+  firmware for the rest of the boot (`failed to enable wcn3990: -110`), so Wi-Fi
+  recovery needs a reboot. Written up in `WIFI.md`.
+- **2026-12-21 (later) - Waydroid storage measured, downloads moved to the PC.**
+  Rootfs (`/dev/loop0p2`, from p61) was 3.1 G used / 2.2 G free. Removed the
+  staged shell builds (`.bak-fem`, `cheip-shell-skia.cur`, the two `/home/cheip`
+  copies), the stale `cache_http/system.zip` and the apk cache: 500 M freed,
+  2.7 G free. Real image sizes: system `lineage-20.0-20260927-VANILLA` =
+  912,267,974 B, vendor `lineage-20.0-20261022-MAINLINE` = 147,676,229 B
+  (~1.0 GB total), which does fit. Because the phone has no internet, both zips
+  are being fetched on the owner's PC and will be pushed over the USB gadget.
+  The vendor channel is `https://ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json`
+  (the `.../vendor/lineage/...` form 404s).

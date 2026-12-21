@@ -692,3 +692,26 @@ failing afterwards because a container cannot fake hardware attestation. The
 report is in `docs/waydroid-gmscompat-feasibility.md`, and the phone-specific page
 now links to it. Decision left open on purpose: get ordinary Android apps running
 first, then decide whether Play is worth that build.
+
+## 21 December 2026 - the phone's Wi-Fi can see the router but cannot talk to it
+
+This corrects something we said earlier. We had assumed the Wi-Fi problem might
+be the router going quiet. It is not. While the phone could not reach anything,
+your PC on the same network was downloading files at normal speed - so the router
+was fine the whole time.
+
+What the phone shows: it is connected to the Wi-Fi, the signal is good, and it
+hears the router's beacons thousands of times. But nothing goes through: it cannot
+even reach your PC sitting on the same network, and it has not received a single
+data frame from the router since it connected. Power saving was already off.
+The evidence points at the phone's own wireless data path after the encryption
+handshake, not at the router, not at the address setup.
+
+Practical rule until this is fixed: treat Wi-Fi on this phone as "connected, but
+no internet". Do not plan any download on the phone. Also, never switch Wi-Fi off
+and on again - the wireless chip only starts once per boot, and after a toggle it
+stays dead until the phone is restarted.
+
+For the Android-apps test we worked around it: the two required images are about
+one gigabyte in total, they are being downloaded on your PC, and they will be
+copied to the phone over the USB cable, which works fine.

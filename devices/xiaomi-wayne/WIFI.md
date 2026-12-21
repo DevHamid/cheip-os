@@ -162,3 +162,25 @@ Read-only probe, no writes to the device:
   once per boot. Unbinding `ath10k_snoc` completes (with `failed to flush
   transmit queue`), but rebinding hangs inside the QMI timeout; the phone needs
   a reboot to get Wi-Fi back.
+
+- **2026-12-21 (later) - the "AP went silent" caveat is withdrawn: the phone's own
+  data path is broken.** While the phone could not reach anything, the owner's PC
+  on the same LAN (`192.168.8.105`, default via `192.168.8.1`) downloaded from the
+  internet at ~1.3 MB/s, so the AP and the router were healthy at that moment.
+  From the phone, with the station `authorized: yes`, `signal -62 dBm`,
+  `beacon rx 18586`, `tx packets 655`, `tx failed 2`, `tx retries 0`:
+  `ping 192.168.8.1` -> 100% loss with `ARP probes 6 FAILED`, and
+  `ping 192.168.8.105` (the PC, same subnet) -> 100% loss with the neighbour in
+  `INCOMPLETE`. `station dump` reported `inactive time: 23431360 ms` (6.5 h),
+  i.e. no data frame has been received from the AP since association.
+  Power-save was already `off`, so that is not the cause. The shape of the
+  evidence (association and beacons fine, hardware TX accepted, zero data both
+  ways) points at the encrypted data path - group/pairwise key installation or
+  the ath10k TX/RX path with `hwcrypto 1` - not at the AP, not at DHCP and not
+  at power management. `waydroid init` failed on this with
+  `bad address 'ota.waydro.id'` (DNS has no working uplink).
+  Practical consequence: treat wayne Wi-Fi as **association-only** until this is
+  fixed; do not plan downloads on the phone. Also confirmed again, the hard way:
+  after `nmcli con down`/`up` the interface cannot be re-enabled in the same boot
+  (`failed to enable wcn3990: -110`, `Could not init hif: -110`), so a reboot is
+  the only recovery.
