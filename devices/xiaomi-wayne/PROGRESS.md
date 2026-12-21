@@ -1447,9 +1447,11 @@ run 50628787201.
 - **2026-12-21 - capped IPA SSR trace staged; not built or phone-tested.**
   A temporary diagnostic-only patch is staged at
   `/opt/data/cheip-os-work/t_dd344171/trace/ipa-ssrtrace.patch` with an evidence
-  guide beside it. A per-attempt atomic event bitmap caps the output at 11
-  marker lines even if the IPA wait remains stuck; it logs no packet payload and
-  adds no timeout or recovery change. Parent verification on a fresh worktree at
+  guide beside it. A per-attempt atomic event bitmap caps the output at 10
+  marker lines (9 one-shot event categories plus one wait-exit marker) even if
+  the IPA wait remains stuck; the bitmap resets and tracing arms at wait entry,
+  not before GSI transaction submission. It logs no packet payload and adds no
+  timeout or recovery change. Parent verification on a fresh worktree at
   `bf699c3` passed `git apply --check`, actual application, and `git diff --check`.
   No kernel build, phone operation, or project-series edit was performed. Keep it
   separate until it is reviewed and a CI/device diagnostic run is scheduled.
