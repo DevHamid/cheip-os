@@ -148,3 +148,17 @@ BDF problem.
 
 Read-only probe, no writes to the device:
 `/opt/data/cheip-os-work/t_a4a09514/wifi-probe.sh`.
+
+- **2026-12-21 - Wi-Fi live probe (serial 884402d): works at boot, one-shot init.**
+  `ath10k_snoc 18800000.wifi` loads wcn3990 hw1.0 firmware (api 5), associates to
+  the owner's AP and obtains a DHCP lease; `iw` shows wlan0 UP with a default
+  route. dmesg: `invalid MAC address; choosing random` - the QMI board MAC is
+  not fetched, so the address is random per boot. A ping to the gateway stayed
+  unanswered (ARP `probes 6 FAILED`; wlan0 tx_packets grew, rx_packets flat;
+  station dump `inactive time` ~34 min) - inconclusive because the AP itself
+  went silent. **Never take wlan0 down**: after `nmcli device disconnect`,
+  re-enable fails with `failed to enable wcn3990: -110` / `Could not init hif:
+  -110` and `failed to send qmi config: -110` - the QMI handshake works only
+  once per boot. Unbinding `ath10k_snoc` completes (with `failed to flush
+  transmit queue`), but rebinding hangs inside the QMI timeout; the phone needs
+  a reboot to get Wi-Fi back.
