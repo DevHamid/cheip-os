@@ -102,3 +102,21 @@ Camera is **not** on this list any more — see the corrections below.
 - A desktop image exists in the `ports` release (run 49690148922, 360 MB
   compressed) and the console image has phone evidence behind it. A successful
   build moves no row in this file.
+
+- **2026-12-21 - live observations on the running phone (serial 884402d,
+  `7.2.15-sdm660`) move three rows.** Wi-Fi: the wcn3990 firmware loads,
+  wlan0 associates and gets DHCP at boot - so the BDF question is answered
+  "works with what is installed"; two defects remain (random MAC because the
+  QMI board MAC is not fetched, and the QMI init is one-shot per boot: after
+  `nmcli disconnect` re-enable fails with `-110`). Modem: the mss remoteproc
+  loads MBA+mpss and the modem reports up at t=27 s, then the firmware
+  asserts at t=185 s (`ps_logging_helper.c:1043`) - so `mmcli -L` finds no
+  modem even though ModemManager runs. Thermal: live zones show
+  `pwr-cluster-thermal` has NO cooling device (70 C trip inert), cpu0-thermal
+  binds `cpufreq-cpu1`, gpu-thermal binds the GPU devfreq; cooling devices
+  `cpufreq-cpu0` (max 20), `cpufreq-cpu1` (27), GPU (5) exist - a stepped
+  cooling-map DTS patch is staged under
+  /opt/data/cheip-os-work/t_9feb96a2/. Camera: camss registers the full
+  media graph on hardware but no sensor entity exists and the CCI adapters
+  have zero I2C clients (IMX486/IMX376 have no mainline driver). Deep sleep:
+  only `s2idle` is offered and the first suspend write was vetoed (EBUSY).
