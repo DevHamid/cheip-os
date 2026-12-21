@@ -1391,3 +1391,12 @@ run 50628787201.
   retrying through `/sys/power/wakeup_count` and reading
   `/sys/kernel/debug/wakeup_sources` to find the active wakeup source.
   (The PC hop went down right after this attempt, so the follow-up is pending.)
+
+- **2026-12-21 - PR #239 OSM series packaged (not pushed).**
+  `/opt/data/cheip-os-work/t_f3067a21/` now holds the 21-patch mbox series
+  (`0001..0021-*.patch`) of the sdm660 CPU OSM DVFS driver from branch
+  `osm-pr239-probe` (tip `5c45eca7`, base `1bb1c30` = `v7.2.15-sdm660`) plus a
+  README with provenance, the CI evidence (run `50697121748` built the tree),
+  the `qcom,osm-no-tz` requirement (wayne patch 0005), and the apply/verify
+  steps. No on-device DVFS measurement exists - the series must not be merged
+  into the wayne patch set before a flashed test kernel is measured.
