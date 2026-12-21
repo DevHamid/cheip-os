@@ -1503,3 +1503,24 @@ run 50628787201.
   present, `CONFIG_PSI=y` with all four pressure files, `CONFIG_MEMCG=y`,
   `CONFIG_CGROUP_BPF=y`. Release `waydroid-sandbox-1` re-checked through the API
   (zip 973728033 B, `VANILLA.json` 413 B, published 2026-12-20T15:32:53Z).
+
+- **2026-12-21 - Skia A/B closed as blocked by design, not by the swap.**
+  Two more one-variable tests on the phone settle it:
+  `SLINT_BACKEND=linuxkms-skia` is **not a valid renderer** in this Slint version
+  (`slint linuxkms backend: unrecognized renderer skia, falling back default` ->
+  FemtoVG), so the only Skia path is `linuxkms-skia-mdp`, and that path dies on
+  `MDP display: /dev/mem: Operation not permitted (os error 1)` even when the
+  `cheip` user owns `/dev/mem` (mode 660, group video). The running kernel has
+  `CONFIG_DEVMEM=y`, `CONFIG_GENERIC_LIB_DEVMEM_IS_ALLOWED=y`,
+  `CONFIG_STRICT_DEVMEM=y`, `# CONFIG_IO_STRICT_DEVMEM is not set`, lockdown LSM
+  present with `FORCE_NONE`. The restriction is therefore the generic
+  `devmem_is_allowed()` gate under `STRICT_DEVMEM`, not file permissions, not
+  seccomp, not a missing capability. Making Skia's MDP backend work would need
+  `CONFIG_STRICT_DEVMEM=n` (a kernel rebuild that removes the /dev/mem guard on a
+  daily-driver phone) or a Slint release with a DRM-based Skia renderer - neither
+  is justified for a renderer A/B. Recommendation: close the Skia A/B card;
+  `linuxkms-femtovg` (DRM/KMS, `renderer GPU`) stays the shipping renderer.
+  Phone state after the tests: `/usr/bin/cheip-shell` md5
+  `6d4eb35a51fcdcf10e5bb86151c70d02` (femtovg build),
+  `SLINT_BACKEND=linuxkms-femtovg`, `/dev/mem` back to `root:kmem 640`, shell log
+  reports `backend linuxkms-femtovg, renderer GPU`.
