@@ -601,3 +601,21 @@ series. It caps markers to one per event category during a pipeline-clear attemp
 so the trace itself cannot flood logs if the wait stays stuck. It has passed
 source patch-application checks but has not been built or run on the phone; this
 is evidence collection, not a modem fix.
+
+## 21 December 2026 - CPU speed control is now measured working
+
+The phone's processors no longer just look configured - they were caught
+actually changing speed. With the phone's own limits held at the lowest step,
+both processor groups stayed at 300 MHz even with four busy loops running. The
+moment the limit was released, the big group climbed all the way to 2.34 GHz
+while the little group moved to 1.17 GHz, and both dropped back down when the
+load stopped. Every one of the 25 big-core speed steps was used during the run,
+including the top one. The phone's temperatures during the test were normal
+(cpu3 48 C, GPU 47 C), and the test put the phone's own limits back when it
+finished.
+
+What this does not cover: the voltages that go with each speed step are still
+fixed values copied from the device tree rather than measured, long runs pinned
+at the top speed have not been tried, and the 70 C slowdown path is still open.
+
+Raw measurement: `/opt/data/cheip-os-work/t_8ff2141a/dvfs-live-20261221.txt`

@@ -1455,3 +1455,22 @@ run 50628787201.
   `bf699c3` passed `git apply --check`, actual application, and `git diff --check`.
   No kernel build, phone operation, or project-series edit was performed. Keep it
   separate until it is reviewed and a CI/device diagnostic run is scheduled.
+
+- **2026-12-21 - CPU DVFS proven on hardware; the OSM/PR-239 chain closes.**
+  Measured over `wayne-connect.sh ssh` (PC hop -> `cheip@172.16.42.1`) on the
+  running phone (serial `884402d`), kernel `7.2.15-sdm660` `#3-xiaomi-wayne`
+  built 2026-12-20 07:20:10 UTC, i.e. the port image from run `50578490155`.
+  Both policies are `cpufreq-dt` with `schedutil` over OSM-derived OPP tables:
+  19 rates `300000..1824000` (little) and 25 rates `300000..2342400` (big).
+  With `scaling_max_freq=300000` on both policies, `scaling_cur_freq` held at
+  `300000/300000` while four busy loops ran; releasing the cap under the same
+  load moved the clusters to `1171200/2342400`, and after the load they fell to
+  `300000/1574400`; the original limits were restored. `time_in_state` shows all
+  25 perfcl rates visited, top rate included (24354 ticks at 2342400). Root dmesg
+  confirms `speedbin 1`, 21/26 LUT rows and both clusters enabled. Thermals at
+  test time: cpu3 48.2 C, pwr-cluster 46.9 C, gpu 47.2 C. Raw log:
+  `/opt/data/cheip-os-work/t_8ff2141a/dvfs-live-20261221.txt`.
+  `CPUFREQ.md` and the packaged series README (`t_f3067a21/README.md`) now carry
+  the measurement. No image was flashed and no partition was written for this
+  test. Still open here: open-loop DT corner voltages (no CPRh), a sustained
+  top-rate soak, and the 70 C thermal-throttle path.
