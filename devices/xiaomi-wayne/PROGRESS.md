@@ -1421,8 +1421,13 @@ run 50628787201.
   kernel worker (`kworker/u33:1+r`, PID 81) is blocked at
   `ipa_cmd_pipeline_clear_wait` during `ipa_endpoint_modem_exception_reset_all`
   from the remoteproc crash-recovery path. Thus the phone's cellular-disappeared
-  symptom is reproduced, and a stuck IPA recovery wait is directly observed;
-  whether the wait is unbounded in this exact source and what event it expects
-  remain under source audit. No suspend test was run with this D-state worker
+  symptom is reproduced, and the unbounded IPA recovery wait is confirmed in the
+  exact `wayne-cheip` source (`bf699c3`): `ipa_cmd_pipeline_clear_wait()` calls
+  plain `wait_for_completion()` (`drivers/net/ipa/ipa_cmd.c:617-620`); the
+  expected completion is `complete(&ipa->completion)` in the valid tagged
+  status handler when source endpoint is AP_COMMAND_TX
+  (`drivers/net/ipa/ipa_endpoint.c:1483-1503`). The live trace proves the
+  completion had not released this worker; why the matching status did not
+  arrive remains unknown. No suspend test was run with this D-state worker
   present. Wi-Fi remained associated; `suspend_stats` was still 0/0 before any
   attempt. No remoteproc restart/stop or other modem mutation was performed.

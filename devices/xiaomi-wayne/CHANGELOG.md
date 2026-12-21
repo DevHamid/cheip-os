@@ -580,5 +580,9 @@ about 32 minutes after boot. The kernel noticed the crash and tried to recover,
 but a worker got stuck waiting in the IPA data-path cleanup. The modem is now
 absent from the phone's modem list, matching the disappearing-cellular symptom.
 Wi-Fi is still connected. We did not try sleep while the stuck worker was there,
-and did not manually restart the modem. The exact wait condition is being
-checked against the kernel source before calling it a kernel bug or proposing a fix.
+and did not manually restart the modem. A source check of the exact kernel confirms
+that this recovery step uses an unbounded wait for a tagged IPA completion. The
+expected completion is emitted only when a valid status packet is received from
+the AP command endpoint; the live trace shows the worker remained blocked, but
+does not yet show why that status failed to arrive. The modem's original firmware
+assertion and the kernel's stuck recovery wait are separate failures.
