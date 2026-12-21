@@ -1474,3 +1474,32 @@ run 50628787201.
   the measurement. No image was flashed and no partition was written for this
   test. Still open here: open-loop DT corner voltages (no CPRh), a sustained
   top-rate soak, and the 70 C thermal-throttle path.
+
+- **2026-12-21 - Skia A/B second attempt: the blocker is `/dev/mem`, not the swap.**
+  With the Skia binary installed (`/usr/bin/cheip-shell`, md5
+  `14f8855a24466ee11cd9382313b23158`) and `SLINT_BACKEND=linuxkms-skia-mdp`, the
+  shell log now reads
+  `MDP display: /dev/mem: Operation not permitted (os error 1)` and falls through
+  Skia -> FemtoVG -> CPU (`renderer CPU`). Granting the `cheip` user access to
+  `/dev/mem` (temporarily `chgrp video`, mode 660) moved the error from
+  `Permission denied (os error 13)` to `Operation not permitted (os error 1)`,
+  i.e. the file permission is no longer the limit - the kernel refuses the
+  mapping itself. Conclusion: **both** `*-mdp` backends need raw `/dev/mem`
+  register access, which this kernel does not allow, so the A/B cannot be fixed
+  by a file swap or a group change. The backend that works today is
+  `linuxkms-femtovg` (no `-mdp`), which uses DRM/KMS and reports
+  `renderer GPU`. `/dev/mem` permissions were restored (`root:kmem 640`) and the
+  femtovg binary + `SLINT_BACKEND=linuxkms-femtovg` were put back; the phone was
+  verified back on `renderer GPU`. Next candidate to test before any kernel
+  change: `SLINT_BACKEND=linuxkms-skia` (Skia over the same DRM path as
+  femtovg), which has not been tried yet.
+- **2026-12-21 - Waydroid docs moved to where they belong.**
+  The one-line cross-reference a Waydroid worker had added to
+  `devices/xiaomi-beryllium/README.md` (upstream POCO F1 port, not ours) was
+  removed, and the device-specific page now lives at
+  `devices/xiaomi-wayne/WAYDROID.md`. Verified on the phone for that page:
+  `waydroid` 1.6.3 installed, `/var/lib/waydroid` empty (never initialized),
+  `CONFIG_ANDROID_BINDER_IPC=y` with `binder,hwbinder,vndbinder`, `/dev/binder`
+  present, `CONFIG_PSI=y` with all four pressure files, `CONFIG_MEMCG=y`,
+  `CONFIG_CGROUP_BPF=y`. Release `waydroid-sandbox-1` re-checked through the API
+  (zip 973728033 B, `VANILLA.json` 413 B, published 2026-12-20T15:32:53Z).

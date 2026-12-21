@@ -619,3 +619,25 @@ fixed values copied from the device tree rather than measured, long runs pinned
 at the top speed have not been tried, and the 70 C slowdown path is still open.
 
 Raw measurement: `/opt/data/cheip-os-work/t_8ff2141a/dvfs-live-20261221.txt`
+
+## 21 December 2026 - the Skia question is not a file swap, and the notes live in the right folder
+
+Two small corrections today. First, the Skia test: swapping in the Skia build and
+forcing its display backend now fails one step later than before. The phone says
+"operation not permitted" on `/dev/mem`, which is the phone's memory device, and
+giving the desktop user access to that device did not help - the kernel itself
+refuses the mapping. So the two "mdp" display backends, which read display
+registers straight out of memory, cannot work on this kernel at all; the one that
+does work is the normal path, and it runs the GPU. The phone is back on the GPU
+renderer and was checked after the change. One untried option remains before
+touching the kernel: ask the Skia build for the normal display path instead of
+the memory one.
+
+Second, a Waydroid note had been dropped into the POCO F1 folder by mistake -
+that phone is someone else's port that ships with cheip-os, not ours. The line is
+removed, and the Waydroid page now sits with the Mi 6X, at
+`devices/xiaomi-wayne/WAYDROID.md`, with what the kernel already provides
+(binder, pressure stall information, memory accounting - all present), which
+image to use, and what is still unproven. That page also records the honest state:
+Waydroid 1.6.3 is installed but has never been set up on this phone, and no
+container has run yet.
