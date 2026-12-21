@@ -22,7 +22,7 @@ Port of [**Cheip OS**](https://github.com/cheipstudio-cmyk/cheip-os) (by [Cheip 
 | **Front Camera** | Not available | `cci@ac4a000/i2c-bus@1` and front sensor driver are not wired in mainline SDM845 DT yet |
 | **Sensors** | Working | Accelerometer (auto-rotate) & Ambient Light (adaptive brightness) via `iio-sensor-proxy` + Polkit |
 | **USB Networking / SSH** | Working | RNDIS `usb0` (`172.16.42.1`) |
-| **Android Apps (Waydroid)** | Supported | Kernel binder/PSI ready; requires `waydroid init` (`waydroid_arm64` VANILLA/MAINLINE) once online. The image is pinned to **LineageOS 17.1 / Android 10 (2021)** because `cheip-helper` picks the oldest OTA entry (`response[-1]`); the channel already publishes LineageOS 20 / Android 13. Google Play / microG status and the sandboxed-Play plan: [`docs/waydroid-sandboxed-play.md`](../../docs/waydroid-sandboxed-play.md). A **sandboxed-Play system image** is built by [`.github/workflows/waydroid-sandbox-image.yml`](../../.github/workflows/waydroid-sandbox-image.yml) and published as a `waydroid-sandbox-<n>` release (OTA JSON + zip); point the helper's system channel at that JSON, vendor stays upstream |
+| **Android Apps (Waydroid)** | Supported | Kernel binder/PSI ready; requires `waydroid init` (`waydroid_arm64` VANILLA/MAINLINE) once online. The image is pinned to **LineageOS 17.1 / Android 10 (2021)** because `cheip-helper` picks the oldest OTA entry (`response[-1]`); the channel already publishes LineageOS 20 / Android 13. Google Play / microG status and the sandboxed-Play plan: [`docs/waydroid-sandboxed-play.md`](../../docs/waydroid-sandboxed-play.md) |
 
 ---
 

@@ -176,6 +176,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
 | `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |
 | `WIFI.md` | the board-file question settled: container contents, QMI board id, regulatory domain |
+| `WAYDROID.md` | Android apps on this phone: kernel prerequisites, which image, what is still unproven |
 | `FEATURES.md` | what the kernel tree already gives us per subsystem: enablement or port |
 | `kernel/` | the device tree patch and the extra kernel config |
 | `build.sh`, `build/` | what CI runs to make the packages |
