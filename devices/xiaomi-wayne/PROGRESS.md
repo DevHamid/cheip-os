@@ -1400,3 +1400,15 @@ run 50628787201.
   the `qcom,osm-no-tz` requirement (wayne patch 0005), and the apply/verify
   steps. No on-device DVFS measurement exists - the series must not be merged
   into the wayne patch set before a flashed test kernel is measured.
+
+- **2026-12-21 - deep sleep: attempts were aborts, not sleep; cause found.**
+  Each "suspend" attempt lasted exactly ~20 s and returned EBUSY; dmesg shows
+  the real reason: `Freezing user space processes failed after 20.008 seconds
+  (1 tasks refusing to freeze)` - the stuck task was `sh` pid 13790 (D state)
+  from the earlier ath10k unbind experiment, blocked in
+  `qcom_unregister_ssr_notifier -> synchronize_srcu` inside
+  `ath10k_snoc_remove`. So the kernel never slept and `suspend_stats.fail`
+  counted the aborted attempts. No suspend/resume conclusion is possible until
+  the phone reboots clean (a D-state task cannot be killed). After the reboot
+  the phone did not come back on USB (no device on the PC, adb empty) - the
+  intermittent boot again - so the clean s2idle test is still pending.
