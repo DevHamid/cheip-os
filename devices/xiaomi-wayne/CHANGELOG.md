@@ -585,4 +585,9 @@ that this recovery step uses an unbounded wait for a tagged IPA completion. The
 expected completion is emitted only when a valid status packet is received from
 the AP command endpoint; the live trace shows the worker remained blocked, but
 does not yet show why that status failed to arrive. The modem's original firmware
-assertion and the kernel's stuck recovery wait are separate failures.
+assertion and the kernel's stuck recovery wait are separate failures. A
+source-only review also found that a timeout must abort the remaining recovery
+steps: otherwise the code would continue to stop the modem and zero modem-owned
+IPA memory without knowing the pipeline had cleared. The reason the expected
+completion did not arrive is still unknown, so no code change is being claimed
+as a fix yet.
