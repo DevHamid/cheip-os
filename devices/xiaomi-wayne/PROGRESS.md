@@ -1431,3 +1431,9 @@ run 50628787201.
   arrive remains unknown. No suspend test was run with this D-state worker
   present. Wi-Fi remained associated; `suspend_stats` was still 0/0 before any
   attempt. No remoteproc restart/stop or other modem mutation was performed.
+  A source-only safety review also found that simply timing out this wait and
+  continuing would be unsafe: `ipa_modem_crashed()` currently proceeds to modem
+  stop and memory-zero commands after it logs an exception-reset error. A
+  containment change would need to abort that remainder on timeout, while
+  explicitly leaving IPA recovery incomplete; it would not cure the modem's
+  firmware assertion. The missing-status cause still needs tracing.
