@@ -1027,6 +1027,19 @@ and links to `ports` for the system image. That is honest rather than complete.
   downloads the system image from that JSON (6a08744); the vendor image stays
   on ota.waydro.id. Boot test of the image on the phone is still pending.
 
+- **Correction (2026-12-21): this image is not a working sandboxed-Play
+  install, only the packaging/OTA plumbing.** `tools/waydroid/gos-play-fetch.py`
+  fetches `com.google.android.gms`, `com.android.vending`,
+  `com.google.android.gsf` and `app.grapheneos.gmscompat.config`, and its own
+  header states that `app.grapheneos.gmscompat` "is a platform app (framework
+  patches + platform-signed helper), it cannot be installed like this". The
+  Play packages declare `staticDeps: app.grapheneos.gmscompat >= 1000` and GMS
+  imports `com.android.internal.gmscompat.IGmsCompatLib`, so with no compat
+  layer (GmsCompat app + GmsCompatLib + GmsCompatConfig/AppCompatConfig + the
+  `sn-00-x/lineage-gmscompat` framework patch set: 34 frameworks/base, 2
+  libcore, 1 bionic) Play services cannot start. A usable sandboxed Play needs
+  a source-built Android 13 system image, not an injection into the stock one.
+
 ## 2026-12-20 (later) - femtovg atlas patch: insufficient on device
 
 - **Skia cross-build WORKS.** After the fix that made the toolchain bypass
