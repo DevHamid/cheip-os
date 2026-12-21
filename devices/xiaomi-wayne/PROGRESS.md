@@ -1050,6 +1050,38 @@ and links to `ports` for the system image. That is honest rather than complete.
   modem died on its own. Starting a crashed rproc hangs (do not retry); only a
   reboot recovers it, and that is deferred until the QC long session ends.
 
+- **2026-12-21 - boot partition recovery on 884402d.** p58 carried an unbootable
+  PSCI experiment image: the worker's "backup" (`boot_884402d.img`, sha256
+  `35b2642c48e5b19868cc901ea04c35d6afd706f56a769f07ce3972c63adeb5d7`) was
+  dumped after its own flash and itself contains the PSCI DT strings
+  (`domain-idle-states`, `power-domain-names`). `fastboot boot` of
+  `/sdcard/wayne-backup/boot-G-restore.img` (22,216,704 B, md5
+  `3cbfd4d1930c8098c23385a361272d0e`) after the identity gate (884402d /
+  `product: wayne`) booted the installed rootfs: kernel `7.2.15-sdm660`, p61
+  inner p2 (`pmOS_root`, ext4 uuid `d8222616-f7cf-46b2-9054-a4240070991b`)
+  mounted rw. Flashed to p58 from inside that RAM-booted system, readback md5
+  matched. **Cold boot then stopped in the initramfs**: usb0 (172.16.42.1)
+  answers ping, but ports 22/23/80 are closed and the ACM console carries no
+  kernel output (cmdline has `console=tty0` only), so nothing reads it. Needs a
+  physical Volume-Down hold (fastboot, or the debug shell) before any further
+  write. userdata untouched.
+  Console attempt (dead end, recorded so nobody retries it blind): editing the
+  cmdline field of the boot header is rejected by ABL with
+  `Failed to load/authenticate boot image: 00000050` - with a recomputed
+  mkbootimg SHA-1 id (padded or unpadded payload) *and* with the original id
+  left untouched - so ABL authenticates the header with its own signature over
+  the content, not the mkbootimg id. A 20-byte SHA-1 pasted into the 32-byte id
+  field also shortens the file by 12 B, which ABL reports as
+  `BootImage is Incomplete`. The initramfs cannot be instrumented this way;
+  use the debug shell (Volume-Down at boot) or recovery adb instead.
+- **2026-12-21 - access rules + wrapper.** Owner-mandated device rules are now in
+  `AGENTS.md` and enforced by `wayne-connect.sh` (wayne-live-debug skill):
+  serial+product gate before writes, PC-hop SSH to `cheip@172.16.42.1` only,
+  never 192.168.1.1 / picocom, adb-in-recovery preferred, 7.x kernel check.
+- **2026-12-21 - disk.** `/opt/data` at 92% had kanban workers dying with
+  `Kanban owner refused: disk I/O error`; ~1.5 G of stale `/tmp` build leftovers
+  reclaimed on the root fs (now 74%). `/opt/data` itself keeps 1.7 G free.
+
 ## 2026-12-20 (later) - Adreno 512 GLES frame proven; reboot returned to ImmortalWrt
 
 - Before reboot, the phone was `Linux cheip-os 7.2.15-sdm660 #3-xiaomi-wayne`
