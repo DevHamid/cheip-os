@@ -564,3 +564,11 @@ minutes later it stops with an internal error from its own firmware, and the
 network interface behind it stops answering. That means mobile data, calls and
 messages still do not work, but the failure is now a specific one inside the
 modem, not a missing piece.
+
+## 21 December 2026 - Wi-Fi: it already connects
+
+Wi-Fi on the phone works when the phone starts: it joins the network and gets
+an address. Two real problems were found and written down: the phone invents a
+random hardware address instead of reading the real one, and switching Wi-Fi
+off and on again breaks it until the phone restarts - so leave it alone once
+it is up.
