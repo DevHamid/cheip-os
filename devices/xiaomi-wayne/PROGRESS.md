@@ -1320,3 +1320,27 @@ run 50628787201.
   `/dev/media0` + video0-7, audio card `X6X`, IIO sensors, GPU renderD128,
   wifi phy present without a netdev, no Bluetooth `ttyHS*`; `/sdcard`
   (userdata) is not mounted by the running system.
+
+- **2026-12-21 - Skia A/B attempted on the live phone (root swap done, reverted).**
+  The staged Skia binary (`/home/cheip/cheip-shell-skia.new`, `/usr/bin/cheip-shell-skia.cur`,
+  both md5 `14f8855a24466ee11cd9382313b23158`) was swapped over `/usr/bin/cheip-shell`
+  (backup `cheip-shell.bak-pre-skia`, md5 `6d4eb35a51fcdcf10e5bb86151c70d02`).
+  `/usr/libexec/cheip/cheip-session` only selects Skia when
+  `grep -qa skia-mdp /usr/bin/cheip-shell` succeeds - that literal is **absent**
+  from the binary even though the backend exists (`SLINT_BACKEND=linuxkms-skia-mdp`
+  is accepted and reports `backend linuxkms-skia-mdp`), so auto-selection always
+  picks `linuxkms-femtovg-mdp`. Forced through `/var/lib/cheip/shell.env`:
+  the Skia path then failed to open the MDP display
+  (`MDP display: /dev/mem: Permission denied (os error 13)`), fell back to
+  FemtoVG and then to the **CPU renderer** at 1080x2160 (unusable). Reverted to
+  the femtovg binary (verified `renderer GPU`). Conclusion: the Skia A/B is
+  **not** a one-command root swap - it needs a fix in the shell's Skia/MDP
+  display init (repo change + CI build).
+- **2026-12-21 - boot flakiness, corrected.** After the recovery menu's
+  "Reboot to system" the phone booted normally, so resets are not
+  deterministically broken: across today's boots, 2 warm resets wedged in the
+  initramfs and 2 (power cycle, recovery-menu action) reached userspace. Treat
+  it as an intermittent race, cause unknown. Code read on `wayne-cheip`
+  (v7.2.15-sdm660 + port): `sdhci`/`sdhci-msm` register no shutdown hook, and
+  wayne's DT has no ramoops/pstore - so nothing captures the wedged kernel's
+  log, and the phone screen (`console=tty0`) is the only witness.
