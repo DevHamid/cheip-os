@@ -1412,3 +1412,17 @@ run 50628787201.
   the phone reboots clean (a D-state task cannot be killed). After the reboot
   the phone did not come back on USB (no device on the PC, adb empty) - the
   intermittent boot again - so the clean s2idle test is still pending.
+
+- **2026-12-21 - clean-boot follow-up: modem crash recovery is now the suspend blocker.**
+  On the verified `7.2.15-sdm660` boot, the phone was up for 1 h 2 min and Wi-Fi
+  was associated to `Dev Hamid` with RX traffic. The modem asserted at 1944.923 s:
+  `ps_logging_helper.c:1043:Assertion failed at C253DB0A`; remoteproc1 then entered
+  `crashed`, and `mmcli -L` returned `No modems were found`. A current D-state
+  kernel worker (`kworker/u33:1+r`, PID 81) is blocked at
+  `ipa_cmd_pipeline_clear_wait` during `ipa_endpoint_modem_exception_reset_all`
+  from the remoteproc crash-recovery path. Thus the phone's cellular-disappeared
+  symptom is reproduced, and a stuck IPA recovery wait is directly observed;
+  whether the wait is unbounded in this exact source and what event it expects
+  remain under source audit. No suspend test was run with this D-state worker
+  present. Wi-Fi remained associated; `suspend_stats` was still 0/0 before any
+  attempt. No remoteproc restart/stop or other modem mutation was performed.

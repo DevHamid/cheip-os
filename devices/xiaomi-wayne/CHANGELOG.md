@@ -572,3 +572,13 @@ an address. Two real problems were found and written down: the phone invents a
 random hardware address instead of reading the real one, and switching Wi-Fi
 off and on again breaks it until the phone restarts - so leave it alone once
 it is up.
+
+## 21 December 2026 - cellular disappears, and its recovery stalls
+
+A fresh read-only check found the modem reporting an internal firmware assertion
+about 32 minutes after boot. The kernel noticed the crash and tried to recover,
+but a worker got stuck waiting in the IPA data-path cleanup. The modem is now
+absent from the phone's modem list, matching the disappearing-cellular symptom.
+Wi-Fi is still connected. We did not try sleep while the stuck worker was there,
+and did not manually restart the modem. The exact wait condition is being
+checked against the kernel source before calling it a kernel bug or proposing a fix.
