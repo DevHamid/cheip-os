@@ -1381,3 +1381,13 @@ run 50628787201.
   the same cpu0-3 zones - this patch must supersede it, never be applied
   alongside; per the project rule it is staged, not pushed, until that series
   decision is made.
+
+- **2026-12-21 - deep-sleep first attempt (serial 884402d): suspend vetoed.**
+  `/sys/power/state` offers `freeze mem disk`, `mem_sleep` = `[s2idle]` only
+  (no deep mode). Writing `mem` after arming an RTC wakealarm returned
+  `sh: write error: Resource busy`; `/sys/power/suspend_stats` went
+  fail 0 -> 1 (success stayed 0). So the first real suspend attempt is
+  rejected before entering - next step when the phone hop is back is
+  retrying through `/sys/power/wakeup_count` and reading
+  `/sys/kernel/debug/wakeup_sources` to find the active wakeup source.
+  (The PC hop went down right after this attempt, so the follow-up is pending.)
