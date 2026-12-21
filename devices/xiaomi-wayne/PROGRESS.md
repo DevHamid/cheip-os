@@ -1354,3 +1354,14 @@ run 50628787201.
   regulator` (same for vdd_sec). Confirms the known conclusion: the board's
   sensors are IMX486/IMX376 with no mainline driver, so the camera needs a
   sensor driver written before any capture can work - a hard item.
+
+- **2026-12-21 - thermal live probe (serial 884402d): trip points vs real cooling.**
+  Zones: cpu0-3 and pwr-cluster `70000(passive) 110000(critical)`; gpu
+  `85000(passive) 90000(hot) 110000(critical)`; pm660/pm660l
+  `95000(passive) 125000(critical)`. Cooling devices: `cpufreq-cpu0` (max 20),
+  `cpufreq-cpu1` (max 27), `devfreq-5000000.gpu` (max 5). Bindings: cpu0-thermal
+  zone -> cpufreq-cpu1 at trip 0; gpu-thermal -> gpu devfreq; **pwr-cluster has
+  NO cooling device** (its 70 C trip is inert) and the CPU trips are
+  single-step default-weight. No throttling at idle (48 C, cur_state 0,
+  scaling_max 1824000). A real multi-step cooling map is being drafted as a
+  DTS patch (child deleg_e880b37d, staged under /opt/data/cheip-os-work/t_9feb96a2/).
