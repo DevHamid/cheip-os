@@ -6,6 +6,24 @@ the phone.
 
 ---
 
+## 21 December 2026 — the phone boots its system again; one button hold left
+
+The phone was stuck because the last boot experiment left an image that could
+not start the system. What happened today:
+
+- **Tested before writing.** A saved good image was started in RAM first -
+  nothing on the phone was touched - and the system came up fully.
+- **Then copied it back** to the boot slot and checked it byte for byte.
+- **Cold start now reaches the USB network but not the login prompt**, so the
+  phone still needs a Volume-Down hold at power-on to finish. Your apps and
+  data were never touched - the userdata area is not written, ever.
+
+While investigating I also found that the PC's serial console belonged to
+*your other Mi 6X* (the ImmortalWrt one) all along - that's why the console
+looked silent. Rules for which phone is which are now written down (AGENTS.md)
+and enforced by a wrapper script, so a write can no longer land on the wrong
+device.
+
 ## 20 December 2026 (evening) — sound plays, the battery can be read, and an honest map of what's left
 
 Checked live on the phone this evening:
