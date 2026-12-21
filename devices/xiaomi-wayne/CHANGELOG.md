@@ -555,3 +555,12 @@ Also today: the phone sometimes gets stuck during a restart and works after a
 power cycle, sometimes the reverse - it is intermittent, not a rule. Recorded
 with the evidence we have; the phone screen is the only place that shows where
 it stops, so a photo of a stuck boot is the next clue we need.
+
+## 21 December 2026 - the modem starts, then stops itself
+
+The phone's mobile modem now starts up successfully when the phone boots - the
+firmware loads and the modem reports itself running. About two and a half
+minutes later it stops with an internal error from its own firmware, and the
+network interface behind it stops answering. That means mobile data, calls and
+messages still do not work, but the failure is now a specific one inside the
+modem, not a missing piece.
