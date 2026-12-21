@@ -1365,3 +1365,19 @@ run 50628787201.
   single-step default-weight. No throttling at idle (48 C, cur_state 0,
   scaling_max 1824000). A real multi-step cooling map is being drafted as a
   DTS patch (child deleg_e880b37d, staged under /opt/data/cheip-os-work/t_9feb96a2/).
+
+- **2026-12-21 - thermal cooling-map patch staged (not pushed).**
+  `/opt/data/cheip-os-work/t_9feb96a2/` holds
+  `0001-arm64-dts-qcom-sdm660-wayne-real-thermal-cooling-map.patch` (commit
+  `1c24344` on `thermal/wayne-real-cooling-maps` in the kernel-src clone) plus
+  its README. It gives cpu0-3 and pwr-cluster stepped passive trips at 70/80/90 C
+  bound to both CPU policy cooling devices (state windows within the observed
+  max_state 20/27), keeps the 110 C critical trips, and adds a second GPU stage
+  at the 90 C hot trip (max_state 5). Verified here: `git apply --check` passes
+  on a clean `wayne-cheip` worktree (`bf699c3`). Not verified locally: no `dtc`
+  on the dev box and the sparse clone cannot run a DTB build, so DTS parsing is
+  a CI gate. **Conflict**: the existing wayne series
+  `0006-arm64-dts-qcom-sdm630-cpu-thermal-cooling-maps.patch` adds single maps to
+  the same cpu0-3 zones - this patch must supersede it, never be applied
+  alongside; per the project rule it is staged, not pushed, until that series
+  decision is made.
