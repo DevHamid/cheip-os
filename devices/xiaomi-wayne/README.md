@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — live boot to userspace verified on `7.2.15-sdm660`; latest live probe shows modem firmware asserts after ~32 min and the kernel blocks indefinitely in IPA crash recovery waiting for a tagged completion, so cellular is unavailable. A historical 1-second timeout proposal was dropped upstream because recovery after timeout was uncertain; no fix is applied. Suspend was not retried while a kernel worker is in D state. |
+| Status | **port** — live boot to userspace verified on `7.2.15-sdm660`; latest live probe shows modem firmware asserts after ~32 min and the kernel blocks indefinitely in IPA crash recovery waiting for a tagged completion, so cellular is unavailable. A historical 1-second timeout proposal was dropped upstream because recovery after timeout was uncertain; no fix is applied. A diagnostic-only, bounded-output trace patch is staged but not built or phone-tested. Suspend was not retried while a kernel worker is in D state. |
 
 ## What to expect
 

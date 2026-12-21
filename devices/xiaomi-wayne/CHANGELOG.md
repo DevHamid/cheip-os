@@ -595,3 +595,9 @@ but its maintainer said a timeout needs a safe recovery path because IPA hardwar
 state may be unclear after expiry; that proposal was dropped after another fix.
 It is not evidence that one second is a safe bound here:
 https://lists.openwall.net/netdev/2021/10/18/207.
+
+A low-volume diagnostic trace is now staged separately from the kernel patch
+series. It caps markers to one per event category during a pipeline-clear attempt
+so the trace itself cannot flood logs if the wait stays stuck. It has passed
+source patch-application checks but has not been built or run on the phone; this
+is evidence collection, not a modem fix.
