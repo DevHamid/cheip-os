@@ -1436,4 +1436,10 @@ run 50628787201.
   stop and memory-zero commands after it logs an exception-reset error. A
   containment change would need to abort that remainder on timeout, while
   explicitly leaving IPA recovery incomplete; it would not cure the modem's
-  firmware assertion. The missing-status cause still needs tracing.
+  firmware assertion. The missing-status cause still needs tracing. An upstream
+  2021 RFC proposed 1 s, but its author dropped it after a different BAM-init fix;
+  the maintainer specifically warned that IPA hardware state after timeout was
+  uncertain and required recovery handling before adding timeouts. That historical
+  proposal is not a validated bound for this modem-crash path; see
+  https://lists.openwall.net/netdev/2021/10/18/207 and the source/test report at
+  `/opt/data/cheip-os-work/t_dd344171/README.md`.
