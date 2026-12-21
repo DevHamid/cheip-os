@@ -1344,3 +1344,13 @@ run 50628787201.
   (v7.2.15-sdm660 + port): `sdhci`/`sdhci-msm` register no shutdown hook, and
   wayne's DT has no ramoops/pstore - so nothing captures the wedged kernel's
   log, and the phone screen (`console=tty0`) is the only witness.
+
+- **2026-12-21 - camera live probe (serial 884402d): camss up, no sensor bound.**
+  `/dev/media0` carries the full camss graph (msm_csiphy0-2, msm_csid0-3,
+  msm_ispif0-2, vfe) and `/dev/video0-7` exist, but the graph has **no sensor
+  entity**, and the only I2C clients on the phone are `nt36672a-ts` (touch) and
+  `tas2557` (audio amp) - the two Qualcomm-CCI adapters have zero clients.
+  dmesg: `qcom-camss ca00020.camss: supply vdda not found, using dummy
+  regulator` (same for vdd_sec). Confirms the known conclusion: the board's
+  sensors are IMX486/IMX376 with no mainline driver, so the camera needs a
+  sensor driver written before any capture can work - a hard item.
