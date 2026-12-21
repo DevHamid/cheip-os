@@ -64,16 +64,33 @@ the tested Cheip OS kernel, so that regenerated image still needs a safe
 boot-path check before calling the change verified across reboot. No personal
 data partition was touched, and no second reboot or flash was attempted.
 
-## 20 December 2026 - Android apps can now come with sandboxed Play services
+## 20 December 2026 - Android apps can download a Play-services image (Play itself still needs work)
 
 The "Android apps" download in Settings used to pull the plain AOSP image
 from Waydroid's own server - no Google services at all. Today the pipeline
-that builds our OWN version of that image - stock image plus a sandboxed
-Play services layer, the same approach GrapheneOS uses - ran for the first
-time and published a real release (`waydroid-sandbox-1`, about 930 MB). The
-Settings button now downloads from that release instead, still checking the
-checksum before installing. The only thing left is booting it on the phone
-to prove it.
+that builds our OWN version of that image ran for the first time and
+published a real release (`waydroid-sandbox-1`, about 930 MB). The Settings
+button now downloads from that release instead, still checking the checksum
+before installing.
+
+What that image does carry: the official Google-signed Play Store, Play
+services and Google Services Framework apps, plus GrapheneOS's
+`gmscompat.config` module, placed as ordinary unprivileged apps - no
+privileged-permission allowlist anywhere in it.
+
+What it does NOT carry, and why the Play Store will not work yet: the
+compatibility layer itself. GrapheneOS's `app.grapheneos.gmscompat`, its
+`GmsCompatLib`, the AppCompat/GmsCompat config packages and the ~37
+framework patches (frameworks/base, libcore, bionic) that give Play services
+a private shim instead of system privileges. Those are platform code, not
+files you can drop into a stock image, so a working sandboxed Play needs a
+source-built Android 13 image. Every Play package declares
+`staticDeps: app.grapheneos.gmscompat >= 1000` and Play services imports
+`com.android.internal.gmscompat.IGmsCompatLib`; without it, Play services
+cannot start.
+
+And nothing has been booted on the phone yet - the image is packaged and
+downloadable, not proven.
 
 ## 20 December 2026 - the graphics engine we wanted finally compiles
 
