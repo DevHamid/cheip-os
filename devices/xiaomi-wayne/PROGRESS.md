@@ -1304,3 +1304,19 @@ pair.
 orchestrator's clone. Until `ui-skia` reaches GitHub, any dispatched run repeats
 run 50628787201.
 
+
+- **2026-12-21 (later) - cold boot succeeded, so boot is flaky, not broken.** The
+  same p58 image that stopped in the initramfs a few minutes earlier (USB up,
+  no ssh/telnet, console=tty0) booted into the installed system: `uname -r`
+  `7.2.15-sdm660`, root `/dev/loop0p2` ext4 rw, cmdline carries
+  `pmos_root_uuid=d8222616-f7cf-46b2-9054-a4240070991b` (the installed rootfs)
+  plus ABL's appended `_oot=/dev/dm-0 dm="system none ro,0 1 android-verity
+  /dev/mmcblk0p61"` (the `root=` append arrives mangled as `_oot=` and is
+  ignored by the pmOS initramfs). Cold boot therefore works at least sometimes;
+  the failure is intermittent. Hypothesis, unproven: a timing race in
+  `mount_subpartitions()` (10 s window in the initramfs before the p61
+  subpartitions are losetup-ed and the root UUID appears). Live snapshot on
+  the booted system: ModemManager sees the modem, camss exposes
+  `/dev/media0` + video0-7, audio card `X6X`, IIO sensors, GPU renderD128,
+  wifi phy present without a netdev, no Bluetooth `ttyHS*`; `/sdcard`
+  (userdata) is not mounted by the running system.
