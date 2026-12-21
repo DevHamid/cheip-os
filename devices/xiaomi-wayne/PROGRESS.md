@@ -1537,3 +1537,21 @@ run 50628787201.
   `6d4eb35a51fcdcf10e5bb86151c70d02` (femtovg build),
   `SLINT_BACKEND=linuxkms-femtovg`, `/dev/mem` back to `root:kmem 640`, shell log
   reports `backend linuxkms-femtovg, renderer GPU`.
+
+- **2026-12-21 - sandboxed-Play feasibility settled: no maintained lane for the
+  container's Android version.** A research worker produced
+  `docs/waydroid-gmscompat-feasibility.md` (inventory, API-33 status per repo,
+  Waydroid-patch compatibility, CI plan, must-have vs optional, and the
+  impossible list). Spot-checked by the orchestrator against the GitHub API the
+  same day: `platform_packages_apps_GmsCompat`, `platform_bionic` and
+  `platform_libcore` expose only `17` and `17-qpr2`; `waydroid/android_vendor_waydroid`
+  exposes `lineage-17.1`, `lineage-18.1`, `lineage-20`, `dev/lineage-23.2` - no
+  `lineage-24`. Conclusion: the layer needs a full Android source build with
+  framework hooks (`IGmsCompatLib`), and the Android 13 base our Waydroid arm64
+  image runs has no maintained GrapheneOS source lane; the only API-33 material
+  is a 2023 snapshot. Two viable-but-large routes: forward-port the 2023 snapshot
+  onto LineageOS 20 + Waydroid SDK33 patches, or move to the Android-17 community
+  port and pin a Waydroid SDK37 patch series that does not exist upstream. Both
+  need a 500-700 GB / 64+ GB RAM runner and 4-10 h per build, and neither can
+  deliver Play Integrity or hardware attestation inside a container. Nothing was
+  built; this is a decision document, not a result.

@@ -674,3 +674,21 @@ be closed as blocked by design rather than left waiting.
 
 The phone was restored and checked after every one of these tests: the original
 program is back, the setting is back, and the log says GPU again.
+
+## 21 December 2026 - what it would really take to get Play Store, and why we are not doing it yet
+
+A research pass answered the question properly. Play services cannot be switched
+on by adding files to the image: the missing piece is a compatibility layer built
+into the operating system itself, and the people who wrote it only maintain it for
+the newest Android version. Our container runs Android 13, and the last
+Android 13 version of that layer is a snapshot from 2023 that would have to be
+carried forward by hand. The alternative - moving the container to Android 17 -
+needs a matching Waydroid patch set that upstream does not publish.
+
+So the honest state is: the Play files we already mirror and ship are real and
+verified, but they will not sign in until that layer exists, and building it is a
+multi-hour Android build on a very large machine, with Play Integrity checks still
+failing afterwards because a container cannot fake hardware attestation. The
+report is in `docs/waydroid-gmscompat-feasibility.md`, and the phone-specific page
+now links to it. Decision left open on purpose: get ordinary Android apps running
+first, then decide whether Play is worth that build.

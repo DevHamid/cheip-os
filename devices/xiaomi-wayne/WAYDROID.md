@@ -52,6 +52,22 @@ The older trap is still worth knowing: the upstream setup helper picks the
 the Android 13 the channel publishes. Pointing the helper at our own
 `VANILLA.json` is the way around it without patching the helper.
 
+## Why Play cannot be switched on yet (checked 2026-12-21)
+
+The compatibility layer is framework code, not an APK. GrapheneOS's current
+source exposes only the `17` and `17-qpr2` branches for
+`platform_packages_apps_GmsCompat`, `platform_bionic` and `platform_libcore`
+(verified through the GitHub API), while Waydroid's arm64 image is LineageOS 20 /
+Android 13, and `waydroid/android_vendor_waydroid` has no `lineage-24` branch.
+So there is no maintained GrapheneOS lane for the Android version the container
+actually runs, and the only Android-13 material is a 2023 snapshot that would
+have to be forward-ported.
+
+Full inventory, CI plan, and the list of things that stay impossible
+(Play Integrity, hardware attestation) are in
+[`docs/waydroid-gmscompat-feasibility.md`](../../docs/waydroid-gmscompat-feasibility.md).
+That document is a plan, not a result - nothing has been built.
+
 ## Two placements, and what they do not buy
 
 The sandboxed-Play plan has two ways to put the Play services app on the system
