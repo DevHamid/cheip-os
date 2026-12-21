@@ -1443,3 +1443,13 @@ run 50628787201.
   proposal is not a validated bound for this modem-crash path; see
   https://lists.openwall.net/netdev/2021/10/18/207 and the source/test report at
   `/opt/data/cheip-os-work/t_dd344171/README.md`.
+
+- **2026-12-21 - capped IPA SSR trace staged; not built or phone-tested.**
+  A temporary diagnostic-only patch is staged at
+  `/opt/data/cheip-os-work/t_dd344171/trace/ipa-ssrtrace.patch` with an evidence
+  guide beside it. A per-attempt atomic event bitmap caps the output at 11
+  marker lines even if the IPA wait remains stuck; it logs no packet payload and
+  adds no timeout or recovery change. Parent verification on a fresh worktree at
+  `bf699c3` passed `git apply --check`, actual application, and `git diff --check`.
+  No kernel build, phone operation, or project-series edit was performed. Keep it
+  separate until it is reviewed and a CI/device diagnostic run is scheduled.
