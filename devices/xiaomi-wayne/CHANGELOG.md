@@ -641,3 +641,19 @@ removed, and the Waydroid page now sits with the Mi 6X, at
 image to use, and what is still unproven. That page also records the honest state:
 Waydroid 1.6.3 is installed but has never been set up on this phone, and no
 container has run yet.
+
+## 21 December 2026 - why the Skia test cannot be finished, and the phone is back to normal
+
+We tried the last two simple options for the Skia drawing engine and both are
+closed for a clear reason. Asking this version of the program for Skia over the
+normal display path is not supported at all - it says so and falls back. The only
+Skia path it has reads display registers straight out of memory, and the phone's
+kernel refuses that on purpose: the setting `STRICT_DEVMEM` blocks raw memory
+access, and it blocks it even for the desktop user. Turning that protection off
+would mean rebuilding the kernel with a weaker memory guard on the phone you use
+every day, just to compare two drawing engines - a bad trade. So the phone keeps
+the working engine (GPU through the normal display path), and the Skia card can
+be closed as blocked by design rather than left waiting.
+
+The phone was restored and checked after every one of these tests: the original
+program is back, the setting is back, and the log says GPU again.
