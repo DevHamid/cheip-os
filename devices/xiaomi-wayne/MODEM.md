@@ -367,3 +367,17 @@ mainline has no v2.x IPA driver. I would not promise data.
 
 This comes after display, touch and Wi-Fi: a phone that cannot show a screen
 cannot tell us whether its modem came up.
+
+- **2026-12-21 - modem on the running system: loads, then asserts.** Live probe of
+  the booted system (serial 884402d, `7.2.15-sdm660`): `qcom-q6v5-mss
+  4080000.remoteproc` boots MBA + mpss and the modem is "now up" at t=27 s
+  (IPA receives the modem-running event), then at t=185 s the firmware hits a
+  fatal error - `ps_logging_helper.c:1043:Assertion failed at C253DB0A,
+  function: C253E165` - remoteproc handles crash #1 and IPA logs
+  `transaction timeout (ch3, ...)` right after. `rmtfs` and `tqftpserv` are
+  started; ModemManager runs as PID 3563 but `mmcli -L` reports "No modems
+  were found" and `rc-service modemmanager status` says stopped; no
+  `/dev/wwan*` exists. A manual restart (`echo start > .../remoteproc1/state`)
+  blocked in the sysfs write for >180 s with the state stuck at `crashed`; the
+  hung writer was killed. So the modem control plane is not a service-wiring
+  problem alone: the modem firmware itself asserts ~2.5 min after boot.
