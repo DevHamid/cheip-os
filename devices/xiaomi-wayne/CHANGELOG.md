@@ -590,4 +590,8 @@ source-only review also found that a timeout must abort the remaining recovery
 steps: otherwise the code would continue to stop the modem and zero modem-owned
 IPA memory without knowing the pipeline had cleared. The reason the expected
 completion did not arrive is still unknown, so no code change is being claimed
-as a fix yet.
+as a fix yet. We also found an older upstream proposal for a 1-second timeout,
+but its maintainer said a timeout needs a safe recovery path because IPA hardware
+state may be unclear after expiry; that proposal was dropped after another fix.
+It is not evidence that one second is a safe bound here:
+https://lists.openwall.net/netdev/2021/10/18/207.
