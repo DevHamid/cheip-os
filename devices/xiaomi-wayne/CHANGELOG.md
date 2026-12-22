@@ -6,6 +6,13 @@ the phone.
 
 ---
 
+## 22 December 2026 (late night) — Android runs at full speed on the graphics chip
+
+- **Android was drawing every picture with the processor.** The Android container had been left on its built-in software graphics setting, so every frame of every app was painted on the CPU. That is what made Android feel like it was running through treacle, and part of why the phone warmed up while Android was on screen.
+- **Android now uses the phone's graphics chip.** Measured on the phone, the same way before and after: the home screen went from **8 pictures a second with three quarters of them late** to **60 a second with about 3 in 100 late**, and the time to draw one picture dropped from 125 to 13 milliseconds.
+- **The setting is stored in the two places the phone actually reads**, so stopping and starting Android no longer throws it away, and a freshly installed image gets the same result.
+- **The processor is left alone:** with Android showing, the phone sits at about 96% idle. Nothing was rebooted or re-flashed to prove this, and Android's storage was not touched.
+
 ## 22 December 2026 (night) — Android apps start again after a reboot, and get the 48 GB storage
 
 - **Why Android stopped booting after the phone restarted.** The phone's bootloader had added `androidboot.mode=charger` to the boot line, and the Android container reads the same boot line as the phone. Android's startup script saw "charger mode" and only starts the battery-charging screen — it never starts the rest of Android. Nothing was broken in the images or the container: the phone simply had to be started differently. The container now gets its own copy of the boot line with "charger" changed to "normal", so Android always boots normally.
