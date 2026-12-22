@@ -1702,6 +1702,18 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
         if !crate::ctl_wl::android_ready() {
             return Err("Android is not set up yet: Settings > Android apps > Set up.".into());
         }
+        // Android must not be frozen while it is being installed into: the
+        // standby and graphics polls below freeze a container that is not on
+        // screen, and an install ran into exactly that. Guard drops on return
+        // and on any early error (Redmi 4A porter, sabbirbbs, commit b0ab67e).
+        struct BusyGuard;
+        impl Drop for BusyGuard {
+            fn drop(&mut self) {
+                crate::ctl_wl::set_android_busy(false);
+            }
+        }
+        crate::ctl_wl::set_android_busy(true);
+        let _busy = BusyGuard;
         // container and session, the session drawing in the shell's compositor
         crate::ctl_wl::ensure_android();
         // booted, not only running: an install sent while Android was
