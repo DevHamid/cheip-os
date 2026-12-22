@@ -715,3 +715,38 @@ stays dead until the phone is restarted.
 For the Android-apps test we worked around it: the two required images are about
 one gigabyte in total, they are being downloaded on your PC, and they will be
 copied to the phone over the USB cable, which works fine.
+
+## 22 December 2026 - Android apps now start on the phone, and what was killing them
+
+Waydroid (the Android-in-a-box) now boots on the Mi 6X: Android 13 reaches its
+"boot finished" flag, the launcher is running, and 94 Android processes are alive
+inside it. Getting there needed three fixes, and the last one is the interesting
+one.
+
+First, the container's own settings mounted its memory accounting read-only, so
+Android could not start its system services. Second, the Android session died
+whenever the remote connection that started it went away - it now starts fully
+detached. Third, and this is the bug worth telling you about: forty-five seconds
+after Android finished booting, the phone's own desktop shell shut it down, saying
+graphics memory had dropped to zero.
+
+It had not. The shell assumes the graphics chip has 64 megabytes to work with and
+subtracts what the driver reports in use. On this phone's mainline kernel there is
+no fixed 64-megabyte reserve - every buffer comes from general memory - so the
+driver honestly reported 70 megabytes in use at idle, and 64 minus 70 became
+"zero left". The shell has a safety check meant to prevent exactly this false
+alarm, but it only works on kernels built with a special option that this one does
+not have, so the alarm fired every time. The fix is three lines and is now in
+review (PR #1); until a new image ships, a small boot script on the phone sets the
+same value the shell already reads, and the phone keeps Android alive.
+
+Where it stands: Android boots and runs, but its system UI shows an
+"application not responding" dialog - the next thing to chase. There is also a
+storage catch worth knowing: the two Android images take 2.25 GB of a 5.6 GB
+system partition, so after boot there is only about half a gigabyte left for
+apps. That is enough to prove the thing works, not enough for daily use.
+
+One more finding that explains a mystery from earlier: when the modem crashed, a
+single stuck kernel worker froze module loading for the whole phone. That is why
+the container's network setup hung and why firewall commands did nothing - the
+same root cause as the modem deadlock we have been chasing.

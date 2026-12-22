@@ -1577,3 +1577,54 @@ run 50628787201.
   are being fetched on the owner's PC and will be pushed over the USB gadget.
   The vendor channel is `https://ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json`
   (the `.../vendor/lineage/...` form 404s).
+
+- **2026-12-22 - Waydroid on wayne: Android 13 boots; the shell was killing it.**
+  Live, serial `884402d`, kernel `7.2.15-sdm660` `#3-xiaomi-wayne`. Images are the
+  stock arm64 pair, hash-verified against the OTA metadata: system
+  `lineage-20.0-20260927-VANILLA-waydroid_arm64` (912,267,974 B, sha256
+  `5fb8179e…`) and vendor `lineage-20.0-20261022-MAINLINE-waydroid_arm64`
+  (147,676,229 B, sha256 `89d5fb9a…`). Unpacked size is 1,994,985,472 B
+  (system.img, already minimal - `resize2fs -M` reports nothing to do) plus
+  421,629,952 B (vendor.img), so 2.25 GiB against 2.76 GiB free: the copy leaves
+  ~0.5 GiB on the 5.6 GB rootfs, which is the ceiling for apps.
+  Transfer had to go over the USB gadget (phone Wi-Fi has no data path, see
+  `WIFI.md`): gzip stream from the owner's PC at ~1 MB/s, 20 min for both.
+- **Two boot blockers found and fixed.**
+  1. `/var/lib/waydroid/lxc/waydroid/config` had `lxc.mount.auto = cgroup:ro`,
+     so Android's `/sys/fs/cgroup` was read-only and init logged
+     `createProcessGroup(…) failed … Read-only file system` for statsd and
+     friends. Changed to `cgroup:mixed sys:mixed proc` in both the live config
+     and `/usr/lib/waydroid/data/configs/config_base`. The template ships from
+     the waydroid package (not this repo), so this is a device-side edit until
+     the package carries it.
+  2. A session started from an SSH shell died with the shell, taking the
+     container with it. It must be detached (`setsid … </dev/null`).
+- **With both fixed Android reached `sys.boot_completed=1`** - and was then shut
+  down 45 s later by the shell:
+  `android: graphics memory down to 0 MB, Android shut down`.
+  Root cause in `shell/src/ctl_wl.rs` (`gpu_free_mb` + `gpu_pressure_free`):
+  the carveout defaults to 64 MB (no `msm.vram` on the cmdline, no
+  `/run/cheip-vram`), while on mainline msm every buffer is CMA and debugfs
+  reports the whole GPU working set - `Resident: 72 objects, 73625600 bytes`
+  (70 MB) at idle. 64 - 70 saturates to 0, and the early return that suppresses
+  the pressure path only fires when
+  `/sys/module/msm/parameters/vram_overflow` is `"Y"` - wayne has no such
+  parameter (kernel 0011 is not in this tree), so the guard never applied.
+  Fixed in `shell/src/ctl_wl.rs` (PR #1, branch `fix/shell-vram-guard`): a kernel
+  that does not export the parameter has no enforced carveout, so return early.
+  Verified with the knob the same function already reads
+  (`echo 1024 > /run/cheip-vram`): 11 shutdown lines in the shell log before, 11
+  after 70 s of run time, container `RUNNING`, `sys.boot_completed=1`.
+  Until an image carries the fix, `/etc/local.d/waydroid-vram.start` sets the
+  knob at boot.
+- **Current Waydroid state**: session `RUNNING`, container `RUNNING`, IP
+  `192.168.240.112`, 94 processes inside, `mFocusedApp` =
+  `com.android.launcher3/.uioverrides.QuickstepLauncher`, but
+  `mCurrentFocus` is an ANR dialog for `com.android.systemui` - the next thing to
+  look at (display/present path, not the container).
+- **New data for the IPA card**: the stuck `kworker` from the modem crash
+  (`ipa_cmd_pipeline_clear_wait`, PID 81, 13 h 53 m in D) blocks module
+  autoloading system-wide - `modprobe -q -- nfnetlink-subsys-10` sat in D, so
+  `iptables -t nat` and `modprobe iptable_nat` hung and Waydroid's network
+  script froze. A single unstoppable wait in the IPA recovery path takes out
+  netfilter, the container network and anything else that autoloads.

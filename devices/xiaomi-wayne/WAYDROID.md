@@ -10,11 +10,41 @@ what follows is only what is true on *this* phone.
 | item | state |
 |---|---|
 | `waydroid` package | installed, **1.6.3** (`/usr/sbin/waydroid`) |
-| container state | **not initialized** — `/var/lib/waydroid` exists but has no `waydroid.cfg`, no `rootfs/`, and `images/` is empty |
+| container state | **boots**: stock arm64 LineageOS 20.0 images in `/var/lib/waydroid/images`, `sys.boot_completed=1`, launcher running, 94 processes |
 | kernel prerequisites | present and verified (below) |
-| system image | built in CI, published as release `waydroid-sandbox-1` |
-| container ever booted on wayne | **no** |
+| system image | stock `lineage-20.0-20260927-VANILLA` (hash-verified); the sandboxed-Play build `waydroid-sandbox-1` is separate |
+| container ever booted on wayne | **yes, 2026-12-22** — see "What it took to boot" |
 | Play Store sign-in | not possible yet — needs the GmsCore compatibility layer, which does not exist |
+| storage headroom | 2.25 GiB of images against a 5.6 GB rootfs: ~0.5 GiB left for apps |
+
+## What it took to boot (2026-12-22, measured)
+
+Three things, in this order:
+
+1. **`cgroup:ro` → `cgroup:mixed`.** The live
+   `/var/lib/waydroid/lxc/waydroid/config` (from the package's
+   `/usr/lib/waydroid/data/configs/config_base`) mounted the container's
+   `/sys/fs/cgroup` read-only, so Android init failed every
+   `createProcessGroup` with `Read-only file system`. The template is shipped by
+   the waydroid package, not by this repo: until it changes there, edit both
+   files on the device.
+2. **Start the session detached.** A `waydroid session start` launched from an
+   SSH command dies with that command and takes the container with it
+   (`setsid waydroid session start </dev/null` as `cheip`, with
+   `XDG_RUNTIME_DIR=/run/user/10000`, `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/10000/bus`,
+   `WAYLAND_DISPLAY=wayland-1`).
+3. **The shell's graphics-memory guard.** 45 s after `sys.boot_completed=1` the
+   shell logged `android: graphics memory down to 0 MB, Android shut down`. The
+   carveout defaults to 64 MB while mainline msm reports the whole CMA-backed
+   working set (`Resident: 72 objects, 73625600 bytes` at idle), and the guard
+   that suppresses the shutdown only fires when
+   `/sys/module/msm/parameters/vram_overflow` exists — it does not on this kernel.
+   Fixed in `shell/src/ctl_wl.rs` (PR #1). Until an image carries it,
+   `/etc/local.d/waydroid-vram.start` writes `1024` to `/run/cheip-vram`, the
+   knob the same function reads.
+
+Open issue: `com.android.systemui` raises an ANR dialog while the launcher is
+focused — the display/present path, not the container.
 
 ## Kernel prerequisites (measured on the phone, 2026-12-21)
 
