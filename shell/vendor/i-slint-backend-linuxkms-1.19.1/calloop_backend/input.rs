@@ -274,7 +274,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
         // behind by Nms", which it prints at most five times an hour
         let now_usec = if crate::display::perf_on() {
             clock_gettime(ClockId::CLOCK_MONOTONIC)
-                .map(|t| (t.num_nanoseconds().unwrap_or(0) as u64) / 1_000)
+                .map(|t| t.num_nanoseconds() as u64 / 1_000)
                 .unwrap_or(0)
         } else {
             0
