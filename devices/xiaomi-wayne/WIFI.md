@@ -184,3 +184,37 @@ Read-only probe, no writes to the device:
   after `nmcli con down`/`up` the interface cannot be re-enabled in the same boot
   (`failed to enable wcn3990: -110`, `Could not init hif: -110`), so a reboot is
   the only recovery.
+
+## 2026-12-22 — root cause: the radio is killed ~35 minutes after boot, by the second owner of wlan0
+
+The "association only, zero data" picture was taken after the radio was already dead.
+Read from `/var/log/cheip-kmsg.log` on the phone (boot uptime in seconds, comma field 2):
+
+```
+t=747   wlan0: associated                                    (RX works: 18714 beacons, 3.8 MB)
+t=2071  init: processing action (sys.boot_completed=1)        (Android finished booting)
+t=2095  ath10k_snoc 18800000.wifi: failed to send qmi config: -110
+t=2129  wlan0: deauthenticating ... by local choice (Reason: 3=DEAUTH_LEAVING)
+t=2129  (call trace) ieee80211_mgd_deauth <- ieee80211_deauth <- cfg80211_mlme_deauth <- cfg80211_disconnect
+t=2179  wlan0: failed to remove key (0, 94:83:c4:15:13:9a) from hardware (-5)
+t=2276  ath10k_snoc 18800000.wifi: failed to flush transmit queue (skip 1 ar-state 0): 1250
+t=2313  ath10k_snoc 18800000.wifi: failed to enable wcn3990: -110
+t=2315  ath10k_snoc 18800000.wifi: Could not init hif: -110
+```
+
+What the device shows afterwards:
+
+- `grep WLAN_CE /proc/interrupts` frozen: `CE_0=9 CE_1=1359 CE_2=19021 CE_3=225`, `CE_4..11=0`, and **none of them move during three pings to the gateway** (total 20614 before and after).
+- `/sys/class/net/wlan0/statistics`: `tx_packets` 802 -> 805, `rx_packets` **1549 -> 1549**; `tx_errors`/`tx_dropped` 0.
+- `iw dev wlan0 station dump`: `inactive time: 17775148 ms` (4.9 h) with uptime 19975 s — nothing has arrived since t≈2200.
+- Any WMI command now times out: `ath10k_snoc ... wmi command 12289 timeout, restarting hardware`, `failed to start hw scan: -11`, `failed to request fw stats: -110`, while `fw_crash_counter 0` — the driver never saw a crash, it just stops being answered.
+- `nmcli device status` shows `wlan0:disconnected` with no connection profile.
+
+So: `cfg80211_disconnect` is a **userspace nl80211 request** (a scan or a deauth asked for from userspace), it WARNs in the ath10k key-removal path, and the re-init that follows hits the QMI timeout this chipset does not recover from in a boot. Everything measured before t=2129 was a working radio; everything measured after is a dead one.
+
+The two owners: `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` associates at boot (the standalone `wpa_supplicant -u` service), and NetworkManager is what the shell drives (`nmcli` in `shell/src/system.rs`). NM takes the device over later, has no profile of its own (the PSK lives in the supplicant's config), and asks the station to leave.
+
+### The fix
+`wayne-wifi-nm.sh` (device package, `/etc/local.d/wayne-wifi-nm.start`) copies the PSK out of the supplicant config into an NM profile named after the SSID, sets autoconnect, then stops and disables the standalone supplicant so exactly one process owns `wlan0`. The secret never leaves the phone: the script reads it from the existing file and hands it to NM's own keyfile; nothing is printed and nothing is committed.
+
+Not yet proven on hardware: the fix needs a reboot to be observed (a fresh boot must associate, and still be associated well past the 35-minute mark). Until that observation exists, Wi-Fi on this port stays **association-only** and large files still come over the USB gadget.
