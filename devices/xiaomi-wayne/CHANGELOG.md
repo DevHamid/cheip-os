@@ -779,3 +779,25 @@ and resetting the font cache was already tried once and did not help. So the nex
 step is the honest one: draw the interface on the processor instead, where there is
 nothing to get wrong, and see whether the text comes out clean. That test is running
 now - open Settings and the Store app and tell me whether the text is readable.
+
+## 22 December 2026 (night) - the text is readable now; scrolling still stutters
+
+Good news first, and it is the news that matters: with the processor doing the
+drawing, the text comes out correctly. That also tells us the two problems are
+different problems. On the graphics chip the letters are sharp but land in the wrong
+places; on the processor the letters are right but the screen tears when you scroll.
+
+The tearing has a cause I could point at in the code. To save work, the shell keeps
+one picture on the screen and tells the display "only this little rectangle changed"
+- and then writes into that rectangle while the screen is reading it. On a phone
+panel that shows up as exactly what you saw: strips of the old picture mixed into the
+new one while scrolling. The same file has a switch that turns that shortcut off and
+goes back to drawing into a spare picture and swapping it at the moment the screen
+refreshes. I have turned it on and restarted the shell. Please scroll again - if the
+stutter is gone, we keep the processor for now and go after the graphics-chip text
+bug as a separate, slower job.
+
+About the frame rate: the shell is set to 60 and says so in its log, but the
+processor cannot fill a 1080x2160 screen 60 times a second. So the honest answer to
+"why is it not 60" is that 60 lives on the graphics chip, and the graphics chip is
+where the text is broken. Correct first, then fast.
