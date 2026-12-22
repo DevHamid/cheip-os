@@ -308,10 +308,19 @@ case "${1:-}" in
 				# not fit in the carveout come from CMA, kernel 0011), so an
 				# Android that fell back to the CPU gets one more try on the GPU.
 				# On the CPU apps showed their first screen and nothing more
-				if [ -e /var/lib/cheip/android-soft ] && [ ! -e /var/lib/cheip/android-gpu-retry1 ] && [ -e /sys/module/msm/parameters/vram_overflow ]; then
+				#
+				# The retry was previously gated on /sys/module/msm/parameters/vram_overflow,
+				# which only exists on the legacy msm kernel. On wayne mainline's
+				# DRM msm driver that knob is absent, so once android-soft was set the
+				# phone was stuck on SwiftShader forever. Gate it on the presence of a
+				# /dev/dri render node instead - that is the same signal Waydroid uses
+				# to pick gbm/mesa in the first place, and it is present on both the
+				# legacy and mainline kernels. Keep the vram_overflow knob too so the
+				# legacy-msm devices (Lumia 735, Redmi 4A) behave exactly as before.
+				if [ -e /var/lib/cheip/android-soft ] && [ ! -e /var/lib/cheip/android-gpu-retry1 ] && { [ -e /sys/module/msm/parameters/vram_overflow ] || [ -e /dev/dri/renderD128 ]; }; then
 					rm -f /var/lib/cheip/android-soft
 				fi
-				[ -e /sys/module/msm/parameters/vram_overflow ] && touch /var/lib/cheip/android-gpu-retry1
+				{ [ -e /sys/module/msm/parameters/vram_overflow ] || [ -e /dev/dri/renderD128 ]; } && touch /var/lib/cheip/android-gpu-retry1
 				if [ -e /var/lib/cheip/android-soft ]; then GR=default; GL=swiftshader; else GR=gbm; GL=mesa; fi
 				if [ -f $C ] && ! grep -q "^ro.hardware.egl = $GL\$" $C; then
 					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
