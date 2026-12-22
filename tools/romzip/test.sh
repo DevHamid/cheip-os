@@ -206,3 +206,20 @@ fi
 grep -q "does not fit" ui.log || { echo "FAIL: no 'does not fit' message"; cat ui.log; exit 1; }
 echo "ok: installer refuses an image that does not fit in system"
 mv dev/system.big dev/system
+
+# --- 5. a >4 GiB system must be measured correctly --------------------------
+# Guard for a real phone bug: TWRP's sh is 32-bit, so (sectors * 512) wrapped
+# and a 6.06 GB partition was reported as 1968 MB, which made the installer
+# refuse an image that fits. The check must compare sectors, and the size it
+# prints must be the true one.
+rm -f dev/system
+truncate -s 6359149568 dev/system 2>/dev/null || \
+	python3 -c "f=open('dev/system','wb'); f.truncate(6359149568); f.close()"
+: > ui.log
+if ! PATH="$T/bin:$PATH" sh installer.sh 3 fd.log zip-for-installer.zip >/dev/null 2>&1; then
+	echo "FAIL: installer refused an image that fits in a 6 GB partition"; cat ui.log; exit 1
+fi
+grep -q "System partition: 6064 MB" ui.log || {
+	echo "FAIL: 6 GB partition measured wrong (32-bit overflow?)"; cat ui.log; exit 1; }
+grep -q "Done." ui.log || { echo "FAIL: no success message"; cat ui.log; exit 1; }
+echo "ok: a >4 GiB system partition is measured correctly and accepts the image"
