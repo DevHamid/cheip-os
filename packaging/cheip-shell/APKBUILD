@@ -41,7 +41,17 @@ build() {
 	case "$CARCH" in
 	armv7) export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=cortex-a7 -C target-feature=+neon,+vfp4" ;;
 	esac
-	cargo build --frozen --release --no-default-features --features device --bin cheip-shell
+	# aarch64 phones build with Skia as well (Ganesh on freedreno). On the Redmi
+	# 4A's Adreno 308 the porter measured 16.8 ms between frames (60 fps) where
+	# FemtoVG needs ~30 ms at the same CPU time, and on wayne's Adreno 512
+	# FemtoVG misplaces glyphs outright. The renderer is still chosen at runtime
+	# by each device's /var/lib/cheip/shell.env, so a phone that does not want
+	# Skia keeps FemtoVG or the CPU renderer without a rebuild.
+	case "$CARCH" in
+	aarch64) _feat=device-skia ;;
+	*) _feat=device ;;
+	esac
+	cargo build --frozen --release --no-default-features --features "$_feat" --bin cheip-shell
 	cd ..
 	${CC:-gcc} $CFLAGS -O2 $(pkg-config --cflags libdrm) tools/gpuflip/gpuflip.c \
 		-o tools/gpuflip/cheip-gpuflip -lgbm -lEGL -lGLESv2 -ldrm
