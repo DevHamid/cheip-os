@@ -1698,3 +1698,41 @@ run 50628787201.
   (`fps: fixed 60 (panel 60 Hz)`), but the software renderer cannot fill
   1080x2160 on the CPU at that rate, so the UI feels slow even though the target is
   60. The GPU path is where 60 fps lives; it needs the glyph bug fixed first.
+
+- **2026-12-22 (night) - Android's /data moved to the userdata partition: 807 MB -> 48 GB.**
+  Owner's instruction: "It should mount RW userdata for android and emulated/0,
+  so if need format, just do it" - the earlier "never write userdata" rule is
+  overridden for this purpose.
+  `lxc.mount.auto` was the only mount line in
+  `/var/lib/waydroid/lxc/waydroid/config`, so the template has **no `/data` bind
+  at all**: Android's `/data` was a directory on the 5.6 GB system rootfs
+  (`rootfs/data` measured 4.0K, `df` inside the container reported
+  `/dev/loop0p2 /data`, 807 MB free). What was done, in order:
+  stop the session and `waydroid-container`; `mkfs.ext4 -F -L waydroid-data
+  /dev/disk/by-partlabel/userdata` (mmcblk1p64, 49.2 GB, was f2fs); mount it and
+  copy the old `rootfs/data` across (it was empty); add
+  `UUID=0f51b9e0-dc93-41ad-837d-dfa85dc6b4eb /var/lib/waydroid/data ext4
+  defaults,noatime 0 2` to `/etc/fstab`; `mount -a`; append
+  `lxc.mount.entry = /var/lib/waydroid/data data none bind,create=dir 0 0` to the
+  LXC config. Result, measured: `/data` is `/dev/mmcblk1p64`, **48 GB, 1% used**,
+  Android formatted it on first boot (`/data/{apex,app,app-staging,...}` present),
+  `sys.boot_completed=1`, session and container RUNNING. The 5.6 GB rootfs is
+  back to 91% used with the images only.
+- **Every fix now lives in the repository, split the way the repo requires.**
+  The porting workflow (`ports.yml`) fails any pull request that touches both a
+  device folder and the shared system, so the work is two PRs:
+  - **PR #2 (device, `Only devices/xiaomi-wayne/`)** - `shell.env` (Skia OpenGL,
+    FemtoVG after one GPU failure, CPU after two, `SLINT_DRM_FLIP=1` on the CPU
+    path) and `waydroid-wayne.sh` (gralloc=gbm/egl=mesa, cgroup:mixed, `/data` on
+    userdata), installed by `device-xiaomi-wayne` pkgrel 6.
+  - **PR #3 (shared, `Owner`)** - `packaging/cheip-shell/APKBUILD`: aarch64 now
+    builds with `device-skia`, so `linuxkms-skia-opengl` exists in the binary.
+  - **PR #1 (shared, `Owner`)** - the `gpu_pressure_free` guard from earlier today.
+  Credit kept for the work adapted from the Redmi 4A porter: `shell.env` and the
+  aarch64 Skia build follow commit 66421c54 in
+  `cheipstudio-cmyk/cheip-os` ("devices/xiaomi-rolex: Skia when the shell has it,
+  60 fps instead of 30", Ydnerr), and both commits carry
+  `Co-authored-by: Ydnerr <161765315+Ydnerr@users.noreply.github.com>`.
+  Validation: `Port images` run 50952834228 on the device branch (wayne, ui cheip)
+  compiles the `device-skia` shell - the one change that could break every
+  aarch64 image - and publishes boot.img + system image if it passes.
