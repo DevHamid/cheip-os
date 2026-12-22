@@ -1,0 +1,17 @@
+#!/bin/sh
+# Apply the speaker route at boot - on the init this image really uses.
+#
+# Why this file exists: the package shipped wayne-audio-route.service, a
+# systemd unit, while the image boots busybox init with OpenRC services. Read on
+# the phone: /sbin/init -> /usr/bin/busybox, /etc/init.d/local is an OpenRC
+# script, and "systemctl list-unit-files | grep waydroid" is empty. So the unit
+# never ran and the route was never applied at boot - the script only ever
+# worked when it was run by hand.
+#
+# /etc/init.d/local runs every /etc/local.d/*.start at boot. The ASoC card has
+# to have probed first, hence the /proc/asound/card0 guard: the script exits
+# non-zero without a card and local would report a failure every boot.
+if [ -e /proc/asound/card0 ] && [ -x /usr/libexec/wayne-audio-route.sh ]; then
+	/usr/libexec/wayne-audio-route.sh 0
+fi
+exit 0

@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=6
+pkgrel=7
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -73,8 +73,10 @@ source="deviceinfo
 	wpa_supplicant-wlan0.conf
 	wayne-audio-route.sh
 	wayne-audio-route.service
+	wayne-audio-route.start
 	shell.env
 	waydroid-wayne.sh
+	waydroid-wayne.start
 	$pkgname.post-install"
 
 build() {
@@ -108,4 +110,12 @@ package() {
 	# userdata partition. Idempotent, re-run before waydroid-container starts.
 	install -Dm755 "$srcdir"/waydroid-wayne.sh \
 		"$pkgdir"/usr/libexec/waydroid-wayne.sh
+	# This image boots busybox init with OpenRC services (/sbin/init is busybox,
+	# /etc/init.d/local is an OpenRC script), so the systemd units above never
+	# run. /etc/init.d/local executes every /etc/local.d/*.start at boot: that is
+	# where the audio route and the Waydroid settings actually get applied.
+	install -Dm755 "$srcdir"/waydroid-wayne.start \
+		"$pkgdir"/etc/local.d/waydroid-wayne.start
+	install -Dm755 "$srcdir"/wayne-audio-route.start \
+		"$pkgdir"/etc/local.d/wayne-audio-route.start
 }
