@@ -50,4 +50,19 @@ if [ -b "$USERDATA" ]; then
 	fi
 fi
 
+# 4. /data/media/0 - Android's internal storage root.
+#    Waydroid formats /data on first boot but never creates the emulated
+#    storage root, so the Files app shows nothing under internal storage and
+#    apps that write to their external files dir fail, even though /data is
+#    mounted and has 48 GB free. Seen on the phone 2026-12-22: the directory
+#    was absent while `mount` already carried /data/media/0/Download. Owner
+#    1023:1023 (media_rw) and mode 2775, which is what the container's own init
+#    sets up once it exists.
+MEDIA="$DATA/media/0"
+if [ -d "$DATA" ]; then
+	mkdir -p "$MEDIA"
+	chown 1023:1023 "$MEDIA" 2>/dev/null
+	chmod 2775 "$MEDIA" 2>/dev/null
+fi
+
 exit 0
