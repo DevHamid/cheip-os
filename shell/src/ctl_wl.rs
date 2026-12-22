@@ -895,8 +895,17 @@ fn gpu_pressure_free(free_mb: u64) {
     // kernel 0011: buffers that do not fit in the carveout come from CMA, so
     // a full carveout is normal and not a reason to stop Android (0.6.32 shut
     // it down while NewPipe was open: the app froze and restarted, 05/12)
-    if std::fs::read_to_string("/sys/module/msm/parameters/vram_overflow").map(|v| v.trim() == "Y").unwrap_or(false) {
-        return;
+    //
+    // A kernel that does not export the parameter at all has no enforced
+    // carveout either: on mainline msm every buffer is CMA, the "Resident"
+    // count is the whole GPU working set, and the 64 MB default above made the
+    // subtraction always look full. wayne (SDM660, mainline msm, no 0011) shut
+    // Android down 45 s after boot with 70 MB resident, 21/12. No parameter
+    // means "no fixed carveout to run out of", so nothing to guard.
+    match std::fs::read_to_string("/sys/module/msm/parameters/vram_overflow") {
+        Ok(v) if v.trim() == "Y" => return,
+        Ok(_) => {}
+        Err(_) => return,
     }
     // Low for a moment is normal while switching apps: Android goes only when
     // graphics memory stays nearly gone for 45 s with Android out of sight
