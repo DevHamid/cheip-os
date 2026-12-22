@@ -101,6 +101,10 @@ ff9aa1ba36061700c318673319870c34f45d5e2eb9d1debbb0b3a6024ee0f16df3c766b5bd321dfa
 a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py"
 
 build() {
+	# pmbootstrap downloads standalone remote sources into $srcdir but never
+	# creates $builddir (no tarball to extract). Create it so the patched
+	# board-2.bin has a directory to be written into.
+	mkdir -p "$builddir"
 	# Generate the world-regdomain WCN3990 board container at build time: copy
 	# the pinned stock jasmine board-2.bin, rewrite the bus=snoc,qmi-board-id=ff
 	# image's regdomain field (0x14) to 0x6C and recompute the u16-XOR checksum
