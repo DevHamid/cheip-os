@@ -141,7 +141,7 @@ pub fn ensure_android() {
     }
     let Some(socket) = SOCKET.lock().ok().and_then(|s| s.clone()) else { return };
     // Android has no audio at all without the PulseAudio socket, and starting
-    // it in that state leaves apps waiting on audio focus. From the Redmi 4A
+    // it in that state leaves apps waiting on audio focus. From the POCO F1
     // porter (sabbirbbs, commit b0ab67e): start it and wait for the socket
     // before Android, and create it as a last resort so the session always has
     // something to connect to.
@@ -774,7 +774,7 @@ thread_local! {
 static ANDROID_FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Something is working on Android right now (an install, a boot): it must not
 /// be frozen under it. Freezing a container mid-install left the session frozen
-/// with the app half-installed (Redmi 4A porter, sabbirbbs, commit b0ab67e)
+/// with the app half-installed (POCO F1 porter, sabbirbbs, commit b0ab67e)
 static ANDROID_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn set_android_busy(busy: bool) {

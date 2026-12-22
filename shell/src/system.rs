@@ -1705,7 +1705,7 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
         // Android must not be frozen while it is being installed into: the
         // standby and graphics polls below freeze a container that is not on
         // screen, and an install ran into exactly that. Guard drops on return
-        // and on any early error (Redmi 4A porter, sabbirbbs, commit b0ab67e).
+        // and on any early error (POCO F1 porter, sabbirbbs, commit b0ab67e).
         struct BusyGuard;
         impl Drop for BusyGuard {
             fn drop(&mut self) {
