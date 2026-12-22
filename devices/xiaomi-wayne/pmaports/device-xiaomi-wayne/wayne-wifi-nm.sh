@@ -45,7 +45,12 @@ else
 	nmcli connection modify "$ssid" connection.autoconnect yes >/dev/null
 	echo "wayne-wifi: NetworkManager now owns '$ssid'"
 fi
-# One owner: the standalone supplicant must not hold the device as well.
-rc-update del wpa_supplicant default >/dev/null 2>&1 || true
-rc-service wpa_supplicant stop >/dev/null 2>&1 || true
-echo "wayne-wifi: standalone supplicant stopped (NetworkManager starts its own)"
+# One owner: the standalone supplicant must not hold the device as well. It only
+# binds wlan0 while its config is in the globbed path, so that is the test.
+if [ -f "$CONF" ]; then
+	rc-update del wpa_supplicant default >/dev/null 2>&1 || true
+	rc-service wpa_supplicant stop >/dev/null 2>&1 || true
+	echo "wayne-wifi: standalone supplicant stopped (NetworkManager starts its own)"
+else
+	echo "wayne-wifi: nothing binds wlan0, supplicant left alone"
+fi

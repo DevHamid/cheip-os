@@ -46,5 +46,60 @@
 			fi
 		done
 	fi
+
+	# One owner for wlan0, decided at package-install time so the FIRST boot
+	# after a flash is already correct. See WIFI.md, 2026-12-22:
+	#
+	# /etc/init.d/wpa_supplicant globs /etc/wpa_supplicant/wpa_supplicant-*.conf
+	# and adds `-i wlan0 -c ...` for each, so the standalone supplicant
+	# associates at boot with the PSK. NetworkManager - which is in the same
+	# runlevel and is what the shell drives with nmcli - then takes the device
+	# over, has no profile of its own, and asks the station to leave
+	# (Reason: 3=DEAUTH_LEAVING). On WCN3990 the re-init that follows fails
+	# with `failed to send qmi config: -110`, every WLAN_CE interrupt freezes
+	# and the radio is dead for the rest of the boot.
+	#
+	# So: hand NetworkManager the credentials (the PSK stays on the device, it
+	# only moves from the supplicant config to NM's own 0600 keyfile) and move
+	# the supplicant config aside so the init script stops binding wlan0.
+	CONF=/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+	if [ -f "$CONF" ]; then
+		ssid=$(sed -n 's/^[[:space:]]*ssid="\(.*\)"/\1/p' "$CONF" | head -1)
+		psk=$(sed -n 's/^[[:space:]]*psk="\(.*\)"/\1/p' "$CONF" | head -1)
+		if [ -n "$ssid" ] && [ -n "$psk" ]; then
+			uuid=$(cat /proc/sys/kernel/random/uuid 2>/dev/null)
+			[ -n "$uuid" ] || uuid=00000000-0000-0000-0000-000000000000
+			mkdir -p /etc/NetworkManager/system-connections
+			(
+				umask 077
+				cat > "/etc/NetworkManager/system-connections/$ssid.nmconnection" <<NMKEYFILE
+[connection]
+id=$ssid
+uuid=$uuid
+type=wifi
+autoconnect=true
+
+[wifi]
+mode=infrastructure
+ssid=$ssid
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=$psk
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+NMKEYFILE
+			)
+			chmod 600 "/etc/NetworkManager/system-connections/$ssid.nmconnection"
+			mv "$CONF" "$CONF.nm-owned"
+			printf 'wifi: NetworkManager owns "%s", supplicant config moved aside\n' "$ssid"
+		else
+			printf 'wifi: no ssid/psk in %s, left alone\n' "$CONF"
+		fi
+	fi
 } > /etc/wayne-modem-control-plane 2>&1
 exit 0
