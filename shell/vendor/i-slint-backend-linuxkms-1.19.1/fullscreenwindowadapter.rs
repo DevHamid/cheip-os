@@ -155,7 +155,10 @@ impl FullscreenWindowAdapter {
                 let size = self.size().to_logical(self.window.scale_factor());
                 self.window.dispatch_event(WindowEvent::Resized { size });
             }
+            let t0 = std::time::Instant::now();
             let outcome = self.renderer.render_and_present(rotation)?;
+            // Cheip OS: what this frame cost (CHEIP_PERF=1, see display.rs)
+            crate::display::perf_frame(t0.elapsed().as_micros() as u64);
             if !matches!(outcome, DrawOutcome::Success) {
                 self.redraw_requested.set(true);
             }

@@ -111,6 +111,41 @@ jobs:
           gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
           gh release upload shell-dev cheip-shell-skia cheip-shell-skia.sha256 --clobber
 
+  # The same shell with Skia for 64-bit phones (wayne: Mi 6X). Same cache as the
+  # release images' shell-aarch64 job, so Skia comes from the cache after the
+  # first run. Published as cheip-shell-aarch64-skia next to the others
+  build-aarch64-skia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device-skia
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alpine edge aarch64 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v2-u2404
+          workspaces: shell
+          shared-key: aarch64-release
+      - name: Build
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          sh scripts/cross-shell.sh sysroot cheip-shell-aarch64-skia
+          sha256sum cheip-shell-aarch64-skia > cheip-shell-aarch64-skia.sha256
+      - name: Publish (shell-dev prerelease)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
+          gh release upload shell-dev cheip-shell-aarch64-skia cheip-shell-aarch64-skia.sha256 --clobber
+
   # The same FemtoVG shell for 64-bit phones (LG G8X, devices/lg-mh2lm).
   # Published as cheip-shell-aarch64 next to the armv7 binaries
   build-aarch64:

@@ -30,6 +30,9 @@ mod input;
     not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32"))
 ))]
 pub use input::set_touch_hook;
+/// Cheip OS: input is drained before the frame is drawn (see run_event_loop);
+/// CHEIP_INPUT_FIRST=0 restores the old order for an A/B on the phone
+static INPUT_FIRST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 /// Cheip OS: every text copied in the shell, for the keyboard's clipboard
 static CLIP_HOOK: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
 
@@ -416,8 +419,24 @@ impl i_slint_core::platform::Platform for Backend {
             .and_then(|ctx| ctx.upgrade())
             .expect("the event loop runs inside the context that owns this backend");
 
+        // Cheip OS: drain input before drawing the frame. The other way round
+        // (CHEIP_INPUT_FIRST=0) is kept so the change can be A/B'd on the phone
+        let input_first = *INPUT_FIRST.get_or_init(|| {
+            std::env::var("CHEIP_INPUT_FIRST").map(|v| v != "0").unwrap_or(true)
+        });
+
         let mut run = || -> Result<(), PlatformError> {
             while !quit_loop.load(std::sync::atomic::Ordering::Acquire) {
+                // Cheip OS: a touch that arrived while the last frame was being
+                // drawn is handled here, before this frame, and this frame then
+                // shows its effect: the wait libinput logs as "event processing
+                // lagging behind by Nms" is the frame time, not two of them
+                if input_first {
+                    event_loop
+                        .dispatch(std::time::Duration::ZERO, &mut loop_data)
+                        .map_err(|e| format!("Error dispatch events: {e}"))?;
+                }
+
                 ctx.update_timers_and_animations();
 
                 // Only after updating the animation tick, invoke callbacks from invoke_from_event_loop(). They
@@ -433,6 +452,10 @@ impl i_slint_core::platform::Platform for Backend {
                     adapter.clone().render_if_needed()?;
                     adapter.flush_unless_frame_follows()?;
                 };
+
+                // Cheip OS: once a second, what the frames cost and how long a
+                // touch waited for them (CHEIP_PERF=1, see display.rs)
+                crate::display::perf_tick();
 
                 let next_timeout = ctx.duration_until_next_timer_update();
                 event_loop

@@ -339,3 +339,101 @@ impl FramePacer {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Cheip OS: what the loop costs and how long a touch waits for it.
+//
+// libinput itself reports the wait ("client bug: event processing lagging
+// behind by Nms") but only five lines per hour per device, so the number that
+// matters, the worst case, is usually lost. Here the same two quantities are
+// counted every second: the time each frame took (render and present) and the
+// time each touch spent in libinput's queue before the loop got to it. The
+// last line is enough to close an A/B on the phone:
+//
+//   perf: 58fps frame avg 10.2ms max 41.7ms | input n=3 lag max 38ms |
+//         worst since start: input 163ms frame 41.7ms
+//
+// CHEIP_PERF=1 turns it on. SLINT_DEBUG_PERFORMANCE=refresh_full_speed,overlay
+// is accepted too, but the KMS backend has no on-screen overlay: the numbers
+// go to the log.
+static PERF_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+static PERF_INPUT_MAX_US: AtomicU64 = AtomicU64::new(0);
+static PERF_INPUT_N: AtomicU64 = AtomicU64::new(0);
+static PERF_WORST_INPUT_US: AtomicU64 = AtomicU64::new(0);
+static PERF_FRAME_MAX_US: AtomicU64 = AtomicU64::new(0);
+static PERF_FRAME_SUM_US: AtomicU64 = AtomicU64::new(0);
+static PERF_FRAME_N: AtomicU64 = AtomicU64::new(0);
+static PERF_WORST_FRAME_US: AtomicU64 = AtomicU64::new(0);
+static PERF_PRINT_MS: AtomicU64 = AtomicU64::new(0);
+static PERF_LAST_MS: AtomicU64 = AtomicU64::new(0);
+
+/// Measurements asked for on the command line (see the note above)
+pub fn perf_on() -> bool {
+    *PERF_ON.get_or_init(|| {
+        let v = std::env::var("CHEIP_PERF").unwrap_or_default();
+        if !(v.is_empty() || v == "0") {
+            return true;
+        }
+        std::env::var("SLINT_DEBUG_PERFORMANCE")
+            .map(|v| v.contains("overlay") || v.contains("refresh_full_speed"))
+            .unwrap_or(false)
+    })
+}
+
+/// An input event: how long it waited in libinput's queue. Called once per
+/// touch, before the event is handed to the window.
+pub fn perf_input_lag_us(us: u64) {
+    if !perf_on() {
+        return;
+    }
+    PERF_INPUT_N.fetch_add(1, Ordering::Relaxed);
+    PERF_INPUT_MAX_US.fetch_max(us, Ordering::Relaxed);
+    PERF_WORST_INPUT_US.fetch_max(us, Ordering::Relaxed);
+}
+
+/// A frame drawn: how long render and present took
+pub fn perf_frame(us: u64) {
+    if !perf_on() {
+        return;
+    }
+    PERF_FRAME_N.fetch_add(1, Ordering::Relaxed);
+    PERF_FRAME_SUM_US.fetch_add(us, Ordering::Relaxed);
+    PERF_FRAME_MAX_US.fetch_max(us, Ordering::Relaxed);
+    PERF_WORST_FRAME_US.fetch_max(us, Ordering::Relaxed);
+}
+
+/// Once a second: a line with the last second's frame time and input wait,
+/// and the worst of each since the shell started
+pub fn perf_tick() {
+    if !perf_on() {
+        return;
+    }
+    let now = now_ms();
+    let last = PERF_PRINT_MS.load(Ordering::Relaxed);
+    if last == 0 {
+        PERF_PRINT_MS.store(now, Ordering::Relaxed);
+        PERF_LAST_MS.store(now, Ordering::Relaxed);
+        return;
+    }
+    if now.saturating_sub(last) < 1000 {
+        return;
+    }
+    PERF_PRINT_MS.store(now, Ordering::Relaxed);
+    let since_ms = now.saturating_sub(PERF_LAST_MS.swap(now, Ordering::Relaxed)).max(1);
+    let frames = PERF_FRAME_N.swap(0, Ordering::Relaxed);
+    let sum = PERF_FRAME_SUM_US.swap(0, Ordering::Relaxed);
+    let fmax = PERF_FRAME_MAX_US.swap(0, Ordering::Relaxed);
+    let in_n = PERF_INPUT_N.swap(0, Ordering::Relaxed);
+    let imax = PERF_INPUT_MAX_US.swap(0, Ordering::Relaxed);
+    let avg = if frames > 0 { sum as f64 / frames as f64 / 1000.0 } else { 0.0 };
+    eprintln!(
+        "perf: {:.0}fps frame avg {:.1}ms max {:.1}ms | input n={} lag max {:.0}ms | worst since start: input {:.0}ms frame {:.1}ms",
+        frames as f64 * 1000.0 / since_ms as f64,
+        avg,
+        fmax as f64 / 1000.0,
+        in_n,
+        imax as f64 / 1000.0,
+        PERF_WORST_INPUT_US.load(Ordering::Relaxed) as f64 / 1000.0,
+        PERF_WORST_FRAME_US.load(Ordering::Relaxed) as f64 / 1000.0,
+    );
+}

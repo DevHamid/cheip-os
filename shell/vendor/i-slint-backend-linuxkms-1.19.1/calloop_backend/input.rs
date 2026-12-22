@@ -269,7 +269,24 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
             )
         };
 
+        // Cheip OS: how long the events of this batch waited in libinput's
+        // queue — the same number libinput logs as "event processing lagging
+        // behind by Nms", which it prints at most five times an hour
+        let now_usec = if crate::display::perf_on() {
+            clock_gettime(ClockId::CLOCK_MONOTONIC)
+                .map(|t| (t.num_nanoseconds().unwrap_or(0) as u64) / 1_000)
+                .unwrap_or(0)
+        } else {
+            0
+        };
+
         for event in &mut self.libinput {
+            if now_usec > 0
+                && let input::Event::Touch(touch) = &event
+            {
+                let waited = now_usec.saturating_sub(touch.time_usec());
+                crate::display::perf_input_lag_us(waited);
+            }
             // Cheip OS: frame pacing goes to the full rate on any input
             if matches!(event, input::Event::Touch(_) | input::Event::Pointer(_) | input::Event::Keyboard(_)) {
                 crate::display::note_input();
