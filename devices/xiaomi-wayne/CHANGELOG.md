@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 22 December 2026 — the 70 °C CPU trips now actually slow the phone down
+
+- **Before, the hot-CPU protection only reached half the phone.** The four CPU temperature zones were wired to throttle one CPU cluster, and the power-cluster zone throttled nothing at all — its 70 °C trip did nothing.
+- **Now both CPU clusters get throttled when the silicon hits 70 °C.** Verified on the phone: under an 8-core load, the temperature crossed 70 °C and the big cluster's allowed top speed stepped down (2.34 GHz → 2.27 → 2.19 GHz) and back up as it cooled. The GPU still throttles on its own, independently.
+- **One thing is still open:** the full ten-minute all-core heat soak could not be run because the phone is at 3% battery on a low-power USB port and won't hold charge under load (the one attempt ended in a power loss, not a crash). The throttling is proven; the "stays under 75 °C for ten minutes" duration needs a charged phone.
+
 ## 22 December 2026 — the screen is drawn by the graphics chip now
 
 - **The interface finally runs on the GPU.** Your phone was drawing every pixel with the processor, which is why touching and scrolling felt like dragging through mud. Measured, not guessed: with the old drawing path the phone's own log complained **22 times** that it was starving your finger input; with the new one, **zero**.

@@ -63,6 +63,41 @@ Caveat, stated plainly: this proves the renderer starts, draws at 1080x2160 and 
 
 Also merged: `c7c8601`, draw an app's surfaces bottom first, ported from `mas-ony/cheip-os` commit `d3301d7` (upstream PR #294), credit to Ony Octavianto.
 
+### Thermal: the 70 °C CPU trips now drive both cpufreq policies — measured
+Card `t_9feb96a2`. The prior `0006` map bound the CPU zones to `&cpu0` only,
+which on this device reaches exactly one cooling device. On-device probes
+(2026-12-22, all through `wayne-connect.sh ssh`, nothing flashed) established:
+
+- `cpufreq-cpu0` (max_state 20) → policy0 `(cpu0,5,6,7)`, 21 rates;
+- `cpufreq-cpu1` (max_state 27) → policy1 `(cpu1,2,3,4)`, 28 rates;
+- the four CPU zones each carry exactly one cdev entry, pointing at
+  `cpufreq-cpu1`; `pwr-cluster-thermal` has no cdev at all.
+
+Measured cooling-state → policy max-frequency (wrote each state, read
+`scaling_max_freq`):
+- cdev0/policy0: 0=1824000, 1=1747200, 2=1670400, 5=1401600, 10=1036800,
+  15=672000, 19=364800, 20=300000;
+- cdev1/policy1: 0=2342400, 1=2265600, 2=2188800, 5=1958400, 10=1574400,
+  15=1190400, 20=806400, 26=345600, 27=300000.
+
+GPU independence proven: lowering the gpu trip to 40 °C took the adreno devfreq
+cdev to state 4 (gpu `max_freq` 588→160 MHz) with both CPU cdevs at 0. Mapped
+CPU zone proven: lowering `cpu3`'s passive trip to 45 °C took
+`cpufreq-cpu1` to state 26 (policy1 max 2342400→345600). The unmapped
+`pwr-cluster-thermal` zone is confirmed inert — this patch adds a map to it and
+binds every CPU zone to both cdevs via `THERMAL_NO_LIMIT`.
+
+Load run (8 spinners): `cpu3` crossed 70 °C at t=19 s; cdev1 stepped
+1→2→1→0 with policy1 max following 2342400→2265600→2188800→2342400; cdev0
+untouched.
+
+Open: the full 10-minute soak could not be run. The phone sits at 3% battery on
+a ~0.35 A USB port (battery reads ~-168 mA at idle) and the first 10-minute
+attempt ended in a hard power event — empty ramoops, no kernel panic, i.e. power
+loss, not a crash. The bounded 28 s run hit the 3.50 V abort. The trip→cdev→freq
+mechanism is proven; the "stays under 75 °C for ten minutes" duration is not, and
+needs a charged phone.
+
 ## 2026-12-22 (later) — what actually blocks deep sleep, and what blocks the camera
 Two read-only investigations, both written up as their own pages with the commands that produced each line.
 
@@ -100,7 +135,7 @@ Corrected in `dc03261` — the fingerprint is written through `sudo cp` first, a
 every later test/read/delete on that dir runs as `sudo`, since a restored cache
 is 12345-owned. Both fixes verified green: run `49714335044` (console, on
 `main`) and run `49713385705` (modem worker branch).
- 
+
 - **The desktop image builds, and it is in the release.** `Port images` run
   `49690148922` (`ui: cheip`, `runner: ubuntu-24.04-arm`, devices
   `xiaomi-wayne`, on `e01be00`) — **success**, all three jobs: `matrix` 4 s,
