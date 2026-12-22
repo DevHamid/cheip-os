@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=5
+pkgrel=6
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -73,6 +73,8 @@ source="deviceinfo
 	wpa_supplicant-wlan0.conf
 	wayne-audio-route.sh
 	wayne-audio-route.service
+	shell.env
+	waydroid-wayne.sh
 	$pkgname.post-install"
 
 build() {
@@ -98,4 +100,12 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-audio-route.sh
 	install -Dm644 "$srcdir"/wayne-audio-route.service \
 		"$pkgdir"/etc/systemd/system/wayne-audio-route.service
+	# Renderer choice: Skia OpenGL when the shell carries it, FemtoVG after one
+	# GPU failure, the CPU after two. FemtoVG misplaces glyphs on freedreno and
+	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
+	# userdata partition. Idempotent, re-run before waydroid-container starts.
+	install -Dm755 "$srcdir"/waydroid-wayne.sh \
+		"$pkgdir"/usr/libexec/waydroid-wayne.sh
 }
