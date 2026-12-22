@@ -6,6 +6,14 @@ the phone.
 
 ---
 
+## 23 December 2026 — the installer was wrong about your storage, not the image
+
+- **The update refused to install, and it was the installer's fault.** Flashing 0.6.42 from recovery stopped with "the image (1990 MB) does not fit in system (1968 MB)". Your system partition is actually **6.06 GB**, and the image is 1.99 GB — it fits with room to spare. The installer added the partition up in a way that wraps around on the recovery's small shell, so a 6 GB partition came out as 1.9 GB. Nothing had been written when it stopped; your data was untouched.
+- **Fixed properly, not worked around.** The size is now compared in the recovery's native units (512-byte sectors), where nothing overflows, and the installer prints the real size — it read **6064 MB** on your phone. A regression test now installs into a fake 6 GB partition and fails if the number ever wraps again.
+- **Your phone is flashed and running.** Boot and system were written, boot was read back and matched its checksum, and the root filesystem's partition table was verified after writing. The phone booted straight into the new image (kernel `7.2.15-sdm660`).
+- **Your data was not touched.** The installer only writes boot and system. The old boot partition was saved on the phone at `/sdcard/wayne-backup/boot-p58-20261222-234815.img` before anything was written.
+- **After a fresh install, Android needs setting up again.** The Android container reports "not initialized" — its image lives on system, which this update replaces, so `waydroid init` has to run once. Your files on userdata are still there.
+
 ## 22 December 2026 — the Wi-Fi stops pretending to be in China
 
 - **Your Wi-Fi was stuck on China's radio rules.** The small calibration file the Wi-Fi chip loads on every boot carries a "which country is this phone" number, and the one matching this phone said China — so the phone used Chinese channel and power limits wherever you are, and setting the country by hand could not override it. I rewrote that single number in the file to the neutral "world" setting that a phone without a fixed country should use.
