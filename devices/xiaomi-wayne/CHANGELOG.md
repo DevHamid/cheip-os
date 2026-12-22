@@ -801,3 +801,31 @@ About the frame rate: the shell is set to 60 and says so in its log, but the
 processor cannot fill a 1080x2160 screen 60 times a second. So the honest answer to
 "why is it not 60" is that 60 lives on the graphics chip, and the graphics chip is
 where the text is broken. Correct first, then fast.
+
+## 22 December 2026 (late) - Android has real storage now: 807 MB became 48 GB
+
+You said to use the userdata partition for Android's storage and to format it if
+needed, so I did. Android's storage was never its own area: it was a folder on the
+5.6 gigabyte system partition the phone boots from, with about 800 megabytes left
+after the two Android images. That is the whole reason nothing would install.
+
+The userdata partition is 49 gigabytes and was sitting there unused. I formatted
+it, mounted it where Android expects its storage, told the container to use it, and
+booted Android again. It came up, formatted the space itself, and now reports 48
+gigabytes free. The system partition is back to holding only the system, and there
+is room for apps.
+
+The other thing you asked for is done too: every fix from tonight is now in the
+repository instead of living on one phone. That includes the graphics-chip renderer
+that was misplacing text, the Waydroid settings that made Android draw on the
+processor, and the storage change above. The project splits device work and
+shared-system work into separate pull requests, so it is two: one for the Mi 6X
+folder, one for the shell build.
+
+Credit where it is due: the trick of using Skia on the graphics chip, and building
+the shell with it, came from the porter of the Redmi 4A. His commits are credited in
+both of ours.
+
+Still true: the phone is not a daily driver yet. Next on the list is proving the new
+shell build boots and draws correctly, then the long list you gave me - modem, calls,
+camera, sensors, deep sleep.
