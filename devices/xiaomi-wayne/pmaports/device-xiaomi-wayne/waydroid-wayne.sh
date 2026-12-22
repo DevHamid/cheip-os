@@ -9,8 +9,20 @@ CFG=/var/lib/waydroid/waydroid.cfg
 PROP=/var/lib/waydroid/waydroid_base.prop
 BASE=/usr/lib/waydroid/data/configs/config_base
 LXC=/var/lib/waydroid/lxc/waydroid/config
-DATA=/var/lib/waydroid/data
+DATA=/var/lib/waydroid/userdata
+OLD_DATA=/var/lib/waydroid/data
 USERDATA=/dev/disk/by-partlabel/userdata
+CMDLINE=/var/lib/waydroid/cmdline
+
+# Append one lxc config line to both the live container config and the
+# template, only if it is not already there.
+add_lxc() {
+	entry=$1
+	for f in "$LXC" "$BASE"; do
+		[ -f "$f" ] || continue
+		grep -qF "$entry" "$f" || echo "$entry" >> "$f"
+	done
+}
 
 # 1. GPU instead of SwiftShader.
 #    The MAINLINE vendor image ships gralloc.gbm.so and libEGL_mesa.so, but the
@@ -33,21 +45,34 @@ for f in "$BASE" "$LXC"; do
 	sed -i 's/^lxc\.mount\.auto *=.*/lxc.mount.auto = cgroup:mixed sys:mixed proc/' "$f"
 done
 
-# 3. /data on the userdata partition (49 GB), not on the 5.6 GB rootfs.
+# 3. /data on the userdata partition (48 GB), not on the 5.6 GB rootfs.
 #    The template has no /data bind at all, so Android's /data was a directory on
 #    the system rootfs: 807 MB free, "pm list packages -3" empty, nothing could
-#    install. With userdata bound to /data, Android formats it on first boot and
-#    reports 48 GB free.
+#    install. Mounted at /var/lib/waydroid/userdata and NOT at
+#    /var/lib/waydroid/data: waydroid's container stop runs
+#    umount_all(defaults["data"]) ("Backwards compatibility",
+#    tools/actions/container_manager.py), which silently unmounts anything
+#    mounted on /var/lib/waydroid/data and leaves the container booting on the
+#    rootfs again with 400 MB free.
 if [ -b "$USERDATA" ]; then
 	mkdir -p "$DATA"
 	uuid=$(blkid -s UUID -o value "$USERDATA" 2>/dev/null)
-	if [ -n "$uuid" ] && ! grep -q "$uuid" /etc/fstab 2>/dev/null; then
-		echo "UUID=$uuid $DATA ext4 defaults,noatime 0 2" >> /etc/fstab
+	if [ -n "$uuid" ]; then
+		if grep -q " $OLD_DATA " /etc/fstab 2>/dev/null; then
+			sed -i "s# $OLD_DATA # $DATA #" /etc/fstab
+		fi
+		if ! grep -q "$uuid" /etc/fstab 2>/dev/null; then
+			echo "UUID=$uuid $DATA ext4 defaults,noatime 0 2" >> /etc/fstab
+		fi
 	fi
 	mountpoint -q "$DATA" || mount "$DATA" 2>/dev/null
-	if [ -f "$LXC" ] && ! grep -q "waydroid/data data none bind" "$LXC"; then
-		echo "lxc.mount.entry = $DATA data none bind,create=dir 0 0" >> "$LXC"
-	fi
+	# Rewrite any old bind path, then make sure the bind exists in both the
+	# live config and the template (config_base is only copied on upgrade).
+	for f in "$LXC" "$BASE"; do
+		[ -f "$f" ] || continue
+		sed -i "s#$OLD_DATA data none bind#$DATA data none bind#" "$f"
+	done
+	add_lxc "lxc.mount.entry = $DATA data none bind,create=dir 0 0"
 fi
 
 # 4. /data/media/0 - Android's internal storage root.
@@ -63,6 +88,25 @@ if [ -d "$DATA" ]; then
 	mkdir -p "$MEDIA"
 	chown 1023:1023 "$MEDIA" 2>/dev/null
 	chmod 2775 "$MEDIA" 2>/dev/null
+fi
+
+# 5. Hide the host's androidboot.mode=charger from Android init.
+#    The bootloader of this phone appends "androidboot.mode=charger" to the
+#    kernel command line (it did on the 16:26 boot of 2026-12-22). The LXC
+#    container shares the host's /proc/cmdline, so init of the container sets
+#    ro.bootmode=charger and, in main(), queues only the "charger" trigger
+#    instead of "late-init". late-init is what triggers early-fs / fs /
+#    post-fs / post-fs-data / boot, so zygote and everything after it never
+#    start and init simply sits in epoll_wait (log ended at "processing action
+#    (charger)"). The container gets its own /proc/cmdline with
+#    androidboot.mode=normal. It must be a read-write bind: init first stage
+#    does chmod("/proc/cmdline", 0440) and aborts the whole boot if that fails
+#    ("Init encountered errors starting first stage, aborting").
+if [ -r /proc/cmdline ]; then
+	sed 's/androidboot\.mode=charger/androidboot.mode=normal/g' /proc/cmdline > "$CMDLINE.tmp"
+	mv "$CMDLINE.tmp" "$CMDLINE"
+	chmod 644 "$CMDLINE"
+	add_lxc "lxc.mount.entry = $CMDLINE proc/cmdline none bind,create=file 0 0"
 fi
 
 exit 0
