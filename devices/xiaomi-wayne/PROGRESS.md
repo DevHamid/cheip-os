@@ -1628,3 +1628,46 @@ run 50628787201.
   `iptables -t nat` and `modprobe iptable_nat` hung and Waydroid's network
   script froze. A single unstoppable wait in the IPA recovery path takes out
   netfilter, the container network and anything else that autoloads.
+
+- **2026-12-22 (later) - Waydroid switched from SwiftShader to the GPU: 8 fps -> 60 fps.**
+  The container was rendering on the CPU all along: `dumpsys SurfaceFlinger`
+  reported `GLES: Google Inc. (Google), ANGLE (SwiftShader driver-5.0.0)` and the
+  GPU sat at 19.2 MHz. Waydroid's own config pinned it:
+  `/var/lib/waydroid/waydroid_base.prop` and `waydroid.cfg [properties]` carried
+  `ro.hardware.gralloc = default` and `ro.hardware.egl = swiftshader`. The vendor
+  image already ships the GPU path (`gralloc.gbm.so`,
+  `android.hardware.graphics.mapper@4.0-impl.minigbm_gbm_mesa.so`, `libEGL_mesa.so`,
+  `libGLESv2_mesa.so`), so the switch is a property change: `gralloc=gbm`,
+  `egl=mesa`; backups kept as `*.bak-swiftshader`. Measured on
+  `com.android.launcher3`, same command both sides:
+  | | before | after |
+  |---|---|---|
+  | GLES | ANGLE / SwiftShader 5.0.0 (CPU) | **freedreno, FD512, Mesa 26.0.8** |
+  | total frames | 195 | 285 |
+  | janky | 148 (75.90%) | **14 (4.91%)** |
+  | 50th percentile | 125 ms | **16 ms** |
+  | 90th percentile | 150 ms | **23 ms** |
+  | 99th percentile | 2350 ms | 109 ms |
+  8 fps -> 60 fps, jank 75.9% -> 4.9%; Android reports `Android with user 0 is
+  ready` and the container stays RUNNING.
+- **Storage is the wall for app installs.** Android's `/data` is not a separate
+  image: `grep " /data " /proc/mounts` inside the container shows
+  `/dev/loop0p2 /data ext4` - the same 5.6 GB rootfs, 4.8 GB used, 807 MB free.
+  `pm list packages -3` is empty, so no third-party app is installed and none
+  large can be. `du`: `/var/lib/waydroid/images` 2.3 GB,
+  `/var/lib/waydroid/rootfs` 2.2 GB (its `system` 1.9 GB + `vendor` 402 MB are the
+  bind of the images), `/usr` 1.1 GB, `/home` 379 MB.
+- **The garbled text is the shell, not Android.** `pm list packages -3` is empty
+  (no F-Droid, no third-party app), so the screen the owner photographed with
+  F-Droid/APKs/File fragments is `cheip-shell`'s own Store/Settings UI. Prior art
+  above (2026-12-20): a vendored femtovg 0.28.0 atlas cap+reset still left glyphs
+  dropping out in the Settings UI, so the cap is not the fix. Renderer selection
+  lives in `/usr/libexec/cheip/cheip-session` (50-100) and is pinned by
+  `/var/lib/cheip/shell.env` (`SLINT_BACKEND=linuxkms-femtovg`), which is sourced at
+  line 118 and therefore overrides both the auto-selection and
+  `/var/lib/cheip/gpu-ui-off`. A/B started: `shell.env` set to
+  `linuxkms-software` + `rc-service cheip-shell restart` ->
+  `cheip-shell: backend linuxkms-software, renderer CPU`, rendering at 1080x2160,
+  `wayland: apps connect to wayland-1`, process alive 2 min later. Visual result
+  pending the owner's eyes: a `/dev/fb0` dump is not usable here (the GPU path
+  leaves it mostly stale, the CPU path left it black), the panel is the truth.

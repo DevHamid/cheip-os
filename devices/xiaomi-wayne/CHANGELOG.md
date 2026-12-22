@@ -750,3 +750,32 @@ One more finding that explains a mystery from earlier: when the modem crashed, a
 single stuck kernel worker froze module loading for the whole phone. That is why
 the container's network setup hung and why firewall commands did nothing - the
 same root cause as the modem deadlock we have been chasing.
+
+## 22 December 2026 (evening) - Android went from 8 frames to 60 frames a second
+
+Android on the phone had been drawing everything on the processor. The way to see
+it: ask Android what it renders with. It answered "SwiftShader" - Google's software
+renderer, made for machines without a graphics chip. Our phone has a graphics chip;
+Waydroid was simply told not to use it. Two settings in Waydroid's own config said
+"use the software one", so we changed them to the GPU and restarted.
+
+The difference, measured the same way before and after: 8 pictures per second
+became 60, and the share of frames that arrive late fell from 76% to 5%. Same
+launcher, same command, no wishful thinking. Android now draws with the Adreno GPU
+the way it should.
+
+Two things still stand between this and "usable".
+
+The first is space. Android's storage is not a separate area - it is the same 5.6
+gigabyte system partition the phone boots from, and after the two Android images
+about 800 megabytes are left. That is why nothing installs: there is nowhere to put
+it. Fixing that means giving Android its own data area, which is a repartitioning
+decision, not a setting.
+
+The second is the phone's own interface. The scrambled text you photographed is
+ChiepOS's own apps, not Android - we checked, and there is not a single third-party
+app inside Android yet. The letters are sharp but land in the wrong places. Capping
+and resetting the font cache was already tried once and did not help. So the next
+step is the honest one: draw the interface on the processor instead, where there is
+nothing to get wrong, and see whether the text comes out clean. That test is running
+now - open Settings and the Store app and tell me whether the text is readable.
