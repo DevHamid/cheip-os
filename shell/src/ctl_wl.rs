@@ -310,24 +310,32 @@ fn android_launch(socket: String, pkg: String) {
             return;
         }
         status("Opening…");
+        // Keep the container awake for the whole launch: the freeze paths
+        // must not freeze Android while `waydroid app launch` is in flight
+        // (the install guard exists for the same reason, commit d495ebb).
+        let _awake = KeepAndroidAwake::new();
         // once per Android: unused system apps off (memory)
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(40));
             crate::system::helper(&["android", "slim"]);
         });
         // "waydroid app launch" is Python: retried slowly, the first one
-        // usually works once Android is up
+        // usually works once Android is up. Its stderr goes to the app log
+        // (not /dev/null): a launch that fails silently is the exact "apps
+        // won't start" signature, and the log names the real error
+        let launch_log = app_log(&pkg);
         for _ in 0..10 {
             let opened = WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str()));
             if opened {
                 return;
             }
+            let err = std::fs::File::create(&launch_log).ok();
             let _ = std::process::Command::new("waydroid")
                 .args(["app", "launch", &pkg])
                 .env("WAYLAND_DISPLAY", &socket)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
+                .stderr(err.map(std::process::Stdio::from).unwrap_or_else(std::process::Stdio::null))
                 .status();
             std::thread::sleep(std::time::Duration::from_secs(12));
         }
@@ -809,6 +817,23 @@ pub fn set_android_busy(busy: bool) {
     ANDROID_BUSY.store(busy, Ordering::Relaxed);
 }
 
+/// Keep Android awake for the whole lifetime of this value (a launch). The
+/// freeze paths (`android_sleep_empty`, the 8 s hide() task, standby, GPU
+/// pressure) must not freeze the container while `waydroid app launch` is in
+/// flight — the same bug that froze installs (POCO F1, b0ab67e) left an app
+/// half-started and the session frozen. Mirror the install guard (`BusyGuard`)
+struct KeepAndroidAwake;
+impl KeepAndroidAwake {
+    fn new() -> Self {
+        set_android_busy(true);
+        KeepAndroidAwake
+    }
+}
+impl Drop for KeepAndroidAwake {
+    fn drop(&mut self) {
+        set_android_busy(false);
+    }
+}
 fn android_freeze(freeze: bool) {
     ANDROID_FROZEN.store(freeze, Ordering::Relaxed);
     crate::system::helper(&["android", if freeze { "freeze" } else { "unfreeze" }]);
