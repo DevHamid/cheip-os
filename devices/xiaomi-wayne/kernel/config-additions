@@ -59,7 +59,29 @@ CONFIG_SDM_CPU_OSM_660=y
 # The three cameras (patch 0008). The sensors are IMX376 (rear secondary and
 # front) and IMX486 (rear main). Neither part has a vendor kernel driver on
 # this board - the stock firmware programs them from userspace - so these are
-# new mainline drivers and there is no existing symbol to turn on. =m for the
-# same reason as CCI: the base config builds CAMSS as a module.
-CONFIG_VIDEO_IMX376=m
-CONFIG_VIDEO_IMX486=m
+# new mainline drivers and there is no existing symbol to turn on.
+#
+# The whole stack is built in, not modular, and that is a deliberate reversal
+# of the =m lines above. The phone's rootfs on p61 is mounted read-only through
+# dm-verity (kernel command line: dm="system none ro,0 1 android-verity
+# /dev/mmcblk0p61"), so a kernel can only be tested by RAM-booting a boot image
+# (fastboot boot): there is nowhere to put a module that the booted kernel can
+# load, and the boot image carries no rootfs. Built in, the camera stack
+# travels inside boot.img and needs no write to any partition.
+#
+# VIDEO_DEV, V4L2_FWNODE and the VIDEOBUF2 helpers are set =y as well because
+# VIDEO_QCOM_CAMSS is not allowed to be more built-in than its dependencies;
+# the base config has them all =m.
+CONFIG_MEDIA_SUPPORT=y
+CONFIG_VIDEO_DEV=y
+CONFIG_VIDEO_V4L2=y
+CONFIG_V4L2_FWNODE=y
+CONFIG_VIDEOBUF2_CORE=y
+CONFIG_VIDEOBUF2_V4L2=y
+CONFIG_VIDEOBUF2_MEMOPS=y
+CONFIG_VIDEOBUF2_DMA_CONTIG=y
+CONFIG_VIDEOBUF2_VMALLOC=y
+CONFIG_VIDEO_QCOM_CAMSS=y
+CONFIG_I2C_QCOM_CCI=y
+CONFIG_VIDEO_IMX376=y
+CONFIG_VIDEO_IMX486=y
