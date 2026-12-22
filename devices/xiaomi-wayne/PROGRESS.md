@@ -1838,3 +1838,20 @@ run 50628787201.
   - **Radio still works with the patched blob:** `iw dev` -> `wlan0` associated to `Dev Hamid`, channel 11, `ath: regdomain 0x8348 dynamically updated by country element`.
   - **Device state left behind:** the phone's `/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin` is the patched blob; `/root/board-2.bin.stock` (`549f68bd…`) and `/root/board-2.bin.patched` (`f19dc430…`) are restore copies on the rootfs (not tmpfs). A reflash restores the stock file.
   - **Still open (own card):** wiring the blob into the image - a pinned vendor `source=`, the generator run in `build()`, a private install path and a `post-install` hook. It edits the shared `device-xiaomi-wayne/APKBUILD` that the modem and Bluetooth cards also touch, so it was not folded into this run.
+
+## 2026-12-22 (later) — Bluetooth WCN3990: hci0 up, BD address, scan sees a device — proven on the phone
+
+Task `t_8bcd42e6` (Bluetooth: WCN3990 serdev node for wayne), assignee `dbg-kernel`. This is the hardware half that blocked attempts 4 and 5; the phone is now on the mainline image and reachable, so it is checked, not claimed.
+
+**DT verdict (from attempt 4, unchanged):** wayne's DTS includes `sdm660-xiaomi-jasmine.dts` wholesale (`sdm660-xiaomi-wayne.dts:17`); jasmine defines `blsp2_uart1` with a `bluetooth` child (`compatible = "qcom,wcn3990-bt"`, supplies vddxo/vddrf/vddch0/vddio, `max-speed = 3200000`, jasmine.dts:143-159), and the published `xiaomi-wayne-boot.img` v0.6.42 DTB carries `/soc@0/serial@c1af000/bluetooth` with those values. **No kernel patch needed** — nothing in `devices/xiaomi-wayne/kernel/` was touched and no patch file was produced; see `/opt/data/cheip-os-work/t_8bcd42e6/README.md`.
+
+**Config** (sdm660_defconfig, tag v7.2.15-sdm660): `CONFIG_BT_QCOMSMD=m` (:193), `CONFIG_BT_HCIUART=m` (:183), `CONFIG_BT_HCIUART_QCA=y` (:191), `CONFIG_SERIAL_DEV_BUS=y` (:404). `hci_qca` matches `qcom,wcn3990-bt` (`hci_qca.c:2788`); WCN3990 soc data wants vddio/vddxo/vddrf/vddch0 (`hci_qca.c:2144-2159`) — exactly what the jasmine node provides. Firmware default `qca/crnv21.bin` (`hci_qca.c:256` `qca_get_firmware_name`; `:2413` firmware-name property), loaded via `msm-firmware-loader` from the `bluetooth` partition (`mmcblk0p38`); no blob packaged by this task.
+
+**Phone observation** (serial `884402d`, product `wayne` — identity gate passed; kernel `7.2.15-sdm660`, mainline image; read via `wayne-connect.sh ssh` over PC hop `100.86.22.114` -> `cheip@172.16.42.1`; nothing written, nothing flashed):
+- `uname -r` -> `7.2.15-sdm660` (mainline build running).
+- `dmesg | grep -i hci_qca` -> read-only probe denied: `dmesg: klogctl: Operation not permitted` (cheip user has no klogctl). Not a function failure; the functional checks below cover it.
+- `hciconfig -a` -> `hci0:` Type Primary, Bus UART, BD Address `02:00:5D:5E:9C:D2`, state `UP RUNNING PSCAN`, RX bytes 2647 / TX bytes 385210, errors 0, Manufacturer Qualcomm (29), BlueZ 5.88, HCI 5.0.
+- `bluetoothctl show` -> Controller `02:00:5D:5E:9C:D2` (public), Powered: yes, Discovering: no, Roles central+peripheral.
+- `bluetoothctl` interactive scan (~15 s, then `scan off` + `devices`) -> `Device 0C:C6:FD:40:5F:3A 21051182G`. One device seen.
+
+**Done criterion met:** `hci0` exists with a BD address (`02:00:5D:5E:9C:D2`) and `bluetoothctl scan` sees a device (`0C:C6:FD:40:5F:3A 21051182G`). No patch, no flash, no blob — the tree already ships the node and the running mainline image brings the controller up.

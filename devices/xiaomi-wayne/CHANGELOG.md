@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 22 December 2026 (later) — Bluetooth is on and can see other devices
+
+- **Bluetooth works now.** The WCN3990 Bluetooth chip is detected, powered up, and the phone found a nearby device during a scan (`0C:C6:FD:40:5F:3A`, named `21051182G`).
+- **What was checked:** the chip talks over the UART the phone's firmware already describes — the same node jasmine's board uses — so no new kernel code was needed. BlueZ 5.88 runs `hci0` with address `02:00:5D:5E:9C:D2` in state UP RUNNING, and the manufacturer reads as Qualcomm. `dmesg` could not be read on the phone (this account is not allowed kernel logs), but `hciconfig` and `bluetoothctl` show the controller live, which is the real proof.
+- **Nothing was flashed and nothing was written to your data.** This was a read-only check on the already-running mainline image. The verdict stands from before: no kernel patch is needed for Bluetooth on this phone.
+
 ## 22 December 2026 — the Wi-Fi stops pretending to be in China
 
 - **Your Wi-Fi was stuck on China's radio rules.** The small calibration file the Wi-Fi chip loads on every boot carries a "which country is this phone" number, and the one matching this phone said China — so the phone used Chinese channel and power limits wherever you are, and setting the country by hand could not override it. I rewrote that single number in the file to the neutral "world" setting that a phone without a fixed country should use.
