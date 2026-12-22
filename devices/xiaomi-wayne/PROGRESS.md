@@ -63,6 +63,15 @@ Caveat, stated plainly: this proves the renderer starts, draws at 1080x2160 and 
 
 Also merged: `c7c8601`, draw an app's surfaces bottom first, ported from `mas-ony/cheip-os` commit `d3301d7` (upstream PR #294), credit to Ony Octavianto.
 
+## 2026-12-22 (later) — what actually blocks deep sleep, and what blocks the camera
+Two read-only investigations, both written up as their own pages with the commands that produced each line.
+
+**Suspend (`SUSPEND.md`).** `/sys/power/mem_sleep` is `[s2idle]` — the kernel advertises no deep state at all — and `/sys/kernel/debug/suspend_stats` is `success: 0, fail: 0`, so no suspend has ever been attempted. The config already carries `CONFIG_SUSPEND`, `CONFIG_PM_SLEEP`, `CONFIG_PM_GENERIC_DOMAINS`, `CONFIG_ARM_PSCI_CPUIDLE`, `CONFIG_QCOM_RPMH` and `RPMHPD`; the only cpuidle driver is `psci_idle` with WFI and retention. Inference (unproven): a deep state needs a PSCI system-sleep description and firmware that supports it, which this tree does not have — a kernel gap, not a config toggle. Idle cost measured with Android frozen: 674 interrupts in 20 s. `remoteproc0=crashed` (modem), ADSP and CDSP running.
+
+**Camera (`CAMERA.md`).** CAMSS is up (`qcom-camss`, `platform:ca00020.camss`, CSIPHY0-2, CSID0-3, ISPIF0-3, VFE0/1 RDI) and so is CCI (`i2c-2`, `i2c-3`), but `media-ctl -p` shows **0** sensor entities and no camera client on I2C: the missing piece is the sensor driver and board DT, not the subsystem. Hardware is IMX486 rear main, IMX376 rear aux and front. Order: take the open SDM660 CAMSS fixes (upstream PR #270), then the draft IMX376 driver (PR #267, tested on jasmine not wayne), then one raw frame from VFE0 RDI0 with `yavta`, then the other two sensors.
+
+Neither investigation touched the device beyond reads: no suspend attempt, no reboot, no interface cycle.
+
 ## 2026-12-16
 ### The console image's rootfs is verified in the artifact, not just in theory
 Re-downloaded the current `ports` release image (`xiaomi-wayne.img.xz`,
