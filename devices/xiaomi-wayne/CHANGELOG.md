@@ -6,6 +6,14 @@ the phone.
 
 ---
 
+## 22 December 2026 (night) — Android apps start again after a reboot, and get the 48 GB storage
+
+- **Why Android stopped booting after the phone restarted.** The phone's bootloader had added `androidboot.mode=charger` to the boot line, and the Android container reads the same boot line as the phone. Android's startup script saw "charger mode" and only starts the battery-charging screen — it never starts the rest of Android. Nothing was broken in the images or the container: the phone simply had to be started differently. The container now gets its own copy of the boot line with "charger" changed to "normal", so Android always boots normally.
+- **The 48 GB storage really stays now.** Android's storage had silently slipped back to the tiny 5.6 GB system area: every time Android is stopped, the Waydroid program unmounts whatever is mounted on its `/data` folder. The 48 GB user-data area is now mounted at a different place that Waydroid does not unmount, and the script that sets up Android at boot writes this into both places Waydroid reads from.
+- **Proven on the phone:** Android starts to the home screen in about 50 seconds, the Settings app opens, `/data` reports 48 GB with only 1% used, and a screenshot of the home screen is a normal Android 13 launcher. The Android screen is drawn by the graphics chip.
+- **Also in this fix:** the boot script for Android on the Mi 6X (`waydroid-wayne.sh`) now carries all of this, so a fresh image gets the same result (device package version 9 → 10).
+- **Still open:** SystemUI crashed once during startup and restarted; touch, sound, camera and sensors inside Android, and Play Store sign-in, are not tested yet.
+
 ## 22 December 2026 — the 70 °C CPU trips now actually slow the phone down
 
 - **Before, the hot-CPU protection only reached half the phone.** The four CPU temperature zones were wired to throttle one CPU cluster, and the power-cluster zone throttled nothing at all — its 70 °C trip did nothing.

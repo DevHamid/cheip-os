@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=9
+pkgrel=10
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -109,7 +109,9 @@ package() {
 	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
-	# userdata partition. Idempotent, re-run before waydroid-container starts.
+	# userdata partition (mounted outside /var/lib/waydroid/data), a
+	# sanitised /proc/cmdline for the bootloader's charger mode. Idempotent,
+	# re-run before waydroid-container starts.
 	install -Dm755 "$srcdir"/waydroid-wayne.sh \
 		"$pkgdir"/usr/libexec/waydroid-wayne.sh
 	# This image boots busybox init with OpenRC services (/sbin/init is busybox,

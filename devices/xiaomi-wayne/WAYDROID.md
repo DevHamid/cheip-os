@@ -10,24 +10,27 @@ what follows is only what is true on *this* phone.
 | item | state |
 |---|---|
 | `waydroid` package | installed, **1.6.3** (`/usr/sbin/waydroid`) |
-| container state | **boots**: stock arm64 LineageOS 20.0 images in `/var/lib/waydroid/images`, `sys.boot_completed=1`, launcher running, 94 processes |
+| container state | **boots**: stock arm64 LineageOS 20.0 images in `/var/lib/waydroid/images`, `sys.boot_completed=1` in ~50 s, launcher running, `com.android.settings` launches (`topResumedActivity`) |
+| renderer | **GPU** — `ro.hardware.egl=mesa`, `ro.hardware.gralloc=gbm`, `minigbm_gbm_mesa` (`freedreno, FD512, Mesa 26.0.8`) |
+| `/data` | the **48 GB userdata partition** (`mmcblk1p64`), mounted on the host at `/var/lib/waydroid/userdata` and bound into the container as `/data`; `/data/media/0` exists (media_rw) |
 | kernel prerequisites | present and verified (below) |
 | system image | stock `lineage-20.0-20260927-VANILLA` (hash-verified); the sandboxed-Play build `waydroid-sandbox-1` is separate |
 | container ever booted on wayne | **yes, 2026-12-22** — see "What it took to boot" |
 | Play Store sign-in | not possible yet — needs the GmsCore compatibility layer, which does not exist |
-| storage headroom | 2.25 GiB of images against a 5.6 GB rootfs: ~0.5 GiB left for apps |
+| storage headroom | apps live on the 48 GB `/data`, not on the 5.6 GB rootfs |
 
 ## What it took to boot (2026-12-22, measured)
 
-Three things, in this order:
+Five things, in this order (all applied by
+`pmaports/device-xiaomi-wayne/waydroid-wayne.sh`, run at boot by
+`/etc/local.d/waydroid-wayne.start`):
 
 1. **`cgroup:ro` → `cgroup:mixed`.** The live
    `/var/lib/waydroid/lxc/waydroid/config` (from the package's
    `/usr/lib/waydroid/data/configs/config_base`) mounted the container's
    `/sys/fs/cgroup` read-only, so Android init failed every
    `createProcessGroup` with `Read-only file system`. The template is shipped by
-   the waydroid package, not by this repo: until it changes there, edit both
-   files on the device.
+   the waydroid package, not by this repo: edit both files on the device.
 2. **Start the session detached.** A `waydroid session start` launched from an
    SSH command dies with that command and takes the container with it
    (`setsid waydroid session start </dev/null` as `cheip`, with
@@ -42,9 +45,47 @@ Three things, in this order:
    Fixed in `shell/src/ctl_wl.rs` (PR #1). Until an image carries it,
    `/etc/local.d/waydroid-vram.start` writes `1024` to `/run/cheip-vram`, the
    knob the same function reads.
+4. **`/proc/cmdline` must not say `androidboot.mode=charger`.** The bootloader
+   appended `androidboot.mode=charger` to the kernel command line on the
+   16:26 boot; a container sees the host `/proc/cmdline`, so Android init inside
+   it set `ro.bootmode=charger` and queued only the `charger` trigger instead of
+   `late-init`. `late-init` is what fires `early-fs`/`fs`/`post-fs`/`post-fs-data`/`boot`,
+   so zygote and everything after never started and init sat in `epoll_wait`
+   forever (last log line: `init: processing action (charger) from (/system/etc/init/hw/init.rc:1183)`).
+   Fixed by bind-mounting `/var/lib/waydroid/cmdline` (host `/proc/cmdline`
+   with `androidboot.mode=charger` replaced by `androidboot.mode=normal`) over
+   `proc/cmdline` in the container. It must be a **read-write** bind: init's
+   first stage does `chmod("/proc/cmdline", 0440)` and aborts the boot
+   (`init: chmod("/proc/cmdline", 0440) failed Read-only file system`,
+   `init: Init encountered errors starting first stage, aborting`,
+   `init: InitFatalReboot: signal 6`) if the file is read-only.
+5. **`/data` must be mounted somewhere waydroid does not unmount.** Waydroid's
+   `container stop` calls `umount_all(args, tools.config.defaults["data"])`
+   ("Backwards compatibility", `tools/actions/container_manager.py`), where
+   `defaults["data"] = defaults["work"] + "/data"` = `/var/lib/waydroid/data`,
+   and silently unmounts anything mounted there (kernel log:
+   `EXT4-fs (mmcblk1p64): unmounting filesystem`). The 48 GB userdata
+   partition is therefore mounted at `/var/lib/waydroid/userdata` (fstab entry)
+   and bound into the container as `data` with
+   `lxc.mount.entry = /var/lib/waydroid/userdata data none bind,create=dir 0 0`,
+   written to both the live config and `config_base` (the live config is only
+   updated by `waydroid upgrade`/init, not on every container start).
 
-Open issue: `com.android.systemui` raises an ANR dialog while the launcher is
-focused — the display/present path, not the container.
+Also needed for the Home screen to work: `/data/media/0` (Android's internal
+storage root) must exist — Waydroid formats `/data` but never creates it; PR #13
+creates it with owner `media_rw` (1023:1023) and mode 2775.
+
+Measured after all five: `waydroid status` → Session RUNNING, Container RUNNING,
+IP `192.168.240.112`; inside the container `df -h /data` →
+`/dev/mmcblk1p64 48G 21M 48G 1%`; `sys.boot_completed=1`; `screencap` of the
+launcher is a normal Android 13 home screen (wallpaper, clock widget, dock,
+status bar); `am start -n com.android.settings/.Settings` makes it
+`topResumedActivity`.
+
+Open issue: one `com.android.systemui` crash at boot (`AppOpsControllerImpl`
+NullPointerException, pid 592) followed by a restart; systemui comes back and
+the launcher renders. `com.android.systemui` had an ANR dialog while the launcher
+is focused — the display/present path, not the container.
 
 ## Kernel prerequisites (measured on the phone, 2026-12-21)
 
@@ -119,5 +160,7 @@ privilege shape, not a working Play stack. Details and the go/no-go gate:
 4. Only then look at Play sign-in, which depends on the framework layer from
    `docs/waydroid-play-user-guide.md` §5, not on the image alone.
 
-Nothing above has been run on wayne yet; steps 1-3 are the live test that is
+Done so far on the live phone (2026-12-22, stock images, nothing flashed):
+container boots, launcher renders on the GPU, Settings launches, `/data` is the
+48 GB userdata partition. Touch input, audio, camera, sensors and Play are
 still open.
