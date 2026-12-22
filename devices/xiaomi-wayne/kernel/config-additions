@@ -55,3 +55,11 @@ CONFIG_I2C_QCOM_CCI=m
 # symbol is added here. cpufreq-dt binds via the opp-v2 fallback path
 # (cpufreq-dt-platdev.c:236) because sdm660 is not in the blocklist.
 CONFIG_SDM_CPU_OSM_660=y
+
+# The three cameras (patch 0008). The sensors are IMX376 (rear secondary and
+# front) and IMX486 (rear main). Neither part has a vendor kernel driver on
+# this board - the stock firmware programs them from userspace - so these are
+# new mainline drivers and there is no existing symbol to turn on. =m for the
+# same reason as CCI: the base config builds CAMSS as a module.
+CONFIG_VIDEO_IMX376=m
+CONFIG_VIDEO_IMX486=m
