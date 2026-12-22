@@ -32,9 +32,36 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 49699961189 | DTS check | `idle/t6e7290d5-interim` `8d34b51` | assert the idle states in the built DTB after dropping power collapse | **success** — DTB 2.53 s, 59,901 B; decoded DTB has two retention states (`0x02`) and one phandle per CPU |
 | 50597004512 | Port images | `ui: cheip`, `ui-skia` `8cdb97e` | first phone build with the Skia renderer (`device-skia`) | **failure** — `skia-bindings` 0.157.0 source build died 137/1134 files in: `/usr/include/c++/13/bits/chrono.h:1242: error: unknown type name _GLIBCXX_TIME_BITS64_ABI_TAG` (host libstdc++ mixed with the sysroot's) |
 | 50628787201 | Port images | `ui: cheip`, `ui-skia` — branch head `8cdb97e`, not `b05a978` | Skia renderer build after the `cross-env.sh` fix | **failure** — the same `chrono.h:1242` error: the branch was still at `8cdb97e`, so the run compiled the *unfixed* script (see below) |
+| 50956638364 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `56038c9` | first image with Skia for aarch64, the wayne `shell.env` and the vram guard | **success** — `image (xiaomi-wayne)` 376,894,070 B, `port-shell-aarch64` 27,305,622 B |
+| 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | dispatched |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
+
+## 2026-12-22
+### Skia draws the shell on the GPU — proven on the phone, no flash needed
+The renderer question did not need a 5.9 GB system flash. `port-shell-aarch64` from run 50956638364 was downloaded to the owner's PC (27,305,622 B, sha256 `5d3cee61…`), copied to the phone, the old binary saved with `cp -a /usr/bin/cheip-shell /usr/bin/cheip-shell.bak-software`, the new one installed over it, `/var/lib/cheip/shell.env` replaced with the repo copy, and `rc-service cheip-shell restart`.
+
+The first start still said `Using Software renderer`. Cause found: `/var/lib/cheip/gpu-ui-off`, a 0-byte file created by hand at 01:27 when the CPU renderer was the workaround. It is not in the repo, and nothing in the image creates it. Removed, restarted:
+
+```
+Using Skia OpenGL renderer
+Rendering at 1080x2160
+cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+wayland: apps connect to wayland-1
+```
+
+Measured, because the screen itself can only be judged by the owner: the 200 log lines before Skia carry **22** `libinput … event processing lagging behind` warnings; after Skia took over, **0** (`grep -c` on each side of the marker line). That warning was the CPU renderer starving the input thread, so the GPU path is the fix and not merely a faster one. No panics; the process stays up; MemAvailable 2.0 GB, SwapFree 2.07 GB.
+
+Caveat, stated plainly: this proves the renderer starts, draws at 1080x2160 and no longer starves input. Whether glyphs land in the right place is still the owner's observation — there is no capture path on this phone (no fbdev behind a DSI connector, and the Recents pictures live in memory, not on disk).
+
+### Four real bugs found while wiring the fixes
+- **The image is busybox init with OpenRC, and the package shipped systemd units.** `/sbin/init` → `/usr/bin/busybox`, `/etc/init.d/local` is OpenRC, `systemctl list-unit-files | grep waydroid` is empty. So `wayne-audio-route.service` never ran: the speaker route was never applied at boot, only when run by hand. Fixed by `/etc/local.d/wayne-audio-route.start` (PR #7, merged `9931709`), guarded on `/proc/asound/card0`.
+- **Nothing ran `waydroid-wayne.sh`**, so the GPU props, `cgroup:mixed` and the `/data` bind existed only as hand-typed state on this one phone and a system flash would have wiped them. Fixed by `/etc/local.d/waydroid-wayne.start`, same PR.
+- **Auto-rotate never worked.** `qcom-smgr-accel` (`iio:device2`) exposes no `in_accel_x_raw` — only `in_accel_sampling_frequency`, `in_accel_scale` and `scan_elements/*`, with `buffer/enable` at `0` — while `ctl_rotate.rs` looked for `in_accel_x_raw`. It now falls back to reading `/dev/iio:deviceN` and decoding the record (PR #8, merged `b50aadc`); the read is non-blocking with a 500 ms cap, so a sensor that is not streaming cannot park the rotate poll and freeze the shell.
+- **"6 GB of RAM" was RAM plus swap.** MemTotal 3,594,420 kB + SwapTotal 3,145,720 kB, added by the memory card on purpose but printed as one number. The label now says RAM and swap separately (PR #9, merged `277a89d`). The stray 1 GB `/swapfile` on eMMC — not in fstab, against this port's own "no swap file on storage, it stalls the phone" rule — was removed. Swap is 2 GB zram, which `system/cheip-shell.initd` re-creates at boot from `/var/lib/cheip/zram` (checked: the boot path already exists, so no device hook was needed).
+
+Also merged: `c7c8601`, draw an app's surfaces bottom first, ported from `mas-ony/cheip-os` commit `d3301d7` (upstream PR #294), credit to Ony Octavianto.
 
 ## 2026-12-16
 ### The console image's rootfs is verified in the artifact, not just in theory
