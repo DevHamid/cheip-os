@@ -1,11 +1,11 @@
 # Wi-Fi (WCN3990) — which board file this phone uses
 
-**State: identified offline, not yet observed on hardware.** No phone is attached
-to the bridge during this run (SSH to the PC at `100.86.22.114` times out), so
-every claim below comes from the kernel at tag `v7.2.15-sdm660`, from the shipped
-firmware packages, or from a named third-party hardware report. The one value
-only the phone can supply is in §4, together with the exact dmesg line that
-prints it.
+**State: observed on hardware, 2026-12-22.** Both variables were proven on serial
+`884402d`, kernel `7.2.15-sdm660` `#3-xiaomi-wayne`, over `wayne-connect.sh ssh`:
+the board fetch (the QMI pair and the CN regdomain) and the patched-blob boot
+(phy `99`, world-roaming, CN gone). The evidence is in the dated sections at the
+bottom; §1-§5 are the offline analysis that produced the change and §7 is the
+procedure with the one step hardware contradicted already corrected.
 
 ## 1. The driver side is already right
 
@@ -120,11 +120,11 @@ variable.
 ## 6. What the image is still missing
 
 `postmarketos-base-82-r0` depends on neither `iw` nor `wireless-regdb` (pmOS
-master aarch64 `APKINDEX`), so on the current image `iw dev` and `iw reg get`
-are `iw: not found` — the acceptance commands cannot even run. Alpine
-edge/main aarch64 has `iw 6.17-r0` (`provides: cmd:iw`) and
-`wireless-regdb 2025.10.07-r0`. Add at least `iw` to
-`pmaports/device-xiaomi-wayne/APKBUILD` before the hardware test.
+master aarch64 `APKINDEX`), so the first image could not run the acceptance
+commands at all (`iw: not found`). **Fixed:** `iw` and `wireless-regdb` are in
+`pmaports/device-xiaomi-wayne/APKBUILD` `depends` on `main`, and the running
+image proves it - `apk info -W /usr/sbin/iw` answers
+`/usr/sbin/iw is owned by iw-6.17-r0`.
 
 `firmware-5.bin` in the firmware package is a 60-byte stub and `wlanmdsp.mbn` is
 not in it, so the WLAN DSP firmware has to come from the stock modem partition
@@ -141,10 +141,15 @@ BDF problem.
    reach `board-2.bin` with no `failed to fetch board data` (`core.c:1546`), and
    `iw dev` must list `wlan0`.
 2. **Variable B, regulatory domain.** Swap only the blob:
-   `cp board-2.bin /usr/lib/firmware/ath10k/WCN3990/hw1.0/` then
-   `modprobe -r ath10k_snoc && modprobe ath10k_snoc` (or reboot). `iw reg get`
-   must stop reporting CN; with `0x6C` it reports world-roaming until userspace
-   sets a country, and then that country sticks.
+   `cp board-2.bin /usr/lib/firmware/ath10k/WCN3990/hw1.0/` and then
+   **reboot**. `iw reg get` must stop reporting CN; with `0x6C` it reports
+   world-roaming until userspace sets a country, and then that country sticks.
+   **Do not try `modprobe -r ath10k_snoc` (2026-12-22):** the *unload* hangs
+   forever in `ath10k_snoc_free_resources` ->
+   `qcom_unregister_ssr_notifier` -> `synchronize_srcu`, leaves a D-state
+   writer that stalls module autoload for the whole system, and needs a reboot
+   anyway. An earlier reload did complete, so it is not even a reliable test -
+   treat a board-file change as boot-time, or install it at build time (§8).
 
 Read-only probe, no writes to the device:
 `/opt/data/cheip-os-work/t_a4a09514/wifi-probe.sh`.
@@ -218,3 +223,145 @@ The two owners: `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` associates at bo
 `wayne-wifi-nm.sh` (device package, `/etc/local.d/wayne-wifi-nm.start`) copies the PSK out of the supplicant config into an NM profile named after the SSID, sets autoconnect, then stops and disables the standalone supplicant so exactly one process owns `wlan0`. The secret never leaves the phone: the script reads it from the existing file and hands it to NM's own keyfile; nothing is printed and nothing is committed.
 
 Not yet proven on hardware: the fix needs a reboot to be observed (a fresh boot must associate, and still be associated well past the 35-minute mark). Until that observation exists, Wi-Fi on this port stays **association-only** and large files still come over the USB gadget.
+
+## 8. 2026-12-22 — on the phone: the board fetch, and the CN pin removed
+
+Card `t_d415f0be`. Live, serial `884402d`, kernel `7.2.15-sdm660`
+`#3-xiaomi-wayne`, over `wayne-connect.sh ssh`.
+
+### Variable A — board fetch, passed with no flash and no writes
+
+`/var/log/cheip-kmsg.log`, comma field 2 = uptime seconds:
+
+```
+6,736,27682407,-;ath10k_snoc 18800000.wifi: qmi chip_id 0x140 chip_family 0x4002 board_id 0xff soc_id 0x40050000
+6,737,27682433,-;ath10k_snoc 18800000.wifi: qmi fw_version 0x101c821a fw_build_timestamp 2019-07-25 03:17 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HL.1.0.1.c2-00538-QCAHLSWMTPLZ-1.214870.1
+6,750,29605133,-;ath10k_snoc 18800000.wifi: wcn3990 hw1.0 target 0x00000008 chip_id 0x00000000 sub 0000:0000
+6,753,29636297,-;ath10k_snoc 18800000.wifi: htt-ver 3.58 wmi-op 4 htt-op 3 cal file max-sta 32 raw 0 hwcrypto 1
+7,755,29721409,-;ath: EEPROM regdomain: 0x809c
+```
+
+- The QMI pair, verbatim: `board_id 0xff chip_id 0x140 chip_family 0x4002
+  soc_id 0x40050000`. §4's expected pair, so step 3 of the name lookup lands on
+  `bus=snoc,qmi-board-id=ff`, which the installed container has.
+- No `failed to fetch board data` (`core.c:1546`) anywhere in the log, and the
+  firmware reaches `htt-ver 3.58`. The positive value is
+  `EEPROM regdomain: 0x809c`: that number exists only in the `ff` image's header
+  (`0x14`), so the container was fetched and parsed. There is no "board fetched"
+  banner to look for — `ath10k_dbg(..., "using board api %d")` is a `dev_dbg`
+  and is compiled out of this build.
+- `iw dev` lists `wlan0`, associated (`ssid Dev Hamid`, channel 11).
+  `iw reg get`: global `country US`, `phy#0 country CN: DFS-FCC` — the pin is
+  real, so Variable B has a defect to fix.
+- The prerequisite of the card was already satisfied by the running image:
+  `apk info -W /usr/sbin/iw` -> `/usr/sbin/iw is owned by iw-6.17-r0` (§6).
+
+### The blob, regenerated rather than copied
+
+Pulled the installed file (`sha256 549f68bd…`, §2) and ran the generator now in
+`devices/xiaomi-wayne/tools/wayne-wifi-bdf.py`:
+
+```
+$ wayne-wifi-bdf.py decode stock-board-2.bin
+stock-board-2.bin: 480048 bytes, 25 images
+  bus=snoc,qmi-board-id=ff   len=19152 off=0x070860 regd@0x14=0x809c chk@0x0a=0x8255 ok
+xor invariant: 25/25 images pass
+$ wayne-wifi-bdf.py patch stock-board-2.bin board-2.bin bus=snoc,qmi-board-id=ff 0x6C
+patched bus=snoc,qmi-board-id=ff: regd 0x809c -> 0x006c, chk 0x8255 -> 0x02a5
+xor invariant: 0xffff ok, 480048 bytes
+sha256 f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c
+```
+
+That hash is byte-identical to the offline artifact from card `t_a4a09514`, so
+the 4 changed bytes are exactly the intended two u16 words.
+
+### `modprobe -r` is the wrong lever — the unload hangs
+
+First attempt (see the push pitfall below) installed an empty file and reloaded
+cleanly; second attempt installed the verified blob and `modprobe -r
+ath10k_snoc` never returned:
+
+```
+27843 D     7:00   modprobe -r ath10k_snoc
+# /proc/27843/stack
+__synchronize_srcu <- synchronize_srcu <- srcu_notifier_chain_unregister
+  <- qcom_unregister_ssr_notifier [qcom_common] <- ath10k_snoc_free_resources
+  <- ath10k_snoc_remove <- platform_remove <- driver_detach <- bus_remove_driver
+```
+
+`wlan0` was already gone, and a D-state writer stalls module autoload for every
+other subsystem, so the reboot that Wi-Fi needed anyway also cleared it. The
+lesson: on this port a board-file change is a **boot-time** test (or a build-time
+install), never a reload — and it is not even a reliable A/B, because the reload
+that ran with a 0-byte file completed in seconds.
+
+**Push pitfall:** `wayne-connect.sh ssh "cat > /tmp/f" < local` does *not* carry
+stdin over the two hops — the file arrived **0 bytes with rc=0**. Ship a
+compressed blob as an argument (`echo <b64 of gzip -9> | base64 -d | gunzip >
+/tmp/f`, 39 KB of base64 for 480 KB) and check `sha256sum` on the phone before
+installing. That accident produced a useful negative: with no board file at all
+the driver logs `failed to fetch board-2.bin or board.bin from
+ath10k/WCN3990/hw1.0` and *still* reports `EEPROM regdomain: 0x809c` /
+`Country alpha2 being used: CN`, i.e. the CN value survives with nothing on
+disk — which is why the boot with the patched file is the decisive test.
+
+### Variable B — regdomain, passed on the next boot
+
+Patched blob installed at `/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin`
+(`sha256 f19dc430…` confirmed on the device), then `sync; echo b >
+/proc/sysrq-trigger`:
+
+```
+7,741,31314021,-;ath: EEPROM regdomain: 0x6c
+7,742,31314028,-;ath: EEPROM indicates we should expect a direct regpair map
+7,743,31314037,-;ath: Country alpha2 being used: 00
+7,744,31314042,-;ath: Regpair used: 0x6c
+7,751,37409629,-;ath: EEPROM regdomain: 0x8348
+7,752,37409642,-;ath: EEPROM indicates we should expect a country code
+7,757,37409681,-;ath: regdomain 0x8348 dynamically updated by country element
+```
+
+`iw reg get`:
+
+```
+global
+country US: DFS-FCC            (userspace / the AP's country element)
+phy#0
+country 99: DFS-UNSET
+	(2402 - 2472 @ 40), (N/A, 20), (N/A)
+	(2457 - 2482 @ 40), (N/A, 20), (N/A), PASSIVE-SCAN
+	(5140 - 5360 @ 80), (N/A, 30), (N/A), PASSIVE-SCAN
+	(5460 - 5860 @ 80), (N/A, 30), (N/A), PASSIVE-SCAN
+```
+
+- `0x6C` is a world SKU: `is_wwr_sku()` (`regd.c:198`) accepts any
+  `WORLD_SKU_PREFIX` value, and `ath_world_regdomain()` maps `0x67/0x68/0x6A/0x6C`
+  to `ath_world_regdom_67_68_6A_6C` (`regd.c:107`) — alpha2 `"99"`,
+  `ATH_2GHZ_CH01_11 + ATH_2GHZ_CH12_13 + ATH_5GHZ_ALL`, exactly the four rules
+  printed above. CN is gone.
+- The mechanism, so nobody expects the phy to follow `iw reg set`: ath registers
+  the wiphy `REGULATORY_STRICT_REG | REGULATORY_CUSTOM_REG` and, for a world SKU,
+  applies its own `ath_world_regdomain()` plus `REGULATORY_COUNTRY_IE_FOLLOW_POWER`
+  (`regd.c:633-654`). The phy therefore keeps ath's world rule set and follows
+  the AP's country element; the country a user sets lands in the **global**
+  regdomain. Before the patch the same phy was `country CN` and the global was
+  overridden by it.
+- `iw reg set` is no longer refused: `iw reg set DE` moved the global rule set to
+  an ETSI one (`2400-2472 @20`, `5150-5250 @100`, `5850-5875 @25`) and cfg80211
+  kept it — later `iw reg set US` and `iw reg set 00` still printed
+  `country 98: DFS-UNSET` with the same rules, i.e. the user's country sticks
+  instead of being replaced by a pinned CN regdomain.
+- The radio still works with the patched blob: `iw dev` -> `wlan0` associated to
+  `Dev Hamid`, channel 11, and the AP's country element is applied
+  (`regdomain 0x8348 dynamically updated by country element`).
+
+### Device state this left behind
+
+- `/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin` on the phone is the patched
+  blob. Restore copies live on the rootfs, not in tmpfs:
+  `/root/board-2.bin.stock` (`549f68bd…`) and `/root/board-2.bin.patched`
+  (`f19dc430…`). A reflash puts the stock file back, which is why step 4 of the
+  card — generating the blob in `build()` and installing it from the device
+  package — is the change that makes this survive, and why it is its own card:
+  it touches the shared `device-xiaomi-wayne/APKBUILD` that the modem and
+  Bluetooth work also edits.
