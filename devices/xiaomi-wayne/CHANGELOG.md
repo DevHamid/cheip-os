@@ -6,6 +6,14 @@ the phone.
 
 ---
 
+## 22 December 2026 — the Wi-Fi stops pretending to be in China
+
+- **Your Wi-Fi was stuck on China's radio rules.** The small calibration file the Wi-Fi chip loads on every boot carries a "which country is this phone" number, and the one matching this phone said China — so the phone used Chinese channel and power limits wherever you are, and setting the country by hand could not override it. I rewrote that single number in the file to the neutral "world" setting that a phone without a fixed country should use.
+- **Proven on the phone, not assumed.** The Wi-Fi chip reports its hardware identity as `0x140 / 0x4002 / board 0xff` — exactly what this chipset should report — the calibration file loads at boot, and after the change the country readout is no longer China: it is the neutral world set, and setting a country by hand now sticks.
+- **One thing to know: this cannot be changed by reloading the driver on this phone.** Asking the system to unload the Wi-Fi driver hangs inside the kernel and stays stuck until the phone restarts, so the file is a boot-time thing. The phone was restarted once for this; nothing else on it was touched, and Wi-Fi still connects to your network afterwards.
+- **Still open:** the new calibration file was put on your phone by hand this time, so a fresh image would bring the old one back. Making the new file part of the image is the next step — it means editing the same build file the modem and Bluetooth work also changes, so it is planned as its own task.
+- **If anything ever looks wrong:** the original file is saved on the phone at `/root/board-2.bin.stock` and the new one at `/root/board-2.bin.patched`.
+
 ## 22 December 2026 (late night) — Android runs at full speed on the graphics chip
 
 - **Android was drawing every picture with the processor.** The Android container had been left on its built-in software graphics setting, so every frame of every app was painted on the CPU. That is what made Android feel like it was running through treacle, and part of why the phone warmed up while Android was on screen.
