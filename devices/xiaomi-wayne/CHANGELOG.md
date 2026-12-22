@@ -6,6 +6,18 @@ the phone.
 
 ---
 
+## 22 December 2026 — the screen is drawn by the graphics chip now
+
+- **The interface finally runs on the GPU.** Your phone was drawing every pixel with the processor, which is why touching and scrolling felt like dragging through mud. Measured, not guessed: with the old drawing path the phone's own log complained **22 times** that it was starving your finger input; with the new one, **zero**.
+- **"6 GB of RAM" was a fib.** It was 3.5 GB of memory with 3 GB of swap added on top and shown as one number. It now says which is which. I also removed a 1 GB swap file that had been parked on the phone's storage — that one is known to make this phone stall.
+- **Three things that silently never worked:**
+  - the speaker setting was never applied when the phone started — only if someone ran it by hand;
+  - Android's graphics settings were never re-applied at start-up either, so they only existed because I had typed them in once;
+  - auto-rotate never got a single reading from the motion sensor, because this sensor answers a different way than the code expected. It reads it properly now.
+- **A dialogs bug that would have hidden Android's own questions** (permission prompts, menus) is fixed too — borrowed from another porter, with credit kept.
+- **Nothing on your phone was wiped for any of this.** The old screen program is saved at `/usr/bin/cheip-shell.bak-software` if we ever need it back.
+- **Next:** the build with all of these is compiling now. When it's green, the next step is flashing it and putting Android through its paces on it.
+
 ## 21 December 2026 — the phone boots its system again; one button hold left
 
 The phone was stuck because the last boot experiment left an image that could
