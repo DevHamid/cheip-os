@@ -47,4 +47,12 @@
 		done
 	fi
 } > /etc/wayne-modem-control-plane 2>&1
+# Wi-Fi board file: lay the world-regdomain WCN3990 board blob (generated at
+# build time into /usr/share/wayne/ath10k/board-2.bin) over the stock jasmine
+# one, whose regdomain field pins the phy to CN. Idempotent: an apk upgrade of
+# the firmware package restores the stock file, so re-running this re-overlays.
+if [ -f /usr/share/wayne/ath10k/board-2.bin ]; then
+	install -Dm644 /usr/share/wayne/ath10k/board-2.bin \
+		/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin
+fi
 exit 0

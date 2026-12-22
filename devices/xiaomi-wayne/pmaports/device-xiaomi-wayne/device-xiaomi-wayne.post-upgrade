@@ -1,0 +1,12 @@
+#!/bin/sh
+# Wi-Fi board file: after an upgrade, lay the world-regdomain WCN3990 board
+# blob (generated at build time into /usr/share/wayne/ath10k/board-2.bin)
+# back over the stock jasmine one, whose regdomain field pins the phy to CN.
+# An apk upgrade of firmware-xiaomi-jasmine_sprout restores the stock file, so
+# this hook must re-run and be idempotent: cp overwrites the installed path, so
+# re-running it is harmless.
+if [ -f /usr/share/wayne/ath10k/board-2.bin ]; then
+	install -Dm644 /usr/share/wayne/ath10k/board-2.bin \
+		/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin
+fi
+exit 0
