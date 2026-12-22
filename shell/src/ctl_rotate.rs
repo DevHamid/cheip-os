@@ -16,17 +16,151 @@ static WANTED: AtomicU32 = AtomicU32::new(0);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static SCREEN_ON: AtomicBool = AtomicBool::new(true);
 
+/// O_NONBLOCK, spelled out: libc is an optional dependency of this crate (pulled
+/// in for the native desktop build only), and the flag is the same value on
+/// every Linux architecture.
+const O_NONBLOCK: i32 = 0o4000;
+
 thread_local! {
     static NOW: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
 }
 
 fn accel_dir() -> Option<std::path::PathBuf> {
-    std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).find(|p| p.join("in_accel_x_raw").exists())
+    let devices: Vec<_> = std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).collect();
+    // Keep the legacy raw sysfs path first; Wayne's SSC device has only scan elements.
+    devices.iter().find(|p| p.join("in_accel_x_raw").exists()).cloned().or_else(|| {
+        devices.into_iter().find(|p| {
+            let scan = p.join("scan_elements");
+            let channels = ["x", "y", "z"].iter().all(|axis| scan.join(format!("in_accel_{axis}_en")).exists());
+            let named = std::fs::read_to_string(p.join("name")).ok().is_some_and(|n| n.to_ascii_lowercase().contains("accel"));
+            channels && (named || scan.join("in_accel_x_index").exists())
+        })
+    })
 }
 
 fn read(dir: &std::path::Path, axis: &str) -> Option<f32> {
     std::fs::read_to_string(dir.join(format!("in_accel_{axis}_raw"))).ok()?.trim().parse().ok()
+}
+
+#[derive(Clone, Copy)]
+struct ChannelLayout {
+    index: usize,
+    storage_bytes: usize,
+    shift: u32,
+}
+
+fn channel_layout(scan: &std::path::Path, axis: &str) -> Option<ChannelLayout> {
+    let prefix = format!("in_accel_{axis}");
+    let index = std::fs::read_to_string(scan.join(format!("{prefix}_index"))).ok()?.trim().parse().ok()?;
+    let ty = std::fs::read_to_string(scan.join(format!("{prefix}_type"))).ok()?;
+    let (endian, spec) = ty.trim().split_once(':')?;
+    if endian != "le" { return None; }
+    let (signed_bits, shift) = spec.split_once(">>").unwrap_or((spec, "0"));
+    let shift = shift.parse().ok()?;
+    let (signed, widths) = signed_bits.split_once('/')?;
+    if !signed.starts_with('s') { return None; }
+    let storage_bits: usize = widths.parse().ok()?;
+    let real_bits: usize = signed[1..].parse().ok()?;
+    if storage_bits == 0 || storage_bits % 8 != 0 || real_bits == 0 || real_bits > storage_bits || shift >= 16 {
+        return None;
+    }
+    Some(ChannelLayout { index, storage_bytes: storage_bits / 8, shift })
+}
+
+fn decode_record(record: &[u8], layout: [ChannelLayout; 3]) -> Option<(f32, f32, f32)> {
+    let mut values = [0.0; 3];
+    for (slot, channel) in values.iter_mut().zip(layout) {
+        if channel.storage_bytes != 2 { return None; }
+        let offset = channel.index.checked_mul(channel.storage_bytes)?;
+        let bytes = record.get(offset..offset.checked_add(2)?)?;
+        let raw = i16::from_le_bytes([bytes[0], bytes[1]]) >> channel.shift;
+        *slot = raw as f32;
+    }
+    Some((values[0], values[1], values[2]))
+}
+
+fn buffered_read(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
+    use std::io::Read;
+    let scan = dir.join("scan_elements");
+    let layout = [channel_layout(&scan, "x")?, channel_layout(&scan, "y")?, channel_layout(&scan, "z")?];
+    let scale: f32 = std::fs::read_to_string(dir.join("in_accel_scale")).ok()?.trim().parse().ok()?;
+    let record_len = layout.iter().map(|c| c.index.checked_add(1)?.checked_mul(c.storage_bytes)).collect::<Option<Vec<_>>>()?.into_iter().max()?;
+    for axis in ["x", "y", "z"] {
+        std::fs::write(scan.join(format!("in_accel_{axis}_en")), "1").ok()?;
+    }
+    if let Ok(frequency) = std::fs::read_to_string(dir.join("in_accel_sampling_frequency")) {
+        std::fs::write(dir.join("in_accel_sampling_frequency"), frequency.trim()).ok()?;
+    }
+    let enable = dir.join("buffer/enable");
+    std::fs::write(&enable, "1").ok()?;
+    let result = (|| {
+        let number = dir.file_name()?.to_str()?.strip_prefix("iio:device")?;
+        // Non-blocking on purpose: a plain read on a sensor that has not started
+        // streaming would park the rotate poll for good, and the shell with it.
+        // Poll for at most half a second, then give up and leave the screen as
+        // it is - a stale rotation beats a frozen phone.
+        let mut device = {
+            use std::os::unix::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(O_NONBLOCK)
+                .open(format!("/dev/iio:device{number}"))
+                .ok()?
+        };
+        let mut record = vec![0; record_len];
+        let mut filled = 0;
+        for _ in 0..50 {
+            if filled >= record_len {
+                break;
+            }
+            match device.read(&mut record[filled..]) {
+                Ok(0) => break,
+                Ok(n) => filled += n,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                Err(_) => return None,
+            }
+        }
+        if filled < record_len {
+            return None;
+        }
+        let (x, y, z) = decode_record(&record, layout)?;
+        Some((x * scale, y * scale, z * scale))
+    })();
+    // A failed open/read must not leave the SSC buffer sampling.
+    if std::fs::write(enable, "0").is_ok() { result } else { None }
+}
+
+fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
+    if dir.join("in_accel_x_raw").exists() {
+        Some((read(dir, "x")?, read(dir, "y")?, read(dir, "z")?))
+    } else {
+        buffered_read(dir)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode_record, ChannelLayout};
+
+    #[test]
+    fn decodes_channels_at_scan_indices_and_applies_signed_shift() {
+        let layout = [
+            ChannelLayout { index: 2, storage_bytes: 2, shift: 1 },
+            ChannelLayout { index: 0, storage_bytes: 2, shift: 0 },
+            ChannelLayout { index: 1, storage_bytes: 2, shift: 0 },
+        ];
+        let record = [0x04, 0x00, 0xfe, 0xff, 0x34, 0x12];
+        assert_eq!(decode_record(&record, layout), Some((0x091a as f32, 4.0, -2.0)));
+    }
+
+    #[test]
+    fn rejects_a_short_record() {
+        let channel = ChannelLayout { index: 2, storage_bytes: 2, shift: 0 };
+        assert_eq!(decode_record(&[0; 5], [channel; 3]), None);
+    }
 }
 
 /// "a, b, c; d, e, f; g, h, i" from in_mount_matrix (identity when missing)
@@ -46,7 +180,7 @@ fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
 pub fn roll_deg() -> Option<f32> {
     static DIR: std::sync::OnceLock<Option<(std::path::PathBuf, [[f32; 3]; 3])>> = std::sync::OnceLock::new();
     let (dir, m) = DIR.get_or_init(|| accel_dir().map(|d| { let m = mount_matrix(&d); (d, m) })).as_ref()?;
-    let (rx, ry, rz) = (read(dir, "x")?, read(dir, "y")?, read(dir, "z")?);
+    let (rx, ry, rz) = sample(dir)?;
     let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
     let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
     let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
@@ -174,7 +308,7 @@ fn start_sensor() {
             if !SCREEN_ON.load(Ordering::Relaxed) {
                 continue;
             }
-            let (Some(rx), Some(ry), Some(rz)) = (read(&dir, "x"), read(&dir, "y"), read(&dir, "z")) else { continue };
+            let Some((rx, ry, rz)) = sample(&dir) else { continue };
             // the chip sits turned on the board: the device tree's mount
             // matrix brings its axes to the phone's
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
