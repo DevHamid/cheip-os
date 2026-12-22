@@ -54,17 +54,24 @@ SYSTEM=$BYNAME/system
 BACKUP=/sdcard/wayne-backup
 STAMP=$(date -u +%Y%m%d-%H%M%S)
 
-# size of a block device from sysfs (512-byte sectors); empty if unknown
-part_bytes() {
+# size of a block device in 512-byte sectors; empty if unknown.
+# Sectors, not bytes: busybox/toybox sh on some recoveries is 32-bit, so
+# (sectors * 512) wraps around and a 6 GB partition reads as 1968 MB, which
+# made the fit check refuse an image that fits.
+part_sectors() {
 	_dev=$(readlink -f "$1" 2>/dev/null) || _dev=$1
 	_name=$(basename "$_dev")
 	if [ -r "/sys/class/block/$_name/size" ]; then
-		echo $(( $(cat "/sys/class/block/$_name/size") * 512 ))
+		cat "/sys/class/block/$_name/size"
+		return 0
+	fi
+	if [ -b "$1" ]; then
+		echo $(( $(blockdev --getsize64 "$1") / 512 ))
 		return 0
 	fi
 	# not a block device (the test harness): its file size is the partition size
-	[ -b "$1" ] && return 1
-	stat -c%s "$_dev" 2>/dev/null
+	_fs=$(stat -c%s "$_dev" 2>/dev/null) || return 1
+	echo $(( _fs / 512 ))
 }
 
 ui_print "Cheip OS for the Mi 6X (wayne)"
@@ -103,12 +110,13 @@ BOOTIMGSUM=$(md5sum "$WORK/boot.img" | cut -d' ' -f1)
 	|| die "rootfs.img.gz is not gzip (corrupt download?)"
 # the uncompressed size lives in the gzip trailer; the image is < 4 GiB so exact
 IMG_BYTES=$(tail -c 4 "$WORK/rootfs.img.gz" | od -An -tu4 | tr -d ' ')
-SYSBYTES=$(part_bytes "$SYSTEM" || true)
+IMG_SEC=$(( (IMG_BYTES + 511) / 512 ))
+SYS_SEC=$(part_sectors "$SYSTEM" || true)
 
-ui_print "System partition: $(( ${SYSBYTES:-0} / 1048576 )) MB"
-ui_print "Image to write:   $(( IMG_BYTES / 1048576 )) MB"
-if [ -n "$SYSBYTES" ] && [ "$IMG_BYTES" -gt "$SYSBYTES" ]; then
-	die "the image ($(( IMG_BYTES / 1048576 )) MB) does not fit in system ($(( SYSBYTES / 1048576 )) MB)"
+ui_print "System partition: $(( ${SYS_SEC:-0} / 2048 )) MB"
+ui_print "Image to write:   $(( (IMG_SEC + 2047) / 2048 )) MB"
+if [ -n "$SYS_SEC" ] && [ "$IMG_SEC" -gt "$SYS_SEC" ]; then
+	die "the image ($(( (IMG_SEC + 2047) / 2048 )) MB) does not fit in system ($(( SYS_SEC / 2048 )) MB)"
 fi
 
 # --- 3. backup -------------------------------------------------------------
