@@ -38,6 +38,59 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-23
+### Flashing 0.6.42: a 32-bit overflow in the installer, not a size problem
+
+The owner put the phone on recovery (TWRP 3.7.1, `adb` serial `884402d`, `ro.product.device=wayne` — identity gate passed) and asked for the flash to be driven from the PC. `adb sideload` needs a screen tap, so the zip was pushed to `/sdcard` (509,620,881 B, md5 `0d958896d99592eb59a4280f4f42dd77`, matched on both ends) and its `META-INF/.../update-binary` run directly as root in the TWRP shell.
+
+First run stopped before any write:
+
+```
+System partition: 1968 MB
+Image to write:   1990 MB
+!! the image (1990 MB) does not fit in system (1968 MB)
+```
+
+The partition is not 1968 MB. On the phone:
+
+```
+cat /sys/class/block/mmcblk0p61/size   -> 12420214
+blockdev --getsize64 .../by-name/system -> 6359149568   (6064 MB)
+/proc/partitions: 259 29 6210107 mmcblk0p61
+```
+
+`12420214 * 512 = 6359149568` exceeds 32 bits, and TWRP's `sh` is 32-bit, so the multiplication wrapped to `2064182272` — exactly the "1968 MB" printed. `part_bytes()` did the multiply in bytes; the fit check inherited the wrap.
+
+The image itself is sound: gzip ISIZE `2086666240` (1990.0 MB), nested GPT at sector 1 with `pmOS_boot` (2048..999423, 487.0 MB) and `pmOS_root` (999424..4073471, 1501.0 MB), `last_usable=4075486`. It fits 6064 MB with 4 GB to spare.
+
+Fix applied to `tools/romzip/update-binary` on `main` (`b065ba4`): measure in 512-byte sectors (`part_sectors`, with `blockdev --getsize64 / 512` as the fallback for block devices and `stat` for the test harness), compare `IMG_SEC > SYS_SEC`, print MB as `sectors / 2048`. `tools/romzip/test.sh` gains a fifth case: a sparse 6,359,149,568-byte `dev/system` must be reported as `System partition: 6064 MB` and must accept the image. All six cases pass.
+
+### The flash, on the phone
+
+With the patched installer, same zip, same partition:
+
+```
+System partition: 6064 MB
+Image to write:   1990 MB
+Backing up the boot partition...   -> /sdcard/wayne-backup/boot-p58-20261222-234815.img (67,108,864 B)
+Writing boot.img...  boot written and verified (md5 7428cf64bfb100b1edc2188f923e250f)
+Writing the root filesystem to system...
+  partition table present, root filesystem written
+Done. Your data on userdata was not touched.
+```
+
+Only boot (`mmcblk0p58`) and system (`mmcblk0p61`) were written; userdata (`mmcblk0p64`) was never opened. After `adb reboot` the phone came up on the new image:
+
+```
+uname -a -> Linux cheip-os 7.2.15-sdm660 #3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026 aarch64
+uptime   -> up 3 min, load 0.20
+cheip-shell pid 3906 running
+remoteproc0/1/2 = running
+apk info | wc -l -> 587
+```
+
+Waydroid reports `Waydroid is not initialized, run "waydroid init"` — its image lived on system, which this install replaced. That is expected after a system write, not a regression; the owner's data on userdata is intact.
+
 ## 2026-12-22
 ### Skia draws the shell on the GPU — proven on the phone, no flash needed
 The renderer question did not need a 5.9 GB system flash. `port-shell-aarch64` from run 50956638364 was downloaded to the owner's PC (27,305,622 B, sha256 `5d3cee61…`), copied to the phone, the old binary saved with `cp -a /usr/bin/cheip-shell /usr/bin/cheip-shell.bak-software`, the new one installed over it, `/var/lib/cheip/shell.env` replaced with the repo copy, and `rc-service cheip-shell restart`.
