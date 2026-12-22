@@ -566,7 +566,11 @@ component HeroItem inherits Rectangle {
         : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
         : root.kind == "calendar" ? (Cal.upcoming.length > 0 ? Cal.upcoming[0].title : @tr("No events"))
         : (Audio.active ? Audio.title : @tr("Nothing playing"));
-    property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "ram" ? @tr("of ") + (Sys.mem-total + Sys.swap-total) + @tr(" MB, Android ") + Sys.mem-android
+    // RAM plus swap on purpose: the bar is about pressure, and Android can spill
+    // into zram, so counting only RAM would show a full bar as free memory. But
+    // it has to SAY that, or a 4 GB phone (3.5 GB MemTotal after the kernel's
+    // carveouts, plus 3 GB of swap) reads as a 6.5 GB phone.
+    property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "ram" ? @tr("of ") + Sys.mem-total + @tr(" MB RAM + ") + Sys.swap-total + @tr(" MB swap, Android ") + Sys.mem-android
         : root.kind == "calendar" ? (Cal.upcoming.length > 0 ? Cal.upcoming[0].time : "") : root.kind == "music" ? (Audio.active ? Audio.sub : "") : "";
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? Sys.battery / 100 : -1;
     height: root.ring + 4px;
@@ -705,7 +709,7 @@ component WidgetTile inherits Rectangle {
         : root.kind == "music" ? (Audio.active ? (Audio.playing ? @tr("Playing") : @tr("Paused")) : @tr("Music"))
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].day : @tr("Calendar"))
         : root.kind == "alarm" ? @tr("Alarm") : @tr("Notes");
-    property <string> value: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) + " / " + (Sys.mem-total + Sys.swap-total) + " MB"
+    property <string> value: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) + " / " + (Sys.mem-total + Sys.swap-total) + @tr(" MB RAM+swap")
         : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
         : root.kind == "disk" ? Sys.disk-used
         : root.kind == "weather" ? (Weather.temp != "" ? Weather.temp : "--")
