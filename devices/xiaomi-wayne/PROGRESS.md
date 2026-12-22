@@ -33,7 +33,7 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 50597004512 | Port images | `ui: cheip`, `ui-skia` `8cdb97e` | first phone build with the Skia renderer (`device-skia`) | **failure** — `skia-bindings` 0.157.0 source build died 137/1134 files in: `/usr/include/c++/13/bits/chrono.h:1242: error: unknown type name _GLIBCXX_TIME_BITS64_ABI_TAG` (host libstdc++ mixed with the sysroot's) |
 | 50628787201 | Port images | `ui: cheip`, `ui-skia` — branch head `8cdb97e`, not `b05a978` | Skia renderer build after the `cross-env.sh` fix | **failure** — the same `chrono.h:1242` error: the branch was still at `8cdb97e`, so the run compiled the *unfixed* script (see below) |
 | 50956638364 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `56038c9` | first image with Skia for aarch64, the wayne `shell.env` and the vram guard | **success** — `image (xiaomi-wayne)` 376,894,070 B, `port-shell-aarch64` 27,305,622 B |
-| 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | dispatched |
+| 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | **success** — `image (xiaomi-wayne)` built with all four fixes |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.

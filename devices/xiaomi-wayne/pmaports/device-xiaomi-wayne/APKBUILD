@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=7
+pkgrel=8
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -74,6 +74,8 @@ source="deviceinfo
 	wayne-audio-route.sh
 	wayne-audio-route.service
 	wayne-audio-route.start
+	wayne-wifi-nm.sh
+	wayne-wifi-nm.start
 	shell.env
 	waydroid-wayne.sh
 	waydroid-wayne.start
@@ -118,4 +120,10 @@ package() {
 		"$pkgdir"/etc/local.d/waydroid-wayne.start
 	install -Dm755 "$srcdir"/wayne-audio-route.start \
 		"$pkgdir"/etc/local.d/wayne-audio-route.start
+	# One owner for wlan0: NetworkManager gets the credentials the standalone
+	# supplicant was using, and the supplicant stops holding the device.
+	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
+		"$pkgdir"/usr/libexec/wayne-wifi-nm.sh
+	install -Dm755 "$srcdir"/wayne-wifi-nm.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-nm.start
 }
