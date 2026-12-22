@@ -1671,3 +1671,30 @@ run 50628787201.
   `wayland: apps connect to wayland-1`, process alive 2 min later. Visual result
   pending the owner's eyes: a `/dev/fb0` dump is not usable here (the GPU path
   leaves it mostly stale, the CPU path left it black), the panel is the truth.
+
+- **2026-12-22 (later still) - the two graphics faults are separate, and both are in the shell.**
+  Owner's verdict on the A/B: with `linuxkms-software` the **text renders correctly**
+  ("text rendering normal now"), but scrolling glitches; with `linuxkms-femtovg` the
+  text is garbled. So femtovg misplaces glyphs (GPU path) and the software path has a
+  present/tearing fault - two different bugs, not one renderer being "wrong".
+  The scroll fault is in the vendored backend's own optimisation:
+  `shell/vendor/i-slint-backend-linuxkms-1.19.1/display/swdisplay/dumbbuffer.rs`
+  `present()` (144-194) keeps **one buffer on screen** and pushes dirty rectangles
+  with `dirty_framebuffer()` straight into the buffer being scanned out; it upgrades
+  to that mode whenever the kernel accepts `DIRTYFB` (182-192). Writing into the
+  live scanout is tearing, which is exactly "glitches when scrolling". The code has
+  an escape hatch for it: `SLINT_DRM_FLIP=1` skips the single-buffer upgrade and
+  keeps vsync-aligned page flips. Applied on the phone (`/var/lib/cheip/shell.env`
+  now `SLINT_BACKEND=linuxkms-software` + `SLINT_DRM_FLIP=1`), shell restarted
+  (fresh pid), log confirms `backend linuxkms-software, renderer CPU` and
+  `fps: fixed 60 (panel 60 Hz)`. Visual result pending the owner's scroll test.
+- **Renderer options, settled.** The shipped binary accepts `femtovg`, `software`
+  and the `-mdp` variants only (`strings /usr/bin/cheip-shell` -> "skia" appears as
+  part of skia-mdp). `linuxkms-skia` is not a renderer in Slint 1.19.1 and
+  `skia-mdp` needs `/dev/mem`, which `CONFIG_STRICT_DEVMEM=y` refuses. So the choice
+  is femtovg (GPU, fast, glyphs misplaced) or software (CPU, correct, slower) - Skia
+  is not on the table for wayne without writing a new DRM-backed Skia surface.
+- Note on "nowhere near 60 fps": the pacer targets the panel rate
+  (`fps: fixed 60 (panel 60 Hz)`), but the software renderer cannot fill
+  1080x2160 on the CPU at that rate, so the UI feels slow even though the target is
+  60. The GPU path is where 60 fps lives; it needs the glyph bug fixed first.
