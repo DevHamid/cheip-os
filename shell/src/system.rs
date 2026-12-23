@@ -240,7 +240,10 @@ pub fn charger_online() -> Option<bool> {
     let dirs = class_dirs("power_supply");
     let mut seen = false;
     for d in &dirs {
-        if read_trim(d.join("type")).as_deref() == Some("Battery") {
+        // Samsung's sec-charger (type UNKNOWN) keeps the cable type in
+        // "online": 1 means battery only, so it read as plugged in for good
+        let t = read_trim(d.join("type")).unwrap_or_default();
+        if t == "Battery" || t.eq_ignore_ascii_case("unknown") {
             continue;
         }
         if let Some(v) = read_trim(d.join("online")) {
