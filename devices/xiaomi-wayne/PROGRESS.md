@@ -118,19 +118,38 @@ which writes `val / CURRENT_SCALE_FACTOR` (25000) into `USBIN_CURRENT_LIMIT_CFG`
 (0x370), and `smb_get_current_limit()` reads `ICL_STATUS` and multiplies by the
 same factor.
 
-Two things follow. (1) The driver's own SDP default is **500 mA**, not 100 mA —
-so the observed `current_max = 100000` is **below what this driver would ever
-set on its own**, which means something else is holding the limit down. (2) The
-value 100000 µA is exactly raw register 4, i.e. the USB 2.0 specification's
-"unconfigured device" one-unit-load budget (100 mA) rather than an APSD result.
-**Inference (not proven):** the limit is the unconfigured-device floor, which is
-consistent with the phone presenting as a USB *gadget* to the PC (it is — the ssh
-link runs over the `usb0`/`usb1` RNDIS/ECM interfaces) and its composite
-descriptor asking for a 100 mA budget instead of 500 mA. That would make this a
-USB-gadget-descriptor / charger-negotiation defect, not a thermal or governor
-problem — and it would explain why a wall charger (no data role, DCP/APSD path)
-should behave differently. **Still unproven:** what `usb_type` actually reports
-on mains, and whether the gadget descriptor really declares 100 mA.
+The registers matter here: the setter writes `USBIN_CURRENT_LIMIT_CFG` (0x370)
+while the getter reads `ICL_STATUS` (0x607) — two different registers. So the
+observed `current_max = 100000` is *not* a readback of what anyone wrote; it is
+AICL's own settled value. (100000 µA = raw register 4 at
+`CURRENT_SCALE_FACTOR = 25000`.)
+
+**Correction to an earlier inference in this file (2026-12-23, later the same evening).**
+An earlier draft of this note blamed the USB *gadget descriptor* (`bMaxPower`)
+for the 100 mA floor, on the reasoning that the driver's own SDP floor is
+500 mA. **That inference is withdrawn.** Reading the full driver shows why it
+was wrong: `smb_get_current_limit()` reads **`ICL_STATUS` (0x607)**, while
+`smb_set_current_limit()` writes **`USBIN_CURRENT_LIMIT_CFG` (0x370)**. They are
+different registers. So "the write is accepted but `current_max` reads back
+100000" was never evidence of an ignored write — the getter is simply reporting
+a *different* register, and that register is AICL's settled result.
+
+The real mechanism: at probe the driver enables AICL —
+`USBIN_AICL_OPTIONS_CFG` (0x380) is set to
+`USBIN_HV_COLLAPSE_RESPONSE_BIT | USBIN_LV_COLLAPSE_RESPONSE_BIT | USBIN_AICL_EN_BIT`.
+The driver's own comment describes it: AICL "will slowly ramp up the current …
+and automatically stop when it detects the charger current limit (voltage drop?)
+or it reaches the programmed limit." So `100000 µA` is raw register 4
+(`CURRENT_SCALE_FACTOR = 25000`) — **AICL having backed down to its floor
+because the supply sagged**, which is a statement about the port's real
+capability, not about software misconfiguration. A weak PC port that collapses
+under load produces exactly this reading.
+
+Consequence for the fix: there is nothing to patch in the descriptor. The test
+that decides it is a wall charger — on a source that does not sag, AICL should
+ramp up and `ICL_STATUS` should climb well above 100 mA on its own.
+**Still unproven:** what `usb_type` and `current_max` read on mains, since the
+device went flat before that could be measured.
 
 **State left on the device (verified at 22:14 UTC, 6%):**
 `waydroid.cfg` has `images_path = /usr/share/waydroid-extra/images`,
