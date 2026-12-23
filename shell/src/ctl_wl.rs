@@ -872,8 +872,9 @@ fn gpu_free_mb() -> Option<u64> {
                 .find_map(|a| a.strip_prefix("msm.vram="))
                 .and_then(|v| v.trim_end_matches(['m', 'M']).parse::<u64>().ok())
         })
-        .or_else(|| std::fs::read_to_string("/run/cheip-vram").ok().and_then(|v| v.trim().parse::<u64>().ok()))
-        .unwrap_or(64);
+        .or_else(|| std::fs::read_to_string("/run/cheip-vram").ok().and_then(|v| v.trim().parse::<u64>().ok()))?;
+    // no carveout (an IOMMU GPU, such as the Adreno 613 in the Redmi 12 5G):
+    // nothing to run out of, and the old 64 MB guess stopped Android at boot
     let used_mb = std::fs::read_dir("/sys/kernel/debug/dri")
         .ok()
         .and_then(|rd| {
