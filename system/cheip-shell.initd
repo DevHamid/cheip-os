@@ -109,11 +109,13 @@ start_pre() {
 	# and saved every 5 minutes
 	( f=/var/lib/cheip/last-time
 	  [ -s "$f" ] && [ "$(date +%s)" -lt "$(cat "$f")" ] && date -s "@$(cat "$f")"
-	  n=0
+	  n=0; synced=0
 	  while :; do
-		# set by hand in Settings > Date & time: the network clock waits
-		if [ ! -e /var/lib/cheip/manual-time ] && { [ "$(date +%Y)" -lt 2026 ] || [ $((n % 360)) -eq 0 ]; }; then
-			ip route 2>/dev/null | grep -q "^default" && timeout 20 busybox ntpd -n -q -p pool.ntp.org && date +%s > "$f"
+		# set by hand in Settings > Date & time: the network clock waits.
+		# Until one sync works, try on every pass: at boot the network is
+		# rarely up yet, and the restored time is only the last one saved
+		if [ ! -e /var/lib/cheip/manual-time ] && { [ "$synced" -eq 0 ] || [ $((n % 360)) -eq 0 ]; }; then
+			ip route 2>/dev/null | grep -q "^default" && timeout 20 busybox ntpd -n -q -p pool.ntp.org && date +%s > "$f" && synced=1
 		fi
 		[ $((n % 30)) -eq 0 ] && [ "$(date +%Y)" -ge 2026 ] && date +%s > "$f"
 		# screen off: once a minute (the saved time is then up to half an
