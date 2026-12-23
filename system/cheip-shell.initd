@@ -158,7 +158,11 @@ start_pre() {
 		( root=$(findmnt -no SOURCE /)
 		  disk=/dev/$(lsblk -no PKNAME "$root")
 		  part=$(cat /sys/class/block/$(basename "$root")/partition)
-		  growpart "$disk" "$part" && resize2fs "$root" && mkdir -p /var/lib/cheip && touch /var/lib/cheip/grown
+		  # growpart exits 1 with NOCHANGE when the partition already fills
+		  # the disk (an image written to a whole partition, such as an
+		  # Android userdata): the filesystem must still be grown then
+		  growpart "$disk" "$part"; rc=$?
+		  [ "$rc" -le 1 ] && resize2fs "$root" && mkdir -p /var/lib/cheip && touch /var/lib/cheip/grown
 		) > /var/log/cheip-grow.txt 2>&1 &
 	fi
 	# GPU (render only, the screen stays on simpledrm): once per boot, after the
