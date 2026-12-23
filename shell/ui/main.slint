@@ -151,7 +151,7 @@ export component AppWindow inherits Window {
     property <length> side-w: root.land && root.height < 600px && Sys.nav-buttons && root.unlocked && !root.kb-open ? 48px : 0px;
     property <length> nav-h: Sys.nav-buttons && root.side-w == 0px ? 40px : 0px;
     // Space at the bottom taken by the keyboard or the navigation buttons
-    property <length> bottom-h: root.kb-open ? root.kb-h : (root.unlocked ? root.nav-h : 0px);
+    property <length> bottom-h: root.kb-open ? root.kb-h + (root.unlocked ? root.nav-h : 0px) : (root.unlocked ? root.nav-h : 0px);
 
     // Auto-rotate: the whole interface turns into its new orientation
     // (the screen itself is turned by the backend, this is the animation)
@@ -489,7 +489,7 @@ export component AppWindow inherits Window {
 
     // Gesture navigation (chosen in Settings): short swipe up = home, long = recents.
     // Lite: the app does not follow the finger, the gesture is judged on release
-    if root.unlocked && !root.kb-open && !Sys.nav-buttons: gbar := Rectangle {
+    if root.unlocked && !Sys.nav-buttons: gbar := Rectangle {
         // a turned phone is only 360 px tall: a slightly taller strip than
         // upright and a shorter swipe for the recent apps (170 px was half
         // the screen). Not more: at 84 px it took every scroll that began in
@@ -599,7 +599,7 @@ export component AppWindow inherits Window {
             }
         }
     }
-    if root.unlocked && !root.kb-open && Sys.nav-buttons && root.side-w == 0px && !(DetoxG.active && !Shell.app-open): Rectangle {
+    if root.unlocked && Sys.nav-buttons && root.side-w == 0px && !(DetoxG.active && !Shell.app-open): Rectangle {
         y: root.height - root.nav-h; height: root.nav-h;
         background: Shell.app-open || AppOpts.open ? Theme.surface : transparent;
         // a wide screen keeps the keys together in the middle, not spread out
@@ -918,7 +918,7 @@ export component AppWindow inherits Window {
         done => { kb-sink.focus(); Shell.wl-kb = false; }
         compact: root.width > root.height && root.height < 500px;
         width: root.width;
-        y: root.kb-open ? root.height - self.height : root.height;
+        y: root.kb-open ? root.height - self.height - (root.unlocked ? root.nav-h : 0px) : root.height;
         animate y { duration: Theme.fast; easing: Theme.ease; }
         visible: self.y < root.height - 0.5px;
     }
