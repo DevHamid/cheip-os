@@ -2,6 +2,13 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.46
+- Quick settings: the handle has its own place, no longer over the brightness slider
+- Files: the volume keys turn a video up and down, and leaving a video frees the sound for everything else
+- Code: the terminal takes the whole height on a phone too
+- Android on 64-bit phones: the right images, downloaded once, and the set up sees when it has finished
+- Camera: a port can turn its pictures the right way up
+
 ## 0.6.45
 - Quick settings open smoothly on slow phones (Redmi 4A: from 29 to 55 frames a second)
 - Music no longer stops for a moment each time the screen goes off or on
