@@ -2,6 +2,21 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.44
+- Calendar: open .ics files and add calendars by their link (Google, school, sports): their events come again by themselves
+- Camera: 1x, 2x and 4x zoom on phones with one lens; the last video opens in the player
+- Screenshot: swipe down with three fingers, or from the power menu
+- Navigation with the phone's own Home and Back keys, where it has them: nothing on the screen (Settings > Gestures)
+- Messages: texts from senders written in letters stay in one conversation, and one line each in the list
+- Mobile data finds the right settings for more operators
+- Linux apps open again on phones with a /dev/media folder (Redmi 4A, Nubia Z60 Ultra)
+- Recent apps: sharper pictures, and an app that closed at once leaves none
+- Phones with a notch: the status bar leaves room for it
+- Calls and volume on Snapdragon 660 phones, processor speeds on phones with two groups of cores
+- Quick settings: the icon of Internet and Bluetooth is seen again
+- Sideways with the three buttons: the battery is no longer hidden under them
+- Updates over the air for each phone's own fixes: Galaxy S4, Nexus 5, OnePlus 6T, Pixel 3a and 4a, Redmi Note 7 and 4A, Galaxy Tab A, Pantech EF65S, Galaxy Nexus
+
 ## 0.6.43
 - Browser: scrolling no longer waits for the page's own scripts, and pinch zoom follows both fingers (without a GPU the page froze for a second, then jumped)
 - Settings: opens and moves faster, every page is made only when you open it; scrolling over a slider no longer changes the brightness or the volume; same titles and margins on every page; the open entry is marked when the phone is sideways; search also in your own language

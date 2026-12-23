@@ -24,7 +24,11 @@ env:
   CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
 
 jobs:
+  # a minute to know if Alpine can install everything, before the long builds
+  deps:
+    uses: ./.github/workflows/deps.yml
   lk1st:
+    needs: deps
     # Bootloader caricato da BootShim al posto di resetphone.efi
     runs-on: ubuntu-24.04
     # it builds in a few minutes, but on 03/12 the Ubuntu mirror served the
@@ -65,6 +69,7 @@ jobs:
           path: boot/
 
   shell:
+    needs: deps
     # The shell for the phone, cross-compiled here with the Skia renderer
     # (minutes, cached) instead of under emulation inside pmbootstrap
     runs-on: ubuntu-24.04
@@ -110,6 +115,7 @@ jobs:
           if-no-files-found: warn
 
   shell-aarch64:
+    needs: deps
     # The same shell for 64-bit phones. FemtoVG renderer: the one the 64-bit
     # ports were tested with
     runs-on: ubuntu-24.04
@@ -278,8 +284,14 @@ jobs:
           # here and thrown away: the device package keeps its real depends=.
           # (0.6.41: "dependency not found"; 0.6.42 with the real aports: the
           # shell's own build failed in this job)
-          for p in cheip-shell postmarketos-ui-cheip; do
-            rm -rf "$APORTS/cheip/$p" && mkdir -p "$APORTS/cheip/$p"
+          # The same for firmware that postmarketOS keeps in its archive
+          # (Galaxy Nexus) or makes only for the phone's processor (Redmi 4A):
+          # nothing of it goes into our package, and a name not found here left
+          # the whole package out
+          for p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro firmware-qcom-adreno-a300; do
+            # one folder for each name, or pmbootstrap builds nothing at all
+            find "$APORTS" -mindepth 2 -maxdepth 3 -type d -name "$p" -prune -exec rm -rf {} +
+            mkdir -p "$APORTS/cheip/$p"
             printf '%s\n' "pkgname=$p" "pkgver=0.0.0" "pkgrel=0" "pkgdesc=\"stand-in for building device packages\"" \
               "url=https://github.com/cheipstudio-cmyk/cheip-os" "arch=\"noarch\"" "license=\"GPL-3.0-or-later\"" "options=\"!check\"" \
               'package() { install -Dm644 /dev/null "$pkgdir/usr/share/doc/$pkgname/stand-in"; }' > "$APORTS/cheip/$p/APKBUILD"
@@ -444,6 +456,65 @@ jobs:
           cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
           pmbootstrap checksum cheip-shell postmarketos-ui-cheip
           pmbootstrap config ui cheip
+
+      # The kernel's source comes from GitHub, which at busy times answers "too
+      # many requests" for minutes: 0.6.43 stopped there. It is kept in the
+      # cache, and asked for with longer and longer waits when it is not there
+      - name: Kernel source, which one
+        id: ksrc
+        run: |
+          KAPK="$(find "$APORTS/device" -path '*/linux-postmarketos-qcom-msm8226/APKBUILD' | head -1)"
+          test -n "$KAPK"
+          LINE="$(cd "$(dirname "$KAPK")" && CARCH=armv7 bash -c '. ./APKBUILD; printf "%s\n" $source' | grep -E 'https://.*\.tar\.(gz|xz|bz2)$' | head -1)"
+          URL="${LINE##*::}"
+          case "$LINE" in *::*) NAME="${LINE%%::*}" ;; *) NAME="${URL##*/}" ;; esac
+          SUM="$(cd "$(dirname "$KAPK")" && CARCH=armv7 bash -c '. ./APKBUILD; echo "$sha512sums"' | awk -v n="$NAME" '$2 == n { print $1 }')"
+          test -n "$URL" && test -n "$NAME" && test -n "$SUM"
+          { echo "url=$URL"; echo "name=$NAME"; echo "sum=$SUM"; echo "key=${SUM:0:24}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Kernel source, from the cache
+        id: kcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/kernel-src
+          key: kernel-src-${{ steps.ksrc.outputs.key }}
+
+      - name: Kernel source, downloaded and checked
+        env:
+          URL: ${{ steps.ksrc.outputs.url }}
+          NAME: ${{ steps.ksrc.outputs.name }}
+          SUM: ${{ steps.ksrc.outputs.sum }}
+        run: |
+          mkdir -p ~/kernel-src
+          F="$HOME/kernel-src/$NAME"
+          good() { [ -f "$F" ] && echo "$SUM  $F" | sha512sum -c --quiet - 2>/dev/null; }
+          for wait in 0 30 60 120 240 300 300; do
+            good && break
+            [ "$wait" = 0 ] || { echo "::warning::kernel source not downloaded, again in $wait s"; sleep "$wait"; }
+            curl -fsSL --connect-timeout 30 -o "$F" "$URL" || rm -f "$F"
+            good && break
+            # the same archive made here from git, which has no such limit: byte
+            # for byte the one GitHub packs, and the checksum has the last word
+            case "$URL" in https://github.com/*/archive/*)
+              REPO="${URL%%/archive/*}"; TAG="${URL#*/archive/}"; TAG="${TAG%%/*}"; TAG="${TAG%.tar.gz}"
+              rm -rf /tmp/ksrc.git && git init -q --bare /tmp/ksrc.git
+              git -C /tmp/ksrc.git fetch -q --depth 1 "$REPO.git" "refs/tags/$TAG" &&
+                git -C /tmp/ksrc.git archive --format=tar --prefix="${REPO##*/}-${TAG#v}/" FETCH_HEAD | gzip -cn > "$F" || true
+              rm -rf /tmp/ksrc.git ;;
+            esac
+          done
+          good || { echo "::error::the kernel source could not be downloaded"; exit 1; }
+          sudo mkdir -p "$WORK/cache_distfiles"
+          sudo install -m 644 "$F" "$WORK/cache_distfiles/$NAME"
+          ls -la "$WORK/cache_distfiles"
+
+      - name: Kernel source, kept for the next time
+        if: steps.kcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/kernel-src
+          key: kernel-src-${{ steps.ksrc.outputs.key }}
 
       - name: Kernel with the Lumia SMP patch (all four cores)
         # If it fails the image still builds with the stock kernel (one core)
