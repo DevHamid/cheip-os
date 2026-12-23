@@ -31,9 +31,14 @@ CONFIG_BATTERY_PMI8998_FG=m
 # CONFIG_I2C_QCOM_CCI is tristate and the pmOS sdm660 config leaves it off
 # (drivers/i2c/busses/Kconfig: "Qualcomm Camera Control Interface",
 # depends on ARCH_QCOM, select PM_OPP). Without it no sensor on either CCI bus
-# can be probed, whatever the DTS says. =m, not =y, because the base config
-# already builds CAMSS as a module; sensor modules load after the bus module.
-CONFIG_I2C_QCOM_CCI=m
+# can be probed, whatever the DTS says.
+#
+# NOTE: this symbol is set again further down, as =y. The =m that used to sit
+# here was superseded when the camera stack was made built-in (see "The three
+# cameras" below) - the rootfs is read-only through dm-verity, so a module has
+# nowhere to load from. Only the =y line is live; do not re-add an =m here,
+# a duplicate symbol with conflicting values makes the resolved config depend
+# on merge order.
 
 # BTF off, and this is not cosmetic.
 #
