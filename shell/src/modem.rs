@@ -12,12 +12,54 @@ fn mmcli(args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
+/// mmcli -K prints every value through g_strescape: letters outside ASCII come
+/// as octal bytes ("caf\303\251" for "café"), and \\ \" \n \r \t \b \f as
+/// themselves. Back to the real text (SMS with accents, operator names).
+pub fn unescape(s: &str) -> String {
+    if !s.contains('\\') {
+        return s.to_string();
+    }
+    let b = s.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'\\' || i + 1 >= b.len() {
+            out.push(b[i]);
+            i += 1;
+            continue;
+        }
+        let c = b[i + 1];
+        if (b'0'..=b'7').contains(&c) {
+            // up to three octal digits make one byte
+            let mut v: u32 = 0;
+            let mut n = 0;
+            while n < 3 && i + 1 + n < b.len() && (b'0'..=b'7').contains(&b[i + 1 + n]) {
+                v = v * 8 + (b[i + 1 + n] - b'0') as u32;
+                n += 1;
+            }
+            out.push((v & 0xff) as u8);
+            i += 1 + n;
+            continue;
+        }
+        out.push(match c {
+            b'n' => b'\n',
+            b'r' => b'\r',
+            b't' => b'\t',
+            b'b' => 8,
+            b'f' => 12,
+            other => other,
+        });
+        i += 2;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
 /// Output "chiave : valore" di mmcli -K
 pub fn parse_kv(s: &str) -> HashMap<String, String> {
     s.lines()
         .filter_map(|l| {
             let (k, v) = l.split_once(" : ")?;
-            Some((k.trim().to_string(), v.trim().to_string()))
+            Some((k.trim().to_string(), unescape(v.trim())))
         })
         .collect()
 }
@@ -380,6 +422,17 @@ modem.3gpp.operator-name                     : TIM";
         assert_eq!(s.text, "Ci vediamo alle 8 : ok");
         assert!(!s.outgoing);
         assert_eq!(sms_create_arg("+39 333-1", "l'ora"), "--messaging-create-sms=text='l\u{2019}ora',number='+393331'");
+    }
+
+    #[test]
+    fn sms_accents_come_back() {
+        // what mmcli -K prints for "café à ü ñ, 5 € "ok"\n" (the euro sign is three bytes)
+        let kv = parse_kv("sms.content.text : caf\\303\\251 \\303\\240 \\303\\274 \\303\\261, 5 \\342\\202\\254 \\\"ok\\\"\\nline2 back\\\\slash");
+        assert_eq!(kv["sms.content.text"], "café à ü ñ, 5 € \"ok\"\nline2 back\\slash");
+        assert_eq!(unescape("plain text"), "plain text");
+        assert_eq!(unescape("end\\"), "end\\");
+        // an octal escape followed by a digit: \0401 is a space then "1"
+        assert_eq!(unescape("a\\0401"), "a 1");
     }
 }
 
