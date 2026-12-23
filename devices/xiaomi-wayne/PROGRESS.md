@@ -132,11 +132,15 @@ problem — and it would explain why a wall charger (no data role, DCP/APSD path
 should behave differently. **Still unproven:** what `usb_type` actually reports
 on mains, and whether the gadget descriptor really declares 100 mA.
 
-**State left on the device (verified at 22:01 UTC, 7%):**
+**State left on the device (verified at 22:14 UTC, 6%):**
 `waydroid.cfg` has `images_path = /usr/share/waydroid-extra/images`,
 `system_ota = None`, `vendor_ota = None`; `waydroid status` = `Session: STOPPED`,
 `Vendor type: MAINLINE`; both `.img` files present at
-1,994,985,472 and 421,629,952 B. Nothing on the boot/system partitions was
+1,994,985,472 and 421,629,952 B. The 1.0 GB staging copy is gone
+(`wdstage: GONE`, verified by a follow-up probe — an earlier draft of this note
+claimed the deletion before it had actually run, so the cleanup was executed and
+re-checked at 22:14 UTC); userdata now 2.8 G used / 42.9 G free. Battery
+`cap=6 cur=-168456 st=Discharging`. Nothing on the boot/system partitions was
 touched in this run.
 
 ### Flashing 0.6.42: a 32-bit overflow in the installer, not a size problem
