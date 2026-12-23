@@ -377,11 +377,14 @@ case "${1:-}" in
 					: > $P.log
 					I=/var/lib/waydroid/images; C=/var/lib/waydroid/cache_http
 					mkdir -p $I $C
+					# 64-bit phones got the 32-bit images first, then waydroid
+					# downloaded the right ones on top (#272)
+					case "$(uname -m)" in aarch64|arm64) A=waydroid_arm64 ;; *) A=waydroid_arm ;; esac
 					rc=0
 					for kind in system vendor; do
 						case $kind in
-							system) J=https://ota.waydro.id/system/lineage/waydroid_arm/VANILLA.json ;;
-							vendor) J=https://ota.waydro.id/vendor/waydroid_arm/MAINLINE.json ;;
+							system) J=https://ota.waydro.id/system/lineage/$A/VANILLA.json ;;
+							vendor) J=https://ota.waydro.id/vendor/$A/MAINLINE.json ;;
 						esac
 						[ -s $I/$kind.img ] && [ -e $C/$kind.done ] && continue
 						set -- $(wget -qO- "$J" | python3 -c 'import json,sys; r=json.load(sys.stdin)["response"][-1]; print(r["url"], r["id"])' 2>/dev/null)
@@ -414,7 +417,9 @@ case "${1:-}" in
 						grep -q "^ro.hardware.egl" $C || sed -i '/^\[properties\]/a ro.hardware.gralloc = gbm\nro.hardware.egl = mesa' $C
 						waydroid upgrade --offline >> $P.log 2>&1
 					fi
-					echo "cheip-exit $rc" >> $P.log
+					# on a line of its own: waydroid's progress lines end with \r
+					# and the shell never saw the end (#272)
+					printf '\ncheip-exit %s\n' "$rc" >> $P.log
 				) >/dev/null 2>&1 &
 				echo $! > $P.pid
 				;;

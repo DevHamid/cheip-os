@@ -1440,7 +1440,11 @@ fn android_slow_round() {
     } else if let Some(p) = android_setup_progress() {
         (false, p)
     } else if !android_ready() {
-        (false, "About 600 MB over Wi-Fi, downloaded once".to_string())
+        if cfg!(target_arch = "aarch64") {
+            (false, "About 1.1 GB over Wi-Fi, downloaded once".to_string())
+        } else {
+            (false, "About 600 MB over Wi-Fi, downloaded once".to_string())
+        }
     } else if sys::waydroid_running() {
         (true, "Running. It suspends after 2 minutes with no Android apps".to_string())
     } else {
@@ -3429,7 +3433,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         if !android_ready() {
             android_phase(&ui, "download", -1.0, "Starting the download…");
-            toast(&ui, "Downloading Android, about 600 MB. Follow it in the notifications");
+            if cfg!(target_arch = "aarch64") {
+                toast(&ui, "Downloading Android, about 1.1 GB. Follow it in the notifications");
+            } else {
+                toast(&ui, "Downloading Android, about 600 MB. Follow it in the notifications");
+            }
             std::thread::spawn(|| {
                 sys::helper(&["android", "setup"]);
                 android_setup_watch();
@@ -3581,6 +3589,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if ui.global::<Shell>().get_close_drag() <= 0.0 {
             capture_app(&ui);
         }
+        crate::ctl_files::leave_video(&ui, &mut s);
         ui.global::<Shell>().set_app_open(false);
         #[cfg(feature = "native")]
         crate::ctl_wl::hide(&ui);

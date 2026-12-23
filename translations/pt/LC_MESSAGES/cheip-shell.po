@@ -7,7 +7,7 @@ msgstr ""
 msgid "Version "
 msgstr "Versão "
 
-#: shell/ui/appopts.slint:90 shell/ui/files.slint:738 shell/ui/screens.slint:2328
+#: shell/ui/appopts.slint:90 shell/ui/files.slint:738 shell/ui/screens.slint:2363
 msgid "Install"
 msgstr "Instalar"
 
@@ -346,7 +346,7 @@ msgstr "Nenhuma cidade com esse nome"
 msgid "Clock"
 msgstr "Relógio"
 
-#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2277
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2312
 msgid "Timer"
 msgstr "Timer"
 
@@ -566,7 +566,7 @@ msgstr "Abrir"
 msgid "Updating…"
 msgstr "Atualizando…"
 
-#: shell/ui/files.slint:738 shell/src/controller.rs:2759
+#: shell/ui/files.slint:738 shell/src/controller.rs:2771
 msgid "Installing…"
 msgstr "Instalando…"
 
@@ -810,63 +810,63 @@ msgstr "O que o phone está fazendo, atualizado a cada poucos segundos"
 msgid "Cheip OS"
 msgstr "Cheip OS"
 
-#: shell/ui/main.slint:749
+#: shell/ui/main.slint:774
 msgid "Write an answer"
 msgstr "Escreva uma resposta"
 
-#: shell/ui/main.slint:959
+#: shell/ui/main.slint:984
 msgid "Power off"
 msgstr "Desligar"
 
-#: shell/ui/main.slint:960 shell/ui/screens.slint:2328
+#: shell/ui/main.slint:985 shell/ui/screens.slint:2363
 msgid "Restart"
 msgstr "Reiniciar"
 
-#: shell/ui/main.slint:961
+#: shell/ui/main.slint:986
 msgid "Lock"
 msgstr "Bloquear"
 
-#: shell/ui/main.slint:962
+#: shell/ui/main.slint:987
 msgid "Screenshot"
 msgstr "Captura de tela"
 
-#: shell/ui/main.slint:989
+#: shell/ui/main.slint:1014
 msgid "Restarting"
 msgstr "Reiniciando"
 
-#: shell/ui/main.slint:989
+#: shell/ui/main.slint:1014
 msgid "Powering off"
 msgstr "Desligando"
 
-#: shell/ui/main.slint:1008 shell/ui/screens.slint:2318 shell/ui/settings.slint:368
+#: shell/ui/main.slint:1033 shell/ui/screens.slint:2353 shell/ui/settings.slint:368
 msgid "Cheip OS "
 msgstr "Cheip OS "
 
-#: shell/ui/main.slint:1008
+#: shell/ui/main.slint:1033
 msgid " is ready"
 msgstr " está pronto"
 
-#: shell/ui/main.slint:1013
+#: shell/ui/main.slint:1038
 msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
 msgstr "Reinicie o tablet para concluir a atualização. Seus apps e dados continuam como estão."
 
-#: shell/ui/main.slint:1013
+#: shell/ui/main.slint:1038
 msgid "Restart the phone to finish the update. Your apps and data stay as they are."
 msgstr "Reinicie o phone para concluir a atualização. Seus apps e dados continuam como estão."
 
-#: shell/ui/main.slint:1018
+#: shell/ui/main.slint:1043
 msgid "Later"
 msgstr "Depois"
 
-#: shell/ui/main.slint:1019 shell/ui/settings.slint:824
+#: shell/ui/main.slint:1044 shell/ui/settings.slint:824
 msgid "Restart now"
 msgstr "Reiniciar agora"
 
-#: shell/ui/main.slint:1041 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1066 shell/ui/screens.slint:964
 msgid "Charging · "
 msgstr "Carregando · "
 
-#: shell/ui/main.slint:1041 shell/ui/screens.slint:703 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1066 shell/ui/screens.slint:703 shell/ui/screens.slint:964
 msgid "Charging"
 msgstr "Carregando"
 
@@ -1530,87 +1530,87 @@ msgstr "Solte para colocar na tela inicial"
 msgid "Hold an app and drag it out"
 msgstr "Segure um app e arraste para fora"
 
-#: shell/ui/screens.slint:2006 shell/src/calendar.rs
+#: shell/ui/screens.slint:2008 shell/src/calendar.rs
 msgid "On"
 msgstr "Ativado"
 
-#: shell/ui/screens.slint:2006 shell/src/calendar.rs shell/src/ctl_settings.rs:345
+#: shell/ui/screens.slint:2008 shell/src/calendar.rs shell/src/ctl_settings.rs:345
 msgid "Off"
 msgstr "Desativado"
 
-#: shell/ui/screens.slint:2027
+#: shell/ui/screens.slint:2029
 msgid "Edit tiles"
 msgstr "Editar blocos"
 
-#: shell/ui/screens.slint:2029
+#: shell/ui/screens.slint:2031
 msgid "Reset"
 msgstr "Redefinir"
 
-#: shell/ui/screens.slint:2038
+#: shell/ui/screens.slint:2040
 msgid "Hold and drag to move · tap − to remove"
 msgstr "Segure e arraste para mover · toque em − para remover"
 
-#: shell/ui/screens.slint:2088
+#: shell/ui/screens.slint:2090
 msgid "Add tiles"
 msgstr "Adicionar blocos"
 
-#: shell/ui/screens.slint:2091
+#: shell/ui/screens.slint:2093
 msgid "Every tile is in use"
 msgstr "Todos os blocos estão em uso"
 
-#: shell/ui/screens.slint:2264
+#: shell/ui/screens.slint:2299
 msgid "No notifications"
 msgstr "Nenhuma notificação"
 
-#: shell/ui/screens.slint:2264 shell/ui/settings.slint:354 shell/src/ctl_settings.rs:788
+#: shell/ui/screens.slint:2299 shell/ui/settings.slint:354 shell/src/ctl_settings.rs:788
 msgid "Notifications"
 msgstr "Notificações"
 
-#: shell/ui/screens.slint:2267 shell/ui/screens.slint:2703
+#: shell/ui/screens.slint:2302 shell/ui/screens.slint:2738
 msgid "Clear all"
 msgstr "Limpar tudo"
 
-#: shell/ui/screens.slint:2277
+#: shell/ui/screens.slint:2312
 msgid "Timer paused"
 msgstr "Timer pausado"
 
-#: shell/ui/screens.slint:2290
+#: shell/ui/screens.slint:2325
 msgid "Stopwatch  "
 msgstr "Cronômetro  "
 
-#: shell/ui/screens.slint:2295
+#: shell/ui/screens.slint:2330
 msgid "Next alarm  "
 msgstr "Próximo alarme  "
 
-#: shell/ui/screens.slint:2328
+#: shell/ui/screens.slint:2363
 msgid "Check"
 msgstr "Verificar"
 
-#: shell/ui/screens.slint:2437 shell/ui/screens.slint:2697
+#: shell/ui/screens.slint:2472 shell/ui/screens.slint:2732
 msgid " MB"
 msgstr " MB"
 
-#: shell/ui/screens.slint:2437
+#: shell/ui/screens.slint:2472
 msgid "Killed"
 msgstr "Encerrado"
 
-#: shell/ui/screens.slint:2437
+#: shell/ui/screens.slint:2472
 msgid "Built in"
 msgstr "Integrado"
 
-#: shell/ui/screens.slint:2633
+#: shell/ui/screens.slint:2668
 msgid "No recent apps"
 msgstr "Nenhum app recente"
 
-#: shell/ui/screens.slint:2650
+#: shell/ui/screens.slint:2685
 msgid " MB freed"
 msgstr " MB liberados"
 
-#: shell/ui/screens.slint:2650
+#: shell/ui/screens.slint:2685
 msgid " MB used"
 msgstr " MB usados"
 
-#: shell/ui/screens.slint:2697
+#: shell/ui/screens.slint:2732
 msgid "Swap "
 msgstr "Swap "
 
@@ -3358,6 +3358,10 @@ msgstr ""
 msgid "About 600 MB over Wi-Fi, downloaded once"
 msgstr ""
 
+#: shell/src/calendar.rs
+msgid "About 1.1 GB over Wi-Fi, downloaded once"
+msgstr ""
+
 #: shell/src/calendar.rs shell/src/demo.rs:110
 msgid "Running. It suspends after 2 minutes with no Android apps"
 msgstr ""
@@ -3982,91 +3986,95 @@ msgstr "O microfone não gravou nada"
 msgid "Hold the microphone to record, let go to send"
 msgstr "Segure o microfone para gravar, solte para enviar"
 
-#: shell/src/controller.rs:1353
+#: shell/src/controller.rs:1361
 msgid "%1 of %2 MB"
 msgstr ""
 
-#: shell/src/controller.rs:2407
+#: shell/src/controller.rs:2419
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2649 shell/src/controller.rs:2668 shell/src/controller.rs:2707
+#: shell/src/controller.rs:2661 shell/src/controller.rs:2680 shell/src/controller.rs:2719
 msgid "You're up to date"
 msgstr "Tudo atualizado"
 
-#: shell/src/controller.rs:2709
+#: shell/src/controller.rs:2721
 msgid "Server unreachable"
 msgstr "Servidor inacessível"
 
-#: shell/src/controller.rs:2733 shell/src/controller.rs:2800
+#: shell/src/controller.rs:2745 shell/src/controller.rs:2812
 msgid "Installed, restart to finish"
 msgstr "Instalado, reinicie para concluir"
 
-#: shell/src/controller.rs:2736 shell/src/ctl_store.rs:849
+#: shell/src/controller.rs:2748 shell/src/ctl_store.rs:849
 msgid "Downloading…"
 msgstr "Baixando…"
 
-#: shell/src/controller.rs:2802
+#: shell/src/controller.rs:2814
 msgid "Install failed, try again"
 msgstr "A instalação falhou, tente de novo"
 
-#: shell/src/controller.rs:3230
+#: shell/src/controller.rs:3242
 msgid "Tap Check to look for updates"
 msgstr "Toque em Verificar para buscar atualizações"
 
-#: shell/src/controller.rs:748
+#: shell/src/controller.rs:756
 msgid "Couldn't take a screenshot"
 msgstr "Não foi possível fazer a captura de tela"
 
-#: shell/src/controller.rs:776
+#: shell/src/controller.rs:784
 msgid "Couldn't save the screenshot"
 msgstr "Não foi possível salvar a captura de tela"
 
-#: shell/src/controller.rs:1774
+#: shell/src/controller.rs:1786
 msgid "Charging: Battery Saver off"
 msgstr "Carregando: Economia de bateria desativada"
 
-#: shell/src/controller.rs:2787
+#: shell/src/controller.rs:2799
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Apps atualizados. A tela volta em um instante"
 
-#: shell/src/controller.rs:2920
+#: shell/src/controller.rs:2932
 msgid "The screen comes back in a moment with the new size"
 msgstr "A tela volta em um instante com o novo tamanho"
 
-#: shell/src/controller.rs:3406
+#: shell/src/controller.rs:3418
 msgid "Could not change it"
 msgstr "Não foi possível alterar"
 
-#: shell/src/controller.rs:3414
+#: shell/src/controller.rs:3426
 msgid "Android is not part of this system image"
 msgstr "O Android não faz parte desta imagem do sistema"
 
-#: shell/src/controller.rs:3419
+#: shell/src/controller.rs:3431
 msgid "Android is busy, wait a moment"
 msgstr "O Android está ocupado, aguarde um instante"
 
-#: shell/src/controller.rs:3424
-msgid "Downloading Android, about 600 MB. Follow it in the notifications"
-msgstr "Baixando o Android, cerca de 600 MB. Acompanhe nas notificações"
+#: shell/src/controller.rs:3437
+msgid "Downloading Android, about 1.1 GB. Follow it in the notifications"
+msgstr ""
 
-#: shell/src/controller.rs:3434
+#: shell/src/controller.rs:3439
+msgid "Downloading Android, about 600 MB. Follow it in the notifications"
+msgstr ""
+
+#: shell/src/controller.rs:3450
 msgid "Starting Android"
 msgstr "Iniciando o Android"
 
-#: shell/src/controller.rs:3711
+#: shell/src/controller.rs:3728
 msgid "Three at most: take one off first"
 msgstr "No máximo três: tire um primeiro"
 
-#: shell/src/controller.rs:3763
+#: shell/src/controller.rs:3780
 msgid "Add the app from the Store first"
 msgstr "Adicione o app pela Loja primeiro"
 
-#: shell/src/controller.rs:4089
+#: shell/src/controller.rs:4106
 msgid "Give the event a title"
 msgstr "Dê um título ao evento"
 
-#: shell/src/controller.rs:4113
+#: shell/src/controller.rs:4130
 msgid "Event deleted"
 msgstr "Evento excluído"
 
@@ -4354,7 +4362,7 @@ msgstr "Até 3 apps: remova um primeiro"
 msgid "Detox on. To leave, hold the button at the bottom"
 msgstr "Detox ativado. Para sair, segure o botão embaixo"
 
-#: shell/src/ctl_files.rs:671
+#: shell/src/ctl_files.rs:682
 msgid "That name can't be used"
 msgstr "Esse nome não pode ser usado"
 
