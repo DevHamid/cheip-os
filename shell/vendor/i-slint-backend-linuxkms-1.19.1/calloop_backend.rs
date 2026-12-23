@@ -370,6 +370,27 @@ impl i_slint_core::platform::Platform for Backend {
         *self.proxy.loop_signal.lock().unwrap() = Some(loop_signal.clone());
         if let Some(adapter) = self.window.borrow().as_ref() {
             adapter.set_loop_signal(loop_signal.clone());
+            if let Some(drm_fd) = adapter.drm_event_fd() {
+                struct DrmFd(std::os::fd::RawFd);
+                impl std::os::fd::AsFd for DrmFd {
+                    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+                        // SAFETY: DrmOutput lives inside self.window for the lifetime of the event loop.
+                        unsafe { std::os::fd::BorrowedFd::borrow_raw(self.0) }
+                    }
+                }
+                let win_ref = self.window.borrow().clone();
+                if let Some(win) = win_ref {
+                    let source = calloop::generic::Generic::new(
+                        DrmFd(drm_fd),
+                        calloop::Interest::READ,
+                        calloop::Mode::Level,
+                    );
+                    let _ = event_loop.handle().insert_source(source, move |_, _, _| {
+                        win.on_drm_readable();
+                        Ok(calloop::PostAction::Continue)
+                    });
+                }
+            }
         }
         let quit_loop = self.proxy.quit_loop.clone();
 

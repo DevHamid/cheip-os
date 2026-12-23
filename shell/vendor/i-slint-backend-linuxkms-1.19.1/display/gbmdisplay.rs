@@ -76,19 +76,25 @@ impl super::Presenter for GbmDisplay {
                 .map_err(|err| format!("Could not lock gbm front buffer: {err}"))?
         };
 
-        let fb = super::add_framebuffer(
-            &self.drm_output.drm_device,
-            &front_buffer,
-            self.display_takes_modifiers,
-        )
-        .map_err(|e| format!("Error adding gbm buffer as framebuffer: {e}"))?;
+        let fb = match front_buffer.userdata() {
+            Some(u) => u.handle,
+            None => {
+                let fb = super::add_framebuffer(
+                    &self.drm_output.drm_device,
+                    &front_buffer,
+                    self.display_takes_modifiers,
+                )
+                .map_err(|e| format!("Error adding gbm buffer as framebuffer: {e}"))?;
 
-        front_buffer.set_userdata(OwnedFramebufferHandle {
-            handle: fb,
-            device: self.drm_output.drm_device.clone(),
-        });
+                front_buffer.set_userdata(OwnedFramebufferHandle {
+                    handle: fb,
+                    device: self.drm_output.drm_device.clone(),
+                });
+                fb
+            }
+        };
 
-        self.drm_output.present(front_buffer, fb)
+        self.drm_output.present_or_queue(front_buffer, fb)
     }
 }
 

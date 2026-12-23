@@ -58,6 +58,7 @@ pub struct DrmOutput {
     crtc: drm::control::crtc::Handle,
     last_buffer: Cell<Option<Box<dyn Buffer>>>,
     page_flip_state: Rc<RefCell<PageFlipState>>,
+    pending_present: RefCell<Option<(Box<dyn Buffer>, drm::control::framebuffer::Handle)>>,
     /// See [`Self::present_framebuffer_after`].
     #[cfg(skia_wgpu_30)]
     fenced_flips: Cell<FencedFlips>,
@@ -245,6 +246,7 @@ impl DrmOutput {
             crtc,
             last_buffer: Cell::default(),
             page_flip_state: Default::default(),
+            pending_present: Default::default(),
             #[cfg(skia_wgpu_30)]
             fenced_flips: Default::default(),
         })
@@ -409,6 +411,65 @@ impl DrmOutput {
         }
 
         Ok(())
+    }
+
+    pub fn is_waiting_for_page_flip(&self) -> bool {
+        matches!(*self.page_flip_state.borrow(), PageFlipState::WaitingForPageFlip { .. })
+    }
+
+    pub fn has_pending_present(&self) -> bool {
+        self.pending_present.borrow().is_some()
+    }
+
+    pub fn present_or_queue(
+        &self,
+        front_buffer: impl Buffer + 'static,
+        framebuffer_handle: drm::control::framebuffer::Handle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if self.is_waiting_for_page_flip() {
+            *self.pending_present.borrow_mut() = Some((Box::new(front_buffer), framebuffer_handle));
+            return Ok(());
+        }
+        self.present(front_buffer, framebuffer_handle)
+    }
+
+    pub fn drm_raw_fd(&self) -> std::os::fd::RawFd {
+        use std::os::fd::AsRawFd;
+        self.drm_device.as_fd().as_raw_fd()
+    }
+
+    pub fn handle_drm_events(&self) -> bool {
+        let fd = self.drm_device.as_fd();
+        let Ok(flags) = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_GETFL) else {
+            return false;
+        };
+        let orig = nix::fcntl::OFlag::from_bits_retain(flags);
+        let _ = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_SETFL(orig | nix::fcntl::OFlag::O_NONBLOCK));
+        let mut completed = false;
+        while let Ok(event_it) = self.drm_device.receive_events() {
+            let mut any = false;
+            for event in event_it {
+                any = true;
+                if matches!(event, drm::control::Event::PageFlip(..))
+                    && matches!(*self.page_flip_state.borrow(), PageFlipState::WaitingForPageFlip { .. })
+                {
+                    *self.page_flip_state.borrow_mut() = PageFlipState::ReadyForNextBuffer;
+                    completed = true;
+                }
+            }
+            if !any {
+                break;
+            }
+        }
+        let _ = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_SETFL(orig));
+        if completed && !self.is_waiting_for_page_flip() {
+            let next = self.pending_present.borrow_mut().take();
+            if let Some((buf, fb)) = next {
+                let last_buffer = self.last_buffer.replace(Some(buf));
+                let _ = self.post(fb, last_buffer);
+            }
+        }
+        completed
     }
 
     pub fn wait_for_page_flip(&self) {
