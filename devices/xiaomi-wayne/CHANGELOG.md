@@ -6,6 +6,16 @@ the phone.
 
 ---
 
+## 23 December 2026 (late evening) — the camera work that was sitting unsaved on the build machine is now a real pull request
+
+- **Camera support existed but had never been sent anywhere.** A previous session had written the camera changes — three kernel patches and a config change — and committed them on the build machine, but never pushed them to GitHub. If that machine had been wiped, the work would have been gone. It is now **PR #19** on the cheip-os repo.
+- **It had gone stale, and would have undone newer fixes.** The branch it sat on was 15 commits behind the main line, and merging it as-is would have silently reverted the Wi-Fi fixes and the installer fix that stopped your ROM flashing from failing. I rebased it onto the current main line, so the only thing it now changes is camera files.
+- **A real bug was found while doing that.** The camera config file switched one setting on twice, in two different ways — once as a loadable module, once built in. When a setting appears twice with different values, which one wins depends on the order things get merged, which is exactly the kind of thing that makes a build work one day and break the next. The stale line is removed, with a note left in place so nobody adds it back.
+- **The patches were re-checked from scratch.** Starting from a clean checkout of the exact kernel version we use, all six camera-related patches apply in order without conflict. The build was also green in CI earlier (run 51100950609, 45 minutes 36 seconds for the wayne image), and the two automated checks on the new pull request pass.
+- **What is still not proven, plainly: no photograph has been taken.** A successful build is not a working camera. Nothing has confirmed that the sensor is detected when the phone boots, because the battery went flat before that test could run. The exact commands to prove it are written in the pull request so they can be run the moment the phone has power again.
+
+---
+
 ## 23 December 2026 (evening) — Android's system images are on the phone again, no download needed
 
 - **Android is set up again.** The container no longer says "not initialized": `waydroid init` completed and wrote its config pointing at the images already on the phone. It did **not** download anything — it found the system and vendor images on the phone and used them.

@@ -162,6 +162,47 @@ re-checked at 22:14 UTC); userdata now 2.8 G used / 42.9 G free. Battery
 `cap=6 cur=-168456 st=Discharging`. Nothing on the boot/system partitions was
 touched in this run.
 
+### The camera work was committed on the dev box but never pushed — now PR #19
+
+Found while looking for offline-capable work: `t_45f80fdb`'s camera changes
+existed as two commits on branch `wayne-camera` in
+`/opt/data/cheip-os-work/t_45f80fdb/repo`, CI-green (run 51100950609,
+`image (xiaomi-wayne)` 45m36s) and **present on origin**, but 15 commits behind
+`main`. Its diff against `main` therefore reverted unrelated work — the Wi-Fi
+changes (`t_a4a09514`, `t_d415f0be`) and the installer overflow fix (`b065ba4`)
+all showed up as deletions.
+
+Rebased onto `c6cf671` (`git checkout -B camera/onto-main origin/main`, then
+`git cherry-pick 32e9f62 7164b84`), which replayed cleanly. The diff is now
+exactly the camera files:
+
+```
+devices/xiaomi-wayne/kernel/0007-media-qcom-camss-fix-streaming-on-sdm660.patch
+devices/xiaomi-wayne/kernel/0008-media-i2c-add-imx376-and-imx486-drivers.patch
+devices/xiaomi-wayne/kernel/0009-arm64-dts-qcom-jasmine-add-camera-sensors.patch
+devices/xiaomi-wayne/kernel/config-additions
+```
+
+**Bug found while rebasing:** `config-additions` set `CONFIG_I2C_QCOM_CCI` twice
+— `=m` near the top (left over from when the camera stack was modular) and `=y`
+in the built-in block. Two assignments of one symbol with different values make
+the resolved config depend on merge order. Removed the stale `=m`, left a note
+in its place; `grep -E '^CONFIG_' … | sed 's/=.*//' | sort | uniq -d` is now
+empty.
+
+**Verified by me, not cited from the child:** `git reset --hard 1bb1c30` on
+`ksrc-tag`, then `git apply` in order — `0001 0002 0003 0007 0008 0009` all
+**OK**. (A first attempt showed `0004` and `0008` failing; that was my own test
+artifact — `0004` is the OSM/DVFS patch from a different series and `0008` had
+been left applied by `git clean -fdq` not clearing the two new files. A hard
+reset removed both false failures.) PR checks on #19: `Device check` pass,
+`overlap` pass, `Own folder only` = "Only devices/xiaomi-wayne/".
+
+**Not verified, and the card stays open on this:** no frame captured, no probe
+line in dmesg, `media-ctl -p -d /dev/media0` never run on hardware. The phone
+went flat (6%, Discharging) before that test. A green build is not a working
+camera.
+
 ### Flashing 0.6.42: a 32-bit overflow in the installer, not a size problem
 
 The owner put the phone on recovery (TWRP 3.7.1, `adb` serial `884402d`, `ro.product.device=wayne` — identity gate passed) and asked for the flash to be driven from the PC. `adb sideload` needs a screen tap, so the zip was pushed to `/sdcard` (509,620,881 B, md5 `0d958896d99592eb59a4280f4f42dd77`, matched on both ends) and its `META-INF/.../update-binary` run directly as root in the TWRP shell.
