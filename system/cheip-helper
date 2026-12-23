@@ -204,9 +204,17 @@ case "${1:-}" in
 		} > "$FILE"
 		chmod 600 "$FILE"
 		nmcli connection load "$FILE" >/dev/null 2>&1 || true
-		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" 2>&1); then
+		# some NetworkManager setups ask for the password again although the
+		# keyfile has it: handed over in a file only root can read (umask 0177
+		# above), gone right after
+		PWF="/run/cheip-wifi-$UUID.pw"
+		rm -f "$PWF"
+		printf '802-11-wireless-security.psk:%s\n' "$PSK" > "$PWF"
+		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" passwd-file "$PWF" 2>&1); then
+			rm -f "$PWF"
 			exit 0
 		fi
+		rm -f "$PWF"
 		nmcli connection delete uuid "$UUID" >/dev/null 2>&1 || true
 		rm -f "$FILE"
 		printf '%s\n' "$ERR" >&2
