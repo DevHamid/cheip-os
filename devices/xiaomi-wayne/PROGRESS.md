@@ -91,6 +91,10 @@ apk info | wc -l -> 587
 
 Waydroid reports `Waydroid is not initialized, run "waydroid init"` — its image lived on system, which this install replaced. That is expected after a system write, not a regression; the owner's data on userdata is intact.
 
+### The release asset carried the broken installer — repacked
+
+The zip that was on the `wayne-rom` release was packed before `b065ba4`, so anyone downloading it would hit the same false "does not fit". Repacked it with the fixed `tools/romzip/update-binary` (boot.img and rootfs.img.gz byte-identical to the shipped ones, `rootfs identical: True`), new asset **509,786,007 B**, sha256 `6f55da8a6ce0c15cf98f370bd5c6f26d6ccb753a667985ece53a3ece062068e3`, uploaded with `gh release upload wayne-rom … --clobber` and the `.sha256` sidecar replaced to match. Asset timestamps on the release confirm the swap (2026-12-23T00:07Z).
+
 ## 2026-12-22
 ### Skia draws the shell on the GPU — proven on the phone, no flash needed
 The renderer question did not need a 5.9 GB system flash. `port-shell-aarch64` from run 50956638364 was downloaded to the owner's PC (27,305,622 B, sha256 `5d3cee61…`), copied to the phone, the old binary saved with `cp -a /usr/bin/cheip-shell /usr/bin/cheip-shell.bak-software`, the new one installed over it, `/var/lib/cheip/shell.env` replaced with the repo copy, and `rc-service cheip-shell restart`.
