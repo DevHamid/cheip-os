@@ -114,7 +114,7 @@ msgstr "Emlékeztető"
 msgid "Cancel"
 msgstr "Mégse"
 
-#: shell/ui/apps.slint:202 shell/ui/phone.slint:410 shell/ui/remote.slint:116
+#: shell/ui/apps.slint:202 shell/ui/phone.slint:416 shell/ui/remote.slint:116
 msgid "Save"
 msgstr "Mentés"
 
@@ -130,7 +130,7 @@ msgstr "Összes"
 msgid "Pinned"
 msgstr "Rögzített"
 
-#: shell/ui/apps.slint:361 shell/ui/phone.slint:217 shell/ui/store.slint:323
+#: shell/ui/apps.slint:361 shell/ui/phone.slint:219 shell/ui/store.slint:323
 msgid " more"
 msgstr " további"
 
@@ -314,11 +314,11 @@ msgstr "Leállítás"
 msgid "Snooze"
 msgstr "Szundi"
 
-#: shell/ui/data.slint:887 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+#: shell/ui/data.slint:892 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
 msgstr "Fájlok"
 
-#: shell/ui/data.slint:1018 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
+#: shell/ui/data.slint:1023 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Beállítások"
 
@@ -390,7 +390,7 @@ msgstr "A kilépéshez tartsd lenyomva"
 msgid "Tap for the night clock, hold to leave"
 msgstr "Az éjszakai órához koppints, kilépéshez tartsd lenyomva"
 
-#: shell/ui/files.slint:87 shell/ui/phone.slint:426 shell/ui/settings.slint:1169
+#: shell/ui/files.slint:87 shell/ui/phone.slint:432 shell/ui/settings.slint:1169
 msgid "Name"
 msgstr "Név"
 
@@ -430,7 +430,7 @@ msgstr "Üres mappa. Illeszd be ide, vagy nyiss meg egy másikat."
 msgid "Nothing here"
 msgstr "Itt nincs semmi"
 
-#: shell/ui/files.slint:331 shell/ui/keyboard.slint:215 shell/ui/messages.slint:441
+#: shell/ui/files.slint:331 shell/ui/keyboard.slint:215 shell/ui/messages.slint:445
 msgid "Copy"
 msgstr "Másolás"
 
@@ -474,7 +474,7 @@ msgstr "Először nyiss meg egy mappát"
 msgid "Paste here"
 msgstr "Beillesztés ide"
 
-#: shell/ui/files.slint:402 shell/ui/files.slint:402 shell/ui/messages.slint:502
+#: shell/ui/files.slint:402 shell/ui/files.slint:402 shell/ui/messages.slint:506
 msgid "Delete "
 msgstr "Törlöd a(z) "
 
@@ -482,7 +482,7 @@ msgstr "Törlöd a(z) "
 msgid " items?"
 msgstr " elemet?"
 
-#: shell/ui/files.slint:408 shell/ui/messages.slint:508
+#: shell/ui/files.slint:408 shell/ui/messages.slint:512
 msgid "This can't be undone"
 msgstr "Ez nem vonható vissza"
 
@@ -846,187 +846,199 @@ msgstr "Nevek, számok és szavak az üzenetekben"
 msgid "Nothing matches "
 msgstr "Nincs találat erre: "
 
-#: shell/ui/messages.slint:255
+#: shell/ui/messages.slint:243 apps/novagram/src/tg.rs:1888 shell/src/ctl_comm.rs:72
+msgid "Blocked"
+msgstr "Letiltva"
+
+#: shell/ui/messages.slint:259
 msgid "To: name or number"
 msgstr "Címzett: név vagy telefonszám"
 
-#: shell/ui/messages.slint:338
+#: shell/ui/messages.slint:342
 msgid "No messages yet. Say hello"
 msgstr "Még nincsenek üzenetek. Köszönj!"
 
-#: shell/ui/messages.slint:355
+#: shell/ui/messages.slint:359
 msgid "Send to "
 msgstr "Küldés ide: "
 
-#: shell/ui/messages.slint:375 shell/ui/phone.slint:321
+#: shell/ui/messages.slint:379 shell/ui/phone.slint:323
 msgid "No contacts yet"
 msgstr "Még nincs névjegy"
 
-#: shell/ui/messages.slint:375
+#: shell/ui/messages.slint:379
 msgid "Type a number in To"
 msgstr "Adj meg egy számot a Címzett mezőben"
 
-#: shell/ui/messages.slint:402 shell/ui/phone.slint:364 apps/novagram/ui/app.slint:861
+#: shell/ui/messages.slint:406 shell/ui/phone.slint:366 apps/novagram/ui/app.slint:861
 msgid "Message"
 msgstr "Üzenet"
 
-#: shell/ui/messages.slint:473 shell/ui/messages.slint:503
+#: shell/ui/messages.slint:477 shell/ui/messages.slint:507
 msgid "Delete the conversation with "
 msgstr "Törlöd ezt a beszélgetést: "
 
-#: shell/ui/messages.slint:478
+#: shell/ui/messages.slint:482
 msgid "All its messages go. This can't be undone"
 msgstr "Minden üzenet törlődik. Ez nem vonható vissza."
 
-#: shell/ui/messages.slint:502 apps/novagram/ui/app.slint:1012
+#: shell/ui/messages.slint:506 apps/novagram/ui/app.slint:1012
 msgid "Delete this message?"
 msgstr "Törlöd ezt az üzenetet?"
 
-#: shell/ui/messages.slint:502 apps/novagram/ui/app.slint:1012
+#: shell/ui/messages.slint:506 apps/novagram/ui/app.slint:1012
 msgid " messages?"
 msgstr " üzenetet?"
 
-#: shell/ui/messages.slint:503
+#: shell/ui/messages.slint:507
 msgid " conversations?"
 msgstr ""
 
-#: shell/ui/messages.slint:508
+#: shell/ui/messages.slint:512
 msgid "All their messages go. This can't be undone"
 msgstr ""
 
-#: shell/ui/phone.slint:141 shell/src/controller.rs:138
+#: shell/ui/phone.slint:143 shell/src/controller.rs:138
 msgid "Phone"
 msgstr "Telefon"
 
-#: shell/ui/phone.slint:141 shell/ui/phone.slint:339
+#: shell/ui/phone.slint:143 shell/ui/phone.slint:341
 msgid "Recents"
 msgstr "Legutóbbiak"
 
-#: shell/ui/phone.slint:141 shell/ui/phone.slint:340 apps/novagram/ui/app.slint:1064
+#: shell/ui/phone.slint:143 shell/ui/phone.slint:342 apps/novagram/ui/app.slint:1064
 msgid "Contacts"
 msgstr "Névjegyek"
 
-#: shell/ui/phone.slint:176
+#: shell/ui/phone.slint:178
 msgid "Enter a number"
 msgstr "Telefonszám megadása"
 
-#: shell/ui/phone.slint:245 shell/ui/phone.slint:363
+#: shell/ui/phone.slint:247 shell/ui/phone.slint:365
 msgid "Call"
 msgstr "Hívás"
 
-#: shell/ui/phone.slint:285
+#: shell/ui/phone.slint:287
 msgid "No calls yet"
 msgstr "Még nincs hívás"
 
-#: shell/ui/phone.slint:285
+#: shell/ui/phone.slint:287
 msgid "Calls you make and receive show up here"
 msgstr "Itt jelennek meg a kezdeményezett és fogadott hívások."
 
-#: shell/ui/phone.slint:321
+#: shell/ui/phone.slint:323
 msgid "Tap Contact to add one"
 msgstr "Új névjegyhez koppints a Névjegy gombra."
 
-#: shell/ui/phone.slint:325 apps/novagram/src/tg.rs:360
+#: shell/ui/phone.slint:327 apps/novagram/src/tg.rs:360
 msgid "Contact"
 msgstr "Névjegy"
 
-#: shell/ui/phone.slint:338 shell/ui/phone.slint:609
+#: shell/ui/phone.slint:340 shell/ui/phone.slint:615
 msgid "Keypad"
 msgstr "Tárcsázó"
 
-#: shell/ui/phone.slint:358
+#: shell/ui/phone.slint:360
 msgid "Not in your contacts"
 msgstr "Nem szerepel a névjegyek között"
 
-#: shell/ui/phone.slint:366
+#: shell/ui/phone.slint:368
 msgid "Favorite"
 msgstr "Kedvenc"
 
-#: shell/ui/phone.slint:369
+#: shell/ui/phone.slint:371
 msgid "Edit"
 msgstr "Szerkesztés"
 
-#: shell/ui/phone.slint:370
+#: shell/ui/phone.slint:372
 msgid "Add contact"
 msgstr "Névjegy hozzáadása"
 
-#: shell/ui/phone.slint:379
+#: shell/ui/phone.slint:374 apps/novagram/ui/app.slint:972
+msgid "Unblock"
+msgstr "Letiltás feloldása"
+
+#: shell/ui/phone.slint:374 apps/novagram/ui/app.slint:972
+msgid "Block"
+msgstr "Letiltás"
+
+#: shell/ui/phone.slint:385
 msgid "Delete contact"
 msgstr "Névjegy törlése"
 
-#: shell/ui/phone.slint:387
+#: shell/ui/phone.slint:393
 msgid "Keep"
 msgstr "Megtartás"
 
-#: shell/ui/phone.slint:406
+#: shell/ui/phone.slint:412
 msgid "New contact"
 msgstr "Új névjegy"
 
-#: shell/ui/phone.slint:406
+#: shell/ui/phone.slint:412
 msgid "Edit contact"
 msgstr "Névjegy szerkesztése"
 
-#: shell/ui/phone.slint:439
+#: shell/ui/phone.slint:445
 msgid "Number"
 msgstr "Telefonszám"
 
-#: shell/ui/phone.slint:442
+#: shell/ui/phone.slint:448
 msgid "Numbers starting with + or 00 keep their own country code"
 msgstr "A + vagy 00 jellel kezdődő számok megtartják saját országkódjukat."
 
-#: shell/ui/phone.slint:450
+#: shell/ui/phone.slint:456
 msgid "Country code"
 msgstr "Országhívószám"
 
-#: shell/ui/phone.slint:453
+#: shell/ui/phone.slint:459
 msgid "Search country or code"
 msgstr "Ország vagy hívószám keresése"
 
-#: shell/ui/phone.slint:532
+#: shell/ui/phone.slint:538
 msgid "Incoming call, silent"
 msgstr "Bejövő hívás, néma"
 
-#: shell/ui/phone.slint:532
+#: shell/ui/phone.slint:538
 msgid "Incoming call"
 msgstr "Bejövő hívás"
 
-#: shell/ui/phone.slint:533
+#: shell/ui/phone.slint:539
 msgid "On hold"
 msgstr "Tartásban"
 
-#: shell/ui/phone.slint:548 shell/ui/phone.slint:554 apps/novagram/ui/app.slint:1334
+#: shell/ui/phone.slint:554 shell/ui/phone.slint:560 apps/novagram/ui/app.slint:1334
 msgid "Decline"
 msgstr "Elutasítás"
 
-#: shell/ui/phone.slint:567 shell/ui/phone.slint:573 apps/novagram/ui/app.slint:1335
+#: shell/ui/phone.slint:573 shell/ui/phone.slint:579 apps/novagram/ui/app.slint:1335
 msgid "Answer"
 msgstr "Fogadás"
 
-#: shell/ui/phone.slint:608
+#: shell/ui/phone.slint:614
 msgid "Unmute"
 msgstr "Némítás feloldása"
 
-#: shell/ui/phone.slint:608 shell/ui/remote.slint:25 apps/novagram/ui/app.slint:1353
+#: shell/ui/phone.slint:614 shell/ui/remote.slint:25 apps/novagram/ui/app.slint:1353
 msgid "Mute"
 msgstr "Némítás"
 
-#: shell/ui/phone.slint:610 apps/novagram/ui/app.slint:1354
+#: shell/ui/phone.slint:616 apps/novagram/ui/app.slint:1354
 msgid "Speaker"
 msgstr "Kihangosítás"
 
-#: shell/ui/phone.slint:611
+#: shell/ui/phone.slint:617
 msgid "Resume"
 msgstr "Folytatás"
 
-#: shell/ui/phone.slint:611
+#: shell/ui/phone.slint:617
 msgid "Hold"
 msgstr "Tartás"
 
-#: shell/ui/phone.slint:621
+#: shell/ui/phone.slint:627
 msgid "End call"
 msgstr "Hívás befejezése"
 
-#: shell/ui/phone.slint:629
+#: shell/ui/phone.slint:635
 msgid "Hide keypad"
 msgstr "Tárcsázó elrejtése"
 
@@ -2582,14 +2594,6 @@ msgstr "Profil megtekintése"
 msgid "Info"
 msgstr "Információ"
 
-#: apps/novagram/ui/app.slint:972
-msgid "Unblock"
-msgstr "Letiltás feloldása"
-
-#: apps/novagram/ui/app.slint:972
-msgid "Block"
-msgstr "Letiltás"
-
 #: apps/novagram/ui/app.slint:978
 msgid "Clear chat"
 msgstr "Üzenetek törlése"
@@ -3286,7 +3290,7 @@ msgstr "Hanghívás"
 msgid "%1 joined Telegram"
 msgstr "%1 csatlakozott a Telegramhoz"
 
-#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:292
+#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:320
 msgid "History cleared"
 msgstr "Előzmények törölve"
 
@@ -3515,10 +3519,6 @@ msgid "Notifications on for this chat"
 msgstr "A csevegés értesítései bekapcsolva"
 
 #: apps/novagram/src/tg.rs:1888
-msgid "Blocked"
-msgstr "Letiltva"
-
-#: apps/novagram/src/tg.rs:1888
 msgid "Unblocked"
 msgstr "Letiltás feloldva"
 
@@ -3714,39 +3714,51 @@ msgstr "Térkép"
 msgid "Remote"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:109
+#: shell/src/ctl_appopts.rs:60
+msgid "Blocked numbers"
+msgstr ""
+
+#: shell/src/ctl_appopts.rs:60
+msgid "No blocked numbers"
+msgstr ""
+
+#: shell/src/ctl_appopts.rs:64
+msgid "Blocked. Tap to unblock"
+msgstr ""
+
+#: shell/src/ctl_appopts.rs:127
 msgid "of map kept on the phone for when there is no network"
 msgstr "térképadat tárolva offline használatra"
 
-#: shell/src/ctl_appopts.rs:190 shell/src/ctl_appopts.rs:201
+#: shell/src/ctl_appopts.rs:208 shell/src/ctl_appopts.rs:219
 msgid "Applied the next time the browser opens"
 msgstr "A böngésző következő megnyitásakor lép életbe"
 
-#: shell/src/ctl_appopts.rs:226
+#: shell/src/ctl_appopts.rs:244
 msgid "Applied when the phone starts again"
 msgstr "A telefon következő indításakor lép életbe"
 
-#: shell/src/ctl_appopts.rs:282
+#: shell/src/ctl_appopts.rs:310
 msgid "Saved map deleted"
 msgstr "Mentett térkép törölve"
 
-#: shell/src/ctl_appopts.rs:296
+#: shell/src/ctl_appopts.rs:324
 msgid "Best score reset"
 msgstr "Pontszámrekord visszaállítva"
 
-#: shell/src/ctl_appopts.rs:300
+#: shell/src/ctl_appopts.rs:328
 msgid "Best height reset"
 msgstr "Magassági rekord visszaállítva"
 
-#: shell/src/ctl_appopts.rs:304
+#: shell/src/ctl_appopts.rs:332
 msgid "Looking for songs"
 msgstr "Zenék keresése"
 
-#: shell/src/ctl_appopts.rs:309
+#: shell/src/ctl_appopts.rs:337
 msgid "Checking for updates"
 msgstr "Frissítések keresése"
 
-#: shell/src/ctl_appopts.rs:352
+#: shell/src/ctl_appopts.rs:380
 msgid "Updating with Cheip OS"
 msgstr "Frissítés a Cheip OS-sel együtt"
 
@@ -3794,23 +3806,43 @@ msgstr "Kamera leállítva"
 msgid "Open a folder"
 msgstr "Mappa megnyitása"
 
-#: shell/src/ctl_comm.rs:588
+#: shell/src/ctl_comm.rs:71
+msgid "Missed"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:73
+msgid "Incoming"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:74
+msgid "Outgoing"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:624
 msgid "Modem not available, message not sent"
 msgstr "A modem nem érhető el. Az üzenet nem lett elküldve."
 
-#: shell/src/ctl_comm.rs:610
+#: shell/src/ctl_comm.rs:646
 msgid "Sending failed"
 msgstr "Sikertelen küldés"
 
-#: shell/src/ctl_comm.rs:710
+#: shell/src/ctl_comm.rs:746
 msgid "Message copied"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:710
+#: shell/src/ctl_comm.rs:746
 msgid "Messages copied"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:730
+#: shell/src/ctl_comm.rs:496
+msgid "Number blocked"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:498
+msgid "Number unblocked"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:766
 msgid "SIM unlocked"
 msgstr "SIM-kártya feloldva"
 

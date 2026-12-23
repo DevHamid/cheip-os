@@ -107,6 +107,7 @@ export component PhoneApp inherits Rectangle {
     property <bool> sheet-open: false;
     property <ContactRow> sheet;
     property <bool> sheet-known: false;
+    property <bool> sheet-blocked: false;
     property <bool> confirm-delete: false;
     // landscape: a shorter header, the keypad beside the number (not under it)
     property <bool> land: root.width > root.height;
@@ -119,6 +120,7 @@ export component PhoneApp inherits Rectangle {
     function open-sheet(c: ContactRow, known: bool) {
         root.sheet = c;
         root.sheet-known = known;
+        root.sheet-blocked = Phone.is-blocked(c.number);
         root.confirm-delete = false;
         root.sheet-open = true;
     }
@@ -270,8 +272,8 @@ export component PhoneApp inherits Rectangle {
                         border-bottom-right-radius: c.last ? 24px : 6px;
                         initial: c.initial;
                         name: c.name; detail: c.detail; trailing: c.when; hue: i;
-                        alert: c.dir == "missed";
-                        glyph: c.dir == "out" ? Icons.out-arrow : c.dir == "missed" ? Icons.missed : Icons.in-arrow;
+                        alert: c.dir == "missed" || c.dir == "blocked";
+                        glyph: c.dir == "out" ? Icons.out-arrow : c.dir == "missed" ? Icons.missed : c.dir == "blocked" ? Icons.block : Icons.in-arrow;
                         call-button: true;
                         call => { Phone.call(c.number); }
                         clicked => {
@@ -368,6 +370,10 @@ export component PhoneApp inherits Rectangle {
             }
             if root.sheet-known: SheetAction { icon: Icons.edit; label: @tr("Edit"); clicked => { root.open-form(root.sheet.number, root.sheet.name, root.sheet.number); } }
             if !root.sheet-known: SheetAction { icon: Icons.user; label: @tr("Add contact"); clicked => { root.open-form("", "", root.sheet.number); } }
+            SheetAction {
+                icon: Icons.block; label: root.sheet-blocked ? @tr("Unblock") : @tr("Block"); on: root.sheet-blocked;
+                clicked => { root.sheet-blocked = !root.sheet-blocked; Phone.set-blocked(root.sheet.number, root.sheet-blocked); }
+            }
         }
         if root.sheet-known && !root.confirm-delete: Rectangle {
             x: 16px; y: 290px; width: sh.width - 32px; height: 52px; border-radius: 26px;

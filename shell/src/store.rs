@@ -132,6 +132,9 @@ pub struct Data {
     pub alarms: Vec<Alarm>,
     #[serde(default = "default_cities")]
     pub cities: Vec<String>,
+    /// Blocked numbers: their calls are rejected, their texts kept hidden
+    #[serde(default)]
+    pub blocked: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -484,6 +487,20 @@ impl Store {
         }
     }
 
+    pub fn is_blocked(&self, number: &str) -> bool {
+        self.data.blocked.iter().any(|b| same_number(b, number))
+    }
+
+    pub fn block(&mut self, number: &str) {
+        if !number.trim().is_empty() && !self.is_blocked(number) {
+            self.data.blocked.push(number.trim().to_string());
+        }
+    }
+
+    pub fn unblock(&mut self, number: &str) {
+        self.data.blocked.retain(|b| !same_number(b, number));
+    }
+
     /// Deletes a whole conversation
     pub fn remove_thread(&mut self, number: &str) {
         self.data.messages.retain(|m| !same_number(&m.number, number));
@@ -542,6 +559,7 @@ impl Store {
                 None => out.push((m.number.clone(), m.clone(), usize::from(!m.outgoing && !m.read))),
             }
         }
+        out.retain(|(n, _, _)| !self.is_blocked(n));
         out.sort_by(|a, b| b.1.ts.cmp(&a.1.ts));
         out
     }
@@ -572,6 +590,24 @@ mod tests {
 
     fn sms(number: &str, text: &str, ts: i64, outgoing: bool) -> Message {
         Message { number: number.into(), text: text.into(), ts, outgoing, read: outgoing, ..Default::default() }
+    }
+
+    #[test]
+    fn block_unblock() {
+        let mut s = Store::memory(Data::default());
+        assert!(!s.is_blocked("+39 333 1234567"));
+        s.block("+39 333 1234567");
+        s.block("3331234567");
+        s.block("  ");
+        assert_eq!(s.data.blocked.len(), 1);
+        assert!(s.is_blocked("333 123 4567"));
+        assert!(!s.is_blocked("3339999999"));
+        s.add_message(sms("3331234567", "spam", 1, false));
+        s.add_message(sms("3339999999", "hi", 2, false));
+        assert_eq!(s.threads().len(), 1);
+        s.unblock("00393331234567");
+        assert!(s.data.blocked.is_empty());
+        assert_eq!(s.threads().len(), 2);
     }
 
     #[test]

@@ -68,11 +68,12 @@ fn day_label(ts: i64, today: chrono::NaiveDate) -> String {
 fn call_detail(dir: &str, secs: i64) -> String {
     let len = if secs >= 60 { format!("{} min", secs / 60) } else if secs > 0 { format!("{secs} s") } else { String::new() };
     let what = match dir {
-        "missed" => "Missed",
-        "in" => "Incoming",
-        _ => "Outgoing",
+        "missed" => crate::i18n::tr("Missed"),
+        "blocked" => crate::i18n::tr("Blocked"),
+        "in" => crate::i18n::tr("Incoming"),
+        _ => crate::i18n::tr("Outgoing"),
     };
-    if len.is_empty() || dir == "missed" { what.to_string() } else { format!("{what} \u{b7} {len}") }
+    if len.is_empty() || dir == "missed" || dir == "blocked" { what } else { format!("{what} \u{b7} {len}") }
 }
 
 /// Letters to keypad digits (T9): "Anna" is 2662
@@ -217,6 +218,7 @@ pub fn push_conversation(ui: &AppWindow, st: &State) {
     m.set_open_number(st.open_thread.clone().into());
     m.set_open_name(name_or_number(st, &st.open_thread).into());
     m.set_open_known(st.store.contact_name(&st.open_thread).is_some());
+    m.set_open_blocked(!st.open_thread.is_empty() && st.store.is_blocked(&st.open_thread));
     m.set_open_initial(initial(&name_or_number(st, &st.open_thread)));
     let msgs = conversation_sorted(st);
     let local = |ts: i64| chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&Local).naive_local());
@@ -351,14 +353,18 @@ fn store_incoming(ui: &AppWindow, st: &mut State, list: Vec<modem::Sms>) {
     for sms in list {
         let ts = chrono::DateTime::parse_from_rfc3339(&sms.timestamp).map(|d| d.timestamp()).unwrap_or_else(|_| now_ts());
         let is_open = crate::store::same_number(&sms.number, &st.open_thread);
+        let blocked = st.store.is_blocked(&sms.number);
         let added = st.store.add_message(Message { number: sms.number.clone(), text: sms.text.clone(), ts, outgoing: false, read: is_open, ..Default::default() });
-        if added {
+        if added && !blocked {
             fresh += 1;
             let who = name_or_number(st, &sms.number);
             crate::controller::post(ui, st, "messages", &who, &sms.text, crate::feedback::Sound::Message);
         }
         // Salvato in locale: lo togliamo dalla SIM/modem che ha poco spazio
         modem::delete_sms(&sms.path);
+        if added && blocked {
+            st.store.save();
+        }
     }
     if fresh > 0 {
         st.store.save();
@@ -374,14 +380,28 @@ pub fn simulate_incoming(ui: &AppWindow, st: &mut State, number: &str) {
     if st.call.is_some() {
         return;
     }
+    if st.store.is_blocked(number) {
+        log_blocked(ui, st, number);
+        return;
+    }
     st.call = Some(CallState { number: number.into(), incoming: true, started_at: now_ts(), ..Default::default() });
     show_call(ui, st);
+}
+
+/// A call from a blocked number: never rings, only a line in Recents
+fn log_blocked(ui: &AppWindow, st: &mut State, number: &str) {
+    st.store.log_call(number, now_ts(), "blocked", 0);
+    st.store.save();
+    push_phone(ui, st);
 }
 
 /// Demo: SMS in arrivo finto
 pub fn simulate_message(ui: &AppWindow, st: &mut State, number: &str, text: &str) {
     let is_open = crate::store::same_number(number, &st.open_thread);
     st.store.add_message(Message { number: number.into(), text: text.into(), ts: now_ts(), outgoing: false, read: is_open, ..Default::default() });
+    if st.store.is_blocked(number) {
+        return;
+    }
     let who = name_or_number(st, number);
     push_threads(ui, st);
     push_conversation(ui, st);
@@ -461,6 +481,22 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         s.store.toggle_favorite(&number);
         s.store.save();
         push_phone(&ui, &s);
+    }));
+    let st2 = st.clone();
+    p.on_is_blocked(move |number| st2.try_borrow().map(|s| s.store.is_blocked(&number)).unwrap_or(false));
+    p.on_set_blocked(with!(ui, st, |ui, s, number, on| {
+        if on {
+            s.store.block(&number);
+        } else {
+            s.store.unblock(&number);
+        }
+        s.store.save();
+        push(&ui, &s);
+        if on {
+            crate::controller::toast(&ui, "Number blocked");
+        } else {
+            crate::controller::toast(&ui, "Number unblocked");
+        }
     }));
     p.on_backspace(with!(ui, st, |ui, s| {
         let p = ui.global::<Phone>();
@@ -756,6 +792,11 @@ pub fn wire_sim(ui: &AppWindow) {
     });
 }
 
+// the last call rejected because its number is blocked
+thread_local! {
+    static REJECTED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
 /// Polling del modem: stato ogni 5 s, chiamate ogni secondo, SMS ogni 15 s
 pub fn timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
     if !st.borrow().live {
@@ -806,6 +847,15 @@ pub fn timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
             let list = modem::calls();
             let active = list.into_iter().find(|c| c.state != "terminated" && c.state != "unknown");
             match (s.call.is_some(), active) {
+                (false, Some(c)) if c.incoming && c.state == "ringing-in" && s.store.is_blocked(&c.number) => {
+                    // rejected once: the modem may still list it for a second
+                    if REJECTED.with(|r| r.replace(c.path.clone())) != c.path {
+                        let path = c.path.clone();
+                        std::thread::spawn(move || modem::hangup(&path));
+                        log_blocked(&ui, &mut s, &c.number);
+                    }
+                    return;
+                }
                 (false, Some(c)) if c.incoming && c.state == "ringing-in" => {
                     s.call = Some(CallState { path: c.path, number: c.number, incoming: true, answered_at: None, started_at: now_ts() });
                 }

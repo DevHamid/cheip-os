@@ -546,6 +546,9 @@ export global Phone {
     callback save-contact(string, string, string);
     callback remove-contact(string);
     callback toggle-favorite(string);
+    // blocked numbers: calls rejected, texts hidden
+    pure callback is-blocked(string) -> bool;
+    callback set-blocked(string, bool);
     // open Messages on this number
     callback message(string);
     // contacts matching what is on the keypad (digits or letters, T9)
@@ -592,6 +595,8 @@ export global Msg {
     in-out property <string> status: "";
     // the open thread's number is a saved contact
     in property <bool> open-known: false;
+    // the open thread's number is blocked
+    in property <bool> open-blocked: false;
     in property <string> open-initial: "";
     // search in the conversation list (names, numbers, texts)
     in property <string> query: "";
