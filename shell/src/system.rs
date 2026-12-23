@@ -1408,27 +1408,41 @@ pub fn fastest_policy_dir() -> PathBuf {
 
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
 pub fn volume() -> Option<f32> {
-    let ctl = mixer_control()?;
+    let names = mixer_controls()?;
+    let ctl = pick_control(&names)?;
     if ctl.starts_with("RX4 Digital") || ctl.starts_with("RX3 Digital") {
         // Codec digital gain (WCD9306/9302): read in dB from RX1, the slider
         // maps -40..0 dB (the summed speaker path runs 6 dB lower)
         let out = Command::new("amixer").args(["get", "RX1 Digital"]).output().ok()?;
         return parse_db(&String::from_utf8_lossy(&out.stdout)).map(|db| db_to_level(db - HP_TOP_DB as f32));
     }
+    if is_speaker_digital_pair(&names, &ctl) {
+        if let Ok(out) = Command::new("amixer").args(["-M", "get", "Digital"]).output() {
+            if out.status.success() {
+                if let Some(v) = parse_volume(&String::from_utf8_lossy(&out.stdout)) {
+                    return Some(v);
+                }
+            }
+        }
+    }
     let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// The volume control of the current output: Master on a sound card, the
-/// headphones' own A2DP control when the sound goes to Bluetooth (bluealsa)
-fn mixer_control() -> Option<String> {
+/// All simple mixer control names reported by `amixer scontrols`
+fn mixer_controls() -> Option<Vec<String>> {
     let out = Command::new("amixer").arg("scontrols").output().ok()?;
     let names: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(|l| l.split_once('\'').map(|(_, r)| r.rsplit_once('\'').map(|(n, _)| n.to_string()).unwrap_or_default()))
         .filter(|n| !n.is_empty())
         .collect();
-    pick_control(&names)
+    Some(names)
+}
+
+/// True for MAX98937-style speaker amps that expose separate `Digital` and `Speaker` controls.
+pub fn is_speaker_digital_pair(names: &[String], ctl: &str) -> bool {
+    ctl == "Speaker" && names.iter().any(|n| n == "Digital")
 }
 
 pub fn pick_control(names: &[String]) -> Option<String> {
@@ -1475,7 +1489,8 @@ const HP_TOP_DB: i32 = -4;
 const SPK_TOP_DB: i32 = -12;
 
 pub fn set_volume(v: f32) {
-    let Some(ctl) = mixer_control() else { return };
+    let Some(names) = mixer_controls() else { return };
+    let Some(ctl) = pick_control(&names) else { return };
     if ctl.starts_with("RX4 Digital") || ctl.starts_with("RX3 Digital") {
         // Speaker (RX4 on the WCD9306, RX3 on the WCD9302) and headphones or
         // earpiece (RX1, RX2) together, so the level does not jump when the
@@ -1499,6 +1514,13 @@ pub fn set_volume(v: f32) {
         for c in ["RX1 Digital", "RX2 Digital"] {
             run("amixer", &["-q", "--", "set", c, &format!("{d}dB")]);
         }
+        return;
+    }
+    if is_speaker_digital_pair(&names, &ctl) {
+        let pct = (v.clamp(0.0, 1.0) * 100.0).round() as u32;
+        run("amixer", &["-q", "-M", "set", "Digital", &format!("{pct}%")]);
+        let step = if pct == 0 { "0" } else if pct >= 70 { "5" } else { "4" };
+        run("amixer", &["-q", "set", "Speaker", step]);
         return;
     }
     run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
@@ -1746,6 +1768,17 @@ mod tests {
         fs::write(p4.join("cpuinfo_max_freq"), "2208000\n").unwrap();
         assert_eq!(fastest_policy_dir_in(&base), Some(p4));
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn speaker_digital_pair_guard() {
+        let max98937 = vec!["Speaker".to_string(), "Digital".to_string()];
+        let plain_speaker = vec!["Speaker".to_string(), "PCM".to_string()];
+        let other_digital = vec!["Speaker".to_string(), "RX1 Digital".to_string()];
+        assert!(is_speaker_digital_pair(&max98937, "Speaker"));
+        assert!(!is_speaker_digital_pair(&max98937, "Master"));
+        assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
+        assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
     }
 }
 
