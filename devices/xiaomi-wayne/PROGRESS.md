@@ -1807,3 +1807,9 @@ run 50628787201.
   Validation: `Port images` run 50952834228 on the device branch (wayne, ui cheip)
   compiles the `device-skia` shell - the one change that could break every
   aarch64 image - and publishes boot.img + system image if it passes.
+
+- **2026-12-23 - Freeze-path audit (t_916ef2d6): the freeze path cannot run on this boot at all.**
+  - Evidence: `grep cgroup /proc/mounts` is empty and `/sys/fs/cgroup` is an empty `sysfs` directory; every controller in `/proc/cgroups` has `hierarchy=0` although the kernel has `CONFIG_CGROUP_FREEZER=y`. So no `/sys/fs/cgroup/lxc.payload.*/cgroup.freeze` or `freezer.state` node exists; `helper(["android","freeze"])` (`/usr/libexec/cheip/cheip-helper:461`, `lxc-freeze ... >/dev/null 2>&1`) fails with its stderr discarded — `ANDROID_FROZEN` is shell-side bookkeeping only. /var/lib/waydroid has no `images/` or `lxc/`, so no launch can happen until `waydroid init` finishes (another worker).
+  - `ANDROID_BUSY` does not exist anywhere in the shipped image (v0.6.42, tag v0.6.42 = installed system write; `/usr/bin/cheip-shell` md5 `6710538273dd6ee13317e6e747509070`, mtime Dec 16 01:23). `android_launch()` runs `waydroid app launch` retrying with stderr to /dev/null and takes no busy guard; `ANDROID_WORK` (`AndroidWork::begin`, `ctl_wl.rs:1254`) is taken only in `ctl_store.rs:563` and `:623` — install/uninstall. `android_pending()` also covers WAITING but self-expires at 480 s (`WAITING_SINCE`, `ctl_wl.rs:1277`).
+  - Fixes exist only on branch `fix/shell-android-launch-deadlock` and not in v0.6.42 or on main: `17d0d44` (launch guard `KeepAndroidAwake`) and `d495ebb` (install guard). `git merge-base --is-ancestor 17d0d44 v0.6.42` -> NO; `17d0d44 origin/main` -> NO.
+  - The `android: nothing on screen for 8 s, Android frozen` line is printed **before** `android_sleep_empty()` re-checks `android_pending()`, so it can claim a freeze that never happened; do not use it as freeze evidence.
