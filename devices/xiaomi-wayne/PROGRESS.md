@@ -2016,3 +2016,76 @@ run 50628787201.
 - **AGENTS.md, README.md, docs/FEASIBILITY.md, PROGRESS.md, CHANGELOG.md** written in the new repo.
 - **Key decision (evidence-backed):** framework rebuild on GitHub Actions free runners is NOT possible (~90 GB disk / 6 h cap vs ~300 GB + 5 h for a Waydroid/LineageOS source build; larger runners are org-only and billed). So this repo ships only the Play packages + config, with an installer that refuses to run on a ROM without GmsCompat. Infinity-X GSI vanilla (2026-12-05) was scanned: 0 occurrences of gmscompat — not a layer source. RestlessOS carries GmsCompat patches but needs EC2 spot builds — outside this repo's constraint.
 - Storage /opt/data: 76% (4.8 GB free) — below 95% threshold, no cleanup needed. Temp artifacts from local test build removed.
+
+
+## 2026-12-23 — SandboxedPS: shipped installers were broken, now fixed and CI-gated; layer carriers identified
+
+Scope: `DevHamid/sandboxed-ps-gos` (unofficial, unaffiliated). Waydroid on wayne
+is still the reason this matters — the same missing layer blocks Play there.
+
+**Artifact verification (first real end-to-end check of a release).** Downloaded
+`SandboxedPS-33-arm64-v8a-sandboxed-ps-sandboxedps-{recovery,magisk}.zip` from
+release `sandboxedps-20261222` and inspected them instead of trusting the green
+build. 96/96 payload APKs matched `manifest.json` SHA-256 and size byte for byte
+(300.6 MB). Structure was right (META-INF update-binary/updater-script,
+`system/etc/init/sandboxed-ps.rc`, `install.sh`, `DISCLAIMER.txt`, `module.prop`,
+`service.sh`).
+
+**Four real defects found and fixed:**
+
+1. `install.sh` ran `pm install -r "$dir/base.apk"` — base only. GMS ships 14
+   files and Play Store 80, so every install was incomplete. Now one
+   `pm install-create` / `install-write` / `install-commit` session per package.
+   This is a genuine "Play installs but never starts" cause, independent of the
+   missing layer.
+2. `install.sh` hardcoded `D=/data/local/tmp/sandboxed-ps` and ignored
+   `SPS_PAYLOAD_DIR` / `SPS_LOG`, which the Magisk module's `service.sh` sets —
+   the module lane would read a directory that does not exist and install nothing.
+3. `update-binary` staged the payload but never copied
+   `system/etc/init/sandboxed-ps.rc` into `/system/etc/init/`, so init never saw
+   the service and the boot-time install never ran; and it triggered
+   `ctl.restart sandboxed-ps-install` while the service is `sandboxed_ps_install`.
+4. No version awareness: now `packages.tsv` + `dumpsys package` versionCode
+   comparison skips packages already at/above the packaged build; install order
+   is gsf -> gms -> vending -> gmscompat.config.
+
+Also: `/system_ext` gate paths, `SPS_NO_WAIT` for recoveries that expose `pm`,
+and a secondary gate check that greps `/system/framework/framework.jar` for
+`gmscompat` when `GmsCompat.apk` is not at a known path.
+
+**`tools/selftest.py` — 30 offline checks** (no device, no network): gate aborts
+without the layer and passes on four APK locations plus the framework-marker
+case; installer opens exactly one session per package with the right split counts
+and order and skips a newer GMS; builder output has digests matching the payload
+and ships the required files. CI runs it as a `selftest` job that `build` depends
+on, so a broken installer cannot publish again. Run 51309992868 (fixes) and
+51337056620 (gate text) both completed success; release `sandboxedps-20261223`
+carries 10 assets.
+
+**Layer carriers verified by direct scan** (streamed `xz -dc | strings | grep`,
+nothing kept on disk):
+
+| image | result |
+|---|---|
+| BestGSI 17QPR0 `BestGSI_Arm64_AB.img.xz` 729 MB | carries the layer — `com/android/internal/gmscompat/IGmsCompatLib`, `GmsCompatLibImpl`, `/gmscompat_fd_`, gmscompat sysconfig entries |
+| RestlessOS 17.0.0-202611021750 `-erofs.img.xz` 1.1 GB | carries the layer — `GmsCompat.apkoat`, `GmsCompatLib.apkoat`, `app.grapheneos.gmscompat.xml` allowlist |
+| Infinity-X GSI vanilla 2026-12-05 | 0 occurrences — not a carrier |
+
+`IGmsCompatLib` is decisive: it is the interface GMS imports from the boot
+classpath, so the framework hooks are compiled in, not just an APK on disk.
+
+**Extraction into another ROM is ruled out, with reasons** (not a guess): the
+interface lives in `framework.jar`; `GmsCompat.apk` is `platform_apis: true` and
+`SHOW_UI` is `signature|privileged`, so it needs the per-ROM platform key; a
+transplanted `framework.jar` bootloops because the boot classpath is odex-compiled
+against that build. The layer travels only with the image it was built into.
+
+**New `tools/scan-image.sh`** — one command answers "does this image carry the
+layer?": streams `.img`/`.img.xz`/`.img.gz` (a 4 GB image needs no disk) or
+`--adb` for a running device, prints marker counts, exits 0 present / 1 absent.
+Tested both ways on synthetic images.
+
+Repo commits: `d2d5bb0` (installer fixes + selftest), `3b6dda9` (feasibility +
+gate text), `d747c05` (scanner + framework gate), `7b148b1` (AGENTS.md).
+Announcements: cron `release-announce-sandboxed-ps` (`f79ddc08a2a4`), 5-min,
+no-agent, thread 58964.

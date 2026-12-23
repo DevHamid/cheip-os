@@ -904,3 +904,36 @@ The one hard limit, stated plainly: GrapheneOS's Play works because the whole op
 This is the starting point, not the end: the packages are built automatically on GitHub Actions and published as a release. Whether Play actually starts on your ROM depends on that ROM already shipping GmsCompat.
 
 Read more: https://github.com/DevHamid/sandboxed-ps-gos
+
+
+## 23 December 2026 — Sandboxed Play: the packages were fine, the installers were not
+
+We finally opened our own released packages instead of trusting that a green
+build means a working one. The Google files inside were perfect — all 96 matched
+their fingerprints exactly. But the small scripts that put them on the phone had
+real faults that would have wasted your time:
+
+- Play Store and Play Services were only half installed. Google splits those two
+  into 80 and 14 separate pieces; we only placed the first piece, which by itself
+  is exactly the "Play opens and dies" symptom. They now go in as one transaction.
+- The Magisk/KernelSU version would have installed nothing, because two parts of
+  the script looked in different folders.
+- The automatic install at first boot never triggered after a recovery flash.
+- Nothing checked whether your phone already had a newer Play, so it would have
+  reinstalled for no reason.
+
+Every one of those is now covered by 30 automatic checks that run before a
+release is allowed to publish, so they cannot quietly come back.
+
+We also answered the bigger question — can the hidden layer be taken out of a
+ready-made system image and dropped into another ROM? No. The part that does the
+real work sits in the core of the system, it is signed with a key only that ROM's
+builder has, and moving it across simply stops the phone from booting.
+
+What does work: two ready-made system images already contain the layer, and we
+confirmed both by reading the images directly — BestGSI 17QPR0 (which ships
+without Google apps, so it is the ideal base) and RestlessOS 17.0.0. Flash one of
+those, install our package, and Play runs sandboxed.
+
+To check any image yourself, one command now gives a yes or no without unpacking
+anything: `./tools/scan-image.sh your-image.img.xz`.
