@@ -999,11 +999,12 @@ pub fn has_cell() -> bool {
 /// One line with what the phone is really doing: cores, clock, load, power and network devices
 pub fn diag_line(shell_cpu: Option<f32>) -> String {
     let online = read_trim("/sys/devices/system/cpu/online").unwrap_or_else(|| "?".into());
-    let khz = |f: &str| read_trim(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).and_then(|v| v.parse::<u64>().ok()).map(|k| k / 1000);
-    let mhz = match khz("scaling_cur_freq") {
-        Some(c) => format!("{c}/{} MHz {}", khz("cpuinfo_max_freq").unwrap_or(0),
-            read_trim("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").unwrap_or_default()),
-        None => "no cpufreq".into(),
+    let ci = clock_info();
+    let gov_dir = fastest_policy_dir();
+    let mhz = if ci.cpu_max_mhz > 0 {
+        format!("{}/{} MHz {}", ci.cpu_mhz, ci.cpu_max_mhz, read_trim(gov_dir.join("scaling_governor")).unwrap_or_default())
+    } else {
+        "no cpufreq".into()
     };
     let smp = read_trim("/var/log/cheip-smp.txt").unwrap_or_default();
     let load = read_trim("/proc/loadavg").map(|l| l.split_whitespace().take(3).collect::<Vec<_>>().join(" ")).unwrap_or_default();
@@ -1379,6 +1380,29 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
 
 // ---------- Audio ----------
 
+/// Policy directory with the highest `cpuinfo_max_freq` under `base`
+pub fn fastest_policy_dir_in(base: &Path) -> Option<PathBuf> {
+    let mut best: Option<(u64, PathBuf)> = None;
+    let rd = fs::read_dir(base).ok()?;
+    for e in rd.flatten() {
+        let p = e.path();
+        if e.file_name().to_string_lossy().starts_with("policy") {
+            if let Some(mx) = read_trim(p.join("cpuinfo_max_freq")).and_then(|v| v.parse::<u64>().ok()) {
+                if best.as_ref().is_none_or(|(b, _)| mx > *b) {
+                    best = Some((mx, p));
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// Policy directory of the fastest CPU cluster (handles big.LITTLE SoCs)
+pub fn fastest_policy_dir() -> PathBuf {
+    fastest_policy_dir_in(Path::new("/sys/devices/system/cpu/cpufreq"))
+        .unwrap_or_else(|| PathBuf::from("/sys/devices/system/cpu/cpu0/cpufreq"))
+}
+
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
 pub fn volume() -> Option<f32> {
     let ctl = mixer_control()?;
@@ -1705,6 +1729,20 @@ mod tests {
     fn volume_parse() {
         let s = "Simple mixer control 'Master',0\n  Mono: Playback 42 [65%] [on]";
         assert_eq!(parse_volume(s), Some(0.65));
+    }
+
+    #[test]
+    fn fastest_policy_picks_highest_max_freq() {
+        let base = std::env::temp_dir().join(format!("cheip-cpufreq-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let p0 = base.join("policy0");
+        let p4 = base.join("policy4");
+        fs::create_dir_all(&p0).unwrap();
+        fs::create_dir_all(&p4).unwrap();
+        fs::write(p0.join("cpuinfo_max_freq"), "1843200\n").unwrap();
+        fs::write(p4.join("cpuinfo_max_freq"), "2208000\n").unwrap();
+        assert_eq!(fastest_policy_dir_in(&base), Some(p4));
+        let _ = fs::remove_dir_all(&base);
     }
 }
 
