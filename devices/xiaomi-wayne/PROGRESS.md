@@ -108,6 +108,30 @@ PC port cannot hold its charge; Android's first boot (the heaviest step) was not
 attempted. The 1.0 GB staging copy was deleted afterwards; the extracted
 `system.img` / `vendor.img` remain and are what `waydroid init` reads.
 
+**Charger root cause (offline source analysis, mainline `drivers/power/supply/qcom_smbx.c`).**
+The `qcom,pm660-charger` compatible is handled by that driver
+(`smb_match_id_table`: `qcom,pmi8998-charger` and `qcom,pm660-charger`). The
+relevant path is `smb_status_change_work()`: it runs APSD, then picks the limit
+from the detected source — `CDP → 1500000`, `DCP → 1500000`, `SDP/default →
+500000` (`SDP_CURRENT_UA`). That value goes through `smb_set_current_limit()`,
+which writes `val / CURRENT_SCALE_FACTOR` (25000) into `USBIN_CURRENT_LIMIT_CFG`
+(0x370), and `smb_get_current_limit()` reads `ICL_STATUS` and multiplies by the
+same factor.
+
+Two things follow. (1) The driver's own SDP default is **500 mA**, not 100 mA —
+so the observed `current_max = 100000` is **below what this driver would ever
+set on its own**, which means something else is holding the limit down. (2) The
+value 100000 µA is exactly raw register 4, i.e. the USB 2.0 specification's
+"unconfigured device" one-unit-load budget (100 mA) rather than an APSD result.
+**Inference (not proven):** the limit is the unconfigured-device floor, which is
+consistent with the phone presenting as a USB *gadget* to the PC (it is — the ssh
+link runs over the `usb0`/`usb1` RNDIS/ECM interfaces) and its composite
+descriptor asking for a 100 mA budget instead of 500 mA. That would make this a
+USB-gadget-descriptor / charger-negotiation defect, not a thermal or governor
+problem — and it would explain why a wall charger (no data role, DCP/APSD path)
+should behave differently. **Still unproven:** what `usb_type` actually reports
+on mains, and whether the gadget descriptor really declares 100 mA.
+
 **State left on the device (verified at 22:01 UTC, 7%):**
 `waydroid.cfg` has `images_path = /usr/share/waydroid-extra/images`,
 `system_ota = None`, `vendor_ota = None`; `waydroid status` = `Session: STOPPED`,
