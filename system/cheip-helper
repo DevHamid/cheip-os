@@ -788,6 +788,36 @@ case "${1:-}" in
 						card L735
 					}
 					EOF
+				elif grep -q "Galaxy Nexus" /proc/asound/cards 2>/dev/null; then
+					# The Galaxy Nexus (TWL6040): the loudspeaker is fed from
+					# DL2 (ALSA channels 2-3); a stereo stream only reaches DL1
+					# (the headphones). Duplicate the stereo input so music and
+					# video play on the loudspeaker and on headphones.
+					# ttable is input.output.
+					cat > /etc/asound.conf.new <<-'EOF'
+					# Cheip OS: sound goes to the phone, v2
+					pcm.quadup {
+						type route
+						slave {
+							pcm "hw:0,0"
+							channels 4
+						}
+						ttable {
+							0.0 1
+							1.1 1
+							0.2 1
+							1.3 1
+						}
+					}
+					pcm.!default {
+						type plug
+						slave.pcm "quadup"
+					}
+					ctl.!default {
+						type hw
+						card 0
+					}
+					EOF
 				else
 					echo "# Cheip OS: sound goes to the phone, v2" > /etc/asound.conf.new
 				fi
