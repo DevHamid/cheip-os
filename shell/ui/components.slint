@@ -140,12 +140,13 @@ export component StatusBar inherits Rectangle {
     in property <bool> notifs: true;
     // the battery percentage beside the icon (quick settings only)
     in property <bool> pct: false;
+    property <int> max-icons: Sys.notch-width > 0px ? 2 : 4;
     height: 28px;
     if root.system || !Shell.app-open: HorizontalLayout {
         width: root.width; height: root.height;
-        padding-left: 20px;
-        padding-right: 18px;
-        spacing: 6px;
+        padding-left: Sys.notch-width > 0px ? 14px : 20px;
+        padding-right: Sys.notch-width > 0px ? 14px : 18px;
+        spacing: Sys.notch-width > 0px ? 4px : 6px;
         if root.show-time: Text {
             text: Sys.time;
             color: root.fg;
@@ -153,15 +154,17 @@ export component StatusBar inherits Rectangle {
             font-size: 13px;
             font-weight: 600;
             vertical-alignment: center;
+            horizontal-stretch: 0;
         }
-        // apps with notifications, as on Android (at most four, then a dot)
+        // apps with notifications, as on Android (at most four, or two beside a notch, then a dot)
         // in Detox only the apps that may still reach you (filtered in Rust)
         if root.notifs: HorizontalLayout {
             padding-left: 4px; spacing: 5px;
-            for g[i] in Sys.notif-icons: Icon { visible: i < 4; width: i < 4 ? 14px : 0px; d: g; size: 14px; tint: root.fg; y: 7px; }
-            if Sys.notif-icons.length > 4: Rectangle { width: 4px; height: 4px; border-radius: 2px; background: root.fg; y: 12px; }
+            horizontal-stretch: 0;
+            for g[i] in Sys.notif-icons: Icon { visible: i < root.max-icons; width: i < root.max-icons ? 14px : 0px; d: g; size: 14px; tint: root.fg; y: 7px; }
+            if Sys.notif-icons.length > root.max-icons: Rectangle { width: 4px; height: 4px; border-radius: 2px; background: root.fg; y: 12px; }
         }
-        Rectangle { }
+        Rectangle { horizontal-stretch: 1; min-width: Sys.notch-width; }
         if Sys.ringer == 1: Icon { d: Icons.vibrate-f; size: 15px; tint: root.fg; y: 6.5px; }
         if Sys.ringer == 2: Icon { d: Icons.bell-off-f; size: 15px; tint: root.fg; y: 6.5px; }
         if Sys.wifi-on && Sys.has-wifi && Sys.wifi-connected: Icon { d: Sys.wifi-level >= 4 ? Icons.wifi-4 : Sys.wifi-level == 3 ? Icons.wifi-3 : Sys.wifi-level == 2 ? Icons.wifi-2 : Icons.wifi-1; size: 15px; tint: root.fg; y: 6.5px; }
@@ -170,6 +173,7 @@ export component StatusBar inherits Rectangle {
         // mobile network: the generation, then four bars like Android
         if Sys.has-cell: HorizontalLayout {
             spacing: 2px;
+            horizontal-stretch: 0;
             if Sys.cell-tech != "": Text { text: Sys.cell-tech; color: root.fg; font-family: Theme.body; font-size: 10px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 0; }
             Rectangle {
                 width: 15px; height: 28px;
@@ -180,7 +184,7 @@ export component StatusBar inherits Rectangle {
             }
         }
         if Sys.has-battery && root.pct: Text {
-            text: Sys.battery + "%"; color: root.fg; font-family: Theme.body; font-size: 13px; font-weight: 600; vertical-alignment: center;
+            text: Sys.battery + "%"; color: root.fg; font-family: Theme.body; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 0;
         }
         if Sys.has-battery: Battery { y: (28px - self.height) / 2; fg: root.fg; }
     }
