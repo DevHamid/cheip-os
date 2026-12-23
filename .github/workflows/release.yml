@@ -451,6 +451,65 @@ jobs:
           pmbootstrap checksum cheip-shell postmarketos-ui-cheip
           pmbootstrap config ui cheip
 
+      # The kernel's source comes from GitHub, which at busy times answers "too
+      # many requests" for minutes: 0.6.43 stopped there. It is kept in the
+      # cache, and asked for with longer and longer waits when it is not there
+      - name: Kernel source, which one
+        id: ksrc
+        run: |
+          KAPK="$(find "$APORTS/device" -path '*/linux-postmarketos-qcom-msm8226/APKBUILD' | head -1)"
+          test -n "$KAPK"
+          LINE="$(cd "$(dirname "$KAPK")" && CARCH=armv7 bash -c '. ./APKBUILD; printf "%s\n" $source' | grep -E 'https://.*\.tar\.(gz|xz|bz2)$' | head -1)"
+          URL="${LINE##*::}"
+          case "$LINE" in *::*) NAME="${LINE%%::*}" ;; *) NAME="${URL##*/}" ;; esac
+          SUM="$(cd "$(dirname "$KAPK")" && CARCH=armv7 bash -c '. ./APKBUILD; echo "$sha512sums"' | awk -v n="$NAME" '$2 == n { print $1 }')"
+          test -n "$URL" && test -n "$NAME" && test -n "$SUM"
+          { echo "url=$URL"; echo "name=$NAME"; echo "sum=$SUM"; echo "key=${SUM:0:24}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Kernel source, from the cache
+        id: kcache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/kernel-src
+          key: kernel-src-${{ steps.ksrc.outputs.key }}
+
+      - name: Kernel source, downloaded and checked
+        env:
+          URL: ${{ steps.ksrc.outputs.url }}
+          NAME: ${{ steps.ksrc.outputs.name }}
+          SUM: ${{ steps.ksrc.outputs.sum }}
+        run: |
+          mkdir -p ~/kernel-src
+          F="$HOME/kernel-src/$NAME"
+          good() { [ -f "$F" ] && echo "$SUM  $F" | sha512sum -c --quiet - 2>/dev/null; }
+          for wait in 0 30 60 120 240 300 300; do
+            good && break
+            [ "$wait" = 0 ] || { echo "::warning::kernel source not downloaded, again in $wait s"; sleep "$wait"; }
+            curl -fsSL --connect-timeout 30 -o "$F" "$URL" || rm -f "$F"
+            good && break
+            # the same archive made here from git, which has no such limit: byte
+            # for byte the one GitHub packs, and the checksum has the last word
+            case "$URL" in https://github.com/*/archive/*)
+              REPO="${URL%%/archive/*}"; TAG="${URL#*/archive/}"; TAG="${TAG%%/*}"; TAG="${TAG%.tar.gz}"
+              rm -rf /tmp/ksrc.git && git init -q --bare /tmp/ksrc.git
+              git -C /tmp/ksrc.git fetch -q --depth 1 "$REPO.git" "refs/tags/$TAG" &&
+                git -C /tmp/ksrc.git archive --format=tar --prefix="${REPO##*/}-${TAG#v}/" FETCH_HEAD | gzip -cn > "$F" || true
+              rm -rf /tmp/ksrc.git ;;
+            esac
+          done
+          good || { echo "::error::the kernel source could not be downloaded"; exit 1; }
+          sudo mkdir -p "$WORK/cache_distfiles"
+          sudo install -m 644 "$F" "$WORK/cache_distfiles/$NAME"
+          ls -la "$WORK/cache_distfiles"
+
+      - name: Kernel source, kept for the next time
+        if: steps.kcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/kernel-src
+          key: kernel-src-${{ steps.ksrc.outputs.key }}
+
       - name: Kernel with the Lumia SMP patch (all four cores)
         # If it fails the image still builds with the stock kernel (one core)
         continue-on-error: true
