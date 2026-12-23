@@ -1411,6 +1411,35 @@ pub fn stop_android_apps(pkgs: Vec<String>, sleep_android: bool) {
     });
 }
 
+/// The app on screen was left: paused, and closed three minutes later. An app
+/// kept awake in Settings > Battery (music, a download) goes on playing in the
+/// background
+fn pause_in_background(app: String) {
+    fn on_screen(app: &str) -> bool {
+        WL.with(|w| {
+            let w = w.borrow();
+            w.shown.is_some() && w.windows.get(app).copied() == w.shown
+        })
+    }
+    if on_screen(&app) || crate::controller::standby_kept().contains(&app) {
+        return;
+    }
+    pause_app(&app, true);
+    // three minutes in the background: closed, its memory back
+    let gen = BG_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(180));
+        let _ = slint::invoke_from_event_loop(move || {
+            if !on_screen(&app) && BG_GEN.load(std::sync::atomic::Ordering::Relaxed) == gen {
+                eprintln!("wayland: {app} closed after 3 minutes in the background");
+                pause_app(&app, false);
+                kill_app(&app);
+                crate::ctl_mem::mark_killed(&app);
+            }
+        });
+    });
+}
+
 /// The app window closed or went to the background
 pub fn hide(ui: &AppWindow) {
     let g = ui.global::<Shell>();
@@ -1464,28 +1493,11 @@ pub fn hide(ui: &AppWindow) {
             }
         });
     }
-    // an app kept awake in Settings > Battery (music, a download) goes on
-    // playing in the background
-    let gone = gone.filter(|a| !crate::controller::standby_kept().contains(a));
+    // The state is taken while an app opens or closes, which is when this
+    // runs: which apps are kept awake is asked right after. Asked here, the
+    // answer was none, and the music of a kept app stopped on leaving it
     if let Some(app) = gone {
-        pause_app(&app, true);
-        // three minutes in the background: closed, its memory back
-        let gen = BG_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(180));
-            let _ = slint::invoke_from_event_loop(move || {
-                let shown_now = WL.with(|w| {
-                    let w = w.borrow();
-                    w.shown.is_some() && w.windows.get(&app).copied() == w.shown
-                });
-                if !shown_now && BG_GEN.load(std::sync::atomic::Ordering::Relaxed) == gen {
-                    eprintln!("wayland: {app} closed after 3 minutes in the background");
-                    pause_app(&app, false);
-                    kill_app(&app);
-                    crate::ctl_mem::mark_killed(&app);
-                }
-            });
-        });
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || pause_in_background(app));
     }
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(2));
