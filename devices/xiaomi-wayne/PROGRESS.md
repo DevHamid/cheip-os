@@ -96,15 +96,24 @@ vendor_ota = None
 vendor.img `8923f71f380655cd331b3b89d4f8d927`.
 
 **What blocked the next step: the charger, not the software.** The battery fell
-21% → 8% during the copy while `status=Charging`. Readings: `current_now`
-≈ -185,000 µA (discharging) against `pm660-charger/current_max = 100000` (USB
-SDP default). Writes of 900000 / 1500000 / 2000000 to `current_max` are accepted
-but read back as 100000, and `usb_type` is read-only (`Permission denied`).
-Idle at loadavg 0.0 with the screen off (`bl_power=4`, `/run/cheip-screen-off`)
-the drain stays ≈185 mA, and stopping `cheip-shell` + `bluetooth` did not change
-it. So this device on this PC port cannot hold its charge; Android's first boot
-(the heaviest step) was not attempted. Next action needs a wall charger on the
-phone; the images persist on p64 across that.
+21% → 8% during the copy while `status=Charging`; by 22:01 UTC it read
+`cap=7 cur=-124511 st=Discharging` — the link had stopped charging entirely.
+Readings: `current_now` ≈ -185,000 µA (discharging) against
+`pm660-charger/current_max = 100000` (USB SDP default). Writes of 900000 /
+1500000 / 2000000 to `current_max` are accepted but read back as 100000, and
+`usb_type` is read-only (`Permission denied`). Idle at loadavg 0.0 with the
+screen off (`bl_power=4`, `/run/cheip-screen-off`) the drain stays ≈185 mA, and
+stopping `cheip-shell` + `bluetooth` did not change it. So this device on this
+PC port cannot hold its charge; Android's first boot (the heaviest step) was not
+attempted. The 1.0 GB staging copy was deleted afterwards; the extracted
+`system.img` / `vendor.img` remain and are what `waydroid init` reads.
+
+**State left on the device (verified at 22:01 UTC, 7%):**
+`waydroid.cfg` has `images_path = /usr/share/waydroid-extra/images`,
+`system_ota = None`, `vendor_ota = None`; `waydroid status` = `Session: STOPPED`,
+`Vendor type: MAINLINE`; both `.img` files present at
+1,994,985,472 and 421,629,952 B. Nothing on the boot/system partitions was
+touched in this run.
 
 ### Flashing 0.6.42: a 32-bit overflow in the installer, not a size problem
 
