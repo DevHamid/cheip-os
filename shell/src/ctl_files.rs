@@ -470,6 +470,22 @@ fn play_track(ui: &AppWindow, st: &mut State) {
     f.set_progress(0.0);
 }
 
+/// The video in the viewer is left: with its close button, or with Home, Back
+/// and the recent apps. A paused player keeps the sound card, and where only
+/// one program can use it nothing else could play any more (#236). Music goes on
+pub fn leave_video(ui: &AppWindow, st: &mut State) {
+    let f = ui.global::<Files>();
+    if f.get_viewer() != "video" {
+        return;
+    }
+    if let Some(p) = st.fx.player.as_mut() {
+        p.stop();
+    }
+    f.set_playing(false);
+    f.set_viewer("".into());
+    f.set_viewer_image(Image::default());
+}
+
 fn stop_player(ui: &AppWindow, st: &mut State) {
     if let Some(p) = st.fx.player.as_mut() {
         p.stop();
@@ -613,13 +629,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         }
     }));
     f.on_close_viewer(with!(ui, st, |ui, s| {
+        leave_video(&ui, &mut s);
         let f = ui.global::<Files>();
-        if f.get_viewer() == "video" {
-            if let Some(p) = s.fx.player.as_mut() {
-                p.stop();
-            }
-            f.set_playing(false);
-        }
         f.set_viewer("".into());
         f.set_viewer_image(Image::default());
         f.set_viewer_text("".into());
@@ -800,8 +811,10 @@ pub fn timer(ui: &AppWindow, st: &Shared) -> slint::Timer {
             match p.poll() {
                 Event::Eos => {
                     if s.fx.video {
+                        // stopped, not paused: the sound card is free again, and
+                        // play starts the video from the beginning
                         if let Some(p) = s.fx.player.as_mut() {
-                            p.set_playing(false);
+                            p.stop();
                         }
                         f.set_playing(false);
                     } else if s.fx.qidx + 1 < s.fx.queue.len() {

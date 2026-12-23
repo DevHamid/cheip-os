@@ -15,7 +15,8 @@
 //! read with v4l2src instead: the device names that node in its shell.env
 //! with CHEIP_CAMERA_DEV, for its rear camera (and CHEIP_CAMERA_ROTATE,
 //! degrees clockwise, when its frames do not come the way the device tree
-//! rotation says).
+//! rotation says). CHEIP_CAMERA_TURN=90, 180 or 270 turns the pictures of
+//! every camera that much more, clockwise.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -109,6 +110,14 @@ pub fn list() -> Vec<CamInfo> {
         let max = max_size(&Path::new("/dev").join(&name)).unwrap_or((0, 0));
         out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max, dev: None });
     }
+    // Where the pictures of every camera come out turned (#265: the device
+    // tree's degrees are counter-clockwise, and some ports already make up for
+    // it in their own), the device's shell.env adds the degrees missing
+    if let Some(t) = std::env::var("CHEIP_CAMERA_TURN").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+        for c in &mut out {
+            c.rotation = turned(c.rotation, t);
+        }
+    }
     let rank = |c: &CamInfo| (c.front, c.lens_label() != "1×", c.id.clone());
     out.sort_by_key(rank);
     if let Some(dev) = std::env::var("CHEIP_CAMERA_DEV").ok().filter(|d| !d.is_empty() && Path::new(d).exists()) {
@@ -123,6 +132,11 @@ pub fn list() -> Vec<CamInfo> {
         }
     }
     out
+}
+
+/// Degrees clockwise, plus a quarter, half or three quarter turn
+fn turned(rotation: u32, by: u32) -> u32 {
+    (rotation + by % 360 / 90 * 90) % 360
 }
 
 /// A big-endian u32 device tree property
@@ -596,8 +610,15 @@ mod real {
 
 #[cfg(test)]
 mod tests {
-    use super::turn;
+    use super::{turn, turned};
     use image::imageops::{flip_horizontal, rotate180, rotate270, rotate90};
+
+    #[test]
+    fn a_device_can_turn_its_cameras() {
+        // the Pixel 3a XL: rear 90 and front 270, both upside down (#265)
+        assert_eq!((turned(90, 180), turned(270, 180)), (270, 90));
+        assert_eq!((turned(90, 0), turned(0, 450)), (90, 90));
+    }
 
     #[test]
     fn turn_matches_the_image_crate() {
