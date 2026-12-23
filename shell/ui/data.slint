@@ -19,7 +19,11 @@ export struct NoteItem { id: int, title: string, body: string, pinned: bool, col
 // first / last round the group corners; known: the number is a contact
 export struct CallRow { name: string, number: string, when: string, dir: string, initial: string, day: string, detail: string, first: bool, last: bool, known: bool }
 // section: the header when this row starts a group (Favorites, A, B...)
-export struct ContactRow { name: string, number: string, initial: string, favorite: bool, section: string, first: bool, last: bool }
+// label: "mobile", "home", "work" or "other" (shown through ContactLabel)
+export struct NumberRow { number: string, label: string }
+// number / label: the number a tap uses (the first, or the one that matched);
+// numbers: all of the contact's numbers
+export struct ContactRow { name: string, number: string, label: string, numbers: [NumberRow], initial: string, favorite: bool, section: string, first: bool, last: bool }
 // selected: ticked in multi-select
 export struct ThreadRow { number: string, name: string, last: string, when: string, unread: int, initial: string, selected: bool }
 // day: a day separator above this bubble ("" none); state: delivery line under
@@ -520,6 +524,23 @@ export global Remote {
     callback find-save(string);
 }
 
+// The words for a number's kind ("mobile", "home", "work", "other")
+export global ContactLabel {
+    public pure function text(l: string) -> string {
+        if (l == "home") { return @tr("Home"); }
+        if (l == "work") { return @tr("Work"); }
+        if (l == "other") { return @tr("Other"); }
+        return @tr("Mobile");
+    }
+    // the next kind, for the form's label button
+    public pure function next(l: string) -> string {
+        if (l == "mobile") { return "home"; }
+        if (l == "home") { return "work"; }
+        if (l == "work") { return "other"; }
+        return "mobile";
+    }
+}
+
 export global Phone {
     in property <bool> modem-ok: false;
     in property <string> modem-label: "Modem not available";
@@ -542,8 +563,19 @@ export global Phone {
     in-out property <string> call-tones: "";
     callback tone(string);
     callback add-contact(string, string);
-    // old number ("" for a new contact), name, number
-    callback save-contact(string, string, string);
+    // the contact form's numbers, kept in Rust while it is open
+    in property <[NumberRow]> form-nums;
+    // the form opens: number of the contact edited ("" new), number to start with
+    callback form-start(string, string);
+    callback form-add();
+    // row, label, number
+    callback form-set(int, string, string);
+    callback form-remove(int);
+    // old number ("" for a new contact), name; the numbers are form-nums.
+    // false: nothing saved (no name or no number)
+    callback save-contact(string, string) -> bool;
+    // the saved contact that has this number, with all its numbers (empty name: none)
+    callback lookup(string) -> ContactRow;
     callback remove-contact(string);
     callback toggle-favorite(string);
     // blocked numbers: calls rejected, texts hidden
