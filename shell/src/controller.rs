@@ -2201,6 +2201,17 @@ fn capture_app(ui: &AppWindow) {
         return;
     }
     let id = g.get_app_id().to_string();
+    thread_local! {
+        static LAST_CAP: RefCell<(String, Option<std::time::Instant>)> = const { RefCell::new((String::new(), None)) };
+    }
+    let fresh = LAST_CAP.with(|lc| {
+        let b = lc.borrow();
+        b.0 == id && b.1.is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(1500))
+    });
+    if fresh && SHOTS.with(|m| m.borrow().contains_key(&id)) {
+        return;
+    }
+    LAST_CAP.with(|lc| *lc.borrow_mut() = (id.clone(), Some(std::time::Instant::now())));
     ui.global::<Shell>().set_capturing(true);
     let buf = ui.window().take_snapshot();
     ui.global::<Shell>().set_capturing(false);
@@ -2216,50 +2227,69 @@ fn capture_app(ui: &AppWindow) {
         }
     };
     let (w, h) = (buf.width() as usize, buf.height() as usize);
-    if w < 3 || h < 3 {
+    if w < 2 || h < 2 {
         return;
     }
-    let (tw, th) = (w / 3, h / 3);
-    let src = buf.as_slice();
-    let mut out = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(tw as u32, th as u32);
-    let dst = out.make_mut_slice();
-    for y in 0..th {
-        for x in 0..tw {
-            // average of a 2x2 block inside each 3x3 cell: smooth enough, cheap
-            let (sx, sy) = (x * 3, y * 3);
-            let p = |dx: usize, dy: usize| src[(sy + dy) * w + sx + dx];
-            let (a, b, c, d) = (p(0, 0), p(1, 0), p(0, 1), p(1, 1));
-            let avg = |f: fn(&slint::Rgba8Pixel) -> u8| ((f(&a) as u16 + f(&b) as u16 + f(&c) as u16 + f(&d) as u16) / 4) as u8;
-            dst[y * tw + x] = slint::Rgba8Pixel { r: avg(|p| p.r), g: avg(|p| p.g), b: avg(|p| p.b), a: 255 };
+    // Box-filter downscale (2x2 average to 1/2 native) off the UI thread so
+    // zoomed-out recents cards stay HD without stalling touch input.
+    let raw: Vec<u8> = buf.as_bytes().to_vec();
+    crate::bg(move || {
+        let (tw, th) = (w / 2, h / 2);
+        let mut rgba = vec![255u8; tw * th * 4];
+        let stride = w * 4;
+        let mut lit = 0usize;
+        for y in 0..th {
+            let r0 = (y * 2) * stride;
+            let r1 = r0 + stride;
+            let drow = y * tw * 4;
+            for x in 0..tw {
+                let s0 = r0 + x * 8;
+                let s1 = r1 + x * 8;
+                let d = drow + x * 4;
+                for c in 0..3 {
+                    let sum = raw[s0 + c] as u16
+                        + raw[s0 + 4 + c] as u16
+                        + raw[s1 + c] as u16
+                        + raw[s1 + 4 + c] as u16;
+                    rgba[d + c] = ((sum + 2) >> 2) as u8;
+                }
+            }
         }
-    }
-    // a black read back (the GPU gave nothing, or an outside app drawn by
-    // the compositor): no picture, the card shows the app's icon instead
-    let lit = out.as_slice().iter().step_by(7).filter(|p| p.r as u16 + p.g as u16 + p.b as u16 > 30).count();
-    // the last picture, for diagnosis over the cable (small PPM in /tmp),
-    // written on its own thread: a file write here stalled the start of
-    // the closing gesture
-    {
-        let rgb: Vec<u8> = out.as_slice().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-        crate::bg(move || {
-            let mut f = format!("P6\n{tw} {th}\n255\n").into_bytes();
-            f.extend_from_slice(&rgb);
-            let _ = std::fs::write("/tmp/cheip-shot.ppm", f);
+        let mut idx = 0usize;
+        let step = 7 * 4;
+        while idx + 2 < rgba.len() {
+            if rgba[idx] as u16 + rgba[idx + 1] as u16 + rgba[idx + 2] as u16 > 30 {
+                lit += 1;
+            }
+            idx += step;
+        }
+        let mut f = format!("P6\n{tw} {th}\n255\n").into_bytes();
+        f.reserve(tw * th * 3);
+        for chunk in rgba.chunks_exact(4) {
+            f.extend_from_slice(&chunk[..3]);
+        }
+        let _ = std::fs::write("/tmp/cheip-shot.ppm", f);
+        let is_lit = lit * 7 >= tw * th / 50;
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = ui_handle() else { return };
+            let g = ui.global::<Shell>();
+            if !is_lit {
+                SHOTS.with(|m| m.borrow_mut().remove(&id));
+                g.set_has_app_shot(false);
+                return;
+            }
+            let mut out = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(tw as u32, th as u32);
+            out.make_mut_slice().iter_mut().zip(rgba.chunks_exact(4)).for_each(|(dst, c)| {
+                *dst = slint::Rgba8Pixel { r: c[0], g: c[1], b: c[2], a: 255 };
+            });
+            let img = slint::Image::from_rgba8(out);
+            if g.get_app_id().as_str() == id {
+                g.set_app_shot(img.clone());
+                g.set_has_app_shot(true);
+            }
+            SHOTS.with(|m| m.borrow_mut().insert(id, img));
         });
-        thread_local! { static SHOT_LOGS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
-        if SHOT_LOGS.with(|c| { let n = c.get(); c.set(n + 1); n < 5 }) {
-            eprintln!("recents: picture of {id} {w}x{h}, lit {}%", lit * 7 * 100 / (tw * th).max(1));
-        }
-    }
-    if lit * 7 < tw * th / 50 {
-        SHOTS.with(|m| m.borrow_mut().remove(&id));
-        g.set_has_app_shot(false);
-        return;
-    }
-    let img = slint::Image::from_rgba8(out);
-    g.set_app_shot(img.clone());
-    g.set_has_app_shot(true);
-    SHOTS.with(|m| m.borrow_mut().insert(id, img));
+    });
 }
 
 pub fn push_recents(ui: &AppWindow, st: &State) {
@@ -2901,6 +2931,12 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     UI.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     STATE.with(|s| *s.borrow_mut() = Some(st.clone()));
     {
+        let nw = std::env::var("CHEIP_NOTCH_WIDTH")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .map(|v| v.clamp(0.0, 140.0))
+            .unwrap_or(0.0);
+        ui.global::<Sys>().set_notch_width(nw);
         if live {
             let s = ui.global::<Sys>();
             s.set_has_backlight(sys::has_backlight());

@@ -2406,7 +2406,7 @@ component RecentCard inherits Rectangle {
             // the shot is the whole screen: its status bar stays out of view
             // portrait or landscape: the picture keeps its own shape
             if root.item.has-shot: Image {
-                y: -parent.width * 56 / max(1, root.item.shot.width); width: parent.width;
+                y: -parent.width * 28 / 360; width: parent.width;
                 height: root.item.shot.width > 0 ? parent.width * root.item.shot.height / root.item.shot.width : parent.width * 640 / 360;
                 source: root.item.shot;
                 image-fit: fill;
