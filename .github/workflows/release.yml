@@ -697,6 +697,11 @@ jobs:
           aws s3 cp ota/armv7/ "s3://$R2_BUCKET/$OTA_PREFIX/armv7/" --recursive --exclude APKINDEX.tar.gz --endpoint-url "$EP"
           aws s3 cp ota/armv7/APKINDEX.tar.gz "s3://$R2_BUCKET/$OTA_PREFIX/armv7/APKINDEX.tar.gz" --endpoint-url "$EP"
           aws s3 cp ota/manifest.json "s3://$R2_BUCKET/$OTA_PREFIX/manifest.json" --endpoint-url "$EP" --cache-control "no-cache"
+          # The packages of older releases are no longer in the index: remove
+          # them, so the bucket stays the size of one release (R2 is free up to
+          # 10 GB and every release added its packages on top)
+          aws s3 sync ota/armv7/ "s3://$R2_BUCKET/$OTA_PREFIX/armv7/" --delete --size-only --endpoint-url "$EP"
+          aws s3 ls "s3://$R2_BUCKET/" --recursive --summarize --endpoint-url "$EP" | tail -n 2
 
       - name: Copia di sicurezza dei file (se la release fallisce)
         uses: actions/upload-artifact@v4
