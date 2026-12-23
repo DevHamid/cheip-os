@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather, AppOpts, Pick, SimG, MailG } from "data.slint";
+import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, NumberRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather, AppOpts, Pick, SimG, MailG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
 import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
@@ -33,7 +33,7 @@ import { ShareSheet } from "share.slint";
 import { SimPinScreen } from "sim.slint";
 
 export { ShareG, SimG, Pick, PickEntry, StoreG, StoreItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab, Games, TileCell, TowerBlock, Weather, WxHour, WxDay, WxPlace, Audio, Music, Radio, MediaRow, AppOpts, OptRow, MailG, MailRow, MailBox, MailAtt } from "data.slint";
-export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
+export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, NumberRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
 
 // System log: what the phone is doing (cores, clock, charger, USB, network, input)
 component LogApp inherits Rectangle {
@@ -43,7 +43,7 @@ component LogApp inherits Rectangle {
     init => { Sys.refresh-log(); }
     StatusBar { y: 0; width: parent.width; }
     Text { x: 24px; y: 40px; text: @tr("Log"); color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
-    Text { x: 24px; y: 80px; width: parent.width - 48px; text: @tr("What the ") + Sys.dev + @tr(" is doing, updated every few seconds"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
+    Text { x: 24px; y: 80px; width: parent.width - 48px; text: (Sys.tablet ? @tr("What the tablet is doing, updated every few seconds") : @tr("What the phone is doing, updated every few seconds")); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
     Flickable {
         x: 16px; y: 112px; width: parent.width - 32px; height: parent.height - 120px;
         viewport-height: col.preferred-height + 24px;
@@ -151,7 +151,7 @@ export component AppWindow inherits Window {
     property <length> side-w: root.land && root.height < 600px && Sys.nav-buttons && root.unlocked && !root.kb-open ? 48px : 0px;
     property <length> nav-h: Sys.nav-buttons && root.side-w == 0px ? 40px : 0px;
     // Space at the bottom taken by the keyboard or the navigation buttons
-    property <length> bottom-h: root.kb-open ? root.kb-h : (root.unlocked ? root.nav-h : 0px);
+    property <length> bottom-h: root.kb-open ? root.kb-h + (root.unlocked ? root.nav-h : 0px) : (root.unlocked ? root.nav-h : 0px);
 
     // Auto-rotate: the whole interface turns into its new orientation
     // (the screen itself is turned by the backend, this is the animation)
@@ -382,7 +382,14 @@ export component AppWindow inherits Window {
     // (not over Detox: its home draws its own, and none at night)
     if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !root.web-full && !(DetoxG.active && !Shell.app-open): StatusBar {
         system: true; y: 0; width: root.width;
-        fg: Shell.app-open ? Theme.on-surface : Style.wp-ink;
+        // Maps draws the map edge to edge in its own colours (light or dark,
+        // apart from the theme): the icons follow the map, and the theme
+        // whenever a surface of the theme covers it (the search page, the
+        // location dialog, the app's options) or the window is moving
+        fg: !Shell.app-open ? Style.wp-ink
+            : Shell.app-id == "maps" && !root.dragging && host.t > 0.999 && !(Maps.searching || Maps.gps-ask || AppOpts.open)
+                ? (Maps.dark ? #f1f1f3 : #22252a)
+                : Theme.on-surface;
         animate fg { duration: 220ms; easing: Theme.ease; }
     }
 
@@ -489,7 +496,7 @@ export component AppWindow inherits Window {
 
     // Gesture navigation (chosen in Settings): short swipe up = home, long = recents.
     // Lite: the app does not follow the finger, the gesture is judged on release
-    if root.unlocked && !root.kb-open && !Sys.nav-buttons: gbar := Rectangle {
+    if root.unlocked && !Sys.nav-buttons: gbar := Rectangle {
         // a turned phone is only 360 px tall: a slightly taller strip than
         // upright and a shorter swipe for the recent apps (170 px was half
         // the screen). Not more: at 84 px it took every scroll that began in
@@ -599,7 +606,7 @@ export component AppWindow inherits Window {
             }
         }
     }
-    if root.unlocked && !root.kb-open && Sys.nav-buttons && root.side-w == 0px && !(DetoxG.active && !Shell.app-open): Rectangle {
+    if root.unlocked && Sys.nav-buttons && root.side-w == 0px && !(DetoxG.active && !Shell.app-open): Rectangle {
         y: root.height - root.nav-h; height: root.nav-h;
         background: Shell.app-open || AppOpts.open ? Theme.surface : transparent;
         // a wide screen keeps the keys together in the middle, not spread out
@@ -918,7 +925,7 @@ export component AppWindow inherits Window {
         done => { kb-sink.focus(); Shell.wl-kb = false; }
         compact: root.width > root.height && root.height < 500px;
         width: root.width;
-        y: root.kb-open ? root.height - self.height : root.height;
+        y: root.kb-open ? root.height - self.height - (root.unlocked ? root.nav-h : 0px) : root.height;
         animate y { duration: Theme.fast; easing: Theme.ease; }
         visible: self.y < root.height - 0.5px;
     }
@@ -996,7 +1003,7 @@ export component AppWindow inherits Window {
             }
             Text {
                 x: 28px; y: 156px; width: parent.width - 56px; horizontal-alignment: center; wrap: word-wrap;
-                text: @tr("Restart the ") + Sys.dev + @tr(" to finish the update. Your apps and data stay as they are.");
+                text: (Sys.tablet ? @tr("Restart the tablet to finish the update. Your apps and data stay as they are.") : @tr("Restart the phone to finish the update. Your apps and data stay as they are."));
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
             }
             HorizontalLayout {

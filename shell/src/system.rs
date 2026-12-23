@@ -1460,6 +1460,15 @@ pub fn set_volume(v: f32) {
         // "--": a level like -16dB was read as options and amixer refused
         // every change (the volume never moved on the codec, 05/12)
         run("amixer", &["-q", "--", "set", spk_ctl, &format!("{spk}dB")]);
+        // WCD9306 phones whose loudspeaker is fed from the line outs (the
+        // Lumia 830) play it through RX3 as well, which the keys never moved
+        // (ro2342, #144). 10 dB under the speaker path, so the top is the
+        // -22 dB its sound profile was tuned at; where RX3 feeds nothing
+        // audible this changes nothing
+        if spk_ctl == "RX4 Digital" {
+            let rx3 = if spk <= -84 { -84 } else { spk - 10 };
+            run("amixer", &["-q", "--", "set", "RX3 Digital", &format!("{rx3}dB")]);
+        }
         for c in ["RX1 Digital", "RX2 Digital"] {
             run("amixer", &["-q", "--", "set", c, &format!("{d}dB")]);
         }
@@ -1575,8 +1584,16 @@ pub fn asound_mark(bt: Option<&str>) -> String {
 pub fn audio_route() {
     let bt = bt_audio_sink();
     let want = asound_mark(bt.as_deref());
-    let have = fs::read_to_string(ASOUND_CONF).ok().and_then(|t| t.lines().next().map(str::to_string));
-    if have.as_deref() != Some(want.as_str()) {
+    let conf = fs::read_to_string(ASOUND_CONF).unwrap_or_default();
+    let have = conf.lines().next().map(str::to_string);
+    // The helper writes the mixer only when the Lumia card is already there.
+    // A card that comes up late (the 830: about 45 s after the shell) left
+    // the mark line alone, nothing mixed and music and alarms took turns
+    // (ro2342, #144). This runs every 15 s, so it is redone once the card is up
+    let late_card = bt.is_none()
+        && !conf.contains("dmix")
+        && fs::read_to_string("/proc/asound/cards").is_ok_and(|c| c.contains("Lumia 735"));
+    if have.as_deref() != Some(want.as_str()) || late_card {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
     }
 }

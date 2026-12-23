@@ -517,6 +517,31 @@ pub fn toast(ui: &AppWindow, text: &str) {
     TOAST.with(|x| *x.borrow_mut() = Some(t));
 }
 
+/// The screen on for something to see now (an alarm or a timer ringing),
+/// as the power key turns it on. Nothing to do when it is on already
+pub fn wake_screen() {
+    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    if !s.screen_off {
+        return;
+    }
+    s.screen_off = false;
+    crate::keys::touch_activity();
+    ui.global::<Shell>().set_screen_off(false);
+    if s.live {
+        sys::set_screen(true);
+        std::thread::spawn(|| {
+            sys::helper(&["ui", "on"]);
+        });
+    }
+    drop(s);
+    // out of standby: the app on screen draws again, none is closed
+    crate::ctl_bright::screen_on();
+    #[cfg(feature = "native")]
+    crate::ctl_wl::screen(&ui, true);
+    STANDBY.with(|x| *x.borrow_mut() = None);
+}
+
 /// Squillo continuo per la chiamata in arrivo
 pub fn start_ring(st: &mut State) {
     if st.ring_timer.is_some() {
@@ -810,7 +835,9 @@ pub fn on_key(k: crate::keys::Key) {
             // a real double press: the second one between 90 and 650 ms after
             // the first (faster is a bounce of the same press, it opened the
             // camera on a single press)
-            let gap = LAST_POWER.with(|l| now_ms.saturating_sub(l.get()));
+            // 0: no press yet. The clock starts at the first press, which looked
+            // like a bounce of itself and was ignored
+            let gap = LAST_POWER.with(|l| if l.get() == 0 { u64::MAX } else { now_ms.saturating_sub(l.get()) });
             if gap < 90 {
                 return;
             }
@@ -983,7 +1010,7 @@ fn push_standby_from(ui: &AppWindow, s: &State) {
         .into_iter()
         .map(|(id, name, _, _)| crate::DetoxItem { glyph: glyph(ui, &id), on: matches!(id.as_str(), "phone" | "messages") || keep.contains(&id), id: id.into(), name: name.into() })
         .collect();
-    let names: Vec<String> = v.iter().filter(|a| a.on).map(|a| a.name.to_string()).collect();
+    let names: Vec<String> = v.iter().filter(|a| a.on).map(|a| crate::i18n::tr(&a.name)).collect();
     ui.global::<Sys>().set_standby_kept(names.join(", ").into());
     ui.global::<Sys>().set_standby_apps(slint::ModelRc::new(slint::VecModel::from(v)));
 }
@@ -1311,6 +1338,16 @@ fn android_setup_progress() -> Option<String> {
     }
 }
 
+/// The state of Android in the current language (the text itself is also
+/// read to know the phase, so it stays as written until here)
+fn android_words(s: &str) -> String {
+    let s = s.strip_prefix("Downloading Android: ").unwrap_or(s);
+    if let Some((a, b)) = s.strip_suffix(" MB").and_then(|x| x.split_once(" of ")) {
+        return crate::i18n::trf("%1 of %2 MB", &[a, b]);
+    }
+    crate::i18n::tr(s)
+}
+
 /// A phase set by an action (starting, stopping, downloading) wins over
 /// the 30 second reading until the action ends
 static ANDROID_PHASE: std::sync::Mutex<Option<(String, f32, String)>> = std::sync::Mutex::new(None);
@@ -1321,7 +1358,7 @@ fn android_phase(ui: &AppWindow, phase: &str, p: f32, text: &str) {
         let s = ui.global::<Sys>();
         s.set_android_phase(phase.into());
         s.set_android_progress(p);
-        s.set_android_state(text.into());
+        s.set_android_state(android_words(text.as_ref()).into());
     }
 }
 
@@ -1906,7 +1943,7 @@ fn push_hw(ui: &AppWindow) {
         Some((phase, p, text)) => {
             s.set_android_phase(phase.into());
             s.set_android_progress(p);
-            s.set_android_state(text.into());
+            s.set_android_state(android_words(text.as_ref()).into());
         }
         None => {
             let st = &hw.android.1;
@@ -1919,7 +1956,7 @@ fn push_hw(ui: &AppWindow) {
             };
             s.set_android_phase(phase.into());
             s.set_android_progress(-1.0);
-            s.set_android_state(st.replace("Downloading Android: ", "").into());
+            s.set_android_state(android_words(st).into());
         }
     }
 }
@@ -2550,10 +2587,10 @@ fn check_update(ui: &AppWindow, live: bool) {
     let s = ui.global::<Sys>();
     if !live {
         s.set_update_available(false);
-        s.set_update_state("You're up to date".into());
+        s.set_update_state(crate::i18n::tr("You're up to date").into());
         return;
     }
-    s.set_update_state("Checking…".into());
+    s.set_update_state(crate::i18n::tr("Checking…").into());
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let res = update::fetch(&update::manifest_url());
@@ -2569,7 +2606,7 @@ fn check_update(ui: &AppWindow, live: bool) {
                     #[cfg(feature = "native")]
                     crate::ctl_store::push(&ui);
                     s.set_update_available(false);
-                    s.set_update_state("You're up to date".into());
+                    s.set_update_state(crate::i18n::tr("You're up to date").into());
                     if let Some(st) = shared() {
                         let mut st = st.borrow_mut();
                         // said once for each release
@@ -2608,9 +2645,9 @@ fn check_update(ui: &AppWindow, live: bool) {
                 Ok(_) => {
                     crate::appinfo::clear_remote();
                     s.set_update_available(false);
-                    s.set_update_state("You're up to date".into());
+                    s.set_update_state(crate::i18n::tr("You're up to date").into());
                 }
-                Err(_) => s.set_update_state("Server unreachable".into()),
+                Err(_) => s.set_update_state(crate::i18n::tr("Server unreachable").into()),
             }
         });
     });
@@ -2634,10 +2671,10 @@ fn install_update(ui: &AppWindow, live: bool) {
     if !live {
         s.set_update_available(false);
         s.set_update_ready(true);
-        s.set_update_state("Installed, restart to finish".into());
+        s.set_update_state(crate::i18n::tr("Installed, restart to finish").into());
         return;
     }
-    s.set_update_state("Downloading…".into());
+    s.set_update_state(crate::i18n::tr("Downloading…").into());
     s.set_update_progress(0.0);
     let weak = ui.as_weak();
     std::thread::spawn(move || {
@@ -2660,7 +2697,7 @@ fn install_update(ui: &AppWindow, live: bool) {
                         if let Some(ui) = w.upgrade() {
                             let s = ui.global::<Sys>();
                             s.set_update_progress(p);
-                            s.set_update_state(format!("Installing… {}%", (p * 100.0).round() as i32).into());
+                            s.set_update_state(format!("{} {}%", crate::i18n::tr("Installing…"), (p * 100.0).round() as i32).into());
                             #[cfg(feature = "native")]
                             crate::ctl_store::push(&ui);
                         }
@@ -2687,7 +2724,7 @@ fn install_update(ui: &AppWindow, live: bool) {
                 // apps only: the new ones are in the interface, which starts
                 // again by itself (its service brings it back in two seconds)
                 s.set_update_available(false);
-                s.set_update_state("You're up to date".into());
+                s.set_update_state(crate::i18n::tr("You're up to date").into());
                 toast(&ui, "Apps updated. The screen comes back in a moment");
                 slint::Timer::single_shot(std::time::Duration::from_millis(2200), || {
                     if let Some(st) = shared() {
@@ -2701,9 +2738,9 @@ fn install_update(ui: &AppWindow, live: bool) {
                 s.set_update_available(false);
                 s.set_update_ready(true);
                 s.set_update_dialog(true);
-                s.set_update_state("Installed, restart to finish".into());
+                s.set_update_state(crate::i18n::tr("Installed, restart to finish").into());
             } else {
-                s.set_update_state("Install failed, try again".into());
+                s.set_update_state(crate::i18n::tr("Install failed, try again").into());
             }
         });
     });
@@ -3121,7 +3158,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 s.set_volume(v);
             }
         }
-        s.set_update_state("Tap Check to look for updates".into());
+        s.set_update_state(crate::i18n::tr("Tap Check to look for updates").into());
     }
     push_clock(ui, now);
     if live {
