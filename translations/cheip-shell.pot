@@ -7,7 +7,7 @@ msgstr ""
 msgid "Version "
 msgstr ""
 
-#: shell/ui/appopts.slint:90 shell/ui/files.slint:738 shell/ui/screens.slint:2326
+#: shell/ui/appopts.slint:90 shell/ui/files.slint:738 shell/ui/screens.slint:2328
 msgid "Install"
 msgstr ""
 
@@ -346,7 +346,7 @@ msgstr ""
 msgid "Clock"
 msgstr ""
 
-#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2275
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2277
 msgid "Timer"
 msgstr ""
 
@@ -810,63 +810,63 @@ msgstr ""
 msgid "Cheip OS"
 msgstr ""
 
-#: shell/ui/main.slint:748
+#: shell/ui/main.slint:749
 msgid "Write an answer"
 msgstr ""
 
-#: shell/ui/main.slint:956
+#: shell/ui/main.slint:959
 msgid "Power off"
 msgstr ""
 
-#: shell/ui/main.slint:957 shell/ui/screens.slint:2326
+#: shell/ui/main.slint:960 shell/ui/screens.slint:2328
 msgid "Restart"
 msgstr ""
 
-#: shell/ui/main.slint:958
+#: shell/ui/main.slint:961
 msgid "Lock"
 msgstr ""
 
-#: shell/ui/main.slint:959
+#: shell/ui/main.slint:962
 msgid "Screenshot"
 msgstr ""
 
-#: shell/ui/main.slint:986
+#: shell/ui/main.slint:989
 msgid "Restarting"
 msgstr ""
 
-#: shell/ui/main.slint:986
+#: shell/ui/main.slint:989
 msgid "Powering off"
 msgstr ""
 
-#: shell/ui/main.slint:1005 shell/ui/screens.slint:2316 shell/ui/settings.slint:368
+#: shell/ui/main.slint:1008 shell/ui/screens.slint:2318 shell/ui/settings.slint:368
 msgid "Cheip OS "
 msgstr ""
 
-#: shell/ui/main.slint:1005
+#: shell/ui/main.slint:1008
 msgid " is ready"
 msgstr ""
 
-#: shell/ui/main.slint:1010
+#: shell/ui/main.slint:1013
 msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
 msgstr ""
 
-#: shell/ui/main.slint:1010
+#: shell/ui/main.slint:1013
 msgid "Restart the phone to finish the update. Your apps and data stay as they are."
 msgstr ""
 
-#: shell/ui/main.slint:1015
+#: shell/ui/main.slint:1018
 msgid "Later"
 msgstr ""
 
-#: shell/ui/main.slint:1016 shell/ui/settings.slint:824
+#: shell/ui/main.slint:1019 shell/ui/settings.slint:824
 msgid "Restart now"
 msgstr ""
 
-#: shell/ui/main.slint:1038 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1041 shell/ui/screens.slint:964
 msgid "Charging · "
 msgstr ""
 
-#: shell/ui/main.slint:1038 shell/ui/screens.slint:703 shell/ui/screens.slint:964
+#: shell/ui/main.slint:1041 shell/ui/screens.slint:703 shell/ui/screens.slint:964
 msgid "Charging"
 msgstr ""
 
@@ -1530,87 +1530,87 @@ msgstr ""
 msgid "Hold an app and drag it out"
 msgstr ""
 
-#: shell/ui/screens.slint:2004 shell/src/calendar.rs
+#: shell/ui/screens.slint:2006 shell/src/calendar.rs
 msgid "On"
 msgstr ""
 
-#: shell/ui/screens.slint:2004 shell/src/calendar.rs shell/src/ctl_settings.rs:345
+#: shell/ui/screens.slint:2006 shell/src/calendar.rs shell/src/ctl_settings.rs:345
 msgid "Off"
 msgstr ""
 
-#: shell/ui/screens.slint:2025
+#: shell/ui/screens.slint:2027
 msgid "Edit tiles"
 msgstr ""
 
-#: shell/ui/screens.slint:2027
+#: shell/ui/screens.slint:2029
 msgid "Reset"
 msgstr ""
 
-#: shell/ui/screens.slint:2036
+#: shell/ui/screens.slint:2038
 msgid "Hold and drag to move · tap − to remove"
 msgstr ""
 
-#: shell/ui/screens.slint:2086
+#: shell/ui/screens.slint:2088
 msgid "Add tiles"
 msgstr ""
 
-#: shell/ui/screens.slint:2089
+#: shell/ui/screens.slint:2091
 msgid "Every tile is in use"
 msgstr ""
 
-#: shell/ui/screens.slint:2262
+#: shell/ui/screens.slint:2264
 msgid "No notifications"
 msgstr ""
 
-#: shell/ui/screens.slint:2262 shell/ui/settings.slint:354 shell/src/ctl_settings.rs:788
+#: shell/ui/screens.slint:2264 shell/ui/settings.slint:354 shell/src/ctl_settings.rs:788
 msgid "Notifications"
 msgstr ""
 
-#: shell/ui/screens.slint:2265 shell/ui/screens.slint:2701
+#: shell/ui/screens.slint:2267 shell/ui/screens.slint:2703
 msgid "Clear all"
 msgstr ""
 
-#: shell/ui/screens.slint:2275
+#: shell/ui/screens.slint:2277
 msgid "Timer paused"
 msgstr ""
 
-#: shell/ui/screens.slint:2288
+#: shell/ui/screens.slint:2290
 msgid "Stopwatch  "
 msgstr ""
 
-#: shell/ui/screens.slint:2293
+#: shell/ui/screens.slint:2295
 msgid "Next alarm  "
 msgstr ""
 
-#: shell/ui/screens.slint:2326
+#: shell/ui/screens.slint:2328
 msgid "Check"
 msgstr ""
 
-#: shell/ui/screens.slint:2435 shell/ui/screens.slint:2695
+#: shell/ui/screens.slint:2437 shell/ui/screens.slint:2697
 msgid " MB"
 msgstr ""
 
-#: shell/ui/screens.slint:2435
+#: shell/ui/screens.slint:2437
 msgid "Killed"
 msgstr ""
 
-#: shell/ui/screens.slint:2435
+#: shell/ui/screens.slint:2437
 msgid "Built in"
 msgstr ""
 
-#: shell/ui/screens.slint:2631
+#: shell/ui/screens.slint:2633
 msgid "No recent apps"
 msgstr ""
 
-#: shell/ui/screens.slint:2648
+#: shell/ui/screens.slint:2650
 msgid " MB freed"
 msgstr ""
 
-#: shell/ui/screens.slint:2648
+#: shell/ui/screens.slint:2650
 msgid " MB used"
 msgstr ""
 
-#: shell/ui/screens.slint:2695
+#: shell/ui/screens.slint:2697
 msgid "Swap "
 msgstr ""
 
@@ -1778,7 +1778,7 @@ msgstr ""
 msgid "About tablet"
 msgstr ""
 
-#: shell/ui/settings.slint:369 shell/src/ctl_settings.rs:920 shell/src/system.rs:1699
+#: shell/ui/settings.slint:369 shell/src/ctl_settings.rs:920 shell/src/system.rs:1721
 msgid "About phone"
 msgstr ""
 
@@ -4314,35 +4314,35 @@ msgstr ""
 msgid "Outgoing"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:556
+#: shell/src/ctl_comm.rs:562
 msgid "Number moved from %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:714
+#: shell/src/ctl_comm.rs:720
 msgid "Modem not available, message not sent"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:736
+#: shell/src/ctl_comm.rs:742
 msgid "Sending failed"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:836
+#: shell/src/ctl_comm.rs:842
 msgid "Message copied"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:836
+#: shell/src/ctl_comm.rs:842
 msgid "Messages copied"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:583
+#: shell/src/ctl_comm.rs:589
 msgid "Number blocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:585
+#: shell/src/ctl_comm.rs:591
 msgid "Number unblocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:856
+#: shell/src/ctl_comm.rs:862
 msgid "SIM unlocked"
 msgstr ""
 
@@ -4798,7 +4798,7 @@ msgstr ""
 msgid "Frame rate, test updates"
 msgstr ""
 
-#: shell/src/ctl_settings.rs:870 shell/src/system.rs:1701
+#: shell/src/ctl_settings.rs:870 shell/src/system.rs:1723
 msgid "Restart into Windows Phone"
 msgstr ""
 
@@ -5042,15 +5042,15 @@ msgstr ""
 msgid "%1 of %2 cores, up to %3"
 msgstr ""
 
-#: shell/src/system.rs:1700
+#: shell/src/system.rs:1722
 msgid "restart the phone"
 msgstr ""
 
-#: shell/src/system.rs:1702
+#: shell/src/system.rs:1724
 msgid "headphones and a phone number"
 msgstr ""
 
-#: shell/src/system.rs:1703
+#: shell/src/system.rs:1725
 msgid "This phone has a 32-bit processor"
 msgstr ""
 
