@@ -325,8 +325,13 @@ def add_voice(dts):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     dts = subprocess.run(["dtc", "-q", "-I", "dtb", "-O", "dts", src], check=True, capture_output=True, text=True).stdout
+    # dtc 1.7.0 (Ubuntu 24.04 runners) prints a string list as one string with
+    # \0 inside ("a\0b"), dtc 1.7.2 as "a", "b". Both compile to the same bytes,
+    # but the checks below look for '"microsoft,tesla"': on 1.7.0 every
+    # tesla-only block was skipped without a word. Write it the 1.7.2 way.
+    dts = re.sub(r'"[^"\n]*\\0[^"\n]*"', lambda m: ", ".join(f'"{p}"' for p in m.group(0)[1:-1].split("\\0")), dts)
 
-    used = {int(x, 16) for x in re.findall(r"phandle = <0x([0-9a-f]+)>", dts)}
+    used ={int(x, 16) for x in re.findall(r"phandle = <0x([0-9a-f]+)>", dts)}
     nxt = max(used or {0}) + 1
 
     # --- 1. SMP through the parking protocol --------------------------------
@@ -400,6 +405,16 @@ def main():
         # like the other WCN3620 phones, from L8 (Windows votes L8 and L13)
         iris = set_prop(iris, "compatible", '"qcom,wcn3620"')
         iris = set_prop(iris, "vdddig-supply", f"<{ph['l8']:#x}>")
+        # Lumia 830 CANDIDATE (hypothesis, see fix-wifi/README): same 19.2 MHz
+        # crystal clock as the 735, but the 3660 radio family. Needs the kernel
+        # patch kernel-iris-3660-19p2.patch; "qcom,wcn3660" stays second so
+        # wcn36xx still picks the right RF type. WITHOUT that kernel patch the
+        # driver matches plain wcn3660 = 48 MHz crystal: the Wi-Fi core did not
+        # start in that earlier test (start timed out), so only use both together.
+        # Not proven on the phone yet: it only applies when the test build asks for it
+        # (CHEIP_TEST_IRIS, set by the Kernel debug workflow with patches=true)
+        if '"microsoft,tesla"' in dts and os.environ.get("CHEIP_TEST_IRIS"):
+            iris = set_prop(iris, "compatible", '"qcom,wcn3660-xo19p2", "qcom,wcn3660"')
         body = body[:i] + iris + body[e:]
         i = body.index("wcnss {")
         e = block(body, i)
@@ -505,6 +520,26 @@ def main():
         dts, _ = edit_node(dts, r"^\t+touchscreen@4b \{", lambda b: set_prop(b, "syna,startup-delay-ms", "<0xc8>"))
     except (Exception, SystemExit) as e:
         print(f"touch delay not added: {e}", file=sys.stderr)
+
+    # --- 3e. Lumia 830: the three keys under the screen (back, Windows, search)
+    # are RMI4 function 1A of the same Synaptics chip (the kernel logs
+    # "rmi4-00.fn1a"). The kernel driver is kernel/0012; its keymap comes from
+    # this child node (bit 0 of the chip's button byte first). Without the
+    # driver the node is ignored, so the DT is safe on its own. The shell
+    # already handles KEY_BACK, KEY_HOME and KEY_MENU (shell/src/keys.rs)
+    if '"microsoft,tesla"' in dts and "rmi4-f1a@1a" not in dts:
+        try:
+            m = re.compile(r"^\t+touchscreen@4b \{", re.M).search(dts)
+            if not m:
+                raise ValueError("no touchscreen@4b")
+            new = add_children(dts, m.start(), lambda ind: node_text(
+                "rmi4-f1a@1a", ["reg = <0x1a>", "linux,keycodes = <0x9e 0x66 0x8b>"], ind))
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"], input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+        except (Exception, SystemExit) as e:
+            print(f"touch keys not added: {e}", file=sys.stderr)
 
     # --- 4. GPU: Adreno 305B, render only -------------------------------------
     # MDSS stays off (the screen is the UEFI framebuffer); the kernel patch
