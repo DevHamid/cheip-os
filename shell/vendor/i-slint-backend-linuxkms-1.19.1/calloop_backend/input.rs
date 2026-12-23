@@ -373,7 +373,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         );
                         let pos = LogicalPosition::new(tx, ty);
                         let slot = touch_down_event.slot().unwrap_or(0) as i32;
-                        touch_hook(0, slot, tx, ty);
+                        touch_hook(0, slot, tx, ty, touch_down_event.time());
                         set_touch_pos(&mut self.last_touch_positions, slot, pos);
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
                             id: slot,
@@ -386,7 +386,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                     input::event::TouchEvent::Up(touch_up_event) => {
                         let slot = touch_up_event.slot().unwrap_or(0) as i32;
                         let pos = take_touch_pos(&mut self.last_touch_positions, slot);
-                        touch_hook(2, slot, pos.x, pos.y);
+                        touch_hook(2, slot, pos.x, pos.y, touch_up_event.time());
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
                             id: slot,
                             position: logical_point_from_api(pos),
@@ -407,7 +407,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         );
                         let pos = LogicalPosition::new(tx, ty);
                         let slot = touch_motion_event.slot().unwrap_or(0) as i32;
-                        touch_hook(1, slot, tx, ty);
+                        touch_hook(1, slot, tx, ty, touch_motion_event.time());
                         set_touch_pos(&mut self.last_touch_positions, slot, pos);
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
                             id: slot,
@@ -420,7 +420,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                     input::event::TouchEvent::Cancel(touch_cancel_event) => {
                         let slot = touch_cancel_event.slot().unwrap_or(0) as i32;
                         let pos = take_touch_pos(&mut self.last_touch_positions, slot);
-                        touch_hook(2, slot, pos.x, pos.y);
+                        touch_hook(2, slot, pos.x, pos.y, touch_cancel_event.time());
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
                             id: slot,
                             position: logical_point_from_api(pos),
@@ -429,6 +429,8 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                             history: Default::default(),
                         }));
                     }
+                    // Cheip OS: every finger of this moment has been told
+                    input::event::TouchEvent::Frame(f) => touch_hook(3, 0, 0., 0., f.time()),
                     _ => {}
                 },
                 input::Event::Keyboard(input::event::KeyboardEvent::Key(key_event)) => {
@@ -589,16 +591,17 @@ fn portrait(rot: crate::display::RenderingRotation, w: f32, h: f32) -> (f32, f32
 
 
 /// Cheip OS: every finger, in window coordinates, before Slint sees it
-/// (kind 0 down, 1 move, 2 up or cancel). Slint's TouchArea follows only the
+/// (kind 0 down, 1 move, 2 up or cancel, 3 the end of one moment) with the
+/// time of the event in ms. Slint's TouchArea follows only the
 /// first finger; the shell forwards the others to Wayland apps (pinch zoom)
-static TOUCH_HOOK: std::sync::OnceLock<fn(i32, i32, f32, f32)> = std::sync::OnceLock::new();
+static TOUCH_HOOK: std::sync::OnceLock<fn(i32, i32, f32, f32, u32)> = std::sync::OnceLock::new();
 
-pub fn set_touch_hook(f: fn(i32, i32, f32, f32)) {
+pub fn set_touch_hook(f: fn(i32, i32, f32, f32, u32)) {
     let _ = TOUCH_HOOK.set(f);
 }
 
-fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
+fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
     if let Some(f) = TOUCH_HOOK.get() {
-        f(kind, slot, x, y);
+        f(kind, slot, x, y, time);
     }
 }

@@ -40,9 +40,16 @@ struct Ctx {
 impl Ctx {
     fn advance(&self, ms: u64) {
         let steps = (ms / 16).max(1);
-        for _ in 0..steps {
+        for n in 0..steps {
             self.clock.set(self.clock.get() + Duration::from_millis(ms / steps));
             slint::platform::update_timers_and_animations();
+            // a page that has just been asked for is made when it is drawn,
+            // as on the phone: without this it only existed at the picture
+            if n < 2 {
+                self.window.request_redraw();
+                let mut buf = vec![PremultipliedRgbaColor::default(); (w_px() * h_px()) as usize];
+                self.window.draw_if_needed(|r| { r.render(&mut buf, w_px() as usize); });
+            }
         }
     }
 
@@ -211,17 +218,76 @@ fn main() {
         ctx.advance(1500);
         shell.invoke_unlock();
         ctx.advance(800);
+        // CHEIP_LANG=it: the pages in another language (longer words)
+        if let Ok(l) = std::env::var("CHEIP_LANG") {
+            cheip_shell::i18n::set(&l);
+        }
+        let t0 = std::time::Instant::now();
         open("settings");
+        ctx.advance(16);
+        println!("SETTINGS opened in {:.0} ms on this PC", t0.elapsed().as_secs_f64() * 1000.0);
         ctx.advance(700);
         ctx.shot("settings");
-        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "style,display,about,system".into()).split(',') {
-            if p == "about" || p == "notifications" { set.invoke_open_page(p.into()); } else { set.set_page(p.into()); }
+        // half way into a page: it slides over the list
+        set.invoke_open_page("sound".into());
+        ctx.advance(120);
+        ctx.shot("settings-sliding");
+        ctx.advance(600);
+        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "network,wifi,devices,apps,apps_all,notifications,battery,storage,sound,display,nightlight,style,a11y,security,lockscreen,location,android,system,gestures,keyboard,datetime,update,reset,developer,about".into()).split(',') {
+            set.invoke_open_page(p.into());
             ctx.advance(500);
             ctx.shot(&format!("settings-{p}"));
         }
         return;
     }
 
+    // CHEIP_ONLY=contacts: a contact with several numbers in the list, its
+    // sheet, its form (with a number added) and the Messages picker
+    if std::env::var("CHEIP_ONLY").map(|v| v == "contacts").unwrap_or(false) {
+        let tap = |x: f32, y: f32| {
+            let p = slint::LogicalPosition::new(x, y);
+            window.dispatch_event(WindowEvent::PointerPressed { position: p, button: slint::platform::PointerEventButton::Left });
+            window.dispatch_event(WindowEvent::PointerReleased { position: p, button: slint::platform::PointerEventButton::Left });
+        };
+        let (w, h) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+        let land = w > h;
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("phone");
+        ctx.advance(900);
+        ui.global::<Phone>().set_tab(2);
+        ctx.advance(400);
+        ctx.shot("contacts-list");
+        // Marco, the favorite: the first row, with two numbers
+        let (cx, top) = if land { (88.0, 72.0) } else { (0.0, 96.0) };
+        tap(cx + (w - cx) / 2.0, top + 80.0);
+        ctx.advance(800);
+        ctx.shot("contacts-sheet");
+        // Edit: the fourth of the sheet's actions
+        let sheet_h = (380.0f32 + 2.0 * 64.0 + 8.0).min(h - 40.0);
+        tap(12.0 + (w - 24.0) * 7.0 / 8.0, h - sheet_h + 194.0 + 24.0);
+        ctx.advance(800);
+        ctx.shot("contacts-edit");
+        ui.global::<Phone>().invoke_form_add();
+        ctx.advance(400);
+        ctx.shot("contacts-edit-added");
+        // the new row takes Luca's only number: Luca goes, and a toast says so
+        let ph = ui.global::<Phone>();
+        ph.invoke_form_set(2, "other".into(), "+39 347 556 7788".into());
+        ph.invoke_save_contact("+39 333 123 4567".into(), "Marco".into());
+        ctx.advance(600);
+        ctx.shot("contacts-moved-toast");
+        shell.invoke_close_app();
+        ctx.advance(800);
+        open("messages");
+        ctx.advance(900);
+        ui.global::<Msg>().invoke_pick_search("mar".into());
+        tap(w - 60.0, h - 60.0);
+        ctx.advance(800);
+        ctx.shot("contacts-message-pick");
+        return;
+    }
     // CHEIP_ONLY=detoxpick: the Detox app list dragged to its end
     if std::env::var("CHEIP_ONLY").map(|v| v == "detoxpick").unwrap_or(false) {
         use slint::platform::{PointerEventButton, WindowEvent};
@@ -923,7 +989,7 @@ fn main() {
         tap(273.0, 516.0);
         ctx.advance(600);
         ctx.shot("phone-new-contact");
-        let (cx, cy) = std::env::var("CHEIP_CHIP").ok().and_then(|v| { let mut i = v.split(','); Some((i.next()?.parse().ok()?, i.next()?.parse().ok()?)) }).unwrap_or((70.0f32, 200.0f32));
+        let (cx, cy) = std::env::var("CHEIP_CHIP").ok().and_then(|v| { let mut i = v.split(','); Some((i.next()?.parse().ok()?, i.next()?.parse().ok()?)) }).unwrap_or((60.0f32, 294.0f32));
         tap(cx, cy);
         ctx.advance(600);
         ctx.shot("phone-country");

@@ -139,6 +139,7 @@ jobs:
           # log the commit: pmbootstrap is cloned from master, so when a build
           # breaks with no change of ours, this line is the first suspect
           echo "pmbootstrap $(git -C "$HOME/pmbootstrap" rev-parse --short HEAD)"
+          python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
           mkdir -p "$HOME/.local/bin"
           ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

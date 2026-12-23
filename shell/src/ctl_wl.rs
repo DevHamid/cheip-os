@@ -221,6 +221,31 @@ fn prewarm_android() {
     });
 }
 
+/// How readily the kernel closes an app the shell starts when memory runs
+/// out: before the services that keep the phone online (dbus,
+/// NetworkManager, ModemManager, the call daemon, the USB link: -900) and
+/// the shell (-800). The shell's -800 is inherited by a child, so without
+/// this the browser's engine was among the last things killed and a heavy
+/// page took Wi-Fi, mobile data and dbus with it (20/12, Lumia 636:
+/// NetworkManager, wpa_supplicant, qmi-proxy, cheip-phone and the system
+/// bus killed, WebKit kept).
+pub const APP_OOM_SCORE_ADJ: u16 = 300;
+
+/// The command that starts an app: a small sh sets its own oom_score_adj
+/// and then becomes the app (exec), so every process the app starts
+/// inherits the value. Raising it needs no privilege, but it cannot be
+/// written between fork and exec: the shell is not dumpable (the key of
+/// the saved passwords), which makes its /proc files, and those of a
+/// forked copy, root's until exec (checked on the 636: 300 never took)
+pub fn app_command(prog: &str) -> std::process::Command {
+    let mut c = std::process::Command::new("/bin/sh");
+    c.arg("-c")
+        .arg(format!("echo {APP_OOM_SCORE_ADJ} > /proc/self/oom_score_adj 2>/dev/null; exec \"$@\""))
+        .arg("sh")
+        .arg(prog);
+    c
+}
+
 /// An Android window is on screen (never frozen under it)
 static ANDROID_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -231,7 +256,7 @@ pub fn open_url(ui: &AppWindow, url: &str) {
     let socket = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone()));
     let Some(socket) = socket else { return };
     let running = WL.with(|w| w.borrow().windows.contains_key("browser"));
-    let _ = std::process::Command::new(prog)
+    let _ = app_command(prog)
         .args(if running && !prog.ends_with("cheip-web") { vec!["--new-tab", url] } else { vec![url] })
         .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
         .env("WAYLAND_DISPLAY", &socket)
@@ -401,11 +426,12 @@ pub fn start(ui: &AppWindow) {
                 let first = FIRST.with(|f| f.get());
                 HOOK_OWNS.with(|h| h.set(true));
                 FINGERS.with(|f| f.set(1 << first));
-                send_shown(|id| ToWl::Touch { id, kind: 0, slot: first, x: x as f64, y: y as f64 });
+                send_shown(|id| ToWl::Touch { id, kind: 0, slot: first, x: x as f64, y: y as f64, time: TOUCH_TIME.with(|t| t.get()) });
             }
             return;
         }
-        send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
+        send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64, time: crate::wl::now_ms() });
+        send(ToWl::TouchFrame);
     });
     g.on_wl_back(|| {
         // Android: its own back key; a browser: Alt+Left
@@ -902,8 +928,9 @@ fn gpu_free_mb() -> Option<u64> {
                 .find_map(|a| a.strip_prefix("msm.vram="))
                 .and_then(|v| v.trim_end_matches(['m', 'M']).parse::<u64>().ok())
         })
-        .or_else(|| std::fs::read_to_string("/run/cheip-vram").ok().and_then(|v| v.trim().parse::<u64>().ok()))
-        .unwrap_or(64);
+        .or_else(|| std::fs::read_to_string("/run/cheip-vram").ok().and_then(|v| v.trim().parse::<u64>().ok()))?;
+    // no carveout (an IOMMU GPU, such as the Adreno 613 in the Redmi 12 5G):
+    // nothing to run out of, and the old 64 MB guess stopped Android at boot
     let used_mb = std::fs::read_dir("/sys/kernel/debug/dri")
         .ok()
         .and_then(|rd| {
@@ -1142,11 +1169,11 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     };
     let mut c = match &boxed {
         Some(b) => {
-            let mut c = std::process::Command::new("bwrap");
+            let mut c = app_command("bwrap");
             c.args(b).arg("--").arg(prog);
             c
         }
-        None => std::process::Command::new(prog),
+        None => app_command(prog),
     };
     c.args(args);
     c.env("WAYLAND_DISPLAY", &socket)
@@ -1856,6 +1883,7 @@ thread_local! {
     static HOOK_ALIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static HOOK_OWNS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static WIN0: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+    static TOUCH_TIME: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static FIRST: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
     static OFFSET: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
     // fingers down on the app, one bit per slot
@@ -1863,8 +1891,14 @@ thread_local! {
 }
 
 #[cfg_attr(not(feature = "device"), allow(dead_code))]
-fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
+fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
     HOOK_ALIVE.with(|h| h.set(true));
+    if kind == 3 {
+        // both fingers of a pinch go to the app in one step (the last finger
+        // up ends the ownership before this: always sent, it costs nothing)
+        send(ToWl::TouchFrame);
+        return;
+    }
     if !(0..32).contains(&slot) {
         return;
     }
@@ -1875,6 +1909,7 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
         HOOK_OWNS.with(|h| h.set(false));
         WIN0.with(|w| w.set((x, y)));
         FIRST.with(|f| f.set(slot));
+        TOUCH_TIME.with(|t| t.set(time));
         return;
     }
     if !HOOK_OWNS.with(|h| h.get()) {
@@ -1886,14 +1921,14 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
     match kind {
         0 => {
             FINGERS.with(|f| f.set(fingers | bit));
-            send_shown(|id| ToWl::Touch { id, kind: 0, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 0, slot, x: lx, y: ly, time });
         }
         1 if fingers & bit != 0 => {
-            send_shown(|id| ToWl::Touch { id, kind: 1, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 1, slot, x: lx, y: ly, time });
         }
         2 if fingers & bit != 0 => {
             FINGERS.with(|f| f.set(fingers & !bit));
-            send_shown(|id| ToWl::Touch { id, kind: 2, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 2, slot, x: lx, y: ly, time });
             if fingers & !bit == 0 {
                 HOOK_OWNS.with(|h| h.set(false));
             }

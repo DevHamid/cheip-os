@@ -129,7 +129,7 @@ export component CalendarApp inherits Rectangle {
         Text {
             x: 22px; y: 18px; width: parent.width - 44px;
             text: Cal.selected-label + (Cal.events.length > 0 ? "  ·  " + Cal.events.length + (Cal.events.length == 1 ? @tr(" event") : @tr(" events")) : "");
-            color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide;
+            color: Theme.on-surface; font-family: Theme.body; font-size: root.land && root.width < 800px ? 13px : 15px; font-weight: 600; overflow: elide;
         }
         Flickable {
             y: 50px; height: parent.height - 50px;
