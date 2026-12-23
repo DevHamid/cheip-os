@@ -269,6 +269,28 @@ def add_sound(dts):
     return add_children(dts, root, card)
 
 
+def add_wled(dts):
+    """Lumia 640 only: its LCD (LG Display panel), unlike the OLED 735, has a
+    separate LED backlight. Windows drives it from the PMIC: oempanel.sys has
+    iPmicLedControl, "LED current: %d mA, PWM", an LED fault ISR and
+    PmicTrans, through qchwnled.sys; nothing for it answers on I2C. The PM8226
+    WLED is the same block as the PM8941 one (0xd800 on the second SID), so
+    it goes by "qcom,pm8941-wled" (CONFIG_BACKLIGHT_QCOM_WLED). With it
+    /sys/class/backlight exists and the shell's bl_power turns the light off
+    with the screen. Current limit and string count are guesses (20 mA is the
+    driver default, 2 strings is usual for a 5" 720p LCD), not read from the
+    phone yet."""
+    if '"microsoft,dempsey"' not in dts or "qcom,pm8941-wled" in dts:
+        return dts
+    m = re.compile(r"^\t+pm8226@1 \{", re.M).search(dts)
+    if not m:
+        raise ValueError("no pm8226@1")
+    return add_children(dts, m.start(), lambda ind: node_text("wled@d800", [
+        'compatible = "qcom,pm8941-wled"', "reg = <0xd800>", 'label = "backlight"',
+        "qcom,current-limit = <0x14>", "qcom,num-strings = <0x02>",
+        "default-brightness = <0x800>"], ind))
+
+
 def add_voice(dts):
     """Voice calls: the CS voice services of the ADSP (MVM 9, CVS 10, CVP 11,
     as the msm8916 mainline tree) and a CS-Voice front end on the sound card.
@@ -463,6 +485,18 @@ def main():
             dts, _ = edit_node(dts, rf"^\t\ti2c@{addr} \{{", lambda b: set_prop(b, "status", '"okay"'))
         except (Exception, SystemExit) as e:
             print(f"i2c {addr} not enabled: {e}", file=sys.stderr)
+
+    # --- 3e. Lumia 640 LCD backlight (PM8226 WLED), see add_wled ------------
+    try:
+        new = add_wled(dts)
+        if new != dts:
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"],
+                                  input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+    except (Exception, SystemExit) as e:
+        print(f"WLED backlight not added: {e}", file=sys.stderr)
 
     # --- 3c. Touchscreen: give the Synaptics chip time after power on. Without
     # it the first read after a warm reboot got no answer (-ENXIO) and there
