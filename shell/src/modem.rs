@@ -323,9 +323,25 @@ pub fn sms_create_arg(number: &str, text: &str) -> String {
 }
 
 pub fn send_sms(number: &str, text: &str) -> bool {
+    send_sms_retry(number, text, 1, std::time::Duration::ZERO)
+}
+
+/// Sends an SMS; when that fails (a network that drops the phone every minute
+/// or two) the same message goes out again after a pause, up to `tries` times.
+/// One SMS object is made and reused; it is deleted if every try fails.
+pub fn send_sms_retry(number: &str, text: &str, tries: u32, pause: std::time::Duration) -> bool {
     let Some(out) = mmcli(&["-m", "any", &sms_create_arg(number, text)]) else { return false };
     let Some(path) = parse_paths(&out, "SMS").into_iter().next() else { return false };
-    mmcli(&["-s", &path, "--send"]).is_some()
+    for i in 0..tries.max(1) {
+        if i > 0 {
+            std::thread::sleep(pause);
+        }
+        if mmcli(&["-s", &path, "--send"]).is_some() {
+            return true;
+        }
+    }
+    delete_sms(&path);
+    false
 }
 
 #[cfg(test)]

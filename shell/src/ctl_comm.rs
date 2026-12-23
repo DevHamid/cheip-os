@@ -597,7 +597,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             let weak = ui.as_weak();
             let (n2, t2) = (number.clone(), text.clone());
             std::thread::spawn(move || {
-                let ok = modem::send_sms(&n2, &t2);
+                let ok = modem::send_sms_retry(&n2, &t2, 6, std::time::Duration::from_secs(12));
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(ui) = weak.upgrade() else { return };
                     let Some(st2) = crate::controller::shared() else { return };
