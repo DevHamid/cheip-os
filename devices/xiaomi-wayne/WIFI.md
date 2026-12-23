@@ -365,3 +365,37 @@ country 99: DFS-UNSET
   package — is the change that makes this survive, and why it is its own card:
   it touches the shared `device-xiaomi-wayne/APKBUILD` that the modem and
   Bluetooth work also edits.
+
+### 2026-12-23 — the blob now ships in the image
+
+Card `t_9aac33d8` (packaging half of the `t_d415f0be` result), `device-xiaomi-wayne`
+`pkgrel 10 → 11`, merged to `main` as commits `effcaa5` / `01ebb4b`. CI:
+`port-images.yml` run **51137823362** — shell-aarch64, matrix, and image
+(xiaomi-wayne) all green, image `0.6.42` published in the `ports` release.
+
+- `source=` pins the stock jasmine container (gitlab commit `b23003b2`, sha512
+  pinned) plus `wayne-wifi-bdf.py` (raw at `41d83ad`, sha512 pinned). `build()`
+  runs the generator on the `bus=snoc,qmi-board-id=ff` image — regdomain `0x14`
+  → `0x6C`, checksum `0x0A` recomputed — then asserts sha256
+  `f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c`
+  before anything is installed, so an upstream container change fails the build
+  instead of shipping different calibration bytes.
+- `package()` installs only `/usr/share/wayne/ath10k/board-2.bin` — never
+  `/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin`, which belongs to
+  `firmware-xiaomi-jasmine_sprout` and would be an apk file conflict.
+- The `post-install` / `post-upgrade` hooks copy the generated file over the
+  firmware path idempotently (a firmware-package upgrade restores the stock
+  file, so the hook re-runs safely).
+- Verified from the CI-built image itself: extracted the ext4 rootfs from the
+  published `0.6.42` image (run 51137823362 artifact) —
+  `/usr/share/wayne/ath10k/board-2.bin` is 480048 bytes, sha256
+  `f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c`,
+  byte-identical to the blob proven live on serial `884402d` in §8 Variable B.
+
+Outstanding: flash `0.6.42` on the handset (`fastboot boot` before
+`fastboot flash boot`, never write `userdata` p64, one variable per flash) and
+re-run the Variable B checks on a fresh image —
+`/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin` sha256 `f19dc430…`,
+`iw reg get` → `phy#0 country 99: DFS-UNSET`, `ath: EEPROM regdomain: 0x6c`
+in dmesg. Boot-time test only — `modprobe -r ath10k_snoc` hangs in the unload
+path (§7), driver reload is not an option.
