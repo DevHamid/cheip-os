@@ -40,9 +40,16 @@ struct Ctx {
 impl Ctx {
     fn advance(&self, ms: u64) {
         let steps = (ms / 16).max(1);
-        for _ in 0..steps {
+        for n in 0..steps {
             self.clock.set(self.clock.get() + Duration::from_millis(ms / steps));
             slint::platform::update_timers_and_animations();
+            // a page that has just been asked for is made when it is drawn,
+            // as on the phone: without this it only existed at the picture
+            if n < 2 {
+                self.window.request_redraw();
+                let mut buf = vec![PremultipliedRgbaColor::default(); (w_px() * h_px()) as usize];
+                self.window.draw_if_needed(|r| { r.render(&mut buf, w_px() as usize); });
+            }
         }
     }
 
@@ -211,11 +218,23 @@ fn main() {
         ctx.advance(1500);
         shell.invoke_unlock();
         ctx.advance(800);
+        // CHEIP_LANG=it: the pages in another language (longer words)
+        if let Ok(l) = std::env::var("CHEIP_LANG") {
+            cheip_shell::i18n::set(&l);
+        }
+        let t0 = std::time::Instant::now();
         open("settings");
+        ctx.advance(16);
+        println!("SETTINGS opened in {:.0} ms on this PC", t0.elapsed().as_secs_f64() * 1000.0);
         ctx.advance(700);
         ctx.shot("settings");
-        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "style,display,about,system".into()).split(',') {
-            if p == "about" || p == "notifications" { set.invoke_open_page(p.into()); } else { set.set_page(p.into()); }
+        // half way into a page: it slides over the list
+        set.invoke_open_page("sound".into());
+        ctx.advance(120);
+        ctx.shot("settings-sliding");
+        ctx.advance(600);
+        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "network,wifi,devices,apps,apps_all,notifications,battery,storage,sound,display,nightlight,style,a11y,security,lockscreen,location,android,system,gestures,keyboard,datetime,update,reset,developer,about".into()).split(',') {
+            set.invoke_open_page(p.into());
             ctx.advance(500);
             ctx.shot(&format!("settings-{p}"));
         }

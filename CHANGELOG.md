@@ -3,8 +3,12 @@
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
 ## 0.6.43
+- Browser: scrolling no longer waits for the page's own scripts, and pinch zoom follows both fingers (without a GPU the page froze for a second, then jumped)
+- Settings: opens and moves faster, every page is made only when you open it; scrolling over a slider no longer changes the brightness or the volume; same titles and margins on every page; the open entry is marked when the phone is sideways; search also in your own language
+- Sideways: Tower's score beside the tower, the Calculator always shows every digit, and Calendar, Weather, Files and quick settings no longer cut their texts
+- Long web addresses stay on one line and slide under the cursor
+- Italian complete, also the texts that were still in English in Settings
 - Phone: block a number (calls and texts), and a contact can have several numbers (mobile, home, work)
-- Calendar: open .ics files and add calendars by their link
 - Messages: accents in received texts show right, and a text that fails to send is tried again by itself
 - Alarms and timers turn the screen on when they ring
 - The first press of the power key after a restart is no longer lost

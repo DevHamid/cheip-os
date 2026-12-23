@@ -404,11 +404,12 @@ pub fn start(ui: &AppWindow) {
                 let first = FIRST.with(|f| f.get());
                 HOOK_OWNS.with(|h| h.set(true));
                 FINGERS.with(|f| f.set(1 << first));
-                send_shown(|id| ToWl::Touch { id, kind: 0, slot: first, x: x as f64, y: y as f64 });
+                send_shown(|id| ToWl::Touch { id, kind: 0, slot: first, x: x as f64, y: y as f64, time: TOUCH_TIME.with(|t| t.get()) });
             }
             return;
         }
-        send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
+        send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64, time: crate::wl::now_ms() });
+        send(ToWl::TouchFrame);
     });
     g.on_wl_back(|| {
         // Android: its own back key; a browser: Alt+Left
@@ -1843,6 +1844,7 @@ thread_local! {
     static HOOK_ALIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static HOOK_OWNS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static WIN0: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+    static TOUCH_TIME: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static FIRST: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
     static OFFSET: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
     // fingers down on the app, one bit per slot
@@ -1850,8 +1852,14 @@ thread_local! {
 }
 
 #[cfg_attr(not(feature = "device"), allow(dead_code))]
-fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
+fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
     HOOK_ALIVE.with(|h| h.set(true));
+    if kind == 3 {
+        // both fingers of a pinch go to the app in one step (the last finger
+        // up ends the ownership before this: always sent, it costs nothing)
+        send(ToWl::TouchFrame);
+        return;
+    }
     if !(0..32).contains(&slot) {
         return;
     }
@@ -1862,6 +1870,7 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
         HOOK_OWNS.with(|h| h.set(false));
         WIN0.with(|w| w.set((x, y)));
         FIRST.with(|f| f.set(slot));
+        TOUCH_TIME.with(|t| t.set(time));
         return;
     }
     if !HOOK_OWNS.with(|h| h.get()) {
@@ -1873,14 +1882,14 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
     match kind {
         0 => {
             FINGERS.with(|f| f.set(fingers | bit));
-            send_shown(|id| ToWl::Touch { id, kind: 0, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 0, slot, x: lx, y: ly, time });
         }
         1 if fingers & bit != 0 => {
-            send_shown(|id| ToWl::Touch { id, kind: 1, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 1, slot, x: lx, y: ly, time });
         }
         2 if fingers & bit != 0 => {
             FINGERS.with(|f| f.set(fingers & !bit));
-            send_shown(|id| ToWl::Touch { id, kind: 2, slot, x: lx, y: ly });
+            send_shown(|id| ToWl::Touch { id, kind: 2, slot, x: lx, y: ly, time });
             if fingers & !bit == 0 {
                 HOOK_OWNS.with(|h| h.set(false));
             }
