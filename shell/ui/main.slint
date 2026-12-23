@@ -382,7 +382,14 @@ export component AppWindow inherits Window {
     // (not over Detox: its home draws its own, and none at night)
     if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !root.web-full && !(DetoxG.active && !Shell.app-open): StatusBar {
         system: true; y: 0; width: root.width;
-        fg: Shell.app-open ? Theme.on-surface : Style.wp-ink;
+        // Maps draws the map edge to edge in its own colours (light or dark,
+        // apart from the theme): the icons follow the map, and the theme
+        // whenever a surface of the theme covers it (the search page, the
+        // location dialog, the app's options) or the window is moving
+        fg: !Shell.app-open ? Style.wp-ink
+            : Shell.app-id == "maps" && !root.dragging && host.t > 0.999 && !(Maps.searching || Maps.gps-ask || AppOpts.open)
+                ? (Maps.dark ? #f1f1f3 : #22252a)
+                : Theme.on-surface;
         animate fg { duration: 220ms; easing: Theme.ease; }
     }
 
