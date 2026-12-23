@@ -58,21 +58,36 @@ def devices():
     return out
 
 
-def unsign(src, dst, code):
-    """An .apk is three gzip streams: signature, control, data. Keep the last
-    two, after reading the name from the control one"""
-    data = open(src, "rb").read()
+def stream(data):
+    """The first gzip stream of an .apk as a list of tar entries, and the rest.
+    A stream is a tar cut short (no end of archive), so zeros are added"""
     d = zlib.decompressobj(31)
-    first = d.decompress(data)
-    rest = d.unused_data
-    if not first[:100].rstrip(b"\0").startswith(b".SIGN."):
-        raise SystemExit(f"{src}: no signature stream at the start")
-    d2 = zlib.decompressobj(31)
-    control = d2.decompress(rest)
-    if control[:100].rstrip(b"\0") != b".PKGINFO":
-        raise SystemExit(f"{src}: no .PKGINFO after the signature")
-    size = int(control[124:136].rstrip(b"\0 ") or b"0", 8)
-    info = control[512:512 + size].decode("utf-8", "replace")
+    raw = d.decompress(data) + d.flush()
+    if not d.eof:
+        raise ValueError("cut gzip stream")
+    t = tarfile.open(fileobj=io.BytesIO(raw + b"\0" * 1024), mode="r:")
+    return [(m, t.extractfile(m).read() if m.isfile() else b"") for m in t.getmembers()], d.unused_data
+
+
+def unsign(src, dst, code):
+    """An .apk is gzip streams one after the other: signature, control, data.
+    Keep the last two, after reading the name from the control one. A package
+    whose build had no key has no signature: it is checked the same, and ours
+    is put on it afterwards anyway"""
+    rest = open(src, "rb").read()
+    try:
+        entries, after = stream(rest)
+        if entries and all(m.name.startswith(".SIGN.") for m, _ in entries):
+            rest = after
+            entries, after = stream(rest)
+    except (ValueError, zlib.error, tarfile.TarError) as e:
+        raise SystemExit(f"{src}: not a package this can read ({e}, starts with {rest[:4]!r})")
+    names = [m.name for m, _ in entries]
+    if names[:1] != [".PKGINFO"] or names.count(".PKGINFO") != 1:
+        raise SystemExit(f"{src}: no .PKGINFO where it should be, found {names[:4]}")
+    if any(n.startswith(".SIGN.") for n in names):
+        raise SystemExit(f"{src}: a signature among the control files")
+    info = entries[0][1].decode("utf-8", "replace")
     fields = [l.split(" = ", 1) for l in info.splitlines() if " = " in l]
     get = lambda k: [v for kk, v in fields if kk == k]
     want = "cheip-device-" + code
