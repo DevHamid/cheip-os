@@ -95,6 +95,33 @@ Waydroid reports `Waydroid is not initialized, run "waydroid init"` — its imag
 
 The zip that was on the `wayne-rom` release was packed before `b065ba4`, so anyone downloading it would hit the same false "does not fit". Repacked it with the fixed `tools/romzip/update-binary` (boot.img and rootfs.img.gz byte-identical to the shipped ones, `rootfs identical: True`), new asset **509,786,007 B**, sha256 `6f55da8a6ce0c15cf98f370bd5c6f26d6ccb753a667985ece53a3ece062068e3`, uploaded with `gh release upload wayne-rom … --clobber` and the `.sha256` sidecar replaced to match. Asset timestamps on the release confirm the swap (2026-12-23T00:07Z).
 
+### After the flash: no Android app is installed, and the package check cannot even run
+
+Verification probe of "Android apps will not start even when installed", read-only over the sanctioned PC hop as root (askpass), 2026-12-23 08:35 UTC. The question cannot be answered with `pm` on this boot, because there is no container to ask:
+
+```
+waydroid status                      -> Waydroid is not initialized, run "waydroid init"
+/var/lib/waydroid                    -> cmdline, userdata   (no waydroid.cfg, no waydroid.prop)
+find / -xdev -name system.img ...    -> (nothing)
+lxc-attach -P /var/lib/waydroid/lxc -n waydroid -- pm list packages
+  -> lxc-attach: waydroid: ../src/lxc/attach.c: get_attach_context: 406
+     Connection refused - Failed to get init pid
+```
+
+So `pm list packages`, `pm list users` and `cmd package resolve-activity --brief com.aurora.store` have no PackageManager to talk to: the images lived on system (`/var/lib/waydroid/images`), and the 0.6.42 write replaced system.
+
+The durable half is still answerable from the one surviving Android `/data` (userdata `mmcblk1p64`, mounted at `/var/lib/waydroid/userdata`, 571 MB used):
+
+- `system/users/userlist.xml` — exactly one user: id `0`, `android.os.usertype.full.SYSTEM`. There is no second user that could hold the package instead.
+- `system/packages.xml` (159,089 B, ABX) — 139 distinct `com.*`/`org.*` names (the LineageOS 20.0 system apps: `com.stevesoltys.seedvault`, `com.android.wifi.dialog`, …) and **no `aurora` substring at all**.
+- `/data/app` — only an empty staging dir `vmdl689832491.tmp`; no package directory.
+
+Installed for user 0: **no**. Installed for another user: **no other user exists**.
+
+The install the owner made on 2026-12-22 is not hiding anywhere: it was written into the *shadowed* tree `/home/cheip/.local/share/waydroid/data` (7 `aurora` hits in its `packages.xml`), which sits on the system partition — `ls /home/cheip/.local/share/waydroid` now returns `No such file or directory`. The system write deleted it, so a re-install is required, not a repair.
+
+Restore path, offline (the images are already cached on the PC): `/home/devhamid/waydroid/system.img` (1,994,985,472 B, LineageOS 20.0) and `vendor.img` (421,629,952 B) — carry them over the USB gadget, place them under `/var/lib/waydroid/images/`, run `waydroid init -f -i /var/lib/waydroid/images` (see `docs/waydroid-sandboxed-play.md`), then install the APK again. `waydroid init` is a device-side write on a shared handset, so it is owner-gated, not part of a read-only verification card.
+
 ## 2026-12-22
 ### Skia draws the shell on the GPU — proven on the phone, no flash needed
 The renderer question did not need a 5.9 GB system flash. `port-shell-aarch64` from run 50956638364 was downloaded to the owner's PC (27,305,622 B, sha256 `5d3cee61…`), copied to the phone, the old binary saved with `cp -a /usr/bin/cheip-shell /usr/bin/cheip-shell.bak-software`, the new one installed over it, `/var/lib/cheip/shell.env` replaced with the repo copy, and `rc-service cheip-shell restart`.

@@ -13,6 +13,8 @@ the phone.
 - **Your phone is flashed and running.** Boot and system were written, boot was read back and matched its checksum, and the root filesystem's partition table was verified after writing. The phone booted straight into the new image (kernel `7.2.15-sdm660`).
 - **Your data was not touched.** The installer only writes boot and system. The old boot partition was saved on the phone at `/sdcard/wayne-backup/boot-p58-20261222-234815.img` before anything was written.
 - **After a fresh install, Android needs setting up again.** The Android container reports "not initialized" — its image lives on system, which this update replaces, so `waydroid init` has to run once. Your files on userdata are still there.
+- **The app you installed on 22 December went with the update, and that is not a bug in it.** It had been written into a part of Android's storage that lives on the system side of the phone, and a system update rewrites exactly that. The big 48 GB data partition was never touched, but it holds no apps of its own. Nothing is lost from your files, and the phone is not bricked — the app just has to be installed once more after Android is set up again.
+- **Getting Android back is quick because nothing has to be downloaded.** The Android system images are already sitting on your PC from the last time; they need to be copied over and registered once, and then Android and its apps work again. That step writes to the phone, so it waits for your go-ahead rather than happening in the background.
 
 ## 22 December 2026 — the Wi-Fi stops pretending to be in China
 
