@@ -722,10 +722,43 @@ def main():
     except (Exception, SystemExit) as e:
         print(f"modem not enabled: {e}", file=sys.stderr)
 
+    # --- 8. Backlight (Lumia 830) ---------------------------------------------
+    # The 830's backlight is the WLED of the second PM8226 (SPMI usid 1, block
+    # 0xd800), which the UEFI leaves on with strings 0 and 1 (Windows drives it
+    # the same way in qcpmic8626.sys). The v3 WLED of the PM8226 is what the
+    # pm8941-wled driver handles (CONFIG_BACKLIGHT_QCOM_WLED). With the node the
+    # kernel makes /sys/class/backlight/wled, so the shell's bl_power write turns
+    # the panel light off when the power key is pressed (#144). 15 mA per string
+    # to start low: Windows allows up to 25 mA
+    backlight = "no backlight"
+    if '"microsoft,tesla"' in dts and "wled@d800" not in dts:
+        try:
+            m = re.compile(r"^\t+pm8226@1 \{", re.M).search(dts)
+            if not m:
+                raise ValueError("no pm8226@1")
+            new = add_children(dts, m.start(), lambda ind: node_text("wled@d800", [
+                'compatible = "qcom,pm8941-wled"',
+                "reg = <0xd800>",
+                "qcom,enabled-strings = <0x00 0x01>",
+                "qcom,current-limit = <15>",
+                "qcom,current-boost-limit = <525>",
+                "qcom,ovp = <27>",
+                "qcom,switching-freq = <800>",
+                "default-brightness = <3276>",
+                'status = "okay"',
+            ], ind))
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"], input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+            backlight = "WLED backlight"
+        except (Exception, SystemExit) as e:
+            print(f"backlight not added: {e}", file=sys.stderr)
+
     out = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", dst, "-"], input=dts, text=True, capture_output=True)
     if out.returncode:
         raise SystemExit(out.stderr)
-    print(f"DTB patched: SMP parking protocol, GPU, Wi-Fi pronto enabled (supplies {ph}), {audio}, {modem}")
+    print(f"DTB patched: SMP parking protocol, GPU, Wi-Fi pronto enabled (supplies {ph}), {audio}, {modem}, {backlight}")
 
 
 if __name__ == "__main__":
