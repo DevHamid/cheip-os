@@ -9,6 +9,13 @@
 //! JPEG in ~/Pictures.
 //! Video: the same preview with a second branch to H.264 + AAC in MP4, in
 //! ~/Videos.
+//!
+//! A camera with its own ISP that libcamera has no pipeline for (the
+//! Galaxy S4's m10mo gives finished NV21 frames on a plain capture node) is
+//! read with v4l2src instead: the device names that node in its shell.env
+//! with CHEIP_CAMERA_DEV, for its rear camera (and CHEIP_CAMERA_ROTATE,
+//! degrees clockwise, when its frames do not come the way the device tree
+//! rotation says).
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +30,8 @@ pub struct CamInfo {
     pub model: String,
     /// Largest frame the sensor gives (0 when unknown)
     pub max: (u32, u32),
+    /// A V4L2 capture node read directly, without libcamera (CHEIP_CAMERA_DEV)
+    pub dev: Option<String>,
 }
 
 impl CamInfo {
@@ -61,10 +70,21 @@ pub fn list() -> Vec<CamInfo> {
             .map(|c| c.rsplit(',').next().unwrap_or("").to_string())
             .unwrap_or_default();
         let max = max_size(&Path::new("/dev").join(&name)).unwrap_or((0, 0));
-        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max });
+        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max, dev: None });
     }
     let rank = |c: &CamInfo| (c.front, c.lens_label() != "1×", c.id.clone());
     out.sort_by_key(rank);
+    if let Some(dev) = std::env::var("CHEIP_CAMERA_DEV").ok().filter(|d| !d.is_empty() && Path::new(d).exists()) {
+        if let Some(c) = out.iter_mut().find(|c| !c.front) {
+            c.dev = Some(dev);
+            // the module's ISP may already turn the frames: then the device
+            // tree rotation (calibrated for libcamera) is off, and the device
+            // gives the right one, degrees clockwise
+            if let Some(r) = std::env::var("CHEIP_CAMERA_ROTATE").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+                c.rotation = r % 360 / 90 * 90;
+            }
+        }
+    }
     out
 }
 
@@ -250,6 +270,12 @@ mod real {
     }
 
     fn source(cam: &CamInfo) -> Result<gst::Element, String> {
+        if let Some(dev) = &cam.dev {
+            // the ISP's own format, scaled and converted on all the cores
+            // (one core does ~8 fps at 1440x1080 on a Krait)
+            let desc = format!("v4l2src device={dev} ! videoscale n-threads=4 ! videoconvert n-threads=4");
+            return gst::parse::bin_from_description(&desc, true).map(|b| b.upcast()).map_err(|e| format!("camera {dev}: {e}"));
+        }
         let src = make("libcamerasrc")?;
         src.set_property("camera-name", &cam.id);
         Ok(src)
@@ -402,6 +428,10 @@ mod real {
                 return Err("GStreamer not available".into());
             }
             let (mw, mh) = if cam.max.0 > 0 { cam.max } else { (1280, 960) };
+            if cam.dev.is_some() {
+                // a camera with its own ISP gives its full size as it is
+                return Self::try_size(cam, mw, mh, settle);
+            }
             // the software ISP leaves a few columns out at the edge: try the
             // sensor's size less 8, then smaller steps
             let mut last_err = String::new();
