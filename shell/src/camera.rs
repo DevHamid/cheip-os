@@ -168,6 +168,47 @@ pub fn flip_method(deg: u32, mirror: bool) -> &'static str {
     }
 }
 
+/// Turn an RGBA frame `deg` clockwise, then mirror it left-right if asked.
+/// In small squares: a quarter turn that walks whole lines misses the cache
+/// at every pixel, and on a slow CPU that alone held the preview at 4 fps.
+pub fn turn(w: u32, h: u32, rgba: Vec<u8>, deg: u32, mirror: bool) -> (u32, u32, Vec<u8>) {
+    let deg = deg % 360;
+    let (sw, sh) = (w as usize, h as usize);
+    if (deg == 0 && !mirror) || sw == 0 || sh == 0 || rgba.len() != sw * sh * 4 {
+        return (w, h, rgba);
+    }
+    let (dw, dh) = if deg == 90 || deg == 270 { (sh, sw) } else { (sw, sh) };
+    // the source pixel of the top left corner, and the steps from there to
+    // the next one on the right and to the one below
+    let (iw, ih) = (sw as isize, sh as isize);
+    let (mut first, mut right, down) = match deg {
+        90 => ((ih - 1) * iw, -iw, 1),
+        180 => (ih * iw - 1, -1, -iw),
+        270 => (iw - 1, iw, -1),
+        _ => (0, 1, iw),
+    };
+    if mirror {
+        first += right * (dw as isize - 1);
+        right = -right;
+    }
+    let mut out = vec![0u8; rgba.len()];
+    const B: usize = 16;
+    for by in (0..dh).step_by(B) {
+        for bx in (0..dw).step_by(B) {
+            let ex = (bx + B).min(dw);
+            for y in by..(by + B).min(dh) {
+                let mut from = first + right * bx as isize + down * y as isize;
+                for px in out[(y * dw + bx) * 4..(y * dw + ex) * 4].chunks_exact_mut(4) {
+                    let i = from as usize * 4;
+                    px.copy_from_slice(&rgba[i..i + 4]);
+                    from += right;
+                }
+            }
+        }
+    }
+    (dw as u32, dh as u32, out)
+}
+
 /// ~/Pictures/IMG_20261207_153012.jpg (a _2, _3... when taken in the same second)
 pub fn new_path(dir: &str, prefix: &str, ext: &str) -> PathBuf {
     let d = crate::files::home().join(dir);
@@ -257,7 +298,7 @@ pub use real::{Preview, Rec, Still};
 
 #[cfg(feature = "native")]
 mod real {
-    use super::{flip_method, CamInfo};
+    use super::{flip_method, turn, CamInfo};
     use crate::media;
     use gstreamer as gst;
     use gstreamer::prelude::*;
@@ -337,10 +378,11 @@ mod real {
             let src = source(cam)?;
             let caps = make("capsfilter")?;
             caps.set_property("caps", rgba_caps(1280, 960));
-            let flip = make("videoflip")?;
-            flip.set_property_from_str("method", flip_method(rot, mirror));
-            let sink = appsink(on_frame);
-            pipe.add_many([&src, &caps, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+            let sink = appsink(move |w, h, data| {
+                let (w, h, data) = turn(w, h, data, rot, mirror);
+                on_frame(w, h, data)
+            });
+            pipe.add_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             let recording = rec.is_some();
             if let Some(r) = rec {
                 let tee = make("tee")?;
@@ -359,14 +401,19 @@ mod real {
                 let enc = make("openh264enc")?;
                 enc.set_property("bitrate", 8_000_000u32);
                 enc.set_property_from_str("complexity", "low");
+                let cores = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4);
+                enc.set_property("multi-thread", cores as u32);
+                enc.set_property_from_str("slice-mode", "auto");
                 let parse = make("h264parse")?;
                 let mux = make("mp4mux")?;
                 let file = make("filesink")?;
                 file.set_property("location", r.path.to_string_lossy().to_string());
                 pipe.add_many([&tee, &q1, &q2, &vflip, &conv, &i420, &enc, &parse, &mux, &file]).map_err(|e| e.to_string())?;
                 gst::Element::link_many([&src, &caps, &tee]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&tee, &q1, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&tee, &q2, &vflip, &conv, &i420, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&tee, &q1, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+                // turned after the conversion: videoflip is several times
+                // faster on I420 planes than on RGBA
+                gst::Element::link_many([&tee, &q2, &conv, &i420, &vflip, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
                 mux.link(&file).map_err(|e| e.to_string())?;
                 if r.audio {
                     let asrc = make("alsasrc")?;
@@ -380,7 +427,7 @@ mod real {
                     gst::Element::link_many([&asrc, &aconv, &ares, &acaps, &aq, &aenc, &mux]).map_err(|e| e.to_string())?;
                 }
             } else {
-                gst::Element::link_many([&src, &caps, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             }
             pipe.set_state(gst::State::Playing).map_err(|e| format!("camera did not start: {e}"))?;
             Ok(Preview { pipe, recording, started: Instant::now() })
@@ -483,5 +530,38 @@ mod real {
             stop(&pipe);
             frame.ok_or_else(|| format!("{w}x{h}: no frame"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::turn;
+    use image::imageops::{flip_horizontal, rotate180, rotate270, rotate90};
+
+    #[test]
+    fn turn_matches_the_image_crate() {
+        // sizes that do not fill the last square
+        for (w, h) in [(37u32, 21u32), (16, 48), (1, 5)] {
+            let src = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba([x as u8, y as u8, (x * y) as u8, 255]));
+            for deg in [0, 90, 180, 270] {
+                for mirror in [false, true] {
+                    let want = match deg {
+                        90 => rotate90(&src),
+                        180 => rotate180(&src),
+                        270 => rotate270(&src),
+                        _ => src.clone(),
+                    };
+                    let want = if mirror { flip_horizontal(&want) } else { want };
+                    let (gw, gh, got) = turn(w, h, src.clone().into_raw(), deg, mirror);
+                    assert_eq!((gw, gh), want.dimensions(), "{w}x{h} {deg} {mirror}");
+                    assert_eq!(got, want.into_raw(), "{w}x{h} {deg} {mirror}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn turn_leaves_a_bad_frame_alone() {
+        assert_eq!(turn(4, 4, vec![1, 2, 3], 90, false), (4, 4, vec![1, 2, 3]));
     }
 }
