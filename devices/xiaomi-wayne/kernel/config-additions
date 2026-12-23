@@ -31,9 +31,14 @@ CONFIG_BATTERY_PMI8998_FG=m
 # CONFIG_I2C_QCOM_CCI is tristate and the pmOS sdm660 config leaves it off
 # (drivers/i2c/busses/Kconfig: "Qualcomm Camera Control Interface",
 # depends on ARCH_QCOM, select PM_OPP). Without it no sensor on either CCI bus
-# can be probed, whatever the DTS says. =m, not =y, because the base config
-# already builds CAMSS as a module; sensor modules load after the bus module.
-CONFIG_I2C_QCOM_CCI=m
+# can be probed, whatever the DTS says.
+#
+# NOTE: this symbol is set again further down, as =y. The =m that used to sit
+# here was superseded when the camera stack was made built-in (see "The three
+# cameras" below) - the rootfs is read-only through dm-verity, so a module has
+# nowhere to load from. Only the =y line is live; do not re-add an =m here,
+# a duplicate symbol with conflicting values makes the resolved config depend
+# on merge order.
 
 # BTF off, and this is not cosmetic.
 #
@@ -55,3 +60,33 @@ CONFIG_I2C_QCOM_CCI=m
 # symbol is added here. cpufreq-dt binds via the opp-v2 fallback path
 # (cpufreq-dt-platdev.c:236) because sdm660 is not in the blocklist.
 CONFIG_SDM_CPU_OSM_660=y
+
+# The three cameras (patch 0008). The sensors are IMX376 (rear secondary and
+# front) and IMX486 (rear main). Neither part has a vendor kernel driver on
+# this board - the stock firmware programs them from userspace - so these are
+# new mainline drivers and there is no existing symbol to turn on.
+#
+# The whole stack is built in, not modular, and that is a deliberate reversal
+# of the =m lines above. The phone's rootfs on p61 is mounted read-only through
+# dm-verity (kernel command line: dm="system none ro,0 1 android-verity
+# /dev/mmcblk0p61"), so a kernel can only be tested by RAM-booting a boot image
+# (fastboot boot): there is nowhere to put a module that the booted kernel can
+# load, and the boot image carries no rootfs. Built in, the camera stack
+# travels inside boot.img and needs no write to any partition.
+#
+# VIDEO_DEV, V4L2_FWNODE and the VIDEOBUF2 helpers are set =y as well because
+# VIDEO_QCOM_CAMSS is not allowed to be more built-in than its dependencies;
+# the base config has them all =m.
+CONFIG_MEDIA_SUPPORT=y
+CONFIG_VIDEO_DEV=y
+CONFIG_VIDEO_V4L2=y
+CONFIG_V4L2_FWNODE=y
+CONFIG_VIDEOBUF2_CORE=y
+CONFIG_VIDEOBUF2_V4L2=y
+CONFIG_VIDEOBUF2_MEMOPS=y
+CONFIG_VIDEOBUF2_DMA_CONTIG=y
+CONFIG_VIDEOBUF2_VMALLOC=y
+CONFIG_VIDEO_QCOM_CAMSS=y
+CONFIG_I2C_QCOM_CCI=y
+CONFIG_VIDEO_IMX376=y
+CONFIG_VIDEO_IMX486=y
