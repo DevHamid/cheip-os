@@ -941,7 +941,7 @@ export component AppWindow inherits Window {
         background: #000000.with-alpha((1 - max(0.08, Sys.brightness)) * 0.9);
     }
 
-    // Power menu: three big Expressive pills over a dimmed screen
+    // Power menu: Expressive pills over a dimmed screen
     if Shell.power-menu: Rectangle {
         background: #000000b0;
         TouchArea { clicked => { Shell.power-menu = false; } }
@@ -953,6 +953,7 @@ export component AppWindow inherits Window {
                 { id: "off", label: @tr("Power off"), icon: Icons.power-f },
                 { id: "reboot", label: @tr("Restart"), icon: Icons.restart-f },
                 { id: "lock", label: @tr("Lock"), icon: Icons.lock-f },
+                { id: "screenshot", label: @tr("Screenshot"), icon: Icons.camera-f },
             ]: Rectangle {
                 height: 76px;
                 border-radius: 38px;
