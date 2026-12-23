@@ -739,7 +739,7 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
 /// Music, radio, a video or an app with sound in front: the volume keys
 /// move the media volume and the panel shows its bar
 fn media_active(ui: &AppWindow) -> bool {
-    ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active()
+    ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active() || ui.global::<Files>().get_viewer() == "video"
 }
 
 /// Tasti fisici: arrivano dal thread evdev tramite il ciclo eventi
