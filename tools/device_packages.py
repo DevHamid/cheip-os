@@ -93,13 +93,20 @@ def unsign(src, dst, code):
     want = "cheip-device-" + code
     if get("pkgname") != [want]:
         raise SystemExit(f"{src}: pkgname is {get('pkgname')}, not {want}")
-    for k in ("provides", "replaces", "install_if", "triggers"):
+    # abuild writes "cmd:name=version" by itself for each command the package
+    # brings: only those, with the package's own version. A trigger can do no
+    # more than the install scripts, which are read in the review as well
+    ver = (get("pkgver") or [""])[0]
+    extra = [p for v in get("provides") for p in v.split() if not re.fullmatch(r"cmd:[\w.+-]+=" + re.escape(ver), p)]
+    if extra:
+        raise SystemExit(f"{src}: provides {extra} is not allowed in a device package")
+    for k in ("replaces", "install_if"):
         if get(k):
             raise SystemExit(f"{src}: {k} is not allowed in a device package")
     if get("origin") not in ([], [want]):
         raise SystemExit(f"{src}: origin is {get('origin')}")
     open(dst, "wb").write(rest)
-    print(f"{want} {get('pkgver')[0]} ({get('arch')[0]}): checked, signature dropped")
+    print(f"{want} {get('pkgver')[0]} ({get('arch')[0]}): checked, ready for our signature")
 
 
 def main():
