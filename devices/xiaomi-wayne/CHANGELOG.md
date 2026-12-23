@@ -880,3 +880,19 @@ both of ours.
 Still true: the phone is not a daily driver yet. Next on the list is proving the new
 shell build boots and draws correctly, then the long list you gave me - modem, calls,
 camera, sensors, deep sleep.
+
+
+## 22 December 2026 — flashable Sandboxed Play Services packages now exist
+
+There is now a new project: SandboxedPS (`sandboxed-ps-gos`). It builds flashable packages that put Google's official Play apps — Play Store, Google Play Services, and Google Services Framework — onto a custom ROM, packaged the way NikGapps does: a zip you flash.
+
+What you get, per release:
+- A flashable recovery zip and a Magisk/KernelSU module zip, for Android 13 through 17 (API 33–37) on 64-bit ARM.
+- Every APK is downloaded directly from GrapheneOS's own app repository and checked against its digital fingerprint — nothing is modified or re-signed.
+- Each zip carries a manifest listing every version and fingerprint, plus a clear "unofficial — not made by GrapheneOS or Google" notice.
+
+The one hard limit, stated plainly: GrapheneOS's Play works because the whole operating system is built with a hidden compatibility layer (GmsCompat) deep inside it. That layer cannot fit inside a flashable zip — it has to be part of the ROM itself. So this package only works on a custom ROM that already has GmsCompat built in. The installer checks for it and refuses to install otherwise, so it will never silently break your phone.
+
+This is the starting point, not the end: the packages are built automatically on GitHub Actions and published as a release. Whether Play actually starts on your ROM depends on that ROM already shipping GmsCompat.
+
+Read more: https://github.com/DevHamid/sandboxed-ps-gos
