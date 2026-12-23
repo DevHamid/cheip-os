@@ -24,7 +24,11 @@ env:
   CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
 
 jobs:
+  # a minute to know if Alpine can install everything, before the long builds
+  deps:
+    uses: ./.github/workflows/deps.yml
   lk1st:
+    needs: deps
     # Bootloader caricato da BootShim al posto di resetphone.efi
     runs-on: ubuntu-24.04
     # it builds in a few minutes, but on 03/12 the Ubuntu mirror served the
@@ -65,6 +69,7 @@ jobs:
           path: boot/
 
   shell:
+    needs: deps
     # The shell for the phone, cross-compiled here with the Skia renderer
     # (minutes, cached) instead of under emulation inside pmbootstrap
     runs-on: ubuntu-24.04
@@ -110,6 +115,7 @@ jobs:
           if-no-files-found: warn
 
   shell-aarch64:
+    needs: deps
     # The same shell for 64-bit phones. FemtoVG renderer: the one the 64-bit
     # ports were tested with
     runs-on: ubuntu-24.04
