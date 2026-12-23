@@ -29,11 +29,11 @@ msgstr "Beállítások"
 
 #: shell/ui/appopts.slint:98 shell/src/ctl_settings.rs:369
 msgid "Credits"
-msgstr ""
+msgstr "Közreműködők"
 
 #: shell/ui/appopts.slint:103
 msgid "Made with the help of {} on GitHub. Thank you!"
-msgstr ""
+msgstr "{} GitHub-közreműködésével készült. Köszönjük!"
 
 #: shell/ui/apps.slint:77 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
 msgid "Today"
@@ -824,11 +824,11 @@ msgstr "Üzenet írásához koppints a Csevegés indítása gombra."
 
 #: shell/ui/messages.slint:174
 msgid "Read"
-msgstr ""
+msgstr "Olvasottnak jelölés"
 
 #: shell/ui/messages.slint:175
 msgid "Unread"
-msgstr ""
+msgstr "Olvasatlannak jelölés"
 
 #: shell/ui/messages.slint:197
 msgid "Search your messages"
@@ -892,11 +892,11 @@ msgstr " üzenetet?"
 
 #: shell/ui/messages.slint:507
 msgid " conversations?"
-msgstr ""
+msgstr " beszélgetést?"
 
 #: shell/ui/messages.slint:512
 msgid "All their messages go. This can't be undone"
-msgstr ""
+msgstr "Minden üzenet törlődik. Ez a művelet nem vonható vissza"
 
 #: shell/ui/phone.slint:143 shell/src/controller.rs:138
 msgid "Phone"
@@ -1060,107 +1060,107 @@ msgstr "Küldés: "
 
 #: shell/ui/remote.slint:25
 msgid "Power"
-msgstr ""
+msgstr "Be- és kikapcsolás"
 
 #: shell/ui/remote.slint:25
 msgid "Volume +"
-msgstr ""
+msgstr "Hangerő +"
 
 #: shell/ui/remote.slint:25
 msgid "Volume −"
-msgstr ""
+msgstr "Hangerő −"
 
 #: shell/ui/remote.slint:25
 msgid "Channel +"
-msgstr ""
+msgstr "Csatorna +"
 
 #: shell/ui/remote.slint:25
 msgid "Channel −"
-msgstr ""
+msgstr "Csatorna −"
 
 #: shell/ui/remote.slint:36
 msgid "Find my TV"
-msgstr ""
+msgstr "TV keresése"
 
 #: shell/ui/remote.slint:45
 msgid "Which brand is your TV? The codes of that brand are tried first."
-msgstr ""
+msgstr "Milyen márkájú a TV-d? Először az adott márka kódjait próbáld ki."
 
 #: shell/ui/remote.slint:53
 msgid "I don't know"
-msgstr ""
+msgstr "Nem tudom"
 
 #: shell/ui/remote.slint:53
 msgid "Try the most common codes first"
-msgstr ""
+msgstr "Először a leggyakoribb kódok kipróbálása"
 
 #: shell/ui/remote.slint:67
 msgid "Step {} of 6"
-msgstr ""
+msgstr "{}. lépés / 6"
 
 #: shell/ui/remote.slint:78
 msgid "Point the top of the phone at the TV. The phone has just sent a code. Did the TV turn on or off?\n\nIf it turned off, turn it on again with its own remote before you answer."
-msgstr ""
+msgstr "Irányítsd a telefon felső részét a TV felé. A telefon elküldött egy kódot. Be- vagy kikapcsolt a TV?\n\nHa kikapcsolt, a válaszadás előtt kapcsold vissza a saját távirányítójával."
 
 #: shell/ui/remote.slint:79
 msgid "The phone has just sent this key. Did the TV react (volume, mute or channel)?"
-msgstr ""
+msgstr "A telefon elküldte a gombhoz tartozó jelet. Reagált a TV (hangerő, némítás vagy csatornaváltás)?"
 
 #: shell/ui/remote.slint:84
 msgid "Code {} of {}"
-msgstr ""
+msgstr "Kód: {} / {}"
 
 #: shell/ui/remote.slint:92
 msgid "Yes, it worked"
-msgstr ""
+msgstr "Igen, működött"
 
 #: shell/ui/remote.slint:94
 msgid "No, try the next code"
-msgstr ""
+msgstr "Nem, következő kód"
 
 #: shell/ui/remote.slint:94
 msgid "No, skip this key"
-msgstr ""
+msgstr "Nem, gomb kihagyása"
 
 #: shell/ui/remote.slint:95
 msgid "Send it again"
-msgstr ""
+msgstr "Újraküldés"
 
 #: shell/ui/remote.slint:103
 msgid "Found it"
-msgstr ""
+msgstr "TV megtalálva"
 
 #: shell/ui/remote.slint:107
 msgid "These keys work: {}.\nGive your TV a name to keep it."
-msgstr ""
+msgstr "Működő gombok: {}.\nA mentéshez nevezd el a TV-t."
 
 #: shell/ui/remote.slint:110
 msgid "Name of the TV (Living room)"
-msgstr ""
+msgstr "TV neve (Nappali)"
 
 #: shell/ui/remote.slint:124
 msgid "No code worked"
-msgstr ""
+msgstr "Egyik kód sem működött"
 
 #: shell/ui/remote.slint:128
 msgid "All the codes we know were tried. Check that the phone points at the TV (the infrared window is on its top edge), that the TV is on, and try again from the brand list."
-msgstr ""
+msgstr "Minden ismert kódot kipróbáltunk. Ellenőrizd, hogy a telefon a TV felé néz (az infravörös adó a telefon felső élén található), és a TV be van kapcsolva. Ezután próbáld újra a márkalistából."
 
 #: shell/ui/remote.slint:131
 msgid "Start again"
-msgstr ""
+msgstr "Újrakezdés"
 
 #: shell/ui/remote.slint:203
 msgid "TV remote"
-msgstr ""
+msgstr "TV-távirányító"
 
 #: shell/ui/remote.slint:237
 msgid "Delete this TV"
-msgstr ""
+msgstr "TV törlése"
 
 #: shell/ui/remote.slint:266
 msgid "Volume"
-msgstr ""
+msgstr "Hangerő"
 
 #: shell/ui/remote.slint:277 apps/novagram/src/tg.rs:1999
 msgid "Channel"
@@ -1168,7 +1168,7 @@ msgstr "Csatorna"
 
 #: shell/ui/remote.slint:284
 msgid "Choose your TV"
-msgstr ""
+msgstr "TV kiválasztása"
 
 #: shell/ui/screens.slint:147
 msgid "Play"
@@ -3712,7 +3712,7 @@ msgstr "Térkép"
 
 #: shell/src/controller.rs:159
 msgid "Remote"
-msgstr ""
+msgstr "Távirányító"
 
 #: shell/src/ctl_appopts.rs:60
 msgid "Blocked numbers"
@@ -3828,11 +3828,11 @@ msgstr "Sikertelen küldés"
 
 #: shell/src/ctl_comm.rs:746
 msgid "Message copied"
-msgstr ""
+msgstr "Üzenet másolva"
 
 #: shell/src/ctl_comm.rs:746
 msgid "Messages copied"
-msgstr ""
+msgstr "Üzenetek másolva"
 
 #: shell/src/ctl_comm.rs:496
 msgid "Number blocked"
@@ -3892,7 +3892,7 @@ msgstr "Nem sikerült elindítani a mikrofont"
 
 #: shell/src/ctl_settings.rs:369
 msgid "Cheip OS is made with people who port it to their phones, build apps, translate and test. Thank you!"
-msgstr ""
+msgstr "A Cheip OS azok közreműködésével készül, akik saját telefonjukhoz igazítják a rendszert, alkalmazásokat fejlesztenek, fordítanak és tesztelnek. Köszönjük!"
 
 #: shell/src/ctl_settings.rs:620
 msgid "Wi-Fi on"
@@ -4256,11 +4256,11 @@ msgstr "Mélyalvás"
 
 #: shell/src/ctl_settings.rs:832
 msgid "Sleep with the screen off"
-msgstr ""
+msgstr "Alvó mód kikapcsolt képernyő esetén"
 
 #: shell/src/ctl_settings.rs:832
 msgid "Much longer battery. Messages and notifications arrive when the phone wakes up"
-msgstr ""
+msgstr "Jelentősen hosszabb üzemidő. Az üzenetek és értesítések az alvó módból való kilépéskor érkeznek meg"
 
 #: shell/src/ctl_settings.rs:835
 msgid "More"
@@ -4344,11 +4344,11 @@ msgstr "Új verziók korai elérése, hibák előfordulhatnak"
 
 #: shell/src/ctl_settings.rs:876
 msgid "USB repair access"
-msgstr ""
+msgstr "USB-hozzáférés javításhoz"
 
 #: shell/src/ctl_settings.rs:876
 msgid "Lets the Cheip OS developer connect over the USB cable with his key, to fix this phone. From the next start"
-msgstr ""
+msgstr "Lehetővé teszi, hogy a Cheip OS fejlesztője saját kulcsával, USB-kábelen keresztül csatlakozzon a telefonhoz a javítás érdekében. A következő indítástól"
 
 #: shell/src/ctl_settings.rs:886
 msgid "This device"
