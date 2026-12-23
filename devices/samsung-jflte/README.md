@@ -78,7 +78,8 @@ Tested on a GT-I9505 (12/2026).
 
 Works: display (60 Hz), touch, GPU (freedreno, Skia GL), Wi-Fi, audio
 (speaker, 44.1 and 48 kHz, several programs at once), headphone jack
-detection, Bluetooth (on, scan), charging and battery, USB networking,
+detection, Bluetooth (on, scan), charging (1.5 A from a wall charger,
+0.5 A from a computer) and battery, USB networking,
 power/volume/home keys, the Menu and Back touch keys (with their
 light), the flashlight (quick settings), CPU frequency scaling (up
 to 1.89 GHz), web browser, YouTube in the browser (360p).

@@ -42,7 +42,8 @@ GT-I9505-ön kipróbálva (2026. december).
 Működik: kijelző (60 Hz), érintés, grafikus gyorsítás (GPU), Wi-Fi, hang
 (hangszóró, egyszerre több program is szólhat), a fülhallgató
 csatlakoztatásának érzékelése, Bluetooth (bekapcsolás, keresés), töltés
-és akkumulátor, USB-hálózat, bekapcsoló-, hangerő- és Home gomb, a
+(fali töltőről 1,5 A, számítógépről 0,5 A) és akkumulátor, USB-hálózat,
+bekapcsoló-, hangerő- és Home gomb, a
 Menü és a Vissza érintőgomb (a világításukkal együtt), a zseblámpa
 (a gyorsbeállításokból), a processzor órajelének szabályozása
 (legfeljebb 1,89 GHz), böngésző, YouTube a böngészőben (360p).
