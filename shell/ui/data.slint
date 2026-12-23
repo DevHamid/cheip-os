@@ -72,6 +72,8 @@ export global Sys {
     // previews of the device are drawn sideways
     in property <bool> tablet: false;
     in property <string> dev: "phone";
+    // Centered cutout width (notch/punch-hole) in logical px, 0 = none
+    in property <length> notch-width: 0px;
     // Display & touch
     in-out property <int> display-size: 1;
     in-out property <int> screen-timeout: 1;
