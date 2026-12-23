@@ -204,9 +204,17 @@ case "${1:-}" in
 		} > "$FILE"
 		chmod 600 "$FILE"
 		nmcli connection load "$FILE" >/dev/null 2>&1 || true
-		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" 2>&1); then
+		# some NetworkManager setups ask for the password again although the
+		# keyfile has it: handed over in a file only root can read (umask 0177
+		# above), gone right after
+		PWF="/run/cheip-wifi-$UUID.pw"
+		rm -f "$PWF"
+		printf '802-11-wireless-security.psk:%s\n' "$PSK" > "$PWF"
+		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" passwd-file "$PWF" 2>&1); then
+			rm -f "$PWF"
 			exit 0
 		fi
+		rm -f "$PWF"
 		nmcli connection delete uuid "$UUID" >/dev/null 2>&1 || true
 		rm -f "$FILE"
 		printf '%s\n' "$ERR" >&2
@@ -786,6 +794,36 @@ case "${1:-}" in
 					ctl.!default {
 						type hw
 						card L735
+					}
+					EOF
+				elif grep -q "Galaxy Nexus" /proc/asound/cards 2>/dev/null; then
+					# The Galaxy Nexus (TWL6040): the loudspeaker is fed from
+					# DL2 (ALSA channels 2-3); a stereo stream only reaches DL1
+					# (the headphones). Duplicate the stereo input so music and
+					# video play on the loudspeaker and on headphones.
+					# ttable is input.output.
+					cat > /etc/asound.conf.new <<-'EOF'
+					# Cheip OS: sound goes to the phone, v2
+					pcm.quadup {
+						type route
+						slave {
+							pcm "hw:0,0"
+							channels 4
+						}
+						ttable {
+							0.0 1
+							1.1 1
+							0.2 1
+							1.3 1
+						}
+					}
+					pcm.!default {
+						type plug
+						slave.pcm "quadup"
+					}
+					ctl.!default {
+						type hw
+						card 0
 					}
 					EOF
 				else
