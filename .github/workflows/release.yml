@@ -284,7 +284,11 @@ jobs:
           # here and thrown away: the device package keeps its real depends=.
           # (0.6.41: "dependency not found"; 0.6.42 with the real aports: the
           # shell's own build failed in this job)
-          for p in cheip-shell postmarketos-ui-cheip; do
+          # The same for firmware that postmarketOS keeps in its archive
+          # (Galaxy Nexus) or makes only for the phone's processor (Redmi 4A):
+          # nothing of it goes into our package, and a name not found here left
+          # the whole package out
+          for p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro firmware-qcom-adreno-a300; do
             rm -rf "$APORTS/cheip/$p" && mkdir -p "$APORTS/cheip/$p"
             printf '%s\n' "pkgname=$p" "pkgver=0.0.0" "pkgrel=0" "pkgdesc=\"stand-in for building device packages\"" \
               "url=https://github.com/cheipstudio-cmyk/cheip-os" "arch=\"noarch\"" "license=\"GPL-3.0-or-later\"" "options=\"!check\"" \

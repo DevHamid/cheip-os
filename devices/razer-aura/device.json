@@ -8,5 +8,6 @@
   "maintainer": "doanhxd",
   "works": [],
   "missing": ["boot", "usb", "display", "touch", "gpu", "wifi", "audio", "charging", "modem", "camera", "suspend"],
+  "install": "fastboot",
   "notes": "ARM64 diagnostic kernel tested in QEMU only. No device boot or installer yet. The postmarketOS device name is provisional."
 }
