@@ -161,8 +161,12 @@ fn sw(k: &str, t: &str, sub: &str, on: bool) -> SRow {
 /// CPU top speeds (kHz, label) for the Settings slider; read at boot from /var/lib/cheip/perf
 const CPU_STEPS: [(u32, &str); 4] = [(787200, "787 MHz"), (998400, "998 MHz"), (1094400, "1.09 GHz"), (1190400, "1.19 GHz")];
 
+fn khz_list_dir(dir: &std::path::Path, f: &str) -> Vec<u32> {
+    std::fs::read_to_string(dir.join(f)).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
+}
+
 fn khz_list(f: &str) -> Vec<u32> {
-    std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
+    khz_list_dir(&crate::system::fastest_policy_dir(), f)
 }
 
 /// Overclock offered: the device tree has turbo steps and boost can be set
@@ -1769,11 +1773,13 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     st.store.data.prefs.insert("cpu_khz".into(), k.to_string());
                     st.store.save();
                     if st.live {
-                        // /var/lib/cheip belongs to root: the shell's own write
-                        // failed in silence and cpu-apply never saw the new speed
-                        // (overclock stuck at 1.19 GHz). The helper writes the
-                        // file and applies it
-                        busy_while("sl:cpu", move || { crate::system::helper(&["perf", &k.to_string()]); });
+                        // Scale fastest-cluster kHz to cpu0's range so cheip-helper's
+                        // percentage cap sets all clusters proportionally (e.g. 2.21 GHz = 100%).
+                        let fast_top = khz_list("cpuinfo_max_freq").into_iter().max().unwrap_or(k);
+                        let cpu0_top = khz_list_dir(std::path::Path::new("/sys/devices/system/cpu/cpu0/cpufreq"), "cpuinfo_max_freq")
+                            .into_iter().max().unwrap_or(fast_top);
+                        let scaled = ((k as u64) * (cpu0_top as u64) / (fast_top.max(1) as u64)).max(300_000) as u32;
+                        busy_while("sl:cpu", move || { crate::system::helper(&["perf", &scaled.to_string()]); });
                     }
                     drop(st);
                     refresh(&ui);
