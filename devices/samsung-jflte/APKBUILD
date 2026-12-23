@@ -1,7 +1,7 @@
 # Device fixes for Cheip OS on the Samsung Galaxy S4 (GT-I9505, jflte)
 pkgname=cheip-device-samsung-jflte
 pkgver=0.1
-pkgrel=0
+pkgrel=1
 pkgdesc="Cheip OS: Galaxy S4 (samsung-jflte) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
