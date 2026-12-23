@@ -289,7 +289,9 @@ jobs:
           # nothing of it goes into our package, and a name not found here left
           # the whole package out
           for p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro firmware-qcom-adreno-a300; do
-            rm -rf "$APORTS/cheip/$p" && mkdir -p "$APORTS/cheip/$p"
+            # one folder for each name, or pmbootstrap builds nothing at all
+            find "$APORTS" -mindepth 2 -maxdepth 3 -type d -name "$p" -prune -exec rm -rf {} +
+            mkdir -p "$APORTS/cheip/$p"
             printf '%s\n' "pkgname=$p" "pkgver=0.0.0" "pkgrel=0" "pkgdesc=\"stand-in for building device packages\"" \
               "url=https://github.com/cheipstudio-cmyk/cheip-os" "arch=\"noarch\"" "license=\"GPL-3.0-or-later\"" "options=\"!check\"" \
               'package() { install -Dm644 /dev/null "$pkgdir/usr/share/doc/$pkgname/stand-in"; }' > "$APORTS/cheip/$p/APKBUILD"
