@@ -3895,6 +3895,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
                 std::thread::spawn(move || { sys::helper(&["power", how]); });
             }
+            "screenshot" => {
+                // Wait briefly for the dimmed power-menu overlay to clear before snapping.
+                slint::Timer::single_shot(std::time::Duration::from_millis(220), || {
+                    if let Some(ui) = ui_handle() {
+                        take_screenshot(&ui);
+                    }
+                });
+            }
             _ => on_key(crate::keys::Key::Power),
         }
     });
