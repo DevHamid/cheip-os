@@ -480,6 +480,30 @@ fn stop_player(ui: &AppWindow, st: &mut State) {
     f.set_audio_full(false);
 }
 
+/// Open and start playback of a specific video file in the Files viewer
+pub fn open_video(ui: &AppWindow, st: &mut State, path: &Path) {
+    if !ensure_player(ui, st) {
+        return;
+    }
+    let f = ui.global::<Files>();
+    f.set_audio_active(false);
+    f.set_audio_full(false);
+    st.fx.video = true;
+    if let Some(p) = st.fx.player.as_mut() {
+        let _ = p.load(path);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let thumb = crate::vfs::find(path).and_then(|v| v.data).and_then(crate::vfs::decode);
+    #[cfg(not(target_arch = "wasm32"))]
+    let thumb = thumb_image(&mut st.fx, path);
+    f.set_viewer_image(thumb.unwrap_or_default());
+    let title = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    f.set_viewer_title(title.into());
+    f.set_viewer_pos("".into());
+    f.set_playing(true);
+    f.set_viewer("video".into());
+}
+
 pub fn wire(ui: &AppWindow, st: &Shared) {
     let live = st.borrow().live;
     if live {
@@ -513,28 +537,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 s.fx.viewer_idx = s.fx.viewer_list.iter().position(|x| x.path == e.path).unwrap_or(0);
                 show_image(&ui, &mut s);
             }
-            Kind::Video => {
-                // Un solo lettore: il video ferma la musica
-                if !ensure_player(&ui, &mut s) {
-                    return;
-                }
-                f.set_audio_active(false);
-                f.set_audio_full(false);
-                s.fx.video = true;
-                if let Some(p) = s.fx.player.as_mut() {
-                    let _ = p.load(&e.path);
-                }
-                // Primo fotogramma subito, poi arrivano quelli del lettore
-                #[cfg(target_arch = "wasm32")]
-                let thumb = crate::vfs::find(&e.path).and_then(|v| v.data).and_then(crate::vfs::decode);
-                #[cfg(not(target_arch = "wasm32"))]
-                let thumb = thumb_image(&mut s.fx, &e.path);
-                f.set_viewer_image(thumb.unwrap_or_default());
-                f.set_viewer_title(e.name.into());
-                f.set_viewer_pos("".into());
-                f.set_playing(true);
-                f.set_viewer("video".into());
-            }
+            Kind::Video => open_video(&ui, &mut s, &e.path),
             Kind::Audio => {
                 // the shared player (Music's): lock screen and shade controls,
                 // stops when the player is closed; Music opens on the song
