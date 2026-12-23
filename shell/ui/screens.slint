@@ -1994,7 +1994,9 @@ component QsTile inherits Rectangle {
         x: (root.width - root.ic) / 2 + (8px - (root.width - root.ic) / 2) * root.wide;
         y: (root.height - root.ic) / 2;
         width: root.ic; height: root.ic; border-radius: root.ic / 2;
-        background: (root.on ? Theme.on-primary.with-alpha(0.12) : Theme.container-highest).with-alpha(root.wide);
+        // with-alpha sets the transparency, it does not multiply it: a second
+        // one on top made this circle solid and hid the icon in it
+        background: root.on ? Theme.on-primary.with-alpha(0.12 * root.wide) : Theme.container-highest.with-alpha(root.wide);
         Icon { d: root.glyph; tint: root.on ? Theme.on-primary : Theme.on-surface-variant; size: 24px; }
     }
     if root.wide > 0.05: VerticalLayout {

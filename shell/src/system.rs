@@ -1366,7 +1366,29 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         f.write_all(body.as_bytes()).map_err(|_| "Connection failed".to_string())?;
     }
     let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
-    let out = Command::new("nmcli").args(["--wait", "40", "connection", "up", "uuid", &uuid]).output().map_err(|_| "NetworkManager not available".to_string())?;
+    // some NetworkManager setups ask for the password again although the
+    // keyfile has it: handed over in a file only root can read, gone right
+    // after (never on a command line)
+    let pwfile = format!("/run/cheip-wifi-{uuid}.pw");
+    let _ = fs::remove_file(&pwfile);
+    let have_pw = {
+        use std::io::Write;
+        let mut o = fs::OpenOptions::new();
+        o.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        o.open(&pwfile).and_then(|mut f| f.write_all(format!("802-11-wireless-security.psk:{psk}\n").as_bytes())).is_ok()
+    };
+    let mut args = vec!["--wait", "40", "connection", "up", "uuid", uuid.as_str()];
+    if have_pw {
+        args.extend(["passwd-file", pwfile.as_str()]);
+    }
+    let out = Command::new("nmcli").args(&args).output();
+    let _ = fs::remove_file(&pwfile);
+    let out = out.map_err(|_| "NetworkManager not available".to_string())?;
     if out.status.success() {
         Ok(())
     } else {
