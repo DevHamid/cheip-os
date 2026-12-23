@@ -2,7 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
-## 0.6.44
+## 0.6.45
+- Quick settings open smoothly on slow phones (Redmi 4A: from 29 to 55 frames a second)
+- Music no longer stops for a moment each time the screen goes off or on
+- Linux apps chosen in Settings > Battery > Keep running go on playing when you leave them
 - Calendar: open .ics files and add calendars by their link (Google, school, sports): their events come again by themselves
 - Camera: 1x, 2x and 4x zoom on phones with one lens; the last video opens in the player
 - Screenshot: swipe down with three fingers, or from the power menu
@@ -16,6 +19,9 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Quick settings: the icon of Internet and Bluetooth is seen again
 - Sideways with the three buttons: the battery is no longer hidden under them
 - Updates over the air for each phone's own fixes: Galaxy S4, Nexus 5, OnePlus 6T, Pixel 3a and 4a, Redmi Note 7 and 4A, Galaxy Tab A, Pantech EF65S, Galaxy Nexus
+
+## 0.6.44
+- Left out: its updates did not come out. Everything it had is in 0.6.45
 
 ## 0.6.43
 - Browser: scrolling no longer waits for the page's own scripts, and pinch zoom follows both fingers (without a GPU the page froze for a second, then jumped)

@@ -9,9 +9,11 @@ another package: its name is fixed by the folder it comes from.
 
   device_packages.py list                 codename, arch, APKBUILD folder (one per line)
   device_packages.py check                the same rules as text, for the device check
-  device_packages.py unsign IN.apk OUT.apk CODENAME
+  device_packages.py unsign IN.apk OUT CODENAME
                                           drop the build job's signature, after
-                                          checking the package is what it says
+                                          checking the package is what it says:
+                                          writes OUT.control and OUT.data, which
+                                          tools/sign_ota.sh signs and joins
 """
 import glob
 import io
@@ -69,7 +71,7 @@ def stream(data):
     return [(m, t.extractfile(m).read() if m.isfile() else b"") for m in t.getmembers()], d.unused_data
 
 
-def unsign(src, dst, code):
+def unsign(src, out, code):
     """An .apk is gzip streams one after the other: signature, control, data.
     Keep the last two, after reading the name from the control one. A package
     whose build had no key has no signature: it is checked the same, and ours
@@ -105,7 +107,11 @@ def unsign(src, dst, code):
             raise SystemExit(f"{src}: {k} is not allowed in a device package")
     if get("origin") not in ([], [want]):
         raise SystemExit(f"{src}: origin is {get('origin')}")
-    open(dst, "wb").write(rest)
+    cut = len(rest) - len(after)
+    if not after:
+        raise SystemExit(f"{src}: no data part")
+    open(out + ".control", "wb").write(rest[:cut])
+    open(out + ".data", "wb").write(after)
     print(f"{want} {get('pkgver')[0]} ({get('arch')[0]}): checked, ready for our signature")
 
 
