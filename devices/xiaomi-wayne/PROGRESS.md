@@ -40,6 +40,72 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 the feedback loop while the image lane is being fixed.
 
 ## 2026-12-23
+### Waydroid images delivered without a download: preinstalled images + USB push
+
+The phone has no uplink of its own; every attempt to reach the image host went
+through the owner's PC as a relay and stalled (the previous `waydroid init` died
+at 442 MB after ~8 h). This run removed the download from the phone entirely.
+
+**The mechanism.** `tools/config/__init__.py` defines
+
+```
+"preinstalled_images_paths": ["/etc/waydroid-extra/images",
+                              "/usr/share/waydroid-extra/images"],
+```
+
+and `tools/actions/initializer.py:51-75` scans those paths first: if a directory
+there holds both `system.img` and `vendor.img` (regular file or block device),
+`has_preinstalled_images = True`, `args.images_path` is set to it, `system_ota`
+and `vendor_ota` are forced to `"None"`, and `setup_config()` returns before any
+HTTP. So a correct image pair on disk makes `waydroid init` a pure config write.
+
+**The image pair** (newest from the OTA channel JSON, fetched on the PC):
+
+| channel | file | size | url |
+|---|---|---|---|
+| system/lineage/waydroid_arm64/VANILLA | `lineage-20.0-20260927-VANILLA-waydroid_arm64-system.zip` | 912,267,974 B | sourceforge `.../system/.../download` |
+| vendor/waydroid_arm64/MAINLINE | `lineage-20.0-20261022-MAINLINE-waydroid_arm64-vendor.zip` | 147,676,229 B | sourceforge `.../vendor/.../download` |
+
+Both were already on the PC in `/tmp` from an earlier run (the system one under a
+cache-busted `...zip_<sha>` name); `zipfile.testzip()` returned clean for both and
+the member lists are exactly `system.img` (1,994,985,472 B) and `vendor.img`
+(421,629,952 B). Direct measurement: SourceForge served the PC at ~170 KB/s and
+the dev box at 540 KB/s — the stall was throughput, not a bad URL or checksum.
+
+**Delivery.** The phone has `unzip` but no `curl`, `wget` or `python3`, and
+`cheip` cannot write `/var/lib/waydroid/userdata` (root-owned, mode `drwxrwx--x`
+uid 1000). So: `sudo mkdir -p /var/lib/waydroid/userdata/wdstage`, chown it to
+`cheip`, then stream each zip PC→phone over USB ssh
+(`ssh cheip@172.16.42.1 'cat > …/wdstage/system.zip' < /tmp/wd-system.zip`).
+Measured link: 20 MB in 22.9 s ≈ 872 KB/s; the two files landed at exactly
+912,267,974 and 147,676,229 B. Extraction was done as root with the phone's own
+`unzip` into `/var/lib/waydroid/userdata/wd-images/` (48 GB partition, 42.7 GB
+free after) — deliberately **not** `/` (5.2 GB, 2.7 GB free).
+
+**Registration.** `ln -sfn /var/lib/waydroid/userdata/wd-images
+/usr/share/waydroid-extra/images`. `waydroid init` then printed nothing and
+exited 0, and `waydroid.cfg` now reads:
+
+```
+images_path = /usr/share/waydroid-extra/images
+system_ota = None
+vendor_ota = None
+```
+
+`md5sum` on the phone: system.img `410bb605bc27b0a0610b924555bfba08`,
+vendor.img `8923f71f380655cd331b3b89d4f8d927`.
+
+**What blocked the next step: the charger, not the software.** The battery fell
+21% → 8% during the copy while `status=Charging`. Readings: `current_now`
+≈ -185,000 µA (discharging) against `pm660-charger/current_max = 100000` (USB
+SDP default). Writes of 900000 / 1500000 / 2000000 to `current_max` are accepted
+but read back as 100000, and `usb_type` is read-only (`Permission denied`).
+Idle at loadavg 0.0 with the screen off (`bl_power=4`, `/run/cheip-screen-off`)
+the drain stays ≈185 mA, and stopping `cheip-shell` + `bluetooth` did not change
+it. So this device on this PC port cannot hold its charge; Android's first boot
+(the heaviest step) was not attempted. Next action needs a wall charger on the
+phone; the images persist on p64 across that.
+
 ### Flashing 0.6.42: a 32-bit overflow in the installer, not a size problem
 
 The owner put the phone on recovery (TWRP 3.7.1, `adb` serial `884402d`, `ro.product.device=wayne` — identity gate passed) and asked for the flash to be driven from the PC. `adb sideload` needs a screen tap, so the zip was pushed to `/sdcard` (509,620,881 B, md5 `0d958896d99592eb59a4280f4f42dd77`, matched on both ends) and its `META-INF/.../update-binary` run directly as root in the TWRP shell.

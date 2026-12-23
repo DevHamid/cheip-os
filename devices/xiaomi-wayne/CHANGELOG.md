@@ -6,6 +6,14 @@ the phone.
 
 ---
 
+## 23 December 2026 (evening) — Android's system images are on the phone again, no download needed
+
+- **Android is set up again.** The container no longer says "not initialized": `waydroid init` completed and wrote its config pointing at the images already on the phone. It did **not** download anything — it found the system and vendor images on the phone and used them.
+- **How the download problem was beaten.** The earlier attempts stalled because the phone has no direct internet: everything went through your PC as a relay, and SourceForge throttled that relay. This time the two images were downloaded **on your PC** (912,267,974 and 147,676,229 bytes, both verified as intact zip archives), then copied to the phone over the USB cable, where they are unpacked onto the big 48 GB partition — not the small system one. The system image is 1.99 GB and the vendor image 422 MB.
+- **The images are registered so Android uses them directly.** They sit on the data partition and are exposed at the standard place Waydroid looks for pre-installed images, so this survives without any network at all.
+- **Charging is the open problem, and it is real.** The phone reports "Charging" but the battery went 21% → 8% during the copy. It is drawing about 185 mA while the USB connection only supplies 100 mA, so it is losing power even while idle. That is why I stopped here rather than booting Android, which is the most power-hungry step of all.
+- **What this means for you:** the phone needs a real charger (wall socket, not the PC's USB port) before Android's first boot. Nothing is lost and nothing needs re-downloading — the images are already on the phone and will still be there after it charges.
+
 ## 23 December 2026 — the installer was wrong about your storage, not the image
 
 - **The update refused to install, and it was the installer's fault.** Flashing 0.6.42 from recovery stopped with "the image (1990 MB) does not fit in system (1968 MB)". Your system partition is actually **6.06 GB**, and the image is 1.99 GB — it fits with room to spare. The installer added the partition up in a way that wraps around on the recovery's small shell, so a 6 GB partition came out as 1.9 GB. Nothing had been written when it stopped; your data was untouched.
