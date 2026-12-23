@@ -704,6 +704,14 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
         return;
     }
     let mut hw = HW_LEVEL.with(|h| h.get());
+    // With music on, the sounds of the lock and the charger are at most as
+    // loud as it. Lifting the hardware for them and turning the music down to
+    // match never happens at the same moment (amixer is a process of its own,
+    // slow on some phones): a gap and a jump each time the screen went off or
+    // on. A ringtone or an alarm still gets its own level
+    use crate::feedback::Sound::{Charge, Lock, Unlock, Unplug};
+    let music = || ui_handle().is_some_and(|ui| media_active(&ui) || ui.global::<Files>().get_playing());
+    let v = if hw > 0.001 && matches!(sound, Lock | Unlock | Charge | Unplug) && music() { v.min(hw) } else { v };
     if v > hw {
         hw = v;
         HW_LEVEL.with(|h| h.set(hw));
