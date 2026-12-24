@@ -90,3 +90,18 @@ CONFIG_VIDEO_QCOM_CAMSS=y
 CONFIG_I2C_QCOM_CCI=y
 CONFIG_VIDEO_IMX376=y
 CONFIG_VIDEO_IMX486=y
+
+# IPA 2.6L driver (kernel patches 0012-0016): without an IPA driver the SDM660
+# modem firmware stops with an IPA assertion about two minutes after it
+# registers (ipa_util.c:1089, "init_done"); this driver answers the QMI
+# handshake so the modem keeps running. CONFIG_QCOM_IPA2_LITE is a module on
+# purpose: a built-in IPA driver hangs this SoC's boot (bisect/h on this
+# tree), and the driver only probes when the DT node enabled by patch 0017 is
+# actually present, so =m never touches the hardware on its own. Loaded by
+# udev from the device-tree modalias; kernel command line
+# ipa2_lite.enable=0 keeps it off.
+#
+# CONFIG_MODULE_ALLOW_BTF_MISMATCH=y lets a module built by another kernel
+# build load in a test boot (RAM boot with the installed system).
+CONFIG_QCOM_IPA2_LITE=m
+CONFIG_MODULE_ALLOW_BTF_MISMATCH=y

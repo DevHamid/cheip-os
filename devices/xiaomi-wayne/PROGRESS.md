@@ -41,6 +41,58 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-24 — IPA 2.6L source port (offline card t_f98312b4)
+
+Source-only: no phone, no local build (/opt/data is full; no kernel tree on
+this box, so no patch --dry-run either). Adapts XerlB's xiaomi-nitrogen
+patches 0042-0047 (Mi MAX 3, same SDM660) for wayne as
+devices/xiaomi-wayne/kernel/0012-0017:
+
+- 0012-0016: drivers/net/ipa2-lite — the IPA v2.6L "lite" driver
+  (sdm660-mainline/linux PR 154) plus the off switch/register check, the
+  SDM660 reset values, the bus-bandwidth votes and the microcontroller-loaded
+  mark clear. Chip-level: no board data. Internal cross-references renumbered
+  0042->0012 ... 0047->0017.
+- 0017: qcom,ipa-lite-v2.6 node in sdm630.dtsi (disabled by default),
+  enabled in sdm660-xiaomi-wayne.dts. Retargeted from nitrogen's
+  sdm636-xiaomi-nitrogen.dts; the sdm630.dtsi hunk is shared SoC context.
+- kernel/config-additions: CONFIG_QCOM_IPA2_LITE=m (a built-in IPA driver
+  hangs this SoC's boot — bisect/h) and CONFIG_MODULE_ALLOW_BTF_MISMATCH=y.
+- pmaports/device-xiaomi-wayne/: wayne-modem-watch ported from
+  nitrogen-modem-watch (radio on whenever ModemManager finds the modem, off
+  under /var/lib/cheip/airplane), started from /etc/local.d at boot via
+  wayne-modem-watch.start; APKBUILD updated (pkgrel 12->13, sources,
+  install lines, sha512sums).
+
+Credit: Co-authored-by: XerlB <XerlB@users.noreply.github.com> in the commit
+message and in every patch header; From: names Hermes dbg-kernel.
+
+Not taken: nitrogen 0040-0041 (CPU OSM — already on wayne as 0004-0005) and
+0048-0053 (QMI debug log, filter block, health line, clock-rate parameter) —
+out of scope, stay on the nitrogen branch.
+
+Verification: sh -n passes on wayne-modem-watch and wayne-modem-watch.start.
+All six patch files carry From/, Subject/ and diff headers; bodies are
+XerlB's originals verbatim, heads retargeted to wayne. Unverified: patch
+apply against the real kernel tree and the CI build (no kernel tree here,
+kernel builds run in GitHub Actions only).
+
+Next (blocked card t_dd344171; its first step t_b8159b5a waits on rmnet_ipa0):
+1. gh workflow run port-images.yml -f devices=xiaomi-wayne -f ui=none -f runner=ubuntu-24.04-arm
+   (this repo; builds linux-xiaomi-wayne + device-xiaomi-wayne; the image job
+   publishes image-xiaomi-wayne-<run_id> as a per-run artifact).
+2. From the run's artifact: fastboot boot the boot image (owner-gated identity
+   gate 884402d / product wayne first; never blind flash; userdata never
+   touched), or flash via the recovery zip for the system image half.
+3. On the phone (read-only probes, wayne-connect.sh): mmcli -L -> the modem
+   path; mmcli -m 0 -> SIM; ip link show -> rmnet_ipa0; ping -I rmnet_ipa0
+   1.1.1.1 -> data. If mmcli still drops the modem ("Failed to find a net
+   port"), the IPA node/driver is the variable; bisect with
+   ipa2_lite.enable=0 to isolate.
+
+Commit: dbg-modem/ipa-wayne-26l (this worktree); PR to origin/main,
+devices/xiaomi-wayne/ files only.
+
 ## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
 
 **1. What the handset is actually running.** No shell access (below), so the one
