@@ -1,0 +1,11 @@
+# The motion sensors sit behind the ADSP (qcom-smgr): they have no
+# in_accel_x_raw, so the shell reads their IIO buffer through /dev/iio:deviceN.
+# The shell runs as the phone's user (cheip, group wheel), not root, and the
+# kernel creates these nodes root-only with no rule for them - so the shell's
+# buffered reader opened nothing and auto-rotate never moved, silently.
+#
+# Group-scoped on purpose: never world-readable, and only for the ADSP sensor
+# family on this board (the ADC devices are not touched). cheip-iio then makes
+# the attributes that start the buffer group-writable too; the char device
+# alone is not enough.
+SUBSYSTEM=="iio", KERNEL=="iio:device*", ATTR{name}=="qcom-smgr-*", GROUP="wheel", MODE="0660", RUN+="/usr/libexec/cheip/cheip-iio %k"

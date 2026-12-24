@@ -62,7 +62,10 @@ fn channel_layout(scan: &std::path::Path, axis: &str) -> Option<ChannelLayout> {
     if !signed.starts_with('s') { return None; }
     let storage_bits: usize = widths.parse().ok()?;
     let real_bits: usize = signed[1..].parse().ok()?;
-    if storage_bits == 0 || storage_bits % 8 != 0 || real_bits == 0 || real_bits > storage_bits || shift >= 16 {
+    // Two widths exist in the wild: le:s16/16 on the older chips and le:s32/32
+    // on Wayne, where the ADSP (qcom-smgr) hands the axes over as 32-bit Q16
+    // values. in_accel_scale carries the unit for both.
+    if !matches!(storage_bits, 16 | 32) || real_bits == 0 || real_bits > storage_bits || shift as usize >= storage_bits {
         return None;
     }
     Some(ChannelLayout { index, storage_bytes: storage_bits / 8, shift })
@@ -71,10 +74,13 @@ fn channel_layout(scan: &std::path::Path, axis: &str) -> Option<ChannelLayout> {
 fn decode_record(record: &[u8], layout: [ChannelLayout; 3]) -> Option<(f32, f32, f32)> {
     let mut values = [0.0; 3];
     for (slot, channel) in values.iter_mut().zip(layout) {
-        if channel.storage_bytes != 2 { return None; }
         let offset = channel.index.checked_mul(channel.storage_bytes)?;
-        let bytes = record.get(offset..offset.checked_add(2)?)?;
-        let raw = i16::from_le_bytes([bytes[0], bytes[1]]) >> channel.shift;
+        let bytes = record.get(offset..offset.checked_add(channel.storage_bytes)?)?;
+        let raw = match channel.storage_bytes {
+            2 => i16::from_le_bytes([bytes[0], bytes[1]]) as i32 >> channel.shift,
+            4 => i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) >> channel.shift,
+            _ => return None,
+        };
         *slot = raw as f32;
     }
     Some((values[0], values[1], values[2]))
@@ -154,6 +160,18 @@ mod tests {
         ];
         let record = [0x04, 0x00, 0xfe, 0xff, 0x34, 0x12];
         assert_eq!(decode_record(&record, layout), Some((0x091a as f32, 4.0, -2.0)));
+    }
+
+    #[test]
+    fn decodes_32_bit_channels() {
+        // Wayne's qcom-smgr declares le:s32/32>>0: three 32-bit Q16 values per
+        // record, scaled by in_accel_scale (1/65536) after decoding.
+        let layout = [ChannelLayout { index: 0, storage_bytes: 4, shift: 0 }; 3];
+        let mut record = Vec::new();
+        for raw in [630_000i32, -12_000, 262_144] {
+            record.extend_from_slice(&raw.to_le_bytes());
+        }
+        assert_eq!(decode_record(&record, layout), Some((630_000.0, -12_000.0, 262_144.0)));
     }
 
     #[test]
@@ -318,12 +336,28 @@ fn start_sensor() {
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
+        // A failure here used to be completely silent: no reading, no line, and
+        // the screen simply never turned. Say it once, and again after a reading
+        // comes back, so a permission or buffer problem is visible in the log.
+        let mut silent = false;
+        let mut first = true;
         while RUNNING.load(Ordering::SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(200));
             if !SCREEN_ON.load(Ordering::Relaxed) {
                 continue;
             }
-            let Some((rx, ry, rz)) = sample(&dir) else { continue };
+            let Some((rx, ry, rz)) = sample(&dir) else {
+                if !silent {
+                    eprintln!("rotate: no reading from {} (buffer not readable or not streaming)", dir.display());
+                    silent = true;
+                }
+                continue;
+            };
+            if silent || first {
+                eprintln!("rotate: reading x {rx} y {ry} z {rz}");
+                silent = false;
+                first = false;
+            }
             // the chip sits turned on the board: the device tree's mount
             // matrix brings its axes to the phone's
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
