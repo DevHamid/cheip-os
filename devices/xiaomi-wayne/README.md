@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — live boot to userspace verified on `7.2.15-sdm660`; latest live probe shows modem firmware asserts after ~32 min and the kernel blocks indefinitely in IPA crash recovery waiting for a tagged completion, so cellular is unavailable. A historical 1-second timeout proposal was dropped upstream because recovery after timeout was uncertain; no fix is applied. A diagnostic-only, bounded-output trace patch is staged but not built or phone-tested. Suspend was not retried while a kernel worker is in D state. |
+| Status | **port** — Cheip OS shell runs on mainline `7.2.15-sdm660` with the Skia renderer on Adreno 512 (freedreno FD512); hardware verified on 2026-12-24: display/touch, GPU, CPU/GPU DVFS, battery + charging, Bluetooth controller (hci0), speaker playback, Waydroid Android on freedreno. Open: Wi-Fi/BT data path, audio capture, camera capture, cellular (IPA v2.6L), suspend, sandboxed-Play image — see `PROGRESS.md`. |
 
 ## What to expect
 
@@ -18,33 +18,38 @@ same SoC, same panel, same touch controller. postmarketOS already runs on the
 Mi A2, so this phone inherits its state of the art — which is honest and
 limited.
 
-**Expected to work** (as on the Mi A2 port, kernel 7.2.15): screen, touch, 3D
-acceleration, Wi-Fi, Bluetooth, USB networking, storage, battery, haptics.
+**Verified working on this phone (2026-12-24, kernel 7.2.15-sdm660 #3)**: screen
+(1080x2160 at 60 Hz, shell on Skia OpenGL), touch, 3D acceleration (Mesa
+freedreno FD512), CPU frequency scaling (300 MHz-1.82/2.34 GHz) and GPU devfreq
+(up to 588 MHz), battery gauge + charging, Bluetooth controller (`hci0` up),
+speaker playback, and the Waydroid Android container rendering on freedreno.
 
-**Known not to work**: audio, camera, GPS, fingerprint, accelerometer, USB OTG,
-and the whole cellular side — calls, SMS, mobile data. The sdm660 modem has
-never been solved on mainline. Treat this as a **Wi-Fi tablet**.
+**Still open**: Wi-Fi and Bluetooth data paths, audio microphone capture, camera
+capture, the whole cellular side (calls, SMS, mobile data — the sdm660 modem
+firmware asserts), suspend/deep sleep, GPS, fingerprint, rotation, and the
+sandboxed-Play Waydroid image. See `PROGRESS.md` for the dated evidence.
 
 Those are not all the same kind of "not working", and the difference decides how
 expensive each one is:
 
-- **Camera** — the driver has been upstream since 2020 and the tree already
-  describes the camera block; it is switched off (`status = "disabled"` in
-  `sdm630.dtsi`) and no sensor driver is enabled. Enablement plus per-sensor work,
-  not a new driver.
-- **Audio** — a real port: `sound/soc/qcom/` has no sdm660 machine driver.
+- **Camera** — the driver has been upstream since 2020; the tree already
+  describes the camera block and our DTS enables CAMSS/CCI, the sensor drivers
+  are in the patch series. What is left is per-sensor capture proof, not a new
+  driver.
+- **Audio** — speaker playback works through the sdm660 card; the microphone
+  capture chain (DEC mux/ADC) is the part still missing.
 - **Mobile data** — a different driver family (the phone has IPA v2.6L; mainline
   starts at v3.1). The hardest item on the list.
-- **CPU frequency scaling** — a real port too: no clock driver and no voltage
-  table in mainline at any version, so the phone runs at fixed clocks and runs
-  warm. The gap and the plan are in [CPUFREQ.md](CPUFREQ.md).
+- **CPU frequency scaling** — solved with kernel patches `0004`/`0005` (OSM
+  driver without TZ); see [CPUFREQ.md](CPUFREQ.md) for the history.
 
 What we deliberately do not run together — and what that costs — is written down in
 [CONFLICTS.md](CONFLICTS.md). The sources behind every "not yet" above are in
 [research/](research/README.md), including the ones we rejected.
 
-None of that is a claim about *this* phone until it is seen on *this* phone,
-which is why `works[]` in `device.json` is empty on purpose.
+None of that is a claim about *this* phone until it is seen on *this* phone:
+`works[]` in `device.json` lists only what was observed on the device, with the
+date and the evidence in `PROGRESS.md`.
 
 ## Install
 
@@ -132,22 +137,13 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 
 ## Things this phone does differently
 
-- **`cpuidle.off=1` is on the way out, and standby current cannot be measured
-  yet.** The flag was there because the firmware's PSCI idle states stall this
-  board (found on the Mi 6X by the Debian/Phosh port in
-  [jakecommon/xiaomi-wayne-debian-sdm660](https://github.com/jakecommon/xiaomi-wayne-debian-sdm660)).
-  Two patches replace it: the device tree keeps one retention state per CPU
-  (build-verified, DTS check run 49699961189) and `deviceinfo` drops the flag,
-  because a retention state keeps its context. Neither has been flashed, so the
-  command line still carries the flag in every image built so far. And there is
-  no battery current source in the config we build: the pmOS config asks for
-  `CONFIG_BATTERY_QCOM_FG=m` (`config-postmarketos-qcom-sdm660.aarch64:2813`), a
-  symbol this tree does not have — it still ships `pmi8998_fg.c` under
-  `CONFIG_BATTERY_PMI8998_FG` (`drivers/power/supply/Kconfig:771`) — and a config
-  line for an unknown symbol is dropped silently. So `modules-initfs`'s
-  `pmi8998_fg` entry could never load, and the only `current_now` in sysfs is the
-  charger's USB input current (`qcom_smbx.c:696`). No mA number exists for this
-  board until the fuel gauge is built. See `PROGRESS.md`.
+- **`cpuidle.off=1` is gone and battery current exists now.** Checked on the
+  phone on 2026-12-24: `/proc/cmdline` has no `cpuidle.off`, and
+  `/sys/class/power_supply/qcom-battery/current_now` exists (fuel gauge built)
+  next to `pm660-charger/current_now`. The retention-only cpuidle states from
+  patch `0002` are what the phone runs. The earlier notes about a missing
+  config symbol in `config-postmarketos-qcom-sdm660` are historical; see
+  `PROGRESS.md`.
 - **Wi-Fi: the board file is not the unknown part.** `firmware-xiaomi-jasmine_sprout`
   installs one generic `board-2.bin`: 25 images keyed only by QMI board id
   (`4 7 9 a b d e f 14 30-37 102 104-109 ff`), nothing device-specific, so there

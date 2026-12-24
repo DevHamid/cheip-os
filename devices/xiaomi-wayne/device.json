@@ -8,25 +8,28 @@
   "status": "port",
   "maintainer": "DevHamid",
   "works": [
-    "boots to the postmarketOS initramfs debug shell",
-    "display (kernel console renders on the panel)",
-    "touch (novatek-nvt-ts binds and registers input; the on-screen keyboard runs on it)",
-    "GPU (Adreno 512 rendered a GLES frame with Mesa freedreno FD512 on kernel 7.2.15-sdm660 #3; post-reboot boot path still needs verification)"
+    "boots Cheip OS userspace on mainline 7.2.15-sdm660 (uname -v #3-xiaomi-wayne, 2026-12-24)",
+    "display: 1080x2160 panel at 60 Hz; Cheip shell on linuxkms-skia-opengl with Adreno 512 (freedreno FD512)",
+    "touch: novatek-nvt-ts; 5 residual libinput lag lines (21-114 ms) in the 2026-12-24 Skia session",
+    "GPU: Adreno 512 renders GLES via Mesa freedreno FD512 (eglinfo, shell Skia renderer and Waydroid SurfaceFlinger all report FD512)",
+    "CPU DVFS (cpufreq-dt + schedutil, 300 MHz-1.82/2.34 GHz) and GPU devfreq (up to 588 MHz)",
+    "battery gauge and charging (qcom-battery + pm660-charger, current_now present, charging on 2026-12-24)",
+    "Bluetooth controller: hci0 UP RUNNING with a BD address",
+    "speaker playback (PRI_MI2S_RX route)",
+    "Waydroid Android container boots with freedreno GLES (sys.boot_completed=1; SurfaceFlinger GLES: freedreno, FD512, OpenGL ES 3.1 Mesa 26.0.8)"
   ],
   "missing": [
-    "wifi",
-    "bluetooth",
-    "audio",
-    "camera",
-    "modem",
-    "sensors",
-    "rotation",
-    "suspend",
+    "wifi data path (wlan0 disconnected at the 2026-12-24 13:00 UTC probe; regulatory/board-file question in WIFI.md)",
+    "bluetooth data path (hci0 up, scan/open not verified)",
+    "audio microphone capture (TX mixer off)",
+    "camera capture (camss/cci in the DTS, /dev/media0 and video0-7 exist, no frame captured yet)",
+    "modem: calls, SMS, mobile data (IPA v2.6L; modem firmware asserts and IPA recovery blocks)",
+    "suspend / deep sleep (only s2idle; suspend cycle not proven)",
+    "sensors end to end (IIO devices 0-5 present, rotation/orientation not verified)",
     "gps",
     "fingerprint",
-    "charging",
-    "battery"
+    "sandboxed-Play Waydroid image"
   ],
   "install": "fastboot",
-  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. On 2026-12-15 the phone reached the initramfs debug shell: kernel 7.2.15-sdm660, panel and touch both came up, the USB gadget was created, and then the root filesystem did not mount because the packed image was sparse (see PROGRESS.md). The GPU was subsequently proven on hardware (Adreno 512 GLES frame, kernel 7.2.15 #3; see PROGRESS.md) and removed from missing[]. The post-mkinitfs reboot returned to the older ImmortalWrt 4.19 boot path, so retesting the regenerated initramfs is still open. The cpuidle.off=1 kernel argument has been removed: the interim DTS fix (0002) keeps only the retention idle state per CPU, so no state cpuidle can enter powers a CPU down. The flag is gone from the cmdline and absent from the built images (verified on run 49783269058, boot 64389f80, and run 49789998345, boot 5aab7d46); the on-hardware lower-standby-current measurement is still pending. Wi-Fi firmware comes from the Mi A2 package for now; this board's own board file may be needed."
+  "notes": "Same board as the Mi A2 (jasmine): the device tree includes the Mi A2 one and changes only the model, the compatible string, the sound card name and the second 3.3 V rail of the Wi-Fi chip. State as verified on the phone (serial 884402d) on 2026-12-24: kernel 7.2.15-sdm660 #3; Cheip shell runs on Skia OpenGL (cheip-shell md5 55ea1a7b, linuxkms-skia-opengl, fps fixed 60) with 5 residual libinput lag lines 21-114 ms; CPU/GPU DVFS scale and reach their top rates. Waydroid boots Android on freedreno GLES: SurfaceFlinger reports freedreno FD512 Mesa 26.0.8 (host Mesa is 26.3.2). Battery current_now exists (qcom-battery fuel gauge) and the phone charges; cmdline no longer carries cpuidle.off=1. The modem firmware asserts after ~32 min and the kernel blocks in IPA crash recovery, so cellular is unavailable. Open items and evidence: PROGRESS.md, GFX-TRIAGE.md, WIFI.md, WAYDROID.md."
 }
