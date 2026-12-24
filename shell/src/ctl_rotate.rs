@@ -149,7 +149,7 @@ fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_record, ChannelLayout};
+    use super::{decode_record, ChannelLayout, orientation};
 
     #[test]
     fn decodes_channels_at_scan_indices_and_applies_signed_shift() {
@@ -178,6 +178,17 @@ mod tests {
     fn rejects_a_short_record() {
         let channel = ChannelLayout { index: 2, storage_bytes: 2, shift: 0 };
         assert_eq!(decode_record(&[0; 5], [channel; 3]), None);
+    }
+
+    #[test]
+    fn sides_follow_the_mount_matrix() {
+        // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
+        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
+        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
+        // no mount matrix: as on the Lumia 735
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
+        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
     }
 }
 
@@ -511,18 +522,3 @@ pub fn apply(ui: &AppWindow, on: bool) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::orientation;
-
-    #[test]
-    fn sides_follow_the_mount_matrix() {
-        // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
-        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
-        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
-        // no mount matrix: as on the Lumia 735
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
-        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
-    }
-}
