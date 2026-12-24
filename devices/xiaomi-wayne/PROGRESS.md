@@ -35,6 +35,8 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 || 50956638364 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `56038c9` | first phone build with the Skia renderer (`device-skia`) | **success** — `image (xiaomi-wayne)` 376,894,070 B, `port-shell-aarch64` 27,305,622 B |
 || 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | **success** — `image (xiaomi-wayne)` built with all four fixes |
 || 51137823362 | Port images | `dbg-wifi/t_9aac33d8` → main `c00541d` | device package builds `board-2.bin` at build time from the pinned jasmine container; installed at `/usr/share/wayne/ath10k/board-2.bin`, overlaid onto the firmware path by the post-install/post-upgrade hooks | **success** — `image (xiaomi-wayne)` 0.6.42; file sha256 `f19dc430…` verified inside the image |
+| 51629508481 | Shell (test e screenshot) | `feat/screen-off-control` `f388e01` | first run of the screen-off control | **failure** — `E0428` in `shell/src/ctl_rotate.rs` (two `mod tests` in one file, pre-existing on main, not from this branch) |
+| 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -2676,3 +2678,89 @@ edit 5). MANUAL: VoLTE, multitouch, colour/burn-in, camera quality, button press
   sensor in sequence) missed 3 x 8 s windows. Recorded as WARN; no sensor fault claimed.
 - **The phone's own `mmcli -L` is still "No modems were found"** with remoteproc1
   (`mba.mbn`) running and no `wwan/rmnet/ipa` netdev - unchanged from `MODEM.md`.
+
+## 24 December 2026 - one-tap screen-off control (PR #28), and the stale Android launch that held the timeout
+
+Owner report: the phone stays awake, and there is no obvious button to turn the
+screen off. Today the control is two taps deep (quick settings power button ->
+power menu -> Lock) and nothing says "screen".
+
+### Code (branch `feat/screen-off-control`, PR #28)
+
+- `shell/src/screenoff.rs` (new): the decisions apart from Slint, `request()`
+  (Off / AlreadyOff / InCall) and `timeout_lock()`, with 10 unit tests.
+- Quick settings tile `screenoff` ("Screen off", power glyph), third in the
+  built-in order so it is in the first row of a fresh panel. It is an action,
+  not a switch: `on_toggle` sends it to `on_key(Key::Power)`, the same path the
+  power key takes (lock screen -> `sys::set_screen(false)` -> `helper ui off` ->
+  `standby_enter` + 60 s `standby_clean`). Wake is therefore unchanged: the
+  power key, the home key and a double press keep their existing behaviour.
+- `ui/screens.slint`: a lock `RoundButton` in the panel header at `cw - 198px`,
+  one tap, no power menu in between; the date line loses the 48 px.
+- A call or a ring never goes black from a stray tap: `Request::InCall` closes
+  the panel and toasts "Not during a call" instead of touching the display.
+- `screen_timeout_tick`: it returned early while `ctl_wl::android_pending()` was
+  true, and that state lasts up to 480 s after a launch that never finished
+  (the `/data` collision bug). New `ctl_wl::android_starting()` is true only
+  while `ANDROID_WORK > 0`, i.e. a launch being performed now; a leftover
+  waiting state no longer holds the screen.
+
+### Tests
+
+- `rustc --test src/screenoff.rs` (standalone, no Slint): 10 passed, after
+  watching the same file fail with `E0425: cannot find function request`.
+- `shell.yml` (`cargo test --no-default-features --features screens --lib`),
+  run 51631780871: **success**, 144 passed / 0 failed / 1 ignored, the ten
+  `screenoff` tests among them.
+- Rendered panel (same run, artifact `screens`, `40-controlli.png`): the header
+  now carries four round buttons - padlock, pencil, power, gear - and the first
+  row of tiles is Internet (highlighted), Bluetooth, Do Not Disturb and a
+  power-glyph tile (the new "Screen off"); the date line elides to
+  "Thursday, December …", no overlap.
+- Not exercised: the tap itself has no automated test (one line,
+  `Sys.toggle("screenoff")`, into the handler covered above); the visual check
+  on the phone needs the next build (see "Not done here").
+
+### Device observation (read-only, 2026-12-24 17:12-17:13 UTC)
+
+Serial 884402d, `cheip-os`, kernel `7.2.15-sdm660`, `cheip@172.16.42.1`
+through the owner's PC hop. Nothing was written; no service restarted.
+
+- `/run/cheip-screen-off` present, mtime 17:12:54 UTC, 19 s before the sample:
+  the flag had been cleared and the timeout re-created it, so the 30 s
+  `screen_timeout_tick` path fires repeatedly on this boot (inference from the
+  mtime; the file is only touched by `cheip-helper ui off`).
+- With the flag present: `/sys/class/backlight/backlight/bl_power = 4` and
+  `/sys/class/graphics/fb0/blank = 4`, i.e. the panel is powered down and the
+  framebuffer blanked while brightness stays at 1069. That is the state the new
+  tile produces, because it calls the same helper.
+- `grep -n "cheip-screen-off" /usr/libexec/cheip/*`: `cheip-helper` sets the CPU
+  floor from it (`on` -> 787200 kHz and `rm -f`, `off` -> 300000 kHz and
+  `touch`), so the standby path behind the tile is the one already proven on
+  this device.
+- Installed shell: `/usr/bin/cheip-shell` md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`
+  (68942640 bytes, 07:13 UTC today), backup `cheip-shell.bak-0.6.42`
+  (62339176 bytes). `strings` finds "Power off" 5 times and "Screen off" 0
+  times: this boot predates the change.
+
+### Pre-existing main breakage found by the same job
+
+`shell.yml` run 51629508481 (first push of this branch) failed with
+`error[E0428]: the name 'tests' is defined multiple times` at
+`shell/src/ctl_rotate.rs:481` - a second `mod tests` came in with the Kionix
+mount-matrix work (`55bf9cc`), so `cargo test --lib` had been red on main since
+run 51505913692 (04:04 UTC). Renamed to `rotation_tests` in the same PR
+(`20f97cf`); no test or behaviour changed.
+
+### Not done here
+
+The tile and the header button are not on the phone yet: the installed binary
+predates them. They reach the device with the next `port-images.yml` build and
+an OTA (`sysupgrade`), then the owner can tap them and confirm that a wake
+behaves as before. No partition was written and no service was restarted for
+this card.
+
+Battery at the same sample: `qcom-battery` 6 %, status Charging - the phone is
+on the cable but nearly empty, so swapping the shell binary now would leave no
+UI to recover with if the new one did not start. Wait for a charged battery
+before installing anything on it.
