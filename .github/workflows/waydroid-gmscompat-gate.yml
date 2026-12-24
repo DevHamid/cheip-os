@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone -q --depth 1 https://github.com/coffeegrind123/cancunf-lineage24-hardened.git /tmp/port
-          test "$(git -C /tmp/port rev-parse HEAD)" = "018a2c35e57fbad05dd2f84662a22f8d3b5687dd" \
+          test "$(git -C /tmp/port rev-parse HEAD)" = "405b45ad09942af051f1e33db16c4e0abca6a677" \
             || { echo "::error::reference port moved; regenerate series.yaml and re-pin"; exit 1; }
           python3 ci/waydroid-gmscompat/gen-series.py --port /tmp/port --out /tmp/series.yaml
           diff -u ci/waydroid-gmscompat/series.yaml /tmp/series.yaml
@@ -67,7 +67,7 @@ jobs:
       - name: Clone reference port (patch source)
         run: |
           git clone -q --depth 1 https://github.com/coffeegrind123/cancunf-lineage24-hardened.git /tmp/port
-          test "$(git -C /tmp/port rev-parse HEAD)" = "018a2c35e57fbad05dd2f84662a22f8d3b5687dd"
+          test "$(git -C /tmp/port rev-parse HEAD)" = "405b45ad09942af051f1e33db16c4e0abca6a677"
 
       - name: Apply the series to the A16 tree
         env:
