@@ -36,19 +36,33 @@ import urllib.request
 RAW = "https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}"
 
 
-def fetch(owner, repo, ref, path, timeout=30):
-    """(status, bytes): status is an HTTP code, 0 on network failure."""
-    url = RAW.format(owner=owner, repo=repo, ref=ref, path=path)
-    for _ in range(3):
+def _http_get(url, timeout=30, tries=5):
+    """(status, body). 404 is final; 429/5xx and network errors back off and retry.
+
+    The ancestor fetch hits android.googlesource.com for hundreds of files at
+    once; without backoff it answers 429 and the caller misreads that as "no
+    ancestor", which is the difference between a clean merge and a manual fix.
+    """
+    import time
+    for attempt in range(tries):
         try:
             with urllib.request.urlopen(url, timeout=timeout) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return 404, b""
+            if e.code not in (429, 500, 502, 503, 504):
+                return e.code, b""
         except Exception:
             pass
+        time.sleep(min(2 ** attempt, 20))
     return 0, b""
+
+
+def fetch(owner, repo, ref, path, timeout=30):
+    """(status, bytes): status is an HTTP code, 0 on network failure."""
+    url = RAW.format(owner=owner, repo=repo, ref=ref, path=path)
+    return _http_get(url, timeout)
 
 
 def fetch_aosp(repo, path, ref, timeout=30):
@@ -56,22 +70,19 @@ def fetch_aosp(repo, path, ref, timeout=30):
 
     The mirror carries only some repos/tags (no android-16.0.0_r1 for
     art/libcore), while googlesource has them all - but serves base64.
+    A 429 from googlesource used to come back as "no ancestor"; _http_get
+    backs off instead, and a non-404/empty answer is reported as such.
     """
     st, b = fetch("aosp-mirror", "platform_" + repo.replace("/", "_"), ref, path, timeout)
     if st == 200:
         return st, b
     import base64
     url = "https://android.googlesource.com/platform/%s/+/%s/%s?format=TEXT" % (repo, ref, path)
-    for _ in range(3):
-        try:
-            with urllib.request.urlopen(url, timeout=timeout) as r:
-                return r.status, base64.b64decode(r.read())
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return 404, b""
-        except Exception:
-            pass
-    return 0, b""
+    st, raw = _http_get(url, timeout)
+    if st == 200:
+        return st, base64.b64decode(raw)
+    return st, b""
+
 
 
 def parse_series(path, wanted):
