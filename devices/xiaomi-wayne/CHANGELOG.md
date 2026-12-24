@@ -6,6 +6,15 @@ the phone.
 
 ---
 
+## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
+
+- **I checked the boot image the cloud build actually published, byte for byte, and it carries the whole camera setup.** The kernel inside it has both sensor drivers compiled in, and the phone's own boot description inside it names the camera block, the control bus and all three camera modules with the correct power lines, clocks and reset pins. A small checker now re-runs that proof on any future image: 33 checks, all passing on today's.
+- **One thing that would have been a surprise: the autofocus motor and the calibration chips are switched off in the system.** They are separate small drivers, and without them the phone cannot focus a lens or read a module's factory calibration. Neither is needed for a plain fixed-focus picture, so this does not hold anything back — it just means autofocus is its own task later.
+- **The phone was running an older system all evening.** Its own log says the software was built on 22 December, before the camera work went in, which is why the log shows no camera sensors at all. That is the old image, not a fault.
+- **The phone disconnected from the PC at 21:14 UTC and has not come back**, so the test — one boot, one raw picture — is written down as a single script but has not run. No photograph is claimed. As soon as the phone is back on the cable and charged, it is one command and one frame.
+
+---
+
 
 ## 24 December 2026 (night) — the cameras have their drivers, and the phone knows where they are wired
 
