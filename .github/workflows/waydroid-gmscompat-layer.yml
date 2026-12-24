@@ -95,11 +95,11 @@ jobs:
         run: |
           set -euo pipefail
           # apply-layer.sh must be idempotent and must refuse a missing repo.
-          T="$RUNNER_TEMP/selftest"; mkdir -p "$T/tree" "$T/layer/x"
-          head -3 "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$T/layer/layer-manifest.tsv"
-          repo=$(sed -n 2p "$T/layer/layer-manifest.tsv" | cut -f1)
-          mkdir -p "$T/tree/$repo"
-          cp -r "$RUNNER_TEMP/layer/$repo/." "$T/tree/$repo/"
+          T="$RUNNER_TEMP/selftest"; mkdir -p "$T/tree"
+          head -3 "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$T/layer-manifest.tsv"
+          repo=$(sed -n 2p "$T/layer-manifest.tsv" | cut -f1)
+          mkdir -p "$T/layer/$repo" "$T/tree/$repo"
+          cp -r "$RUNNER_TEMP/layer/$repo/." "$T/layer/$repo/"
           ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree"
           ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree" \
             | grep -q '0 written'

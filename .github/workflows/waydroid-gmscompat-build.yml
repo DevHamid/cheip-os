@@ -3,6 +3,11 @@ name: Waydroid GmsCompat image build
 # Two modes, one job body, because the question "does the source tree even fit
 # on this runner" has to be measured before a 4-hour build is spent:
 #
+#   Measured 2026-12-24 (run 51669369526, lineage-20.0, ubuntu-24.04):
+#   sync 615 s, .repo 26 GB, checkout 78 GB, 3 GB free left on the 145 GB disk.
+#   That is why the build mode is not attempted on a hosted runner: the tree
+#   alone fills the disk before the first object file.
+#
 #   sync-probe - repo init + sync the LineageOS tree with the Waydroid local
 #                manifests, then report wall time, du and df. No build.
 #   build      - the same sync, the Waydroid patch series, the GmsCompat layer
