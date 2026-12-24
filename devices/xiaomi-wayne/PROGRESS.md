@@ -2595,6 +2595,29 @@ renderer. It survives on Skia (linuxkms-skia-opengl, Adreno 512 FD512, host Mesa
 Cards updated: t_a12b67f9 (owner evidence + screenshots), t_81e3fadf (raised to
 priority 95: FD_MESA_DEBUG A/B + verify running Mesa), t_4b5194dc (gfx-triage,
 priority 80), t_96e7c6a7/t_8eb5e841 (priorities 85/84), t_aeb81065, t_f0eb937c.
+
+### Re-check attempt on the phone, evening of 24 December - hop down, no new device evidence
+
+- No fresh live read was possible in this pass. The PC hop answers
+  (`wayne-connect.sh status`: PC hop up, port 22/23 reported open), but the PC
+  has **no 172.16.42.x interface**: `ip -o -4 addr show` lists only `lo`,
+  `wlp3s0`, `tailscale0` and `enxcef32c0d6244` (192.168.1.214, a DHCP lease
+  from 192.168.1.1, i.e. the owner's ImmortalWrt handset's RNDIS).
+  `ping -c3 -W2 172.16.42.1` = 3 packets transmitted, 0 received, 100 % loss.
+  `lsusb -t` shows one `Multifunction Composite Gadget` (cdc_acm + cdc_ether),
+  the same unit that owns `enxcef32c0d6244`.
+- The `172.16.42.1:22 open` line that `status` prints is a route through the
+  ImmortalWrt unit, not the cheip handset:
+  `ip route get 172.16.42.1` -> `172.16.42.1 via 192.168.1.1 dev
+  enxcef32c0d6244 src 192.168.1.214`. `wayne-connect.sh ssh` therefore never
+  passed its 7.x kernel gate and ended at the wrapper timeout (rc=124); the
+  path was abandoned there rather than probed further, because 192.168.1.x is
+  the owner's other install and out of scope.
+- Consequence: the deploy record above (md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`,
+  the two Skia log lines, the 5 `lagging behind` lines) and the owner's
+  37/47/51 fps overlay readings remain the evidence of record. No new numbers
+  were taken this pass, and nothing on the phone was written.
+
 ## 24 December 2026 - parity matrix: the research2 checker run against the phone over SSH (run0 upstream, run1 adapted)
 
 Card `t_f420405f`. `sdm660-mainline-research2.zip` ships `scripts/parity-check.sh` (23 KB,
