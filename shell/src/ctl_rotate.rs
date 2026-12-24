@@ -62,7 +62,10 @@ fn channel_layout(scan: &std::path::Path, axis: &str) -> Option<ChannelLayout> {
     if !signed.starts_with('s') { return None; }
     let storage_bits: usize = widths.parse().ok()?;
     let real_bits: usize = signed[1..].parse().ok()?;
-    if storage_bits == 0 || storage_bits % 8 != 0 || real_bits == 0 || real_bits > storage_bits || shift >= 16 {
+    // Two widths exist in the wild: le:s16/16 on the older chips and le:s32/32
+    // on Wayne, where the ADSP (qcom-smgr) hands the axes over as 32-bit Q16
+    // values. in_accel_scale carries the unit for both.
+    if !matches!(storage_bits, 16 | 32) || real_bits == 0 || real_bits > storage_bits || shift as usize >= storage_bits {
         return None;
     }
     Some(ChannelLayout { index, storage_bytes: storage_bits / 8, shift })
@@ -71,10 +74,13 @@ fn channel_layout(scan: &std::path::Path, axis: &str) -> Option<ChannelLayout> {
 fn decode_record(record: &[u8], layout: [ChannelLayout; 3]) -> Option<(f32, f32, f32)> {
     let mut values = [0.0; 3];
     for (slot, channel) in values.iter_mut().zip(layout) {
-        if channel.storage_bytes != 2 { return None; }
         let offset = channel.index.checked_mul(channel.storage_bytes)?;
-        let bytes = record.get(offset..offset.checked_add(2)?)?;
-        let raw = i16::from_le_bytes([bytes[0], bytes[1]]) >> channel.shift;
+        let bytes = record.get(offset..offset.checked_add(channel.storage_bytes)?)?;
+        let raw = match channel.storage_bytes {
+            2 => i16::from_le_bytes([bytes[0], bytes[1]]) as i32 >> channel.shift,
+            4 => i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) >> channel.shift,
+            _ => return None,
+        };
         *slot = raw as f32;
     }
     Some((values[0], values[1], values[2]))
@@ -143,7 +149,7 @@ fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_record, ChannelLayout};
+    use super::{decode_record, ChannelLayout, orientation};
 
     #[test]
     fn decodes_channels_at_scan_indices_and_applies_signed_shift() {
@@ -157,9 +163,32 @@ mod tests {
     }
 
     #[test]
+    fn decodes_32_bit_channels() {
+        // Wayne's qcom-smgr declares le:s32/32>>0: three 32-bit Q16 values per
+        // record, scaled by in_accel_scale (1/65536) after decoding.
+        let layout = [ChannelLayout { index: 0, storage_bytes: 4, shift: 0 }; 3];
+        let mut record = Vec::new();
+        for raw in [630_000i32, -12_000, 262_144] {
+            record.extend_from_slice(&raw.to_le_bytes());
+        }
+        assert_eq!(decode_record(&record, layout), Some((630_000.0, -12_000.0, 262_144.0)));
+    }
+
+    #[test]
     fn rejects_a_short_record() {
         let channel = ChannelLayout { index: 2, storage_bytes: 2, shift: 0 };
         assert_eq!(decode_record(&[0; 5], [channel; 3]), None);
+    }
+
+    #[test]
+    fn sides_follow_the_mount_matrix() {
+        // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
+        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
+        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
+        // no mount matrix: as on the Lumia 735
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
+        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
     }
 }
 
@@ -318,12 +347,28 @@ fn start_sensor() {
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
+        // A failure here used to be completely silent: no reading, no line, and
+        // the screen simply never turned. Say it once, and again after a reading
+        // comes back, so a permission or buffer problem is visible in the log.
+        let mut silent = false;
+        let mut first = true;
         while RUNNING.load(Ordering::SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(200));
             if !SCREEN_ON.load(Ordering::Relaxed) {
                 continue;
             }
-            let Some((rx, ry, rz)) = sample(&dir) else { continue };
+            let Some((rx, ry, rz)) = sample(&dir) else {
+                if !silent {
+                    eprintln!("rotate: no reading from {} (buffer not readable or not streaming)", dir.display());
+                    silent = true;
+                }
+                continue;
+            };
+            if silent || first {
+                eprintln!("rotate: reading x {rx} y {ry} z {rz}");
+                silent = false;
+                first = false;
+            }
             // the chip sits turned on the board: the device tree's mount
             // matrix brings its axes to the phone's
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
@@ -477,18 +522,3 @@ pub fn apply(ui: &AppWindow, on: bool) {
     }
 }
 
-#[cfg(test)]
-mod rotation_tests {
-    use super::orientation;
-
-    #[test]
-    fn sides_follow_the_mount_matrix() {
-        // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
-        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
-        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
-        // no mount matrix: as on the Lumia 735
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
-        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
-    }
-}
