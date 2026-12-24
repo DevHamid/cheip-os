@@ -23,7 +23,8 @@ pub fn charge_limit() -> i32 {
     class_dirs("power_supply")
         .iter()
         .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
-        .unwrap_or(0)
+        // qcom_battmgr reads 0 until a limit is set
+        .map_or(0, |v| if v == 0 { 100 } else { v })
 }
 
 /// (percentuale, in carica)

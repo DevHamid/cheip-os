@@ -1097,6 +1097,8 @@ fn show(ui: &AppWindow, st: &State) {
                 match p.as_str() {
                     "wifi" => scan(ui, None),
                     "storage" => storage_scan(ui, st),
+                    // also read again after a change: a write that failed shows
+                    "battery" => ui.global::<Sys>().set_charge_limit(sys::charge_limit()),
                     _ => {}
                 }
             }
@@ -1447,9 +1449,6 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             apply_frame_rate(&ui, &s);
         }
         if page.as_str() == "battery" {
-            if s.live {
-                ui.global::<Sys>().set_charge_limit(sys::charge_limit());
-            }
             // the app list fills in once the page has slid in, with a wheel
             // meanwhile, instead of jumping in at the next battery reading
             ui.global::<Sys>().set_bat_ready(false);
