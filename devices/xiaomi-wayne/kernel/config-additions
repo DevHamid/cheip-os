@@ -90,3 +90,68 @@ CONFIG_VIDEO_QCOM_CAMSS=y
 CONFIG_I2C_QCOM_CCI=y
 CONFIG_VIDEO_IMX376=y
 CONFIG_VIDEO_IMX486=y
+
+# --- Crash logs: pstore/ramoops, so a wedged boot leaves evidence ----------
+#
+# Why: after a warm reboot the initramfs can wedge inside an uninterruptible
+# block-layer operation (t_2042d514: ping answers, no shell, forever). This
+# board has no serial console, and the panel shows only what was printed
+# before the wedge, so that boot leaves no log anywhere and the next boot
+# cannot say which step blocked.
+#
+# The STORAGE side is already in the tree, and this was checked against the
+# shipped image rather than assumed:
+#   * DT: upstream sdm660-xiaomi-jasmine.dts - which sdm660-xiaomi-wayne.dts
+#     includes - carries
+#       ramoops@a0000000 { compatible = "ramoops";
+#                          reg = <0x0 0xa0000000 0x0 0x400000>;
+#                          record-size = <0x20000>;
+#                          console-size = <0x20000>;
+#                          pmsg-size = <0x20000>; };
+#     and that node is in the DTB of the built "ports" boot image
+#     (scripts/inspect-dtb-ramoops.py on the artifact).
+#   * CONFIG_PSTORE / PSTORE_RAM / PSTORE_CONSOLE are already =y in the
+#     postmarketOS sdm660 config - read back out of the shipped kernel's own
+#     embedded IKCONFIG, not from the pmaports file.
+#   * 7.2.15 creates the ramoops platform device itself: drivers/of/platform.c
+#     lists "ramoops" in reserved_mem_matches[] and calls
+#     of_platform_device_create() for that reserved-memory child.
+#   * fs/pstore/ram.c sizes the zones as 4 MiB - 128 KiB console - 128 KiB
+#     pmsg = a 3.75 MiB dump area of 128 KiB records.
+#   * PSTORE_CONSOLE registers a console with CON_PRINTBUFFER, so every printk
+#     is copied into the console zone as it happens: a wedged boot's tail is
+#     readable on the NEXT boot as console-ramoops-0 with no panic at all.
+#
+# What is missing is the TRIGGER. A task stuck in D state raises no exception,
+# so kmsg_dump never runs, dmesg-ramoops-0 never appears, and nothing prints
+# the blocked task's stack. The two lines at the bottom of this block turn
+# that silence into a log: after 120 s in D state the kernel panics,
+# kmsg_dump_desc(KMSG_DUMP_PANIC) writes the ring into the dump zone, and
+# because the base config already has CONFIG_PANIC_TIMEOUT=-1 (kernel/panic.c:
+# panic_timeout != 0 -> emergency_restart()) the phone reboots at once - the
+# next boot reads /sys/fs/pstore/dmesg-ramoops-0.
+#
+# The three PSTORE lines are pinned here on purpose even though the base
+# config has them: this file belongs to the device, the base config belongs to
+# pmaports and can change, and losing the capture stack silently is exactly
+# the failure this block exists to prevent.
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+# NOT set here: CONFIG_PSTORE_DEFAULT_KMSG_BYTES (10 KiB per dump). Its Kconfig
+# prompt is `if EXPERT` and CONFIG_EXPERT is off, so a line in this file would
+# be dropped without a word. 10 KiB holds the last ~100 lines; raise it at
+# runtime before a hang with
+#   echo 131072 > /sys/module/pstore/parameters/kmsg_bytes
+# if a dump ever comes back truncated.
+
+# DETECT_HUNG_TASK is `depends on DEBUG_KERNEL` (already =y in the base
+# config) and is "not set" there. BOOTPARAM_HUNG_TASK_PANIC is an int in this
+# tree - "number of hung tasks that trigger the panic" - not a bool.
+#
+# Verified: the config and the DTB reach the built boot image (IKCONFIG and
+# DTB read back from the artifact). NOT verified: that ramoops binds and that
+# a wedged boot really leaves a file - that takes one boot of this image on
+# the phone, then `ls /sys/fs/pstore/` and `dmesg | grep -i -E 'ramoops|pstore'`.
+CONFIG_DETECT_HUNG_TASK=y
+CONFIG_BOOTPARAM_HUNG_TASK_PANIC=1
