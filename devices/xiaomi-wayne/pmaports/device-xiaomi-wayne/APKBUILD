@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=11
+pkgrel=12
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -79,6 +79,8 @@ source="deviceinfo
 	shell.env
 	waydroid-wayne.sh
 	waydroid-wayne.start
+	80-wayne-iio.rules
+	cheip-iio
 	$pkgname.post-install
 	$pkgname.post-upgrade
 	https://gitlab.com/m.01001101.01010110/firmware-xiaomi-jasmine_sprout/-/raw/b23003b2a8fa8f71374c72d69cfdbfd048e63c33/board-2.bin
@@ -95,6 +97,8 @@ a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468
 55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
 e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
+4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
+c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
 141a511e3d95225d404d8dc78d12c2fd14a9efa035c596a954f83a62336f9b718e2aa3998d9a8cde2a8e663ca01cd645fae7b0cc080731f588aa1a5e0fd25ace  device-xiaomi-wayne.post-install
 ff9aa1ba36061700c318673319870c34f45d5e2eb9d1debbb0b3a6024ee0f16df3c766b5bd321dfa0abccf0ac94360d8da0b3ecf34a4516c15c5fa52b41c8  device-xiaomi-wayne.post-upgrade
 424d328ebc8cf56d2112f687ab4f175cdf97cb8eac37e9390b6aeee87c022c6b97b7ad29cb2a1b955a781df02a88cff900cd1495bbcda9029af86754289fefe4  board-2.bin
@@ -161,6 +165,19 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-wifi-nm.sh
 	install -Dm755 "$srcdir"/wayne-wifi-nm.start \
 		"$pkgdir"/etc/local.d/wayne-wifi-nm.start
+	# Auto-rotate: the motion sensors sit behind the ADSP (qcom-smgr) and have
+	# no in_accel_x_raw, so the shell reads their IIO buffer through
+	# /dev/iio:deviceN as the user cheip (group wheel). The kernel creates those
+	# nodes root-only and nothing in the image made them reachable, so the
+	# shell's buffered reader opened nothing and auto-rotate never moved -
+	# silently, with no line in /var/log/cheip-shell.log. The rule is
+	# group-scoped (never world-readable) and matches only qcom-smgr-*; the
+	# helper makes the buffer attributes writable for the same group, because
+	# the char device alone is not enough. See PROGRESS.md.
+	install -Dm644 "$srcdir"/80-wayne-iio.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-wayne-iio.rules
+	install -Dm755 "$srcdir"/cheip-iio \
+		"$pkgdir"/usr/libexec/cheip/cheip-iio
 	# World-regdomain WCN3990 board file, generated at build time from the
 	# pinned jasmine board-2.bin (see build()). Private install path: device
 	# package owns /usr/share/wayne/ath10k/board-2.bin; the jasmine firmware
