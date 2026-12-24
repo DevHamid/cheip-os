@@ -209,6 +209,14 @@ which 292 across 33 AOSP repos are mapped into
    build whose framework half is a real backport. The gate is the next step, and
    its output decides which repos need manual adaptation first.
 
+CI gate result (run 51530858854, `lineage-23.2`, reference port `405b45ad09`):
+independent applicability - `frameworks/base` 59/137, `bionic` 8/16, `art` 6/11,
+`libcore` 2/4, `packages/apps/GmsCompat` 1/1. The sequential apply stops at
+`frameworks/base` patch 2, `bionic` 8, `art` 4, `libcore` 2, while GmsCompat
+applies clean. Read: the app half is already A16-compatible, and the framework
+half is a real but bounded backport (roughly 4 in 10 framework patches apply
+unchanged), not a rewrite.
+
 Offline evidence in this run: `ci/waydroid-gmscompat/selftest.sh` passes
 (conflict reported and aborted clean, clean series applies, missing tree
 detected); `verify-image.py --self-test` passes all seven judgement cases;
