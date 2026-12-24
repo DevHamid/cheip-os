@@ -17,6 +17,7 @@ into the Waydroid system image.
 | `apply-series.sh` | applies the series to a tree, strictly: a conflict stops that repo and is reported |
 | `patch-gate.sh` | clones LineageOS repos at one branch and runs `apply-series.sh` - the cheap "how far is A17 from A16" experiment |
 | `selftest.sh` | offline test of `apply-series.sh` on synthetic git repos |
+| `extract-a16-layer.py` | derives the layer from GrapheneOS A16 source (release tags) per file: NEW / MERGE / SAME / A17_ONLY |
 | `verify-image.py` | checks a built Waydroid image for the layer, the app, the config, and that Google packages stay unprivileged |
 | `manifest.xml` | pinned GrapheneOS projects to add to `.repo/local_manifests/` |
 | `product-fragment.mk` | product integration for the GmsCompat app |

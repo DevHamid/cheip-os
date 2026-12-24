@@ -222,3 +222,31 @@ Offline evidence in this run: `ci/waydroid-gmscompat/selftest.sh` passes
 detected); `verify-image.py --self-test` passes all seven judgement cases;
 `patch-gate.sh --repos system/sepolicy` on `lineage-23.2` reports the first
 patch as CONFLICT, which is the expected shape for a cross-version sepolicy port.
+
+## Discovery 2026-12-24: GrapheneOS A16 source still exists as release tags
+
+GrapheneOS deletes old branches, but never its release tags. Probed by reading
+`build_id.mk` from `GrapheneOS/platform_build` at 2026 tags: `2026061600` is the
+last Android 16 release (`BP4A.251205.006`), `2026061800` is the first Android 17
+one (`CP2A.260605.016`). So the layer can be derived from GrapheneOS's own
+**A16** code instead of backporting A17 patches onto A16.
+
+`ci/waydroid-gmscompat/extract-a16-layer.py` does that file by file: it reads the
+file list from `series.yaml` (the reference A17 port as the map), fetches each
+file from GrapheneOS at the A16 tag and from LineageOS at `lineage-23.2`, and
+classifies it - `NEW` (copy the A16 file verbatim), `MERGE` (both exist and
+differ; a unified diff is written), `SAME` (identical: the A17 patch is
+unnecessary) or `A17_ONLY` (neither tree has it: keep the A17 patch).
+
+Measured on the core repos (tag `2026061600` vs `lineage-23.2`):
+
+| repo | files | NEW | MERGE | SAME | A17_ONLY |
+|---|---|---|---|---|---|
+| frameworks/base | 359 | 129 | 196 | 13 | 21 |
+| art | 9 | 1 | 8 | - | - |
+| bionic | 16 | 1 | 15 | - | - |
+| libcore | 11 | - | 11 | - | - |
+
+This makes the A16-native layer the primary path: ~131 files can be copied as
+is, ~230 need a per-file merge against LineageOS, 13 need nothing, and the
+A17-only remainder keeps the patch series.
