@@ -14,7 +14,17 @@ set -eu
 # time (a second of CPU and 30 MB, felt as lag)
 acmd() {
 	t=$1; shift
-	timeout "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
+	# -k: a frozen container makes lxc-attach ignore the TERM it gets at the
+	# timeout and wait for good (two of them sat for four hours on 24/12,
+	# reparented to init, after Android was frozen under a package query).
+	# SIGKILL cannot be ignored; the container's own processes are asleep in
+	# a frozen container anyway
+	timeout -k 3 "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
+}
+
+# The container's state as lxc sees it: RUNNING, FROZEN, STOPPED...
+android_state() {
+	lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null | tr -d '\r\n'
 }
 
 # Which channel the Android SYSTEM image comes from. Upstream VANILLA unless
@@ -381,19 +391,39 @@ case "${1:-}" in
 				rc-service waydroid-container start
 				# Android below the shell: lower CPU priority for the container
 				# manager (lxc-start and all of Android are its children), so a
-				# start no longer freezes the screen (02/12: load 6 for 2 min)
-				for p in $(pgrep -f "waydroid.*container" 2>/dev/null) $(pidof lxc-start); do
-					renice -n 8 -p "$p" >/dev/null 2>&1
-				done
-				# if memory runs out, Android goes first, never the shell
-				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
+				# start no longer freezes the screen (02/12: load 6 for 2 min).
+				# Those processes do not exist yet at this point - the container
+				# is booted when the session asks the manager for it - so the
+				# renice below ran on nothing and lxc-start went on at nice 0
+				# with Android booting (24/12). This loop waits for it.
+				# The cgroup weight does the same for every thread Android will
+				# ever start, and needs no per-process work: 40 against the
+				# shell's 100 leaves the interface about three quarters of a
+				# contended core while Android boots, and Android all of them
+				# when the interface is idle.
+				(
+					i=0
+					while [ $i -lt 150 ]; do
+						for p in $(pgrep -f "waydroid.*container" 2>/dev/null) $(pidof lxc-start); do
+							renice -n 8 -p "$p" >/dev/null 2>&1
+						done
+						# if memory runs out, Android goes first, never the shell
+						for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
+						f=/sys/fs/cgroup/openrc/lxc.payload.waydroid/cpu.weight
+						if [ -w "$f" ] && [ "$(cat "$f" 2>/dev/null)" != 40 ]; then
+							echo 40 > "$f" 2>/dev/null
+						fi
+						i=$((i+1)); sleep 2
+					done
+				) >/dev/null 2>&1 &
 				# GPU start watched: not up in 10 minutes, back to the CPU
 				if [ ! -e /var/lib/cheip/android-soft ]; then
 					(
 						i=0
 						while [ $i -lt 120 ]; do
 							sleep 5; i=$((i+1))
-							[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] && exit 0
+							case "$(android_state)" in RUNNING|FROZEN) ;; *) continue ;; esac
+							[ "$(timeout -k 3 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] && exit 0
 						done
 						echo "$(date) android: no boot on the GPU, back to SwiftShader" >> /var/log/cheip-android.txt
 						touch /var/lib/cheip/android-soft
@@ -474,7 +504,13 @@ case "${1:-}" in
 				# lxc-attach directly: "waydroid shell" is Python and costs a
 				# second of CPU each time, polled every few seconds it lagged
 				# the whole phone while Android started
-				if [ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
+				# A stopped or frozen container answers nothing: ask lxc first,
+				# or the attach waits and -k is the only way out of it
+				case "$(android_state)" in
+					RUNNING|FROZEN) ;;
+					*) false; exit 1 ;;
+				esac
+				if [ "$(timeout -k 3 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
 					# once per Android data, in the background: its own apps that
 					# Cheip OS does the job of (launcher, clock, gallery, contacts,
 					# camera...) and the services that only woke up at start and
@@ -530,7 +566,19 @@ case "${1:-}" in
 				# again took minutes. The kernel swaps only what it must
 				true ;;
 			pkgs)
-				acmd 20 package list packages --show-versioncode -3 2>/dev/null | tr -d '\r' ;;
+				# Only from a running container: lxc-attach against a stopped
+				# or frozen one waits instead of answering, and that is what
+				# made "Ready at start" give up in silence after a reboot
+				case "$(android_state)" in
+					RUNNING) acmd 20 package list packages --show-versioncode -3 2>/dev/null | tr -d '\r' ;;
+					*) false ;;
+				esac ;;
+			havepkgs)
+				# Does the user have any Android app at all? Read from the
+				# disk, so it answers with the container stopped - which is
+				# exactly when the shell asks it (prewarm, right after boot)
+				A=/var/lib/waydroid/userdata/app
+				[ -d "$A" ] && [ -n "$(ls -A "$A" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ] ;;
 			du)
 				# Settings > Storage: "kilobytes package" for each Android app on
 				# disk (APK, data, its media folder). Works with Android stopped
@@ -625,7 +673,7 @@ case "${1:-}" in
 					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|havepkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
 		esac
 		;;
 	browser)
