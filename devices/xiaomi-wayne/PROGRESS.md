@@ -37,6 +37,8 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 || 51137823362 | Port images | `dbg-wifi/t_9aac33d8` → main `c00541d` | device package builds `board-2.bin` at build time from the pinned jasmine container; installed at `/usr/share/wayne/ath10k/board-2.bin`, overlaid onto the firmware path by the post-install/post-upgrade hooks | **success** — `image (xiaomi-wayne)` 0.6.42; file sha256 `f19dc430…` verified inside the image |
 | 51629508481 | Shell (test e screenshot) | `feat/screen-off-control` `f388e01` | first run of the screen-off control | **failure** — `E0428` in `shell/src/ctl_rotate.rs` (two `mod tests` in one file, pre-existing on main, not from this branch) |
 | 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
+| 51667150629 | Port images | `dbg-pstore/t_85d29e47`, `ui: cheip`, `ubuntu-24.04-arm` | build the wedged-boot capture kernel | **build success, release step red** — the kernel image itself built cleanly and its per-run artifact (id 17805386395) exists; the `Into the release` step died because `gh release view ports` hit an API error and fell through to `create`, which answered 422 "Release.tag_name already exists" five times and never uploaded the image |
+| 51677927038 | Port images | `dbg-pstore/t_85d29e47`, `ui: cheip`, `ubuntu-24.04-arm` | same build with the `ports` guard fixed | **success** — shell, matrix, image all green; boot.img (sha256 6ac57ad4…) published to the `ports` release and verified against the artifact (size, sha256 match) |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -90,22 +92,32 @@ deliberately **not** set — its Kconfig prompt is `if EXPERT`, `CONFIG_EXPERT` 
 off, so the line would be dropped without a word; the 10 KiB default can be
 raised at runtime through `/sys/module/pstore/parameters/kmsg_bytes`.
 
-**4. Status.** Config in `6b9d391`, CI run 51667150629 (`Port images`,
-`dbg-pstore/t_85d29e47`, `ui: cheip`, `ubuntu-24.04-arm`). The artifact check
-and the on-device step are recorded below once the run lands.
+**4. Status.** Config `CONFIG_DETECT_HUNG_TASK=y` +
+`CONFIG_BOOTPARAM_HUNG_TASK_PANIC=1` is committed in `6b9d391` on
+`dbg-pstore/t_85d29e47`, and CI-run image `51677927038` is green and published:
+the ports release now carries `xiaomi-wayne-boot.img` sha256
+`6ac57ad47233fa01a1aff20136a9e26656743c0c0b01e63413d2834cef99b7c5` (22,511,616 B,
+matching the per-run artifact `image-xiaomi-wayne-51677927038`).
+
+Verified against that built image, not the sources: `boot.img` decompresses
+to Image + DTB; its embedded IKCONFIG says PSTORE/RAM/CONSOLE/PMSG =y,
+DETECT_HUNG_TASK=y, BOOTPARAM_HUNG_TASK_PANIC=1, PANIC_TIMEOUT=-1
+(reboot-immediately on this tree), and the DTB carries
+`ramoops@a0000000` reg `<0xa0000000 0x400000>` with 128 KiB console/record/pmsg
+zones. The capture-path strings `ramoops: attached`, `khungtaskd`,
+`for more than %ld seconds`, `hung_task: blocked tasks` are present — all
+ABSENT on the previous ports image (negative control). The three PSTORE lines
+are pinned in `kernel/config-additions` so pmaports cannot silently drop them.
 
 **Boundary, stated plainly.** Nothing here proves `ramoops_probe()` binds on
-this phone or that a wedged boot leaves a file — those are the two things only a
-boot can show. The on-device proof is one boot of this image and then
+this phone or that a wedged boot leaves a file — only a boot can show that.
+The on-device proof is one boot of this image and then
 `ls -la /sys/fs/pstore/` plus `dmesg | grep -i -E 'ramoops|pstore'`; a
 `console-ramoops-0` ending mid-sentence is the wedge point, and a
-`dmesg-ramoops-0` is the blocked task's stack. The phone was running the
-ImmortalWrt 4.19 image (192.168.1.1, `4.19.325-LKGeek-perf-devhamid`) during this
-run, so no cheip boot was performed and the handset was left untouched. For
-reference, that other lane does register the backend —
-`ramoops: attached 0x400000@0xa0000000, ecc: 0/0`, `console [pstore-1] enabled`
-— with an empty `/sys/fs/pstore` on the boot that was observed, which is the
-same "backend up, nothing dumped yet" state this change addresses.
+`dmesg-ramoops-0` is the blocked task's stack. Run this only when the handset
+is free for this lane (one live card at a time on the phone); the phone ran
+ImmortalWrt 4.19 during this whole task and was never flashed here.
+
 
 ## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
 
