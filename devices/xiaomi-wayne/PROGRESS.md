@@ -2974,3 +2974,111 @@ XerlB's `port/xiaomi-nitrogen` also carries an IPA 2.6L + CPU OSM driver
 series (patches 0040-0047) worth mining for the wayne mobile-data card.
 
 CI build re-dispatched on `b125b68` (ui=cheip, devices=xiaomi-wayne).
+
+## 24 December 2026 - charging: the charge loop never saw wayne's charger
+
+**Where the loop actually lives (correction to the card's wording).** There is
+no charge loop in `system/cheip-helper`: `grep -n 'power_supply\|smbb' system/cheip-helper`
+matches one unrelated line (1085). The `smbb-*` charge loop is in
+`system/cheip-shell.initd` `start_pre()` (lines 76-105 on `25e33dd`), the block
+that runs once per boot behind `/run/cheip-loops-started`. That is the file
+that was fixed.
+
+**What wayne exposes, from the driver source (not from memory).**
+`/sys/class/power_supply/pm660-charger` is `drivers/power/supply/qcom_smbx.c`
+(`qcom,pm660-charger` in `smb_match_id_table`; the class name is built as
+`"<match data>-charger"`, `qcom_smbx.c:1096`). Its property list is
+`qcom_smbx.c:410-420`: MANUFACTURER, MODEL_NAME, CURRENT_MAX, CURRENT_NOW,
+VOLTAGE_NOW, STATUS, HEALTH, ONLINE, USB_TYPE, CHARGE_BEHAVIOUR, and
+`smb_property_is_writable()` (`qcom_smbx.c:785-795`) marks exactly three
+writable: STATUS, CURRENT_MAX, CHARGE_BEHAVIOUR.
+
+`/sys/class/power_supply/qcom-battery` is `pmi8998_fg.c` (DT `pm660_fg`,
+compatible `qcom,pmi8998-fg`, `pm660.dtsi:206`; desc name `"qcom-battery"`,
+`pmi8998_fg.c:395-396`). Properties `pmi8998_fg.c:306-316`: STATUS,
+TECHNOLOGY, CAPACITY, CURRENT_NOW, VOLTAGE_NOW, PRESENT, TEMP, TEMP_MIN/MAX,
+TEMP_ALERT_MIN/MAX. The driver has **no `set_property` at all**, so every one
+of those is read-only, and it exposes **no `constant_charge_current_max`**.
+
+**The input-current limit, and what is really writable.** On wayne the only
+writable input knob is `pm660-charger/current_max`, and it is not a readback
+of itself:
+
+- `smb_set_property()` -> `smb_set_current_limit()` writes
+  `USBIN_CURRENT_LIMIT_CFG` (0x370) as `val / CURRENT_SCALE_FACTOR`
+  (`qcom_smbx.c:576-578`, factor 25000 at `:354`);
+- `smb_get_property(CURRENT_MAX)` -> `smb_get_current_limit()` reads
+  `ICL_STATUS` (0x607) and multiplies by the same factor (`qcom_smbx.c:560-563`).
+
+So the number the file shows is AICL's settled value, not the programmed limit
+(the note at the top of this file already recorded the same conclusion from a
+live session). Consequence for the helper: comparing the readback against the
+value to write is meaningless on this driver, so the loop **writes it every
+pass** while the cable is in. 1.5 A is the driver's own
+`DCP_CURRENT_UA`/`CURRENT_MAX_UA` (`qcom_smbx.c:350-351`), which is also what
+`smb_status_change_work()` picks for CDP and what a DT battery with no
+`constant-charge-current-max-microamp` defaults to (`qcom_smbx.c:1112-1113`);
+SDP (a PC port) gets 500 mA from the driver, and that is the value the old
+loop never overrode because it only knew `smbb-*` names.
+**The limit is a programmed cap, not a promise**: with AICL enabled at probe
+(`USBIN_AICL_OPTIONS_CFG`, 0x380) the charger backs the input down to whatever
+the port can hold, which is exactly the ~100-225 mA seen on the PC's USB port.
+A higher `current_max` therefore removes a software ceiling; it cannot make a
+sagging port deliver more. That part still needs a wall charger to be measured.
+
+The charge current *into the pack* is not settable from userspace on either
+driver: it comes from the DT `simple-battery` node
+(`sdm660-xiaomi-jasmine.dts:45-50`, which sets no
+`constant-charge-current-max-microamp`), so it falls back to `DCP_CURRENT_UA`.
+`constant_charge_current_max` is therefore documented as **absent**, not
+"writable but ignored".
+
+**The fuel gauge is a module.** `CONFIG_BATTERY_PMI8998_FG=m`
+(`kernel/config-additions:27`), so `qcom-battery` only exists after
+`modprobe pmi8998_fg`; the boot loop now asks for it (and for `qcom_smbx`,
+a no-op where the charger is built in).
+
+**What changed** (`system/cheip-shell.initd`):
+
+1. the modprobe list gains `pmi8998_fg qcom_smbx`;
+2. a second knob block sets `pm660-charger/current_max` (and
+   `pmi8998-charger`, the same driver's other match) to 1500000 while
+   `online` is 1, unconditionally, with the register asymmetry above written
+   into the comment;
+3. the charger log loop now walks `/sys/class/power_supply/*` instead of
+   `smbb-*`, printing type/status/online/usb_type/capacity/current_now/
+   voltage_now as well as the Lumia-only fields, and the dmesg grep matches
+   `smbb|smbx|pm660|pmi8998`. The Lumia writes are unchanged.
+
+**Verification (offline - the handset was not reachable).**
+
+- `sh -n`, `dash -n`, `bash -n` on the changed init script: all clean.
+- `devices/xiaomi-wayne/tools/charge-loop-test.sh` extracts the real loop body
+  from the init script (it does not retype it) and runs it against a fake
+  `/sys/class/power_supply`: 7/7 cases pass - wayne cable in sets
+  `current_max=1500000` and logs both `pm660-charger:` and
+  `qcom-battery: ... cap 0 in -185000uA`; wayne cable out leaves 500000
+  untouched; the Lumia tree still gets 1000000 on
+  `smbb-usbin/charge_control_limit` and `smbb-bif/current_max` plus the
+  `stop voltage 4400000 uV, present 1` line.
+- **Live check not possible on 24 Dec:** serial `884402d` is absent from
+  `adb devices` (the only entry is `172.16.42.1:5555 offline`), the
+  `cheip@172.16.42.1` SSH command returns nothing, and the single USB-gadget
+  NIC on the PC (`enxcef32c0d6244`, 192.168.1.214, route to 172.16.42.1 via
+  192.168.1.1) belongs to the OpenWrt unit, not this handset. The card's own
+  note (0% battery, discharging) is consistent with a phone that is simply
+  off. The first boot of this image is what proves the loop in
+  `/var/log/cheip-charger.txt`.
+
+**Credit.** The register-level semantics are from `qcom_smbx.c` in this tree
+(module author Casey Connolly, `MODULE_AUTHOR`, qcom_smbx.c:1230). The
+`pm660-charger`/`qcom-battery` pair and the `charge_behaviour`/`capacity`
+names were already used in-repo by `devices/xiaomi-lavender/pkg/lavender-charge-limit`
+(80% limit daemon, same PM660), which is the prior art this loop follows.
+
+**Still open.** (a) Whether AICL lets this PC port give more than ~225 mA - a
+wall-charger measurement, not a code change. (b) `shell/src/system.rs:1129`
+(`usb_diag()`) still reads only `smbb-usbin` for its `vbus` field, so the
+diagnostic line shows an empty vbus on wayne; the battery level itself is
+already generic (`system.rs:20-31`) and works. (c) An 80% smart-charge limit
+for wayne would be the lavender daemon's job, not this loop's.
