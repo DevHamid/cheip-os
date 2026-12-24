@@ -2281,6 +2281,39 @@ Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
 `1f67a68`), and the rolex-specific `volume-top` / `charge-led` /
 `gpu-firmware` branches.
 
+### CPU parity (t_eee3bf9a), 2026-12-24
+
+Measured on the phone (kernel `7.2.15-sdm660` `#3-xiaomi-wayne` built
+2026-12-22 18:07:39 UTC; read-only sysfs plus one reversible, trap-restored
+pinned-cap test - no image flashed, no partition written):
+
+- cpu.freq PASS: policy0 21 OPPs `300000-1824000`, policy1 28 advertised
+  OPPs `300000-2342400`, both `cpufreq-dt`/`schedutil`. Pinned-cap test:
+  `scaling_max_freq=300000` held under four busy loops; releasing under load
+  lifted the clusters to `1171200/2035200`. Register readback via
+  `clk_summary` confirms the OSM clock follows the cap exactly
+  (300/300 MHz pinned; 1401600/2208000 after release).
+- cpu.idle PASS: driver `psci_idle`, governor `menu`, two states per CPU
+  (WFI + `cpu-sleep-N-0` retention, `arm,psci-suspend-param = 0x2`); the
+  power-collapse states were already dropped by patch
+  `0002-arm64-dts-qcom-sdm630-keep-only-retention-idle-state.patch` (the
+  E7 interim fix). Deeper state IS entered: cpu0 `cpu-sleep-0-0`
+  3,112,775 entries / 77.0 ks (~99% of idle time); zero entries under load
+  (as expected). Firmware still denies PC mode (`failed to set PC mode: -3`)
+  but OSI mode is used, so that is benign.
+- PR #239: `kernel/0004-clk-qcom-sdm660-cpu-osm-driver.patch` is byte-
+  identical to PR head `9c7be88`. It loads on wayne (speedbin 1), both
+  clusters enable, and DVFS controls the hardware. Verdict: works, with one
+  correction found below.
+- Defect found (corrected in CPUFREQ.md): wayne fuses speedbin 1, whose
+  `qcom,perfcl-speedbin1-v0` LUT has 26 rows max `2208000 kHz`, while
+  `cpu_perf_sdm660_opp_table` advertises 28 rates to `2342400 kHz`; the top
+  three perfcl OPPs program `2208 MHz` instead. Fix staged as
+  `kernel/0010-arm64-dts-qcom-sdm660-perfcl-opp-match-speedbin1.patch`
+  (applies cleanly on top of patch 0004 against the fork base; verified by
+  apply test). Pending: port-image CI build, then flash + on-device
+  re-verify (owner decision - flashing is a device-test step).
+
 ## 24 December 2026 - Skia shell deployed to the phone; input lag reduced, glyphs still unverified
 
 ### Deploy (2026-12-24 07:13 UTC)
