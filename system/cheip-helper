@@ -920,6 +920,19 @@ case "${1:-}" in
 		# Bluetooth: now if it is on, and at every power on (see bluetooth on)
 		timeout 6 bluetoothctl system-alias "$n" >/dev/null 2>&1
 		;;
+	charge-limit)
+		# Battery protection (Settings > Battery): the level where the kernel
+		# stops charging, 100 = no limit. The kernel forgets it at power off:
+		# saved here, "apply" sets it again at the next start
+		F=/var/lib/cheip/charge-limit
+		v=${2:-}
+		if [ "$v" = apply ]; then [ -s $F ] || exit 0; v=$(cat $F); fi
+		case "$v" in 80|85|90|95|100) ;; *) echo "uso: charge-limit 80|85|90|95|100|apply" >&2; exit 2 ;; esac
+		mkdir -p /var/lib/cheip; echo "$v" > $F
+		for f in /sys/class/power_supply/*/charge_control_end_threshold; do
+			[ ! -e "$f" ] || echo "$v" > "$f"
+		done
+		;;
 	deepsleep)
 		# CPU deep sleep (device tree, from the next start), armed for a test
 		# run like the overclock: a crash before "deepsleep ok" turns it off

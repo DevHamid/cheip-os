@@ -99,6 +99,10 @@ export global Sys {
     in property <string> bat-health: "";
     in property <string> bat-cycles: "";
     in-out property <int> saver-auto: 15;
+    // where the kernel stops charging (100: no limit); 0: the charger driver
+    // has no such setting and Battery protection stays hidden
+    in-out property <int> charge-limit: 0;
+    callback set-charge-limit(int);
     in-out property <int> low-warn: 15;
     // System page: live clocks and swap (limited while Battery Saver is on)
     in property <string> cpu-clock: "";

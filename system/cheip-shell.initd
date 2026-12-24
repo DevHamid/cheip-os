@@ -185,6 +185,8 @@ start_pre() {
 		# Top speed from Settings > System > Performance, Battery Saver
 		# (cores and caps), screen-on floor: all in one place
 		/usr/libexec/cheip/cheip-helper cpu-apply
+		# Battery protection chosen in Settings
+		/usr/libexec/cheip/cheip-helper charge-limit apply
 		# the shell is the last thing the kernel kills when memory runs out
 		for p in $(pidof cheip-shell); do echo -800 > /proc/$p/oom_score_adj 2>/dev/null; done
 		# and the first for the CPU: touch and frames stay smooth while

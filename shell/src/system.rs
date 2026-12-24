@@ -17,6 +17,15 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
     v
 }
 
+/// The level where the kernel stops charging (100: no limit), 0 when the
+/// charger driver has no charge_control_end_threshold
+pub fn charge_limit() -> i32 {
+    class_dirs("power_supply")
+        .iter()
+        .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
+        .unwrap_or(0)
+}
+
 /// (percentuale, in carica)
 pub fn battery() -> Option<(i32, bool)> {
     for d in class_dirs("power_supply") {

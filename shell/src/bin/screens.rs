@@ -232,6 +232,7 @@ fn main() {
         set.invoke_open_page("sound".into());
         ctx.advance(120);
         ctx.shot("settings-sliding");
+        ui.global::<Sys>().set_charge_limit(80);
         ctx.advance(600);
         for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "network,wifi,devices,apps,apps_all,notifications,battery,storage,sound,display,nightlight,style,a11y,security,lockscreen,location,android,system,gestures,keyboard,datetime,update,reset,developer,about".into()).split(',') {
             set.invoke_open_page(p.into());

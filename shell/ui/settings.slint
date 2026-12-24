@@ -703,8 +703,24 @@ export component SettingsApp inherits Rectangle {
             TouchArea { clicked => { Sys.standby-sheet = true; } }
         }
         Header { text: @tr("Battery health"); }
-        InfoItem { first: true; last: Sys.bat-cycles == ""; label: @tr("Health"); value: Sys.bat-health; }
-        if Sys.bat-cycles != "": InfoItem { last: true; label: @tr("Charge cycles"); value: Sys.bat-cycles; }
+        InfoItem { first: true; last: Sys.bat-cycles == "" && Sys.charge-limit == 0; label: @tr("Health"); value: Sys.bat-health; }
+        if Sys.bat-cycles != "": InfoItem { last: Sys.charge-limit == 0; label: @tr("Charge cycles"); value: Sys.bat-cycles; }
+        if Sys.charge-limit > 0: GroupItem {
+            last: true; height: 124px;
+            Text { x: 20px; y: 16px; text: @tr("Protect battery"); color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+            Text {
+                x: 20px; y: 40px; width: parent.width - 40px;
+                text: Sys.charge-limit == 100 ? @tr("Charges to 100%") : @tr("Stops charging at {}%", Sys.charge-limit);
+                color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
+            }
+            Segmented {
+                x: 16px; y: 68px; width: parent.width - 32px;
+                items: [@tr("Off"), "80%", "85%", "90%", "95%"];
+                // a level set elsewhere (another number) selects nothing
+                selected: Sys.charge-limit == 100 ? 0 : Sys.charge-limit >= 80 && mod(Sys.charge-limit, 5) == 0 ? (Sys.charge-limit - 75) / 5 : -1;
+                picked(i) => { Sys.set-charge-limit(i == 0 ? 100 : 75 + 5 * i); }
+            }
+        }
     }
 
     if root.live == "storage": Page {
