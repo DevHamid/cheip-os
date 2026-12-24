@@ -46,7 +46,8 @@ the feedback loop while the image lane is being fixed.
 **1. What the handset is actually running.** No shell access (below), so the one
 surviving channel is the shell's read-only web page on port 80 — it rebuilds
 `/run/cheip-www/log.txt` every 20 s with the kernel line, `/var/log/cheip-*.txt`
-and `/var/lib/waydroid/waydroid.log`. Read at 20:12 UTC:
+and `/var/lib/waydroid/waydroid.log`. Read at 20:12 UTC (verbatim excerpt of
+the parts quoted here: `docs/evidence/wayne-phone-state-20261224.txt`):
 
 - `==  7.2.15-sdm660 Thu Dec 24 18:38:38 UTC 2026` — the running kernel is the
   image built today at 18:38, so the handset was re-imaged after the Skia deploy.

@@ -1,0 +1,109 @@
+# what the handset published over its own read-only status page
+#
+# source : http://172.16.42.1/log.txt, fetched from the PC hop (100.86.22.114)
+# when   : 2026-12-24 20:12 UTC
+# why    : no shell was reachable (port 22 offers publickey only and refuses
+#          every key this box holds; adb empty; 5555 closed). This page is the
+#          shell's own dump, rebuilt every 20 s, so it is the phone's own
+#          words about which image it runs and what the container did.
+#
+# The file below is the page verbatim, trimmed to the parts this record cites:
+# the kernel/build header, the status lines, the android section (waydroid.log
+# and waydroid.cfg) and memory. Lines are unmodified.
+
+==  7.2.15-sdm660 Thu Dec 24 18:38:38 UTC 2026
+
+== /var/log/cheip-warm-test.txt
+shell_log_offset=10484
+1798135728 load=0.03 lxc=FROZEN ss=21991 launcher=22579 shell=25794 lag=0 worst=0
+1798135731 load=0.03 lxc=FROZEN ss=21991 launcher=22579 shell=25794 lag=0 worst=0
+1798135733 load=0.03 lxc=FROZEN ss=21991 launcher=22579 shell=25794 lag=0 worst=0
+1798135735 load=0.02 lxc=FROZEN ss=21991 launcher=22579 shell=25794 lag=0 worst=0
+1798135737 load=0.02 lxc=FROZEN ss=21991 launcher=22579 shell=25794 lag=0 worst=0
+
+== android
+-- /var/lib/waydroid/waydroid.log
+(15113) [Thu, 24 Dec 2026 13:01:50] % chmod 777 -R /dev/dma_heap/default_cma_region
+(15113) [Thu, 24 Dec 2026 13:01:50] % chmod 777 -R /dev/dma_heap/system
+(15113) [Thu, 24 Dec 2026 13:01:50] % mv /var/lib/waydroid/config_session /var/lib/waydroid/lxc/waydroid
+(15113) [Thu, 24 Dec 2026 13:01:50] % mount -o ro /usr/share/waydroid-extra/images/system.img /var/lib/waydroid/rootfs
+(15113) [Thu, 24 Dec 2026 13:01:50] % mkdir -p /var/lib/waydroid/overlay_work/system
+(15113) [Thu, 24 Dec 2026 13:01:50] % mount -t overlay -o ro,lowerdir=/var/lib/waydroid/overlay:/var/lib/waydroid/rootfs,upperdir=/var/lib/waydroid/overlay_rw/system,workdir=/var/lib/waydroid/overlay_work/system,xino=off overlay /var/lib/waydroid/rootfs
+(15113) [Thu, 24 Dec 2026 13:01:50] % mount -o ro /usr/share/waydroid-extra/images/vendor.img /var/lib/waydroid/rootfs/vendor
+(15113) [Thu, 24 Dec 2026 13:01:50] % mkdir -p /var/lib/waydroid/overlay_work/vendor
+(15113) [Thu, 24 Dec 2026 13:01:50] % mount -t overlay -o ro,lowerdir=/var/lib/waydroid/overlay/vendor:/var/lib/waydroid/rootfs/vendor,upperdir=/var/lib/waydroid/overlay_rw/vendor,workdir=/var/lib/waydroid/overlay_work/vendor,xino=off overlay /var/lib/waydroid/rootfs/vendor
+(15113) [Thu, 24 Dec 2026 13:01:50] % mount -o bind /var/lib/waydroid/waydroid.prop /var/lib/waydroid/rootfs/vendor/waydroid.prop
+(15113) [Thu, 24 Dec 2026 13:01:50] Save config: /var/lib/waydroid/waydroid.cfg
+(15113) [Thu, 24 Dec 2026 13:01:50] % lxc-start -P /var/lib/waydroid/lxc -F -n waydroid -- /init
+(15113) [Thu, 24 Dec 2026 13:01:50] New background process: pid=21586, output=background
+(15113) [Thu, 24 Dec 2026 13:01:50] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 13:01:50] lxc-start: waydroid: ../src/lxc/cgroups/cgfsng.c: __cgfsng_delegate_controllers: 3040 Resource busy - Could not enable "+cpuset +cpu +io +memory +hugetlb +pids +misc +dmem" controllers in the unified cgroup 8
+(15113) [Thu, 24 Dec 2026 13:01:51] lxc-start: waydroid: ../src/lxc/cgroups/cgfsng.c: __cgfsng_delegate_controllers: 3040 Resource busy - Could not enable "+cpuset +cpu +io +memory +hugetlb +pids +misc +dmem" controllers in the unified cgroup 8
+(15113) [Thu, 24 Dec 2026 13:01:51] RUNNING
+(15113) [Thu, 24 Dec 2026 13:02:40] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 13:02:40] RUNNING
+(15113) [Thu, 24 Dec 2026 13:03:31] waydroidhardware: Received transaction: 3
+(15113) [Thu, 24 Dec 2026 13:03:31] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 13:03:31] RUNNING
+(15113) [Thu, 24 Dec 2026 13:03:31] % lxc-freeze -P /var/lib/waydroid/lxc -n waydroid
+(15113) [Thu, 24 Dec 2026 13:03:31] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 13:03:31] FROZEN
+(15113) [Thu, 24 Dec 2026 13:21:57] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 13:21:57] FROZEN
+(15113) [Thu, 24 Dec 2026 17:05:48] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 17:05:48] FROZEN
+(15113) [Thu, 24 Dec 2026 17:06:24] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 17:06:24] FROZEN
+(15113) [Thu, 24 Dec 2026 17:37:39] lxc-start: waydroid: ../src/lxc/af_unix.c: lxc_abstract_unix_rcv_credential: 467 Permission denied - Message denied for '10000/10000'
+(15113) [Thu, 24 Dec 2026 17:37:39] lxc-start: waydroid: ../src/lxc/commands.c: lxc_cmd_handler: 2037 Permission denied - Failed to receive data on command socket for command "get_init_pid"
+(15113) [Thu, 24 Dec 2026 17:37:39] lxc-start: waydroid: ../src/lxc/af_unix.c: lxc_abstract_unix_rcv_credential: 467 Permission denied - Message denied for '10000/10000'
+(15113) [Thu, 24 Dec 2026 17:37:39] lxc-start: waydroid: ../src/lxc/commands.c: lxc_cmd_handler: 2037 Permission denied - Failed to receive data on command socket for command "get_init_pid"
+(15113) [Thu, 24 Dec 2026 18:08:56] lxc-start: waydroid: ../src/lxc/af_unix.c: lxc_abstract_unix_rcv_credential: 467 Permission denied - Message denied for '10000/10000'
+(15113) [Thu, 24 Dec 2026 18:08:56] lxc-start: waydroid: ../src/lxc/commands.c: lxc_cmd_handler: 2037 Permission denied - Failed to receive data on command socket for command "get_init_pid"
+(15113) [Thu, 24 Dec 2026 18:10:41] Stopping container
+(15113) [Thu, 24 Dec 2026 18:10:41] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 18:10:41] FROZEN
+(15113) [Thu, 24 Dec 2026 18:10:41] % lxc-stop -P /var/lib/waydroid/lxc -n waydroid -k
+(15113) [Thu, 24 Dec 2026 18:10:42] lxc-start: waydroid: ../src/lxc/utils.c: run_buffer: 569 Script exited with status 126
+(15113) [Thu, 24 Dec 2026 18:10:42] lxc-start: waydroid: ../src/lxc/start.c: lxc_end: 1178 Failed to run lxc.hook.post-stop for container "waydroid"
+(15113) [Thu, 24 Dec 2026 18:10:42] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(15113) [Thu, 24 Dec 2026 18:10:42] STOPPED
+(15113) [Thu, 24 Dec 2026 18:10:42] % /usr/lib/waydroid/data/scripts/waydroid-net.sh stop
+(15113) [Thu, 24 Dec 2026 18:10:42] vnic is waydroid0
+(15113) [Thu, 24 Dec 2026 18:10:42] % umount /var/lib/waydroid/rootfs/vendor/waydroid.prop
+(15113) [Thu, 24 Dec 2026 18:10:42] % umount /var/lib/waydroid/rootfs/vendor
+(15113) [Thu, 24 Dec 2026 18:10:42] % umount /var/lib/waydroid/rootfs/vendor
+(15113) [Thu, 24 Dec 2026 18:10:42] % umount /var/lib/waydroid/rootfs
+(15113) [Thu, 24 Dec 2026 18:10:42] % umount /var/lib/waydroid/rootfs
+(15113) [Thu, 24 Dec 2026 18:10:42] Terminating session because the container was stopped
+(28407) [Thu, 24 Dec 2026 18:10:44] Stopping container
+(28407) [Thu, 24 Dec 2026 18:10:44] Hardware service is not even started
+(28407) [Thu, 24 Dec 2026 18:10:44] % lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH
+(28407) [Thu, 24 Dec 2026 18:10:44] STOPPED
+(28407) [Thu, 24 Dec 2026 18:10:44] % /usr/lib/waydroid/data/scripts/waydroid-net.sh stop
+(28407) [Thu, 24 Dec 2026 18:10:44] vnic is waydroid0
+(28407) [Thu, 24 Dec 2026 18:10:44] waydroid-net isn't running
+[waydroid]
+arch = arm64
+vendor_type = MAINLINE
+system_datetime = 0
+vendor_datetime = 0
+suspend_action = freeze
+mount_overlays = True
+auto_adb = False
+images_path = /usr/share/waydroid-extra/images
+binder = binder
+vndbinder = vndbinder
+hwbinder = hwbinder
+system_ota = None
+vendor_ota = None
+binder_protocol = aidl3
+service_manager_protocol = aidl3
+[properties]
+
+== memory
+              total        used        free      shared  buff/cache   available
+Mem:           3594         198        2955         151         441        2982
+Swap:          3072           0        3072
+some avg10=0.00 avg60=0.00 avg300=0.00 total=714
+full avg10=0.00 avg60=0.00 avg300=0.00 total=209
