@@ -163,6 +163,21 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 - **One panel in the device tree.** If this unit shipped a BOE panel instead of
   the Tianma TL060FVXS16-00, the screen stays black on boot while everything
   else works.
+- **A boot that hangs now leaves a note.** The phone's RAM already had a small
+  reserved patch kept aside for the last thing the kernel printed
+  (pstore/ramoops: the upstream jasmine DTS node `ramoops@a0000000`, 4 MiB,
+  split 128 KiB console / 128 KiB record / 128 KiB pmsg, and `CONFIG_PSTORE`,
+  `CONFIG_PSTORE_RAM`, `CONFIG_PSTORE_CONSOLE` =y in the shipped image). What
+  was missing is what turns a silent hang into a written note: a task stuck in
+  uninterruptible sleep raises no exception, so nothing is ever dumped.
+  `CONFIG_DETECT_HUNG_TASK` + `CONFIG_BOOTPARAM_HUNG_TASK_PANIC` in
+  `kernel/config-additions` panic after 120 s in D state, and
+  `CONFIG_PANIC_TIMEOUT=-1` (base config) reboots at once, so the next boot
+  reads `/sys/fs/pstore/dmesg-ramoops-0` (the blocked task's stack) and
+  `console-ramoops-0` (the console tail — written continuously, so it exists
+  after any reboot, not only after a panic). Read them with
+  `cat /sys/fs/pstore/*`; a `console-ramoops-0` that ends mid-sentence is the
+  point where the boot stopped.
 
 ## Inside this folder
 

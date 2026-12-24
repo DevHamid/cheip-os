@@ -41,6 +41,72 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-24 (late) — a wedged boot gets a witness: ramoops was already there, the trigger was not
+
+Follow-up to the boot wedge in t_2042d514. The task said "wayne's DT has no
+ramoops/pstore". It does. The premise was checked against the shipped artifact
+before anything was written, and the missing half turned out to be the trigger,
+not the storage.
+
+**1. What is already in the image (read out of the artifact, not the sources).**
+The published `xiaomi-wayne-boot.img` from the `ports` release:
+
+- Its kernel payload is a gzip member plus an appended DTB. Feeding it to
+  `scripts/inspect-dtb-ramoops.py` prints
+  `compatible = ramoops`, `reg = <0xa0000000 0x400000>`,
+  `console-size = 0x20000`, `record-size = 0x20000`, `pmsg-size = 0x20000`.
+  So the node is in the built DTB, inherited through
+  `sdm660-xiaomi-wayne.dts` → `sdm660-xiaomi-jasmine.dts`.
+- The same payload carries an embedded IKCONFIG (`IKCFG_ST`/`IKCFG_ED`
+  around a gzip member — `/proc/config.gz` is on). Decompressed, it says
+  `CONFIG_PSTORE=y`, `CONFIG_PSTORE_RAM=y`, `CONFIG_PSTORE_CONSOLE=y`,
+  `CONFIG_PSTORE_PMSG=y`, `CONFIG_PANIC_TIMEOUT=-1`.
+
+**2. Why that still leaves `/sys/fs/pstore` empty after a wedge.** The chain
+is complete on the storage side — 7.2.15 creates the platform device itself
+(`drivers/of/platform.c` lists `ramoops` in `reserved_mem_matches[]` and calls
+`of_platform_device_create()`), `fs/pstore/ram.c` sizes the zones
+(4 MiB − 128 KiB console − 128 KiB pmsg = a 3.75 MiB dump area of 128 KiB
+records), and `PSTORE_CONSOLE` registers a `CON_PRINTBUFFER` console, so the
+console tail is copied into the console zone as the boot prints and is readable
+on the next boot as `console-ramoops-0` with no panic at all. What a silent
+hang never does is raise an exception: a task stuck in uninterruptible sleep
+prints nothing, `kmsg_dump` never runs, `dmesg-ramoops-0` never appears, and the
+blocked task's stack is never recorded. `CONFIG_DETECT_HUNG_TASK` was
+`not set` in the base config, so nothing was watching for it.
+
+**3. The change (`kernel/config-additions`).** `CONFIG_DETECT_HUNG_TASK=y` and
+`CONFIG_BOOTPARAM_HUNG_TASK_PANIC=1` (an int in this tree — the number of hung
+tasks that triggers the panic, not a bool) turn the silence into a panic after
+120 s in D state. `CONFIG_PANIC_TIMEOUT=-1` is already in the base config and
+means *reboot immediately* here (`kernel/panic.c`: `if (panic_timeout != 0)
+emergency_restart()`, and `kmsg_dump_desc(KMSG_DUMP_PANIC, ...)` runs first), so
+the phone reboots once with the dump already in RAM and the next boot reads
+`dmesg-ramoops-0`. `CONFIG_PSTORE`, `CONFIG_PSTORE_RAM` and
+`CONFIG_PSTORE_CONSOLE` are pinned in the same file: the base config is
+pmaports', it can change, and losing the capture stack silently is the failure
+this block exists to prevent. `CONFIG_PSTORE_DEFAULT_KMSG_BYTES` is
+deliberately **not** set — its Kconfig prompt is `if EXPERT`, `CONFIG_EXPERT` is
+off, so the line would be dropped without a word; the 10 KiB default can be
+raised at runtime through `/sys/module/pstore/parameters/kmsg_bytes`.
+
+**4. Status.** Config in `6b9d391`, CI run 51667150629 (`Port images`,
+`dbg-pstore/t_85d29e47`, `ui: cheip`, `ubuntu-24.04-arm`). The artifact check
+and the on-device step are recorded below once the run lands.
+
+**Boundary, stated plainly.** Nothing here proves `ramoops_probe()` binds on
+this phone or that a wedged boot leaves a file — those are the two things only a
+boot can show. The on-device proof is one boot of this image and then
+`ls -la /sys/fs/pstore/` plus `dmesg | grep -i -E 'ramoops|pstore'`; a
+`console-ramoops-0` ending mid-sentence is the wedge point, and a
+`dmesg-ramoops-0` is the blocked task's stack. The phone was running the
+ImmortalWrt 4.19 image (192.168.1.1, `4.19.325-LKGeek-perf-devhamid`) during this
+run, so no cheip boot was performed and the handset was left untouched. For
+reference, that other lane does register the backend —
+`ramoops: attached 0x400000@0xa0000000, ecc: 0/0`, `console [pstore-1] enabled`
+— with an empty `/sys/fs/pstore` on the boot that was observed, which is the
+same "backend up, nothing dumped yet" state this change addresses.
+
 ## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
 
 **1. What the handset is actually running.** No shell access (below), so the one
