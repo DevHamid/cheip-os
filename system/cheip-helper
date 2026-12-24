@@ -460,6 +460,11 @@ case "${1:-}" in
 			# Inside Android: these need root (waydroid shell), the shell runs as
 			# the user. 0.5.5 called them directly: they failed in silence and
 			# apps stayed on "Opening", removals on "Removing"
+			running)
+				# The container itself: lxc state, not any leftover
+				# session process (one can outlive a stopped container
+				# and then android_session() lies about Android being up)
+				[ "$(android_state)" = RUNNING ] ;;
 			booted)
 				# lxc-attach directly: "waydroid shell" is Python and costs a
 				# second of CPU each time, polled every few seconds it lagged

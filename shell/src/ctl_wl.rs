@@ -141,7 +141,11 @@ pub fn ensure_android() {
     // Android sleeps (container frozen) after a while with no apps: wake it
     // first, or an install waits forever on a frozen container
     android_freeze(false);
-    if android_session() {
+    // A `waydroid session start` process can outlive its container (it was
+    // frozen or stopped): android_session() alone would claim Android is up
+    // while nothing runs, and prewarm would give up forever. Gate on the
+    // container state too
+    if android_session() && crate::system::helper(&["android", "running"]) {
         return;
     }
     let Some(socket) = SOCKET.lock().ok().and_then(|s| s.clone()) else { return };
@@ -167,7 +171,12 @@ pub fn ensure_android() {
             }
         }
     }
-    crate::system::helper(&["android", "start"]);
+    // The container itself only needs starting when it is not up: a stopped
+    // container with a leftover session process would otherwise look "up"
+    // to android_session() and nothing would ever (re)start it
+    if !crate::system::helper(&["android", "running"]) {
+        crate::system::helper(&["android", "start"]);
+    }
     // its output kept for the phone report (Android not starting is hard
     // to see otherwise)
     let log = std::env::var("XDG_RUNTIME_DIR").map(|d| format!("{d}/cheip-waydroid-session.log")).unwrap_or_else(|_| "/tmp/cheip-waydroid-session.log".into());
@@ -221,7 +230,7 @@ fn prewarm_android() {
         // running container (lxc-attach) made this answer "no apps" whenever
         // the container was stopped - which is every boot - so "Ready at
         // start" silently did nothing at all (24/12)
-        if !crate::system::helper(&["android", "havepkgs"]) || android_session() {
+        if !crate::system::helper(&["android", "havepkgs"]) {
             return;
         }
         eprintln!("android: starting in the background");
