@@ -3335,3 +3335,35 @@ whatever rate the RCG actually holds. No fix staged; candidate for its own card.
 Still not measurable without a shell: cpufreq/cpuidle/thermal sysfs values (the last live
 cpufreq read, 2026-12-24 03:39 UTC, is quoted in the triage file), `eglinfo` renderer, and
 the FE→BE audio route. The triage file lists the exact commands.
+
+## 24 December 2026 (evening) - IIO light channel declared in qcom_smgr_prox (0010), built into the image; device verification pending
+
+Card `t_983cf540` (follow-up of `t_143f4c69`), kernel `7.2.15-sdm660`, wayne (Mi 6X).
+
+**Patch `devices/xiaomi-wayne/kernel/0010-iio-proximity-qcom_smgr_prox-declare-the-LTR578-light-channel.patch`** (applied to upstream `v7.2.15-sdm660`, which is the phone's kernel):
+
+- `drivers/iio/proximity/qcom_smgr_prox.c`: declares `IIO_LIGHT` (illuminance, the type the core names `in_illuminance_*`) at `scan_index 1`, `u32/32` LE, `SCALE` only. The record stays 16 bytes - proximity at offset 0, illuminance at offset 4, timestamp at offset 8 - so a consumer that reads only the proximity channel sees the same layout as before (`iio_compute_scan_bytes` aligns the timestamp to its 8-byte storage).
+- `drivers/iio/common/qcom_smgr/qcom_smgr.c`: requests `SNS_SMGR_DATA_TYPE_SECONDARY` as well when the sensor is a prox+light part with two data types (the LTR578 reports `0x28,0` and `0x28,1`), so the light value arrives as a sample of its own. If the ADSP refuses the second item the request retries with the primary alone - proximity cannot regress. Every other sensor keeps one item.
+- `include/linux/iio/common/qcom_smgr.h`: the header comment now states `SNS_SMGR_DATA_TYPE_SECONDARY` is used by the LTR578 (it used to say only the primary is used).
+
+Why `IIO_LIGHT`, not `IIO_ILLUMINANCE`: this tree has `IIO_LIGHT` for illuminance (checked against `include/uapi/linux/iio/types.h`); `IIO_ILLUMINANCE` does not exist here - the first version of the patch failed compilation for that reason (CI run 51644042508, step "Device kernel and image").
+
+**Build evidence**, port-images run 51644042508 on `cheip-os` main@524a3fc: `edge/linux-xiaomi-wayne-7.2.15-r2.apk` built successfully (patch applied cleanly to all three files). Modules extracted from the built rootfs image (artifact `image-xiaomi-wayne-51644042508`, streamed out of `xiaomi-wayne.img.xz` without decompressing it to disk):
+
+| module | size | srcversion (new) | srcversion (phone's current) |
+|---|---|---|---|
+| `qcom_smgr.ko.zst` | 6458 B | `F64BE464D8C857DA7E7C5F6` | differs (core rebuilt) |
+| `qcom_smgr_prox.ko.zst` | 2856 B | `2F45458A6FDF649881CBEA9` | `593F38D8961962699A03440` |
+
+`qcom_smgr_prox_iio_channels` symbol size `0x1e0` = 3 channel entries. `vermagic` on both: `7.2.15-sdm660 SMP preempt mod_unload aarch64` - matches the phone kernel, so the modules load without signature or vermagic issues (`MODULE_SIG_FORCE` is not set, `MODVERSIONS` off).
+
+**Device verification: NOT done.** The phone has booted into the ImmortalWrt 25.12.1 ROM (root on `mmcblk0p61`), not the cheip-os image, so the qcom-smgr-prox modules cannot be loaded there. What remains, once the phone is back on the cheip image (kernel `7.2.15-sdm660`):
+
+```
+sudo sh /tmp/swap.sh core          # stages both modules, reloads the stack
+sudo python3 /tmp/als-probe.py 12  # records prox + illuminance + timestamps
+```
+
+Expect: `in_illuminance_scale` present; lux ~143-149 in room light (`values[1]` at record offset 4); `values[0]` still 0 at rest; proximity still 12.5 Hz with near/far needing an owner cover test. Then restore the phone to its previous modules with `swap.sh restore`. Stage the modules from `~/als/new-modules/` (this worktree's scratch) or re-extract them from artifact `image-xiaomi-wayne-51644042508`.
+
+`sensor.proximity` behaviour is intentionally unchanged.
