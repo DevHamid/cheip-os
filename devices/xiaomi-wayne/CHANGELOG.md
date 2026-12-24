@@ -52,6 +52,15 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — the tilt sensor is finally reachable; the program on the phone still has to be replaced
+
+- **The phone's tilt sensor can now be read by the normal user account.** Until today it was locked to the system account only, so the interface program — which does not run as the system account, on purpose — was refused. That lock is gone, and I checked it on the phone itself, not on paper: the normal account can open the sensor and switch its measuring on.
+- **There was a second fault behind the first, and it would have hidden the fix.** The sensor sends its three numbers as larger values than the program was written to accept, so even with the lock gone the program would have thrown every reading away without saying a word. Both faults are fixed in the source.
+- **The program now complains instead of pretending.** If it cannot get a reading, it writes one line saying so, and one more when readings come back. The silence is what made this take a whole evening to find.
+- **What I measured, as the normal account, three times in a row:** three real readings of about **9.6 metres per second squared** — the strength of gravity — with the phone lying flat on the desk. That is the same number the sensor measurements gave earlier, so the values are right, not just present.
+- **Not proven yet, and I am not going to call it done:** the program that is running on the phone is the old one, so it cannot use the fix until it is replaced (that is a separate, quick step, and the old program is kept beside it so going back is one command). Auto-rotate is also switched **off** in this phone's settings, and a real rotation needs someone to physically tilt the phone — neither is something I can do from here.
+- **The light sensor is a different job** and is untouched by this: the phone's sensor chip does report brightness, but the driver never declares it, so the system has no brightness reading to show.
+
 ## 24 December 2026 (evening) — the fast drawing engine is on the phone; the broken letters are a separate problem
 
 - **The smoother drawing engine is running on the phone, and the system was not reinstalled to get it.** The new interface program was copied in over the old one and the phone restarted; the old program is kept beside it, so going back is one command.
