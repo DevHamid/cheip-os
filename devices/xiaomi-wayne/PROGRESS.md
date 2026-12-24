@@ -39,6 +39,35 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-24 — the official door: upstream issue #406 and draft PR #407
+
+- Official path is `docs/OFFICIAL-PORTS.md`: request issue → port in the fork → PR
+  to `cheipstudio-cmyk/cheip-os` → merged = `testing` (built every release, test
+  channel) → boots, touch, Wi-Fi, updates = `ready`. Staying in the fork is
+  "not official, still welcome".
+- Opened the device request + port issue: cheipstudio-cmyk/cheip-os#406. The
+  `device` / `port: in progress` labels could not be set by us (DevHamid has no
+  triage rights upstream; the label edit was refused) — left for the owner/bot.
+- Clean branch off **upstream main** `7dc9c94` (0.6.46), not off our fork's main:
+  worktree `/opt/data/cheip-os-upstream`, branch `upstream/wayne-port`, commit
+  `bf9f112` — 61 files, every one under `devices/xiaomi-wayne/`.
+- Content is our folder as of `a5b8d2d` with two conformity changes:
+  `install.json` rewritten in the `methods` form (fastboot + recovery zip,
+  keeping the `flash` list `tools/site_build.py` reads for the one-click
+  installer), and a `Tested:` line added to patch 0007's header.
+- `python3 tools/device_check.py devices/xiaomi-wayne` → ok on the upstream tree
+  (2026-12-24 01:52 UTC); `install.json` parses.
+- Draft PR cheipstudio-cmyk/cheip-os#407 (base main, head DevHamid:upstream/wayne-port).
+  Its checks are `action_required` — the first PR from this account needs a
+  maintainer to approve the workflows before they run.
+- Correction: the pmOS device package name `device-xiaomi-wayne` is not a
+  violation. The rule only says a package starting with `cheip-` must be
+  `cheip-device-<codename>`; merged ports (xiaomi-sky) keep the pmOS package
+  name. Optional later: a `cheip-device-xiaomi-wayne` APKBUILD (`arch="noarch"`)
+  to ship shell.env / waydroid / audio scripts over the air.
+- Fork main stays untouched: all custom work (milestone release lane, waydroid
+  tools, bootcheck, this documentation) remains in DevHamid/cheip-os.
+
 ## 2026-12-23
 ### Waydroid images delivered without a download: preinstalled images + USB push
 
