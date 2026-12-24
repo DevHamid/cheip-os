@@ -2405,10 +2405,18 @@ not evaluated yet (card t_129712b8).
 ## 24 December 2026 - IIO sensors: accelerometer, gyroscope and compass measured on hardware; the light sensor is not exposed and the shell cannot read the buffers
 
 Card `t_143f4c69` (checklist tiles 16-19). Read-only probe through
-`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m). There is no
+`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m at the first
+capture, 20 h 23 m at the second, same boot - no reboot, no flash). There is no
 Android baseline capture in this repo - `android-baseline.sh` has never been run
 against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
 9.81 m/s2, `|w|` under 0.2 rad/s, `|B|` 0.25-0.65 gauss.
+
+**Corrected 24 December 2026, 17:24 UTC** after an independent review of this
+section: the sampling-frequency restore, the proximity rate and the light
+root cause below were wrong in the first version and are now backed by the
+driver source (`qcom_smgr.c`, `qcom_smgr_prox.c`, `qmi/sns_smgr.h`) plus a
+second capture on the same boot. The measured accel/gyro/compass values did not
+change.
 
 ### Device map
 
@@ -2427,8 +2435,10 @@ against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
 `/var/log/cheip-kmsg.log` lists seven sub-sensors in the ADSP catalog: BMI120
 accelerometer `0x00,0`, BMI120 temperature `0x00,1`, BMI120 gyroscope `0x0a,0`,
 BMI120 temperature `0x0a,1`, AK09918 magnetometer `0x14,0`, and **LiteOn LTR578
-ALSPS twice** (`0x28,0` and `0x28,1` - the ALS and the PS half). Only four get
-an IIO device: the two temperatures and the ALS half do not.
+twice**: `0x28,0` and `0x28,1` are the *primary and secondary data types of one
+sensor* (the driver's own catalog print at `qcom_smgr.c:551` shows the identical
+vendor/name string for both), i.e. the proximity and the ambient-light half.
+Only four get an IIO device: the two temperatures and the ALS half do not.
 
 ### How they were read
 
@@ -2453,15 +2463,27 @@ timestamp at offset 8). A read with a byte count below one record returns
 nothing at all - `dd bs=16` against the accelerometer gives 0 bytes, which reads
 exactly like a dead sensor.
 
-### Measured values (20 records each, 400 Hz accel/gyro, 50 Hz mag, 25 Hz prox)
+**The timestamp is an ADSP tick counter, not nanoseconds.** `metadata.timestamp`
+is a `u32` (`qmi/sns_smgr.h:135`) and the driver hands it to
+`iio_push_to_buffers_with_timestamp()` unchanged (`qcom_smgr.c:335-338`) while
+the SMGR tick runs at 32.768 kHz (`#define SMGR_TICKS_PER_SECOND 32768`,
+`qcom_smgr.c:24`), so **one tick is 30.5 us** and a consumer that reads it as ns
+is off by 32768x. Rate arithmetic has to be done on the raw ticks: accel/gyro
+81-82 ticks = 2.5 ms (400 Hz), mag 655 = 20 ms (50 Hz), prox 2622 = 80 ms
+(12.5 Hz).
+
+### Measured values (20 records each; delivered 400 Hz accel/gyro, 50 Hz mag, 12.5 Hz prox)
 
 | sensor | node | scale | measured | verdict |
 |---|---|---|---|---|
-| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/` | **FAIL - not exposed** |
-| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | word0 = 0 in all 20 samples; word1 = Q16 143-148 (`0x8f0000`..`0x940000`) | **PARTIAL - streams, near/far unverified** |
-| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `|a|` mean **9.635** m/s2, min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
-| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `|w|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
-| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `|B|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/`; the ALS reading itself does arrive (prox record offset 4, 143-149) | **FAIL - not exposed as a channel** |
+| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | `values[0]` (offset 0) = 0 in all 40 samples (two captures); `values[1]` (offset 4) = ALS, Q16 143.0-149.0 (`0x8f0000`..`0x950000`) | **PARTIAL - streams at 12.5 Hz, near/far unverified** |
+| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `\|a\|` mean **9.635** m/s2 (second capture 9.634), min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
+| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `\|w\|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
+| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `\|B\|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+
+The rates in that table are what the ADSP actually delivered (measured from the
+record timestamps), not what `in_*_sampling_frequency` claimed - see finding 1.
 
 All three motion sensors also carry the same `in_mount_matrix`
 (`0, -1, 0; -1, 0, 0; 0, 0, 1`), so the device axes are a 90 degree pair swap of
@@ -2472,12 +2494,27 @@ ADSP's calibration, or both, and one sample set cannot separate them.
 
 ### Findings that are not about the sensors themselves
 
-1. **`in_*_sampling_frequency` reads the pre-stream default only until the first
-   buffer session.** Before any read: prox 25, mag 50, gyro 400, accel 400.
-   After the first enable/disable cycle all four read `0` and stay `0`. The
-   probe restored them (`echo 25|50|400|400`) and verified the read-back; a
-   consumer that reads the rate before starting a stream gets a sane value, one
-   that reads it afterwards gets 0.
+1. **`in_*_sampling_frequency` is a driver-side cache: it reads 0 whenever no
+   stream is running, and writing it never changed the delivered rate.**
+   `qcom_smgr_iio_read_raw()` returns `data_types[0].cur_sample_rate`
+   (`qcom_smgr.c:385`). `write_raw()` stores that value and, if the buffer is
+   already enabled, re-sends the buffering request (`qcom_smgr.c:436-444`) - but
+   the request never reads it: the ENABLE path derives `sample_rate` from the
+   sensor's own native rate table, capped by `max_sample_rate`
+   (`qcom_smgr.c:241-252`), and the function ends by copying that local back into
+   the cache (`qcom_smgr.c:302`). On the DELETE path the local is still 0, so
+   **every buffer stop zeroes all four files**. Re-measured 2026-12-24 17:04 and
+   17:24 UTC, same boot (uptime 20:23): prox, mag, gyro and accel all read `0`
+   with `buffer/enable` 0 and every scan element 0 - the normal idle state, not
+   damage. The earlier "restored 25/50/400/400 and verified" line was wrong twice
+   over: that restore is not durable, and the value never controlled the stream.
+   The write is accepted and reads back (`echo 100 >
+   in_proximity_sampling_frequency` -> `100`), yet the capture taken with 100
+   configured still delivered 12.5 Hz (2621-2623 ticks per record), so the ADSP
+   was asked for the sensor's native maximum either way. Whether that maximum is
+   itself 12.5 Hz, or the ADSP halves a 25 Hz request, is not readable from
+   sysfs - the driver does not log the QMI rate table - so the delivered rate is
+   the only fact here.
 2. **The shell cannot open the sensor buffers.** The char nodes are
    `crw------- root root` (`244,2`..`244,5`) and no udev rule relaxes them
    (`grep -l iio /etc/udev/rules.d/*` - none). The shell runs as `cheip`
@@ -2487,30 +2524,55 @@ ADSP's calibration, or both, and one sample set cannot separate them.
    accelerometer on this device even though the sensor streams fine for root -
    a permission gap, not a sensor fault. `/var/log/cheip-shell.log` has no
    rotate/accel line either, so the failure is silent.
-3. **There is no light-sensor path at all.** `iio-sensor-proxy` is not
+3. **There is no light-sensor consumer either.** `iio-sensor-proxy` is not
    installed (`/usr/libexec/iio-sensor-proxy` absent, `apk info -e
    iio-sensor-proxy` empty) and there is no SensorProxy D-Bus policy in
    `/usr/share/dbus-1/system.d/`, so `ctl_bright.rs`'s
    `sensorproxy::light_lux()` route is dead as well; adaptive brightness falls
-   back to the clock. The ALS half of the LTR578 exists in the ADSP catalog but
-   no channel exposes it.
-4. **The prox record carries an unlabeled Q16 word.** word0 is 0 in every
-   sample (no detection) and word1 is a Q16-quantized value drifting between
-   143 and 148 at 25 Hz; `in_proximity_scale` (-7.62e-7) and
-   `in_proximity_offset` (0.05) map neither word onto a near/far value. A
-   sub-second +/-2 % drift is more consistent with an illuminance reading than
-   with a fixed distance (inference, not measured); separating the two needs a
-   stimulus test with the owner - cover/uncover the top bezel, then a bright and
-   a dark room - which a read-only probe cannot perform.
+   back to the clock. So both halves of `sensor.light` are missing: the kernel
+   declares no illuminance channel (finding 4) and userspace has nothing that
+   would read one.
+4. **The light reading already arrives inside the proximity stream - the FAIL is
+   a channel-declaration gap, not a missing device.** `qcom_smgr_prox.c:15-40`
+   declares exactly one data channel (`IIO_PROXIMITY` at `scan_index` 0, `u32`)
+   plus the timestamp at `scan_index` 3, and the buffering request asks for
+   `SNS_SMGR_DATA_TYPE_PRIMARY` only (`qcom_smgr.c:258-260`). The report handler
+   then hands the whole `u32 values[3]` array
+   (`struct sns_smgr_buffering_report_sample`, `qmi/sns_smgr.h:139-145`) to
+   `iio_push_to_buffers_with_timestamp()` (`qcom_smgr.c:335-338`), so the record
+   carries `values[0]` at offset 0, **`values[1]` - the secondary data type of
+   the same `0x28` sensor, i.e. the ALS half - at offset 4**, and the timestamp
+   at offset 8. In both captures that word is Q16 (`SMGR_VALUE_DIV` 65536,
+   `qcom_smgr.c:25`): 143.0-148.0 at 16:51 and 143.0-149.0 at 17:24
+   (`0x8f0000`..`0x950000`; `0x910000` = 145.0), an ordinary indoor
+   illuminance that drifts with the room, while `values[0]` stayed 0 in all 40
+   samples. Unit caveat: 143-149 is the ambient-light data type's own value,
+   whose ADSP unit is lux; no lux meter was used, so it is plausible, not
+   calibrated. Surfacing `sensor.light` is therefore a prox-driver change
+   (declare an `IIO_ILLUMINANCE` channel and request both data types), not a new
+   device or a firmware gap - and it still needs a userspace consumer
+   (finding 3).
+   Cross-check against the parity-matrix run of the same day (`t_f420405f`),
+   which reads the missing `qcom/sensors/sns.reg-xiaomi,wayne` registry file as
+   the cause of the absent ALS channel: the source rules that out as the
+   mechanism. `qcom_smgr_prox.c` has a fixed channel list with no illuminance
+   entry, so no firmware file can make one appear, and the ALS value is already
+   in the record. The missing registry file is still a real gap worth fixing -
+   it is what carries per-device calibration - it is just not why
+   `sensor.light` is absent.
 
 ### What this does not prove
 
 - No Android baseline: the thresholds above are the CHECKLIST's, not the stock
   ROM's own readings.
-- No proximity or light stimulus was applied (no writes to the device beyond
-  the buffer enable/disable needed to sample, and no physical access), so
-  near/far behaviour and lux are unverified.
-- No motion stimulus: accel and gyro were read at rest only.
+- No proximity or light stimulus was applied (no writes to the device beyond the
+  buffer enable/disable needed to sample and one `sampling_frequency` write, and
+  no physical access), so near/far behaviour is unverified and the ALS number is
+  not calibrated against a lux meter - 143-149 is what the ambient-light data
+  type reports, in its own (lux) unit.
+- No motion stimulus: accel and gyro were read at rest only, in one phone
+  attitude.
+
 
 
 ## 24 December 2026 - owner screenshots: Skia smooth, glyph corruption persists
