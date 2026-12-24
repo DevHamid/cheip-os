@@ -1416,6 +1416,15 @@ pub fn android_pending() -> bool {
     WAITING.with_pending(|p| p.is_some()) && WAITING_SINCE.lock().map(|t| t.map(|t| t.elapsed().as_secs() < 480).unwrap_or(false)).unwrap_or(false)
 }
 
+/// An Android launch is being performed right now. Unlike `android_pending`
+/// this is false for a waiting state an earlier launch left behind, so the
+/// inactivity timeout can turn the screen off while that state lasts (up to
+/// 8 minutes, the shell's own words: "a launch that never ends keeps nothing
+/// awake")
+pub fn android_starting() -> bool {
+    ANDROID_WORK.load(Ordering::SeqCst) > 0
+}
+
 static WAITING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// Close Android apps for real; with no Android app left, Android sleeps

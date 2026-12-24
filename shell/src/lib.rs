@@ -16,6 +16,7 @@ pub mod ctl_camera;
 pub mod calendar;
 pub mod ics;
 pub mod controller;
+pub mod screenoff;
 pub mod ctl_cal;
 pub mod ctl_comm;
 pub mod ctl_files;
