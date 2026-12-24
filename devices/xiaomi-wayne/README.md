@@ -47,6 +47,11 @@ What we deliberately do not run together — and what that costs — is written 
 [CONFLICTS.md](CONFLICTS.md). The sources behind every "not yet" above are in
 [research/](research/README.md), including the ones we rejected.
 
+The checklist-based scorecard (20 Android "Manual Test" tiles plus the system items) is
+[PARITY-MATRIX.md](PARITY-MATRIX.md): 39 of 52 automated checks pass on the current
+kernel. It also records why nothing there is called "Android-equivalent" yet - the
+phone no longer runs stock Android, so there is no baseline to compare against.
+
 None of that is a claim about *this* phone until it is seen on *this* phone:
 `works[]` in `device.json` lists only what was observed on the device, with the
 date and the evidence in `PROGRESS.md`.
@@ -170,6 +175,8 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `CHANGELOG.md` | plain-language history for whoever owns the phone |
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
+| `PARITY-MATRIX.md` | the Android-parity scorecard: 20 tiles + system items, per-tile PASS/FAIL/WARN and the parity level reached |
+| `tools/parity/` | the parity checker adapted for the SSH path, plus the buffered-IIO sensor reader it needs |
 | `MODEM.md` | the modem map taken from the vendor tree, and what each part costs |
 | `WIFI.md` | the board-file question settled: container contents, QMI board id, regulatory domain |
 | `WAYDROID.md` | Android apps on this phone: kernel prerequisites, which image, what is still unproven |

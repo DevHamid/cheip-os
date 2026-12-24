@@ -1,0 +1,23 @@
+SDM660 parity summary  Thu Dec 24 16:42:21 UTC 2026
+kernel: 7.2.15-sdm660   model: Xiaomi Mi 6X
+PASS=27 FAIL=16 WARN=4 SKIP=3 MANUAL=7
+Automated parity (PASS/(PASS+FAIL)) = 62%
+NOTE: this is NOT '1:1 with Android'. MANUAL items (7) need a human, and quality/power/DRM parity is not measured here.
+
+FAILED checks:
+ - device.storage: no mmcblk0
+ - cell.mm: ModemManager running but no modem (rmtfs/tqftpserv/qrtr?)
+ - cell.data_dev: no mobile-data netdev (IPA 2.6L not working)
+ - audio.cards: no ALSA cards (QDSP6/APR/LPI/codec/machine driver missing?)
+ - touch.device: no touchscreen input device
+ - camera.sensor: CAMSS up but no sensor entity (CCI/sensor driver/DT)
+ - flash.rear: no rear flash/torch LED (see leds.txt)
+ - flash.front: no front flash LED found (see leds.txt; set FRONT_LED=name if named differently)
+ - sensor.light: no ambient light IIO sensor
+ - sensor.proximity: no proximity IIO sensor
+ - sensor.accel: no accelerometer IIO device
+ - sensor.gyro: no gyroscope IIO device
+ - sensor.compass: no magnetometer IIO device
+ - bio.fingerprint: fingerprint sensor exists (owner-confirmed) but no driver/reader bound. Android props: run android-baseline.sh
+ - bio.face_camera: face unlock needs the front camera working first (camera.sensor not PASS)
+ - bio.face_stack: no face-auth stack (howdy + PAM) installed
