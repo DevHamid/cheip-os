@@ -989,3 +989,9 @@ onto the phone and the screen is checked again with the owner's eyes.
 - **Whether the letters still drop has not been checked by your eyes yet.** The different drawing path is running now; the missing-letter check still needs you to look at the Settings pages and tell us what you see. The old program was not removed, so switching back is one step.
 - **Android is stopped for now.** Its settings are intact and point at the Android images already on the phone, and the 48 GB storage area has 42.9 GB free.
 - **The port is still waiting on the official project.** Pull request #407 is open and mergeable, changes only this phone's folder, and passes the project's folder check. Bringing in the newest fixes from the other porters is in progress and is not merged yet. On our own board, 39 items are done and 36 remain open.
+
+Update later the same day: Android was started again and its screen now draws
+through the phone's own graphics chip (freedreno FD512, not the slow software
+fallback). Wi-Fi is still disconnected and the microphone is still off; those
+stay on the to-do list. The README and the device's public "what works" list
+were corrected to match what the phone actually shows today.
