@@ -6,6 +6,18 @@ the phone.
 
 ---
 
+## 24 December 2026 — the first full scorecard for the phone
+
+- **The phone has now been measured against a written checklist, all at once, instead of one feature at a time.** The checklist has 20 tiles — the same ones the "Manual Test" app on Android walks you through — plus a handful of system-level items. The run took about a minute and left a recorded result for every line.
+- **39 of the 52 automated checks pass**, up from 27 when the same script was run unmodified (the first run measured the script as much as the phone). Everything below is measured, not estimated.
+- **Working:** the phone identifies itself correctly, the screen is driven at its real resolution with working brightness, touch responds, the buttons exist, vibration exists, the battery gauge reads sensibly, the charger is detected, the speaker and microphone hardware are both present, Bluetooth's controller is up, Wi-Fi sees networks, the graphics chip runs on real drivers, the processor scales its frequency, deeper sleep states are used, twelve temperature sensors report, and the motion sensors measure gravity, rotation and the Earth's magnetic field within the ranges a phone should.
+- **Not working, and this is the honest list:** the whole cellular side (the modem firmware runs but the system sees no modem and no data connection), the camera (the camera hardware block is up but no image sensor is recognised), **both flash lights** (the phone's flash channels are not exposed to the system at all, so nothing can switch them), the fingerprint reader, face unlock, and the light sensor.
+- **The light sensor has a concrete cause now.** The sensor processor knows about the light-and-proximity chip, but the file that tells it how to register the light channel is missing from the installed firmware set. That is a packaging gap, not a hardware one.
+- **One thing cannot be claimed: "same as Android".** The reference for that would be a recording taken on the phone while it still ran Android. It does not run Android any more, and taking that recording would mean wiping the phone back to Android first. So every result here is measured against the checklist's own physical targets, not against Android's numbers, and nothing is marked as Android-equivalent.
+- **Nothing on the phone was changed to produce this.** The checker is read-only; the only writes were switching sensor channels on and off to read them, and those were put back.
+
+---
+
 ## 24 December 2026 — the phone's motion sensors work; the light sensor still does not
 
 - **Tilting and turning are measured properly.** The accelerometer read 9.64 m/s² of gravity at rest against the 9.81 m/s² expected — within 2 %, the usual difference for a phone lying on a surface. The gyroscope sat at 0.009 rad/s, far under the 0.2 rad/s that counts as still. The compass read 0.45 gauss, comfortably inside the 0.25–0.65 gauss of the Earth's field in a room.

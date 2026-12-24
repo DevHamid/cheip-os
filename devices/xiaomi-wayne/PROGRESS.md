@@ -2531,3 +2531,86 @@ renderer. It survives on Skia (linuxkms-skia-opengl, Adreno 512 FD512, host Mesa
 Cards updated: t_a12b67f9 (owner evidence + screenshots), t_81e3fadf (raised to
 priority 95: FD_MESA_DEBUG A/B + verify running Mesa), t_4b5194dc (gfx-triage,
 priority 80), t_96e7c6a7/t_8eb5e841 (priorities 85/84), t_aeb81065, t_f0eb937c.
+## 24 December 2026 - parity matrix: the research2 checker run against the phone over SSH (run0 upstream, run1 adapted)
+
+Card `t_f420405f`. `sdm660-mainline-research2.zip` ships `scripts/parity-check.sh` (23 KB,
+CHECKLIST tiles A/B/C) and `scripts/android-baseline.sh`. Both runs below are on kernel
+`7.2.15-sdm660 #3` (uptime 19 h 37 m), through `wayne-connect.sh ssh` only; identity gate
+before any write: `androidboot.serialno=884402d` (`/proc/cmdline`), kernel `7.2.15-sdm660`,
+model `Xiaomi Mi 6X`. Result files: `research/parity/run0/`, `research/parity/run1/`.
+
+### Transport, not a port
+
+`parity-check.sh` runs ON the phone and only needs `adb` for the baseline directory that
+`android-baseline.sh` produces (`parity-check.sh:7`, `bv()` `:38`). So: base64-push the script
+through the wrapper, verify `md5sum` on the phone, run it as root with a `SUDO_ASKPASS` file
+(dmesg + the sensor char devices are root-only), pull `tar -czf - | base64` back. `--active`
+was NOT used (its mobile-data ping starts the path that asserts the modem firmware, `:8-9`)
+and neither was `--suspend` (`:10`, risky on this handset).
+
+### Totals (from summary.txt)
+
+| run | script | PASS | FAIL | WARN | SKIP | MANUAL | automated |
+|---|---|---|---|---|---|---|---|
+| run0 | `parity-check.sh` unmodified | 27 | 16 | 4 | 3 | 7 | 62 % |
+| run1 | `parity-check-ssh.sh` | 39 | 13 | 6 | 4 | 8 | 75 % |
+
+The 12-check difference is not a fix to the phone; it is the script's board assumptions
+(see below). Tile-by-tile status and parity levels are in [PARITY-MATRIX.md](PARITY-MATRIX.md).
+
+### Seven board edits (`tools/parity/parity-check-ssh.sh`, delta in `parity-check-ssh.patch`)
+
+1. `:51` `grep -q '^mmcblk0$'` - this kernel numbers the eMMC `mmcblk1`; accept `mmcblk[0-9]+`.
+2. `:146` `[ -s /proc/asound/cards ]` - procfs `st_size` is 0, so a working card 0 `X6X` was
+   reported "no ALSA cards"; use `-r` plus a card-line match.
+3. `:170` touch regex lacks the panel controller here, `nt36672a-ts`; add `nt[0-9]{3,5}`.
+4. `:281` the 1.5 s `a530_pm4.fw failed with error -2` is retried and succeeds at 53 s
+   ("from new location"); ignore the pre-rootfs attempt.
+5. `:249-263` every sensor check reads `in_*_raw`, which these ADSP-backed `qcom-smgr-*`
+   devices do not expose; record `sensor.*.hw` from the device `name` instead of claiming the
+   hardware is absent.
+6. `:249-263` and actually measure them with `tools/parity/iio-buffered-read.py`:
+   `|a|` 9.648 m/s2 (27 samples), `|w|` 0.00276 rad/s, `|B|` 0.51 gauss (separate reads).
+7. `:150` `alsaucm listcards | grep -q .` matches the failure text `list is empty`, so a card
+   with no usable profile reported PASS; filter it and quote the
+   `snd_use_case_mgr_open ... -2` error.
+
+`iio-buffered-read.py` also pins the record layout that a naive reader gets wrong: 24 B for
+accel/gyro/mag (3 x `s32` + 4 B pad + 8 B ts at offset 16) and 16 B for prox. Verified on the
+wire with six 24-byte reads (`x,y,z,0,ts_lo,ts_hi`). A cumulative-offset reader without the
+alignment hole reads garbage frames while still returning plausible magnitudes. Also:
+`in_*_sampling_frequency` is 0 until a session sets it, and a buffer enabled at 0 Hz yields
+nothing - the reader sets 20 Hz and restores frequency, `buffer/enable` and every `*_en`
+(verified back to 0 after every run).
+
+### What the matrix says (run1, per tile)
+
+PASS: device info, Bluetooth controller, vibration node, touch device, display connector +
+backlight, buttons, accelerometer, gyroscope, compass, GPU node + Mesa freedreno, CPU OPPs,
+deeper idle, thermal zones, RTC, kernel log health. WARN: Wi-Fi (1 SSID, `country 00`, no
+connect test), charging port (no `typec` class), battery (no `charge_full*`, so no health %),
+audio (no usable UCM profile), light+proximity (proximity streams but near/far untested; light
+channel not exposed), firmware loads (2). FAIL: cellular ModemManager + data netdev, camera
+sensor, both flash LEDs, fingerprint, face unlock (and the `sensor.*` sysfs ids by design, see
+edit 5). MANUAL: VoLTE, multitouch, colour/burn-in, camera quality, button presses, face enrol.
+
+### Findings
+
+- **No Android baseline exists and one cannot be captured on this handset.** `adb devices` is
+  empty, ChiepOS is the installed system, and `android-baseline.sh` reads `getprop`/`dumpsys`/
+  `pm list features` (`android-baseline.sh:14-47`). Capturing it means flashing stock Android
+  over p61, which this card forbids. A Waydroid container is not a substitute (host kernel
+  sysfs + virtualised HALs would fabricate the numbers). Consequence: `baseline.env` is empty,
+  `battery.vs_android`/`cpu.max_vs_android`/the `nfc` gate never fire, and **no tile is claimed
+  at level C or B** - B needs the outstanding human steps too.
+- **Flash LEDs are absent from `/sys/class/leds`** (only `mmc1::`), so `flash.rear`/`flash.front`
+  fail for lack of an LED class device; the `REAR_LED`/`FRONT_LED` overrides at `:213-214`
+  cannot help either.
+- **`qcom/sensors/sns.reg-xiaomi,wayne` is missing** (`Direct firmware load ... failed with
+  error -2`, 18.8 s). The ADSP still enumerates all seven sub-sensors, but the ALS half gets no
+  IIO channel - which is exactly the `sensor.light` FAIL. Check the firmware package for the
+  file under another name before blaming the driver.
+- **Compass is flaky back-to-back**: four standalone reads succeed, the in-run sample (third
+  sensor in sequence) missed 3 x 8 s windows. Recorded as WARN; no sensor fault claimed.
+- **The phone's own `mmcli -L` is still "No modems were found"** with remoteproc1
+  (`mba.mbn`) running and no `wwan/rmnet/ipa` netdev - unchanged from `MODEM.md`.

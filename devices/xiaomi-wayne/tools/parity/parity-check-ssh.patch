@@ -1,0 +1,111 @@
+--- parity-check.sh
++++ parity-check-ssh.sh
+@@ -1,4 +1,8 @@
+ #!/bin/sh
++# parity-check-ssh.sh : parity-check.sh adapted for the wayne SSH path (no adb).
++# Generated from sdm660-mainline-research/scripts/parity-check.sh by applying the five
++# [ssh-adapt N] edits below; every edit is marked in place with the original line number.
++# Run ON the phone (pushed over wayne-connect.sh), not through adb.
+ # parity-check.sh : SDM660 Linux-vs-Android feature parity checker. POSIX sh, busybox-safe.
+ # Default mode is READ-ONLY. Run as root on the Linux phone (postmarketOS).
+ #
+@@ -48,7 +52,9 @@
+ rec device.kernel PASS "$(uname -r)"
+ mem=$(awk '/MemTotal/{printf "%d MiB",$2/1024}' /proc/meminfo)
+ rec device.ram PASS "$mem"
+-ls /sys/block 2>/dev/null | grep -q '^mmcblk0$' && rec device.storage PASS "eMMC mmcblk0 present" || rec device.storage FAIL "no mmcblk0"
++# [ssh-adapt 1] L51: this kernel numbers the eMMC mmcblk1 (bootloader cmdline says mmcblk0p61)
++sd=$(ls /sys/block 2>/dev/null | grep -m1 -E '^mmcblk[0-9]+$')
++[ -n "$sd" ] && rec device.storage PASS "eMMC $sd present" || rec device.storage FAIL "no mmcblk* block device"
+ cmd=$(rd /proc/cmdline)
+ case "$cmd" in *cpuidle.off=1*) rec device.cmdline WARN "cpuidle.off=1 on cmdline (standby power penalty)";; *) rec device.cmdline PASS "no cpuidle.off";; esac
+ 
+@@ -143,11 +149,16 @@
+ fi
+ 
+ # ---------- 9. Speaker & microphone ----------
+-if [ -s /proc/asound/cards ] && ! grep -q 'no soundcards' /proc/asound/cards; then
++# [ssh-adapt 2] L146: procfs reports st_size=0, so the original [ -s ... ] test always failed
++if [ -r /proc/asound/cards ] && grep -qE '^ *[0-9]+ \[' /proc/asound/cards; then
+   rec audio.cards PASS "$(grep -E '^ *[0-9]' /proc/asound/cards | tr -s ' ' | tr '\n' ';')"
+   have aplay && { n=$(aplay -l 2>/dev/null | grep -c '^card'); [ "$n" -gt 0 ] && rec audio.playback PASS "$n playback devices" || rec audio.playback FAIL "no playback devices"; }
+   have arecord && { n=$(arecord -l 2>/dev/null | grep -c '^card'); [ "$n" -gt 0 ] && rec audio.capture PASS "$n capture devices" || rec audio.capture FAIL "no capture devices"; }
+-  have alsaucm && alsaucm listcards 2>/dev/null | grep -q . && rec audio.ucm PASS "UCM card config found" || rec audio.ucm WARN "no UCM config (route not set up)"
++  # [ssh-adapt 7] L150: alsaucm prints "list is empty" when the profile fails to import, so the
++  # original `grep -q .` reported PASS for a card that has no usable UCM profile.
++  ucm=$(alsaucm listcards 2>/dev/null | grep -v 'list is empty')
++  have alsaucm && [ -n "$ucm" ] && rec audio.ucm PASS "UCM card config found: $ucm" \
++    || rec audio.ucm WARN "no usable UCM profile (alsaucm listcards: $(alsaucm listcards 2>&1 | tr '\n' ' ' | cut -c1-140))"
+   if [ "$ACTIVE" = 1 ]; then
+     have speaker-test && { timeout 3 speaker-test -t sine -f 440 -l 1 >/dev/null 2>&1; rec audio.speaker MANUAL "tone played: did you hear it clearly? (y/n)"; }
+     if have arecord; then
+@@ -167,7 +178,8 @@
+ else rec vibra.node FAIL "no vibrator (leds/*vib* or FF input)"; fi
+ 
+ # ---------- 11. Touch screen ----------
+-awk -v RS= 'tolower($0) ~ /touch|nvt|goodix|fts|synaptics|himax|atmel|ft[0-9]/ && /ABS=/' /proc/bus/input/devices > "$OUT/touch-input.txt" 2>/dev/null
++# [ssh-adapt 3] L170: wayne's panel touchscreen is nt36672a-ts, which the original regex missed
++awk -v RS= 'tolower($0) ~ /touch|nvt|nt[0-9]{3,5}|goodix|fts|synaptics|himax|atmel|ft[0-9]/ && /ABS=/' /proc/bus/input/devices > "$OUT/touch-input.txt" 2>/dev/null
+ [ -s "$OUT/touch-input.txt" ] && rec touch.device PASS "$(grep -m1 '^N:' "$OUT/touch-input.txt")" || rec touch.device FAIL "no touchscreen input device"
+ rec touch.multitouch MANUAL "run: libinput debug-events (or evtest), touch 5 fingers + edges + corners; every point must track"
+ 
+@@ -262,6 +274,44 @@
+   inrange "${m:-0}" 0.15 0.9 && rec sensor.compass PASS "|B|=$m gauss ($(rd $d/name))" || rec sensor.compass FAIL "|B|=${m:-?} gauss, expected 0.25-0.65 (calibration/scale/interference)"
+ else rec sensor.compass FAIL "no magnetometer IIO device"; fi
+ [ -z "$(ls /sys/bus/iio/devices 2>/dev/null)" ] && rec sensor.iio_hint WARN "no IIO devices: sensors on SDM660 may sit behind the ADSP (sensor framework), not a Linux IIO driver (inference; check Android baseline sensors.txt)"
++# [ssh-adapt 5] L249-263 read in_accel_x_raw / in_anglvel_x_raw / in_magn_x_raw / in_proximity.
++# On wayne the sensors are ADSP-backed buffered IIO (qcom-smgr-*): only <chan>_scale,
++# <chan>_sampling_frequency and scan_elements/* exist, so the raw reads FAIL above even though
++# qcom_smgr enumerates the hardware (BMI120 accel/gyro, AK09918 mag, LTR578 ALSPS).
++# [ssh-adapt 6] measures the same quantities through the buffered char device
++# (scripts/iio-buffered-read.py, pushed to /tmp/iio-read.py) and re-records them.
++T=$(printf '\t')   # also defined later (L273); needed here for the grep below
++bufdev() { for d in /sys/bus/iio/devices/iio:device*; do [ "$(rd $d/name)" = "$1" ] && { echo "$d"; return; }; done; }
++IIOREAD=${IIOREAD:-/tmp/iio-read.py}
++for pair in accel:qcom-smgr-accel gyro:qcom-smgr-gyro compass:qcom-smgr-mag proximity:qcom-smgr-prox; do
++  id=${pair%%:*}; nm=${pair#*:}; d=$(bufdev "$nm")
++  if [ -n "$d" ] && grep -q "^sensor.$id${T}FAIL" "$RES"; then
++    rec "sensor.$id.hw" PASS "$nm present at $d (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)"
++  fi
++done
++if [ -z "$(iio_find in_illuminance)$(iio_find in_intensity)" ] && dm 'LTR578'; then
++  rec sensor.light.hw WARN "qcom_smgr enumerates LiteOn LTR578 ALSPS but no illuminance channel is exported to IIO"
++fi
++if have python3 && [ -r "$IIOREAD" ]; then
++  for spec in "accel in_accel 8.8 10.8 m/s2" "gyro in_anglvel 0 0.2 rad/s" "compass in_magn 0.15 0.9 gauss"; do
++    set -- $spec; id=$1; ch=$2; lo=$3; hi=$4; unit=$5
++    out=""; m=""; n=""
++    for try in 1 2 3; do   # the magnetometer misses the first sample window; retry
++      out=$(python3 "$IIOREAD" "qcom-smgr-$id" "$ch" 12 2>/dev/null)
++      m=$(echo "$out" | sed -n 's/.*mean=\([0-9.]*\).*/\1/p' | head -1)
++      n=$(echo "$out" | sed -n 's/.* n=\([0-9]*\).*/\1/p' | head -1)
++      [ -n "$m" ] && break
++    done
++    if [ -n "$m" ]; then
++      inrange "$m" "$lo" "$hi" && rec "sensor.$id.measured" PASS "|x|=$m $unit over $n buffered samples ($ch)" \
++        || rec "sensor.$id.measured" FAIL "|x|=$m $unit over $n buffered samples, expected $lo..$hi"
++    else rec "sensor.$id.measured" WARN "buffered read of $ch returned no sample"; fi
++  done
++  out=$(python3 "$IIOREAD" qcom-smgr-prox in_proximity 12 2>/dev/null)
++  m=$(echo "$out" | sed -n 's/.*mean=\([-0-9.]*\).*/\1/p' | head -1)
++  [ -n "$m" ] && rec sensor.proximity.measured MANUAL "in_proximity=$m (buffered read); cover/uncover needs a human" \
++    || rec sensor.proximity.measured WARN "buffered proximity read returned no sample"
++else rec sensor.buffered SKIP "python3 or $IIOREAD not available; sysfs-only sensor results stand"; fi
+ 
+ # ---------- 20. Biometrics: fingerprint (hardware exists) + face unlock ----------
+ fpv=""; [ -n "$BASE" ] && fpv=$(grep -i -E 'fp\.|finger' "$BASE/getprop.txt" 2>/dev/null | head -3 | tr '\n' ' ')
+@@ -278,8 +328,12 @@
+ 
+ # ---------- System tier: GPU, CPU, idle, suspend, thermal ----------
+ if [ -n "$(first '/dev/dri/renderD*')" ]; then
+-  ge=$(dm 'adreno|a5xx|msm.*gpu|zap' | grep -i -E 'fail|error|timeout|-2\b|not found' | tail -1)
+-  [ -z "$ge" ] && rec gpu.node PASS "render node present, no GPU errors" || rec gpu.node WARN "render node but errors: $ge"
++  # [ssh-adapt 4] L281: the pre-rootfs "will try again later" is retried and later succeeds
++  ge=$(dm 'adreno|a5xx|msm.*gpu|zap' | grep -i -E 'fail|error|timeout|-2\b|not found' \
++        | grep -viE 'will try again later|Direct firmware load|using dummy regulator' | tail -1)
++  late=$(dm 'adreno' | grep -c 'from new location')
++  [ -z "$ge" ] && rec gpu.node PASS "render node present, no GPU errors ($late fw loads from new location)" \
++    || rec gpu.node WARN "render node but errors: $ge"
+   have eglinfo && eglinfo 2>/dev/null | grep -i -m1 'renderer' | grep -qi -E 'freedreno|FD5|adreno' && rec gpu.mesa PASS "Mesa freedreno renderer" || rec gpu.mesa WARN "could not confirm freedreno via eglinfo"
+ else rec gpu.node FAIL "no /dev/dri/renderD* (GPU not probed; zap shader path / firmware?)"; fi
+ np=0; fixed=0
