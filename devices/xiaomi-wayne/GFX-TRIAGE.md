@@ -50,15 +50,27 @@ Identity: serial 884402d, `uname -r` = `7.2.15-sdm660`, `uname -v` =
    both clusters scale and reach their top rates; the GPU devfreq table
    reaches 588 MHz. Do not blame clocks for <30 fps.
 
-## Next change (single build)
+## Next change
 
-- Build main (run 51508255166, `ui=cheip`, `runner=ubuntu-24.04`,
-  `CHEIP_FEATURES: device-skia`) and deploy its `cheip-shell` + `cheip-helper`
-  to the phone (artifact, md5-verified) rather than reflashing the image.
-- Verify: fresh log line `Using Skia OpenGL renderer` +
-  `backend linuxkms-skia-opengl, renderer GPU`; count `lagging behind` lines
-  before/after; enable Developer options frame-rate overlay
-  (`6a733e4`, frame_stats in FemtoVG/Skia/software renderers) to read fps.
+**Correction (2026-12-24 07:13 UTC): the shell deploy happened and Skia is active.**
+`/usr/bin/cheip-shell` was replaced (md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`,
+68942640 bytes, installed 07:13:12 UTC, backup
+`/usr/bin/cheip-shell.bak-0.6.42` kept); the process started 07:13:13 UTC.
+`/var/log/cheip-shell.log` line 131 = `Using Skia OpenGL renderer`, line 133 =
+`cheip-shell: backend linuxkms-skia-opengl, renderer GPU`, line 137 =
+`fps: fixed 60 (panel 60 Hz)`.
+
+- **Residual lag:** the earlier 0-lagging claim was too optimistic. After the
+  Skia marker there are **5 `lagging behind` libinput lines** (21, 26, 27, 40,
+  114 ms). Not zero.
+- **Glyphs:** still **unverified by the owner**; no owner check of missing
+  letters with Skia active has been recorded yet.
+
+Remaining steps:
+
+- Read the actual fps with the Developer options frame-rate overlay (`6a733e4`,
+  frame_stats in FemtoVG/Skia/software renderers); the log only shows the
+  60 Hz target.
 - Only if glyphs still drop with Skia active, A/B family from the Mesa brief
   one variable per run on the same screen: `FD_MESA_DEBUG` =
   `noblit` / `noblit,inorder` / `noblit,flush` / `noblit,sysmem` / `noubwc`
