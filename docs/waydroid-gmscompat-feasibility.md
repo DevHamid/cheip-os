@@ -247,6 +247,14 @@ Measured on the core repos (tag `2026061600` vs `lineage-23.2`):
 | bionic | 16 | 1 | 15 | - | - |
 | libcore | 11 | - | 11 | - | - |
 
+With `--materialize` the tool also performs a real 3-way merge per file
+(ancestor = AOSP 16 from `aosp-mirror`, ours = LineageOS, theirs = GrapheneOS
+A16), so both sides' changes survive. Result for frameworks/base: 129 copied,
+98 clean merges, 36 take-upstream (LineageOS did not touch the file), 13 already
+identical, 59 conflicts, 3 without an AOSP ancestor, 21 A17-only. That is 263 of
+359 files resolved automatically, with the 59 conflicts written as ordinary
+merge markers for review.
+
 This makes the A16-native layer the primary path: ~131 files can be copied as
 is, ~230 need a per-file merge against LineageOS, 13 need nothing, and the
 A17-only remainder keeps the patch series.
