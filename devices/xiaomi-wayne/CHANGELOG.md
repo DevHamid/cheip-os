@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — Android is asleep on the phone, and the phone will not let us in
+
+- **The phone is fine. Our way in is not.** It is on the cable, it answers, and its own status page (served over the USB connection) shows it running the image built this afternoon. But it now accepts **only a key, never a password**, and the key it trusts is not one we have. That single fact is what blocks the Google Play test today — nothing is wrong with the handset.
+- **Android on the phone is not running at the moment.** Its own log shows the last session shutting down at 18:10, so the "Android is frozen" line on the status page is old bookkeeping from the 13:01 session, not a live container. Nothing was started or stopped by us; the phone is simply idle.
+- **The Play image had never been installed — and the phone could not have installed it on its own.** The installer inside the phone was still pointed at the public, Google-free Android image, so "Android apps → setup" would have downloaded that one again even though our own image with the Play layer is published. That is fixed now: the phone can be told which image to fetch with one command, and one command puts it back on the public image. The vendor part stays on the public channel, because there is no version of it from us.
+- **The Play test itself is written and waiting.** One command now runs the whole check on the phone: verify the image file, install it, start Android, confirm it really finished booting, read which graphics driver Android is using, open the Store, install one app and prove it is on screen. It writes down its own evidence for every step, and it refuses to run on anything that is not the phone (I checked that part).
+- **Signing in to Play still needs you.** The check stops at a signed-out Store on purpose: the account is yours and it needs a finger on the glass. It marks that step "not proven" instead of pretending.
+- **What we need from you — one tap, or one key.** Either turn on *Settings → Developer options → USB repair access* on the phone and tell us where the matching key is kept, or add our key to the phone's own account. Until then this test cannot start, and no one should say it passed.
+
+---
+
 ## 24 December 2026 (evening) — the fast drawing engine is on the phone; the broken letters are a separate problem
 
 - **The smoother drawing engine is running on the phone, and the system was not reinstalled to get it.** The new interface program was copied in over the old one and the phone restarted; the old program is kept beside it, so going back is one command.
