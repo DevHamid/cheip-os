@@ -2224,7 +2224,7 @@ export component ControlsPanel inherits Rectangle {
         color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 32px;
     }
     Text {
-        x: 21px; y: 60px; width: root.cw - 150px - 25px; overflow: elide;
+        x: 21px; y: 60px; width: root.cw - 198px - 25px; overflow: elide;
         text: Sys.date; color: Theme.on-surface-variant; font-family: Theme.body; font-size: root.short ? 11px : 13px;
     }
     // Quick settings, like Android: the first pull shows one row of four
@@ -2311,7 +2311,13 @@ export component ControlsPanel inherits Rectangle {
     }
 
     // Above the swipe recognizer: it covers the top of the panel and
-    // would otherwise swallow the taps on these three buttons.
+    // would otherwise swallow the taps on these four buttons.
+    // The first one is the explicit screen-off control: one tap locks the
+    // screen (the same path as the power key), no power menu in between
+    RoundButton {
+        x: root.cw - 198px; y: 28px; icon: Icons.lock-f; fill: Theme.container-high;
+        clicked => { Sys.toggle("screenoff"); }
+    }
     RoundButton {
         x: root.cw - 150px; y: 28px; icon: Icons.edit; fill: Theme.container-high;
         clicked => { Sys.qs-edit = true; }
