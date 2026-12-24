@@ -36,6 +36,9 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 || 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | **success** — `image (xiaomi-wayne)` built with all four fixes |
 || 51137823362 | Port images | `dbg-wifi/t_9aac33d8` → main `c00541d` | device package builds `board-2.bin` at build time from the pinned jasmine container; installed at `/usr/share/wayne/ath10k/board-2.bin`, overlaid onto the firmware path by the post-install/post-upgrade hooks | **success** — `image (xiaomi-wayne)` 0.6.42; file sha256 `f19dc430…` verified inside the image |
 | 51629508481 | Shell (test e screenshot) | `feat/screen-off-control` `f388e01` | first run of the screen-off control | **failure** — `E0428` in `shell/src/ctl_rotate.rs` (two `mod tests` in one file, pre-existing on main, not from this branch) |
+| 51100950609 | Port images | `devices: xiaomi-wayne`, `ui: none`, `wayne-camera` `7164b84` | camera stack on one branch: camss/cci enable (0003), camss SDM660 streaming fixes (0007), imx376+imx486 drivers (0008), three sensor nodes (0009), whole stack built in | **success** — `image (xiaomi-wayne)` 45m36s; boot image decoded offline: DTB has `camss@ca00020`/`cci@ca0c000` `okay` + the three sensor nodes, `Image` has `sony,imx486`/`sony,imx376` |
+| 51674982154 | Port images | `devices: xiaomi-wayne`, `ui: none`, main `f3fe8a5` | the same camera stack after it merged (PR #19), plus 0010/0011 and the duplicate-`CONFIG_I2C_QCOM_CCI` fix | **pending** in the run log when the camera entry below was written — see the entry for the outcome |
+| 51675420770 | DTS check | `t_a713f849-camera-dts` `35977b9` | compile the wayne DTB with the camera nodes in the kernel fork (`DevHamid/linux-sdm660`) | **success** — `DTC arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dtb`, 10.01 s, 65,453 B; the run's decompiled `wayne.dts` carries camss/cci `okay` and all three sensor nodes |
 | 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
@@ -3561,3 +3564,56 @@ appears by the A16 tag). A13's design is the GmsCompat app acting as the GCA plu
 the `com.android.internal.gmscompat.*` framework hooks, which is what the layer
 carries. Upgrading to the lib design would need an A14+ vendor image, which the
 card rules out.
+
+## 24 December 2026 (night) - camera: camss/cci + three sensor nodes, built and decoded from the image; the probe is unmeasured (card t_a713f849)
+
+Card `t_a713f849` asked for `status = "okay"` on `&camss`/`&cci`, a rear sensor
+node wired to camss, the sensor Kconfig symbol, a CI build and a statement of
+what would prove the sensor probed. What is on `main` and what this run verified:
+
+- **DTS.** `kernel/0003-...-enable-camss-and-cci.patch` (two `status = "okay"`)
+  plus `kernel/0009-...-jasmine-add-camera-sensors.patch` (three sensor nodes,
+  rails, pinctrl, CSIPHY endpoints, eeproms, two DW9763 VCMs). Rear main is slot
+  **1** (IMX486, `cci_i2c1`, CSIPHY1/CSID1, MCLK3/tlmm 35, reset tlmm 52,
+  VANA tlmm 51, VDIG pm660l gpio 4 at 1.2 V); slot 0 is the rear auxiliary
+  IMX376 (`cci_i2c0`, CSIPHY0, MCLK0/tlmm 32, reset 48, VANA 46, VDIG pm660l
+  gpio 3 at 1.35 V); slot 2 is the front IMX376 (`cci_i2c1`, CSIPHY2,
+  MCLK1/tlmm 33, reset 47). Values are the wayne vendor DTSI's
+  (`wayne-camera-sensor-mtp.dtsi:34-76`), not jasmine's.
+- **Drivers and Kconfig** were already on `main` from PR #19: `0007` (camss
+  SDM660 streaming fixes, PR #270), `0008` (new `imx376.c`/`imx486.c`, PR #267),
+  and `config-additions` with `VIDEO_QCOM_CAMSS=y`, `I2C_QCOM_CCI=y`,
+  `VIDEO_IMX376=y`, `VIDEO_IMX486=y` plus the media core - built in, because the
+  p61 rootfs is read-only through dm-verity and a boot image carries no modules.
+- **Build, offline-verified from the artifact** (run 51100950609, branch
+  `wayne-camera` `7164b84`): the boot image's DTB was extracted (FDT at
+  12038629, 71837 B) and decoded - `camss@ca00020` and `cci@ca0c000` are
+  `okay`, the three CSIPHY endpoints carry 4 data lanes, and the CCI buses carry
+  `camera@1a` (imx376, rear aux), `camera@10` (imx486, rear main) and
+  `camera@1a` (imx376, front) plus `eeprom@58`/`@50`/`@51`. The kernel `Image`
+  in the same boot image contains the `sony,imx486` / `sony,imx376` OF match
+  strings, so both drivers really are built in. Dump:
+  `/opt/data/cheip-os-work/t_a713f849/evidence/dtb-camera-nodes-51100950609.txt`.
+- **Kernel-tree compile gate** (run 51675420770, `DevHamid/linux-sdm660` branch
+  `t_a713f849-camera-dts`, commits `cce6cd3`/`2e42ed3`/`35977b9`):
+  `dts-check.yml` built `qcom/sdm660-xiaomi-wayne.dtb` (DTC 10.01 s, 65,453 B)
+  and decompiled it; the run's own `wayne.dts` carries camss/cci `okay` and all
+  three sensor nodes with `reset-gpios = <&tlmm 52 GPIO_ACTIVE_LOW>`, 24 MHz
+  `assigned-clock-rates`, `vana`/`vcore`/`vio`, 4 lanes, 492/252 MHz link
+  frequencies. Excerpt: `/opt/data/cheip-os-work/t_a713f849/evidence/wayne-dtb-dts-check-51675420770.txt`.
+- **What proves the sensor probed - and is NOT measured.** Both drivers are
+  silent on success (`imx486_probe()` has no `dev_info`; camss and the CCI
+  driver have none either), so success is the absence of
+  `imx486 3-0010: chip id mismatch: 486!=...` (`imx486.c:912,918`), of
+  `camss ca00020.camss: Failed to register async subdev nodes: -517`
+  (`camss.c:5487`) and of the DTS-side probe failures (`failed to get
+  regulators`, `input clock frequency must be 24000000 Hz`, `link-frequencies
+  must list ...`), plus `ls /sys/bus/i2c/drivers/imx486/` showing `3-0010` and
+  `media-ctl -p` listing the sensor entity linked to `csiphy1`. The I2C
+  addresses are the drivers' documented defaults (0x1a IMX376, 0x10 IMX486),
+  not measured on this handset; the alternate is in a DTS comment.
+- **Not captured:** the phone's sshd answered on port 22 but never completed the
+  banner (`Connection timed out during banner exchange`) on every attempt
+  21:50-22:35 UTC, so no dmesg and no media topology was read. This entry
+  claims a wired and driven camera, not a live sensor.
+
