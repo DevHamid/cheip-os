@@ -3547,3 +3547,17 @@ Store touches), LineageOS kept where the hunk is a GrapheneOS product feature th
 layer does not ship (`android.ext.settings` dependants: auto-reboot timeout, PSDS
 gating). `make-layer.sh` then reports `layer: 280 files, 299 skipped, 12 were
 conflicts, 0 missing`. Compilation is NOT verified; that needs the build.
+
+
+Layer published: release `gmscompat-layer-5` (run 51673874889, 31 s), asset
+4,857,273 B, sha256 verified after download; 376 manifest rows =
+280 merged files + 96 whole-repo files (`packages/apps/GmsCompat` 93,
+`external/GmsCompatConfig` 3), meta pins `gos_tag=2023100300`,
+`aosp_ancestor=android-13.0.0_r75`, `lineage_base=lineage-20.0`.
+
+Card correction found while verifying the layer: `GmsCompatLib` does not exist at
+A13 (`platform_packages_apps_GmsCompat` has no `lib/` at tag 2023100300; it
+appears by the A16 tag). A13's design is the GmsCompat app acting as the GCA plus
+the `com.android.internal.gmscompat.*` framework hooks, which is what the layer
+carries. Upgrading to the lib design would need an A14+ vendor image, which the
+card rules out.

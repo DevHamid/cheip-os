@@ -364,3 +364,40 @@ estimate in the header of `waydroid-gmscompat-build.yml`, is what a self-hosted
 runner or a paid larger runner has to beat: >= 78 GB for the tree plus room for
 `out/`, i.e. >= 250 GB total is the conservative figure and it is now backed by a
 measurement rather than a guess.
+
+
+### Measured: GmsCompatLib does not exist at A13
+
+The card lists `GmsCompatLib` ("the library loaded into Play processes; Play
+services imports `com.android.internal.gmscompat.IGmsCompatLib`") as a required
+piece. That is the A14+/A16 design. The repo trees at the two tags:
+
+```
+platform_packages_apps_GmsCompat @ 2023100300 (A13):
+  .github Android.bp AndroidManifest.xml LICENSE config-holder
+  gmscompat_config res src whitelist_app.grapheneos.gmscompat.xml
+platform_packages_apps_GmsCompat @ 2026061600 (A16):
+  ... etc jarjar-rules.txt lib/ res src
+```
+
+`lib/Android.bp` at A16 declares `android_app { name: "GmsCompatLib",
+certificate: "gmscompat_lib" ... }`; there is no `lib/` directory at the A13
+tag, and no `IGmsCompatLib` anywhere in `platform_frameworks_base` at any tag
+under `core/java/android/internal/gmscompat/` (404 at 2023100300, 2023110100,
+2024011600, 2024100100 and 2026061600 - the interface lives inside the library
+package, not at that path).
+
+What A13 has instead is the earlier design, and it is the one the published
+layer carries: the GmsCompat app is itself the GCA
+(`src/app/grapheneos/gmscompat/BinderGms2Gca.kt`,
+`BinderClientOfGmsCore2Gca.kt`) and the framework side is
+`com.android.internal.gmscompat.*` (`GmsHooks`, `GmsCompatConfig`,
+`IGms2Gca`/`IGca2Gms`, `PlayStoreHooks`) - 27 framework files, plus the app and
+its config APK as whole-repo copies (`gmscompat-layer-5`, 376 manifest rows).
+
+Consequence, stated plainly: the A13 layer is a 2023 design. It cannot be
+"upgraded" to the GmsCompatLib design without an A14+ framework, i.e. without an
+A14+ vendor image, which the card forbids. Whether the 2026 Play services builds
+from apps.grapheneos.org still work against the A13 hooks is unverified and can
+only be answered by the on-device test - it is the first thing to check when the
+image exists.
