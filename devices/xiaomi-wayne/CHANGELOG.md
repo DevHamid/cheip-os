@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — the phone can buzz on command, and both camera flashes are one line away
+
+- **Vibration already worked; now it is proven.** Nothing needed fixing: the motor's driver ships inside the image and the phone lists it as a haptics device. This session made it buzz for exactly one second on command and read the kernel's own log, which shows the motor switched on, the driver handling the motor's status signal about fifty times, and the motor switched off one second later.
+- **The only thing left is your hand.** The checklist item asks whether it feels right; that part cannot be answered from a shell, so it stays open until you hold the phone.
+- **The two camera flashes are the same chip, and the phone was simply told to ignore it.** The description the kernel boots from marks the flash controller "off", so there is no torch at all — this was never a missing driver. The driver and its setting are already in the image; only the device description was missing.
+- **Both LEDs are now described properly in that description.** The rear flash is the twin lamp driven by two channels together, the front flash is the third channel on its own. Brightness limits are copied from the phone maker's own settings, not guessed.
+- **Not built or booted yet.** The change is a one-file patch waiting for the next build. The first thing to look at afterwards is whether the flash chip reports the type the driver knows; if it reports another one, the driver needs one more entry, not a different description.
+- **What will still be missing afterwards:** apps asking for the torch through the camera API. That needs one more kernel option (and flash support in the camera drivers) which we have deliberately not enabled, so for now the LEDs are driven directly by the system.
+
+---
+
 ## 24 December 2026 — the first full scorecard for the phone
 
 - **The phone has now been measured against a written checklist, all at once, instead of one feature at a time.** The checklist has 20 tiles — the same ones the "Manual Test" app on Android walks you through — plus a handful of system-level items. The run took about a minute and left a recorded result for every line.
