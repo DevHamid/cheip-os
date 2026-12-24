@@ -5,6 +5,25 @@ measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
 ---
+## 24 December 2026 — the modem runs and answers, but ModemManager still shows none
+
+- **The modem itself is proven.** On a live phone the modem processor starts
+  with its firmware, reports itself running, and answers its control channel:
+  `qmicli` over QRTR reads its real IMEI and ESN. So the modem works at the
+  control level — QRTR, not MBIM.
+- **ModemManager is installed and starts at boot** — dbus, polkit and
+  ModemManager all run from boot, and ModemManager owns its bus name.
+- **But `mmcli -L` still shows no modem.** ModemManager probes the modem over
+  QRTR, opens its QMI port, picks its plugin — then throws it away with
+  `Failed to find a net port in the QMI modem`. The phone has no `rmnet_ipa0`
+  network device yet: carrying internet traffic needs an IPA v2.6 driver that
+  mainline Linux does not have for this chip. That is the separate data task,
+  not part of this one, and this card waits on it.
+- Once the data net port exists, `mmcli -L` is expected to list the modem and
+  `mmcli -m 0` to read the SIM — nothing in the control plane is missing; QRTR
+  itself is proven. Calls still need audio (a separate task).
+- Nothing was flashed, rebooted or written on the phone for this check; every
+  line came from read-only probes over the USB cable.
 
 ## 24 December 2026 (evening) — Android is asleep on the phone, and the phone will not let us in
 

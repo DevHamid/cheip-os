@@ -381,3 +381,44 @@ cannot tell us whether its modem came up.
   blocked in the sysfs write for >180 s with the state stuck at `crashed`; the
   hung writer was killed. So the modem control plane is not a service-wiring
   problem alone: the modem firmware itself asserts ~2.5 min after boot.
+
+## Live check on serial 884402d (2026-12-24)
+
+Image side: done and proven live. `ModemManager` 1.25.95, `mmcli`, `qrtr-lookup`
+and `libqrtr-glib` are installed, the runlevel links exist
+(`/etc/wayne-modem-control-plane` records `dbus/polkit/modemmanager: linked`),
+`org.freedesktop.ModemManager1` is on the bus, and the daemon runs since boot.
+
+Read-only probes over `wayne-connect.sh ssh` (identity gate 884402d / product
+wayne, kernel `7.2.15-sdm660 #3-xiaomi-wayne`):
+
+- `cat /sys/class/remoteproc/*/state` → remoteproc1 `4080000.remoteproc`
+  `running`; `qrtr-lookup` lists the modem's node-0 services (DMS service 2
+  port 80, WDS service 1 port 71, UIM service 11 port 64, Voice service 9
+  port 59, NAS service 3 port 60).
+- `qmicli -d qrtr://0 --dms-get-ids` → IMEI `869067034084599`, ESN `80945EAD`,
+  MEID `99001140704228`.
+- `mmcli -L` → `No modems were found`; `mmcli -m 0` prints nothing.
+
+Why: `ModemManager --debug --log-file=/var/log/mm-debug2.log` shows it grabs
+`qrtr/qrtr0` and `rpmsg/rpmsg_ctrl3`, opens the QMI port (`QMI port open
+operation finished successfully`, libqrtr endpoint created, `Internal Proxy
+Open` to `qrtr://0` ctl answered), selects plugin `qcom-soc`, then disposes
+the modem:
+
+    couldn't create modem for device 'qcom-soc': Failed to find a net port in the QMI modem
+
+`/sys/class/net` has no `rmnet_ipa0` (only lo, usb0, usb1, wlan0), so MM drops
+a QMI modem with no net port and `mmcli -L` lists nothing. This is the
+data-path gap, not a control-plane one: QRTR itself is proven. The net port
+needs IPA v2.6L (`ipa-hw-ver = <6>`), which mainline `drivers/net/ipa/` does
+not have — that is task `t_dd344171` ("Mobile data: IPA v2.6L port", blocked),
+first step `t_b8159b5a` ("IPA: load the matching ipa.ko ... then rmnet/data
+test", ready). This card waits on `t_b8159b5a`; once `rmnet_ipa0` exists,
+`mmcli -L` is expected to list `/org/freedesktop.ModemManager1/Modem/0` and
+`mmcli -m 0` to read the SIM.
+
+Not claimed: SIM contents (never reached `mmcli -m 0`), calls (audio —
+separate task), data sessions (IPA — separate task). No phone write was
+performed for this check; every line above came from read-only probes over the
+USB cable.
