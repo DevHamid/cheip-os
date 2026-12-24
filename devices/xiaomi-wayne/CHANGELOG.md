@@ -6,6 +6,14 @@ the phone.
 
 ---
 
+## 24 December 2026 — where Android's Mesa inside Waydroid actually comes from
+
+- **The phone was unplugged, so this was proven from the files, not from a live session.** The Mi 6X's USB connection to your PC is currently down (the phone's USB network device was unregistered on the PC side), so no live commands could run on the phone. Everything below was read from the image files the phone already uses — nothing written, nothing rebooted, nothing flashed.
+- **Android's "Mesa 26.0.8" lives inside the Android vendor image.** Waydroid downloads its images itself from ota.waydro.id (the vendor side from `https://ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json`, checksum-checked against the OTA list) and unpacks them onto the phone's big data partition. I downloaded the exact same vendor image your phone uses — same size (147,676,229 bytes), same checksum — and read it without touching the phone: it contains `/vendor/lib64/egl/libEGL_mesa.so`, `/vendor/lib64/egl/libGLESv2_mesa.so` and the freedreno graphics libraries, and the freedreno library carries the exact string "Mesa 26.0.8".
+- **It is not the host's Mesa, and host libraries are not mounted into Android.** The container shares only the GPU device node with Linux (`/dev/dri/renderD128`) plus the `/data` partition. Your PC's Mesa 26.3.2 is a different build for a different system and is never visible inside Android. The PC's Mesa already contains the Adreno a5xx reload fix (commit `f667a87e`, merged into Mesa 26.3 on 26 October 2026); the vendor image is older (built 22 October 2026) and still runs Mesa 26.0.8 without it. The fix reaches Android only when a newer vendor image ships newer Mesa.
+- **Bottom line:** the host and Android are running two different Mesas. 26.3.2 on Linux already has the fix; 26.0.8 inside Android does not, and nothing in the container settings can make Android use the host's copy.
+
+---
 ## 24 December 2026 — the Mi 6X port has been sent to Cheip OS itself
 
 - **The port is no longer only in our copy of the project.** To become an official device, the work has to be offered to the main Cheip OS repository, not only kept in ours. That has now happened.

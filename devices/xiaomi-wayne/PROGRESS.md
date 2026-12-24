@@ -2278,3 +2278,67 @@ commit) after the sync:
 Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
 `1f67a68`), and the rolex-specific `volume-top` / `charge-led` /
 `gpu-firmware` branches.
+
+### 2026-12-24 — Waydroid: where Android's Mesa 26.0.8 comes from
+
+All probes below are read-only; nothing was written to, rebooted, or flashed on
+the phone. The cheip phone is not reachable right now (its USB gadget
+`cdc_ncm enx063bd2649d48` was unregistered on the PC side ~03:11 local;
+nothing answers on 172.16.42.1), so the proof is from the image files the
+phone already uses, inspected offline.
+
+**Live observation (recorded earlier, card t_c7ea1a70):**
+- Inside the container: `dumpsys SurfaceFlinger | grep -m1 GLES:` ->
+  `GLES: freedreno, FD512, OpenGL ES 3.1 Mesa 26.0.8`;
+  `getprop ro.hardware.egl` -> `mesa`, `ro.hardware.gralloc` ->
+  `minigbm_gbm_mesa`; 24 container processes hold `/dev/dri/renderD128`.
+- Host: `eglinfo -B` -> FD512, OpenGL ES 3.1 Mesa 26.3.2-r0
+  (mesa, mesa-egl, mesa-gles, mesa-dri-gallium, mesa-gbm 26.3.2-r0).
+
+**Provenance: inside the vendor image, not a host bind mount.**
+- cheip-helper (`system/cheip-helper`) downloads the images itself:
+  `wget -c` of `https://ota.waydro.id/system/lineage/waydroid_arm64/VANILLA.json`
+  (system) and `https://ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json`
+  (vendor), each sha256-checked against the OTA channel id, unpacked into
+  `/var/lib/waydroid/images/` and symlinked from `/etc/waydroid-extra/images/`.
+  No host userspace path is mounted into the container.
+- Offline read-only inspection of `vendor.img` (ext4 read via a userspace
+  ext4 reader; no mount, no root): vendor zip
+  `lineage-20.0-20261022-MAINLINE-waydroid_arm64-vendor.zip` =
+  147,676,229 bytes, sha256 `89d5fb9a5c977adcc9fc7755483d3762c397b9c8579524f9d1df052b51c83fb3`
+  (matches the OTA channel id); extracted `vendor.img` =
+  421,629,952 bytes — the same bytes the CHANGELOG records as already on the
+  phone (vendor image, 422 MB). Inside it:
+  - `/lib64/egl/libEGL_mesa.so` (296,480 B): "Mesa Project", EGL entry
+    points, `drmGetVersion`/`drmFreeVersion`.
+  - `/lib64/egl/libGLESv2_mesa.so` (63,424 B): glapi dispatch stub.
+  - `/lib64/hw/gralloc.gbm.so` (42,112 B),
+    `/lib64/hw/android.hardware.graphics.mapper@4.0-impl.minigbm_gbm_mesa.so`
+    (89,264 B), `/lib64/hw/vulkan.freedreno.so` (12,683,680 B).
+  - Exact string `Mesa 26.0.8` found in `/lib64/hw/vulkan.freedreno.so`
+    (Mesa's build version string carried by the Mesa libs in this image).
+- The LXC config (written by `waydroid-wayne.sh` into both the live config
+  and `/usr/lib/waydroid/data/configs/config_base`) mounts devices
+  (`/dev/binder`, `/dev/dri/*`) and binds only `/data` plus the sanitized
+  `/proc/cmdline`; no host `/usr/lib` or host Mesa path is bind-mounted.
+- **Conclusion:** Android's `Mesa 26.0.8` is the Mesa built into the vendor
+  image (MAINLINE build of 2026-10-22) — not the host's 26.3.2-r0 and not a
+  bind mount of host libraries.
+
+**Host Mesa 26.3.2 cannot be picked up by the container.**
+- Android userspace (bionic) loads the image's own
+  `/vendor/lib64/egl/libEGL_mesa.so` + `libGLESv2_mesa.so`; the host's Mesa is
+  a different userspace (host libc vs Android bionic). The only sharing with
+  the host is the DRM render node `/dev/dri/renderD128` and the kernel's
+  freedreno uAPI — the Mesa version string and all Mesa-side code come from
+  the image.
+- The host's 26.3.2-r0 carries `f667a87e`
+  ("freedreno/a5xx: Reload textures, SSBOs and images after the program", MR
+  45465, merged into mesa `staging/26.3` on 2026-10-26). The vendor image was
+  built 2026-10-22, so it predates that fix: Android-side freedreno still runs
+  Mesa 26.0.8 without it. The host fix does not and cannot reach the
+  container; Android gets it only when a newer vendor image ships newer Mesa.
+
+**To confirm live:** when the phone is plugged back in,
+`ls -l /vendor/lib64/egl /system/lib64/egl` inside the container and the
+lxc mount lines should match the image paths above.
