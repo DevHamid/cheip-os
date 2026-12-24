@@ -959,3 +959,25 @@ those, install our package, and Play runs sandboxed.
 
 To check any image yourself, one command now gives a yes or no without unpacking
 anything: `./tools/scan-image.sh your-image.img.xz`.
+
+## 24 December 2026 - why the screen still stutters and drops letters, and the fixes lined up for the next build
+
+The phone is alive and was checked properly, without touching its storage. The
+short version: the phone is running an **older shell** (0.6.42) that only has the
+slow text renderer in it. The newer code already builds the faster, correct-text
+renderer (Skia), and the graphics driver on the phone already contains the fix
+for letters going missing. Nothing about the CPU or GPU speeds is wrong - both
+scale up and down as they should.
+
+So the <30 fps and the missing letters come from the shell build that is on the
+phone, not from the phone's hardware or the kernel.
+
+Nine fixes made by Ydnerr for other phones were taken into our tree with their
+credit kept. They include: Android dialogs and its keyboard now show on top,
+apps installed inside Android show up on the Home screen, shared folders keep
+the right owner, the frame-rate counter works on our screen, the notification
+light blinks, the player card follows music from other apps, and files can be
+sent over Bluetooth.
+
+Next: one single cloud build with all of this together, then the new shell goes
+onto the phone and the screen is checked again with the owner's eyes.
