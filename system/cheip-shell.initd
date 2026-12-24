@@ -73,14 +73,34 @@ start_pre() {
 	# Boot logo: Plymouth lets go of the screen but leaves the logo on it; the
 	# shell's first frame replaces it (its own splash starts from the same logo)
 	command -v plymouth >/dev/null && plymouth quit --retain-splash 2>/dev/null
-	# Charger, battery ADC and power key drivers (no-op if built in or missing)
-	for m in qcom_smbb qcom_spmi_vadc pm8941_pwrkey; do modprobe "$m" 2>/dev/null; done
+	# Charger, battery ADC, fuel gauge and power key drivers (no-op if built in
+	# or missing). The PM660 fuel gauge (pmi8998_fg, "qcom-battery" on this
+	# kernel) is a module on wayne and the loop below needs it to see the level;
+	# the charger (qcom_smbx, "pm660-charger") is built in there.
+	for m in qcom_smbb qcom_spmi_vadc pm8941_pwrkey pmi8998_fg qcom_smbx; do modprobe "$m" 2>/dev/null; done
 	# Charging: the charger may start with the 100 mA USB default, less than the
 	# phone uses. Allow 1 A from USB/wall and 1 A into the 2220 mAh battery (0.45 C)
 	# The PMIC goes back to its low default limit every time the cable is plugged
 	# in, so the limits are applied again every 10 s, not only at boot
 	# (these two loops once per boot: a restart of the service started a new
 	# copy of each every time, 09/12: three of each after two restarts)
+	#
+	# The knobs differ per charger driver, so both families are handled:
+	#  - Lumia (qcom_smbb): smbb-usbin/dcin charge_control_limit and
+	#    smbb-bif current_max, 1 A.
+	#  - wayne (qcom_smbx, supply "pm660-charger"): the only writable input
+	#    knob is current_max, the PROGRAMMED USB input limit in uA -
+	#    smb_set_current_limit() writes USBIN_CURRENT_LIMIT_CFG
+	#    (qcom_smbx.c:576) while the value read back comes from ICL_STATUS,
+	#    AICL's settled result (qcom_smbx.c:560). A different read-back is
+	#    therefore normal and a matching one is not proof, so the value is
+	#    written again on every pass instead of being compared. 1.5 A is the
+	#    driver's own DCP/CURRENT_MAX_UA (qcom_smbx.c:350-351); on a plain PC
+	#    port AICL still decides how much the port can give, so this removes a
+	#    software cap and does not promise the current.
+	#  - no driver here exposes a writable constant_charge_current_max: the
+	#    charge current into the pack comes from the DT battery
+	#    (constant-charge-current-max-microamp, default DCP_CURRENT_UA).
 	if [ ! -e /run/cheip-loops-started ]; then
 	touch /run/cheip-loops-started
 	( sleep 8
@@ -91,13 +111,20 @@ start_pre() {
 		done
 		f=/sys/class/power_supply/smbb-bif/current_max
 		[ -w "$f" ] && [ "$(cat "$f" 2>/dev/null)" != 1000000 ] && echo 1000000 > "$f"
-		for p in /sys/class/power_supply/smbb-*; do
-			echo "$(basename "$p"): limit $(cat "$p"/charge_control_limit 2>/dev/null) max $(cat "$p"/current_max 2>/dev/null) status $(cat "$p"/status 2>/dev/null) health $(cat "$p"/health 2>/dev/null) type $(cat "$p"/charge_type 2>/dev/null) online $(cat "$p"/online 2>/dev/null)"
+		# wayne: only while the cable is in, and unconditionally (see above)
+		for p in pm660-charger pmi8998-charger; do
+			f=/sys/class/power_supply/$p/current_max
+			[ -w "$f" ] && [ "$(cat "${f%/*}/online" 2>/dev/null)" = 1 ] && echo 1500000 > "$f"
+		done
+		# every supply, whatever it is called: the Lumia's smbb-* names and
+		# wayne's pm660-charger + qcom-battery are both covered
+		for p in /sys/class/power_supply/*; do
+			echo "$(basename "$p"): limit $(cat "$p"/charge_control_limit 2>/dev/null) max $(cat "$p"/current_max 2>/dev/null) status $(cat "$p"/status 2>/dev/null) health $(cat "$p"/health 2>/dev/null) type $(cat "$p"/charge_type 2>/dev/null) online $(cat "$p"/online 2>/dev/null) usb $(cat "$p"/usb_type 2>/dev/null) cap $(cat "$p"/capacity 2>/dev/null) in $(cat "$p"/current_now 2>/dev/null)uA $(cat "$p"/voltage_now 2>/dev/null)uV"
 		done > /var/log/cheip-charger.txt
 		# Stop voltage really in use (the PMIC clamps it to its safe limit) and
 		# the charger driver's own messages
 		echo "stop voltage $(cat /sys/class/power_supply/smbb-bif/voltage_max 2>/dev/null) uV, present $(cat /sys/class/power_supply/smbb-bif/present 2>/dev/null)" >> /var/log/cheip-charger.txt
-		dmesg 2>/dev/null | grep -i smbb | tail -n 3 | cut -c1-110 >> /var/log/cheip-charger.txt
+		dmesg 2>/dev/null | grep -iE 'smbb|smbx|pm660|pmi8998' | tail -n 3 | cut -c1-110 >> /var/log/cheip-charger.txt
 		# (No register dump here: reading the regmap "registers" file reads every
 		# PMIC address over SPMI, floods the kernel log and stalls the phone)
 		# screen off: once a minute (fewer wakeups, the CPU can rest)
