@@ -90,3 +90,15 @@ CONFIG_VIDEO_QCOM_CAMSS=y
 CONFIG_I2C_QCOM_CCI=y
 CONFIG_VIDEO_IMX376=y
 CONFIG_VIDEO_IMX486=y
+
+# --- IPA 2.6L modem data path (SDM660) -------------------------------------
+# drivers/net/ipa2-lite binds qcom,ipa-lite-v2.6 (the node 0061 adds).  This is
+# XerlB's Mi MAX 3 (nitrogen) port, the one that reaches working mobile data
+# on a sibling SDM660-family phone.  A module: udev loads it from the device
+# tree alias, ipa2_lite.enable=0 turns it off.
+CONFIG_QCOM_IPA2_LITE=m
+# One IPA owner per device: the mainline GSI-era driver is v3.1+ only, has no
+# sdm660 data table, and must not be enabled next to the v2 driver.
+# CONFIG_QCOM_IPA is not set
+# A module of another build of the same source loads in a RAM test boot.
+CONFIG_MODULE_ALLOW_BTF_MISMATCH=y
