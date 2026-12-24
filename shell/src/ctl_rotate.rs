@@ -478,7 +478,7 @@ pub fn apply(ui: &AppWindow, on: bool) {
 }
 
 #[cfg(test)]
-mod tests {
+mod rotation_tests {
     use super::orientation;
 
     #[test]
