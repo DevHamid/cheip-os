@@ -41,6 +41,84 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
+
+**1. What the handset is actually running.** No shell access (below), so the one
+surviving channel is the shell's read-only web page on port 80 — it rebuilds
+`/run/cheip-www/log.txt` every 20 s with the kernel line, `/var/log/cheip-*.txt`
+and `/var/lib/waydroid/waydroid.log`. Read at 20:12 UTC:
+
+- `==  7.2.15-sdm660 Thu Dec 24 18:38:38 UTC 2026` — the running kernel is the
+  image built today at 18:38, so the handset was re-imaged after the Skia deploy.
+- `waydroid.log`: `lxc-start … RUNNING` 13:01:50 → `lxc-freeze` → `FROZEN`
+  13:03:31 → `18:10:41 Stopping container` → `lxc-stop -k` → `STOPPED` →
+  `Terminating session because the container was stopped`. The container is
+  **down** now; the shell's `lxc=FROZEN ss=21991 launcher=22579` status line is
+  stale bookkeeping from the 13:01 session, not a live container.
+- `waydroid.cfg` in that same log: `images_path = /usr/share/waydroid-extra/images`,
+  `system_datetime = 0`, `vendor_datetime = 0` — the packaged upstream VANILLA
+  image, so the sandboxed-Play image was never installed. (A `pm list packages`
+  answer is impossible without a container; the image path alone settles it.)
+
+**2. No credential is accepted, so the card's live half cannot start.** From the
+PC hop: port 22 open, `dropbear_2026.95`, `Authentications that can continue:
+publickey` — password auth is not offered at all, so `PubkeyAuthentication=no`
+changes nothing. All three private keys this box holds were refused for
+`cheip`, `dev` and `root` (`SHA256:ihKIP4…`, `SHA256:AQatdS…`, `SHA256:Xsj5NX…`).
+`adb devices` empty, port 5555 closed (an earlier round saw `172.16.42.1:5555
+offline`), port 80 the page above. **Inference, not proof:** the image ships
+Alpine `dropbear` (key-only `-w -s`) and `system/cheip-remote` — the only thing
+that authorises a key by itself — runs only when `/var/lib/cheip/remote-on`
+exists (Settings > Developer options > USB repair access), and then authorises
+`keys/claude-dev.pub` (`SHA256:P9rNzm…`) for `dev`. We hold no private key for
+that entry, and a re-flashed rootfs loses `/home/cheip/.ssh/authorized_keys`.
+Consistent with every observation; the owner action is in CHANGELOG.md.
+
+**3. The card's premise was wrong: the helper never pointed at our image.**
+`system/cheip-helper` hardcoded
+`https://ota.waydro.id/system/lineage/$A/VANILLA.json`, so `android setup` would
+have fetched upstream VANILLA even with `waydroid-sandbox-1` published (the
+release notes ask for exactly this change, and §5 of
+`docs/waydroid-sandboxed-play.md` plans it). Implemented here:
+
+- `wd_system_json()` reads `/etc/cheip/waydroid-system.json` (first line,
+  CRLF/space tolerant) and falls back upstream when it is missing, empty or not
+  an http(s) URL. The **vendor** channel stays hardcoded upstream — there is no
+  CHEIP vendor build.
+- `cheip-helper waydroid-system <url|upstream>` writes or removes that file;
+  `android setup` now logs `system image channel: <url>` into
+  `/run/cheip-android-setup.log`, so the next session can see which image it got.
+- `tools/waydroid/helper-channel-test.sh` extracts the real function from the
+  helper (not a copy of it) and runs 8 cases — **PASS: 8 checks**, dev box
+  20:22 UTC. One case asserts the vendor line is still upstream, so a later edit
+  cannot move it in silence.
+
+**4. Release integrity, checked without downloading the image.**
+`VANILLA.json` (asset `911293606`) parses to
+`id = a8985d799f4f91cf3709ee11f8097d6ea8ffdc23cc9820be5367184023a6d486`,
+`size = 973728033`, and GitHub's own digest for the uploaded zip is the same
+sha256 — channel entry and published bytes agree. The 973 MB zip was not
+downloaded here (`/opt/data` was at 98 %, 433 MB free), so the image contents
+are still covered only by the release's own offline verification.
+
+**5. The acceptance test is a script now, not a paragraph.**
+`devices/xiaomi-wayne/tools/waydroid-live-test.sh` runs on the phone as root:
+verify the zip against `VANILLA.json` → refuse when the rootfs cannot hold both
+images → unpack + `waydroid init -f -i` → start the container and a detached
+session → poll `sys.boot_completed` → read the SurfaceFlinger `GLES:` line →
+`pm list packages` / install Play → `am start -W` the Store → `pm install` one
+APK and prove it runs. Each step writes its own file under
+`/var/log/waydroid-live-test-<ts>/` and prints PASS only when the proof string
+was read back; sign-in is UNPROVEN by design (owner's account, human finger).
+`sh -n`/`dash -n`/`bash -n` clean; a preflight run on the dev box refuses as
+designed (kernel 6.18, no waydroid). **It has not run on a phone** — that is
+what this card is still waiting for, and nothing above should be read as it.
+
+**Still open.** (a) A credential: our public key in
+`/home/cheip/.ssh/authorized_keys`, or USB repair access on plus the matching
+`dev` key. (b) Then: `cheip-helper waydroid-system <release VANILLA.json>` →
+`cheip-helper android setup` → `waydroid-live-test.sh --zip … --json … --apk …`.
+
 ## 2026-12-24 — the official door: upstream issue #406 and draft PR #407
 
 - Official path is `docs/OFFICIAL-PORTS.md`: request issue → port in the fork → PR

@@ -567,6 +567,39 @@ ROM project, not a configuration change.
 
 ---
 
+## 5.6 How the phone is told to use this image (implemented 2026-12-24)
+
+The release note asks `cheip-helper` to point its system-image channel at the
+release's `VANILLA.json`; the merged helper still hardcoded
+`https://ota.waydro.id/system/lineage/$A/VANILLA.json`, so `android setup`
+fetched upstream VANILLA no matter what the release published. Now:
+
+| step | command | what it does |
+| --- | --- | --- |
+| choose the image | `cheip-helper waydroid-system <url of a VANILLA.json>` | writes `/etc/cheip/waydroid-system.json` |
+| back to upstream | `cheip-helper waydroid-system upstream` | removes that file |
+| install | `cheip-helper android setup` | downloads, checks `sha256 == id`, unpacks into `/var/lib/waydroid/images`, `waydroid init -f -i` |
+
+`wd_system_json()` in `system/cheip-helper` reads the file (first line, CRLF and
+surrounding spaces tolerated) and falls back to upstream when it is missing,
+empty or not an http(s) URL, so a bad file cannot break the setup. The **vendor**
+channel is deliberately not overridable: there is no CHEIP vendor build.
+`android setup` logs `system image channel: <url>` into
+`/run/cheip-android-setup.log`. `tools/waydroid/helper-channel-test.sh` runs 8
+checks against the real function (extracted from the helper, not copied) and
+pins the vendor line to upstream.
+
+The on-device acceptance test is
+`devices/xiaomi-wayne/tools/waydroid-live-test.sh`, run as root **on the phone**:
+it verifies the zip against the JSON, refuses when the rootfs cannot hold both
+images, installs, boots, proves `sys.boot_completed`, reads the active `GLES:`
+renderer, opens the Store, installs one APK and writes one evidence file per
+step under `/var/log/waydroid-live-test-<ts>/`. Sign-in is a human step and is
+reported as UNPROVEN. **Not yet run on a phone** as of 2026-12-24 — the handset
+was unreachable from the dev box; see `devices/xiaomi-wayne/PROGRESS.md`.
+
+---
+
 ## 6. Evidence index
 
 * `docs/evidence/waydroid-image-build-local.txt` — the CI pipeline's builder and
