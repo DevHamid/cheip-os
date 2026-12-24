@@ -327,7 +327,17 @@ jobs:
           cat "$DEV.sha256"
           # their own pre-release "ports", always the latest images: it does
           # not wait for the version's release, the installer links stay the same
-          gh release view ports >/dev/null 2>&1 || retry gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147."
+          # A transient API failure in the VIEW used to fall straight through to
+          # `create`, which then answered 422 "Release.tag_name already exists"
+          # five times and turned a green 45-minute build into a red run with
+          # the image un-published (run 51667150629). Retry the view first, let
+          # create be best-effort, and let the final view decide: if the release
+          # is really there the step passes, if it is not the step fails.
+          if ! retry gh release view ports >/dev/null 2>&1; then
+            gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147." \
+              || echo "::warning::release create failed; checking it exists anyway"
+            retry gh release view ports >/dev/null 2>&1 || { echo "::error::the release 'ports' is not reachable"; exit 1; }
+          fi
           echo "$VER" > "$DEV.version"
           # the image in pieces for the one-click installer (the browser gets
           # them through the bot's worker, which adds what GitHub lacks: CORS)
