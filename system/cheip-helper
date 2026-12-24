@@ -17,6 +17,25 @@ acmd() {
 	timeout "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
 }
 
+# Which channel the Android SYSTEM image comes from. Upstream VANILLA unless
+# /etc/cheip/waydroid-system.json names another VANILLA.json in the same OTA
+# format - that is how our own build (the sandboxed-Play image, release
+# waydroid-sandbox-1) reaches the phone. The vendor image has no CHEIP build
+# and always stays on ota.waydro.id (MAINLINE). The JSON is still checked
+# against its own sha256 before anything is unpacked, so a wrong URL fails the
+# download instead of installing a different image in silence.
+wd_system_json() {
+	U=https://ota.waydro.id/system/lineage/"$1"/VANILLA.json
+	F=${CHEIP_DIR:-/etc/cheip}/waydroid-system.json
+	[ -s "$F" ] && U=$(head -n 1 "$F" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+	case "$U" in
+		http://*|https://*) ;;
+		*) U=https://ota.waydro.id/system/lineage/"$1"/VANILLA.json ;;
+	esac
+	printf '%s\n' "$U"
+}
+
+
 # The graphics overclock lives in the device tree: patch the one in /boot
 # again (adds or removes the extra GPU step), used from the next start
 oc_dtb() {
@@ -254,6 +273,17 @@ case "${1:-}" in
 		sed -i "s#cheip-os/ota/[a-z]*#cheip-os/ota/$2#" /etc/apk/repositories
 		rm -f /etc/cheip/update.json
 		;;
+	waydroid-system)
+		# Which system image "android setup" downloads: upstream VANILLA, or
+		# a VANILLA.json of our own build in the same OTA format (the
+		# sandboxed-Play image, release waydroid-sandbox-1). The vendor image
+		# is not affected - there is no CHEIP vendor build.
+		case "${2:-}" in
+			upstream) rm -f "${CHEIP_DIR:-/etc/cheip}/waydroid-system.json" ;;
+			http://*|https://*) mkdir -p "${CHEIP_DIR:-/etc/cheip}"; echo "$2" > "${CHEIP_DIR:-/etc/cheip}/waydroid-system.json" ;;
+			*) echo "uso: waydroid-system <url|upstream>" >&2; exit 2 ;;
+		esac
+		;;
 	governor)
 		case "${2:-}" in
 			powersave|schedutil|ondemand|performance) ;;
@@ -384,10 +414,11 @@ case "${1:-}" in
 					case "$(uname -m)" in aarch64|arm64) A=waydroid_arm64 ;; *) A=waydroid_arm ;; esac
 					# as waydroid does: chips that cannot run 32-bit apps have their own
 					[ $A = waydroid_arm ] || python3 -c 'import ctypes; exit(ctypes.CDLL(None).personality(8) == -1)' || A=${A}_only
+					echo "system image channel: $(wd_system_json "$A")" >> $P.log
 					rc=0
 					for kind in system vendor; do
 						case $kind in
-							system) J=https://ota.waydro.id/system/lineage/$A/VANILLA.json ;;
+							system) J=$(wd_system_json "$A") ;;
 							vendor) J=https://ota.waydro.id/vendor/$A/MAINLINE.json ;;
 						esac
 						[ -s $I/$kind.img ] && [ -e $C/$kind.done ] && continue
