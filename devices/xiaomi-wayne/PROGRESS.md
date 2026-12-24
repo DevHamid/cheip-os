@@ -3221,3 +3221,54 @@ environment. Wayne is also the only device package missing
 `/var/lib/cheip/remote-off` (lavender and nitrogen install it). Nothing was
 read or written on the phone while access was unclear. The warm-reboot soak
 cannot run until shell access returns.
+
+## 24 December 2026 — Modem control plane: QRTR proven, ModemManager blocked by the missing IPA net port (card t_1a2b7d2a)
+
+### What was observed live (serial 884402d, kernel 7.2.15-sdm660 #3-xiaomi-wayne, booted 2026-12-24 18:38 UTC; all read-only over wayne-connect.sh ssh)
+
+- `cat /sys/class/remoteproc/remoteproc*/state` → remoteproc0 `adsp` running,
+  remoteproc1 `4080000.remoteproc` running, remoteproc2 `cdsp` running.
+- `qrtr-lookup` lists the modem's node-0 services: DMS service 2 port 80,
+  WDS service 1 port 71, UIM service 11 port 64, WMS service 5 port 62,
+  Voice service 9 port 59, NAS service 3 port 60 — QMI over QRTR on the glink
+  `IPCRTR` edge, not MBIM.
+- `qmicli -d qrtr://0 --dms-get-ids` → ESN `<redacted-esn>`, IMEI
+  `<redacted-imei>`, MEID `<redacted-meid>`. QMI works end to end.
+- `mmcli -L` → `No modems were found`; `mmcli -m 0` prints nothing.
+
+### Why step 3 cannot complete yet (root cause, from MM's own log)
+
+ModemManager is installed and started at boot (dbus/polkit/modemmanager runlevel
+links, per `/etc/wayne-modem-control-plane`), and `mmcli -L` reaches it. But
+`ModemManager --debug --log-file=/var/log/mm-debug2.log` shows it grabs
+`qrtr/qrtr0` and `rpmsg/rpmsg_ctrl3`, opens the QMI port
+(`QMI port open operation finished successfully`, libqrtr endpoint created,
+`Internal Proxy Open` to `qrtr://0` ctl answered), selects plugin `qcom-soc`,
+then disposes the modem:
+
+    couldn't create modem for device 'qcom-soc': Failed to find a net port in the QMI modem
+
+`/sys/class/net` holds only lo, usb0, usb1, wlan0 — no `rmnet_ipa0`. MM drops a
+QMI modem that has no net port, so `mmcli -L` lists nothing and `mmcli -m 0`
+cannot read the SIM. This is MODEM.md's "Failed to find a net port" failure
+mode, observed live.
+
+### What supplies the missing piece
+
+The net port needs IPA v2.6L (`ipa-hw-ver = <6>` in the vendor DTS), which
+mainline `drivers/net/ipa/` does not have. That is the separate data task:
+`t_dd344171` "Mobile data: IPA v2.6L port" (blocked), whose first step is
+`t_b8159b5a` "IPA: load the matching ipa.ko ... then rmnet/data test" (ready).
+This card is linked as a child of `t_b8159b5a` and stays blocked until IPA
+lands. Once IPA lands, `mmcli -L` is expected to show
+`/org/freedesktop.ModemManager1/Modem/0`, then `mmcli -m 0` reads the SIM
+(UIM service 11 port 64 is already on QRTR) and `--messaging-*` reaches SMS.
+Steps 2 and 3's remaining piece is a data-path task, not a control-plane one:
+QRTR itself is proven.
+
+### Not claimed
+
+SIM contents (never reached `mmcli -m 0`), calls (audio — separate task),
+data sessions (IPA — separate task). No flash, reboot or write was performed
+on the phone for this check; every line above came from read-only probes over
+the USB cable.
