@@ -77,7 +77,7 @@ jobs:
           set -o pipefail
           ci/waydroid-gmscompat/patch-gate.sh \
             --work "$RUNNER_TEMP/tree" --base "$BASE" \
-            --port /tmp/port --repos "$REPOS" --min-free-gb 4 \
+            --port /tmp/port --repos "$REPOS" --min-free-gb 4 --independent \
             2>&1 | tee "$RUNNER_TEMP/gate.log"
 
       - name: Report
