@@ -3617,3 +3617,52 @@ what would prove the sensor probed. What is on `main` and what this run verified
   21:50-22:35 UTC, so no dmesg and no media topology was read. This entry
   claims a wired and driven camera, not a live sensor.
 
+
+## 24 December 2026 (late) - camera on the merged main build: artifact re-verified, capture tooling written, the live frame unrun (card t_45f80fdb)
+
+Card `t_45f80fdb` (enable camss+CCI, sensor nodes, one frame). The patches and
+config were merged in PR #19 (`c801e80`); this run verified the **merged main
+build**, not the old branch artifact, and wrote the on-device test.
+
+- **Artifact checked** (`ports` release `xiaomi-wayne-boot.img`, 23,367,680 B,
+  sha256 `7afb491933c0a16841ad410bf4e8200d4194199d15d638ef6607110cd2bf1e39`
+  matching `xiaomi-wayne.sha256`, from `port-images.yml` run **51648032616** on
+  main `b125b68`). Decompressed kernel Image carries `sony,imx376` and
+  `sony,imx486`; appended DTB (`d00dfeed`, 72,479 B) has camss/cci `okay`,
+  three CSIPHY ports (4 data lanes each), three sensor nodes with clocks /
+  24000000 Hz / reset-gpios / vana,vcore,vio and endpoints with
+  link-frequencies. Rail wiring resolves as the vendor file: imx376 nodes ->
+  `cam-imx376-avdd` (tlmm 46) + `cam-imx376-dvdd` (pm660l gpio 3); imx486 ->
+  `cam-imx486-avdd` (tlmm 51) + `cam-imx486-dvdd` (pm660l gpio 4); all vio ->
+  pm660 `l11`. Embedded IKCONFIG has `VIDEO_QCOM_CAMSS=y`, `I2C_QCOM_CCI=y`,
+  `VIDEO_IMX376=y`, `VIDEO_IMX486=y`, `V4L2_FWNODE=y`, `V4L2_CCI_I2C=y`,
+  `MEDIA_CONTROLLER=y`, `VIDEO_V4L2_SUBDEV_API=y`, `VIDEOBUF2_DMA_SG=y`.
+  All of that is asserted by `devices/xiaomi-wayne/tools/cam-dtb-check.py`
+  (33 checks, all PASS on the asset).
+- **Not needed for a raw still:** `CONFIG_EEPROM_AT24` and `CONFIG_VIDEO_DW9768`
+  are off in the shipped config, so the eeprom and DW9763 VCM nodes will not
+  bind. AF and EEPROM calibration are separate work; neither blocks the sensor
+  probe or a fixed-focus capture.
+- **The phone's boot log was still the pre-camera kernel.** Its status page
+  (`http://172.16.42.1/log.txt`, 20:21 UTC) reported `7.2.15-sdm660
+  #3-xiaomi-wayne ... Tue Dec 22 18:07:39 UTC 2026` - built before `c801e80` -
+  with `qcom-camss ... supply vdda not found, using dummy regulator` (the old
+  DT) and no `imx*` line. That is a pre-0008 build; it is not a probe failure.
+  On a fresh boot with the new DTB the `supply vdda not found` lines should be
+  gone, which is a cheap first check.
+- **The handset went offline at 21:14 UTC** (`usb 4-1.2.1: USB disconnect`,
+  `enx063bd2649d48` unregistered; the only gadget left on the PC is the
+  ImmortalWrt "Wayne M5" ACM one). No boot, no `media-ctl`, no frame. Other
+  cards on the board are blocked on the same outage.
+- **Capture tooling written, syntax-checked, not run:** `tools/cam-bringup.sh`
+  - run as root on the phone. It prints dmesg camera lines, i2c clients,
+  `v4l2-ctl --list-devices`, `media-ctl -p`, `cam -l`, picks the rear main
+  entity (`imx486 3-0010`; adapter numbering: CCI0 = i2c-2, CCI1 = i2c-3),
+  formats `SBGGR10_1X10/1280x960` across
+  `msm_csiphy1 -> msm_csid1 -> msm_ispif1 -> msm_vfe0_rdi0`, and captures one
+  frame to `frame.raw`, printing size, md5 and non-zero-byte count. Entity
+  names are from the 7.2.15 sources (`camss-csiphy.c:796`,
+  `camss-vfe.c:2077-2080`, `v4l2_i2c_subdev_init`).
+- **Still open:** boot the current `ports` boot image (`fastboot boot`, no
+  partition write) on a charged phone and run `cam-bringup.sh`. No frame exists
+  yet; this card cannot close on a green build.
