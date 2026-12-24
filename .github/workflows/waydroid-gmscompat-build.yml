@@ -93,7 +93,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p android && cd android
-          repo init -u https://github.com/LineageOS/android.git -b "$LOS" --git-lfs --depth 1
+          repo init -u https://github.com/LineageOS/android.git -b "$LOS" --git-lfs --no-clone-bundle
           repo sync build/make -c --depth 1 -j"$J"
           # Waydroid's own local manifests: vendor/waydroid + the SDK patch set
           wget -q -O /tmp/generate-manifest.sh "https://raw.githubusercontent.com/waydroid/android_vendor_waydroid/${WD}/manifest_scripts/generate-manifest.sh"
