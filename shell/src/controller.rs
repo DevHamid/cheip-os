@@ -292,6 +292,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "night" => i.get_nightlight_f(),
         "dark" => i.get_moon_f(),
         "dnd" => i.get_dnd_f(),
+        "screenoff" => i.get_power_f(),
         "airplane" => i.get_airplane_f(),
         "hotspot" => i.get_hotspot_f(),
         "android" => i.get_android_f(),
@@ -316,6 +317,9 @@ impl State {
                 Toggle { id: "wifi", label: "Internet", on: wifi },
                 Toggle { id: "bt", label: "Bluetooth", on: false },
                 Toggle { id: "dnd", label: "Do Not Disturb", on: false },
+                // the explicit screen-off control: a tile that turns the
+                // display off and locks, in the first row of the panel
+                Toggle { id: "screenoff", label: "Screen off", on: false },
                 Toggle { id: "dark", label: "Dark theme", on: true },
                 Toggle { id: "torcia", label: "Flashlight", on: false },
                 Toggle { id: "dati", label: "Mobile data", on: false },
@@ -2992,22 +2996,25 @@ fn screen_timeout_tick(ui: &AppWindow) {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
     };
-    // the screen stays on while an Android app opens (Android starting)
+    // the screen stays on while an Android app is being opened, not for the
+    // waiting state a launch that never ended leaves behind (up to 8 minutes)
     #[cfg(feature = "native")]
-    if !busy && crate::ctl_wl::android_pending() {
-        return;
-    }
+    let starting = crate::ctl_wl::android_starting();
+    #[cfg(not(feature = "native"))]
+    let starting = false;
     // and while the app on it plays a video; the time starts again after that
     #[cfg(feature = "native")]
     if !busy && crate::wl::AWAKE.load(std::sync::atomic::Ordering::Relaxed) {
         crate::keys::LAST_ACTIVITY.store(now, std::sync::atomic::Ordering::Relaxed);
         return;
     }
+    let idle = if last > 0 { now.saturating_sub(last) } else { 0 };
+    let due = crate::screenoff::timeout_lock(idle, limit, busy, starting);
     // Detox night clock: the screen stays on, dim, with only the clock
-    if crate::ctl_detox::keep_awake(ui, !busy && last > 0 && now.saturating_sub(last) >= limit) {
+    if crate::ctl_detox::keep_awake(ui, due) {
         return;
     }
-    if !busy && last > 0 && now.saturating_sub(last) >= limit {
+    if due {
         on_key(crate::keys::Key::Power);
     }
 }
@@ -3324,6 +3331,22 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_toggle(with!(ui, st, |ui, s, id| {
         let live = s.live;
+        // The screen-off tile: not a switch but an action, on the same path as
+        // the power key (lock screen, standby, CPU floor), so waking is the
+        // same either way. A call or a ring is never blacked by a stray tap
+        if id.as_str() == "screenoff" {
+            let req = crate::screenoff::request(s.screen_off, s.call.is_some() || s.ring_timer.is_some());
+            drop(s);
+            match req {
+                crate::screenoff::Request::Off => on_key(crate::keys::Key::Power),
+                crate::screenoff::Request::AlreadyOff => {}
+                crate::screenoff::Request::InCall => {
+                    ui.global::<Shell>().set_controls_open(false);
+                    toast(&ui, "Not during a call");
+                }
+            }
+            return;
+        }
         // Android: start or suspend (its state comes back from the readings)
         if id.as_str() == "android" {
             drop(s);
