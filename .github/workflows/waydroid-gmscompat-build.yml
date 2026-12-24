@@ -1,0 +1,167 @@
+name: Waydroid GmsCompat image build
+
+# Two modes, one job body, because the question "does the source tree even fit
+# on this runner" has to be measured before a 4-hour build is spent:
+#
+#   sync-probe - repo init + sync the LineageOS 23.2 tree with the Waydroid
+#                local manifests, then report wall time, du and df. No build.
+#   build      - the same sync, the Waydroid patch series, the GmsCompat layer
+#                from the published layer release, then `m systemimage`.
+#
+# Measured runner (ubuntu-24.04, 2026-12-24): 4 vCPU, 15 GB RAM, 145 GB disk
+# with 89 GB free after freeing the image, 6 h job cap. A clean Android 16
+# platform build is planned at >= 250 GB and >= 8 h, so `build` needs a
+# larger or self-hosted runner; `sync-probe` is the part that fits here and
+# produces the numbers the sizing decision rests on.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'sync-probe (measure the tree) or build (needs a big runner)'
+        required: true
+        type: choice
+        default: sync-probe
+        options:
+          - sync-probe
+          - build
+      base:
+        description: 'Waydroid branch (dev/lineage-23.2 = Android 16, the current line)'
+        required: true
+        default: 'dev/lineage-23.2'
+      runner:
+        description: 'runs-on label'
+        required: true
+        default: 'ubuntu-24.04'
+      layer_url:
+        description: 'layer tarball URL (build mode; empty = fetch the newest gmscompat-layer-* release asset)'
+        required: false
+        default: ''
+      jobs:
+        description: 'parallel repo sync jobs'
+        required: true
+        default: '4'
+
+permissions:
+  contents: read
+
+jobs:
+  tree:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space and report what is left
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+                      /usr/local/lib/node_modules /opt/az /usr/lib/jvm || true
+          nproc; free -g; df -h /
+          echo "job cap is 340 min; free = $(df -BG --output=avail / | tail -1)"
+
+      - name: Build dependencies (LineageOS list)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git-lfs bc bison build-essential ccache curl \
+            flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libsdl1.2-dev libssl-dev libxml2 \
+            libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip \
+            zlib1g-dev python3 unzip
+          git lfs install --skip-repo
+
+      - name: repo
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > "$HOME/bin/repo"
+          chmod a+x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          git config --global user.name "cheip-os ci"
+          git config --global user.email "ci@cheip.invalid"
+          git config --global color.ui false
+
+      - name: Init and sync the tree (timed, shallow)
+        env:
+          BASE: ${{ inputs.base }}
+          J: ${{ inputs.jobs }}
+        run: |
+          set -o pipefail
+          mkdir -p android && cd android
+          repo init -u https://github.com/LineageOS/android.git -b "$BASE" --git-lfs --depth 1
+          repo sync build/make -c --depth 1 -j"$J"
+          # Waydroid's own local manifests: vendor/waydroid + the product/patches
+          wget -q -O - "https://raw.githubusercontent.com/waydroid/android_vendor_waydroid/${BASE}/manifest_scripts/generate-manifest.sh" | bash
+          ls -la .repo/local_manifests/
+          /usr/bin/time -f 'SYNC_WALL_SECONDS=%e' repo sync -c --depth 1 \
+            --no-clone-bundle --no-tags -j"$J" 2>&1 | tail -40
+          echo "--- sizes"
+          du -sh .repo . 2>/dev/null
+          df -h /
+          echo "SYNC_DONE free_gb=$(df -BG --output=avail / | tail -1)"
+
+      - name: Apply the Waydroid patch series
+        if: inputs.mode == 'build'
+        run: |
+          set -o pipefail
+          cd android
+          . build/envsetup.sh
+          apply-waydroid-patches 2>&1 | tail -30
+
+      - name: GmsCompat layer
+        if: inputs.mode == 'build'
+        env:
+          LAYER_URL: ${{ inputs.layer_url }}
+        run: |
+          set -euxo pipefail
+          url="$LAYER_URL"
+          if [ -z "$url" ]; then
+            tag=$(gh release list --repo "${{ github.repository }}" --limit 50 \
+                  | awk '$1 ~ /^gmscompat-layer-/ {print $1; exit}')
+            [ -n "$tag" ] || { echo "::error::no gmscompat-layer-* release found"; exit 1; }
+            asset=$(gh release view "$tag" --repo "${{ github.repository }}" --json assets \
+                    --jq '.assets[].name' | grep '\.tar\.gz$' | head -1)
+            url="https://github.com/${{ github.repository }}/releases/download/$tag/$asset"
+          fi
+          echo "layer: $url"
+          curl -fsSL "$url" -o /tmp/layer.tar.gz
+          sha256sum /tmp/layer.tar.gz
+          mkdir -p /tmp/layer && tar -xzf /tmp/layer.tar.gz -C /tmp/layer
+          # the layer is a per-repo overlay tree: copy it over the checkout
+          ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree android
+
+      - name: Lunch
+        if: inputs.mode == 'build'
+        run: |
+          cd android
+          . build/envsetup.sh
+          lunch lineage_waydroid_arm64-userdebug
+          printenv TARGET_PRODUCT TARGET_BUILD_VARIANT
+
+      - name: Build the system image
+        if: inputs.mode == 'build'
+        run: |
+          set -o pipefail
+          cd android
+          . build/envsetup.sh
+          lunch lineage_waydroid_arm64-userdebug
+          /usr/bin/time -f 'BUILD_WALL_SECONDS=%e' m systemimage -j"$(nproc)" 2>&1 \
+            | tee /tmp/build.log | tail -60
+          ls -l "$OUT"/system.img
+          df -h /
+
+      - name: Verify the image offline
+        if: inputs.mode == 'build'
+        run: |
+          cd android
+          python3 ../ci/waydroid-gmscompat/verify-image.py --search "$OUT" | tee /tmp/verify.log
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: waydroid-build-${{ inputs.mode }}
+          path: |
+            /tmp/build.log
+            /tmp/verify.log
+          retention-days: 30
+          if-no-files-found: warn
