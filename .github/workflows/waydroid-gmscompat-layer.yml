@@ -91,6 +91,38 @@ jobs:
           du -sh "$RUNNER_TEMP/layer"
           wc -l < "$RUNNER_TEMP/layer/layer-manifest.tsv"
 
+      - name: Whole repos the layer owns
+        # Files that are mapped from the A17 port only cover files the A17 layer
+        # *touches*. Projects that do not exist in AOSP or LineageOS at all are
+        # not in that map, and copying them file by file would miss their build
+        # files. For the A13 base that is the GmsCompat app + its GmsCompatLib
+        # and the prebuilt config APK. LogViewer and AppCompatConfig have no
+        # 2023-10 tag (they start in 2023-11/2024-01), so they are not part of
+        # the A13 product; see ci/waydroid-gmscompat/manifest.xml.
+        run: |
+          set -euo pipefail
+          copy_whole() {   # <repo-name> <tree-path> <sha>
+            local name="$1" dest="$2" sha="$3"
+            git clone -q --filter=blob:none --no-checkout \
+              "https://github.com/GrapheneOS/$name.git" "$RUNNER_TEMP/src/$name"
+            git -C "$RUNNER_TEMP/src/$name" checkout -q "$sha"
+            rm -rf "$RUNNER_TEMP/src/$name/.git"
+            mkdir -p "$RUNNER_TEMP/layer/$dest"
+            cp -a "$RUNNER_TEMP/src/$name/." "$RUNNER_TEMP/layer/$dest/"
+            local n=0
+            while IFS= read -r -d '' f; do
+              rel="${f#$RUNNER_TEMP/src/$name/}"
+              echo -e "$dest\t$rel\tNEW:WHOLEREPO" >> "$RUNNER_TEMP/layer/layer-manifest.tsv"
+              n=$((n+1))
+            done < <(find "$RUNNER_TEMP/src/$name" -type f -print0)
+            echo "whole repo: $name -> $dest ($n files, $sha)"
+          }
+          copy_whole platform_packages_apps_GmsCompat packages/apps/GmsCompat \
+            25a13b49db4fc8e1db4046b22eb1fe490bec7d99
+          copy_whole platform_external_GmsCompatConfig external/GmsCompatConfig \
+            f38353276021be991bedfd839384bfd2739abdec
+          grep -c 'NEW:WHOLEREPO' "$RUNNER_TEMP/layer/layer-manifest.tsv"
+
       - name: Offline self-test of the applier against the layer
         run: |
           set -euo pipefail
