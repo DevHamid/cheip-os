@@ -261,3 +261,84 @@ art/libcore files that had no ancestor before.
 This makes the A16-native layer the primary path: ~131 files can be copied as
 is, ~230 need a per-file merge against LineageOS, 13 need nothing, and the
 A17-only remainder keeps the patch series.
+
+
+## Update 2026-12-24 (later): the base is Android 13, not A16 - measured
+
+Three live checks moved the target back to the card's own base, and one of them
+rules the A16 lane out for this phone.
+
+1. **The vendor image is Android 13, and it is the part we do not build.**
+   `ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json` (read 2026-12-24) lists
+   `lineage-20.0-20261022-MAINLINE-waydroid_arm64-vendor.zip` (147,676,229 B,
+   2026-10-22) as its newest entry, and the system channels are `lineage-20.0`
+   as well (`VANILLA`: `lineage-20.0-20260927`). MAINLINE is the LineageOS 20
+   line, so a system image built on `lineage-23.2` cannot pair with the vendor
+   image this phone runs: the card's constraint "the vendor image stays
+   ota.waydro.id MAINLINE" fixes the system image at Android 13 / API 33.
+2. **GrapheneOS's Android 13 source is still fetchable - as release tags.**
+   `core/build_id.mk` at successive `GrapheneOS/platform_build` tags:
+   `2023100300` = `TQ3A.230901.001` (last Android 13 release), `2023100800` =
+   `UP1A.231005.007` (first Android 14). `GrapheneOS/platform_manifest` at
+   `2023100300` names AOSP `refs/tags/android-13.0.0_r75`, which is the 3-way
+   merge ancestor for the layer.
+3. **`sn-00-x/lineage-gmscompat` is not an Android 13 port.** Its description
+   reads "GrapheneOS's GMS compatibility layer for Lineage 18.1 (for microG)"
+   and its last push was 2021-09-24. The 34 + 2 + 1 patch counts quoted in the
+   card are that Android 11 / microG series; they are not a sandboxed-Play
+   layer for API 33 and cannot be applied to a LineageOS 20 tree.
+
+### Measured: the layer derived from GrapheneOS A13
+
+`extract-a16-layer.py --tag 2023100300 --aosp-ref android-13.0.0_r75
+--base lineage-20.0` (the reference A17 port supplies only the file map), 579
+files:
+
+| status | files | meaning |
+|---|---|---|
+| NEW:COPIED | 84 | GrapheneOS A13 has it, LineageOS 20 does not: copied verbatim |
+| MERGE:TAKE_GOS | 106 | LineageOS did not touch it: GrapheneOS A13 version taken |
+| MERGE:CLEAN_MERGE | 45 | both sides changed it, 3-way merge clean |
+| MERGE:CONFLICT | 12 | needs a hand decision (list below) |
+| MERGE:TAKE_LOS | 33 | GrapheneOS A13 did not change it: LineageOS kept |
+| SAME | 90 | identical on both sides: no work |
+| A17_ONLY | 209 | the A17 port touches it, neither A13 tree has it |
+
+247 files carry GrapheneOS A13 code, 12 of them need a decision:
+`bionic/libc/Android.bp`, `frameworks/base` `Notification.java`,
+`permission/PermissionManager.java`, `core/res/res/values/config.xml`,
+`core/res/res/values/symbols.xml`, `ExternalStorageProvider.java`,
+`KeyguardPinBasedInputView.java`, `KeyguardViewMediator.java`,
+`GnssLocationProvider.java`, `AppsFilterImpl.java`,
+`PermissionController/GrantPermissionsActivity.java`, `DownloadProvider.java`.
+
+The 209 `A17_ONLY` rows are this run's known limitation: the file map is the A17
+port's, so it finds the files the layer touches *today*. Files the A13 layer
+touched that were dropped before A17 are not in it. Deriving the A13 commit list
+itself (compare each GrapheneOS repo at `2023100300` against
+`android-13.0.0_r75`, keep the `gmscompat` commits) needs a blobless clone per
+repo - the same big runner the build needs.
+
+### Measured: the runners this account has
+
+`ubuntu-24.04` answers in 9 s with **4 vCPU, 15 GB RAM, 145 GB disk of which
+89 GB free**, and a 6 h job cap. Dispatching `ubuntu-latest-4-cores` and
+`ubuntu-latest-8-cores` leaves the job queued indefinitely: this account has no
+larger runners (free plan). A clean LineageOS platform build is planned at
+>= 250 GB and >= 8 h, so `m systemimage` cannot run on a hosted runner here.
+That is why `waydroid-gmscompat-build.yml` starts with `mode=sync-probe`: it
+measures the tree (wall time, du, df) on the runner we do have, and that number
+is what a runner request or a self-hosted machine has to answer.
+
+### What is implemented and what is missing
+
+| piece | state |
+|---|---|
+| layer derivation (GrapheneOS A16 and A13) | runs, measured (this document) |
+| `make-layer.sh` + `apply-layer.sh` | run, self-tested (idempotent, refuses a missing repo) |
+| `waydroid-gmscompat-layer.yml` | publishes the layer as a release asset |
+| `waydroid-gmscompat-build.yml` | sync probe + full `m systemimage` job |
+| the 12 A13 conflicts | **open** - hand resolutions go in `ci/waydroid-gmscompat/fixes/` |
+| the A13-native commit list | **open** - needs a blobless clone per repo |
+| a built, published system image | **missing** - needs a runner with >= 250 GB and >= 8 h |
+| on-device proof (`pm path app.grapheneos.gmscompat`, Play sign-in) | **missing** - needs the image |

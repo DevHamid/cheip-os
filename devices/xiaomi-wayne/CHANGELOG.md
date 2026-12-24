@@ -1123,3 +1123,12 @@ Owner check on 24 December: with the new screen program the animations finally f
 Later on 24 December: another batch of fixes from three porters (mas-ony, ariefwijaya and XerlB) was folded in: GPS and modem helper fixes for phones without a SIM, the screen lighting up when the shell starts, a paused song moving to newly connected headphones, and a faster display page-flip path that should help the last small stutters. Everything was taken with original credit via git cherry-pick -x; the merge failed on nothing and the next combined cloud build was started.
 
 Offline check on the same day found the likely real reason letters still break: the Mesa package on the phone (26.3.2) lacks a graphics-driver fix from upstream (MR 45483) that makes Adreno 512 copy buffers properly instead of silently doing nothing; another SDM660 phone (Mi Pad 4) confirmed that fix works. A task was queued to build a patched Mesa package in the cloud, and the simpler debug-flag experiment (noblit) stays queued for the phone.
+
+
+## 24 December 2026 — the Play layer's real target is Android 13, and the build needs a machine we do not have
+
+- **A wrong turn was caught before it cost a build.** The Android that runs on this phone uses a vendor image Waydroid publishes itself, and that image is Android 13. Our own system image has to match it, so the sandboxed-Play layer must be built for Android 13 — not for the newer Android 16 line the plan had drifted to.
+- **The patch set the plan named turned out to be the wrong one.** It is a 2021 experiment built for Android 11 and a different purpose. I checked it at the source instead of trusting the note, and stopped treating it as the answer.
+- **The right source exists and the layer was derived from it.** The Android 13 code that makes sandboxed Play work is still published by the project that writes it. Of 579 files involved, 247 carry that code, 90 needed no change at all, and 12 need a decision by hand.
+- **The remaining blocker is a computer, not code.** A full Android build wants a few hundred gigabytes and about eight hours. The free build machines here give 89 GB and cut a job off after six hours, and the bigger ones are not enabled on this account — I measured that rather than assuming it. The build job is written and waiting for a machine that can hold it.
+- **Nothing was changed on the phone this round**, because there is no image to install yet. The next visible step is the image, then Play Store reaching its sign-in screen on the handset.
