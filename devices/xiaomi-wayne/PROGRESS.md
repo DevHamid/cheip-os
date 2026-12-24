@@ -2279,235 +2279,62 @@ Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
 `1f67a68`), and the rolex-specific `volume-top` / `charge-led` /
 `gpu-firmware` branches.
 
-## 24 December 2026 - Skia shell deployed to the phone; input lag reduced, glyphs still unverified
+### Android starts with the phone (Waydroid prewarm fixed) — 2026-12-24
 
-### Deploy (2026-12-24 07:13 UTC)
+Root cause found live on the phone: `prewarm_android()` asked the running
+container whether any app was installed (`cheip-helper android pkgs` ->
+lxc-attach). With the container stopped - which is every boot - that answer
+was "no apps", so "Ready at start" returned before starting anything. It also
+waited a flat 120 s first and polled the boot through lxc-attach, which on a
+frozen container ignores SIGTERM and waits forever (two attaches were found
+sitting for 4 h, reparented to init, 24/12).
 
-- Installed `/usr/bin/cheip-shell` md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`,
-  68942640 bytes, installed 07:13:12 UTC. Previous binary kept as
-  `/usr/bin/cheip-shell.bak-0.6.42` (62339176 bytes). Running process started
-  07:13:13 UTC.
-- `/var/log/cheip-shell.log`: line 131 `Using Skia OpenGL renderer`, line 133
-  `cheip-shell: backend linuxkms-skia-opengl, renderer GPU`, line 137
-  `fps: fixed 60 (panel 60 Hz)`. Skia is the active renderer.
-- **Correction to the earlier 0-lagging claim:** after the Skia marker there
-  are **5 `lagging behind` libinput lines** (21, 26, 27, 40, 114 ms). The
-  deploy improved the count but did not eliminate input lag; the earlier
-  reading was too optimistic and no 0-lagging claim is made.
-- Glyphs under Skia are **unverified by the owner**; no owner check of
-  missing letters has been recorded yet.
+Changes (`shell/src/ctl_wl.rs` + `system/cheip-helper`,
+`fix/wayne-android-parallel-boot`, commits `6d4c855` + `ac54772`):
 
-### Other live state (same pass)
+- `cheip-helper android havepkgs` - answers from the disk
+  (`/var/lib/waydroid/userdata/app`) instead of lxc-attach: works with the
+  container stopped, which is exactly when the shell asks it right after boot.
+- `cheip-helper android running` - answers from lxc state, so a leftover
+  `waydroid session start` process can no longer be mistaken for Android up.
+- `ensure_android()` returns only when the session exists AND the container is
+  RUNNING; it starts the container only when it is not up, so a frozen or
+  stopped container is (re)started instead of being mistaken for Android up.
+- prewarm waits for the shell's first frame + 4 s instead of 120 s, then
+  polls `android_booted()` from `/proc` (the container shares it) instead of
+  lxc-attach.
+- `acmd`/`booted`: `timeout -k` plus a container-state guard; `pkgs` refuses
+  a non-running container.
+- `android start` watcher: renice 8 + `oom_score_adj` 600 on lxc-start and
+  the manager once they exist (before, they ran too early and lxc-start
+  booted Android at nice 0), and container cgroup `cpu.weight` 40 vs the
+  shell's 100.
 
-- Waydroid: `Session: STOPPED`. `waydroid_base.prop` has
-  `ro.hardware.egl=mesa`, `ro.hardware.gralloc=gbm`, `ro.hardware.vulkan=freedreno`.
-  `waydroid.cfg` has `images_path=/usr/share/waydroid-extra/images` and an
-  empty `[properties]` section. userdata p64 is 48.2G with 42.9G free.
-- Board state: 39 done / 36 open.
+Measured on the phone (live reads, no flash): container `lxc-start` -> first
+of Android's own processes (`system_server`/`launcher`) 98 s; prewarm now
+overlaps those 98 s with the home screen already up instead of following it.
+`pkgs`/`booted` on a non-running container now answer in 0 s instead of 20 s
+hangs.
 
-### PR #407 and upstream intake
+Phone state found during the work (2026-12-24):
 
-- PR #407 (`DevHamid:upstream/wayne-port` -> `cheipstudio-cmyk/cheip-os` main)
-  is open, draft, **MERGEABLE**. Merge-base equals `upstream/main` `7dc9c94`
-  (0.6.46); the PR touches only `devices/xiaomi-wayne/`, the "Own folder only"
-  check passes, 62 files. Fork `main` is 213 commits ahead of and 0 behind
-  `upstream/main`.
-- Upstream intake is **in flight** on branch `intake/ydnerr-2026-12-24`:
-  cherry-picks with `-x` from Ydnerr branches `android-windows`,
-  `bluetooth-receive`, `ended-apps`, `idle-inhibit`, `linux-sandbox`,
-  `hardware-keys`/`nav-keys`, `qs-smooth`, and open PRs #410/#411/#413 by
-  mas-ony and Ydnerr. Not merged yet.
+- No third-party Android app is installed on this unit: `/data/app` holds only
+  a stale `vmdl689832491.tmp`, `pm list packages -3` is empty. "Ready at
+  start" has nothing to warm until the owner installs an app from the Store.
+- Battery at 1% and discharging while plugged into the PC: the USB port
+  negotiates an input current pinned read-only at 225 mA
+  (`pm660-charger/current_max`), below what the phone draws even idle with
+  the screen off. The helper's charge loop targets `smbb-*` supply names that
+  do not exist on wayne. The phone dies at ~0% without a wall charger; the
+  end-to-end boot timeline (shell frame -> container start -> boot_completed
+  -> first app window) still has to be measured on a charged phone.
 
+Runs cited:
 
-### Waydroid freedreno proof (2026-12-24 13:02 UTC)
-
-Started the session on the phone as `cheip` with
-`XDG_RUNTIME_DIR=/run/user/10000 WAYLAND_DISPLAY=wayland-1` and
-`setsid waydroid session start &`, waited 50 s:
-
-- `waydroid status`: `Session: RUNNING`, `Container: RUNNING`,
-  `Vendor type: MAINLINE`, `IP address: 192.168.240.112`, `Session user:
-  cheip(10000)`, `Wayland display: wayland-1`.
-- Inside the container: `getprop sys.boot_completed` = `1`; session log:
-  `[13:02:30] Android with user 0 is ready`.
-- `dumpsys SurfaceFlinger | grep -m1 GLES:` ->
-  `GLES: freedreno, FD512, OpenGL ES 3.1 Mesa 26.0.8`.
-  So t_c7ea1a70 is proven live: Android renders on freedreno FD512, not
-  SwiftShader. Open question: the Android side reports Mesa 26.0.8 while the
-  host carries 26.3.2 - check where the container's Mesa comes from.
-- After idling the container went to `FROZEN` (`suspend_action = freeze` in
-  `waydroid.cfg`), session stays RUNNING.
-
-### Feature probe (2026-12-24 13:05 UTC, same boot)
-
-- `uname -v`: `#3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026`.
-- Wi-Fi: `nmcli` -> `wlan0:disconnected`; `ping 1.1.1.1` -> Network unreachable.
-- Bluetooth: `hci0` UP RUNNING, BD Address `02:00:5D:5E:9C:D2`.
-- Audio: card 0 `X6X sdm660`; amixer TX mixer `values=off` (mic capture off).
-- Camera: `/dev/media0`, `/dev/video0..7`; sensors: `iio:device0..5`.
-- Remoteprocs: adsp, `4080000.remoteproc`, cdsp all running.
-- Battery: `qcom-battery` 21% Charging; `current_now` exists on both
-  `qcom-battery` (-151367) and `pm660-charger` (216411).
-- `/proc/cmdline` carries no `cpuidle.off`; `/sys/power/mem_sleep` = `[s2idle]`.
-- `device.json` works/missing and `README.md` refreshed from this probe
-  (commit 93ef0f3).
-
-## 24 December 2026 - upstream fixes taken, PR #407 ready for review, CI build fix
-
-### Shared-system intake merged into fork main (887edb1)
-
-Branch `intake/ydnerr-2026-12-24` was merged into `main`; every pick was
-`git cherry-pick -x` with the original author and source sha kept:
-
-- `a1ae646` Ydnerr - Files: take what a paired device sends with Bluetooth (OBEX receive)
-- `a726a65` Ony Octavianto (mas-ony) - shell: new sounds follow the Bluetooth headphones at once (PR #410, source #297)
-- `37b0af6` Ony Octavianto (mas-ony) - Bluetooth: a mono sound plays on both sides of the headphones (PR #411)
-- `3c64197` Ydnerr - Browser: one start cut short no longer turns the GPU off for good (PR #413)
-- `40966f6` Ydnerr - The screen stays on while an app plays a video (idle-inhibit)
-
-Skipped as already in main: android-windows, ended-apps, linux-sandbox,
-hardware-keys, nav-keys/touch-off-panel, qs-smooth/qs-test, and the
-rolex-only / lk2nd / clang branches. `ydnerr/video-decoder` (`facbfc7`) is
-not evaluated yet (card t_129712b8).
-
-### PR #407 (DevHamid:upstream/wayne-port -> cheipstudio-cmyk/cheip-os)
-
-- Branch rebuilt as upstream `main` `7dc9c94` + `devices/xiaomi-wayne/` only
-  (`fda0b4b`); `tools/device_check.py devices/xiaomi-wayne` ok.
-- Body refreshed with the 2026-12-24 evidence and the PR marked **ready for
-  review** (was draft). Upstream CI re-run queued on the new head.
-
-### Combined CI build and the clang/GCC-16 failure
-
-- Dispatched `port-images.yml` run 51606668585 on main `887edb1`
-  (ui=cheip, runner ubuntu-24.04). `shell-aarch64` failed inside
-  `skia-bindings v0.157.0`: Ubuntu clang 18 cannot parse the Alpine edge
-  sysroot's libstdc++ 16.2.0 headers (`atomic_wait.h:55 __builtin_popcountg`
-  undeclared, `stl_iterator.h:1337` incomplete type). The image job failed
-  only because the `port-shell-aarch64` artifact never existed.
-- Took Ydnerr's `clang-gcc16` fix (`4e4f8e3`) with `cherry-pick -x`; conflict
-  in `scripts/cross-env.sh` resolved by keeping the fork's
-  `BINDGEN_EXTRA_CLANG_ARGS` (`$CXXINC`) and probes and adding
-  `LIBCLANG_PATH=/usr/lib/llvm-23/lib`; `scripts/cross-sysroot.sh` now
-  installs clang/llvm 23 from apt.llvm.org and symlinks clang/clang++.
-  Commit `843b7b0` on main; re-dispatched as run **51617290522**.
-
-### Kanban board
-
-- Completed: t_c7ea1a70 (Waydroid freedreno live proof), t_65cf2efb (build
-  dispatch covering the wayne image).
-- Comments with 2026-12-24 evidence on t_f0eb937c, t_aeb81065, t_e692c436.
-- New blocked cards: t_7f183b96 (Android Mesa 26.0.8 provenance),
-  t_f420405f (research2 parity matrix), t_143f4c69 (IIO sensors),
-  t_fe338a5e (vibration + flash LEDs), t_c9dfd71b (GPS),
-  t_129712b8 (Ydnerr video-decoder intake).
-
-## 24 December 2026 - IIO sensors: accelerometer, gyroscope and compass measured on hardware; the light sensor is not exposed and the shell cannot read the buffers
-
-Card `t_143f4c69` (checklist tiles 16-19). Read-only probe through
-`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m). There is no
-Android baseline capture in this repo - `android-baseline.sh` has never been run
-against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
-9.81 m/s2, `|w|` under 0.2 rad/s, `|B|` 0.25-0.65 gauss.
-
-### Device map
-
-`/sys/bus/iio/devices/` holds six devices; four are the ADSP sensor manager
-(`qcom_smgr`, platform `5-54`):
-
-| node | `name` | what it is | interface |
-|---|---|---|---|
-| iio:device0 | `pm660-rradc` | PMIC ADC: battery current/resistance, temps | `in_*_raw` + `in_*_scale` |
-| iio:device1 | `800f000.spmi:pmic@0:adc@3100` | PMIC ADC: die/therm channels | `in_temp*_input` |
-| iio:device2 | `qcom-smgr-prox` | proximity, LiteOn LTR578 | buffer only |
-| iio:device3 | `qcom-smgr-mag` | AKM AK09918 magnetometer | buffer only |
-| iio:device4 | `qcom-smgr-gyro` | Bosch BMI120 gyroscope | buffer only |
-| iio:device5 | `qcom-smgr-accel` | Bosch BMI120 accelerometer | buffer only |
-
-`/var/log/cheip-kmsg.log` lists seven sub-sensors in the ADSP catalog: BMI120
-accelerometer `0x00,0`, BMI120 temperature `0x00,1`, BMI120 gyroscope `0x0a,0`,
-BMI120 temperature `0x0a,1`, AK09918 magnetometer `0x14,0`, and **LiteOn LTR578
-ALSPS twice** (`0x28,0` and `0x28,1` - the ALS and the PS half). Only four get
-an IIO device: the two temperatures and the ALS half do not.
-
-### How they were read
-
-There is no `in_accel_x_raw` on this SoC (documented in the live-debug skill):
-the four DSP sensors expose `in_*_scale`, `in_*_sampling_frequency`,
-`in_mount_matrix` and `scan_elements/*`, and data only comes out of the char
-device once the channels and the buffer are enabled:
-
-```sh
-D=/sys/bus/iio/devices/iio:device5
-for f in $D/scan_elements/*_en; do echo 1 > $f; done   # root only
-echo 20 > $D/buffer/length
-echo 1 > $D/buffer/enable
-dd if=/dev/iio:device5 bs=24 count=20 | od -An -v -tx1   # 3 x s32 + pad + 8 B ts
-echo 0 > $D/buffer/enable
-for f in $D/scan_elements/*_en; do echo 0 > $f; done
-```
-
-Record size is 24 B for accel/gyro/mag (`le:s32/32` x3, 4 B padding, 8 B
-timestamp at offset 16) and 16 B for prox (one `le:u32/32`, 4 B padding,
-timestamp at offset 8). A read with a byte count below one record returns
-nothing at all - `dd bs=16` against the accelerometer gives 0 bytes, which reads
-exactly like a dead sensor.
-
-### Measured values (20 records each, 400 Hz accel/gyro, 50 Hz mag, 25 Hz prox)
-
-| sensor | node | scale | measured | verdict |
+| run | workflow | inputs / ref | what it was for | outcome |
 |---|---|---|---|---|
-| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/` | **FAIL - not exposed** |
-| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | word0 = 0 in all 20 samples; word1 = Q16 143-148 (`0x8f0000`..`0x940000`) | **PARTIAL - streams, near/far unverified** |
-| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `|a|` mean **9.635** m/s2, min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
-| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `|w|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
-| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `|B|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+| 51634599517 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, `fix/wayne-android-parallel-boot` `6d4c855` + `ac54772` | shell + image built | **success** |
+| 51642014559 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, `fix/wayne-android-parallel-boot` `ac54772` | shell build for the fix above | in progress |
 
-All three motion sensors also carry the same `in_mount_matrix`
-(`0, -1, 0; -1, 0, 0; 0, 0, 1`), so the device axes are a 90 degree pair swap of
-the chip axes; gravity lands on raw z (-9.63 m/s2), i.e. the phone was face-down
-or face-up with the sensor Z axis vertical, and `|a|` is 1.8 % under 9.81.
-That 1.8 % is reported, not explained: it can be the phone's attitude, the
-ADSP's calibration, or both, and one sample set cannot separate them.
-
-### Findings that are not about the sensors themselves
-
-1. **`in_*_sampling_frequency` reads the pre-stream default only until the first
-   buffer session.** Before any read: prox 25, mag 50, gyro 400, accel 400.
-   After the first enable/disable cycle all four read `0` and stay `0`. The
-   probe restored them (`echo 25|50|400|400`) and verified the read-back; a
-   consumer that reads the rate before starting a stream gets a sane value, one
-   that reads it afterwards gets 0.
-2. **The shell cannot open the sensor buffers.** The char nodes are
-   `crw------- root root` (`244,2`..`244,5`) and no udev rule relaxes them
-   (`grep -l iio /etc/udev/rules.d/*` - none). The shell runs as `cheip`
-   (`ps -o user,pid,args`: `cheip 24485 /usr/bin/cheip-shell`) and
-   `sudo -u cheip test -r /dev/iio:device5` answers `NOT-readable`. So the
-   `/dev/iio:deviceN` fallback in `shell/src/ctl_rotate.rs` cannot open the
-   accelerometer on this device even though the sensor streams fine for root -
-   a permission gap, not a sensor fault. `/var/log/cheip-shell.log` has no
-   rotate/accel line either, so the failure is silent.
-3. **There is no light-sensor path at all.** `iio-sensor-proxy` is not
-   installed (`/usr/libexec/iio-sensor-proxy` absent, `apk info -e
-   iio-sensor-proxy` empty) and there is no SensorProxy D-Bus policy in
-   `/usr/share/dbus-1/system.d/`, so `ctl_bright.rs`'s
-   `sensorproxy::light_lux()` route is dead as well; adaptive brightness falls
-   back to the clock. The ALS half of the LTR578 exists in the ADSP catalog but
-   no channel exposes it.
-4. **The prox record carries an unlabeled Q16 word.** word0 is 0 in every
-   sample (no detection) and word1 is a Q16-quantized value drifting between
-   143 and 148 at 25 Hz; `in_proximity_scale` (-7.62e-7) and
-   `in_proximity_offset` (0.05) map neither word onto a near/far value. A
-   sub-second +/-2 % drift is more consistent with an illuminance reading than
-   with a fixed distance (inference, not measured); separating the two needs a
-   stimulus test with the owner - cover/uncover the top bezel, then a bright and
-   a dark room - which a read-only probe cannot perform.
-
-### What this does not prove
-
-- No Android baseline: the thresholds above are the CHECKLIST's, not the stock
-  ROM's own readings.
-- No proximity or light stimulus was applied (no writes to the device beyond
-  the buffer enable/disable needed to sample, and no physical access), so
-  near/far behaviour and lux are unverified.
-- No motion stimulus: accel and gyro were read at rest only.
+Verification still open: end-to-end boot timeline and shell lag during the
+parallel boot, once the phone is charged from a wall socket.

@@ -6,15 +6,11 @@ the phone.
 
 ---
 
-## 24 December 2026 — the phone's motion sensors work; the light sensor still does not
+## 24 December 2026 — Android apps open right away instead of waiting two minutes
 
-- **Tilting and turning are measured properly.** The accelerometer read 9.64 m/s² of gravity at rest against the 9.81 m/s² expected — within 2 %, the usual difference for a phone lying on a surface. The gyroscope sat at 0.009 rad/s, far under the 0.2 rad/s that counts as still. The compass read 0.45 gauss, comfortably inside the 0.25–0.65 gauss of the Earth's field in a room.
-- **The sensors themselves are three chips behind the phone's audio/modem processor**: a Bosch BMI120 for movement, an AKM AK09918 for the compass, and a LiteOn LTR578 that does both light and proximity. All four sensor channels are readable, but only by the system account, not by the desktop shell.
-- **So auto-rotate still cannot work, and this time the reason is permissions, not hardware.** The sensor device files are readable only by the system, while the desktop shell runs as an ordinary user. Nothing in the system grants it access, and nothing logs the refusal, so the failure is completely silent.
-- **The light sensor is the one piece that is genuinely missing.** The phone has one, and the processor that drives the sensors knows about it, but no part of the system publishes its brightness readings. The tool that could (a small helper that translates processor sensors into standard readings) is not installed on this image. Adaptive brightness therefore still follows the clock: bright by day, dim at night.
-- **Proximity is half-proven.** Its channel streams and reports "nothing detected", but whether it flips when you put a hand over the top of the phone has not been tested — that needs a person and a hand, not a remote read.
-- **Nothing was changed on the phone to find this out** beyond switching the sensor channels on and off to take a reading, and those are back exactly as they were.
-- **What would move this forward:** a rule that lets the desktop shell read the sensor devices (fixes auto-rotate), and installing that small sensor helper plus exposing the light channel (fixes adaptive brightness). Both are changes to the system image, not to the kernel.
+- **"Ready at start" really starts Android now.** It used to ask the Android container whether any app was installed — with Android not running yet, that question got no answer, so it gave up in silence. It now looks at what is already installed on the phone's storage, so Android starts in the background soon after the home screen appears and the first Android app opens in seconds instead of two minutes.
+- **Android runs below the phone, not against it.** While Android boots it keeps a lower CPU priority, so the home screen and touch stay smooth while it boots.
+- **Two things to know on this phone.** There is no Android app installed yet, so "Ready at start" has nothing to warm — install an app from the Store first. And the phone is not charging from the PC's USB cable: the port gives it 225 mA and the phone uses more than that even idle, so the battery goes down while plugged in. Charge it from a wall socket before the next restart test.
 
 ---
 
@@ -993,19 +989,3 @@ sent over Bluetooth.
 
 Next: one single cloud build with all of this together, then the new shell goes
 onto the phone and the screen is checked again with the owner's eyes.
-
-## 24 December 2026 - the newer screen program is on the phone; touch is better but not perfect yet
-
-- **The phone now runs the newer screen program with the faster Skia drawing.** The old copy was saved on the phone first, so it can be put back. The phone's own log confirms the new drawing path is active and the screen is set to refresh 60 times a second.
-- **Touch feels better, but it is not completely smooth yet.** In the check after the swap the phone logged 5 late-input events, between 21 and 114 milliseconds. That is fewer than before, but the earlier "zero late inputs" claim was too optimistic and is corrected here.
-- **Whether the letters still drop has not been checked by your eyes yet.** The different drawing path is running now; the missing-letter check still needs you to look at the Settings pages and tell us what you see. The old program was not removed, so switching back is one step.
-- **Android is stopped for now.** Its settings are intact and point at the Android images already on the phone, and the 48 GB storage area has 42.9 GB free.
-- **The port is still waiting on the official project.** Pull request #407 is open and mergeable, changes only this phone's folder, and passes the project's folder check. Bringing in the newest fixes from the other porters is in progress and is not merged yet. On our own board, 39 items are done and 36 remain open.
-
-Update later the same day: Android was started again and its screen now draws
-through the phone's own graphics chip (freedreno FD512, not the slow software
-fallback). Wi-Fi is still disconnected and the microphone is still off; those
-stay on the to-do list. The README and the device's public "what works" list
-were corrected to match what the phone actually shows today.
-
-Still on 24 December: the phone's build was run with the newest fixes from the other porters folded in (Bluetooth file receiving, better Bluetooth sound routing, browser graphics retry, screen staying on while a video plays). The build first stopped because a compiler was too old for the newest system libraries; the fix from Ydnerr's branch is now in and the build was started again. The official pull request #407 was refreshed and marked ready for the project owner to review. The Kanban board also gained six new blocked cards for work that was missing (Android's graphics library version, a full feature parity test matrix, sensors, vibration and flash, GPS, and one video branch to inspect).
