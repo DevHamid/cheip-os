@@ -248,12 +248,15 @@ Measured on the core repos (tag `2026061600` vs `lineage-23.2`):
 | libcore | 11 | - | 11 | - | - |
 
 With `--materialize` the tool also performs a real 3-way merge per file
-(ancestor = AOSP 16 from `aosp-mirror`, ours = LineageOS, theirs = GrapheneOS
-A16), so both sides' changes survive. Result for frameworks/base: 129 copied,
-98 clean merges, 36 take-upstream (LineageOS did not touch the file), 13 already
-identical, 59 conflicts, 3 without an AOSP ancestor, 21 A17-only. That is 263 of
-359 files resolved automatically, with the 59 conflicts written as ordinary
-merge markers for review.
+(ancestor = the AOSP tag GrapheneOS built on, ours = LineageOS, theirs =
+GrapheneOS A16), so both sides' changes survive. The ancestor matters: with
+`android-16.0.0_r1` frameworks/base had 62 conflicts; `GrapheneOS/platform_manifest`
+at the A16 tag names `android-16.0.0_r4`, and with it the same run gives 129
+copied, 47 clean merges, 126 take-upstream (LineageOS did not touch the file),
+13 identical, only 7 conflicts, 16 without an ancestor and 21 A17-only - 315 of
+359 files resolved automatically. `aosp-mirror` lacks some repos/tags, so the
+tool falls back to `android.googlesource.com` (base64), which cleared all 19
+art/libcore files that had no ancestor before.
 
 This makes the A16-native layer the primary path: ~131 files can be copied as
 is, ~230 need a per-file merge against LineageOS, 13 need nothing, and the
