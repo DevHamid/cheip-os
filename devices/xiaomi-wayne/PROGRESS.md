@@ -35,6 +35,8 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 || 50956638364 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `56038c9` | first phone build with the Skia renderer (`device-skia`) | **success** — `image (xiaomi-wayne)` 376,894,070 B, `port-shell-aarch64` 27,305,622 B |
 || 50973140600 | Port images | `devices: xiaomi-wayne`, `ui: cheip`, main `277a89d` | the image to flash: everything above plus the init hooks, the IIO accelerometer, the surface order and the RAM label | **success** — `image (xiaomi-wayne)` built with all four fixes |
 || 51137823362 | Port images | `dbg-wifi/t_9aac33d8` → main `c00541d` | device package builds `board-2.bin` at build time from the pinned jasmine container; installed at `/usr/share/wayne/ath10k/board-2.bin`, overlaid onto the firmware path by the post-install/post-upgrade hooks | **success** — `image (xiaomi-wayne)` 0.6.42; file sha256 `f19dc430…` verified inside the image |
+| 51629508481 | Shell (test e screenshot) | `feat/screen-off-control` `f388e01` | first run of the screen-off control | **failure** — `E0428` in `shell/src/ctl_rotate.rs` (two `mod tests` in one file, pre-existing on main, not from this branch) |
+| 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -2338,3 +2340,573 @@ Runs cited:
 
 Verification still open: end-to-end boot timeline and shell lag during the
 parallel boot, once the phone is charged from a wall socket.
+
+## 24 December 2026 - Skia shell deployed to the phone; input lag reduced, glyphs still unverified
+
+### Deploy (2026-12-24 07:13 UTC)
+
+- Installed `/usr/bin/cheip-shell` md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`,
+  68942640 bytes, installed 07:13:12 UTC. Previous binary kept as
+  `/usr/bin/cheip-shell.bak-0.6.42` (62339176 bytes). Running process started
+  07:13:13 UTC.
+- `/var/log/cheip-shell.log`: line 131 `Using Skia OpenGL renderer`, line 133
+  `cheip-shell: backend linuxkms-skia-opengl, renderer GPU`, line 137
+  `fps: fixed 60 (panel 60 Hz)`. Skia is the active renderer.
+- **Correction to the earlier 0-lagging claim:** after the Skia marker there
+  are **5 `lagging behind` libinput lines** (21, 26, 27, 40, 114 ms). The
+  deploy improved the count but did not eliminate input lag; the earlier
+  reading was too optimistic and no 0-lagging claim is made.
+- Glyphs under Skia are **unverified by the owner**; no owner check of
+  missing letters has been recorded yet.
+
+### Other live state (same pass)
+
+- Waydroid: `Session: STOPPED`. `waydroid_base.prop` has
+  `ro.hardware.egl=mesa`, `ro.hardware.gralloc=gbm`, `ro.hardware.vulkan=freedreno`.
+  `waydroid.cfg` has `images_path=/usr/share/waydroid-extra/images` and an
+  empty `[properties]` section. userdata p64 is 48.2G with 42.9G free.
+- Board state: 39 done / 36 open.
+
+### PR #407 and upstream intake
+
+- PR #407 (`DevHamid:upstream/wayne-port` -> `cheipstudio-cmyk/cheip-os` main)
+  is open, draft, **MERGEABLE**. Merge-base equals `upstream/main` `7dc9c94`
+  (0.6.46); the PR touches only `devices/xiaomi-wayne/`, the "Own folder only"
+  check passes, 62 files. Fork `main` is 213 commits ahead of and 0 behind
+  `upstream/main`.
+- Upstream intake is **in flight** on branch `intake/ydnerr-2026-12-24`:
+  cherry-picks with `-x` from Ydnerr branches `android-windows`,
+  `bluetooth-receive`, `ended-apps`, `idle-inhibit`, `linux-sandbox`,
+  `hardware-keys`/`nav-keys`, `qs-smooth`, and open PRs #410/#411/#413 by
+  mas-ony and Ydnerr. Not merged yet.
+
+
+### Waydroid freedreno proof (2026-12-24 13:02 UTC)
+
+Started the session on the phone as `cheip` with
+`XDG_RUNTIME_DIR=/run/user/10000 WAYLAND_DISPLAY=wayland-1` and
+`setsid waydroid session start &`, waited 50 s:
+
+- `waydroid status`: `Session: RUNNING`, `Container: RUNNING`,
+  `Vendor type: MAINLINE`, `IP address: 192.168.240.112`, `Session user:
+  cheip(10000)`, `Wayland display: wayland-1`.
+- Inside the container: `getprop sys.boot_completed` = `1`; session log:
+  `[13:02:30] Android with user 0 is ready`.
+- `dumpsys SurfaceFlinger | grep -m1 GLES:` ->
+  `GLES: freedreno, FD512, OpenGL ES 3.1 Mesa 26.0.8`.
+  So t_c7ea1a70 is proven live: Android renders on freedreno FD512, not
+  SwiftShader. Open question: the Android side reports Mesa 26.0.8 while the
+  host carries 26.3.2 - check where the container's Mesa comes from.
+- After idling the container went to `FROZEN` (`suspend_action = freeze` in
+  `waydroid.cfg`), session stays RUNNING.
+
+### Feature probe (2026-12-24 13:05 UTC, same boot)
+
+- `uname -v`: `#3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026`.
+- Wi-Fi: `nmcli` -> `wlan0:disconnected`; `ping 1.1.1.1` -> Network unreachable.
+- Bluetooth: `hci0` UP RUNNING, BD Address `02:00:5D:5E:9C:D2`.
+- Audio: card 0 `X6X sdm660`; amixer TX mixer `values=off` (mic capture off).
+- Camera: `/dev/media0`, `/dev/video0..7`; sensors: `iio:device0..5`.
+- Remoteprocs: adsp, `4080000.remoteproc`, cdsp all running.
+- Battery: `qcom-battery` 21% Charging; `current_now` exists on both
+  `qcom-battery` (-151367) and `pm660-charger` (216411).
+- `/proc/cmdline` carries no `cpuidle.off`; `/sys/power/mem_sleep` = `[s2idle]`.
+- `device.json` works/missing and `README.md` refreshed from this probe
+  (commit 93ef0f3).
+
+## 24 December 2026 - upstream fixes taken, PR #407 ready for review, CI build fix
+
+### Shared-system intake merged into fork main (887edb1)
+
+Branch `intake/ydnerr-2026-12-24` was merged into `main`; every pick was
+`git cherry-pick -x` with the original author and source sha kept:
+
+- `a1ae646` Ydnerr - Files: take what a paired device sends with Bluetooth (OBEX receive)
+- `a726a65` Ony Octavianto (mas-ony) - shell: new sounds follow the Bluetooth headphones at once (PR #410, source #297)
+- `37b0af6` Ony Octavianto (mas-ony) - Bluetooth: a mono sound plays on both sides of the headphones (PR #411)
+- `3c64197` Ydnerr - Browser: one start cut short no longer turns the GPU off for good (PR #413)
+- `40966f6` Ydnerr - The screen stays on while an app plays a video (idle-inhibit)
+
+Skipped as already in main: android-windows, ended-apps, linux-sandbox,
+hardware-keys, nav-keys/touch-off-panel, qs-smooth/qs-test, and the
+rolex-only / lk2nd / clang branches. `ydnerr/video-decoder` (`facbfc7`) is
+not evaluated yet (card t_129712b8).
+
+### PR #407 (DevHamid:upstream/wayne-port -> cheipstudio-cmyk/cheip-os)
+
+- Branch rebuilt as upstream `main` `7dc9c94` + `devices/xiaomi-wayne/` only
+  (`fda0b4b`); `tools/device_check.py devices/xiaomi-wayne` ok.
+- Body refreshed with the 2026-12-24 evidence and the PR marked **ready for
+  review** (was draft). Upstream CI re-run queued on the new head.
+
+### Combined CI build and the clang/GCC-16 failure
+
+- Dispatched `port-images.yml` run 51606668585 on main `887edb1`
+  (ui=cheip, runner ubuntu-24.04). `shell-aarch64` failed inside
+  `skia-bindings v0.157.0`: Ubuntu clang 18 cannot parse the Alpine edge
+  sysroot's libstdc++ 16.2.0 headers (`atomic_wait.h:55 __builtin_popcountg`
+  undeclared, `stl_iterator.h:1337` incomplete type). The image job failed
+  only because the `port-shell-aarch64` artifact never existed.
+- Took Ydnerr's `clang-gcc16` fix (`4e4f8e3`) with `cherry-pick -x`; conflict
+  in `scripts/cross-env.sh` resolved by keeping the fork's
+  `BINDGEN_EXTRA_CLANG_ARGS` (`$CXXINC`) and probes and adding
+  `LIBCLANG_PATH=/usr/lib/llvm-23/lib`; `scripts/cross-sysroot.sh` now
+  installs clang/llvm 23 from apt.llvm.org and symlinks clang/clang++.
+  Commit `843b7b0` on main; re-dispatched as run **51617290522**.
+
+### Kanban board
+
+- Completed: t_c7ea1a70 (Waydroid freedreno live proof), t_65cf2efb (build
+  dispatch covering the wayne image).
+- Comments with 2026-12-24 evidence on t_f0eb937c, t_aeb81065, t_e692c436.
+- New blocked cards: t_7f183b96 (Android Mesa 26.0.8 provenance),
+  t_f420405f (research2 parity matrix), t_143f4c69 (IIO sensors),
+  t_fe338a5e (vibration + flash LEDs), t_c9dfd71b (GPS),
+  t_129712b8 (Ydnerr video-decoder intake).
+
+## 24 December 2026 - IIO sensors: accelerometer, gyroscope and compass measured on hardware; the light sensor is not exposed and the shell cannot read the buffers
+
+Card `t_143f4c69` (checklist tiles 16-19). Read-only probe through
+`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m at the first
+capture, 20 h 23 m at the second, same boot - no reboot, no flash). There is no
+Android baseline capture in this repo - `android-baseline.sh` has never been run
+against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
+9.81 m/s2, `|w|` under 0.2 rad/s, `|B|` 0.25-0.65 gauss.
+
+**Corrected 24 December 2026, 17:24 UTC** after an independent review of this
+section: the sampling-frequency restore, the proximity rate and the light
+root cause below were wrong in the first version and are now backed by the
+driver source (`qcom_smgr.c`, `qcom_smgr_prox.c`, `qmi/sns_smgr.h`) plus a
+second capture on the same boot. The measured accel/gyro/compass values did not
+change.
+
+### Device map
+
+`/sys/bus/iio/devices/` holds six devices; four are the ADSP sensor manager
+(`qcom_smgr`, platform `5-54`):
+
+| node | `name` | what it is | interface |
+|---|---|---|---|
+| iio:device0 | `pm660-rradc` | PMIC ADC: battery current/resistance, temps | `in_*_raw` + `in_*_scale` |
+| iio:device1 | `800f000.spmi:pmic@0:adc@3100` | PMIC ADC: die/therm channels | `in_temp*_input` |
+| iio:device2 | `qcom-smgr-prox` | proximity, LiteOn LTR578 | buffer only |
+| iio:device3 | `qcom-smgr-mag` | AKM AK09918 magnetometer | buffer only |
+| iio:device4 | `qcom-smgr-gyro` | Bosch BMI120 gyroscope | buffer only |
+| iio:device5 | `qcom-smgr-accel` | Bosch BMI120 accelerometer | buffer only |
+
+`/var/log/cheip-kmsg.log` lists seven sub-sensors in the ADSP catalog: BMI120
+accelerometer `0x00,0`, BMI120 temperature `0x00,1`, BMI120 gyroscope `0x0a,0`,
+BMI120 temperature `0x0a,1`, AK09918 magnetometer `0x14,0`, and **LiteOn LTR578
+twice**: `0x28,0` and `0x28,1` are the *primary and secondary data types of one
+sensor* (the driver's own catalog print at `qcom_smgr.c:551` shows the identical
+vendor/name string for both), i.e. the proximity and the ambient-light half.
+Only four get an IIO device: the two temperatures and the ALS half do not.
+
+### How they were read
+
+There is no `in_accel_x_raw` on this SoC (documented in the live-debug skill):
+the four DSP sensors expose `in_*_scale`, `in_*_sampling_frequency`,
+`in_mount_matrix` and `scan_elements/*`, and data only comes out of the char
+device once the channels and the buffer are enabled:
+
+```sh
+D=/sys/bus/iio/devices/iio:device5
+for f in $D/scan_elements/*_en; do echo 1 > $f; done   # root only
+echo 20 > $D/buffer/length
+echo 1 > $D/buffer/enable
+dd if=/dev/iio:device5 bs=24 count=20 | od -An -v -tx1   # 3 x s32 + pad + 8 B ts
+echo 0 > $D/buffer/enable
+for f in $D/scan_elements/*_en; do echo 0 > $f; done
+```
+
+Record size is 24 B for accel/gyro/mag (`le:s32/32` x3, 4 B padding, 8 B
+timestamp at offset 16) and 16 B for prox (one `le:u32/32`, 4 B padding,
+timestamp at offset 8). A read with a byte count below one record returns
+nothing at all - `dd bs=16` against the accelerometer gives 0 bytes, which reads
+exactly like a dead sensor.
+
+**The timestamp is an ADSP tick counter, not nanoseconds.** `metadata.timestamp`
+is a `u32` (`qmi/sns_smgr.h:135`) and the driver hands it to
+`iio_push_to_buffers_with_timestamp()` unchanged (`qcom_smgr.c:335-338`) while
+the SMGR tick runs at 32.768 kHz (`#define SMGR_TICKS_PER_SECOND 32768`,
+`qcom_smgr.c:24`), so **one tick is 30.5 us** and a consumer that reads it as ns
+is off by 32768x. Rate arithmetic has to be done on the raw ticks: accel/gyro
+81-82 ticks = 2.5 ms (400 Hz), mag 655 = 20 ms (50 Hz), prox 2622 = 80 ms
+(12.5 Hz).
+
+### Measured values (20 records each; delivered 400 Hz accel/gyro, 50 Hz mag, 12.5 Hz prox)
+
+| sensor | node | scale | measured | verdict |
+|---|---|---|---|---|
+| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/`; the ALS reading itself does arrive (prox record offset 4, 143-149) | **FAIL - not exposed as a channel** |
+| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | `values[0]` (offset 0) = 0 in all 40 samples (two captures); `values[1]` (offset 4) = ALS, Q16 143.0-149.0 (`0x8f0000`..`0x950000`) | **PARTIAL - streams at 12.5 Hz, near/far unverified** |
+| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `\|a\|` mean **9.635** m/s2 (second capture 9.634), min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
+| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `\|w\|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
+| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `\|B\|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+
+The rates in that table are what the ADSP actually delivered (measured from the
+record timestamps), not what `in_*_sampling_frequency` claimed - see finding 1.
+
+All three motion sensors also carry the same `in_mount_matrix`
+(`0, -1, 0; -1, 0, 0; 0, 0, 1`), so the device axes are a 90 degree pair swap of
+the chip axes; gravity lands on raw z (-9.63 m/s2), i.e. the phone was face-down
+or face-up with the sensor Z axis vertical, and `|a|` is 1.8 % under 9.81.
+That 1.8 % is reported, not explained: it can be the phone's attitude, the
+ADSP's calibration, or both, and one sample set cannot separate them.
+
+### Findings that are not about the sensors themselves
+
+1. **`in_*_sampling_frequency` is a driver-side cache: it reads 0 whenever no
+   stream is running, and writing it never changed the delivered rate.**
+   `qcom_smgr_iio_read_raw()` returns `data_types[0].cur_sample_rate`
+   (`qcom_smgr.c:385`). `write_raw()` stores that value and, if the buffer is
+   already enabled, re-sends the buffering request (`qcom_smgr.c:436-444`) - but
+   the request never reads it: the ENABLE path derives `sample_rate` from the
+   sensor's own native rate table, capped by `max_sample_rate`
+   (`qcom_smgr.c:241-252`), and the function ends by copying that local back into
+   the cache (`qcom_smgr.c:302`). On the DELETE path the local is still 0, so
+   **every buffer stop zeroes all four files**. Re-measured 2026-12-24 17:04 and
+   17:24 UTC, same boot (uptime 20:23): prox, mag, gyro and accel all read `0`
+   with `buffer/enable` 0 and every scan element 0 - the normal idle state, not
+   damage. The earlier "restored 25/50/400/400 and verified" line was wrong twice
+   over: that restore is not durable, and the value never controlled the stream.
+   The write is accepted and reads back (`echo 100 >
+   in_proximity_sampling_frequency` -> `100`), yet the capture taken with 100
+   configured still delivered 12.5 Hz (2621-2623 ticks per record), so the ADSP
+   was asked for the sensor's native maximum either way. Whether that maximum is
+   itself 12.5 Hz, or the ADSP halves a 25 Hz request, is not readable from
+   sysfs - the driver does not log the QMI rate table - so the delivered rate is
+   the only fact here.
+2. **The shell cannot open the sensor buffers.** The char nodes are
+   `crw------- root root` (`244,2`..`244,5`) and no udev rule relaxes them
+   (`grep -l iio /etc/udev/rules.d/*` - none). The shell runs as `cheip`
+   (`ps -o user,pid,args`: `cheip 24485 /usr/bin/cheip-shell`) and
+   `sudo -u cheip test -r /dev/iio:device5` answers `NOT-readable`. So the
+   `/dev/iio:deviceN` fallback in `shell/src/ctl_rotate.rs` cannot open the
+   accelerometer on this device even though the sensor streams fine for root -
+   a permission gap, not a sensor fault. `/var/log/cheip-shell.log` has no
+   rotate/accel line either, so the failure is silent.
+3. **There is no light-sensor consumer either.** `iio-sensor-proxy` is not
+   installed (`/usr/libexec/iio-sensor-proxy` absent, `apk info -e
+   iio-sensor-proxy` empty) and there is no SensorProxy D-Bus policy in
+   `/usr/share/dbus-1/system.d/`, so `ctl_bright.rs`'s
+   `sensorproxy::light_lux()` route is dead as well; adaptive brightness falls
+   back to the clock. So both halves of `sensor.light` are missing: the kernel
+   declares no illuminance channel (finding 4) and userspace has nothing that
+   would read one.
+4. **The light reading already arrives inside the proximity stream - the FAIL is
+   a channel-declaration gap, not a missing device.** `qcom_smgr_prox.c:15-40`
+   declares exactly one data channel (`IIO_PROXIMITY` at `scan_index` 0, `u32`)
+   plus the timestamp at `scan_index` 3, and the buffering request asks for
+   `SNS_SMGR_DATA_TYPE_PRIMARY` only (`qcom_smgr.c:258-260`). The report handler
+   then hands the whole `u32 values[3]` array
+   (`struct sns_smgr_buffering_report_sample`, `qmi/sns_smgr.h:139-145`) to
+   `iio_push_to_buffers_with_timestamp()` (`qcom_smgr.c:335-338`), so the record
+   carries `values[0]` at offset 0, **`values[1]` - the secondary data type of
+   the same `0x28` sensor, i.e. the ALS half - at offset 4**, and the timestamp
+   at offset 8. In both captures that word is Q16 (`SMGR_VALUE_DIV` 65536,
+   `qcom_smgr.c:25`): 143.0-148.0 at 16:51 and 143.0-149.0 at 17:24
+   (`0x8f0000`..`0x950000`; `0x910000` = 145.0), an ordinary indoor
+   illuminance that drifts with the room, while `values[0]` stayed 0 in all 40
+   samples. Unit caveat: 143-149 is the ambient-light data type's own value,
+   whose ADSP unit is lux; no lux meter was used, so it is plausible, not
+   calibrated. Surfacing `sensor.light` is therefore a prox-driver change
+   (declare an `IIO_ILLUMINANCE` channel and request both data types), not a new
+   device or a firmware gap - and it still needs a userspace consumer
+   (finding 3).
+   Cross-check against the parity-matrix run of the same day (`t_f420405f`),
+   which reads the missing `qcom/sensors/sns.reg-xiaomi,wayne` registry file as
+   the cause of the absent ALS channel: the source rules that out as the
+   mechanism. `qcom_smgr_prox.c` has a fixed channel list with no illuminance
+   entry, so no firmware file can make one appear, and the ALS value is already
+   in the record. The missing registry file is still a real gap worth fixing -
+   it is what carries per-device calibration - it is just not why
+   `sensor.light` is absent.
+
+### What this does not prove
+
+- No Android baseline: the thresholds above are the CHECKLIST's, not the stock
+  ROM's own readings.
+- No proximity or light stimulus was applied (no writes to the device beyond the
+  buffer enable/disable needed to sample and one `sampling_frequency` write, and
+  no physical access), so near/far behaviour is unverified and the ALS number is
+  not calibrated against a lux meter - 143-149 is what the ambient-light data
+  type reports, in its own (lux) unit.
+- No motion stimulus: accel and gyro were read at rest only, in one phone
+  attitude.
+
+
+
+## 24 December 2026 - owner screenshots: Skia smooth, glyph corruption persists
+
+Owner sent three screenshots from the phone (attached to card t_a12b67f9):
+
+- Notes app: overlay `Skia - 37 fps - cpu 13 ms`, purple background, text fragmented
+  into wrong strokes; the blue `New` button and clock `16:19` render correctly.
+- Calculator: overlay `Skia - 47 fps - cpu 12 ms`, keypad labels fragmented/rotated
+  (app layout is rotated; glyphs are corrupted anyway), app logo garbled.
+- About phone / changelog list: overlay `Skia - 51 fps - cpu 9 ms`, list text
+  fragmented but mostly grey-legible.
+
+Conclusion: animation is smooth now but the glyph corruption is NOT the FemtoVG
+renderer. It survives on Skia (linuxkms-skia-opengl, Adreno 512 FD512, host Mesa
+26.3.2-r0), so the fault sits in the shared freedreno/Mesa text-atlas path
+(sdm660-mainline/linux#244, Mesa issue #8442) or the shell's atlas use.
+Cards updated: t_a12b67f9 (owner evidence + screenshots), t_81e3fadf (raised to
+priority 95: FD_MESA_DEBUG A/B + verify running Mesa), t_4b5194dc (gfx-triage,
+priority 80), t_96e7c6a7/t_8eb5e841 (priorities 85/84), t_aeb81065, t_f0eb937c.
+## 24 December 2026 - parity matrix: the research2 checker run against the phone over SSH (run0 upstream, run1 adapted)
+
+Card `t_f420405f`. `sdm660-mainline-research2.zip` ships `scripts/parity-check.sh` (23 KB,
+CHECKLIST tiles A/B/C) and `scripts/android-baseline.sh`. Both runs below are on kernel
+`7.2.15-sdm660 #3` (uptime 19 h 37 m), through `wayne-connect.sh ssh` only; identity gate
+before any write: `androidboot.serialno=884402d` (`/proc/cmdline`), kernel `7.2.15-sdm660`,
+model `Xiaomi Mi 6X`. Result files: `research/parity/run0/`, `research/parity/run1/`.
+
+### Transport, not a port
+
+`parity-check.sh` runs ON the phone and only needs `adb` for the baseline directory that
+`android-baseline.sh` produces (`parity-check.sh:7`, `bv()` `:38`). So: base64-push the script
+through the wrapper, verify `md5sum` on the phone, run it as root with a `SUDO_ASKPASS` file
+(dmesg + the sensor char devices are root-only), pull `tar -czf - | base64` back. `--active`
+was NOT used (its mobile-data ping starts the path that asserts the modem firmware, `:8-9`)
+and neither was `--suspend` (`:10`, risky on this handset).
+
+### Totals (from summary.txt)
+
+| run | script | PASS | FAIL | WARN | SKIP | MANUAL | automated |
+|---|---|---|---|---|---|---|---|
+| run0 | `parity-check.sh` unmodified | 27 | 16 | 4 | 3 | 7 | 62 % |
+| run1 | `parity-check-ssh.sh` | 39 | 13 | 6 | 4 | 8 | 75 % |
+
+The 12-check difference is not a fix to the phone; it is the script's board assumptions
+(see below). Tile-by-tile status and parity levels are in [PARITY-MATRIX.md](PARITY-MATRIX.md).
+
+### Seven board edits (`tools/parity/parity-check-ssh.sh`, delta in `parity-check-ssh.patch`)
+
+1. `:51` `grep -q '^mmcblk0$'` - this kernel numbers the eMMC `mmcblk1`; accept `mmcblk[0-9]+`.
+2. `:146` `[ -s /proc/asound/cards ]` - procfs `st_size` is 0, so a working card 0 `X6X` was
+   reported "no ALSA cards"; use `-r` plus a card-line match.
+3. `:170` touch regex lacks the panel controller here, `nt36672a-ts`; add `nt[0-9]{3,5}`.
+4. `:281` the 1.5 s `a530_pm4.fw failed with error -2` is retried and succeeds at 53 s
+   ("from new location"); ignore the pre-rootfs attempt.
+5. `:249-263` every sensor check reads `in_*_raw`, which these ADSP-backed `qcom-smgr-*`
+   devices do not expose; record `sensor.*.hw` from the device `name` instead of claiming the
+   hardware is absent.
+6. `:249-263` and actually measure them with `tools/parity/iio-buffered-read.py`:
+   `|a|` 9.648 m/s2 (27 samples), `|w|` 0.00276 rad/s, `|B|` 0.51 gauss (separate reads).
+7. `:150` `alsaucm listcards | grep -q .` matches the failure text `list is empty`, so a card
+   with no usable profile reported PASS; filter it and quote the
+   `snd_use_case_mgr_open ... -2` error.
+
+`iio-buffered-read.py` also pins the record layout that a naive reader gets wrong: 24 B for
+accel/gyro/mag (3 x `s32` + 4 B pad + 8 B ts at offset 16) and 16 B for prox. Verified on the
+wire with six 24-byte reads (`x,y,z,0,ts_lo,ts_hi`). A cumulative-offset reader without the
+alignment hole reads garbage frames while still returning plausible magnitudes. Also:
+`in_*_sampling_frequency` is 0 until a session sets it, and a buffer enabled at 0 Hz yields
+nothing - the reader sets 20 Hz and restores frequency, `buffer/enable` and every `*_en`
+(verified back to 0 after every run).
+
+### What the matrix says (run1, per tile)
+
+PASS: device info, Bluetooth controller, vibration node, touch device, display connector +
+backlight, buttons, accelerometer, gyroscope, compass, GPU node + Mesa freedreno, CPU OPPs,
+deeper idle, thermal zones, RTC, kernel log health. WARN: Wi-Fi (1 SSID, `country 00`, no
+connect test), charging port (no `typec` class), battery (no `charge_full*`, so no health %),
+audio (no usable UCM profile), light+proximity (proximity streams but near/far untested; light
+channel not exposed), firmware loads (2). FAIL: cellular ModemManager + data netdev, camera
+sensor, both flash LEDs, fingerprint, face unlock (and the `sensor.*` sysfs ids by design, see
+edit 5). MANUAL: VoLTE, multitouch, colour/burn-in, camera quality, button presses, face enrol.
+
+### Findings
+
+- **No Android baseline exists and one cannot be captured on this handset.** `adb devices` is
+  empty, ChiepOS is the installed system, and `android-baseline.sh` reads `getprop`/`dumpsys`/
+  `pm list features` (`android-baseline.sh:14-47`). Capturing it means flashing stock Android
+  over p61, which this card forbids. A Waydroid container is not a substitute (host kernel
+  sysfs + virtualised HALs would fabricate the numbers). Consequence: `baseline.env` is empty,
+  `battery.vs_android`/`cpu.max_vs_android`/the `nfc` gate never fire, and **no tile is claimed
+  at level C or B** - B needs the outstanding human steps too.
+- **Flash LEDs are absent from `/sys/class/leds`** (only `mmc1::`), so `flash.rear`/`flash.front`
+  fail for lack of an LED class device; the `REAR_LED`/`FRONT_LED` overrides at `:213-214`
+  cannot help either.
+- **`qcom/sensors/sns.reg-xiaomi,wayne` is missing** (`Direct firmware load ... failed with
+  error -2`, 18.8 s). The ADSP still enumerates all seven sub-sensors, but the ALS half gets no
+  IIO channel - which is exactly the `sensor.light` FAIL. Check the firmware package for the
+  file under another name before blaming the driver.
+- **Compass is flaky back-to-back**: four standalone reads succeed, the in-run sample (third
+  sensor in sequence) missed 3 x 8 s windows. Recorded as WARN; no sensor fault claimed.
+- **The phone's own `mmcli -L` is still "No modems were found"** with remoteproc1
+  (`mba.mbn`) running and no `wwan/rmnet/ipa` netdev - unchanged from `MODEM.md`.
+
+## 24 December 2026 - one-tap screen-off control (PR #28), and the stale Android launch that held the timeout
+
+Owner report: the phone stays awake, and there is no obvious button to turn the
+screen off. Today the control is two taps deep (quick settings power button ->
+power menu -> Lock) and nothing says "screen".
+
+### Code (branch `feat/screen-off-control`, PR #28)
+
+- `shell/src/screenoff.rs` (new): the decisions apart from Slint, `request()`
+  (Off / AlreadyOff / InCall) and `timeout_lock()`, with 10 unit tests.
+- Quick settings tile `screenoff` ("Screen off", power glyph), third in the
+  built-in order so it is in the first row of a fresh panel. It is an action,
+  not a switch: `on_toggle` sends it to `on_key(Key::Power)`, the same path the
+  power key takes (lock screen -> `sys::set_screen(false)` -> `helper ui off` ->
+  `standby_enter` + 60 s `standby_clean`). Wake is therefore unchanged: the
+  power key, the home key and a double press keep their existing behaviour.
+- `ui/screens.slint`: a lock `RoundButton` in the panel header at `cw - 198px`,
+  one tap, no power menu in between; the date line loses the 48 px.
+- A call or a ring never goes black from a stray tap: `Request::InCall` closes
+  the panel and toasts "Not during a call" instead of touching the display.
+- `screen_timeout_tick`: it returned early while `ctl_wl::android_pending()` was
+  true, and that state lasts up to 480 s after a launch that never finished
+  (the `/data` collision bug). New `ctl_wl::android_starting()` is true only
+  while `ANDROID_WORK > 0`, i.e. a launch being performed now; a leftover
+  waiting state no longer holds the screen.
+
+### Tests
+
+- `rustc --test src/screenoff.rs` (standalone, no Slint): 10 passed, after
+  watching the same file fail with `E0425: cannot find function request`.
+- `shell.yml` (`cargo test --no-default-features --features screens --lib`),
+  run 51631780871: **success**, 144 passed / 0 failed / 1 ignored, the ten
+  `screenoff` tests among them.
+- Rendered panel (same run, artifact `screens`, `40-controlli.png`): the header
+  now carries four round buttons - padlock, pencil, power, gear - and the first
+  row of tiles is Internet (highlighted), Bluetooth, Do Not Disturb and a
+  power-glyph tile (the new "Screen off"); the date line elides to
+  "Thursday, December …", no overlap.
+- Not exercised: the tap itself has no automated test (one line,
+  `Sys.toggle("screenoff")`, into the handler covered above); the visual check
+  on the phone needs the next build (see "Not done here").
+
+### Device observation (read-only, 2026-12-24 17:12-17:13 UTC)
+
+Serial 884402d, `cheip-os`, kernel `7.2.15-sdm660`, `cheip@172.16.42.1`
+through the owner's PC hop. Nothing was written; no service restarted.
+
+- `/run/cheip-screen-off` present, mtime 17:12:54 UTC, 19 s before the sample:
+  the flag had been cleared and the timeout re-created it, so the 30 s
+  `screen_timeout_tick` path fires repeatedly on this boot (inference from the
+  mtime; the file is only touched by `cheip-helper ui off`).
+- With the flag present: `/sys/class/backlight/backlight/bl_power = 4` and
+  `/sys/class/graphics/fb0/blank = 4`, i.e. the panel is powered down and the
+  framebuffer blanked while brightness stays at 1069. That is the state the new
+  tile produces, because it calls the same helper.
+- `grep -n "cheip-screen-off" /usr/libexec/cheip/*`: `cheip-helper` sets the CPU
+  floor from it (`on` -> 787200 kHz and `rm -f`, `off` -> 300000 kHz and
+  `touch`), so the standby path behind the tile is the one already proven on
+  this device.
+- Installed shell: `/usr/bin/cheip-shell` md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`
+  (68942640 bytes, 07:13 UTC today), backup `cheip-shell.bak-0.6.42`
+  (62339176 bytes). `strings` finds "Power off" 5 times and "Screen off" 0
+  times: this boot predates the change.
+
+### Pre-existing main breakage found by the same job
+
+`shell.yml` run 51629508481 (first push of this branch) failed with
+`error[E0428]: the name 'tests' is defined multiple times` at
+`shell/src/ctl_rotate.rs:481` - a second `mod tests` came in with the Kionix
+mount-matrix work (`55bf9cc`), so `cargo test --lib` had been red on main since
+run 51505913692 (04:04 UTC). Renamed to `rotation_tests` in the same PR
+(`20f97cf`); no test or behaviour changed.
+
+### Not done here
+
+The tile and the header button are not on the phone yet: the installed binary
+predates them. They reach the device with the next `port-images.yml` build and
+an OTA (`sysupgrade`), then the owner can tap them and confirm that a wake
+behaves as before. No partition was written and no service was restarted for
+this card.
+
+Battery at the same sample: `qcom-battery` 6 %, status Charging - the phone is
+on the cable but nearly empty, so swapping the shell binary now would leave no
+UI to recover with if the new one did not start. Wait for a charged battery
+before installing anything on it.
+
+## 2026-12-24 (evening) — vibration proven on the phone; the flash LED is a DT line, not a driver gap
+
+Parity tiles 10 (Vibration) and 14 (LED flash, rear **and** front) from
+`research/sdm660-mainline-research2.zip` `sdm660-mainline-research/CHECKLIST.md:35`
+and `:39`. The checklist's guess for both was "Unknown"; one of the two turns
+out to be already working and the other needs no new driver.
+
+### Vibration: works today, driver already in the image
+
+- The haptics block is the PM660's `vibrator@c000` — `pm660.dtsi:241-255`,
+  compatible `qcom,pmi8998-haptics`, `qcom,spmi-haptics`, `status = "disabled"`
+  in the SoC file — enabled by the board file at
+  `sdm660-xiaomi-jasmine.dts:264-272` (LRA actuator, `HAP_PLAY_BUFFER`,
+  4878 us play rate, sine wave). wayne inherits it through
+  `sdm660-xiaomi-wayne.dts:10`, so **no DT change was needed**.
+- `CONFIG_INPUT_QCOM_SPMI_HAPTICS=m` and the module is loaded:
+  `lsmod` -> `qcom_spmi_haptics 24576 0`; dmesg
+  `[18.490999] input: spmi_haptics as /devices/platform/soc@0/800f000.spmi/spmi-0/0-01/800f000.spmi:pmic@1:vibrator@c000/input/input4`.
+- Force feedback is advertised: `/sys/class/input/input4/capabilities/ff` =
+  `107030000 0`, i.e. bits 80, 81, 88, 89, 90, 96 = FF_RUMBLE, FF_PERIODIC,
+  FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN (`qcom-spmi-haptics.c:902` sets
+  FF_RUMBLE, `:904` registers ff-memless).
+- Playback was **proven**, not assumed. An FF_RUMBLE effect (1000 ms,
+  magnitudes 0xc000) uploaded on `/dev/input/event4` as effect id 0 and played;
+  with dynamic debug on the driver (`module qcom_spmi_haptics +p`) the log shows
+  `spmi_haptics_play_effect: Rumbling with strong: 49152 and weak: 49152`,
+  `Setting module enable: 1`, `haptics play ctrl: 2`, then 52
+  `play_irq triggered` interrupts (~1 per 39 ms) and, 1.0007 s after EV_FF=1,
+  `Rumbling with strong: 0 and weak: 0`, `haptics play ctrl: 0`,
+  `Setting module enable: 0`. The 1 s replay length was honoured exactly.
+- Repro: `tools/ff-test.sh` - push it to the phone and run it as root; it turns
+  the dynamic-debug line on, uploads and plays the effect, prints the driver's
+  log and turns the debug line off again.
+- Remaining: nobody has held the phone, so `vibra.feel` stays MANUAL. Driver,
+  DT and effect path are all confirmed.
+- Two ioctl traps for the next session: `EVIOCSFF` (`0x40304580` on arm64) needs
+  `effect.id = -1` inside the buffer — with id 0 the kernel treats it as an
+  update of a non-existent effect and returns EINVAL — and `EVIOCRMFF` takes
+  the effect id **as the ioctl argument**, not as a pointer.
+
+### LED flash (rear + front): driver and config already there, DT node disabled
+
+- On the phone `/sys/class/leds` holds only `mmc1::`, so both parity checks fail
+  (`research/parity/run1/leds.txt`, `run1/results.tsv`: `flash.rear FAIL`,
+  `flash.front FAIL`).
+- The controller is in the running DTB but switched off:
+  `/proc/device-tree/soc@0/spmi@800f000/pmic@3/led-controller@d300` has
+  `compatible = "qcom,pm660l-flash-led" "qcom,spmi-flash-led"`,
+  `reg = 00 00 d3 00`, `status = "disabled"` — `pm660l.dtsi:73-77`.
+- The driver is already in the image: the running `/proc/config.gz` has
+  `CONFIG_LEDS_QCOM_FLASH=m`, `/lib/modules/7.2.15-sdm660/kernel/drivers/leds/flash/leds-qcom-flash.ko.zst`
+  exists, and `leds-qcom-flash.c:972` matches `qcom,spmi-flash-led` (`:928`
+  wants 1..3 child nodes, each with `led-sources`). So this is an enablement,
+  not a port.
+- Channel map, from the vendor board file (`wayne-camera-sensor-mtp.dtsi:16-31`
+  and `:268-361`): the rear dual-tone LED is
+  `qcom,flash-source = <&pm660l_flash0 &pm660l_flash1>` — channels 1+2 ganged —
+  and the front LED is `qcom,flash-source = <&pm660l_flash2>`, channel 3 on its
+  own. Vendor currents: 1000 mA per channel for a flash, 300 mA per channel for
+  a torch, 500 mA for the front flash, 1280 ms maximum.
+- The delta is therefore one DT node, written as patch
+  `kernel/0011-arm64-dts-qcom-wayne-enable-pm660l-flash-led.patch`: `&pm660l_flash`
+  `status = "okay"`, `led-0` = channels 1 and 2 (label `flash_rear`), `led-1` =
+  channel 3 (label `flash_front`). `label` is what names the class device when
+  `devicename` is NULL (`led-core.c:532-601`), so the names are stable for the
+  parity script instead of being inferred from child order.
+- No `CONFLICTS.md` row: the flash block (PM660L `d300`) shares nothing at
+  runtime with the WLED backlight (`d800`) or the codec, and no shipped camera
+  patch references a flash. What is *not* wired is the camera torch path —
+  `CONFIG_V4L2_FLASH_LED_CLASS` is not set, so there is no V4L2 flash subdev and
+  the imx376/imx486 drivers (0008) have no flash ops. The LED is sysfs-only for
+  now; that is a gap, not a conflict.
+- Offline checks done: the patched DTS preprocesses cleanly
+  (`cpp -nostdinc -I include -I arch/arm64/boot/dts/qcom`, 91100 bytes out,
+  braces balanced) and the patch applies with `git apply --check` on
+  `v7.2.15-sdm660` + 0001, reproducing the validated file byte for byte.
+- **Still needs a CI build and one boot.** `leds-qcom-flash` reads the module
+  type and subtype registers before it registers anything
+  (`leds-qcom-flash.c:862-911`; PM660L is expected to report the PMI8998
+  3-channel subtype `0x03` at `0xd305`). If it reports something else, dmesg
+  will say `flash LED subtype 0x.. is not yet supported` and the patch needs a
+  register-table entry, not a different DT. After that,
+  `echo 1 > /sys/class/leds/flash_rear/brightness` (and the same for
+  `flash_front`) is the torch test, and `flash.light.*` still needs the owner's
+  eyes to say which LED lit.

@@ -6,6 +6,42 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — the phone can buzz on command, and both camera flashes are one line away
+
+- **Vibration already worked; now it is proven.** Nothing needed fixing: the motor's driver ships inside the image and the phone lists it as a haptics device. This session made it buzz for exactly one second on command and read the kernel's own log, which shows the motor switched on, the driver handling the motor's status signal about fifty times, and the motor switched off one second later.
+- **The only thing left is your hand.** The checklist item asks whether it feels right; that part cannot be answered from a shell, so it stays open until you hold the phone.
+- **The two camera flashes are the same chip, and the phone was simply told to ignore it.** The description the kernel boots from marks the flash controller "off", so there is no torch at all — this was never a missing driver. The driver and its setting are already in the image; only the device description was missing.
+- **Both LEDs are now described properly in that description.** The rear flash is the twin lamp driven by two channels together, the front flash is the third channel on its own. Brightness limits are copied from the phone maker's own settings, not guessed.
+- **Not built or booted yet.** The change is a one-file patch waiting for the next build. The first thing to look at afterwards is whether the flash chip reports the type the driver knows; if it reports another one, the driver needs one more entry, not a different description.
+- **What will still be missing afterwards:** apps asking for the torch through the camera API. That needs one more kernel option (and flash support in the camera drivers) which we have deliberately not enabled, so for now the LEDs are driven directly by the system.
+
+---
+
+## 24 December 2026 — the first full scorecard for the phone
+
+- **The phone has now been measured against a written checklist, all at once, instead of one feature at a time.** The checklist has 20 tiles — the same ones the "Manual Test" app on Android walks you through — plus a handful of system-level items. The run took about a minute and left a recorded result for every line.
+- **39 of the 52 automated checks pass**, up from 27 when the same script was run unmodified (the first run measured the script as much as the phone). Everything below is measured, not estimated.
+- **Working:** the phone identifies itself correctly, the screen is driven at its real resolution with working brightness, touch responds, the buttons exist, vibration exists, the battery gauge reads sensibly, the charger is detected, the speaker and microphone hardware are both present, Bluetooth's controller is up, Wi-Fi sees networks, the graphics chip runs on real drivers, the processor scales its frequency, deeper sleep states are used, twelve temperature sensors report, and the motion sensors measure gravity, rotation and the Earth's magnetic field within the ranges a phone should.
+- **Not working, and this is the honest list:** the whole cellular side (the modem firmware runs but the system sees no modem and no data connection), the camera (the camera hardware block is up but no image sensor is recognised), **both flash lights** (the phone's flash channels are not exposed to the system at all, so nothing can switch them), the fingerprint reader, face unlock, and the light sensor.
+- **The light sensor has a concrete cause now.** The sensor processor knows about the light-and-proximity chip, but the file that tells it how to register the light channel is missing from the installed firmware set. That is a packaging gap, not a hardware one.
+- **One thing cannot be claimed: "same as Android".** The reference for that would be a recording taken on the phone while it still ran Android. It does not run Android any more, and taking that recording would mean wiping the phone back to Android first. So every result here is measured against the checklist's own physical targets, not against Android's numbers, and nothing is marked as Android-equivalent.
+- **Nothing on the phone was changed to produce this.** The checker is read-only; the only writes were switching sensor channels on and off to read them, and those were put back.
+
+---
+
+## 24 December 2026 — the phone's motion sensors work; the light sensor still does not
+
+- **Tilting and turning are measured properly.** The accelerometer read 9.64 m/s² of gravity at rest against the 9.81 m/s² expected — within 2 %, the usual difference for a phone lying on a surface. The gyroscope sat at 0.009 rad/s, far under the 0.2 rad/s that counts as still. The compass read 0.45 gauss, comfortably inside the 0.25–0.65 gauss of the Earth's field in a room.
+- **The sensors themselves are three chips behind the phone's audio/modem processor**: a Bosch BMI120 for movement, an AKM AK09918 for the compass, and a LiteOn LTR578 that does both light and proximity. All four sensor channels are readable, but only by the system account, not by the desktop shell.
+- **So auto-rotate still cannot work, and this time the reason is permissions, not hardware.** The sensor device files are readable only by the system, while the desktop shell runs as an ordinary user. Nothing in the system grants it access, and nothing logs the refusal, so the failure is completely silent.
+- **The light sensor is the one piece that is genuinely missing — but the reading is already arriving.** The phone has one, the processor that drives the sensors knows about it, and its brightness value comes down the wire every time the proximity sensor reports: about 144 in the test, which is ordinary room light. What is missing is the label: the kernel never declares a brightness channel for it, so nothing in the system can read it, and the small helper that would translate it into a standard reading is not installed either. Adaptive brightness therefore still follows the clock: bright by day, dim at night.
+- **Proximity is half-proven.** Its channel streams and reports "nothing detected", but whether it flips when you put a hand over the top of the phone has not been tested — that needs a person and a hand, not a remote read. It also delivers about 12 readings a second, not the rate the settings file claims, and changing that setting changes nothing: the kernel always asks the sensor for its own top rate and reports what comes back.
+- **Nothing was changed on the phone to find this out** beyond switching the sensor channels on and off to take a reading. They are off again and the stream setting is back to zero, which is the kernel's normal resting value — it re-reads the sensor's own rate the next time a reading is asked for.
+- **What would move this forward:** a rule that lets the desktop shell read the sensor devices (fixes auto-rotate), and installing that small sensor helper plus exposing the light channel (fixes adaptive brightness). Both are changes to the system image, not to the kernel.
+- **Correction to the scorecard entry above, measured after it was written:** the missing sensor-registry file is a real gap, but it is not what hides the brightness reading. The reading is already coming through with the proximity sensor and the kernel just never labels it as brightness — so the fix is a small kernel change plus the sensor helper, not only a firmware file.
+
+---
+
 ## 24 December 2026 — Android apps open right away instead of waiting two minutes
 
 - **"Ready at start" really starts Android now.** It used to ask the Android container whether any app was installed — with Android not running yet, that question got no answer, so it gave up in silence. It now looks at what is already installed on the phone's storage, so Android starts in the background soon after the home screen appears and the first Android app opens in seconds instead of two minutes.
@@ -989,3 +1025,29 @@ sent over Bluetooth.
 
 Next: one single cloud build with all of this together, then the new shell goes
 onto the phone and the screen is checked again with the owner's eyes.
+
+## 24 December 2026 - the newer screen program is on the phone; touch is better but not perfect yet
+
+- **The phone now runs the newer screen program with the faster Skia drawing.** The old copy was saved on the phone first, so it can be put back. The phone's own log confirms the new drawing path is active and the screen is set to refresh 60 times a second.
+- **Touch feels better, but it is not completely smooth yet.** In the check after the swap the phone logged 5 late-input events, between 21 and 114 milliseconds. That is fewer than before, but the earlier "zero late inputs" claim was too optimistic and is corrected here.
+- **Whether the letters still drop has not been checked by your eyes yet.** The different drawing path is running now; the missing-letter check still needs you to look at the Settings pages and tell us what you see. The old program was not removed, so switching back is one step.
+- **Android is stopped for now.** Its settings are intact and point at the Android images already on the phone, and the 48 GB storage area has 42.9 GB free.
+- **The port is still waiting on the official project.** Pull request #407 is open and mergeable, changes only this phone's folder, and passes the project's folder check. Bringing in the newest fixes from the other porters is in progress and is not merged yet. On our own board, 39 items are done and 36 remain open.
+
+Update later the same day: Android was started again and its screen now draws
+through the phone's own graphics chip (freedreno FD512, not the slow software
+fallback). Wi-Fi is still disconnected and the microphone is still off; those
+stay on the to-do list. The README and the device's public "what works" list
+were corrected to match what the phone actually shows today.
+
+Still on 24 December: the phone's build was run with the newest fixes from the other porters folded in (Bluetooth file receiving, better Bluetooth sound routing, browser graphics retry, screen staying on while a video plays). The build first stopped because a compiler was too old for the newest system libraries; the fix from Ydnerr's branch is now in and the build was started again. The official pull request #407 was refreshed and marked ready for the project owner to review. The Kanban board also gained six new blocked cards for work that was missing (Android's graphics library version, a full feature parity test matrix, sensors, vibration and flash, GPS, and one video branch to inspect).
+
+Owner check on 24 December: with the new screen program the animations finally feel smooth (37 to 51 frames per second, processor time 9 to 13 ms per frame), but letters on screen are still scrambled, so the problem was never only the old screen program - it is in the graphics driver's text drawing path. Single-change tests with the driver debug flags are queued as the next worker job.
+
+## 24 December 2026 - a one-tap way to switch the screen off, and a timeout that no longer waits for Android
+
+- **There is now an obvious way to turn the screen off.** Pull the quick settings down and tap the new "Screen off" tile, or the new padlock button at the top of that panel. One tap and the screen goes dark and locks, exactly as if you had pressed the power button - so pressing power again, or the home key, wakes the phone the way it always did.
+- **A tap cannot black the screen in the middle of a call.** If a call is up or the phone is ringing, the tile does nothing and says so instead of hiding the call.
+- **The screen now turns off after your chosen time even when Android is stuck.** Before, opening an Android app that never finished starting could keep the screen awake for up to eight minutes; now only an Android app that is actually opening keeps it awake.
+- **The project's own test run builds again.** One file had two test groups with the same name, which had been failing that run since this morning; it is fixed in the same pull request.
+- **Not on your phone yet.** The screen program on the phone was installed before this change, so the tile and the padlock appear after the next build is put on. Nothing on the phone was touched for this work.
