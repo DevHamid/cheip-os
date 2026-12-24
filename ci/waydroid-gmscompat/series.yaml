@@ -1077,30 +1077,79 @@ series:
 - repo: frameworks/base
   gos: platform_frameworks_base
   patch: patches/frameworks_base/0127-add-DNS-filter-service.patch
-  commit: ea4e3363b721448b555c917f806cd57a6332f637
+  commit: 5cb499c44e21d3fcf1ba7197b1265b47721f1974
   gos_commit: 
   subject: add DNS filter service
   include: true
 - repo: frameworks/base
   gos: platform_frameworks_base
   patch: patches/frameworks_base/0128-Wi-Fi-auto-turn-off.patch
-  commit: 30fdecbc801a3e498d105efefefc4cfbb7b9d925
+  commit: 1a22e17e67da2f2ebd0d33cb91c6fa35b0b3cd6c
   gos_commit: 
   subject: Wi-Fi auto turn off
   include: true
 - repo: frameworks/base
   gos: platform_frameworks_base
   patch: patches/frameworks_base/0129-Bluetooth-auto-turn-off.patch
-  commit: 8c3cbd7cef4464cb84a1a9a978d9c85372fc85cd
+  commit: 2d208ce3f2f64f9ecc550d4cecc4385080a21be2
   gos_commit: 
   subject: Bluetooth auto turn off
   include: true
 - repo: frameworks/base
   gos: platform_frameworks_base
   patch: patches/frameworks_base/0130-add-NFC-auto-off-setting-definition.patch
-  commit: 5380ab90a30cddd7612b99efa8073582f4503ba0
+  commit: 70dafc63d559ed6cb4825a86a6522c2eee46cc76
   gos_commit: 
   subject: add NFC auto-off setting definition
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0131-add-special-runtime-permission-for-other-sensors.patch
+  commit: 05cfd781865b63b71856df1f6acb3bd86ed63140
+  gos_commit: 
+  subject: add special runtime permission for other sensors
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0132-make-INTERNET-into-a-special-runtime-permission.patch
+  commit: 9b110c39ca48edf545de3ae079554ee8fc06de43
+  gos_commit: 
+  subject: make INTERNET into a special runtime permission
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0133-improve-compatibility-of-INTERNET-special-runtime-pe.patch
+  commit: 1068e97816d34a2ebf09d143ad6439c3565a699e
+  gos_commit: 
+  subject: improve compatibility of INTERNET special runtime permission
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0134-don-t-run-jobs-that-need-connectivity-in-apps-that-l.patch
+  commit: 9bd2f8a43d2d47179421f0ba943b475b5ffa6f1c
+  gos_commit: 
+  subject: don't run jobs that need connectivity in apps that lack
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0135-notify-the-user-when-sensors-access-is-denied-by-OTH.patch
+  commit: cceb68cbb050a7ee8d15cc7d333687e8dc7706ef
+  gos_commit: 
+  subject: notify the user when sensors access is denied by
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0136-add-app-install-dialog-checkbox-for-skipping-INTERNE.patch
+  commit: ce998cdb741862adbc377f07b0f26f06ba67debe
+  gos_commit: 
+  subject: add app install dialog checkbox for skipping INTERNET perm
+  include: true
+- repo: frameworks/base
+  gos: platform_frameworks_base
+  patch: patches/frameworks_base/0137-permission-grant-special-runtime-permissions-to-inst.patch
+  commit: a54d49b7235f993f4de952ccf563dabaa5d447e3
+  gos_commit: 
+  subject: permission: grant special runtime permissions to installed
   include: true
 - repo: libcore
   gos: platform_libcore
@@ -1122,6 +1171,13 @@ series:
   commit: 546f58230fc85dc4beaefb1667242ee68d3bda8d
   gos_commit: be4788555dc6b55685ff93a5a7e9fec56381a17a
   subject: gmscompat: add hook for interception of IoBridge.open()
+  include: true
+- repo: libcore
+  gos: platform_libcore
+  patch: patches/libcore/0004-don-t-throw-SecurityException-when-INTERNET-permissi.patch
+  commit: eff4a069dad16d641dc906472c7daeb51e43f747
+  gos_commit: 
+  subject: don't throw SecurityException when INTERNET permission is
   include: true
 - repo: packages/apps/GmsCompat
   gos: platform_packages_apps_GmsCompat
@@ -1263,12 +1319,68 @@ series:
   gos_commit: 
   subject: java: give metalava a 4 GiB heap
   include: false
+- repo: frameworks/av
+  gos: platform_frameworks_av
+  patch: patches/frameworks_av/0001-fix-INTERNET-permission-enforcement-for-MediaPlayerS.patch
+  commit: 7aac28d77359df03aadd5a4fc5330efa93317855
+  gos_commit: 
+  subject: fix INTERNET permission enforcement for MediaPlayerService
+  include: false
+- repo: frameworks/av
+  gos: platform_frameworks_av
+  patch: patches/frameworks_av/0002-require-INTERNET-for-RTP-playback.patch
+  commit: bad0528ddd3d6553f088e126b582a387184d03d6
+  gos_commit: 
+  subject: require INTERNET for RTP playback
+  include: false
+- repo: frameworks/av
+  gos: platform_frameworks_av
+  patch: patches/frameworks_av/0003-fix-RTP-socket-VPN-bypass.patch
+  commit: c4b0b495d707c2576a05defe0ef7c3cc459f4d07
+  gos_commit: 
+  subject: fix RTP socket VPN bypass
+  include: false
 - repo: frameworks/native
   gos: platform_frameworks_native
   patch: patches/frameworks_native/0001-gmscompat-remove-error-string-from-doDump.patch
   commit: c415d24d138985c5f1afc1a414308977d04d2d81
   gos_commit: fdb532ff7851f07a77090636c5b162aebcfdae8a
   subject: gmscompat: remove error string from doDump()
+  include: false
+- repo: frameworks/native
+  gos: platform_frameworks_native
+  patch: patches/frameworks_native/0002-require-OTHER_SENSORS-permission-for-sensors.patch
+  commit: 4768efbbdecd3ac0274d65d616dd91ac8c423fdd
+  gos_commit: 
+  subject: require OTHER_SENSORS permission for sensors
+  include: false
+- repo: frameworks/native
+  gos: platform_frameworks_native
+  patch: patches/frameworks_native/0003-protect-step-sensors-with-OTHER_SENSORS-permission-f.patch
+  commit: 7819e3d4bd51ef477448f4412c0e50f3129e4ba2
+  gos_commit: 
+  subject: protect step sensors with OTHER_SENSORS permission for
+  include: false
+- repo: frameworks/native
+  gos: platform_frameworks_native
+  patch: patches/frameworks_native/0004-make-a-callback-on-OTHER_SENSORS-permission-denials.patch
+  commit: 1055ce9874eee720f194d2fde44def678cb86b1d
+  gos_commit: 
+  subject: make a callback on OTHER_SENSORS permission denials
+  include: false
+- repo: frameworks/native
+  gos: platform_frameworks_native
+  patch: patches/frameworks_native/0005-exempt-system-processes-from-OTHER_SENSORS-permissio.patch
+  commit: 57334b5230b2903afe0427551df90312fc9b7c42
+  gos_commit: 
+  subject: exempt system processes from OTHER_SENSORS permission
+  include: false
+- repo: frameworks/native
+  gos: platform_frameworks_native
+  patch: patches/frameworks_native/0006-Keep-the-Sensors-permission-for-custom-sensors-witho.patch
+  commit: 6d968e75e7c5ce9f481ca5037002b60a309ed231
+  gos_commit: 
+  subject: Keep the Sensors permission for custom sensors without a
   include: false
 - repo: frameworks/opt/telephony
   gos: platform_frameworks_opt_telephony
@@ -1501,6 +1613,13 @@ series:
   gos_commit: 
   subject: add NFC auto-off setting
   include: false
+- repo: packages/apps/Settings
+  gos: platform_packages_apps_Settings
+  patch: patches/packages_apps_Settings/0028-add-a-toggle-for-auto-grants-of-OTHER_SENSORS-permis.patch
+  commit: 72815a4aa760338bf483a8dea155a489c9bf1d93
+  gos_commit: 
+  subject: add a toggle for auto-grants of OTHER_SENSORS permission
+  include: false
 - repo: packages/modules/AppSearch
   gos: platform_packages_modules_AppSearch
   patch: patches/packages_modules_AppSearch/0001-allow-GmsCompat-app-to-use-SafeParcel-code.patch
@@ -1606,6 +1725,20 @@ series:
   gos_commit: 
   subject: disable unprivileged hardware keepalives
   include: false
+- repo: packages/modules/Connectivity
+  gos: platform_packages_modules_Connectivity
+  patch: patches/packages_modules_Connectivity/0011-ConnectivityManager-pretend-that-network-is-down-to-.patch
+  commit: 599d74f04f54a23e3c3861ad6bf648c274d4f480
+  gos_commit: 
+  subject: ConnectivityManager: pretend that network is down to
+  include: false
+- repo: packages/modules/Connectivity
+  gos: platform_packages_modules_Connectivity
+  patch: patches/packages_modules_Connectivity/0012-don-t-crash-INTERNET-unaware-apps-that-try-to-access.patch
+  commit: 1113b692bc5151d30417d3a7679debb646575722
+  gos_commit: 
+  subject: don't crash INTERNET-unaware apps that try to access
+  include: false
 - repo: packages/modules/DnsResolver
   gos: platform_packages_modules_DnsResolver
   patch: patches/packages_modules_DnsResolver/0001-add-DNS-filter.patch
@@ -1668,6 +1801,27 @@ series:
   commit: 6e4f8882494935d8dbb933ca173431111d50c86f
   gos_commit: 
   subject: delay activation of Allow button(s) in runtime permission
+  include: false
+- repo: packages/modules/Permission
+  gos: platform_packages_modules_Permission
+  patch: patches/packages_modules_Permission/0005-add-special-handling-for-INTERNET-OTHER_SENSORS.patch
+  commit: 62eaee8f5d0f5a54ce315555e461248b84fdb800
+  gos_commit: 
+  subject: add special handling for INTERNET/OTHER_SENSORS
+  include: false
+- repo: packages/modules/Permission
+  gos: platform_packages_modules_Permission
+  patch: patches/packages_modules_Permission/0006-fix-usage-UI-summary-for-Network-Sensors.patch
+  commit: 8ae0d6602e74be5cb3ac05286e7b231a317980e5
+  gos_commit: 
+  subject: fix usage UI summary for Network/Sensors
+  include: false
+- repo: packages/modules/Permission
+  gos: platform_packages_modules_Permission
+  patch: patches/packages_modules_Permission/0007-fix-padding-of-the-blocked-sensor-card-in-permission.patch
+  commit: 124f7fd0e61ec400e2b172e31e62e230ffd95678
+  gos_commit: 
+  subject: fix padding of the blocked sensor card in permission app
   include: false
 - repo: packages/modules/StatsD
   gos: platform_packages_modules_StatsD
