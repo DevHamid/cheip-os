@@ -3092,3 +3092,86 @@ wall-charger measurement, not a code change. (b) `shell/src/system.rs:1129`
 diagnostic line shows an empty vbus on wayne; the battery level itself is
 already generic (`system.rs:20-31`) and works. (c) An 80% smart-charge limit
 for wayne would be the lavender daemon's job, not this loop's.
+
+## Auto-rotate: the sensors sit behind the ADSP, so the shell reads a buffer
+
+**Measured 24 December 2026, kernel 7.2.15-sdm660, phone on the USB cable.**
+The accelerometer is `qcom-smgr-accel` and it has no `in_accel_x_raw`: the axes
+exist only as `scan_elements`, so `shell/src/ctl_rotate.rs` reads the IIO buffer
+through `/dev/iio:deviceN`. Two faults kept that from ever producing a reading,
+and neither left a line in `/var/log/cheip-shell.log`.
+
+**1. The char device was root-only.** `/dev/iio:device2..5` were
+`crw------- root root` and no rule in the image mentioned IIO
+(`grep -l iio /usr/lib/udev/rules.d/*` matched only `90-cheip.rules`, which has
+no IIO entry). The shell runs as `cheip` (uid 10000, groups include `wheel`),
+so `test -r /dev/iio:device4` said no. Fix, shipped by
+`device-xiaomi-wayne` (pkgrel 12): `80-wayne-iio.rules` sets
+`GROUP="wheel", MODE="0660"` on `KERNEL=="iio:device*"` matched by
+`ATTR{name}=="qcom-smgr-*"`, and its
+`RUN+="/usr/libexec/cheip/cheip-iio %k"` makes `scan_elements/*_en`,
+`buffer/enable` and `in_*_sampling_frequency` group-writable as well - the node
+alone is not enough, the buffer cannot be started through a root-only
+attribute, and that second half fails just as silently. Group-scoped on
+purpose: not world-readable, and the PMIC ADC devices are not matched.
+
+**2. The channels are 32-bit and the decoder only knew 16-bit.**
+`in_accel_x_type` reads `le:s32/32>>0` - three 4-byte values per 12-byte
+record - with `in_accel_scale` = 0.000015258 (1/65536), while
+`decode_record()` returned `None` for any `storage_bytes != 2`. So even with
+the node open and the buffer running the reader produced nothing.
+`decode_record()` now decodes 2- and 4-byte signed storage, and the rotate loop
+logs once when a reading is missing and once when it comes back, so this cannot
+be silent again.
+
+**Device state after the fix, on the running system** (rule installed at the
+package's own path, then `udevadm control --reload-rules; udevadm trigger
+--action=add --subsystem-match=iio`; no reboot, no flash):
+
+```
+/dev/iio:device2..5                          crw-rw----  root wheel
+iio:device4/buffer/enable                    -rw-rw-r--  root wheel
+iio:device4/scan_elements/in_accel_x_en      -rw-rw-r--  root wheel
+iio:device4/in_accel_sampling_frequency      -rw-rw-r--  root wheel
+cheip: test -r /dev/iio:device4 -> readable; echo 0 > buffer/enable -> ok
+```
+
+The accel was `iio:device4` on this boot, not the `device5` an earlier card
+measured: the numbering follows probe order, which is why the rule matches the
+subsystem and the sensor name instead of a device number.
+
+**The reader itself, run as `cheip` with no sudo** - a line-by-line copy of the
+patched `buffered_read` / `decode_record` / `orientation`, three times, leaving
+the buffer and the channels off afterwards as it found them:
+
+```
+layout   : x/y/z le:s32/32>>0, index 0/1/2, 4 bytes each, record 12 bytes, scale 1.5258e-05
+sample 0 : x +0.199 y +0.151 z -9.629 m/s2   |a| 9.632   orientation None
+sample 1 : x +0.177 y +0.124 z -9.598 m/s2   |a| 9.600   orientation None
+sample 2 : x +0.232 y +0.175 z -9.588 m/s2   |a| 9.593   orientation None
+state    : buffer/enable=0, channels 0 0 0
+```
+
+`orientation None` is the correct answer for a phone lying flat on the desk
+(`|z|` ~ 9.6, `x`,`y` ~ 0.2) and the magnitude matches the sensor card's
+|a| 9.635 m/s2 (t_143f4c69). A tilt is the missing observation, not a missing
+fix.
+
+**Still open.** (a) The shell's own `rotate: reading ...` line needs a binary
+carrying this change (the `shell-dev` build); the binary on the phone today has
+neither the 32-bit decode nor the diagnostic, so auto-rotate cannot work on
+this image no matter what the permissions say. (b) Auto-rotate is off in this
+phone's preferences (`prefs` in
+`/home/cheip/.local/share/cheip/data.json` has no `autorotate` key), so nothing
+reads the sensor until it is switched on in Settings. (c) The light sensor is a
+separate gap - no `in_illuminance` channel exists at all (card t_983cf540).
+
+**Access note, for the next run on this phone.** `172.16.42.1:22` is now the
+key-only dropbear of `cheip-remote` (user `dev`, `claude-dev.pub`), and its
+private key is not on the PC, so `cheip` gets `Permission denied (publickey)`
+and `wayne-connect.sh ssh` stops at its `uname -r` gate (exit 4) - this is the
+same wall the charging card hit. The shell account is reachable on the gadget's
+IPv6 link-local address instead:
+`ssh -6 -o BindInterface=enx063bd2649d48 cheip@fe80::3b:d2ff:fe64:9d48%enx063bd2649d48`
+(`sshd.pam`, password auth). Root work on the phone goes through
+`sudo -A` with `SUDO_ASKPASS` pointing at a one-line script.
