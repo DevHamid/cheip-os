@@ -28,3 +28,19 @@ Update both files with real evidence (run ids, dmesg lines, hashes):
 - `devices/xiaomi-wayne/PROGRESS.md` - technical log, one dated entry per real step.
 - `devices/xiaomi-wayne/CHANGELOG.md` - plain-language progress for the phone owner.
 Commit and push each verified step; do not leave only a summary in chat.
+
+## Waydroid sandboxed Play (GmsCompat)
+
+- The layer is framework code: it can only come from a built Waydroid image,
+  never from a flashable zip. The Play payload (GMS/Store/GSF/config APK) is what
+  `tools/waydroid/` installs.
+- Waydroid target line: `dev/lineage-23.2` (Android 16). GrapheneOS source is
+  A17 only, so this is a one-release backport; reference port and tools live in
+  `ci/waydroid-gmscompat/` (README there).
+- The cheap experiment is the patch gate, not a build: run
+  `ci/waydroid-gmscompat/patch-gate.sh` (or the `waydroid-gmscompat-gate.yml`
+  workflow) and read the per-repo clean/conflict report. Free runners can do
+  that; the full build needs a self-hosted runner (~300 GB, hours).
+- Never claim sandboxed Play works from an APK injection alone; check the image
+  with `verify-image.py` (framework hooks, GmsCompat app, config, Google not
+  privileged, API >= 31).
