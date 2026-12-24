@@ -162,3 +162,54 @@ Pin and validate repo/project names before treating this as executable: Soong mo
 - Container's local target/build and prior measured 37-patch inventory: `/opt/data/cheip-os-work/docs-boot/docs/waydroid-sandboxed-play.md:130-140,217-264,292-344,518-566`
 - Current source-fetch and image-injection boundaries: `/opt/data/cheip-os-work/docs-boot/tools/waydroid/gos-play-fetch.py:4-20,39-48,91-126` ; `/opt/data/cheip-os-work/docs-boot/tools/waydroid/inject-play-layer.py:10-31,33-57`
 - Play user-flow prose and acceptance criteria: `/opt/data/cheip-os-work/docs-boot/docs/waydroid-play-user-guide.md:27-55,79-117`
+
+---
+
+# Update 2026-12-24: A16 target, and the questions answered
+
+Owner decision: use Waydroid's newest line. Waydroid's live branches are
+`lineage-17.1`, `lineage-18.1`, `lineage-20` and `dev/lineage-23.2` (checked
+2026-12-24) - so the target is **`dev/lineage-23.2` = Android 16 / API 36**, not
+the API-33 image used earlier. GrapheneOS's GmsCompat still exists only on
+`17`/`17-qpr2` (Android 17), so this is a **one-release backport A17 -> A16**,
+which is far smaller than the earlier A17 -> A13 question. The reference
+implementation is the A17 LineageOS port by coffeegrind123
+(`cancunf-lineage24-hardened`, pinned at `018a2c35e5`): 482 patch files, of
+which 270 across 32 AOSP repos are mapped into `ci/waydroid-gmscompat/series.yaml`.
+
+1. **Can the framework be rebuilt on GitHub Actions?** The *patch gate* - clone
+   the needed LineageOS repos and apply the series to measure conflicts - fits a
+   free runner and is implemented
+   (`.github/workflows/waydroid-gmscompat-gate.yml`). The *full build* does not:
+   an Android source sync plus arm64 build needs on the order of 300 GB of disk
+   and hours of CPU, while a standard hosted runner offers a fraction of that.
+   It is in the workflow behind `run_full_build` and needs a self-hosted or large
+   runner. That is a budget limit, not a technical impossibility.
+2. **Flashable like NikGApps?** The Play payload can be (that is what
+   `tools/waydroid/inject-play-layer.py` already ships). The compatibility layer
+   cannot: it is framework/libcore/linker code plus a platform-signed helper, so
+   it must be inside the built Waydroid image. With the image built here, the
+   user-facing delivery stays the existing OTA channel - flashable in the
+   Waydroid sense, not an APK zip.
+3. **Do it.** This run delivers the executable plan: series generator and
+   inventory, strict applier with an offline self-test, patch-gate runner,
+   pinned local manifest, product fragment, image verifier, and the CI workflow.
+   A green full build cannot be produced on the available runners; the gate is
+   what can run and what tells us how much work the backport is.
+4. **Backport?** Yes, and A16 is the best base we have: one release behind the
+   only available GrapheneOS source. RestlessOS (`cawilliamson/treble_restlessos`,
+   a GrapheneOS fork packaged as a GSI, A17) is a working proof that the layer
+   runs as an unprivileged-app companion on non-Pixel hardware; BestGSI is a
+   smali-patched prebuilt of it with no source. Neither is a Waydroid image, but
+   RestlessOS is a useful runtime reference. The measured sepolicy result from
+   this run: the first GrapheneOS sepolicy patch already conflicts on A16, so
+   the gate's per-repo report - not optimism - drives the porting order.
+5. **Verdict.** Sandboxed Play in Waydroid is not impossible; it is a source
+   build whose framework half is a real backport. The gate is the next step, and
+   its output decides which repos need manual adaptation first.
+
+Offline evidence in this run: `ci/waydroid-gmscompat/selftest.sh` passes
+(conflict reported and aborted clean, clean series applies, missing tree
+detected); `verify-image.py --self-test` passes all seven judgement cases;
+`patch-gate.sh --repos system/sepolicy` on `lineage-23.2` reports the first
+patch as CONFLICT, which is the expected shape for a cross-version sepolicy port.
