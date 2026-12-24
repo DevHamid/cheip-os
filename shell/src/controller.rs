@@ -1218,6 +1218,10 @@ pub struct Hw {
     pub bt_connected: bool,
     pub diag: String,
     pub mem: (i32, i32),
+    /// Installed physical RAM from the device tree, in MB (0 = unknown).
+    /// MemTotal usable RAM stays in mem.1; this is the capacity the box
+    /// advertises, e.g. 4 GiB on Wayne while Linux sees ~3594 MiB.
+    pub mem_installed: i32,
     pub mem_android: i32,
     pub android: (bool, String),
     pub modem: Option<crate::modem::Status>,
@@ -1284,6 +1288,7 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
     };
     *last_ticks = now;
     let (used, total) = sys::memory();
+    let mem_installed = sys::memory_installed_mb();
     let _ = (waydroid_tick, prev);
     // Slow probes (waydroid is a Python program, mmcli can wait on D-Bus) live
     // in their own thread: battery and the rest never wait for them
@@ -1299,6 +1304,7 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
         bt_connected: sys::bt_connected(),
         diag: sys::diag_line(cpu),
         mem: (used, total),
+        mem_installed,
         mem_android,
         android,
         modem,
@@ -1746,6 +1752,7 @@ pub fn refresh_hw_now(ui: &AppWindow) {
     if let Some(h) = HW.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         h.clocks = c.clone();
         h.mem = sys::memory();
+        h.mem_installed = sys::memory_installed_mb();
     }
     clock_texts(ui, &c);
     let (u, t) = sys::memory();
@@ -1921,6 +1928,7 @@ fn push_hw(ui: &AppWindow) {
     }
     s.set_mem_used(hw.mem.0);
     s.set_mem_total(hw.mem.1);
+    s.set_mem_installed(hw.mem_installed);
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
     #[cfg(feature = "native")]
     crate::ctl_wl::gpu_pressure();

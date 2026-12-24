@@ -926,7 +926,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("act:devname", "Device name", &device_name(st)),
                 val("", "Model", &sysg.get_model()),
                 val("", "Processor", &if cores > 0 && !top.is_empty() && top != "Not reported" { trf("%1 cores, up to %2", &[&cores.to_string(), &top]) } else if cores > 0 { trf("%1 cores", &[&cores.to_string()]) } else { "Not reported".into() }),
-                val("", "Memory", &format!("{} MB", sysg.get_mem_total())),
+                val("", "Memory", &sys::memory_label(sysg.get_mem_installed(), sysg.get_mem_total())),
                 val("", "Storage", &ui.global::<Settings>().get_storage_total()),
                 val("", "Screen", &format!("{} x {}", size.width.min(size.height), size.width.max(size.height))),
                 h("Software"),

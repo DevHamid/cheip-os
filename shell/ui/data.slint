@@ -177,6 +177,9 @@ export global Sys {
     callback refresh-log();
     in property <int> mem-used: 612;
     in property <int> mem-total: 1024;
+    /// Installed physical RAM from the device tree, MB (0 = unknown).
+    /// mem-total is Linux-usable RAM (MemTotal); this is the capacity.
+    in property <int> mem-installed: 0;
     in property <int> mem-android: 0;
     in property <string> android-state: "Not installed";
     in property <bool> android-running: false;

@@ -506,6 +506,66 @@ pub fn saver_on() -> bool {
     Path::new("/var/lib/cheip/saver").exists()
 }
 
+/// Total physical RAM the firmware reports, in MB: sum of the `reg` sizes
+/// of every `memory*` node in the device tree (/proc/device-tree). On Wayne
+/// the tree lists two banks, 0x80000000/0x80000000 and
+/// 0x100000000/0x7e4c0000 = 4 GiB installed. /proc/meminfo MemTotal is
+/// usable RAM after kernel and firmware reservations (3594 MiB there), not
+/// the installed capacity — this is the installed one. Best effort: no device
+/// tree (PCs, older firmware) means 0 and the caller shows usable only.
+pub fn memory_installed_mb() -> i32 {
+    memory_installed_from_dir(Path::new("/proc/device-tree"))
+}
+
+/// Sum the `reg` sizes (bytes) of all `memory*` nodes under dir, in MB.
+/// reg entries are (address, size) pairs: 8-byte entries on 32-bit device
+/// trees, 16-byte on 64-bit ones; both are accepted. Unparsable nodes are
+/// skipped, never fatal.
+fn memory_installed_from_dir(dir: &Path) -> i32 {
+    let Ok(entries) = fs::read_dir(dir) else { return 0 };
+    let mut bytes = 0u128;
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !name.starts_with("memory") {
+            continue;
+        }
+        let Ok(reg) = fs::read(e.path().join("reg")) else {
+            continue;
+        };
+        let stride = if reg.len() % 16 == 0 {
+            16usize
+        } else if reg.len() % 8 == 0 {
+            8usize
+        } else {
+            0
+        };
+        if stride == 0 {
+            continue;
+        }
+        for chunk in reg.chunks_exact(stride) {
+            let size: u128 = if stride == 16 {
+                u64::from_le_bytes(chunk[8..16].try_into().unwrap_or([0; 8])).into()
+            } else {
+                u32::from_le_bytes(chunk[4..8].try_into().unwrap_or([0; 4])).into()
+            };
+            bytes = bytes.saturating_add(size);
+        }
+    }
+    (bytes / 1_048_576) as i32
+}
+
+/// "4 GB installed · 3594 MB usable": installed capacity from the device
+/// tree first, Linux-usable RAM (/proc/meminfo MemTotal) second. Zero
+/// installed means unknown: usable only.
+pub fn memory_label(installed_mb: i32, usable_mb: i32) -> String {
+    if installed_mb > 0 {
+        let gb = (installed_mb + 512) / 1024;
+        format!("{gb} GB installed · {usable_mb} MB usable")
+    } else {
+        format!("{usable_mb} MB usable")
+    }
+}
+
 /// (usata MB, totale MB)
 pub fn memory() -> (i32, i32) {
     let info = fs::read_to_string("/proc/meminfo").unwrap_or_default();
@@ -1844,6 +1904,60 @@ mod tests {
         assert!(!is_speaker_digital_pair(&max98937, "Master"));
         assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
         assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
+    }
+
+    #[test]
+    fn memory_label_shows_installed_and_usable() {
+        assert_eq!(memory_label(4068, 3594), "4 GB installed · 3594 MB usable");
+        assert_eq!(memory_label(6144, 5821), "6 GB installed · 5821 MB usable");
+        assert_eq!(memory_label(1024, 900), "1 GB installed · 900 MB usable");
+        // installed unknown: usable only, no misleading second number
+        assert_eq!(memory_label(0, 512), "512 MB usable");
+        assert_eq!(memory_label(0, 0), "0 MB usable");
+    }
+
+    #[test]
+    fn memory_installed_from_device_tree_sums_64_bit_banks() {
+        let dir = std::env::temp_dir().join(format!("cheip-dt-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let bank0 = dir.join("memory@80000000");
+        let bank1 = dir.join("memory@100000000");
+        fs::create_dir_all(&bank0).unwrap();
+        fs::create_dir_all(&bank1).unwrap();
+        // Wayne: 64-bit device tree, two banks 2 GiB + ~1974 MiB = 4 GiB
+        let reg: Vec<u8> = [0x80000000u64, 0x80000000u64, 0x100000000u64, 0x7e4c0000u64]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        fs::write(bank0.join("reg"), &reg[0..16]).unwrap();
+        fs::write(bank1.join("reg"), &reg[16..32]).unwrap();
+        assert_eq!(memory_installed_from_dir(&dir), 4068);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn memory_installed_from_device_tree_reads_32_bit_reg() {
+        let dir = std::env::temp_dir().join(format!("cheip-dt-test32-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let bank = dir.join("memory@80000000");
+        fs::create_dir_all(&bank).unwrap();
+        // 32-bit device tree: (address, size) u32 pairs, 512 MiB
+        let reg: Vec<u8> = [0x80000000u32, 0x20000000u32]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        fs::write(bank.join("reg"), &reg).unwrap();
+        assert_eq!(memory_installed_from_dir(&dir), 512);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn memory_installed_missing_device_tree_is_zero() {
+        assert_eq!(memory_installed_from_dir(Path::new("/proc/device-tree-does-not-exist")), 0);
+        let empty = std::env::temp_dir().join(format!("cheip-dt-empty-{}", std::process::id()));
+        fs::create_dir_all(&empty).unwrap();
+        assert_eq!(memory_installed_from_dir(&empty), 0);
+        let _ = fs::remove_dir_all(&empty);
     }
 }
 
