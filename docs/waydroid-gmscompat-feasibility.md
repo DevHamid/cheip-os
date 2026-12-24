@@ -342,3 +342,25 @@ is what a runner request or a self-hosted machine has to answer.
 | the A13-native commit list | **open** - needs a blobless clone per repo |
 | a built, published system image | **missing** - needs a runner with >= 250 GB and >= 8 h |
 | on-device proof (`pm path app.grapheneos.gmscompat`, Play sign-in) | **missing** - needs the image |
+
+
+### Measured: the sync probe on lineage-20.0 (run 51669369526, 2026-12-24)
+
+`mode=sync-probe` on `ubuntu-24.04` against `lineage-20.0` + Waydroid
+`lineage-20` local manifests, shallow (`repo init --depth 1`, `repo sync -c`):
+
+```
+SYNC_WALL_SECONDS=615.00      # 10 min 15 s
+26G   .repo
+78G   .                       # the checkout
+SYNC_DONE free_gb=3           # out of 145 GB
+```
+
+So the synced source tree alone leaves **3 GB free** on the only runner class
+this account has, before a single object file is written. The build is disk
+bound, not time bound: the sync that was assumed to take an hour took ten
+minutes, and the machine ran out of disk at the end of it. That number, not the
+estimate in the header of `waydroid-gmscompat-build.yml`, is what a self-hosted
+runner or a paid larger runner has to beat: >= 78 GB for the tree plus room for
+`out/`, i.e. >= 250 GB total is the conservative figure and it is now backed by a
+measurement rather than a guess.

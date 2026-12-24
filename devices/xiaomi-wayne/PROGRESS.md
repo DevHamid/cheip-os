@@ -3533,3 +3533,17 @@ Open, in order: the 12 A13 conflicts (list in
 blobless clone per GrapheneOS repo), the full build (needs >= 250 GB and >= 8 h
 of runner), then the on-device proof (`pm path app.grapheneos.gmscompat`, Play
 Store sign-in). Nothing was flashed; the phone was not touched in this run.
+
+
+Measured sync, run 51669369526 (`mode=sync-probe`, `lineage-20.0`, ubuntu-24.04,
+shallow): `SYNC_WALL_SECONDS=615.00`, `.repo` 26 GB, checkout 78 GB,
+`SYNC_DONE free_gb=3` on the 145 GB disk. The build is disk bound, not time
+bound - ten minutes of sync filled the machine.
+
+The 12 A13 conflicts are resolved and recorded in
+`ci/waydroid-gmscompat/fixes/DECISIONS.md` (17 hunks): compat behaviour from
+GrapheneOS (queryability, permission filtering, the DownloadProvider column Play
+Store touches), LineageOS kept where the hunk is a GrapheneOS product feature the
+layer does not ship (`android.ext.settings` dependants: auto-reboot timeout, PSDS
+gating). `make-layer.sh` then reports `layer: 280 files, 299 skipped, 12 were
+conflicts, 0 missing`. Compilation is NOT verified; that needs the build.
