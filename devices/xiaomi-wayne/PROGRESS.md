@@ -3061,14 +3061,24 @@ a no-op where the charger is built in).
   untouched; the Lumia tree still gets 1000000 on
   `smbb-usbin/charge_control_limit` and `smbb-bif/current_max` plus the
   `stop voltage 4400000 uV, present 1` line.
-- **Live check not possible on 24 Dec:** serial `884402d` is absent from
-  `adb devices` (the only entry is `172.16.42.1:5555 offline`), the
-  `cheip@172.16.42.1` SSH command returns nothing, and the single USB-gadget
-  NIC on the PC (`enxcef32c0d6244`, 192.168.1.214, route to 172.16.42.1 via
-  192.168.1.1) belongs to the OpenWrt unit, not this handset. The card's own
-  note (0% battery, discharging) is consistent with a phone that is simply
-  off. The first boot of this image is what proves the loop in
-  `/var/log/cheip-charger.txt`.
+- **Live check blocked at the identity gate (24 Dec, 19:20-19:46 UTC).** At
+  19:20 `adb devices` held no `884402d` (only `172.16.42.1:5555 offline`) and
+  the PC had one USB-gadget NIC, `enxcef32c0d6244` (192.168.1.214), whose
+  route to 172.16.42.1 went via 192.168.1.1 - the OpenWrt unit. Later a second
+  gadget NIC appeared, `enxf64882ae7567` (172.16.42.2, a direct route to
+  172.16.42.1), port 22 answered and port 23 stayed closed, but **no
+  credential was accepted**: `cheip@172.16.42.1` answers
+  `Permission denied (publickey)` even with `PubkeyAuthentication=no`, i.e.
+  password auth is not offered at all, so `wayne-connect.sh ssh` fails its
+  gate (`wayne-connect: phone kernel is not a 7.x mainline build - wrong
+  device or wrong system`, exit 4). Two wayne handsets are routinely attached
+  to this PC, so an sshd that refuses the cheip account is not evidence about
+  this handset: the gate refused, nothing was read and nothing was written.
+  `lsusb` also showed a fastboot-mode device (`18d1:d001`) beside a
+  Multifunction Composite Gadget. **Live proof of the loop is still open** -
+  the first boot of an image carrying this change writes
+  `/var/log/cheip-charger.txt` with one `pm660-charger:` and one
+  `qcom-battery:` line.
 
 **Credit.** The register-level semantics are from `qcom_smbx.c` in this tree
 (module author Casey Connolly, `MODULE_AUTHOR`, qcom_smbx.c:1230). The
