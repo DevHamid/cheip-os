@@ -2974,3 +2974,53 @@ XerlB's `port/xiaomi-nitrogen` also carries an IPA 2.6L + CPU OSM driver
 series (patches 0040-0047) worth mining for the wayne mobile-data card.
 
 CI build re-dispatched on `b125b68` (ui=cheip, devices=xiaomi-wayne).
+
+## 2026-12-24 (late) — intake: Ydnerr's video-decoder sandbox fix taken (`facbfc7`)
+
+Branch `intake/video-decoder-2026-12-24` cut from `origin/main` (`25e33dd`),
+one commit: `git cherry-pick -x facbfc7` -> `f3d6351`, author kept as
+`Ydnerr <161765315+Ydnerr@users.noreply.github.com>`.
+
+- **Shared shell code, not a device folder.** The commit touches only
+  `shell/src/ctl_wl.rs` (13+/1-); nothing under `devices/` changes, so the
+  wayne-only PR #407 branch is not disturbed.
+- **What it does.** `denied_devices()` — the bubblewrap masks that put
+  `/dev/null` over devices an app has no permission for — treated every
+  `/dev/video*` as a camera. A V4L2 mem-to-mem node (the video codec) is a
+  `/dev/video*` too, so sandboxed players lost hardware decode and fell back
+  to the CPU. The new `video_codec()` issues `VIDIOC_QUERYCAP` and keeps the
+  node reachable when `device_caps` carries `V4L2_CAP_VIDEO_M2M` or
+  `V4L2_CAP_VIDEO_M2M_MPLANE`. Cameras, `media` and `v4l-subdev` stay masked
+  exactly as before; a driver that fills only `capabilities` (leaving
+  `device_caps` zero) is still treated as a camera, so the failure mode stays
+  the old one.
+- **Constants re-derived from the real header, not trusted from the patch.**
+  `gcc` against `/usr/include/linux/videodev2.h`:
+  `sizeof(struct v4l2_capability) = 104`, `device_caps` at u32 index 22,
+  `VIDIOC_QUERYCAP = _IOR('V',0,104) = 0x80685600`,
+  `V4L2_CAP_VIDEO_M2M|_MPLANE = 0xc000`. All three match the Rust literals
+  (`QUERYCAP 0x8068_5600`, `cap[22]`, `M2M 0x8000|0x4000`).
+- **No conflict with our main.** The cherry-pick auto-merged: main's
+  `denied_devices()` body still reads
+  `if n.starts_with("video") || n.starts_with("media") || ...`; only the
+  surrounding line numbers moved (main is 243 commits past the branch point
+  `7dc9c94`). `git diff --check` clean, no conflict markers.
+- **No new dependency.** `ctl_wl.rs` is behind `#[cfg(feature = "native")]`
+  (`shell/src/lib.rs:28`) and already calls `libc` (lines 1006, 1650); `libc`
+  is a `native`-feature dependency (`shell/Cargo.toml:82`).
+- **Compile gate is CI, never local.** `shell.yml` tests
+  `--no-default-features --features screens`, which does not compile
+  `ctl_wl.rs`, so the gate used is `browser-test.yml`, whose push path filter
+  includes `shell/src/ctl_wl.rs` and which builds
+  `cargo build --release --features native --bin wltest`. Run **51654750344**
+  on head `f3d6351`: **success**, 15m43s — `Build the compositor harness`
+  green, and the Cheip Web run inside the compositor green too.
+- **Honest limit on wayne.** This is a no-op on the phone today: wayne builds
+  `VIDEO_QCOM_VENUS=m` but ships no venus firmware (`firmware-xiaomi-jasmine_sprout`
+  + `firmware-qcom-adreno-a530`), and the sdm660 port already measured
+  mainline qcom-venus broken — `devices/xiaomi-lavender/pkg/shell.env` ranks
+  every `v4l2h26*dec/enc` plugin `NONE` after REQBUFS failures on encode and
+  session error 1001 (`deadb000`) on decode. The fix matters the day a working
+  mem-to-mem node appears; it opens no boundary a working decoder needs
+  closed, and cameras are unchanged.
+- Branch only: not merged into `main`, no image built from it, nothing flashed.

@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 24 December 2026 (night) — Ydnerr's video fix is kept on a branch; it cannot help this phone yet
+
+- **What was found:** the phone's sandbox hid *every* video device from an app that has no camera permission — including the chip that decodes video. So a player inside the sandbox had to do the decoding on the main processor, which does not keep up with a 1080p film on a small phone.
+- **What the fix does:** it asks each video device what it is. A device that only decodes what the app hands it is no camera, so it stays reachable; cameras are hidden exactly as before.
+- **It is a shared part of the system, not a file for one phone.** It changes one file of the interface program and nothing in this phone's own folder, so it cannot disturb the wayne-only pull request.
+- **I checked the numbers instead of trusting them.** The question the code asks the device, and the answer it reads back, were re-derived from the real kernel headers on this machine; all three match.
+- **It conflicts with nothing we have.** The change lands on today's main branch without a single conflict.
+- **The compile check is the project's own CI, not my machine.** The workflow that builds this part of the program ran on the branch and passed (run 51654750344, 15m43s) — the compile step and a live run of the browser inside the compositor were both green.
+- **The honest part: on this phone it changes nothing yet.** The Mi 6X has the decoder driver, but the decoder's firmware is not shipped, and the other porter on the same chip already measured the open-source decoder as broken — encode fails and decode returns a session error. Until that is fixed there is no working decoder to reach. Keeping the fix means that the day it works, apps get it without a second round of work.
+- Nothing was merged into main and no image was built from the branch; it waits there for a decision.
+
 ## 24 December 2026 (evening) — the fast drawing engine is on the phone; the broken letters are a separate problem
 
 - **The smoother drawing engine is running on the phone, and the system was not reinstalled to get it.** The new interface program was copied in over the old one and the phone restarted; the old program is kept beside it, so going back is one command.
