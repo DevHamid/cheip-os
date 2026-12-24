@@ -5,6 +5,16 @@ measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
 ---
+
+## 24 December 2026 (late) — the phone's own status page gives us the baseline, and it caught a graphics warning
+
+- **We did not need to reinstall anything to prove the system partition works.** The phone's own boot record for the 18:38 start shows it found the boot and system files inside the system partition, checked them, mounted them, and switched over to them. That answers the "does it really mount?" question from the phone's own log instead of a guess — the old "falls back to a debug shell" failure is not happening on this install.
+- **A warning nobody had noticed showed up in that log.** As the screen driver starts, it asks the display chip's clock for a rate and the clock refuses the setting. The phone carries on and the screen works, so nothing is broken that you can see today — but the display chip then runs at a rate it did not ask for, which is exactly the kind of thing that shows up later as stutter or tearing. It is written down as its own item.
+- **The graphics chip is being fed its firmware properly now.** The log shows it missing at 1.6 seconds (before the system files exist) and then loading at 34 seconds from the real location — that is the fix we made working as intended.
+- **The phone is healthy in every other way the status page can see.** Wi-Fi joined the network, the modem firmware booted and came up, the sound card and headset jack are there, the camera hardware is up with the expected "no sensor driver yet" note, both battery gauges report, and nothing is waiting on a missing driver.
+- **What the status page cannot see is clock and temperature detail** — that needs a command line, and the command line is still locked behind a key we do not have. The exact commands are written down in the repo so whoever gets access first can fill in the blanks in one pass.
+- **The full reading is saved in the repo** (plain text, plus the raw page it came from), so the rest of the work on the board is no longer guessing.
+
 ## 24 December 2026 — the modem runs and answers, but ModemManager still shows none
 
 - **The modem itself is proven.** On a live phone the modem processor starts

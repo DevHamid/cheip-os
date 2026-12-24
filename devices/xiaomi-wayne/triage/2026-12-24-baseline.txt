@@ -1,0 +1,337 @@
+# wayne baseline triage — card t_dfda7cce
+
+captured  : 2026-12-24T20:50:30Z
+device    : Machine model: Xiaomi Mi 6X (serial 884402d, product wayne)
+kernel    : Linux version 7.2.15-sdm660 (pmos@runnervmdxvd2) (Alpine clang version 23.1.8, LLD 23.1.8) #3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026
+boot      : 7.2.15-sdm660 Thu Dec 24 18:38:38 UTC 2026
+raw source: cheip-www http://172.16.42.1/log.txt  (80949 bytes, 1116 lines)
+
+## HOW THIS WAS CAPTURED — read this before trusting a section
+
+The phone is up and ChiepOS is running, but this worker has NO shell on it:
+
+- `172.16.42.1:80` serves a static page plus `/log.txt`, rebuilt every 20 s by the
+  phone's own collector (`system/cheip-www`). That is the only channel used here.
+- `172.16.42.1:22` answers **dropbear_2026.95** in key-only mode
+  (`system/cheip-remote`: `dropbear -R -s -g -p 172.16.42.1:22`), user `dev`,
+  authorized key `/usr/share/cheip/claude-dev.pub`. The matching private key is
+  on neither the dev box nor the owner's PC, so public-key auth fails
+  (`cheip@172.16.42.1: Permission denied (publickey)`), and `-s` means no password
+  path either. `sshd.pam` is listening on the Wi-Fi side, which this worker cannot route to.
+- Consequence: everything below is either a live read the phone's collector already
+  performs, or a boot-dmesg line. Sections that need interactive sysfs reads are
+  marked `[missing]` and repeated under OPEN.
+
+## uname / cmdline   [live sysfs + boot log]
+
+```
+Linux version 7.2.15-sdm660 (pmos@runnervmdxvd2) (Alpine clang version 23.1.8, LLD 23.1.8) #3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026
+
+Kernel command line: console=tty0 loglevel=4 clk_ignore_unused pd_ignore_unused  pmos_boot_uuid=91f7a8f6-0721-4269-b94c-67f0b2373e8b pmos_root_uuid=70fc6b79-3ac6-4db8-a76d-1367e63658bf pmos_rootfsopts=defaults _oot=/dev/dm-0 dm="system none ro,0 1 android-verity /dev/mmcblk0p61" androidboot.verifiedbootstate=orange androidboot.keymaster=1  androidboot.veritymode=enforcing androidboot.bootdevice=c0c4000.sdhci androidboot.serialno=884402d androidboot.cpuid=0x6e21bcd1 androidboot.mode=charger androidboot.baseband=sdm mdss_mdp.panel=1:dsi:0:qcom,mdss_dsi_nt36672_tianma_fhd_video:config0:1:none:cfg:single_dsi androidboot.fpsensor=fpc androidboot.secureboot=1 androidboot.hwc=CN androidboot.hwversion=2.1.0 androidboot.hwlevel=MP androidboot.hwdevice=wayne
+```
+
+Note `pmos_root_uuid=70fc6b79-3ac6-4db8-a76d-1367e63658bf` and
+`pmos_boot_uuid=91f7a8f6-0721-4269-b94c-67f0b2373e8b` in that cmdline: they are the
+UUIDs of the rootfs installed on this phone, not of a freshly built image.
+
+## ROOTFS MOUNT — proof   [boot log]
+
+The initramfs found `pmOS_boot`/`pmOS_root` inside p61 and switched to the rootfs.
+No `ERROR: failed to mount subpartitions!`, no debug shell, no telnet :23 (closed):
+
+```
+[    3.349127] [pmOS-rd]: Trying to mount subpartitions for 10 seconds...
+[    5.946205] [pmOS-rd]: Mount subpartitions of /dev/mmcblk1p61
+[    5.959122]  loop0: p1 p2
+[    8.001861] [pmOS-rd]: Not resizing root partition (/dev/loop0p2): no free space left
+[    8.017677] [pmOS-rd]: Auto-repair and check 'ext' filesystem (/dev/loop0p2)
+[    8.029110] [pmOS-rd]: pmOS_root: recovering journal
+[    8.675142] [pmOS-rd]: pmOS_root: clean, 17184/704704 files, 728681/1427594 blocks
+[    8.739443] [pmOS-rd]: Resize 'ext4' root filesystem (/dev/loop0p2)
+[    8.768606] [pmOS-rd]: Mount root partition (/dev/loop0p2) to /sysroot (read-write) with options defaults
+[    8.900172] EXT4-fs (loop0p2): mounted filesystem 70fc6b79-3ac6-4db8-a76d-1367e63658bf r/w with ordered data mode. Quota mode: none.
+[    8.942291] [pmOS-rd]: Switching root
+[   20.018502] EXT4-fs (loop0p2): re-mounted 70fc6b79-3ac6-4db8-a76d-1367e63658bf.
+```
+
+Reading it: `loop0: p1 p2` = both sub-partitions enumerated; `pmOS_root: clean` = the
+inner ext4 is healthy; `Mount root partition (/dev/loop0p2) to /sysroot (read-write)`
+then `EXT4-fs (loop0p2): mounted filesystem 70fc6b79-…` then `Switching root` = the
+rootfs is the live root of this boot, and its UUID matches the cmdline. This is the
+`mount | grep pmOS_root` claim, taken from the kernel's own record of the mount
+instead of a shell, because no shell is reachable.
+
+Side observation, same lines: `NOCHANGE: partition 2 could only be grown by -1109`
+and `The filesystem is already 1427594 (4k) blocks long. Nothing to do!` — the rootfs
+fills p61, so a rootfs that needs more space needs a bigger image, not a resize.
+
+## cpufreq   [missing]
+
+No cpufreq line is emitted at boot on this kernel and `/sys/devices/system/cpu/cpufreq`
+needs a shell. What the boot log does say about clock/OPP plumbing:
+```
+[    1.484975] adreno 5000000.gpu: GPU speedbin fuse 135 (0x87), mapped to opp-supp-hw 0x10
+[   12.517763] gcc-sdm660 100000.clock-controller: sync_state() pending due to 793000.rng
+[   12.517792] gcc-sdm660 100000.clock-controller: sync_state() pending due to 4080000.remoteproc
+[   12.517819] mmcc-sdm660 c8c0000.clock-controller: sync_state() pending due to ca00020.camss
+[   12.517830] mmcc-sdm660 c8c0000.clock-controller: sync_state() pending due to ca0c000.cci
+[   12.517841] mmcc-sdm660 c8c0000.clock-controller: sync_state() pending due to cc00000.video-codec
+```
+OPEN: `policy*/scaling_driver`, `scaling_available_frequencies`, `scaling_cur_freq`,
+`cpuinfo_cur_freq` on cpu0..cpu7 — see OPEN, item 1.
+
+Last live read of the same sysfs, from the earlier SSH session on this image
+(2026-12-24 03:39 UTC, recorded in `devices/xiaomi-wayne/PROGRESS.md`, "Live triage on
+the phone") — quoted, not re-measured by this capture:
+```
+policy0 cpufreq-dt/schedutil  cur 1248000  range 300000..1824000
+policy1 cpufreq-dt/schedutil  cur  902400  range 300000..2342400
+GPU devfreq 5000000.gpu simple_ondemand cur 19200000,
+  table 19200000 160000000 266000000 370000000 465000000 588000000
+```
+So the CPU and GPU scaling *work*; treat these as the baseline to re-confirm, not as
+this capture's own numbers.
+
+## cpuidle   [boot log]
+
+```
+[    0.030518] thermal_sys: Registered thermal governor 'fair_share'
+[    0.030522] thermal_sys: Registered thermal governor 'bang_bang'
+[    0.030525] thermal_sys: Registered thermal governor 'step_wise'
+[    0.030527] thermal_sys: Registered thermal governor 'user_space'
+[    0.030561] cpuidle: using governor menu
+```
+`cpuidle: using governor menu` = cpuidle is built in and bound to `menu`; the driver
+registers no state table in dmesg. The one cpuidle driver on this port is `psci_idle`
+with a WFI and a retention state per CPU (`PROGRESS.md:466`, earlier live read), and
+`cpuidle.off=1` is no longer in the cmdline above — the two facts together are the
+"idle fix is live" baseline. OPEN: `cat /sys/devices/system/cpu/cpuidle/current_driver`
+and each `.../state*/{name,time,usage}` for the per-state residency baseline.
+
+## GPU   [boot log]
+
+```
+[    1.484975] adreno 5000000.gpu: GPU speedbin fuse 135 (0x87), mapped to opp-supp-hw 0x10
+[    1.489059] adreno 5000000.gpu: supply vdd not found, using dummy regulator
+[    1.489513] adreno 5000000.gpu: supply vddcx not found, using dummy regulator
+[    1.563480] mdp_clk_src: rcg didn't update its configuration.
+[    1.563544] WARNING: drivers/clk/qcom/clk-rcg2.c:136 at update_config+0xe4/0xf8, CPU#2: udevd/171
+[    1.569899] [drm:dpu_kms_hw_init:1168] dpu hardware revision:0x30020000
+[    1.609793] [drm] Initialized msm 1.13.0 for c901000.display-controller on minor 1
+[    1.610267] msm_dpu c901000.display-controller: Direct firmware load for qcom/a530_pm4.fw failed with error -2
+[    1.610288] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] failed to load a530_pm4.fw (will try again later)
+[   34.084363] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pm4.fw from new location
+[   34.086226] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pfp.fw from new location
+```
+Two things to carry forward:
+1. `Direct firmware load for qcom/a530_pm4.fw failed with error -2` at 1.6 s and
+   `loaded qcom/a530_pm4.fw from new location` at 34.0 s — the GPU firmware is present
+   and reachable (the initramfs extra-file fix works); it simply arrives after the
+   probe. No `gpu hw init failed` follows.
+2. `mdp_clk_src: rcg didn't update its configuration.` + WARNING at
+   `drivers/clk/qcom/clk-rcg2.c:136` — a real defect, see 'kernel warnings' below.
+
+## Wi-Fi   [boot log]
+
+```
+cfg80211             1294336  3 ath,mac80211,ath10k_core
+rfkill                 36864  5 bluetooth,cfg80211
+[   19.511169] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[   25.614702] ath10k_snoc 18800000.wifi: qmi chip_id 0x140 chip_family 0x4002 board_id 0xff soc_id 0x40050000
+[   25.614733] ath10k_snoc 18800000.wifi: qmi fw_version 0x101c821a fw_build_timestamp 2019-07-25 03:17 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HL.1.0.1.c2-00538-QCAHLSWMTPLZ-1.214870.1
+[   25.614750] ath10k_snoc 18800000.wifi: qmi not waiting for msa_ready indicator
+[   27.558000] ath10k_snoc 18800000.wifi: wcn3990 hw1.0 target 0x00000008 chip_id 0x00000000 sub 0000:0000
+[   27.558018] ath10k_snoc 18800000.wifi: kconfig debug 1 debugfs 1 tracing 0 dfs 0 testmode 0
+[   27.558025] ath10k_snoc 18800000.wifi: firmware ver  api 5 features wowlan,no-4addr-pad,allows-mesh-bcast,mgmt-tx-by-reference,non-bmi,single-chan-info-per-channel crc32 22d4d8bb
+[   27.591518] ath10k_snoc 18800000.wifi: htt-ver 3.58 wmi-op 4 htt-op 3 cal file max-sta 32 raw 0 hwcrypto 1
+[   27.689087] ath10k_snoc 18800000.wifi: invalid MAC address; choosing random
+[   27.689311] ath: Country alpha2 being used: CN
+[   30.586613] wlan0: authenticate with 08:98:bc:9f:04:c0 (local address=02:00:89:e4:8f:9f)
+[   30.590839] wlan0: authenticated
+[   30.593260] wlan0: associate with 08:98:bc:9f:04:c0 (try 1/3)
+[   30.673579] wlan0: associated
+```
+Radio up: firmware `WLAN.HL.1.0.1.c2-00538`, chip `wcn3990 hw1.0`, associated with
+`08:98:bc:9f:04:c0` at 30.6 s. `invalid MAC address; choosing random` is the known
+port signature (QMI board MAC not fetched) — do not compare MACs across boots.
+
+## modem   [boot log]
+
+```
+[   12.517792] gcc-sdm660 100000.clock-controller: sync_state() pending due to 4080000.remoteproc
+[   19.511808] remoteproc remoteproc1: 4080000.remoteproc is available
+[   19.513811] remoteproc remoteproc0: powering up adsp
+[   19.550663] remoteproc remoteproc2: powering up cdsp
+[   19.706864] remoteproc remoteproc2: remote processor cdsp is now up
+[   19.891908] remoteproc remoteproc0: remote processor adsp is now up
+[   23.173131] remoteproc remoteproc1: powering up 4080000.remoteproc
+[   23.176108] remoteproc remoteproc1: Booting fw image mba.mbn, size 238256
+[   23.257360] qcom-q6v5-mss 4080000.remoteproc: MBA booted without debug policy, loading mpss
+[   24.679049] qcom-q6v5-mss 4080000.remoteproc: Handover signaled, but it already happened
+[   24.682191] remoteproc remoteproc1: remote processor 4080000.remoteproc is now up
+```
+Modem firmware boots: MBA up without debug policy, `mpss` loaded, remoteproc1 up at
+24.68 s. ADSP and CDSP are up too (19.5–19.9 s), which is what the audio/QRTR stack
+needs. No `received modem crashed event` and no IPA transaction timeouts in this boot.
+`qmi-proxy` and `ModemManager` are running (top, below).
+
+## power_supply   [live sysfs]
+
+pm660-charger: DEVTYPE=power_supply OF_NAME=charger OF_FULLNAME=/soc@0/spmi@800f000/pmic@0/charger@1000 OF_COMPATIBLE_0=qcom,pm660-charger OF_COMPATIBLE_N=1 POWER_SUPPLY_NAME=pm660-charger POWER_SUPPLY_TYPE=USB POWER_SUPPLY_STATUS=Charging POWER_SUPPLY_HEALTH=Good POWER_SUPPLY_ONLINE=1 POWER_SUPPLY_VOLTAGE_NOW=4921875 POWER_SUPPLY_CURRENT_MAX=225000 POWER_SUPPLY_CURRENT_NOW=216411 POWER_SUPPLY_CHARGE_BEHAVIOUR=auto POWER_SUPPLY_TYPE=USB POWER_SUPPLY_USB_TYPE=Unknown [SDP] DCP CDP POWER_SUPPLY_MODEL_NAME=800f000.spmi:pmic@0:charger@1000 POWER_SUPPLY_MANUFACTURER=Qualcomm 
+qcom-battery: DEVTYPE=power_supply POWER_SUPPLY_NAME=qcom-battery POWER_SUPPLY_TYPE=Battery POWER_SUPPLY_STATUS=Discharging POWER_SUPPLY_PRESENT=1 POWER_SUPPLY_TECHNOLOGY=Li-ion POWER_SUPPLY_VOLTAGE_MAX_DESIGN=4400000 POWER_SUPPLY_VOLTAGE_MIN_DESIGN=3400000 POWER_SUPPLY_VOLTAGE_NOW=3522940 POWER_SUPPLY_CURRENT_NOW=-273925 POWER_SUPPLY_CHARGE_FULL_DESIGN=3000000 POWER_SUPPLY_CAPACITY=1 POWER_SUPPLY_TEMP=338 POWER_SUPPLY_TEMP_MAX=550 POWER_SUPPLY_TEMP_MIN=0 POWER_SUPPLY_TEMP_ALERT_MIN=150 POWER_SUPPLY_TEMP_ALERT_MAX=450 POWER_SUPPLY_TYPE=Battery 
+
+Both gauges are live: charger reports `Charging`, 4.92 V in, `CURRENT_NOW=216411` µA;
+pack reports `CAPACITY=1`, `TEMP=338` (33.8 °C), `CURRENT_NOW=-273925` µA. A pack at 1 %
+drawing ~274 mA while the charger puts in ~216 mA means the net is still negative —
+that is a load statement, not a detection failure.
+
+## audio   [boot log]
+
+```
+[    1.238784] udevd[178]: ctx=0xffffaaffdc60 path=/lib/modules/7.2.15-sdm660/kernel/sound/soc/snd-soc-core.ko.zst error=No such file or directory
+[    1.291389] udevd[168]: ctx=0xffffaaffdc60 path=/lib/modules/7.2.15-sdm660/kernel/sound/soc/snd-soc-core.ko.zst error=No such file or directory
+[    1.336061] udevd[190]: ctx=0xffffaaffdc60 path=/lib/modules/7.2.15-sdm660/kernel/sound/soc/qcom/snd-soc-qcom-sdw.ko.zst error=No such file or directory
+[    1.343675] udevd[168]: ctx=0xffffaaffdc60 path=/lib/modules/7.2.15-sdm660/kernel/sound/soc/snd-soc-core.ko.zst error=No such file or directory
+[   20.030261] qcom,pm8916-wcd-spmi-codec 800f000.spmi:pmic@3:audio-codec@f000: PMIC REV: 0	 CODEC Version: 4
+[   20.032525] msm8916-wcd-digital-codec 152c0000.audio-codec: using zero-initialized flat cache, this may cause unexpected behavior
+[   20.140263] input: Xiaomi Mi 6X Headset Jack as /devices/platform/sound/sound/card0/input5
+```
+Sound card 0 exists (`/devices/platform/sound/sound/card0`) with the PMIC codec
+(`PMIC REV: 0  CODEC Version: 4`) and the headset jack input. `udevd` reports missing
+module files (`snd-soc-core.ko.zst`, `snd-soc-qcom-sdw.ko.zst`, `qcom-vadc-common.ko.zst`,
+`ath10k_core.ko.zst`, `qcom_pil_info.ko.zst`) — those are udev coldplug lookups for
+modules this build does not ship; the drivers that matter are built in. Playback still
+needs the FE->BE mixer route (known port behaviour), which is a shell action — OPEN.
+
+## camera   [boot log]
+
+```
+qcom_camss            675840  0
+v4l2_fwnode            32768  1 qcom_camss
+v4l2_async             28672  2 v4l2_fwnode,qcom_camss
+videobuf2_v4l2         32768  4 qcom_camss,venus_dec,venus_enc,v4l2_mem2mem
+videobuf2_dma_sg       20480  1 qcom_camss
+videodev              360448  8 v4l2_async,v4l2_fwnode,qcom_camss,venus_dec,videobuf2_v4l2,venus_core,venus_enc,v4l2_mem2mem
+videobuf2_common       73728  9 qcom_camss,videobuf2_dma_contig,venus_dec,videobuf2_v4l2,venus_core,videobuf2_dma_sg,venus_enc,v4l2_mem2mem,videobuf2_memops
+crc_ccitt              12288  1 hci_uart
+mc                     81920  7 v4l2_async,videodev,qcom_camss,snd_usb_audio,videobuf2_v4l2,videobuf2_common,v4l2_mem2mem
+i2c_qcom_cci           20480  0
+[    0.719329] platform ca00020.camss: Adding to iommu group 2
+[   12.517819] mmcc-sdm660 c8c0000.clock-controller: sync_state() pending due to ca00020.camss
+[   12.517830] mmcc-sdm660 c8c0000.clock-controller: sync_state() pending due to ca0c000.cci
+[   19.827503] qcom-camss ca00020.camss: supply vdda not found, using dummy regulator
+[   19.828143] qcom-camss ca00020.camss: supply vdd_sec not found, using dummy regulator
+[   19.828414] qcom-camss ca00020.camss: supply vdda not found, using dummy regulator
+[   19.828452] qcom-camss ca00020.camss: supply vdd_sec not found, using dummy regulator
+[   19.828710] qcom-camss ca00020.camss: supply vdda not found, using dummy regulator
+[   19.828750] qcom-camss ca00020.camss: supply vdd_sec not found, using dummy regulator
+[   19.829010] qcom-camss ca00020.camss: supply vdda not found, using dummy regulator
+[   19.829056] qcom-camss ca00020.camss: supply vdd_sec not found, using dummy regulator
+```
+`qcom_camss` and `i2c_qcom_cci` are loaded, camss binds its IOMMU group, and every
+CSI port logs `supply vdda not found, using dummy regulator` — the known signature of
+this port. No sensor entity appears, as expected: camss/cci are in tree but there is
+no mainline driver for the IMX486/IMX376 sensors.
+
+## thermal   [boot log]
+
+```
+[    0.030518] thermal_sys: Registered thermal governor 'fair_share'
+[    0.030522] thermal_sys: Registered thermal governor 'bang_bang'
+[    0.030525] thermal_sys: Registered thermal governor 'step_wise'
+[    0.030527] thermal_sys: Registered thermal governor 'user_space'
+[   20.239277] qcom_smgr 5-53: 0x00,1: BOSCH BMI120 Temperature
+[   20.240975] qcom_smgr 5-53: 0x0a,1: BOSCH BMI120 Temperature
+```
+Governors `fair_share`, `bang_bang`, `step_wise`, `user_space` are registered; the
+sensors themselves are IIO/smgr devices (`BOSCH BMI120 Temperature` on i2c-5).
+No zone temperatures appear in the boot log. OPEN: `thermal_zone*/{type,temp}` and
+`cooling_device*/{type,max_state}` — the cooling-map check (little-core zones must
+reference `&cpu0`) cannot be done from dmesg.
+
+## devices_deferred   [live sysfs]
+
+The collector prints a `== deferred probes` section from the kernel's deferred-probe
+list; in this snapshot it is **empty** — no device is waiting on a missing dependency.
+(Section is present in the raw log at line 257 with nothing under it.)
+
+## kernel warnings   [boot log]
+
+```
+[    1.563434] ------------[ cut here ]------------
+[    1.563480] mdp_clk_src: rcg didn't update its configuration.
+[    1.563544] WARNING: drivers/clk/qcom/clk-rcg2.c:136 at update_config+0xe4/0xf8, CPU#2: udevd/171
+[    1.563690] pc : update_config+0xe4/0xf8
+[    1.563695] lr : update_config+0xe0/0xf8
+[    1.563779] Call trace:
+[    1.563783]  update_config+0xe4/0xf8 (P)
+[    1.563790]  clk_rcg2_configure+0xf4/0xfc
+[    1.563833]  clk_set_rate+0x9c/0x140
+[    1.563838]  _opp_config_clk_single+0x44/0x9c
+[    1.563851]  dev_pm_opp_set_rate+0x110/0x220
+[    1.563856]  dpu_kms_init+0x6c/0x1f4 [msm]
+[    1.564122]  msm_drm_kms_init+0xa0/0x26c [msm]
+[    1.564456]  msm_drm_bind+0x40/0x54 [msm]
+[    1.564978]  mipi_dsi_attach+0x54/0x80
+[    1.564985]  nt36672a_panel_probe+0x15c/0x194 [panel_novatek_nt36672a]
+```
+Inference (not proven): the DPU sets its core clock through `dev_pm_opp_set_rate` at
+`dpu_kms_init`, the RCG for `mdp_clk_src` does not accept the configuration and the
+driver's own `WARN_ON` fires at `drivers/clk/qcom/clk-rcg2.c:136`. It is non-fatal —
+the display comes up later (`fb0: msmdrmfb`) — but the DPU is then running at whatever
+rate the RCG actually holds, which is the kind of thing that shows up as frame pacing
+or DPU underruns later. Worth a card of its own; it is not fixed by anything here.
+
+## live system state   [live sysfs]
+
+-- parts
+== /var/log/cheip-i2c.txt
+/dev/i2c-0 ['0x62']
+/dev/i2c-1 ['0x4c']
+/dev/i2c-2 []
+/dev/i2c-3 ['0x51']
+-- memory
+Mem:           3594         198        2955         151         441        2982
+Swap:          3072           0        3072
+some avg10=0.00 avg60=0.00 avg300=0.00 total=714
+Mem: 654356K used, 3026064K free, 154432K shrd, 12224K buff, 412856K cached
+-- zram
+[   23.919244] zram0: detected capacity change from 0 to 11040768
+[   23.939804] Adding 5520380k swap on /dev/zram0.  Priority:300 extents:1 across:5520380k SS
+[   25.751385] zram0: detected capacity change from 11040768 to 0
+[   25.801370] zram0: detected capacity change from 0 to 4194304
+[   25.823472] Adding 2097148k swap on /dev/zram0.  Priority:100 extents:1 across:2097148k SS
+
+-- top (25 rows, live)
+Mem: 654356K used, 3026064K free, 154432K shrd, 12224K buff, 412856K cached
+CPU:   0% usr   1% sys   0% nic  97% idle   0% io   1% irq   0% sirq
+Load average: 0.91 0.30 0.10 3/315 4717
+  PID  PPID USER     STAT   RSS %RSS CPU %CPU COMMAND
+ 3915  3914 cheip    S<    120m   3%   1   0% /usr/bin/cheip-shell
+ 3707  3706 root     S    14348   0%   7   0% /usr/sbin/NetworkManager -n
+ 3775     1 root     S    10264   0%   3   0% /usr/sbin/ModemManager
+ 3683  3682 root     S     7376   0%   6   0% /sbin/wpa_supplicant -u
+ 4287     1 root     S     5412   0%   2   0% /usr/libexec/qmi-proxy
+ 4192     1 root     S     1924   0%   2   0% sshd.pam: /usr/sbin/sshd.pam [listener] 0 of 10-100 startups
+ 3780     1 root     S     1320   0%   4   0% {openrc-run.sh} /bin/sh /usr/libexec/rc/sh/openrc-run.sh /etc/init.d/cheip-shell start
+ 3778     1 root     S     1192   0%   0   0% {openrc-run.sh} /bin/sh /usr/libexec/rc/sh/openrc-run.sh /etc/init.d/cheip-shell start
+ 3779     1 root     S     1192   0%   3   0% {openrc-run.sh} /bin/sh /usr/libexec/rc/sh/openrc-run.sh /etc/init.d/cheip-shell start
+ 3838     1 root     S     1192   0%   5   0% {openrc-run.sh} /bin/sh /usr/libexec/rc/sh/openrc-run.sh /etc/init.d/cheip-shell start
+
+## OPEN — what this triage cannot answer, and the exact command that would
+
+All of these need a shell on the phone. The channel is blocked by key, not by the device:
+
+1. cpufreq: `for p in /sys/devices/system/cpu/cpufreq/policy*; do echo $p; cat $p/scaling_driver $p/scaling_available_frequencies $p/scaling_cur_freq; done`
+2. cpuidle: `cat /sys/devices/system/cpu/cpuidle/current_driver; for s in /sys/devices/system/cpu/cpuidle/state*; do echo $s $(cat $s/name) $(cat $s/time) $(cat $s/usage); done`
+3. thermal: `for z in /sys/class/thermal/thermal_zone*; do echo $z $(cat $z/type) $(cat $z/temp); done; ls -d /sys/class/thermal/thermal_zone*/cdev*`
+4. GPU renderer: `eglinfo -B | grep -i renderer` (expect `FD512`)
+5. audio route: `amixer -c 0 cset numid=<n> 1` for `PRI_MI2S_RX Audio Mixer MultiMedia1`
+6. mount readback for the Done criterion: `mount | grep pmOS_root` (the boot log already
+   proves the mount; this is the literal command the card asks for)
+
+To unblock: either put the private key for `claude-dev.pub` on the dev box (then
+`ssh -i <key> dev@172.16.42.1` works, `doas` is passwordless for `dev`), or switch on
+a temporary key for this worker in Settings > Developer options > USB repair access
+after installing the matching public key, or run the commands above from the owner's side.
+
