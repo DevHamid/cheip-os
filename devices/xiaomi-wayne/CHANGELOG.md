@@ -6,6 +6,15 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — the fast drawing engine is on the phone; the broken letters are a separate problem
+
+- **The smoother drawing engine is running on the phone, and the system was not reinstalled to get it.** The new interface program was copied in over the old one and the phone restarted; the old program is kept beside it, so going back is one command.
+- **It really is the new engine, not a setting that claims to be.** The phone's own log says it picked the Skia renderer and the graphics chip, and the frame counter on the screen now reads **37 to 51 frames a second** — it was well under 30 before.
+- **Your finger no longer waits behind the drawing.** The phone's log used to complain 27 times in a session that input was arriving late, up to 154 milliseconds late. With the new engine there are 5 such lines and the worst is 114 ms: better, not gone, and I am not claiming zero.
+- **The broken letters are not the old engine's fault, which is what we hoped to learn.** Your three screenshots settle it: Notes, Calculator and the About phone list still show letters broken into the wrong strokes, while the blue button, the clock and the layout on those same screens are correct. So this is not the drawing engine we replaced — the same fault is present on the engine Android itself uses.
+- **Where it goes next:** the letters are being chased as a text-drawing fault in the graphics driver and library underneath, not in the interface program. It is now the top graphics item on the board, and the next tests change one driver setting at a time so each result actually means something.
+- **The honest limit of this entry:** I could not look at the phone again while writing it — its USB link was not present on the PC this evening. The frame numbers above come from the earlier session and the letters from your screenshots.
+
 ## 24 December 2026 (evening) — GPS: the receiver is real, it lives inside the modem, and it is not reachable yet
 
 - **The phone does have a satellite receiver; nothing was missing in hardware.** It is not a separate chip we can switch on from the kernel — it runs inside the modem's own firmware, and the system talks to it over the same internal channel the modem uses for everything else.
