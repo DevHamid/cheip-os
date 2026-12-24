@@ -127,6 +127,27 @@ lands on the *next* vblank instead of slightly late.
   reaches 588 MHz (previous triage), so "stuck clocks" does not explain a
   CPU-side 21.9 ms.
 
+### A full-window redraw every frame, and the software path does not do this
+
+`use_partial_rendering()` is a `Surface` trait method that defaults to `false`
+(`shell/vendor/i-slint-renderer-skia-1.19.1/lib.rs:1204`) and only `SoftwareSurface`
+overrides it to `true` (`software_surface.rs:232`). The OpenGL surface used by
+`linuxkms-skia-opengl` does not override it, so **every frame on the Skia path
+redraws the whole 1080x2160 window** — a full-screen fill plus every element,
+including the full-screen wallpaper image — while the CPU/software path renders
+only dirty regions. That makes per-frame cost scale with the *screen*, not with
+what changed, which is why a 120-frame transition window averages 21.9 ms of
+render-thread CPU even though only a sheet is moving.
+
+Two experiments follow from that, and they are cheap because neither needs a
+rebuild: measure the same animation on screens with very different element
+counts (lock screen, home, quick settings, an app page) — if every screen costs
+about the same per frame, the full-screen fill dominates and hiding elements
+will not help; if the cost tracks element count, draw batching does. The
+structural fix, if the fill dominates, is either partial rendering on the GL
+surface (the upstream `PartialRenderingState` path the backend currently
+declines) or a cheaper full-screen background.
+
 ### Ranked hypotheses, one run each
 
 | # | hypothesis | experiment | what changes if true |
@@ -137,7 +158,7 @@ lands on the *next* vblank instead of slightly late.
 | 4 | the 270 ms stall belongs to one path (screenshot, unlock, app launch) rather than to steady cost | one animation per run | one animation shows the stall, the others do not |
 
 Instrument: `tools/perf-frames.sh` — run as root through `wayne-connect.sh`. It
-wakes the panel (a blanked screen ignores touches and the shell draws nothing),
+wakes the panel (a screen-off shell ignores touches and draws almost nothing: one clock tick every few seconds),
 unlocks, drives the quick-settings sheet open and closed, prints the shell's own
 stats, computes p50/p95/p99/max/mean and the missed-vblank count from the
 `drm:drm_vblank_event_delivered` tracepoint, and samples GPU/CPU clocks every
