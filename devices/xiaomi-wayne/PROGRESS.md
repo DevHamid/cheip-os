@@ -2317,3 +2317,37 @@ Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
   `bluetooth-receive`, `ended-apps`, `idle-inhibit`, `linux-sandbox`,
   `hardware-keys`/`nav-keys`, `qs-smooth`, and open PRs #410/#411/#413 by
   mas-ony and Ydnerr. Not merged yet.
+
+
+### Waydroid freedreno proof (2026-12-24 13:02 UTC)
+
+Started the session on the phone as `cheip` with
+`XDG_RUNTIME_DIR=/run/user/10000 WAYLAND_DISPLAY=wayland-1` and
+`setsid waydroid session start &`, waited 50 s:
+
+- `waydroid status`: `Session: RUNNING`, `Container: RUNNING`,
+  `Vendor type: MAINLINE`, `IP address: 192.168.240.112`, `Session user:
+  cheip(10000)`, `Wayland display: wayland-1`.
+- Inside the container: `getprop sys.boot_completed` = `1`; session log:
+  `[13:02:30] Android with user 0 is ready`.
+- `dumpsys SurfaceFlinger | grep -m1 GLES:` ->
+  `GLES: freedreno, FD512, OpenGL ES 3.1 Mesa 26.0.8`.
+  So t_c7ea1a70 is proven live: Android renders on freedreno FD512, not
+  SwiftShader. Open question: the Android side reports Mesa 26.0.8 while the
+  host carries 26.3.2 - check where the container's Mesa comes from.
+- After idling the container went to `FROZEN` (`suspend_action = freeze` in
+  `waydroid.cfg`), session stays RUNNING.
+
+### Feature probe (2026-12-24 13:05 UTC, same boot)
+
+- `uname -v`: `#3-xiaomi-wayne SMP PREEMPT Tue Dec 22 18:07:39 UTC 2026`.
+- Wi-Fi: `nmcli` -> `wlan0:disconnected`; `ping 1.1.1.1` -> Network unreachable.
+- Bluetooth: `hci0` UP RUNNING, BD Address `02:00:5D:5E:9C:D2`.
+- Audio: card 0 `X6X sdm660`; amixer TX mixer `values=off` (mic capture off).
+- Camera: `/dev/media0`, `/dev/video0..7`; sensors: `iio:device0..5`.
+- Remoteprocs: adsp, `4080000.remoteproc`, cdsp all running.
+- Battery: `qcom-battery` 21% Charging; `current_now` exists on both
+  `qcom-battery` (-151367) and `pm660-charger` (216411).
+- `/proc/cmdline` carries no `cpuidle.off`; `/sys/power/mem_sleep` = `[s2idle]`.
+- `device.json` works/missing and `README.md` refreshed from this probe
+  (commit 93ef0f3).
