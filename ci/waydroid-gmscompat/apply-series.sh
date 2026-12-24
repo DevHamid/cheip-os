@@ -104,16 +104,18 @@ while IFS=$'\t' read -r repo patch gos subject; do
     conflicts=$((conflicts+1))
     continue
   fi
-  if git -C "$tree/$repo" am -3 --keep-cr --empty=drop -q "$p" 2>/tmp/am.err; then
+  if git -C "$tree/$repo" -c user.name=gate -c user.email=gate@localhost \
+       am -3 --keep-cr --empty=drop -q "$p" 2>/tmp/am.err; then
     applied=$((applied+1))
     seen[$repo]=ok
     [ -n "$report" ] && printf '%s\t%s\t%s\t%s\t%s\n' "$repo" "$(basename "$patch")" APPLIED "$gos" "$subject" >> "$report"
   else
     files=$(sed -n 's/^error: patch failed: //p; s/^Applying: .*//p' /tmp/am.err | head -3 | tr '\n' ' ')
+    why=$(grep -v '^$' /tmp/am.err | tail -2 | tr '\n' ' ')
     git -C "$tree/$repo" am --abort 2>/dev/null || true
     conflicts=$((conflicts+1))
     seen[$repo]=blocked
-    echo "CONFLICT $repo $patch $files"
+    echo "CONFLICT $repo $patch $files :: $why"
     [ -n "$report" ] && printf '%s\t%s\t%s\t%s\t%s\n' "$repo" "$(basename "$patch")" CONFLICT "$gos" "$subject" >> "$report"
   fi
 done <<< "$rows"
