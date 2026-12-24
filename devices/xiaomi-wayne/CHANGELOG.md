@@ -15,6 +15,12 @@ the phone.
 - **What the status page cannot see is clock and temperature detail** — that needs a command line, and the command line is still locked behind a key we do not have. The exact commands are written down in the repo so whoever gets access first can fill in the blanks in one pass.
 - **The full reading is saved in the repo** (plain text, plus the raw page it came from), so the rest of the work on the board is no longer guessing.
 
+## 24 December 2026 (evening) — the light sensor now has a kernel channel
+
+- The LiteOn LTR578 does light and proximity as two data types of one sensor processor channel. The kernel only declared proximity, so adaptive brightness had nothing to read even though the light value arrived with every proximity report.
+- Patch 0010 adds the missing illuminance channel and asks the sensor processor for both data types. The value comes through as before (~144 in room light); only the label (`in_illuminance_*`) is new.
+- Built in CI (run 51644042508); the rebuilt modules are in the image. On-device verification still needs the phone running the cheip image (it is currently on the ImmortalWrt ROM).
+
 ## 24 December 2026 — the modem runs and answers, but ModemManager still shows none
 
 - **The modem itself is proven.** On a live phone the modem processor starts
