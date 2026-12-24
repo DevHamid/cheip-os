@@ -2278,3 +2278,42 @@ commit) after the sync:
 Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
 `1f67a68`), and the rolex-specific `volume-top` / `charge-led` /
 `gpu-firmware` branches.
+
+## 24 December 2026 - Skia shell deployed to the phone; input lag reduced, glyphs still unverified
+
+### Deploy (2026-12-24 07:13 UTC)
+
+- Installed `/usr/bin/cheip-shell` md5 `55ea1a7b1e6ee32dfd1b196c0cae7c34`,
+  68942640 bytes, installed 07:13:12 UTC. Previous binary kept as
+  `/usr/bin/cheip-shell.bak-0.6.42` (62339176 bytes). Running process started
+  07:13:13 UTC.
+- `/var/log/cheip-shell.log`: line 131 `Using Skia OpenGL renderer`, line 133
+  `cheip-shell: backend linuxkms-skia-opengl, renderer GPU`, line 137
+  `fps: fixed 60 (panel 60 Hz)`. Skia is the active renderer.
+- **Correction to the earlier 0-lagging claim:** after the Skia marker there
+  are **5 `lagging behind` libinput lines** (21, 26, 27, 40, 114 ms). The
+  deploy improved the count but did not eliminate input lag; the earlier
+  reading was too optimistic and no 0-lagging claim is made.
+- Glyphs under Skia are **unverified by the owner**; no owner check of
+  missing letters has been recorded yet.
+
+### Other live state (same pass)
+
+- Waydroid: `Session: STOPPED`. `waydroid_base.prop` has
+  `ro.hardware.egl=mesa`, `ro.hardware.gralloc=gbm`, `ro.hardware.vulkan=freedreno`.
+  `waydroid.cfg` has `images_path=/usr/share/waydroid-extra/images` and an
+  empty `[properties]` section. userdata p64 is 48.2G with 42.9G free.
+- Board state: 39 done / 36 open.
+
+### PR #407 and upstream intake
+
+- PR #407 (`DevHamid:upstream/wayne-port` -> `cheipstudio-cmyk/cheip-os` main)
+  is open, draft, **MERGEABLE**. Merge-base equals `upstream/main` `7dc9c94`
+  (0.6.46); the PR touches only `devices/xiaomi-wayne/`, the "Own folder only"
+  check passes, 62 files. Fork `main` is 213 commits ahead of and 0 behind
+  `upstream/main`.
+- Upstream intake is **in flight** on branch `intake/ydnerr-2026-12-24`:
+  cherry-picks with `-x` from Ydnerr branches `android-windows`,
+  `bluetooth-receive`, `ended-apps`, `idle-inhibit`, `linux-sandbox`,
+  `hardware-keys`/`nav-keys`, `qs-smooth`, and open PRs #410/#411/#413 by
+  mas-ony and Ydnerr. Not merged yet.

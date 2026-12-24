@@ -981,3 +981,11 @@ sent over Bluetooth.
 
 Next: one single cloud build with all of this together, then the new shell goes
 onto the phone and the screen is checked again with the owner's eyes.
+
+## 24 December 2026 - the newer screen program is on the phone; touch is better but not perfect yet
+
+- **The phone now runs the newer screen program with the faster Skia drawing.** The old copy was saved on the phone first, so it can be put back. The phone's own log confirms the new drawing path is active and the screen is set to refresh 60 times a second.
+- **Touch feels better, but it is not completely smooth yet.** In the check after the swap the phone logged 5 late-input events, between 21 and 114 milliseconds. That is fewer than before, but the earlier "zero late inputs" claim was too optimistic and is corrected here.
+- **Whether the letters still drop has not been checked by your eyes yet.** The different drawing path is running now; the missing-letter check still needs you to look at the Settings pages and tell us what you see. The old program was not removed, so switching back is one step.
+- **Android is stopped for now.** Its settings are intact and point at the Android images already on the phone, and the 48 GB storage area has 42.9 GB free.
+- **The port is still waiting on the official project.** Pull request #407 is open and mergeable, changes only this phone's folder, and passes the project's folder check. Bringing in the newest fixes from the other porters is in progress and is not merged yet. On our own board, 39 items are done and 36 remain open.
