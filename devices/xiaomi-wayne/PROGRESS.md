@@ -2401,3 +2401,113 @@ not evaluated yet (card t_129712b8).
   t_f420405f (research2 parity matrix), t_143f4c69 (IIO sensors),
   t_fe338a5e (vibration + flash LEDs), t_c9dfd71b (GPS),
   t_129712b8 (Ydnerr video-decoder intake).
+
+## 24 December 2026 - IIO sensors: accelerometer, gyroscope and compass measured on hardware; the light sensor is not exposed and the shell cannot read the buffers
+
+Card `t_143f4c69` (checklist tiles 16-19). Read-only probe through
+`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m). There is no
+Android baseline capture in this repo - `android-baseline.sh` has never been run
+against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
+9.81 m/s2, `|w|` under 0.2 rad/s, `|B|` 0.25-0.65 gauss.
+
+### Device map
+
+`/sys/bus/iio/devices/` holds six devices; four are the ADSP sensor manager
+(`qcom_smgr`, platform `5-54`):
+
+| node | `name` | what it is | interface |
+|---|---|---|---|
+| iio:device0 | `pm660-rradc` | PMIC ADC: battery current/resistance, temps | `in_*_raw` + `in_*_scale` |
+| iio:device1 | `800f000.spmi:pmic@0:adc@3100` | PMIC ADC: die/therm channels | `in_temp*_input` |
+| iio:device2 | `qcom-smgr-prox` | proximity, LiteOn LTR578 | buffer only |
+| iio:device3 | `qcom-smgr-mag` | AKM AK09918 magnetometer | buffer only |
+| iio:device4 | `qcom-smgr-gyro` | Bosch BMI120 gyroscope | buffer only |
+| iio:device5 | `qcom-smgr-accel` | Bosch BMI120 accelerometer | buffer only |
+
+`/var/log/cheip-kmsg.log` lists seven sub-sensors in the ADSP catalog: BMI120
+accelerometer `0x00,0`, BMI120 temperature `0x00,1`, BMI120 gyroscope `0x0a,0`,
+BMI120 temperature `0x0a,1`, AK09918 magnetometer `0x14,0`, and **LiteOn LTR578
+ALSPS twice** (`0x28,0` and `0x28,1` - the ALS and the PS half). Only four get
+an IIO device: the two temperatures and the ALS half do not.
+
+### How they were read
+
+There is no `in_accel_x_raw` on this SoC (documented in the live-debug skill):
+the four DSP sensors expose `in_*_scale`, `in_*_sampling_frequency`,
+`in_mount_matrix` and `scan_elements/*`, and data only comes out of the char
+device once the channels and the buffer are enabled:
+
+```sh
+D=/sys/bus/iio/devices/iio:device5
+for f in $D/scan_elements/*_en; do echo 1 > $f; done   # root only
+echo 20 > $D/buffer/length
+echo 1 > $D/buffer/enable
+dd if=/dev/iio:device5 bs=24 count=20 | od -An -v -tx1   # 3 x s32 + pad + 8 B ts
+echo 0 > $D/buffer/enable
+for f in $D/scan_elements/*_en; do echo 0 > $f; done
+```
+
+Record size is 24 B for accel/gyro/mag (`le:s32/32` x3, 4 B padding, 8 B
+timestamp at offset 16) and 16 B for prox (one `le:u32/32`, 4 B padding,
+timestamp at offset 8). A read with a byte count below one record returns
+nothing at all - `dd bs=16` against the accelerometer gives 0 bytes, which reads
+exactly like a dead sensor.
+
+### Measured values (20 records each, 400 Hz accel/gyro, 50 Hz mag, 25 Hz prox)
+
+| sensor | node | scale | measured | verdict |
+|---|---|---|---|---|
+| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/` | **FAIL - not exposed** |
+| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | word0 = 0 in all 20 samples; word1 = Q16 143-148 (`0x8f0000`..`0x940000`) | **PARTIAL - streams, near/far unverified** |
+| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `|a|` mean **9.635** m/s2, min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
+| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `|w|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
+| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `|B|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+
+All three motion sensors also carry the same `in_mount_matrix`
+(`0, -1, 0; -1, 0, 0; 0, 0, 1`), so the device axes are a 90 degree pair swap of
+the chip axes; gravity lands on raw z (-9.63 m/s2), i.e. the phone was face-down
+or face-up with the sensor Z axis vertical, and `|a|` is 1.8 % under 9.81.
+That 1.8 % is reported, not explained: it can be the phone's attitude, the
+ADSP's calibration, or both, and one sample set cannot separate them.
+
+### Findings that are not about the sensors themselves
+
+1. **`in_*_sampling_frequency` reads the pre-stream default only until the first
+   buffer session.** Before any read: prox 25, mag 50, gyro 400, accel 400.
+   After the first enable/disable cycle all four read `0` and stay `0`. The
+   probe restored them (`echo 25|50|400|400`) and verified the read-back; a
+   consumer that reads the rate before starting a stream gets a sane value, one
+   that reads it afterwards gets 0.
+2. **The shell cannot open the sensor buffers.** The char nodes are
+   `crw------- root root` (`244,2`..`244,5`) and no udev rule relaxes them
+   (`grep -l iio /etc/udev/rules.d/*` - none). The shell runs as `cheip`
+   (`ps -o user,pid,args`: `cheip 24485 /usr/bin/cheip-shell`) and
+   `sudo -u cheip test -r /dev/iio:device5` answers `NOT-readable`. So the
+   `/dev/iio:deviceN` fallback in `shell/src/ctl_rotate.rs` cannot open the
+   accelerometer on this device even though the sensor streams fine for root -
+   a permission gap, not a sensor fault. `/var/log/cheip-shell.log` has no
+   rotate/accel line either, so the failure is silent.
+3. **There is no light-sensor path at all.** `iio-sensor-proxy` is not
+   installed (`/usr/libexec/iio-sensor-proxy` absent, `apk info -e
+   iio-sensor-proxy` empty) and there is no SensorProxy D-Bus policy in
+   `/usr/share/dbus-1/system.d/`, so `ctl_bright.rs`'s
+   `sensorproxy::light_lux()` route is dead as well; adaptive brightness falls
+   back to the clock. The ALS half of the LTR578 exists in the ADSP catalog but
+   no channel exposes it.
+4. **The prox record carries an unlabeled Q16 word.** word0 is 0 in every
+   sample (no detection) and word1 is a Q16-quantized value drifting between
+   143 and 148 at 25 Hz; `in_proximity_scale` (-7.62e-7) and
+   `in_proximity_offset` (0.05) map neither word onto a near/far value. A
+   sub-second +/-2 % drift is more consistent with an illuminance reading than
+   with a fixed distance (inference, not measured); separating the two needs a
+   stimulus test with the owner - cover/uncover the top bezel, then a bright and
+   a dark room - which a read-only probe cannot perform.
+
+### What this does not prove
+
+- No Android baseline: the thresholds above are the CHECKLIST's, not the stock
+  ROM's own readings.
+- No proximity or light stimulus was applied (no writes to the device beyond
+  the buffer enable/disable needed to sample, and no physical access), so
+  near/far behaviour and lux are unverified.
+- No motion stimulus: accel and gyro were read at rest only.

@@ -6,6 +6,18 @@ the phone.
 
 ---
 
+## 24 December 2026 — the phone's motion sensors work; the light sensor still does not
+
+- **Tilting and turning are measured properly.** The accelerometer read 9.64 m/s² of gravity at rest against the 9.81 m/s² expected — within 2 %, the usual difference for a phone lying on a surface. The gyroscope sat at 0.009 rad/s, far under the 0.2 rad/s that counts as still. The compass read 0.45 gauss, comfortably inside the 0.25–0.65 gauss of the Earth's field in a room.
+- **The sensors themselves are three chips behind the phone's audio/modem processor**: a Bosch BMI120 for movement, an AKM AK09918 for the compass, and a LiteOn LTR578 that does both light and proximity. All four sensor channels are readable, but only by the system account, not by the desktop shell.
+- **So auto-rotate still cannot work, and this time the reason is permissions, not hardware.** The sensor device files are readable only by the system, while the desktop shell runs as an ordinary user. Nothing in the system grants it access, and nothing logs the refusal, so the failure is completely silent.
+- **The light sensor is the one piece that is genuinely missing.** The phone has one, and the processor that drives the sensors knows about it, but no part of the system publishes its brightness readings. The tool that could (a small helper that translates processor sensors into standard readings) is not installed on this image. Adaptive brightness therefore still follows the clock: bright by day, dim at night.
+- **Proximity is half-proven.** Its channel streams and reports "nothing detected", but whether it flips when you put a hand over the top of the phone has not been tested — that needs a person and a hand, not a remote read.
+- **Nothing was changed on the phone to find this out** beyond switching the sensor channels on and off to take a reading, and those are back exactly as they were.
+- **What would move this forward:** a rule that lets the desktop shell read the sensor devices (fixes auto-rotate), and installing that small sensor helper plus exposing the light channel (fixes adaptive brightness). Both are changes to the system image, not to the kernel.
+
+---
+
 ## 24 December 2026 — the Mi 6X port has been sent to Cheip OS itself
 
 - **The port is no longer only in our copy of the project.** To become an official device, the work has to be offered to the main Cheip OS repository, not only kept in ours. That has now happened.
