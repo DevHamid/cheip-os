@@ -2927,3 +2927,27 @@ uptime 76656 s = 21.3 h, 2026-12-24 18:19 UTC). No reboot, no flash, no writes;
   a readable operation mode are proven, a fix is not.
 - Order of work: modem stability first (t_1a2b7d2a), then a LOC client. Until a
   fix is observed on hardware, `gps` stays in `device.json` `missing[]`.
+
+
+## 24 December 2026 - intake r2 merged (mas-ony, ariefwijaya, XerlB)
+
+Branch `intake/upstream-2026-12-24-r2` merged into `main` as `b125b68`; every
+pick `cherry-pick -x`, original author + source sha kept:
+
+- `bb3e290` Ony Octavianto - cheip-helper: GPS without a SIM on modems reached over QRTR
+- `c8bc3d1` Ony Octavianto - cheip-helper: no ModemManager restart while no SIM card is in
+- `82a479d` Ony Octavianto - shell: the screen's light comes on when the shell starts
+- `d0b0a95` Ony Octavianto - shell: a paused sound goes on in the headphones that came meanwhile (conflict resolved against main lacking RSPipe rate API; `seek_simple` used, author + -x kept)
+- `5612a58` Arief Wijaya - shell: triple-buffered async DRM page-flip and GBM framebuffer cache (vendored linuxkms backend)
+
+Skipped: `9a06d75` (already superseded by e35ed03), `3669078` (conflicts in
+system.rs), `ddf86b2`/`2273cb0`/`31d56c9`/`fa57cd7` (already in main as
+69fc72e/0ddcb02/3577c0b/d8b5bad), `a5c3e02` (superseded by b4901e7), `0f749a5`
+(AppDrawer absent from main), `3b31deb`/`35f71e0`/`b4ee284`/`be0e327`/`77d7176`/
+`3ee7907`/`3927510` (nitrogen-only files or already in main), `fce87f9`
+(Remote app API conflict), `72eec69` (app drawer absent).
+
+XerlB's `port/xiaomi-nitrogen` also carries an IPA 2.6L + CPU OSM driver
+series (patches 0040-0047) worth mining for the wayne mobile-data card.
+
+CI build re-dispatched on `b125b68` (ui=cheip, devices=xiaomi-wayne).
