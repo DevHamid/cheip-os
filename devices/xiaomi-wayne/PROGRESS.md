@@ -2850,3 +2850,80 @@ out to be already working and the other needs no new driver.
   `echo 1 > /sys/class/leds/flash_rear/brightness` (and the same for
   `flash_front`) is the torch test, and `flash.light.*` still needs the owner's
   eyes to say which LED lit.
+
+## 24 December 2026 — GPS: the GNSS engine lives in the modem firmware; there is no `/dev/gnss` to wait for
+
+Read-only probes on the phone over `wayne-connect.sh` (kernel `7.2.15-sdm660`,
+uptime 76656 s = 21.3 h, 2026-12-24 18:19 UTC). No reboot, no flash, no writes;
+`device.json` is unchanged and `gps` stays in `missing[]`.
+
+### What the device says
+
+- Remoteprocs: `remoteproc0 name=adsp state=running fw=adsp.mdt`,
+  `remoteproc1 name=4080000.remoteproc state=running fw=mba.mbn` (MSS/modem),
+  `remoteproc2 name=cdsp state=running fw=cdsp.mdt`. No separate GNSS remoteproc exists.
+- No GNSS node: `ls /dev/gnss*` → `No such file or directory`; `/sys/class/gnss`
+  exists but is empty (no `gnss0`). `/proc/device-tree` carries no `gnss` / `gps` /
+  `location` node at all (only `remoteproc`, `smem`, `smp2p-adsp`, `smp2p-cdsp`).
+- Kernel has the subsystem but no provider: `/proc/config.gz` →
+  `CONFIG_GNSS=y`, `# CONFIG_GNSS_MTK_SERIAL is not set`,
+  `# CONFIG_GNSS_SIRF_SERIAL is not set`, `# CONFIG_GNSS_UBX_SERIAL is not set`,
+  `# CONFIG_GNSS_USB is not set`; the boot log has the core-only line
+  `[0.801234] gnss: GNSS driver registered with major 236`. Mainline `drivers/gnss`
+  ships serial/USB providers only — there is no QCOM provider for the sdm660 GNSS
+  engine, so `/dev/gnss` cannot appear on this hardware by enabling a config.
+- The engine is inside the **modem firmware**, reachable as QMI LOC over QRTR:
+  `qrtr-lookup` lists `16 2 0 0 77 Location service (~ PDS v2)` (service 16,
+  version 2, node 0, port 77). Every service in that table is node 0 — the MSS
+  node; nothing is exposed on the adsp/cdsp nodes. `/sys/bus/qrtr/devices` holds
+  only `0-*` entries.
+- The service answers read-only QMI GETs today:
+  `qmicli -d qrtr://0 --loc-get-operation-mode` → `Successfully retrieved
+  operation mode: standalone`;
+  `--loc-get-engine-lock` → `Successfully retrieved engine lock: mt`;
+  `--loc-get-nmea-types` → `Successfully retrieved NMEA types: debug`.
+  `qmicli` is 1.39.1 with 22 `--loc-*` options, so the client side already ships
+  in the image (`libqmi`, `qrtr` 1.2, `qrtr-lookup` present).
+- The modem answers QMI but is not healthy: `--dms-get-ids` → ESN `<redacted-esn>`,
+  IMEI `<redacted-imei>`, MEID `<redacted-meid>`, while
+  `--dms-get-operating-mode` → `Mode: 'shutting-down'`, `HW restricted: 'no'`.
+  `remoteproc1` reads `running` at the same moment, so rproc state is NOT a
+  liveness indicator for the QMI stack. (Inference: the modem is in a degraded
+  state left by an earlier shutdown/assert path; this boot's kmsg has no
+  `ps_logging_helper` line, see below.)
+- ModemManager does not see the modem at all: `mmcli -L` → `No modems were found`,
+  so `mmcli -m 0 --location-status` fails `couldn't find modem`. The daemon is up
+  (pid 3777, 21h15) and owns `org.freedesktop.ModemManager1`;
+  `rc-service modemmanager status` → `stopped` is the known OpenRC bookkeeping
+  artifact, not a functional failure (same as recorded on t_1a2b7d2a).
+- No location userspace in the image: `/etc/init.d/` has no geoclue / gpsd /
+  location service, and no GPS/GNSS package is installed.
+- Firmware: `/lib/firmware` holds only `a530_*`, `ath10k/`, `regulatory.db` and
+  `postmarketos/a512_zap.mbn`. The modem image (`mba.mbn` + `modem.mdt`) is
+  loaded from the phone's own partitions by `msm-firmware-loader`, and the GNSS
+  engine travels inside it.
+- Modem timeline this boot (`/var/log/cheip-kmsg.log`): `powering up
+  4080000.remoteproc` → `Booting fw image mba.mbn, size 238256` →
+  `MBA booted without debug policy, loading mpss` → `remote processor
+  4080000.remoteproc is now up`, and **no** `ps_logging_helper.c:1043` assertion.
+  The ~1948 s assert documented on t_1a2b7d2a is the historical signature, not
+  what this 21 h boot shows — the `shutting-down` DMS mode above is.
+
+### The path, and its real blockers
+
+- The Location service sits on QRTR node 0 = the MSS firmware, so **GNSS dies with
+  the modem**. The known firmware assert (`ps_logging_helper.c:1043`, ~32 min
+  after boot on the boots where it fires) takes the GNSS engine with it and
+  recovery is reboot-only — the same blocker as t_1a2b7d2a.
+- ModemManager is not the route: it does not probe this modem (no IPA v2.6 data
+  port, t_dd344171 — inference, MM's own log is not on disk), so
+  `mmcli --location-status` cannot report a GNSS source until `mmcli -L` lists a
+  modem at all.
+- The route that already works is direct libqmi LOC over `qrtr://0`:
+  `qmicli -d qrtr://0 --loc-start` then `--loc-follow-position-report` /
+  `--loc-follow-nmea` (or a small libqmi client shipped as a service). Not run in
+  this pass: `--loc-start` is a state change on a fragile modem and this card was
+  read-only. **A position fix is therefore still unproven** — service presence and
+  a readable operation mode are proven, a fix is not.
+- Order of work: modem stability first (t_1a2b7d2a), then a LOC client. Until a
+  fix is observed on hardware, `gps` stays in `device.json` `missing[]`.
