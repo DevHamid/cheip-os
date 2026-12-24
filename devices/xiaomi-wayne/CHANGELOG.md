@@ -7,6 +7,15 @@ the phone.
 ---
 
 
+## 24 December 2026 (night) — the cameras have their drivers, and the phone knows where they are wired
+
+- **Both camera sensors now have drivers in the system, and the phone's own boot description names all three camera modules** — the 12-megapixel rear main, the 20-megapixel rear extra and the 20-megapixel front. Until today the camera hardware was switched on but nothing in the system knew a sensor existed, so no sensor could ever come up.
+- **The rear main camera is the middle one, not the first.** The factory description lists the two 20-megapixel modules before the 12-megapixel one, so a "first camera = main" guess would have wired the wrong data lanes and the wrong clock. The wiring now follows the factory description: the first slot is the 20-megapixel rear extra, the middle slot is the 12-megapixel rear main, the third is the front.
+- **The addresses, power rails, clocks and reset lines come from the factory description of this exact phone**, not from the lookalike model the drivers were first written for.
+- **The build is green, and I checked the built boot image itself rather than just the build result:** the description inside it really carries the camera block, the control bus, all three sensor modules with their power lines, and both sensor drivers are compiled in.
+- **What is still not proven: that a sensor actually answers.** That needs one look at the phone's own log after booting an image built from this change, and the phone's remote login stopped answering tonight, so I did not get that look. Until someone reads that log, the cameras are "wired and driven, not yet confirmed alive".
+- **No photo is claimed.** One raw frame is the next milestone and a separate step from a working camera app.
+
 
 ## 24 December 2026 (evening) — the tilt sensor is finally reachable; the program on the phone still has to be replaced
 
