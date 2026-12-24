@@ -3367,3 +3367,28 @@ sudo python3 /tmp/als-probe.py 12  # records prox + illuminance + timestamps
 Expect: `in_illuminance_scale` present; lux ~143-149 in room light (`values[1]` at record offset 4); `values[0]` still 0 at rest; proximity still 12.5 Hz with near/far needing an owner cover test. Then restore the phone to its previous modules with `swap.sh restore`. Stage the modules from `~/als/new-modules/` (this worktree's scratch) or re-extract them from artifact `image-xiaomi-wayne-51644042508`.
 
 `sensor.proximity` behaviour is intentionally unchanged.
+
+
+## 24 December 2026 - build 51648032616 ok; glyph root cause narrowed to Mesa MR 45483
+
+- `port-images` run **51648032616** on main `b125b68` (ui=cheip, devices=xiaomi-wayne)
+  succeeded: matrix, shell-aarch64, image (xiaomi-wayne). Release `ports` updated
+  19:26 UTC (`xiaomi-wayne.img.xz` 173356764 bytes, `xiaomi-wayne-boot.img` 23367680,
+  `xiaomi-wayne.version` 0.6.46).
+- Checked Mesa source tags vs main by fetching raw files from gitlab.freedesktop.org:
+  - Mesa `26.3.2` (host package; Alpine edge is now 26.3.3) **contains** MR 45465
+    (`f667a87e`): `fd5_emit.c` has `bool reload = dirty & FD_DIRTY_PROG;` (lines
+    867-895).
+  - Mesa `26.3.2` and the `26.3` branch **still emit**
+    `CP_BLIT_0_OP(BLIT_OP_COPY)` in `src/gallium/drivers/freedreno/a5xx/fd5_blitter.c`
+    lines 324 and 444. Mesa `main` uses `BLIT_OP_SCALE` there (MR 45483, merged
+    2026-11-07): on Adreno 512 the 2D blitter silently ignores `BLIT_OP_COPY`.
+  - Xiaomi Mi Pad 4 (SDM660, Adreno 512) port `dingyi222666/mi-pad-4-ubuntu`
+    verified MR 45483 on hardware with Mesa 26.3.1: 56/56 texture/FB copies and
+    4/4 buffer copies pass with `FD_MESA_DEBUG=noblit` removed. Patch saved at
+    `/opt/data/cache/scratch/mesa45483/mesa-26.3.1-mr45483.patch` (3 commits,
+    629 lines) and attached to cards t_81e3fadf and t_4b956134.
+- New card `t_4b956134` (priority 96, dbg-build): backport MR 45483 to the
+  Alpine mesa 26.3.x APKBUILD, build the aarch64 apk in GitHub Actions and
+  publish it with install steps. Phone A/B of `FD_MESA_DEBUG=noblit` stays on
+  `t_81e3fadf`.
