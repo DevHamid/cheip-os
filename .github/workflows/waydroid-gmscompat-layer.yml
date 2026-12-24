@@ -58,14 +58,24 @@ jobs:
           echo "port: $(git -C /tmp/port rev-parse HEAD)"
 
       - name: Derive and materialise the layer
+        # A file the fetcher could not read (429/5xx after its own retries) must
+        # never turn into "no ancestor" or into a silently missing file, so the
+        # whole derivation is repeated while report.tsv still has FETCH_ERROR.
         run: |
           set -o pipefail
-          python3 ci/waydroid-gmscompat/extract-a16-layer.py \
-            --series ci/waydroid-gmscompat/series.yaml --port /tmp/port \
-            --tag '${{ inputs.tag }}' --base '${{ inputs.base }}' \
-            --aosp-ref '${{ inputs.aosp_ref }}' --jobs 6 \
-            --out "$RUNNER_TEMP/a16-layer" --materialize "$RUNNER_TEMP/a16-tree" \
-            2>&1 | tee "$RUNNER_TEMP/extract.log" | tail -25
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/a16-layer" "$RUNNER_TEMP/a16-tree"
+            python3 ci/waydroid-gmscompat/extract-a16-layer.py \
+              --series ci/waydroid-gmscompat/series.yaml --port /tmp/port \
+              --tag '${{ inputs.tag }}' --base '${{ inputs.base }}' \
+              --aosp-ref '${{ inputs.aosp_ref }}' --jobs 6 \
+              --out "$RUNNER_TEMP/a16-layer" --materialize "$RUNNER_TEMP/a16-tree" \
+              2>&1 | tee "$RUNNER_TEMP/extract.log" | tail -8
+            bad=$(grep -c 'FETCH_ERROR' "$RUNNER_TEMP/a16-layer/report.tsv" || true)
+            echo "attempt $attempt: FETCH_ERROR rows = $bad"
+            [ "$bad" = "0" ] && break
+            sleep 20
+          done
           echo "--- summary"
           python3 - "$RUNNER_TEMP/a16-layer/report.tsv" <<'PY'
           import collections, csv, sys
