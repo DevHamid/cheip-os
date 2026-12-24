@@ -1,0 +1,60 @@
+From 7ab8f28ce7d03f91eafa888e4a12ab8849eda0f7 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Wed, 24 Dec 2026 00:00:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm660: perfcl OPP table must match the speedbin-1 LUT
+
+The OSM driver (PR #239, ported as patch 0004) builds cpufreq OPP tables
+from one shared cpu_perf_sdm660_opp_table that lists 28 rates up to
+2342400 kHz, while the qcom,perfcl-speedbin1-v0 LUT that the fused speed
+bin loads carries only 26 rows, topping at 2208000 kHz. Measured on wayne
+(speedbin 1, efuse -> speedbin 1) with clk_summary as the register
+readback:
+
+  req=2188800 cur=2188800 ccf=2208000000
+  req=2265600 cur=2265600 ccf=2208000000
+  req=2342400 cur=2342400 ccf=2208000000
+
+i.e. the top three advertised perfcl OPPs are never programmed:
+clk_osm_determine_rate rounds any rate above 2112000 up to the highest
+LUT row (2208000000), so cpufreq reports 2342400 kHz while hardware runs
+2208 MHz. cpufreq stats/time_in_state then records the requested rates,
+which made 2342400 look "genuinely reachable" in earlier measurements.
+
+Effective perfcl max is 2208000 kHz on speedbin 1. Shrink the OPP table
+to the LUT rows (drop 2188800/2265600/2342400, add 2208000000 which is
+in the LUT but missing from the table). Values come from
+qcom,perfcl-speedbin1-v0 in patch 0004 itself - nothing invented.
+pwrcl is already exact (21 rows = 21 OPPs, max 1824000 kHz) and is left
+untouched. Validated: patch applies cleanly on top of patch 0004 against
+the fork base and `dtc` builds the sdm660.dtsi subtree (image build
+pending - see CI note in PROGRESS.md).
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ arch/arm64/boot/dts/qcom/sdm660.dtsi | 16 ++--------------
+ 1 file changed, 3 insertions(+), 12 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm660.dtsi b/arch/arm64/boot/dts/qcom/sdm660.dtsi
+index 3bf9079..96f32a6 100644
+--- a/arch/arm64/boot/dts/qcom/sdm660.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm660.dtsi
+@@ -234,17 +234,9 @@
+ 		opp-hz = /bits/ 64 <2112000000>;
+ 		};
+ 
+-		opp-2188800000 {
+-			opp-hz = /bits/ 64 <2188800000>;
+-		};
+-
+-		opp-2265600000 {
+-			opp-hz = /bits/ 64 <2265600000>;
+-		};
+-
+-		opp-2342400000 {
+-			opp-hz = /bits/ 64 <2342400000>;
+-		};
++		opp-2208000000 {
++			opp-hz = /bits/ 64 <2208000000>;
++		};
+ 		};
+ 	};
