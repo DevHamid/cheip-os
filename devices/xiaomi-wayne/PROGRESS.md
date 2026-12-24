@@ -2511,3 +2511,23 @@ ADSP's calibration, or both, and one sample set cannot separate them.
   the buffer enable/disable needed to sample, and no physical access), so
   near/far behaviour and lux are unverified.
 - No motion stimulus: accel and gyro were read at rest only.
+
+
+## 24 December 2026 - owner screenshots: Skia smooth, glyph corruption persists
+
+Owner sent three screenshots from the phone (attached to card t_a12b67f9):
+
+- Notes app: overlay `Skia - 37 fps - cpu 13 ms`, purple background, text fragmented
+  into wrong strokes; the blue `New` button and clock `16:19` render correctly.
+- Calculator: overlay `Skia - 47 fps - cpu 12 ms`, keypad labels fragmented/rotated
+  (app layout is rotated; glyphs are corrupted anyway), app logo garbled.
+- About phone / changelog list: overlay `Skia - 51 fps - cpu 9 ms`, list text
+  fragmented but mostly grey-legible.
+
+Conclusion: animation is smooth now but the glyph corruption is NOT the FemtoVG
+renderer. It survives on Skia (linuxkms-skia-opengl, Adreno 512 FD512, host Mesa
+26.3.2-r0), so the fault sits in the shared freedreno/Mesa text-atlas path
+(sdm660-mainline/linux#244, Mesa issue #8442) or the shell's atlas use.
+Cards updated: t_a12b67f9 (owner evidence + screenshots), t_81e3fadf (raised to
+priority 95: FD_MESA_DEBUG A/B + verify running Mesa), t_4b5194dc (gfx-triage,
+priority 80), t_96e7c6a7/t_8eb5e841 (priorities 85/84), t_aeb81065, t_f0eb937c.
