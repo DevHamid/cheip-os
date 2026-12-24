@@ -1,4 +1,4 @@
-name: Waydroid GmsCompat layer (A16)
+name: Waydroid GmsCompat layer (A13)
 
 # Builds the sandboxed-Play compatibility layer as a publishable overlay tree
 # and attaches it to a release, so the image build does not have to redo the
@@ -19,17 +19,17 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'GrapheneOS release tag to derive the layer from (last A16 release)'
+        description: 'GrapheneOS release tag to derive the layer from (last A13 release)'
         required: true
-        default: '2026061600'
+        default: '2023100300'
       aosp_ref:
         description: 'AOSP tag the release was built on (3-way merge ancestor)'
         required: true
-        default: 'android-16.0.0_r4'
+        default: 'android-13.0.0_r75'
       base:
         description: 'LineageOS branch the layer is merged against'
         required: true
-        default: 'lineage-23.2'
+        default: 'lineage-20.0'
       port_sha:
         description: 'reference A17 port commit (patch map)'
         required: true
