@@ -3,8 +3,8 @@ name: Waydroid GmsCompat image build
 # Two modes, one job body, because the question "does the source tree even fit
 # on this runner" has to be measured before a 4-hour build is spent:
 #
-#   sync-probe - repo init + sync the LineageOS 23.2 tree with the Waydroid
-#                local manifests, then report wall time, du and df. No build.
+#   sync-probe - repo init + sync the LineageOS tree with the Waydroid local
+#                manifests, then report wall time, du and df. No build.
 #   build      - the same sync, the Waydroid patch series, the GmsCompat layer
 #                from the published layer release, then `m systemimage`.
 #
@@ -26,13 +26,13 @@ on:
           - sync-probe
           - build
       los_branch:
-        description: 'LineageOS branch to sync'
+        description: 'LineageOS branch to sync (lineage-20.0 = Android 13 = the MAINLINE vendor image)'
         required: true
-        default: 'lineage-23.2'
+        default: 'lineage-20.0'
       waydroid_branch:
         description: 'Waydroid vendor branch (its manifest_scripts pick the SDK patch set)'
         required: true
-        default: 'dev/lineage-23.2'
+        default: 'lineage-20'
       runner:
         description: 'runs-on label'
         required: true
@@ -93,13 +93,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p android && cd android
-          repo init -u https://github.com/LineageOS/android.git -b "$LOS" --git-lfs --no-clone-bundle
-          repo sync build/make -c --depth 1 -j"$J"
+          repo init -u https://github.com/LineageOS/android.git -b "$LOS" --git-lfs --depth 1
+          repo sync build/make -c -j"$J"
           # Waydroid's own local manifests: vendor/waydroid + the SDK patch set
           wget -q -O /tmp/generate-manifest.sh "https://raw.githubusercontent.com/waydroid/android_vendor_waydroid/${WD}/manifest_scripts/generate-manifest.sh"
           bash /tmp/generate-manifest.sh
           ls -la .repo/local_manifests/
-          /usr/bin/time -f 'SYNC_WALL_SECONDS=%e' repo sync -c --depth 1 \
+          /usr/bin/time -f 'SYNC_WALL_SECONDS=%e' repo sync -c \
             --no-clone-bundle --no-tags -j"$J" 2>&1 | tail -40
           echo "--- sizes"
           du -sh .repo . 2>/dev/null
