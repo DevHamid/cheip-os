@@ -89,6 +89,10 @@ def main():
     ap.add_argument("--base", default="lineage-23.2")
     ap.add_argument("--out", default="a16-layer")
     ap.add_argument("--jobs", type=int, default=12)
+    ap.add_argument("--materialize", default="", metavar="OUT",
+                    help="write the merged layer tree to OUT (needs --aosp-ref)")
+    ap.add_argument("--aosp-ref", default="android-16.0.0_r1",
+                    help="AOSP tag used as the 3-way merge ancestor (aosp-mirror)")
     a = ap.parse_args()
 
     wanted = {r for r in a.repos.split(",") if r}
@@ -108,6 +112,8 @@ def main():
             binary[(repo, p)] = binary.get((repo, p), False) or is_bin
 
     os.makedirs(os.path.join(a.out, "diffs"), exist_ok=True)
+    if a.materialize:
+        os.makedirs(a.materialize, exist_ok=True)
     gos_name = lambda repo: "platform_" + repo.replace("/", "_")
     los_name = lambda repo: "android_" + repo.replace("/", "_")
 
@@ -125,6 +131,37 @@ def main():
             st = "SAME" if gb == lb else ("BINARY" if binary[(repo, path)] else "MERGE")
         else:
             st = "A17_ONLY"   # neither tree has it: it appeared with A17
+        merged = ""
+        if st == "MERGE" and a.materialize:
+            # 3-way merge: ancestor = AOSP 16, ours = LineageOS, theirs = GrapheneOS A16.
+            # Both sides' changes survive; overlapping hunks stay conflict-marked.
+            as_, ab = fetch("aosp-mirror", gos_name(repo), a.aosp_ref, path)
+            if as_ != 200:
+                merged = "NO_ANCESTOR"   # cannot merge safely: keep the diff for review
+            else:
+                import tempfile, subprocess
+                d = tempfile.mkdtemp()
+                fo, fb, ft = (os.path.join(d, n) for n in ("ours", "base", "theirs"))
+                open(fo, "wb").write(lb); open(fb, "wb").write(ab); open(ft, "wb").write(gb)
+                r = subprocess.run(["git", "merge-file", "-p", fo, fb, ft],
+                                   capture_output=True)
+                out = r.stdout
+                dest = os.path.join(a.materialize, repo, path)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                open(dest, "wb").write(out)
+                merged = ("CONFLICT" if r.returncode else "CLEAN_MERGE") + (
+                    " (kept LOS: GOS did not change it)" if gb == ab else "")
+                if gb == ab:
+                    open(dest, "wb").write(lb)
+                    merged = "TAKE_LOS"
+                elif lb == ab:
+                    open(dest, "wb").write(gb)
+                    merged = "TAKE_GOS"
+        elif st == "NEW" and a.materialize:
+            dest = os.path.join(a.materialize, repo, path)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            open(dest, "wb").write(gb)
+            merged = "COPIED"
         if st == "MERGE":
             import difflib
             d = os.path.join(a.out, "diffs", repo, path + ".diff")
@@ -134,7 +171,8 @@ def main():
             with open(d, "w") as f:
                 f.writelines(difflib.unified_diff(ll, gl, fromfile="LOS/" + path,
                                                  tofile="GOS-A16/" + path))
-        return (repo, path, st, len(gb), len(lb), ";".join(files[item]))
+        return (repo, path, st if not merged else st + ":" + merged,
+                len(gb), len(lb), ";".join(files[item]))
 
     rows = []
     with cf.ThreadPoolExecutor(max_workers=a.jobs) as ex:
