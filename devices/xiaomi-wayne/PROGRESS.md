@@ -2206,3 +2206,75 @@ Repo commits: `d2d5bb0` (installer fixes + selftest), `3b6dda9` (feasibility +
 gate text), `d747c05` (scanner + framework gate), `7b148b1` (AGENTS.md).
 Announcements: cron `release-announce-sandboxed-ps` (`f79ddc08a2a4`), 5-min,
 no-agent, thread 58964.
+
+## 24 December 2026 - graphics triage, fork sync, and nine fixes from Ydnerr queued for the next build
+
+### Live triage on the phone (serial 884402d, kernel `7.2.15-sdm660 #3-xiaomi-wayne`, 2026-12-24 03:39 UTC)
+
+Over the sanctioned PC hop (`wayne-connect.sh ssh`), read-only:
+
+- Installed shell is **`cheip-shell-0.6.42-r0`** (not the 0.6.46 line).
+  `grep -qa 'Using Skia OpenGL renderer' /usr/bin/cheip-shell` -> rc=1, i.e. the
+  binary has **no Skia renderer compiled in**. `/var/log/cheip-shell.log` on this
+  boot: `skia_lines=0`, `femto_lines=6`, latest backend line
+  `cheip-shell: backend linuxkms-femtovg, renderer GPU` -> it is drawing through
+  **FemtoVG on freedreno**. `shell.env`'s Skia condition therefore falls through
+  to `femtovg` (the marker grep decides it); no `/var/lib/cheip/renderer`,
+  no `gpu-ui-off`, no `gpu-ui-fails` override exists.
+- Input lag matches the renderer: `grep -ac 'lagging behind'` = 27 lines, up to
+  `154ms`, `85ms`, `51ms` - the FemtoVG per-frame cost starving the libinput
+  client, not a touch-driver or frequency problem.
+- CPU frequency scaling is **working**: `policy0` `cpufreq-dt`/`schedutil`
+  cur 1248000, range 300000..1824000; `policy1` cur 902400, range
+  300000..2342400. GPU devfreq `5000000.gpu` `simple_ondemand` cur 19200000,
+  table `19200000 160000000 266000000 370000000 465000000 588000000`. So the
+  "<30 fps" is renderer throughput, not fixed clocks.
+- **Mesa 26.3.2-r0** is installed (`mesa`, `mesa-egl`, `mesa-gles`,
+  `mesa-dri-gallium`, `mesa-gbm`). The Adreno-5xx text-dropout fix
+  `f667a87e` ("freedreno/a5xx: Reload textures, SSBOs and images after the
+  program", MR 45465, merged 2026-10-26) is present in Mesa's `staging/26.3`
+  branch - verified by fetching `fd5_emit.c` at that ref and finding the
+  `bool reload = dirty & FD_DIRTY_PROG;` block (the source of the supplied
+  `f667a87e...diff` / `45465.diff` from `sdm660-mainline-research2.zip`). So
+  the Mesa-side fix is already on the phone; what remains is the **shell build**:
+  `port-images.yml` has built `CHEIP_FEATURES: device-skia` since `9889d69`
+  (2026-12-20), but the installed image predates that.
+- `eglinfo -B`: EGL 1.5, `OpenGL ES profile renderer: FD512`, `OpenGL ES 3.1 Mesa 26.3.2` - the freedreno GL path is live and not llvmpipe.
+- `waydroid_base.prop` already carries `ro.hardware.egl=mesa`, `ro.hardware.gralloc=gbm`, `gralloc.gbm.device=/dev/dri/renderD128` (the `waydroid-wayne.sh` switch is in the installed file); Waydroid itself reports `Session: STOPPED` with a container start process present.
+- Other state read in the same pass: `hci0` present; remoteprocs 0/1/2
+  (adsp/modem/cdsp); `/proc/asound/cards` = `0 [X6X] sdm660 Xiaomi Mi 6X`;
+  `waydroid status` = `Session: STOPPED` (so the "Android Settings" mis-drawn
+  text the owner saw is the shell's own Settings page, not the container);
+  `wlan0` listed.
+
+### Fork synced with upstream and PR #407 refreshed
+
+- Fork `main` had diverged: 193 commits ahead / 129 behind `cheipstudio-cmyk:main`
+  (merge-base `41e5227`). Merged upstream `7dc9c94` (0.6.46) cleanly; two
+  conflicts resolved by keeping both sides: `.github/workflows/port-images.yml`
+  (upstream `tools/patch_pmbootstrap.py` + fork's pmbootstrap SHA log line) and
+  a comment-only conflict in `shell/src/wl.rs` (fork's longer Waydroid comment).
+- `DevHamid:upstream/wayne-port` (PR #407, draft) was still at `bf9f112` - the
+  initial port only, missing weeks of work. It is rebuilt as
+  `upstream/main` + `devices/xiaomi-wayne/` only (no shared paths), keeping the
+  PR rule that a device PR touches only its own folder.
+
+### Ydnerr's fixes taken for wayne (cherry-pick -x, credit kept)
+
+All from `Ydnerr/cheip-os`, cherry-picked with `-x` (source sha recorded in each
+commit) after the sync:
+
+- `6a733e4` Developer options: frame rate overlay shows on every phone
+  (FemtoVG / Skia-GBM / software count frames) - needed to measure the fps claim.
+- `fb12f06` Shell: second power press while waking is not "off".
+- `958ac73` Home: apps installed inside Android show up by themselves.
+- `1b11fbf` Android: show all of its windows (dialogs, install prompt, keyboard).
+- `7a81aca` Android: shared folders stay owned by the user.
+- `2c56bcb` Shell: app names under home icons on by default.
+- `b0b93dd` Player card shows music of other apps (MPRIS).
+- `3f8708e` Notifications: use the notification LED (wayne has one).
+- `b1b6e08` Files: send with Bluetooth (OBEX).
+
+Skipped: `skia-aarch64` (already covered on this fork by `9889d69` +
+`1f67a68`), and the rolex-specific `volume-top` / `charge-led` /
+`gpu-firmware` branches.
