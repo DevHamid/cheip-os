@@ -25,8 +25,12 @@ on:
         options:
           - sync-probe
           - build
-      base:
-        description: 'Waydroid branch (dev/lineage-23.2 = Android 16, the current line)'
+      los_branch:
+        description: 'LineageOS branch to sync'
+        required: true
+        default: 'lineage-23.2'
+      waydroid_branch:
+        description: 'Waydroid vendor branch (its manifest_scripts pick the SDK patch set)'
         required: true
         default: 'dev/lineage-23.2'
       runner:
@@ -82,15 +86,18 @@ jobs:
 
       - name: Init and sync the tree (timed, shallow)
         env:
-          BASE: ${{ inputs.base }}
+          LOS: ${{ inputs.los_branch }}
+          WD: ${{ inputs.waydroid_branch }}
           J: ${{ inputs.jobs }}
+          TERM: xterm
         run: |
           set -o pipefail
           mkdir -p android && cd android
-          repo init -u https://github.com/LineageOS/android.git -b "$BASE" --git-lfs --depth 1
+          repo init -u https://github.com/LineageOS/android.git -b "$LOS" --git-lfs --depth 1
           repo sync build/make -c --depth 1 -j"$J"
-          # Waydroid's own local manifests: vendor/waydroid + the product/patches
-          wget -q -O - "https://raw.githubusercontent.com/waydroid/android_vendor_waydroid/${BASE}/manifest_scripts/generate-manifest.sh" | bash
+          # Waydroid's own local manifests: vendor/waydroid + the SDK patch set
+          wget -q -O /tmp/generate-manifest.sh "https://raw.githubusercontent.com/waydroid/android_vendor_waydroid/${WD}/manifest_scripts/generate-manifest.sh"
+          bash /tmp/generate-manifest.sh
           ls -la .repo/local_manifests/
           /usr/bin/time -f 'SYNC_WALL_SECONDS=%e' repo sync -c --depth 1 \
             --no-clone-bundle --no-tags -j"$J" 2>&1 | tail -40
