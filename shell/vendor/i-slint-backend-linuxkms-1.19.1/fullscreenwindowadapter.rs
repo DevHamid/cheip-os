@@ -29,6 +29,15 @@ pub trait FullscreenRenderer {
         Ok(())
     }
     fn size(&self) -> PhysicalWindowSize;
+    fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        None
+    }
+    fn is_flip_pending(&self) -> bool {
+        false
+    }
+    fn on_drm_readable(&self) -> bool {
+        false
+    }
 }
 
 pub struct FullscreenWindowAdapter {
@@ -129,7 +138,23 @@ impl FullscreenWindowAdapter {
         *self.loop_signal.borrow_mut() = Some(signal);
     }
 
+    pub fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        self.renderer.drm_event_fd()
+    }
+
+    pub fn on_drm_readable(&self) {
+        if self.renderer.on_drm_readable()
+            && (self.deferred.get() || self.redraw_requested.get() || self.window.has_active_animations())
+        {
+            self.request_redraw();
+        }
+    }
+
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
+        if self.redraw_requested.get() && self.renderer.is_flip_pending() {
+            self.deferred.set(true);
+            return Ok(());
+        }
         // Cheip OS: frame rate cap. The redraw stays requested and a timer
         // wakes the loop when the frame may be drawn
         if self.redraw_requested.get() {
