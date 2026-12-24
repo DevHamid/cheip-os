@@ -6,6 +6,16 @@ the phone.
 
 ---
 
+## 24 December 2026 (evening) — GPS: the receiver is real, it lives inside the modem, and it is not reachable yet
+
+- **The phone does have a satellite receiver; nothing was missing in hardware.** It is not a separate chip we can switch on from the kernel — it runs inside the modem's own firmware, and the system talks to it over the same internal channel the modem uses for everything else.
+- **There is no GPS device file and there never will be.** The kernel's GPS support is compiled in, but it only has drivers for add-on serial and USB receivers. For this phone's built-in receiver there is no such driver, so looking for the device file is a dead end.
+- **The good news: the receiver answers questions right now.** Asked politely over that channel, it reports it is in standalone mode, what its engine lock is, and which NMEA sentences it is set to emit. The tools to read it are already installed on the phone.
+- **The bad news: it dies with the modem.** Because the receiver runs inside the modem's firmware, the modem crash that keeps coming back takes GPS with it, and only a restart brings it back. Fixing the modem's stability is a prerequisite for GPS, not a separate task.
+- **One honest gap:** we have not yet made it produce a position. Starting the receiver is a state change on a modem that is currently misbehaving — it reports it is "shutting down" even though the phone's own bookkeeping says it is up — so that step was deliberately left for a run where the modem is known healthy.
+- **The system settings app will not show GPS either way yet.** The connection manager does not recognise this modem at all (the same missing piece that blocks mobile data), so its location panel cannot offer a GPS source until that is solved.
+- **Nothing on the phone was changed to produce these findings**, and the feature list still lists GPS as missing — which is correct until a position is actually seen.
+
 ## 24 December 2026 (evening) — the phone can buzz on command, and both camera flashes are one line away
 
 - **Vibration already worked; now it is proven.** Nothing needed fixing: the motor's driver ships inside the image and the phone lists it as a haptics device. This session made it buzz for exactly one second on command and read the kernel's own log, which shows the motor switched on, the driver handling the motor's status signal about fifty times, and the motor switched off one second later.
