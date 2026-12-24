@@ -1,0 +1,85 @@
+From 3c9a1f4b7d2e8a05c6b1d94f0e2a7c38b5d6e9f1 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Thu, 24 Dec 2026 18:10:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm660-xiaomi-wayne: enable the PM660L flash
+ LED
+
+The PM660L flash module is described in pm660l.dtsi (led-controller@d300,
+compatible "qcom,pm660l-flash-led", "qcom,spmi-flash-led") but left
+status = "disabled", so the Mi 6X exposes no torch at all: /sys/class/leds
+holds only the mmc activity LED, and both parity checks fail
+(flash.rear, flash.front: "no rear flash/torch LED").
+
+The vendor board file wires the rear dual-tone LED to channels 1 and 2 and
+the front LED to channel 3:
+
+    led_flash0: qcom,camera-flash@0 {
+        qcom,flash-source = <&pm660l_flash0 &pm660l_flash1>;
+        qcom,torch-source = <&pm660l_torch0 &pm660l_torch1>;
+
+    led_flash1: qcom,camera-flash@1 {
+        qcom,flash-source = <&pm660l_flash2>;
+        qcom,torch-source = <&pm660l_torch2>;
+
+and uses qcom,camera@0/camera@1 -> led_flash0 (rear) and qcom,camera@2 ->
+led_flash1 (front).
+
+Model that as two LED class devices: leds-qcom-flash registers one class
+device per child node and gangs the channels listed in led-sources, so
+led-0 (channels 1+2) is the rear LED and led-1 (channel 3) is the front
+one. The currents are the vendor's: 1000 mA per channel for a rear flash,
+300 mA per channel for a rear torch, 500 mA for the front flash, and
+1280 ms maximum duration for all of them (the driver clamps to the same
+hardware limits).
+
+CONFIG_LEDS_QCOM_FLASH=m is already in the postmarketOS sdm660 config and
+leds-qcom-flash.ko.zst ships in the image, so this is a DT-only change; the
+probe needs no config delta.
+
+Offline checks: the DTS preprocesses cleanly (cpp -nostdinc -I include -I
+arch/arm64/boot/dts/qcom, 91100 bytes out) and every property used is in
+Documentation/devicetree/bindings/leds/qcom,spmi-flash-led.yaml
+(led-sources, led-max-microamp, flash-max-microamp, flash-max-timeout-us).
+NOT built, NOT booted: needs a CI kernel build plus a boot to see
+leds-qcom-flash bind and light each LED.
+
+---
+ arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts | 28 ++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+index 569499e..2a1f9d9 100644
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -21,3 +21,31 @@ &sound {
+ &wifi {
+ 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
+ };
++
++/*
++ * Flash LED: the PM660L flash module has three channels. The rear LED is the
++ * dual-tone pair wired to channels 1 and 2 - the vendor board file gangs them
++ * (qcom,flash-source = <&pm660l_flash0 &pm660l_flash1>) - and the front LED is
++ * channel 3 on its own (qcom,flash-source = <&pm660l_flash2>). The currents are
++ * the vendor's: 1000 mA per channel for a flash and 300 mA per channel for a
++ * torch on the rear pair, 500 mA for the front flash, 1280 ms for all three.
++ */
++&pm660l_flash {
++	status = "okay";
++
++	led-0 {
++		label = "flash_rear";
++		led-sources = <1 2>;
++		led-max-microamp = <600000>;
++		flash-max-microamp = <2000000>;
++		flash-max-timeout-us = <1280000>;
++	};
++
++	led-1 {
++		label = "flash_front";
++		led-sources = <3>;
++		led-max-microamp = <300000>;
++		flash-max-microamp = <500000>;
++		flash-max-timeout-us = <1280000>;
++	};
++};

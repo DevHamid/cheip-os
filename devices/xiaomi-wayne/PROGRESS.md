@@ -2764,3 +2764,89 @@ Battery at the same sample: `qcom-battery` 6 %, status Charging - the phone is
 on the cable but nearly empty, so swapping the shell binary now would leave no
 UI to recover with if the new one did not start. Wait for a charged battery
 before installing anything on it.
+
+## 2026-12-24 (evening) — vibration proven on the phone; the flash LED is a DT line, not a driver gap
+
+Parity tiles 10 (Vibration) and 14 (LED flash, rear **and** front) from
+`research/sdm660-mainline-research2.zip` `sdm660-mainline-research/CHECKLIST.md:35`
+and `:39`. The checklist's guess for both was "Unknown"; one of the two turns
+out to be already working and the other needs no new driver.
+
+### Vibration: works today, driver already in the image
+
+- The haptics block is the PM660's `vibrator@c000` — `pm660.dtsi:241-255`,
+  compatible `qcom,pmi8998-haptics`, `qcom,spmi-haptics`, `status = "disabled"`
+  in the SoC file — enabled by the board file at
+  `sdm660-xiaomi-jasmine.dts:264-272` (LRA actuator, `HAP_PLAY_BUFFER`,
+  4878 us play rate, sine wave). wayne inherits it through
+  `sdm660-xiaomi-wayne.dts:10`, so **no DT change was needed**.
+- `CONFIG_INPUT_QCOM_SPMI_HAPTICS=m` and the module is loaded:
+  `lsmod` -> `qcom_spmi_haptics 24576 0`; dmesg
+  `[18.490999] input: spmi_haptics as /devices/platform/soc@0/800f000.spmi/spmi-0/0-01/800f000.spmi:pmic@1:vibrator@c000/input/input4`.
+- Force feedback is advertised: `/sys/class/input/input4/capabilities/ff` =
+  `107030000 0`, i.e. bits 80, 81, 88, 89, 90, 96 = FF_RUMBLE, FF_PERIODIC,
+  FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN (`qcom-spmi-haptics.c:902` sets
+  FF_RUMBLE, `:904` registers ff-memless).
+- Playback was **proven**, not assumed. An FF_RUMBLE effect (1000 ms,
+  magnitudes 0xc000) uploaded on `/dev/input/event4` as effect id 0 and played;
+  with dynamic debug on the driver (`module qcom_spmi_haptics +p`) the log shows
+  `spmi_haptics_play_effect: Rumbling with strong: 49152 and weak: 49152`,
+  `Setting module enable: 1`, `haptics play ctrl: 2`, then 52
+  `play_irq triggered` interrupts (~1 per 39 ms) and, 1.0007 s after EV_FF=1,
+  `Rumbling with strong: 0 and weak: 0`, `haptics play ctrl: 0`,
+  `Setting module enable: 0`. The 1 s replay length was honoured exactly.
+- Repro: `tools/ff-test.sh` - push it to the phone and run it as root; it turns
+  the dynamic-debug line on, uploads and plays the effect, prints the driver's
+  log and turns the debug line off again.
+- Remaining: nobody has held the phone, so `vibra.feel` stays MANUAL. Driver,
+  DT and effect path are all confirmed.
+- Two ioctl traps for the next session: `EVIOCSFF` (`0x40304580` on arm64) needs
+  `effect.id = -1` inside the buffer — with id 0 the kernel treats it as an
+  update of a non-existent effect and returns EINVAL — and `EVIOCRMFF` takes
+  the effect id **as the ioctl argument**, not as a pointer.
+
+### LED flash (rear + front): driver and config already there, DT node disabled
+
+- On the phone `/sys/class/leds` holds only `mmc1::`, so both parity checks fail
+  (`research/parity/run1/leds.txt`, `run1/results.tsv`: `flash.rear FAIL`,
+  `flash.front FAIL`).
+- The controller is in the running DTB but switched off:
+  `/proc/device-tree/soc@0/spmi@800f000/pmic@3/led-controller@d300` has
+  `compatible = "qcom,pm660l-flash-led" "qcom,spmi-flash-led"`,
+  `reg = 00 00 d3 00`, `status = "disabled"` — `pm660l.dtsi:73-77`.
+- The driver is already in the image: the running `/proc/config.gz` has
+  `CONFIG_LEDS_QCOM_FLASH=m`, `/lib/modules/7.2.15-sdm660/kernel/drivers/leds/flash/leds-qcom-flash.ko.zst`
+  exists, and `leds-qcom-flash.c:972` matches `qcom,spmi-flash-led` (`:928`
+  wants 1..3 child nodes, each with `led-sources`). So this is an enablement,
+  not a port.
+- Channel map, from the vendor board file (`wayne-camera-sensor-mtp.dtsi:16-31`
+  and `:268-361`): the rear dual-tone LED is
+  `qcom,flash-source = <&pm660l_flash0 &pm660l_flash1>` — channels 1+2 ganged —
+  and the front LED is `qcom,flash-source = <&pm660l_flash2>`, channel 3 on its
+  own. Vendor currents: 1000 mA per channel for a flash, 300 mA per channel for
+  a torch, 500 mA for the front flash, 1280 ms maximum.
+- The delta is therefore one DT node, written as patch
+  `kernel/0011-arm64-dts-qcom-wayne-enable-pm660l-flash-led.patch`: `&pm660l_flash`
+  `status = "okay"`, `led-0` = channels 1 and 2 (label `flash_rear`), `led-1` =
+  channel 3 (label `flash_front`). `label` is what names the class device when
+  `devicename` is NULL (`led-core.c:532-601`), so the names are stable for the
+  parity script instead of being inferred from child order.
+- No `CONFLICTS.md` row: the flash block (PM660L `d300`) shares nothing at
+  runtime with the WLED backlight (`d800`) or the codec, and no shipped camera
+  patch references a flash. What is *not* wired is the camera torch path —
+  `CONFIG_V4L2_FLASH_LED_CLASS` is not set, so there is no V4L2 flash subdev and
+  the imx376/imx486 drivers (0008) have no flash ops. The LED is sysfs-only for
+  now; that is a gap, not a conflict.
+- Offline checks done: the patched DTS preprocesses cleanly
+  (`cpp -nostdinc -I include -I arch/arm64/boot/dts/qcom`, 91100 bytes out,
+  braces balanced) and the patch applies with `git apply --check` on
+  `v7.2.15-sdm660` + 0001, reproducing the validated file byte for byte.
+- **Still needs a CI build and one boot.** `leds-qcom-flash` reads the module
+  type and subtype registers before it registers anything
+  (`leds-qcom-flash.c:862-911`; PM660L is expected to report the PMI8998
+  3-channel subtype `0x03` at `0xd305`). If it reports something else, dmesg
+  will say `flash LED subtype 0x.. is not yet supported` and the patch needs a
+  register-table entry, not a different DT. After that,
+  `echo 1 > /sys/class/leds/flash_rear/brightness` (and the same for
+  `flash_front`) is the torch test, and `flash.light.*` still needs the owner's
+  eyes to say which LED lit.
