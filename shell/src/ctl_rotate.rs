@@ -166,7 +166,11 @@ mod tests {
     fn decodes_32_bit_channels() {
         // Wayne's qcom-smgr declares le:s32/32>>0: three 32-bit Q16 values per
         // record, scaled by in_accel_scale (1/65536) after decoding.
-        let layout = [ChannelLayout { index: 0, storage_bytes: 4, shift: 0 }; 3];
+        let layout = [
+            ChannelLayout { index: 0, storage_bytes: 4, shift: 0 },
+            ChannelLayout { index: 1, storage_bytes: 4, shift: 0 },
+            ChannelLayout { index: 2, storage_bytes: 4, shift: 0 },
+        ];
         let mut record = Vec::new();
         for raw in [630_000i32, -12_000, 262_144] {
             record.extend_from_slice(&raw.to_le_bytes());
