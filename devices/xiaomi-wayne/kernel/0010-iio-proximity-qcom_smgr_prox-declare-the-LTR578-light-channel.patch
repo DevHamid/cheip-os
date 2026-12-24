@@ -1,6 +1,6 @@
-From 9bda255ec0e89ad5993fa6cf0c7d7c708eaa99bf Mon Sep 17 00:00:00 2001
+From 36168df6e544ecedb0cf136861a76aa10fb9f592 Mon Sep 17 00:00:00 2001
 From: Hermes dbg-kernel <shifu@hermes.local>
-Date: Thu, 24 Dec 2026 18:02:06 +0000
+Date: Thu, 24 Dec 2026 18:26:16 +0000
 Subject: iio: proximity: qcom_smgr_prox: declare the LTR578 light channel
 
 The LTR578 on the Mi 6X (wayne) is ONE SMGR sensor with two data types:
@@ -14,12 +14,14 @@ fills values[1] with the ALS half: measured 143.0-149.0 lux (Q16, the
 SMGR_VALUE_DIV 65536 fixed point the core divides by) across two
 captures, while values[0] stayed 0 in all 40 samples.
 
-Declare the second channel: IIO_ILLUMINANCE at scan_index 1, u32/32 LE,
-SCALE only (the core's default SCALE case already returns 1/65536). The
-scan record stays 16 bytes - proximity at offset 0, illuminance at 4,
-timestamp at 8 - because iio_compute_scan_bytes aligns the timestamp to
-its 8-byte storage, so a consumer that reads only the proximity channel
-sees exactly the layout it saw before.
+Declare the second channel: IIO_LIGHT (the illuminance channel type, the
+one the core names in_illuminance_*) at scan_index 1, u32/32 LE, SCALE
+only - the default SCALE case of qcom_smgr_iio_read_raw already returns
+1/SMGR_VALUE_DIV for every type but proximity. The scan record stays 16
+bytes - proximity at offset 0, illuminance at 4, timestamp at 8 - because
+iio_compute_scan_bytes aligns the timestamp to its 8-byte storage, so a
+consumer that reads only the proximity channel sees exactly the layout it
+saw before.
 
 Also request the SECONDARY data type when the sensor is a prox+light
 part that has two of them, so the light value arrives as a sample of its
@@ -35,8 +37,9 @@ values[1] = 143-149 lux in ordinary room light.
 Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 ---
  drivers/iio/common/qcom_smgr/qcom_smgr.c | 133 ++++++++++++++++-------
- drivers/iio/proximity/qcom_smgr_prox.c   |  25 +++++
- 2 files changed, 116 insertions(+), 42 deletions(-)
+ drivers/iio/proximity/qcom_smgr_prox.c   |  27 +++++
+ include/linux/iio/common/qcom_smgr.h     |   5 +-
+ 3 files changed, 121 insertions(+), 44 deletions(-)
 
 diff --git a/drivers/iio/common/qcom_smgr/qcom_smgr.c b/drivers/iio/common/qcom_smgr/qcom_smgr.c
 index c816984..05158f2 100644
@@ -205,10 +208,10 @@ index c816984..05158f2 100644
  	sensor->data_types[0].cur_sample_rate = sample_rate;
  
 diff --git a/drivers/iio/proximity/qcom_smgr_prox.c b/drivers/iio/proximity/qcom_smgr_prox.c
-index 2900fb7..d7efda2 100644
+index 2900fb7..1da8c04 100644
 --- a/drivers/iio/proximity/qcom_smgr_prox.c
 +++ b/drivers/iio/proximity/qcom_smgr_prox.c
-@@ -26,6 +26,31 @@ static const struct iio_chan_spec qcom_smgr_prox_iio_channels[] = {
+@@ -26,6 +26,33 @@ static const struct iio_chan_spec qcom_smgr_prox_iio_channels[] = {
  				      BIT(IIO_CHAN_INFO_SCALE) |
  				      BIT(IIO_CHAN_INFO_SAMP_FREQ)
  	},
@@ -218,16 +221,18 @@ index 2900fb7..d7efda2 100644
 +		 * reports it as the SECONDARY data type of the same sensor ID
 +		 * (0x28,0 is proximity and 0x28,1 is the ALS half), so it
 +		 * arrives in the very report that carries the proximity value:
-+		 * the sample is u32 values[3] and values[1] is the light
++		 * the sample is u32 values[3], and values[1] is the light
 +		 * reading. Declaring it at scan_index 1 makes the record
 +		 * proximity at offset 0, illuminance at offset 4, timestamp at
 +		 * offset 8 - still 16 bytes, so a consumer that reads only the
 +		 * proximity channel sees the same layout as before.
 +		 *
-+		 * Only SCALE is offered: the value is already in lux /
-+		 * SMGR_VALUE_DIV (the default case in qcom_smgr_iio_read_raw).
++		 * IIO_LIGHT is the illuminance channel type (the core names it
++		 * in_illuminance_*). Only SCALE is offered: the value is
++		 * already in lux / SMGR_VALUE_DIV, which is what the default
++		 * case of qcom_smgr_iio_read_raw returns.
 +		 */
-+		.type = IIO_ILLUMINANCE,
++		.type = IIO_LIGHT,
 +		.scan_index = 1,
 +		.scan_type = {
 +			.sign = 'u',
@@ -240,6 +245,22 @@ index 2900fb7..d7efda2 100644
  	{
  		.type = IIO_TIMESTAMP,
  		.channel = -1,
+diff --git a/include/linux/iio/common/qcom_smgr.h b/include/linux/iio/common/qcom_smgr.h
+index 756cb83..5a525c6 100644
+--- a/include/linux/iio/common/qcom_smgr.h
++++ b/include/linux/iio/common/qcom_smgr.h
+@@ -45,8 +45,9 @@ struct qcom_smgr_sensor {
+ 
+ 	u8 data_type_count;
+ 	/*
+-	 * Only SNS_SMGR_DATA_TYPE_PRIMARY is used at the moment, but we store
+-	 * SNS_SMGR_DATA_TYPE_SECONDARY when available as well for future use.
++	 * Indexed by enum qcom_smgr_data_type. SNS_SMGR_DATA_TYPE_SECONDARY is
++	 * filled in when the sensor has a second data type (the LTR578 reports
++	 * proximity as the primary and ambient light as the secondary one).
+ 	 */
+ 	struct qcom_smgr_data_type_item *data_types;
+ 
 -- 
 2.47.3
 
