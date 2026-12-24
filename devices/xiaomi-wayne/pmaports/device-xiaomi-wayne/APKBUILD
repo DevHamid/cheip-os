@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=12
+pkgrel=13
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -77,6 +77,8 @@ source="deviceinfo
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
+	wayne-modem-watch
+	wayne-modem-watch.start
 	waydroid-wayne.sh
 	waydroid-wayne.start
 	80-wayne-iio.rules
@@ -95,6 +97,8 @@ a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468
 78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
+89ef83f4db28053871497442b0952600ca78bacce1911245d676907f923136aaa7f2e8f87d28dfc18712e0216db9cb7086dd76c9f967fa4f32c67324f7127d23  wayne-modem-watch
+4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
 e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
 4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
@@ -145,6 +149,8 @@ package() {
 	# GPU failure, the CPU after two. FemtoVG misplaces glyphs on freedreno and
 	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
 	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
 	# userdata partition (mounted outside /var/lib/waydroid/data), a
 	# sanitised /proc/cmdline for the bootloader's charger mode. Idempotent,
