@@ -1,0 +1,32 @@
+name: Runner probe
+
+# Answers one question with real data: does this account have a runner big
+# enough for an Android platform build (>=300 GB disk, >=16 GB RAM)?
+# Dispatch with a candidate label and read the printed resources. A label the
+# account does not have leaves the job queued - cancel it and try the next.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'runs-on label to probe (e.g. ubuntu-latest-8-cores)'
+        required: true
+        default: 'ubuntu-24.04'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 10
+    steps:
+      - name: Resources
+        run: |
+          set -x
+          echo "label=${{ inputs.runner }}"
+          nproc
+          free -g
+          df -h / /mnt 2>/dev/null || true
+          grep -m1 'model name' /proc/cpuinfo || true
+          uname -m
