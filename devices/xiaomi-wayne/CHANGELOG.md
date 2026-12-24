@@ -6,6 +6,18 @@ the phone.
 
 ---
 
+## 24 December 2026 — the Mi 6X port has been sent to Cheip OS itself
+
+- **The port is no longer only in our copy of the project.** To become an official device, the work has to be offered to the main Cheip OS repository, not only kept in ours. That has now happened.
+- **An issue asking for the phone was opened** on the official repo (#406), labelled for a port in progress by the project owner — our account is not allowed to set the labels itself.
+- **A pull request with only this phone's folder was opened** (#407), built on top of the latest official code rather than on our copy, so it contains nothing but the Mi 6X folder — not our other experiments.
+- **Two small things were tidied for the project's rules.** The install steps were rewritten in the shape the official installer expects (both the fastboot way and the recovery-zip way), and the camera patch now states in its header what was tested and what was not.
+- **The project's own checker says the folder is complete** — the same check the pull request bot runs.
+- **Waiting on the owner now.** Because this is the first pull request from our account to the official repo, the automated checks need a maintainer to press approve before they run. After the merge the phone becomes a *testing* device: built with every release. It becomes *ready* — in the installer and stable — only once it actually boots the full system.
+- **Nothing of ours changes in the meantime.** Our own copy keeps every custom thing: the release automation, the Waydroid tools, the diagnostic scripts and these notes.
+
+---
+
 ## 23 December 2026 (late evening) — the camera work that was sitting unsaved on the build machine is now a real pull request
 
 - **Camera support existed but had never been sent anywhere.** A previous session had written the camera changes — three kernel patches and a config change — and committed them on the build machine, but never pushed them to GitHub. If that machine had been wiped, the work would have been gone. It is now **PR #19** on the cheip-os repo.
