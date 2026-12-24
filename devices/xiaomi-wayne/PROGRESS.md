@@ -4,6 +4,43 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-24 — Venus video decode offline audit (t_1b2294f0)
+
+**Kernel side: nothing missing, no patch written.**
+
+- `CONFIG_VIDEO_QCOM_VENUS=m` is in the postmarketOS sdm660 base config
+  (research/PMAPORTS-ANALYSIS.md:98), and the running phone has `venus_core`,
+  `venus_dec` and `venus_enc` loaded
+  (triage/2026-12-24-raw-status-page.txt lsmod dump). Kconfig symbol
+  `config VIDEO_QCOM_VENUS` at drivers/media/platform/qcom/venus/Kconfig:1 of
+  tag v7.2.15-sdm660 (selects QCOM_MDT_LOADER, QCOM_SCM,
+  VIDEOBUF2_DMA_CONTIG, V4L2_MEM2MEM_DEV).
+- DT node present and enabled: `video-codec@cc00000`, compatible
+  `qcom,sdm660-venus`, in sdm630.dtsi:2161 (included by sdm660.dtsi:10) — reg
+  0xcc00000/0xff000, IRQ GIC_SPI 287, 16 IOMMU contexts via &mmss_smmu, 4
+  clocks (core/iface/bus/bus_throttle), 2 interconnects, power-domain
+  &mmcc VENUS_GDSC, subnodes video-decoder/video-encoder (VENUS_CORE0_GDSC),
+  8 MiB reserved memory `venus@9f800000` (sdm630.dtsi:408, seen in phone
+  dmesg at raw-status-page.txt:400). Enabled via
+  `&venus { status = "okay"; }` in sdm660-xiaomi-jasmine.dts:847; wayne
+  inherits it unchanged through kernel/0001 (no venus override).
+- Firmware default for sdm660: `qcom/venus-4.4/venus.mdt`
+  (drivers/media/platform/qcom/venus/core.c:77); request_firmware() resolves to
+  /lib/firmware/qcom/venus-4.4/venus.mdt unless the DT `firmware-name`
+  property overrides it (DT sets none). This is qcom/venus-4.4, NOT
+  qcom/vpu-1.0 (vpu-1.0 is IRIS2+). File presence on the phone is unverified
+  offline — live check on t_06218639: `ls -l /lib/firmware/qcom/venus-4.4/`
+  and `dmesg | grep -i venus`.
+- gst-plugins/vaapi: not applicable (Venus is V4L2 mem2mem, not vaapi) and
+  not installed — device-xiaomi-wayne APKBUILD depends has no gstreamer.
+  Decode element is v4l2video0dec (gst-plugins-good); render via kmssink.
+  Exact test recipe: gst-venus-h264-decode-recipe.md in this task's workspace.
+
+**Decision:** no kernel patch and no config-additions line — every symbol and
+DTS node this task audited already exists in v7.2.15-sdm660 and is inherited by
+wayne. Open items are firmware-file presence on the device and userspace
+packages; both belong to the live decode test (t_06218639).
+
 ## Run log
 
 Every run this document cites, in the order it was dispatched, with the failure

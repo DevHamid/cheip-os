@@ -23,6 +23,30 @@ the phone.
 - Nothing on the phone was touched in this step; the data partition was never
   opened.
 
+## 24 December 2026 (evening) — video decode: kernel side ready, no changes needed
+
+- **The phone's video accelerator (Venus) needs no kernel work.** I checked the
+  kernel source and this port's device description: `CONFIG_VIDEO_QCOM_VENUS` is
+  on and the `venus_core`/`venus_dec`/`venus_enc` modules already load on the
+  phone. The device tree already describes the video block — registers, IRQ,
+  clocks, power domains, 16 IOMMU contexts and 8 MiB of reserved memory — and
+  wayne enables it unchanged through the Mi A2 (jasmine) device tree it
+  includes. There is no symbol or node to add, so nothing was written under
+  devices/xiaomi-wayne/kernel/.
+- **Two things still have to be proven on the phone (live card t_06218639):**
+  the firmware file the driver asks for,
+  `/lib/firmware/qcom/venus-4.4/venus.mdt` (not `qcom/vpu-1.0` — that is a
+  newer accelerator generation), and the GStreamer players. The device package
+  ships no GStreamer at all, so `gst-launch-1.0`/`gst-play-1.0` with the
+  `v4l2video0dec` decoder element are not installed yet.
+- **Test recipe (ready to run on the phone):**
+  `gst-launch-1.0 -v filesrc location=/tmp/clip.mp4 ! qtdemux ! h264parse !
+  v4l2video0dec ! videoconvert ! kmssink`, plus a headless variant that writes
+  the first decoded frame to JPEG (`... ! v4l2video0dec ! videoconvert !
+  jpegenc ! multifilesink location=/tmp/frame-%05d.jpg max-files=1`) and a
+  `gst-play-1.0 /tmp/clip.mp4` variant. Full recipe with preflight checks is in
+  gst-venus-h264-decode-recipe.md in this task's workspace.
+
 ## 24 December 2026 (evening) — the tilt sensor is finally reachable; the program on the phone still has to be replaced
 
 - **The phone's tilt sensor can now be read by the normal user account.** Until today it was locked to the system account only, so the interface program — which does not run as the system account, on purpose — was refused. That lock is gone, and I checked it on the phone itself, not on paper: the normal account can open the sensor and switch its measuring on.
