@@ -1,0 +1,58 @@
+From: 1DKT8H <szymonj159@gmail.com>
+Subject: [PATCH] arm64: dts: qcom: sdm630: add the IPA 2.6L node and its uC SMMU child
+
+What: one ipa@14780000 node (qcom,ipa-lite-v2.6, IPA v2.6L) with the IPA
+register block, its clock, both interrupts, three interconnects, the AP SMMU
+context (anoc2_smmu 0x19C0), a modem-remoteproc link, and a child
+ipa-smmu-uc (qcom,ipa-smmu-uc-cb) on the second context bank 0x19C2.
+
+Why: mainline has no IPA v2.x driver; the modem firmware on SDM660 expects the
+AP to own an IPA block, answer its QMI handshake and route QMAP traffic.  The
+uC child is what ipa_probe's devm_of_platform_populate creates, and the AP
+context must be a *translated* SMMU domain while the uC context stays identity
+(modem firmware owns its addresses).
+
+Ported from 1DKT8H/linux-sdm660-lavender-modem (main 6aa6b15e) patches 02, 03,
+05, 18, 22 and 24 onto v7.2.15-sdm660.  Their net device-tree effect is this
+single node: qcom,modem-cfg-emb-pipe-flt is absent at the end of their series
+(18 removes it, 22 re-adds it, 24 removes it again), so it is not here.
+
+Conflict rule: this node is qcom,ipa-lite-v2.6 and binds drivers/net/ipa2-lite;
+it is not qcom,ipa, so the mainline GSI-era driver (v3.1+) keeps its own
+compatible and is not displaced.  wayne switches CONFIG_QCOM_IPA off anyway
+(kernel/config-additions), so exactly one IPA driver is built.
+
+Test: compiled and booted on wayne (see the README beside this series).
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index b7c83ec..eb6fb33 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -948,6 +948,27 @@
+ 			};
+ 		};
+ 
++		ipa: ipa@14780000 {
++			compatible = "qcom,ipa-lite-v2.6";
++			reg = <0x14780000 0x47000>;
++			clocks = <&rpmcc RPM_SMD_IPA_CLK>;
++			interrupts = <GIC_SPI 333 IRQ_TYPE_EDGE_RISING>,
++			<GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "ipa", "dma";
++			interconnects =  <&a2noc MASTER_IPA &bimc SLAVE_EBI>,
++			<&a2noc MASTER_IPA &snoc SLAVE_IMEM>,
++			<&gnoc MASTER_APSS_PROC &snoc SLAVE_IPA>;
++			interconnect-names = "ipa-mem", "ipa-imem", "cpu-cfg";
++			iommus = <&anoc2_smmu 0x19C0>;
++			modem-remoteproc = <&remoteproc_mss>;
++			status = "okay";
++
++			ipa_smmu_uc: ipa-smmu-uc {
++				compatible = "qcom,ipa-smmu-uc-cb";
++				iommus = <&anoc2_smmu 0x19C2>;
++			};
++		};
++
+ 		remoteproc_mss: remoteproc@4080000 {
+ 			compatible = "qcom,sdm660-mss-pil";
+ 			reg = <0x04080000 0x100>, <0x04180000 0x40>;

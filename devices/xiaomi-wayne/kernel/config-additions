@@ -90,3 +90,11 @@ CONFIG_VIDEO_QCOM_CAMSS=y
 CONFIG_I2C_QCOM_CCI=y
 CONFIG_VIDEO_IMX376=y
 CONFIG_VIDEO_IMX486=y
+
+# --- IPA 2.6L modem data path (SDM660) -------------------------------------
+# drivers/net/ipa2-lite binds qcom,ipa-lite-v2.6 (the node 0042 adds).  The
+# mainline GSI-era driver in drivers/net/ipa is v3.1+ only and has no sdm660
+# data table, so it is switched off: one IPA owner per device, and the two
+# drivers never claim the same node.
+CONFIG_QCOM_IPA2_LITE=y
+# CONFIG_QCOM_IPA is not set

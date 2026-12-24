@@ -1,0 +1,30 @@
+From: shifu <shifu@hermes.local>
+Subject: [PATCH] iommu/arm-smmu-qcom: keep only the IPA uC child in the identity domain
+
+What: adds qcom,ipa-smmu-uc-cb to qcom_smmu_client_of_match, so the IPA
+microcontroller context bank (anoc2_smmu 0x19C2) keeps an identity mapping.
+
+Why: the uC stream must stay identity because modem firmware owns those
+addresses.  The AP stream (0x19C0) must NOT be identity: with IPA 2.6L the
+first TX then raises a BAM HRESP while the BAM reads the second word of the
+descriptor FIFO, followed by IPA BAD_SNOC_ACCESS (1DKT8H patch 16, lavender).
+This is the net of that author's patches 03 and 16, reduced to the one line
+that survives, and it is the only change this series makes outside
+drivers/net/ipa2-lite and the device tree.
+
+Conflict rule: the IPA 2.x driver here binds qcom,ipa-lite-v2.6 and
+drivers/net/ipa2-lite, never qcom,ipa, so the mainline GSI-era ipa driver
+(drivers/net/ipa, v3.1+) keeps its own compatible and both may be built.
+CONFIG_QCOM_IPA is nevertheless switched off in kernel/config-additions for
+wayne, so only one IPA driver is ever present on this device.
+
+Test: compiled and booted on wayne (see the README).
+
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -408,6 +408,7 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ .compatible = "qcom,adreno" },
+ 	{ .compatible = "qcom,adreno-gmu" },
+ 	{ .compatible = "qcom,glymur-mdss" },
++	{ .compatible = "qcom,ipa-smmu-uc-cb" },
