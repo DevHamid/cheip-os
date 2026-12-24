@@ -3171,3 +3171,53 @@ wall-charger measurement, not a code change. (b) `shell/src/system.rs:1129`
 diagnostic line shows an empty vbus on wayne; the battery level itself is
 already generic (`system.rs:20-31`) and works. (c) An 80% smart-charge limit
 for wayne would be the lavender daemon's job, not this loop's.
+
+## 24 December 2026 — boot wedge after warm reboot: root cause found, fix staged
+
+**Boot wedge (task t_2042d514).** The phone did not come back after a warm
+reboot and stayed unreachable (~21 min) until a force power-cycle. Evidence
+this run: the running system *is* reachable on its read-only status page
+(http://172.16.42.1/log.txt; saved to
+/workspaces/t_2042d514/cheip-kmsg-www.txt): kernel `7.2.15-sdm660`
+`#3-xiaomi-wayne` (booted at phone-clock 18:38 UTC), USB gadget network up at
+t+2.3 s, "[pmOS-rd]: Trying to mount subpartitions for 10 seconds..." at
+t+3.3 s, subpartitions mounted t+5.9 s, root (loop0p2,
+UUID 70fc6b79-...) mounted t+8.9 s — that boot was clean. cheip-kmsg-prev.log
+(rotated at the 14:27 force reboot) ends with normal EXT4 unmounts; wayne has
+no pstore/ramoops, so a wedged initramfs boot leaves no log anywhere.
+
+Root cause (hypothesis): stage-1 `mount_subpartitions()` in
+`main/postmarketos-initramfs/init_functions.sh` (version 3.12.9-r0; verified
+byte-identical to pmaports main — cheip-os carries no initramfs customization)
+runs `fdisk -l` and `losetup -Pf` with no deadline, inside a 10 s outer window
+that is checked only after the full partition scan. After a warm reboot the
+eMMC controller can be dirty (sdhci/sdhci-msm has no shutdown hook); a block
+layer op inside that scan blocks in D state and never returns. USB networking
+is configured *before* the scan, so ping answers while telnetd/sshd/getty
+never start — matching "ping alive, everything else dead, until power cycle".
+Not proven (no wedged-boot log exists — that is the pstore gap).
+
+Mitigation: `0001-initramfs-bound-blocking-probes.patch` (in
+/opt/data/cheip-os-work/t_2042d514/) adds a `timed_run()` helper and bounds
+`fdisk` (25 s), `losetup` (10 s), every `blkid` (4 s), `fsck` (20-45 s) and
+the root `mount` (15 s). A stuck probe is killed; the initramfs then reaches
+`fail_halt_boot()` → `debug_shell()` → telnetd on 172.16.42.1:23 within ~40 s
+instead of wedging forever. Patch applies cleanly to pmaports main
+(git apply --check OK), syntax checked (bash -n; dash -n fails identically on
+the original at the pre-existing process substitution in setup_log), and
+`timed_run()` smoke-tested under dash (kills sleep 100 after ~6 s, rc 124;
+passes true/exit statuses through).
+Deploy needs a pmbootstrap build of postmarketos-initramfs, a port-images CI
+boot image, a p58 flash with readback md5, and a coordinated warm-reboot soak
+with other workers — owner's call before any flash.
+
+Also found this run (access regression, blocks the live phase): the sanctioned
+password-SSH path (`cheip@172.16.42.1`, password via wayne-connect.sh ssh) does
+not work — port 22 answers `dropbear_2026.95`, publickey-only, which shadows
+sshd.pam on that address. `system/cheip-remote` starts that dropbear whenever
+`/var/lib/cheip/remote-on` exists (Settings > Developer options > USB repair
+access), authorising only keys/claude-dev.pub; no private key for it is in this
+environment. Wayne is also the only device package missing
+`/var/lib/cheip/remote-off` (lavender and nitrogen install it). Nothing was
+read or written on the phone while access was unclear. The warm-reboot soak
+cannot run until shell access returns.
