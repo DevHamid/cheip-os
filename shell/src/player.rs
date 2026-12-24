@@ -279,7 +279,7 @@ mod tests {
         let wait = |p: &Player, what: &str, done: &dyn Fn(&Player) -> bool| {
             let t = Instant::now();
             while !done(p) {
-                assert!(t.elapsed() < Duration::from_secs(10), "{what}: stuck at {}", secs(p));
+                assert!(t.elapsed() < Duration::from_secs(10), "{what}: stuck at {}", secs(&p));
                 p.poll();
                 std::thread::sleep(Duration::from_millis(20));
             }
@@ -287,16 +287,16 @@ mod tests {
         wait(&p, "start", &|p| secs(p) > 1.0);
         for play in [true, false] {
             p.set_playing(false);
-            let at = secs(p);
+            let at = secs(&p);
             crate::system::SOUND_ROUTE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             p.set_playing(true);
             assert!(p.back.get().is_some(), "opened again");
-            assert!((secs(p) - at).abs() < 0.2, "the place stays meanwhile: {} {at}", secs(p));
+            assert!((secs(&p) - at).abs() < 0.2, "the place stays meanwhile: {} {at}", secs(&p));
             p.set_playing(play);
             wait(&p, "open again", &|p| p.back.get().is_none());
             let state = p.playbin.state(gst::ClockTime::from_seconds(10)).1;
             assert_eq!(state, if play { gst::State::Playing } else { gst::State::Paused });
-            assert!((at - 0.2..at + 1.5).contains(&secs(p)), "from {at} to {}", secs(p));
+            assert!((at - 0.2..at + 1.5).contains(&secs(&p)), "from {at} to {}", secs(&p));
             if play {
                 wait(&p, "goes on", &|p| secs(p) > at + 0.3);
             }
