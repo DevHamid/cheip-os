@@ -174,8 +174,9 @@ the API-33 image used earlier. GrapheneOS's GmsCompat still exists only on
 `17`/`17-qpr2` (Android 17), so this is a **one-release backport A17 -> A16**,
 which is far smaller than the earlier A17 -> A13 question. The reference
 implementation is the A17 LineageOS port by coffeegrind123
-(`cancunf-lineage24-hardened`, pinned at `018a2c35e5`): 482 patch files, of
-which 270 across 32 AOSP repos are mapped into `ci/waydroid-gmscompat/series.yaml`.
+(`cancunf-lineage24-hardened`, pinned at `405b45ad09`): 504 patch files, of
+which 292 across 33 AOSP repos are mapped into
+`ci/waydroid-gmscompat/series.yaml`.
 
 1. **Can the framework be rebuilt on GitHub Actions?** The *patch gate* - clone
    the needed LineageOS repos and apply the series to measure conflicts - fits a

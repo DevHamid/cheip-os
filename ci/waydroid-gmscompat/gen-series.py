@@ -41,6 +41,7 @@ TARGETS = {
     "build_blueprint": "build/blueprint",
     "build_make": "build/make",
     "build_soong": "build/soong",
+    "frameworks_av": "frameworks/av",
     "frameworks_base": "frameworks/base",
     "frameworks_native": "frameworks/native",
     "frameworks_opt_telephony": "frameworks/opt/telephony",

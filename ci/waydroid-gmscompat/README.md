@@ -12,7 +12,7 @@ into the Waydroid system image.
 
 | file | what it does |
 |---|---|
-| `gen-series.py` | reads the reference A17 port and writes `series.yaml` (270 patches, 32 repos) |
+| `gen-series.py` | reads the reference A17 port and writes `series.yaml` (292 patches, 33 repos) |
 | `series.yaml` | the ordered patch inventory, each patch mapped to its AOSP repo and GrapheneOS source commit |
 | `apply-series.sh` | applies the series to a tree, strictly: a conflict stops that repo and is reported |
 | `patch-gate.sh` | clones LineageOS repos at one branch and runs `apply-series.sh` - the cheap "how far is A17 from A16" experiment |
