@@ -2404,6 +2404,281 @@ not evaluated yet (card t_129712b8).
   t_fe338a5e (vibration + flash LEDs), t_c9dfd71b (GPS),
   t_129712b8 (Ydnerr video-decoder intake).
 
+## 24 December 2026 - IIO sensors: accelerometer, gyroscope and compass measured on hardware; the light sensor is not exposed and the shell cannot read the buffers
+
+Card `t_143f4c69` (checklist tiles 16-19). Read-only probe through
+`wayne-connect.sh ssh` on kernel `7.2.15-sdm660` (uptime 19 h 36 m at the first
+capture, 20 h 23 m at the second, same boot - no reboot, no flash). There is no
+Android baseline capture in this repo - `android-baseline.sh` has never been run
+against stock - so the pass/fail thresholds are the CHECKLIST ones: `|a|` about
+9.81 m/s2, `|w|` under 0.2 rad/s, `|B|` 0.25-0.65 gauss.
+
+**Corrected 24 December 2026, 17:24 UTC** after an independent review of this
+section: the sampling-frequency restore, the proximity rate and the light
+root cause below were wrong in the first version and are now backed by the
+driver source (`qcom_smgr.c`, `qcom_smgr_prox.c`, `qmi/sns_smgr.h`) plus a
+second capture on the same boot. The measured accel/gyro/compass values did not
+change.
+
+### Device map
+
+`/sys/bus/iio/devices/` holds six devices; four are the ADSP sensor manager
+(`qcom_smgr`, platform `5-54`):
+
+| node | `name` | what it is | interface |
+|---|---|---|---|
+| iio:device0 | `pm660-rradc` | PMIC ADC: battery current/resistance, temps | `in_*_raw` + `in_*_scale` |
+| iio:device1 | `800f000.spmi:pmic@0:adc@3100` | PMIC ADC: die/therm channels | `in_temp*_input` |
+| iio:device2 | `qcom-smgr-prox` | proximity, LiteOn LTR578 | buffer only |
+| iio:device3 | `qcom-smgr-mag` | AKM AK09918 magnetometer | buffer only |
+| iio:device4 | `qcom-smgr-gyro` | Bosch BMI120 gyroscope | buffer only |
+| iio:device5 | `qcom-smgr-accel` | Bosch BMI120 accelerometer | buffer only |
+
+`/var/log/cheip-kmsg.log` lists seven sub-sensors in the ADSP catalog: BMI120
+accelerometer `0x00,0`, BMI120 temperature `0x00,1`, BMI120 gyroscope `0x0a,0`,
+BMI120 temperature `0x0a,1`, AK09918 magnetometer `0x14,0`, and **LiteOn LTR578
+twice**: `0x28,0` and `0x28,1` are the *primary and secondary data types of one
+sensor* (the driver's own catalog print at `qcom_smgr.c:551` shows the identical
+vendor/name string for both), i.e. the proximity and the ambient-light half.
+Only four get an IIO device: the two temperatures and the ALS half do not.
+
+### How they were read
+
+There is no `in_accel_x_raw` on this SoC (documented in the live-debug skill):
+the four DSP sensors expose `in_*_scale`, `in_*_sampling_frequency`,
+`in_mount_matrix` and `scan_elements/*`, and data only comes out of the char
+device once the channels and the buffer are enabled:
+
+```sh
+D=/sys/bus/iio/devices/iio:device5
+for f in $D/scan_elements/*_en; do echo 1 > $f; done   # root only
+echo 20 > $D/buffer/length
+echo 1 > $D/buffer/enable
+dd if=/dev/iio:device5 bs=24 count=20 | od -An -v -tx1   # 3 x s32 + pad + 8 B ts
+echo 0 > $D/buffer/enable
+for f in $D/scan_elements/*_en; do echo 0 > $f; done
+```
+
+Record size is 24 B for accel/gyro/mag (`le:s32/32` x3, 4 B padding, 8 B
+timestamp at offset 16) and 16 B for prox (one `le:u32/32`, 4 B padding,
+timestamp at offset 8). A read with a byte count below one record returns
+nothing at all - `dd bs=16` against the accelerometer gives 0 bytes, which reads
+exactly like a dead sensor.
+
+**The timestamp is an ADSP tick counter, not nanoseconds.** `metadata.timestamp`
+is a `u32` (`qmi/sns_smgr.h:135`) and the driver hands it to
+`iio_push_to_buffers_with_timestamp()` unchanged (`qcom_smgr.c:335-338`) while
+the SMGR tick runs at 32.768 kHz (`#define SMGR_TICKS_PER_SECOND 32768`,
+`qcom_smgr.c:24`), so **one tick is 30.5 us** and a consumer that reads it as ns
+is off by 32768x. Rate arithmetic has to be done on the raw ticks: accel/gyro
+81-82 ticks = 2.5 ms (400 Hz), mag 655 = 20 ms (50 Hz), prox 2622 = 80 ms
+(12.5 Hz).
+
+### Measured values (20 records each; delivered 400 Hz accel/gyro, 50 Hz mag, 12.5 Hz prox)
+
+| sensor | node | scale | measured | verdict |
+|---|---|---|---|---|
+| Light (`sensor.light`) | none | - | no `in_illuminance*` file anywhere under `/sys/bus/iio/devices/`; the ALS reading itself does arrive (prox record offset 4, 143-149) | **FAIL - not exposed as a channel** |
+| Proximity (`sensor.proximity`) | iio:device2 | -7.62e-7 (offset 0.05) | `values[0]` (offset 0) = 0 in all 40 samples (two captures); `values[1]` (offset 4) = ALS, Q16 143.0-149.0 (`0x8f0000`..`0x950000`) | **PARTIAL - streams at 12.5 Hz, near/far unverified** |
+| Accelerometer (`sensor.accel`) | iio:device5 | 1.5258e-5 | `\|a\|` mean **9.635** m/s2 (second capture 9.634), min 9.503, max 9.679; axes mean (0.2234, 0.0941, -9.6315) m/s2 | **PASS** |
+| Gyroscope (`sensor.gyro`) | iio:device4 | 1.5258e-5 | `\|w\|` mean **0.0090** rad/s, max 0.0161; axes mean (-0.0060, 0.0001, -0.0061) rad/s | **PASS** |
+| Compass (`sensor.compass`) | iio:device3 | 1.5258e-5 | `\|B\|` mean **0.4466** gauss, min 0.4295, max 0.4610; axes mean (-0.0793, 0.0267, 0.4386) gauss | **PASS** |
+
+The rates in that table are what the ADSP actually delivered (measured from the
+record timestamps), not what `in_*_sampling_frequency` claimed - see finding 1.
+
+All three motion sensors also carry the same `in_mount_matrix`
+(`0, -1, 0; -1, 0, 0; 0, 0, 1`), so the device axes are a 90 degree pair swap of
+the chip axes; gravity lands on raw z (-9.63 m/s2), i.e. the phone was face-down
+or face-up with the sensor Z axis vertical, and `|a|` is 1.8 % under 9.81.
+That 1.8 % is reported, not explained: it can be the phone's attitude, the
+ADSP's calibration, or both, and one sample set cannot separate them.
+
+### Findings that are not about the sensors themselves
+
+1. **`in_*_sampling_frequency` is a driver-side cache: it reads 0 whenever no
+   stream is running, and writing it never changed the delivered rate.**
+   `qcom_smgr_iio_read_raw()` returns `data_types[0].cur_sample_rate`
+   (`qcom_smgr.c:385`). `write_raw()` stores that value and, if the buffer is
+   already enabled, re-sends the buffering request (`qcom_smgr.c:436-444`) - but
+   the request never reads it: the ENABLE path derives `sample_rate` from the
+   sensor's own native rate table, capped by `max_sample_rate`
+   (`qcom_smgr.c:241-252`), and the function ends by copying that local back into
+   the cache (`qcom_smgr.c:302`). On the DELETE path the local is still 0, so
+   **every buffer stop zeroes all four files**. Re-measured 2026-12-24 17:04 and
+   17:24 UTC, same boot (uptime 20:23): prox, mag, gyro and accel all read `0`
+   with `buffer/enable` 0 and every scan element 0 - the normal idle state, not
+   damage. The earlier "restored 25/50/400/400 and verified" line was wrong twice
+   over: that restore is not durable, and the value never controlled the stream.
+   The write is accepted and reads back (`echo 100 >
+   in_proximity_sampling_frequency` -> `100`), yet the capture taken with 100
+   configured still delivered 12.5 Hz (2621-2623 ticks per record), so the ADSP
+   was asked for the sensor's native maximum either way. Whether that maximum is
+   itself 12.5 Hz, or the ADSP halves a 25 Hz request, is not readable from
+   sysfs - the driver does not log the QMI rate table - so the delivered rate is
+   the only fact here.
+2. **The shell cannot open the sensor buffers.** The char nodes are
+   `crw------- root root` (`244,2`..`244,5`) and no udev rule relaxes them
+   (`grep -l iio /etc/udev/rules.d/*` - none). The shell runs as `cheip`
+   (`ps -o user,pid,args`: `cheip 24485 /usr/bin/cheip-shell`) and
+   `sudo -u cheip test -r /dev/iio:device5` answers `NOT-readable`. So the
+   `/dev/iio:deviceN` fallback in `shell/src/ctl_rotate.rs` cannot open the
+   accelerometer on this device even though the sensor streams fine for root -
+   a permission gap, not a sensor fault. `/var/log/cheip-shell.log` has no
+   rotate/accel line either, so the failure is silent.
+3. **There is no light-sensor consumer either.** `iio-sensor-proxy` is not
+   installed (`/usr/libexec/iio-sensor-proxy` absent, `apk info -e
+   iio-sensor-proxy` empty) and there is no SensorProxy D-Bus policy in
+   `/usr/share/dbus-1/system.d/`, so `ctl_bright.rs`'s
+   `sensorproxy::light_lux()` route is dead as well; adaptive brightness falls
+   back to the clock. So both halves of `sensor.light` are missing: the kernel
+   declares no illuminance channel (finding 4) and userspace has nothing that
+   would read one.
+4. **The light reading already arrives inside the proximity stream - the FAIL is
+   a channel-declaration gap, not a missing device.** `qcom_smgr_prox.c:15-40`
+   declares exactly one data channel (`IIO_PROXIMITY` at `scan_index` 0, `u32`)
+   plus the timestamp at `scan_index` 3, and the buffering request asks for
+   `SNS_SMGR_DATA_TYPE_PRIMARY` only (`qcom_smgr.c:258-260`). The report handler
+   then hands the whole `u32 values[3]` array
+   (`struct sns_smgr_buffering_report_sample`, `qmi/sns_smgr.h:139-145`) to
+   `iio_push_to_buffers_with_timestamp()` (`qcom_smgr.c:335-338`), so the record
+   carries `values[0]` at offset 0, **`values[1]` - the secondary data type of
+   the same `0x28` sensor, i.e. the ALS half - at offset 4**, and the timestamp
+   at offset 8. In both captures that word is Q16 (`SMGR_VALUE_DIV` 65536,
+   `qcom_smgr.c:25`): 143.0-148.0 at 16:51 and 143.0-149.0 at 17:24
+   (`0x8f0000`..`0x950000`; `0x910000` = 145.0), an ordinary indoor
+   illuminance that drifts with the room, while `values[0]` stayed 0 in all 40
+   samples. Unit caveat: 143-149 is the ambient-light data type's own value,
+   whose ADSP unit is lux; no lux meter was used, so it is plausible, not
+   calibrated. Surfacing `sensor.light` is therefore a prox-driver change
+   (declare an `IIO_ILLUMINANCE` channel and request both data types), not a new
+   device or a firmware gap - and it still needs a userspace consumer
+   (finding 3).
+   Cross-check against the parity-matrix run of the same day (`t_f420405f`),
+   which reads the missing `qcom/sensors/sns.reg-xiaomi,wayne` registry file as
+   the cause of the absent ALS channel: the source rules that out as the
+   mechanism. `qcom_smgr_prox.c` has a fixed channel list with no illuminance
+   entry, so no firmware file can make one appear, and the ALS value is already
+   in the record. The missing registry file is still a real gap worth fixing -
+   it is what carries per-device calibration - it is just not why
+   `sensor.light` is absent.
+
+### What this does not prove
+
+- No Android baseline: the thresholds above are the CHECKLIST's, not the stock
+  ROM's own readings.
+- No proximity or light stimulus was applied (no writes to the device beyond the
+  buffer enable/disable needed to sample and one `sampling_frequency` write, and
+  no physical access), so near/far behaviour is unverified and the ALS number is
+  not calibrated against a lux meter - 143-149 is what the ambient-light data
+  type reports, in its own (lux) unit.
+- No motion stimulus: accel and gyro were read at rest only, in one phone
+  attitude.
+
+
+
+## 24 December 2026 - owner screenshots: Skia smooth, glyph corruption persists
+
+Owner sent three screenshots from the phone (attached to card t_a12b67f9):
+
+- Notes app: overlay `Skia - 37 fps - cpu 13 ms`, purple background, text fragmented
+  into wrong strokes; the blue `New` button and clock `16:19` render correctly.
+- Calculator: overlay `Skia - 47 fps - cpu 12 ms`, keypad labels fragmented/rotated
+  (app layout is rotated; glyphs are corrupted anyway), app logo garbled.
+- About phone / changelog list: overlay `Skia - 51 fps - cpu 9 ms`, list text
+  fragmented but mostly grey-legible.
+
+Conclusion: animation is smooth now but the glyph corruption is NOT the FemtoVG
+renderer. It survives on Skia (linuxkms-skia-opengl, Adreno 512 FD512, host Mesa
+26.3.2-r0), so the fault sits in the shared freedreno/Mesa text-atlas path
+(sdm660-mainline/linux#244, Mesa issue #8442) or the shell's atlas use.
+Cards updated: t_a12b67f9 (owner evidence + screenshots), t_81e3fadf (raised to
+priority 95: FD_MESA_DEBUG A/B + verify running Mesa), t_4b5194dc (gfx-triage,
+priority 80), t_96e7c6a7/t_8eb5e841 (priorities 85/84), t_aeb81065, t_f0eb937c.
+## 24 December 2026 - parity matrix: the research2 checker run against the phone over SSH (run0 upstream, run1 adapted)
+
+Card `t_f420405f`. `sdm660-mainline-research2.zip` ships `scripts/parity-check.sh` (23 KB,
+CHECKLIST tiles A/B/C) and `scripts/android-baseline.sh`. Both runs below are on kernel
+`7.2.15-sdm660 #3` (uptime 19 h 37 m), through `wayne-connect.sh ssh` only; identity gate
+before any write: `androidboot.serialno=884402d` (`/proc/cmdline`), kernel `7.2.15-sdm660`,
+model `Xiaomi Mi 6X`. Result files: `research/parity/run0/`, `research/parity/run1/`.
+
+### Transport, not a port
+
+`parity-check.sh` runs ON the phone and only needs `adb` for the baseline directory that
+`android-baseline.sh` produces (`parity-check.sh:7`, `bv()` `:38`). So: base64-push the script
+through the wrapper, verify `md5sum` on the phone, run it as root with a `SUDO_ASKPASS` file
+(dmesg + the sensor char devices are root-only), pull `tar -czf - | base64` back. `--active`
+was NOT used (its mobile-data ping starts the path that asserts the modem firmware, `:8-9`)
+and neither was `--suspend` (`:10`, risky on this handset).
+
+### Totals (from summary.txt)
+
+| run | script | PASS | FAIL | WARN | SKIP | MANUAL | automated |
+|---|---|---|---|---|---|---|---|
+| run0 | `parity-check.sh` unmodified | 27 | 16 | 4 | 3 | 7 | 62 % |
+| run1 | `parity-check-ssh.sh` | 39 | 13 | 6 | 4 | 8 | 75 % |
+
+The 12-check difference is not a fix to the phone; it is the script's board assumptions
+(see below). Tile-by-tile status and parity levels are in [PARITY-MATRIX.md](PARITY-MATRIX.md).
+
+### Seven board edits (`tools/parity/parity-check-ssh.sh`, delta in `parity-check-ssh.patch`)
+
+1. `:51` `grep -q '^mmcblk0$'` - this kernel numbers the eMMC `mmcblk1`; accept `mmcblk[0-9]+`.
+2. `:146` `[ -s /proc/asound/cards ]` - procfs `st_size` is 0, so a working card 0 `X6X` was
+   reported "no ALSA cards"; use `-r` plus a card-line match.
+3. `:170` touch regex lacks the panel controller here, `nt36672a-ts`; add `nt[0-9]{3,5}`.
+4. `:281` the 1.5 s `a530_pm4.fw failed with error -2` is retried and succeeds at 53 s
+   ("from new location"); ignore the pre-rootfs attempt.
+5. `:249-263` every sensor check reads `in_*_raw`, which these ADSP-backed `qcom-smgr-*`
+   devices do not expose; record `sensor.*.hw` from the device `name` instead of claiming the
+   hardware is absent.
+6. `:249-263` and actually measure them with `tools/parity/iio-buffered-read.py`:
+   `|a|` 9.648 m/s2 (27 samples), `|w|` 0.00276 rad/s, `|B|` 0.51 gauss (separate reads).
+7. `:150` `alsaucm listcards | grep -q .` matches the failure text `list is empty`, so a card
+   with no usable profile reported PASS; filter it and quote the
+   `snd_use_case_mgr_open ... -2` error.
+
+`iio-buffered-read.py` also pins the record layout that a naive reader gets wrong: 24 B for
+accel/gyro/mag (3 x `s32` + 4 B pad + 8 B ts at offset 16) and 16 B for prox. Verified on the
+wire with six 24-byte reads (`x,y,z,0,ts_lo,ts_hi`). A cumulative-offset reader without the
+alignment hole reads garbage frames while still returning plausible magnitudes. Also:
+`in_*_sampling_frequency` is 0 until a session sets it, and a buffer enabled at 0 Hz yields
+nothing - the reader sets 20 Hz and restores frequency, `buffer/enable` and every `*_en`
+(verified back to 0 after every run).
+
+### What the matrix says (run1, per tile)
+
+PASS: device info, Bluetooth controller, vibration node, touch device, display connector +
+backlight, buttons, accelerometer, gyroscope, compass, GPU node + Mesa freedreno, CPU OPPs,
+deeper idle, thermal zones, RTC, kernel log health. WARN: Wi-Fi (1 SSID, `country 00`, no
+connect test), charging port (no `typec` class), battery (no `charge_full*`, so no health %),
+audio (no usable UCM profile), light+proximity (proximity streams but near/far untested; light
+channel not exposed), firmware loads (2). FAIL: cellular ModemManager + data netdev, camera
+sensor, both flash LEDs, fingerprint, face unlock (and the `sensor.*` sysfs ids by design, see
+edit 5). MANUAL: VoLTE, multitouch, colour/burn-in, camera quality, button presses, face enrol.
+
+### Findings
+
+- **No Android baseline exists and one cannot be captured on this handset.** `adb devices` is
+  empty, ChiepOS is the installed system, and `android-baseline.sh` reads `getprop`/`dumpsys`/
+  `pm list features` (`android-baseline.sh:14-47`). Capturing it means flashing stock Android
+  over p61, which this card forbids. A Waydroid container is not a substitute (host kernel
+  sysfs + virtualised HALs would fabricate the numbers). Consequence: `baseline.env` is empty,
+  `battery.vs_android`/`cpu.max_vs_android`/the `nfc` gate never fire, and **no tile is claimed
+  at level C or B** - B needs the outstanding human steps too.
+- **Flash LEDs are absent from `/sys/class/leds`** (only `mmc1::`), so `flash.rear`/`flash.front`
+  fail for lack of an LED class device; the `REAR_LED`/`FRONT_LED` overrides at `:213-214`
+  cannot help either.
+- **`qcom/sensors/sns.reg-xiaomi,wayne` is missing** (`Direct firmware load ... failed with
+  error -2`, 18.8 s). The ADSP still enumerates all seven sub-sensors, but the ALS half gets no
+  IIO channel - which is exactly the `sensor.light` FAIL. Check the firmware package for the
+  file under another name before blaming the driver.
+- **Compass is flaky back-to-back**: four standalone reads succeed, the in-run sample (third
+  sensor in sequence) missed 3 x 8 s windows. Recorded as WARN; no sensor fault claimed.
+- **The phone's own `mmcli -L` is still "No modems were found"** with remoteproc1
+  (`mba.mbn`) running and no `wwan/rmnet/ipa` netdev - unchanged from `MODEM.md`.
+
 ## 24 December 2026 - one-tap screen-off control (PR #28), and the stale Android launch that held the timeout
 
 Owner report: the phone stays awake, and there is no obvious button to turn the

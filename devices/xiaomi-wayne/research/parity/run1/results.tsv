@@ -1,0 +1,70 @@
+device.model	PASS	Xiaomi Mi 6X
+device.soc	PASS	xiaomi,wayne qcom,sdm660 
+device.kernel	PASS	7.2.15-sdm660
+device.ram	PASS	3594 MiB
+device.storage	PASS	eMMC mmcblk1 present
+device.cmdline	PASS	no cpuidle.off
+wifi.iface	PASS	wlan0
+wifi.scan	PASS	1 SSIDs seen
+wifi.regdom	PASS	country 00: DFS-UNSET
+fw.load	WARN	2 firmware load failures (see fw-load-failures.txt)
+bt.adapter	PASS	hci0 
+cell.modem_fw	PASS	modem remoteproc running
+cell.mm	FAIL	ModemManager running but no modem (rmtfs/tqftpserv/qrtr?)
+cell.data_dev	FAIL	no mobile-data netdev (IPA 2.6L not working)
+volte	MANUAL	VoLTE needs IMS registration; compare Android (baseline HAS_VOLTE_FEATURE=); no open IMS stack is known for this device (inference)
+nfc	SKIP	N/A: this phone has no NFC hardware (owner-confirmed)
+charge.supply	PASS	charger supply registered
+charge.online	PASS	charger online
+charge.typec	WARN	no typec class
+usb.udc	PASS	udc: a800000.usb 
+battery.node	PASS	qcom-battery cap=6% status=Charging v=3648184uV i=-138183uA temp=388
+battery.sane	PASS	capacity/voltage in plausible range
+battery.health	WARN	charge_full/charge_full_design not exposed (Android shows health %)
+audio.cards	PASS	 0 [X6X ]: sdm660 - Xiaomi Mi 6X;
+audio.playback	PASS	2 playback devices
+audio.capture	PASS	2 capture devices
+audio.ucm	WARN	no usable UCM profile (alsaucm listcards: ALSA lib main.c:1805:(snd_use_case_mgr_open) [error.ucm] failed to import hw:0 use case configuration -2   list is empty )
+audio.active	SKIP	use --active for tone + mic test
+vibra.node	PASS	input force-feedback device present
+touch.device	PASS	N: Name="nt36672a-ts"
+touch.multitouch	MANUAL	run: libinput debug-events (or evtest), touch 5 fingers + edges + corners; every point must track
+display.conn	PASS	card1-DSI-1 1080x2160
+display.backlight	PASS	backlight 1638/4095
+display.colour	MANUAL	show full-screen R,G,B,W,K fills + gradient; compare with Android side by side. Burn-in/ghosting needs a human
+camera.sensor	FAIL	CAMSS up but no sensor entity (CCI/sensor driver/DT)
+camera.capture	SKIP	needs --active and libcamera 'cam'
+camera.quality	MANUAL	compare focus, exposure, colour and flicker against Android photos of the same scene
+flash.rear	FAIL	no rear flash/torch LED (see leds.txt)
+flash.front	FAIL	no front flash LED found (see leds.txt; set FRONT_LED=name if named differently)
+buttons.devices	PASS	N: Name="pm8941_pwrkey";N: Name="pm8941_resin";N: Name="gpio-keys";
+buttons.press	MANUAL	run evtest; press POWER, VOL+, VOL-: expect KEY_POWER(116) KEY_VOLUMEUP(115) KEY_VOLUMEDOWN(114)
+sensor.light	FAIL	no ambient light IIO sensor
+sensor.proximity	FAIL	no proximity IIO sensor
+sensor.light_prox_manual	MANUAL	cover the top of the screen: proximity must change; shine a light: illuminance must rise
+sensor.accel	FAIL	no accelerometer IIO device
+sensor.gyro	FAIL	no gyroscope IIO device
+sensor.compass	FAIL	no magnetometer IIO device
+sensor.accel.hw	PASS	qcom-smgr-accel present at /sys/bus/iio/devices/iio:device5 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+sensor.gyro.hw	PASS	qcom-smgr-gyro present at /sys/bus/iio/devices/iio:device4 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+sensor.compass.hw	PASS	qcom-smgr-mag present at /sys/bus/iio/devices/iio:device3 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+sensor.proximity.hw	PASS	qcom-smgr-prox present at /sys/bus/iio/devices/iio:device2 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+sensor.light.hw	WARN	qcom_smgr enumerates LiteOn LTR578 ALSPS but no illuminance channel is exported to IIO
+sensor.accel.measured	PASS	|x|=9.647637 m/s2 over 27 buffered samples (in_accel)
+sensor.gyro.measured	PASS	|x|=0.002755 rad/s over 13 buffered samples (in_anglvel)
+sensor.compass.measured	WARN	buffered read of in_magn returned no sample
+sensor.proximity.measured	MANUAL	in_proximity=0.050003 (buffered read); cover/uncover needs a human
+bio.fingerprint	FAIL	fingerprint sensor exists (owner-confirmed) but no driver/reader bound. Android props: run android-baseline.sh
+bio.face_camera	FAIL	face unlock needs the front camera working first (camera.sensor not PASS)
+bio.face_stack	FAIL	no face-auth stack (howdy + PAM) installed
+bio.face	MANUAL	enroll a face, lock, unlock; also test photo-spoof rejection. Android's 2D face unlock and a PAM face stack are not security-equivalent (inference)
+gpu.node	PASS	render node present, no GPU errors (2 fw loads from new location)
+gpu.mesa	PASS	Mesa freedreno renderer
+cpu.freq	PASS	2 policies with multiple OPPs
+cpu.idle	PASS	deeper idle states entered (cpuidle.txt)
+thermal.zones	PASS	12 zones (Android: )
+suspend.avail	PASS	mem sleep: [s2idle]
+suspend.cycle	SKIP	use --suspend (risky)
+rtc	PASS	rtc0 present
+dmesg.errors	PASS	0 error-level lines
+probe.deferred	PASS	no deferred probes (or debugfs not mounted)

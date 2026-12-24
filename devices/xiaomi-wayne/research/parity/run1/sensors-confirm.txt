@@ -1,0 +1,11 @@
+# wayne sensors - confirmatory buffered reads (2026-12-24, kernel 7.2.15-sdm660 #3)
+# command: sudo python3 /tmp/iio-read.py <dev> <chan> <n>
+# gyro, four consecutive reads (handset at rest on a desk):
+DEVICE qcom-smgr-gyro in_anglvel n=21 axes=in_anglvel_x,in_anglvel_y,in_anglvel_z scale=0.000015258 mean=0.002703 median=0.002639 min=0.000898 max=0.007654
+DEVICE qcom-smgr-gyro in_anglvel n=21 axes=in_anglvel_x,in_anglvel_y,in_anglvel_z scale=0.000015258 mean=0.003015 median=0.003313 min=0.001360 max=0.004547
+DEVICE qcom-smgr-gyro in_anglvel n=21 axes=in_anglvel_x,in_anglvel_y,in_anglvel_z scale=0.000015258 mean=0.003292 median=0.003003 min=0.000898 max=0.006549
+DEVICE qcom-smgr-gyro in_anglvel n=21 axes=in_anglvel_x,in_anglvel_y,in_anglvel_z scale=0.000015258 mean=0.003076 median=0.003167 min=0.000564 max=0.009173
+DEVICE qcom-smgr-accel in_accel n=19 axes=in_accel_x,in_accel_y,in_accel_z scale=0.000015258 mean=9.638256 median=9.633887 min=9.572784 max=9.677728
+DEVICE qcom-smgr-mag in_magn n=17 axes=in_magn_x,in_magn_y,in_magn_z scale=0.000015258 mean=0.512989 median=0.515864 min=0.499056 max=0.523511
+# note: the in-run gyro sample (0.363745 rad/s) caught the handset while it was moving;
+# the four reads above, taken immediately afterwards with the phone still, are 0.0027-0.0033 rad/s.

@@ -6,6 +6,31 @@ the phone.
 
 ---
 
+## 24 December 2026 — the first full scorecard for the phone
+
+- **The phone has now been measured against a written checklist, all at once, instead of one feature at a time.** The checklist has 20 tiles — the same ones the "Manual Test" app on Android walks you through — plus a handful of system-level items. The run took about a minute and left a recorded result for every line.
+- **39 of the 52 automated checks pass**, up from 27 when the same script was run unmodified (the first run measured the script as much as the phone). Everything below is measured, not estimated.
+- **Working:** the phone identifies itself correctly, the screen is driven at its real resolution with working brightness, touch responds, the buttons exist, vibration exists, the battery gauge reads sensibly, the charger is detected, the speaker and microphone hardware are both present, Bluetooth's controller is up, Wi-Fi sees networks, the graphics chip runs on real drivers, the processor scales its frequency, deeper sleep states are used, twelve temperature sensors report, and the motion sensors measure gravity, rotation and the Earth's magnetic field within the ranges a phone should.
+- **Not working, and this is the honest list:** the whole cellular side (the modem firmware runs but the system sees no modem and no data connection), the camera (the camera hardware block is up but no image sensor is recognised), **both flash lights** (the phone's flash channels are not exposed to the system at all, so nothing can switch them), the fingerprint reader, face unlock, and the light sensor.
+- **The light sensor has a concrete cause now.** The sensor processor knows about the light-and-proximity chip, but the file that tells it how to register the light channel is missing from the installed firmware set. That is a packaging gap, not a hardware one.
+- **One thing cannot be claimed: "same as Android".** The reference for that would be a recording taken on the phone while it still ran Android. It does not run Android any more, and taking that recording would mean wiping the phone back to Android first. So every result here is measured against the checklist's own physical targets, not against Android's numbers, and nothing is marked as Android-equivalent.
+- **Nothing on the phone was changed to produce this.** The checker is read-only; the only writes were switching sensor channels on and off to read them, and those were put back.
+
+---
+
+## 24 December 2026 — the phone's motion sensors work; the light sensor still does not
+
+- **Tilting and turning are measured properly.** The accelerometer read 9.64 m/s² of gravity at rest against the 9.81 m/s² expected — within 2 %, the usual difference for a phone lying on a surface. The gyroscope sat at 0.009 rad/s, far under the 0.2 rad/s that counts as still. The compass read 0.45 gauss, comfortably inside the 0.25–0.65 gauss of the Earth's field in a room.
+- **The sensors themselves are three chips behind the phone's audio/modem processor**: a Bosch BMI120 for movement, an AKM AK09918 for the compass, and a LiteOn LTR578 that does both light and proximity. All four sensor channels are readable, but only by the system account, not by the desktop shell.
+- **So auto-rotate still cannot work, and this time the reason is permissions, not hardware.** The sensor device files are readable only by the system, while the desktop shell runs as an ordinary user. Nothing in the system grants it access, and nothing logs the refusal, so the failure is completely silent.
+- **The light sensor is the one piece that is genuinely missing — but the reading is already arriving.** The phone has one, the processor that drives the sensors knows about it, and its brightness value comes down the wire every time the proximity sensor reports: about 144 in the test, which is ordinary room light. What is missing is the label: the kernel never declares a brightness channel for it, so nothing in the system can read it, and the small helper that would translate it into a standard reading is not installed either. Adaptive brightness therefore still follows the clock: bright by day, dim at night.
+- **Proximity is half-proven.** Its channel streams and reports "nothing detected", but whether it flips when you put a hand over the top of the phone has not been tested — that needs a person and a hand, not a remote read. It also delivers about 12 readings a second, not the rate the settings file claims, and changing that setting changes nothing: the kernel always asks the sensor for its own top rate and reports what comes back.
+- **Nothing was changed on the phone to find this out** beyond switching the sensor channels on and off to take a reading. They are off again and the stream setting is back to zero, which is the kernel's normal resting value — it re-reads the sensor's own rate the next time a reading is asked for.
+- **What would move this forward:** a rule that lets the desktop shell read the sensor devices (fixes auto-rotate), and installing that small sensor helper plus exposing the light channel (fixes adaptive brightness). Both are changes to the system image, not to the kernel.
+- **Correction to the scorecard entry above, measured after it was written:** the missing sensor-registry file is a real gap, but it is not what hides the brightness reading. The reading is already coming through with the proximity sensor and the kernel just never labels it as brightness — so the fix is a small kernel change plus the sensor helper, not only a firmware file.
+
+---
+
 ## 24 December 2026 — the Mi 6X port has been sent to Cheip OS itself
 
 - **The port is no longer only in our copy of the project.** To become an official device, the work has to be offered to the main Cheip OS repository, not only kept in ours. That has now happened.
@@ -997,6 +1022,8 @@ stay on the to-do list. The README and the device's public "what works" list
 were corrected to match what the phone actually shows today.
 
 Still on 24 December: the phone's build was run with the newest fixes from the other porters folded in (Bluetooth file receiving, better Bluetooth sound routing, browser graphics retry, screen staying on while a video plays). The build first stopped because a compiler was too old for the newest system libraries; the fix from Ydnerr's branch is now in and the build was started again. The official pull request #407 was refreshed and marked ready for the project owner to review. The Kanban board also gained six new blocked cards for work that was missing (Android's graphics library version, a full feature parity test matrix, sensors, vibration and flash, GPS, and one video branch to inspect).
+
+Owner check on 24 December: with the new screen program the animations finally feel smooth (37 to 51 frames per second, processor time 9 to 13 ms per frame), but letters on screen are still scrambled, so the problem was never only the old screen program - it is in the graphics driver's text drawing path. Single-change tests with the driver debug flags are queued as the next worker job.
 
 ## 24 December 2026 - a one-tap way to switch the screen off, and a timeout that no longer waits for Android
 
