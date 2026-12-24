@@ -78,3 +78,78 @@ Remaining steps:
 - Android layer (Waydroid, when started): `dumpsys SurfaceFlinger | grep -m1
   GLES:` must read `freedreno, FD512, Mesa`; `dumpsys gfxinfo <pkg>` for
   frame timing.
+
+## Frame pacing under Skia: what is measured, and the experiments that decide it
+
+Owner report 2026-12-24 (after the Skia deploy): animation is smooth in general,
+but the home screen still drops an occasional frame when navigating or opening an
+app. Target: a steady 60 fps on a 60 Hz panel (16.7 ms per frame).
+
+### Live reads (serial 884402d, `7.2.15-sdm660`, `#3-xiaomi-wayne`, boot of 22 Dec)
+
+| read | value |
+|---|---|
+| renderer | `Using Skia OpenGL renderer`, `backend linuxkms-skia-opengl, renderer GPU` |
+| `/var/lib/cheip/shell.env` md5 | `dbd0090f1b2e5a446d9ec7f5124a8212` (the Skia branch of the if-chain, `SLINT_SCALE_FACTOR=3`) |
+| `/run/user/10000/cheip-frames.txt`, wake + unlock + swipe | `skia frames: cpu 21.9 ms, interval 28.2 ms` |
+| same file, previous shell process (17:12 UTC) | `skia frames: cpu 14.8 ms, interval 25.1 ms` |
+| GPU devfreq `5000000.gpu` | `simple_ondemand`, 19.2 MHz idle, table 19.2 / 160 / 266 / 370 / 465 / 588 MHz |
+| CPU | `cpufreq-dt` + `schedutil`, policy0 300M-1.82G, policy1 300M-2.34G (cluster 1 reading 1.88 GHz while otherwise idle) |
+| input stalls | `libinput error: ... client bug: event processing lagging behind by 270ms` (worst of the run) |
+| home pages | `pages = 1` (4 apps + 4 dock icons) — a page-turn swipe has no animation to measure on this unit |
+
+`cheip-frames.txt` is the file the "Skia - N fps - cpu N ms" overlay parses
+(`shell/src/controller.rs:4523-4545`); it is written every 120 frames by
+`shell/vendor/i-slint-backend-linuxkms-1.19.1/renderer/frame_stats.rs` and holds
+**averages only** — no percentiles, no max, no count over budget. `cpu` is the
+render thread's own CPU time (`CLOCK_THREAD_CPUTIME_ID`); `interval` is wall time
+between frame starts, gaps of 250 ms or more dropped.
+
+Reading those numbers: 21.9 ms of *thread CPU* per frame is already 1.3x the
+16.7 ms panel period before any GPU time is counted, so raising GPU clocks cannot
+fix the average on its own. The wall interval (28.2 ms, about 35 fps) also
+includes the vsync wait that `SkiaRendererAdapter::new_opengl` installs as its
+pre-present callback (`display.drm_output.wait_for_page_flip()`,
+`renderer/skia.rs:175-182`) — which is why a frame that overruns by a few ms
+lands on the *next* vblank instead of slightly late.
+
+### Already ruled out by reading the code (no device time needed)
+
+- **Blurred shadows are already off on the GPU path.** `shell/src/main.rs:53` sets
+  `Theme.flat = true` whenever the backend name contains `skia` or `femtovg`, and
+  every `drop-shadow-blur` in `shell/ui/` is `(Theme.lite || Theme.flat) ? 0px :
+  Npx`. What is left is the folder card and sheet edges, not the home grid.
+- **The wallpaper is not blurred per frame.** `Style.wp-blur` is computed once per
+  wallpaper (`shell/src/style.rs:362-380`, `FULL_BLUR` cache) and drawn as a
+  full-screen `Image` with `image-fit: fill; image-rendering: smooth`
+  (`shell/ui/screens.slint:297`) — a scaled GPU draw, not a runtime blur.
+- **Clocks do scale.** Both CPU clusters reach their top rates and the GPU table
+  reaches 588 MHz (previous triage), so "stuck clocks" does not explain a
+  CPU-side 21.9 ms.
+
+### Ranked hypotheses, one run each
+
+| # | hypothesis | experiment | what changes if true |
+|---|---|---|---|
+| 1 | the render thread is CPU-bound in the Skia/freedreno command path (draw count per frame), so no frame fits 16.7 ms | baseline `perf-frames.sh`, then the same run with one element group of the animating screen hidden | per-frame `cpu` falls and `interval` approaches 16.7 ms |
+| 2 | GPU ramp lag: `simple_ondemand` sits at 19.2 MHz and the flip-wait eats the ramp | same run with `min_freq` 370 MHz, then `performance` | `interval`/p95 fall while `cpu` is unchanged |
+| 3 | the little cluster stays low during transitions (schedutil), so input and render wake late | same run with policy0 on `performance` | p99/max and the libinput lag lines fall |
+| 4 | the 270 ms stall belongs to one path (screenshot, unlock, app launch) rather than to steady cost | one animation per run | one animation shows the stall, the others do not |
+
+Instrument: `tools/perf-frames.sh` — run as root through `wayne-connect.sh`. It
+wakes the panel (a blanked screen ignores touches and the shell draws nothing),
+unlocks, drives the quick-settings sheet open and closed, prints the shell's own
+stats, computes p50/p95/p99/max/mean and the missed-vblank count from the
+`drm:drm_vblank_event_delivered` tracepoint, and samples GPU/CPU clocks every
+100 ms so a ramp can be lined up against the frames.
+
+### State: blocked on the handset
+
+The phone dropped off the PC's USB at 18:58:43 UTC in the middle of the run
+(`usb 4-1.2.1: USB disconnect` immediately after `SerialNumber: cheip-735`; no
+re-enumeration, no adb entry, no 172.16.42.x interface on the PC — only the
+owner's ImmortalWrt unit, `deadbeef001155`, is attached). A boot that hangs
+before the gadget comes up looks identical from here, and there is no remote way
+in without USB. Runs 2-4 are **not measured**; nothing in this section claims a
+fix, and the 21.9 ms above is an average from one 120-frame window, not a
+distribution.
