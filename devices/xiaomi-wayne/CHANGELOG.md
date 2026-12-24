@@ -995,3 +995,5 @@ through the phone's own graphics chip (freedreno FD512, not the slow software
 fallback). Wi-Fi is still disconnected and the microphone is still off; those
 stay on the to-do list. The README and the device's public "what works" list
 were corrected to match what the phone actually shows today.
+
+Still on 24 December: the phone's build was run with the newest fixes from the other porters folded in (Bluetooth file receiving, better Bluetooth sound routing, browser graphics retry, screen staying on while a video plays). The build first stopped because a compiler was too old for the newest system libraries; the fix from Ydnerr's branch is now in and the build was started again. The official pull request #407 was refreshed and marked ready for the project owner to review. The Kanban board also gained six new blocked cards for work that was missing (Android's graphics library version, a full feature parity test matrix, sensors, vibration and flash, GPS, and one video branch to inspect).

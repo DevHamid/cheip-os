@@ -2351,3 +2351,53 @@ Started the session on the phone as `cheip` with
 - `/proc/cmdline` carries no `cpuidle.off`; `/sys/power/mem_sleep` = `[s2idle]`.
 - `device.json` works/missing and `README.md` refreshed from this probe
   (commit 93ef0f3).
+
+## 24 December 2026 - upstream fixes taken, PR #407 ready for review, CI build fix
+
+### Shared-system intake merged into fork main (887edb1)
+
+Branch `intake/ydnerr-2026-12-24` was merged into `main`; every pick was
+`git cherry-pick -x` with the original author and source sha kept:
+
+- `a1ae646` Ydnerr - Files: take what a paired device sends with Bluetooth (OBEX receive)
+- `a726a65` Ony Octavianto (mas-ony) - shell: new sounds follow the Bluetooth headphones at once (PR #410, source #297)
+- `37b0af6` Ony Octavianto (mas-ony) - Bluetooth: a mono sound plays on both sides of the headphones (PR #411)
+- `3c64197` Ydnerr - Browser: one start cut short no longer turns the GPU off for good (PR #413)
+- `40966f6` Ydnerr - The screen stays on while an app plays a video (idle-inhibit)
+
+Skipped as already in main: android-windows, ended-apps, linux-sandbox,
+hardware-keys, nav-keys/touch-off-panel, qs-smooth/qs-test, and the
+rolex-only / lk2nd / clang branches. `ydnerr/video-decoder` (`facbfc7`) is
+not evaluated yet (card t_129712b8).
+
+### PR #407 (DevHamid:upstream/wayne-port -> cheipstudio-cmyk/cheip-os)
+
+- Branch rebuilt as upstream `main` `7dc9c94` + `devices/xiaomi-wayne/` only
+  (`fda0b4b`); `tools/device_check.py devices/xiaomi-wayne` ok.
+- Body refreshed with the 2026-12-24 evidence and the PR marked **ready for
+  review** (was draft). Upstream CI re-run queued on the new head.
+
+### Combined CI build and the clang/GCC-16 failure
+
+- Dispatched `port-images.yml` run 51606668585 on main `887edb1`
+  (ui=cheip, runner ubuntu-24.04). `shell-aarch64` failed inside
+  `skia-bindings v0.157.0`: Ubuntu clang 18 cannot parse the Alpine edge
+  sysroot's libstdc++ 16.2.0 headers (`atomic_wait.h:55 __builtin_popcountg`
+  undeclared, `stl_iterator.h:1337` incomplete type). The image job failed
+  only because the `port-shell-aarch64` artifact never existed.
+- Took Ydnerr's `clang-gcc16` fix (`4e4f8e3`) with `cherry-pick -x`; conflict
+  in `scripts/cross-env.sh` resolved by keeping the fork's
+  `BINDGEN_EXTRA_CLANG_ARGS` (`$CXXINC`) and probes and adding
+  `LIBCLANG_PATH=/usr/lib/llvm-23/lib`; `scripts/cross-sysroot.sh` now
+  installs clang/llvm 23 from apt.llvm.org and symlinks clang/clang++.
+  Commit `843b7b0` on main; re-dispatched as run **51617290522**.
+
+### Kanban board
+
+- Completed: t_c7ea1a70 (Waydroid freedreno live proof), t_65cf2efb (build
+  dispatch covering the wayne image).
+- Comments with 2026-12-24 evidence on t_f0eb937c, t_aeb81065, t_e692c436.
+- New blocked cards: t_7f183b96 (Android Mesa 26.0.8 provenance),
+  t_f420405f (research2 parity matrix), t_143f4c69 (IIO sensors),
+  t_fe338a5e (vibration + flash LEDs), t_c9dfd71b (GPS),
+  t_129712b8 (Ydnerr video-decoder intake).
