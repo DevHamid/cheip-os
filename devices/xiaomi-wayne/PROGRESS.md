@@ -3272,3 +3272,66 @@ SIM contents (never reached `mmcli -m 0`), calls (audio — separate task),
 data sessions (IPA — separate task). No flash, reboot or write was performed
 on the phone for this check; every line above came from read-only probes over
 the USB cable.
+
+## 2026-12-24 (late) — baseline triage captured from the phone's own status page
+
+Card `t_dfda7cce` (owner gate). No flash was performed and none was needed: the phone
+is already running an installed ChiepOS rootfs, so the card's "prove the rootfs mounts"
+half is answered from the kernel's own record of this boot. Shell access is still blocked
+(dropbear key-only on `172.16.42.1:22`, section above), so everything below came over
+`http://172.16.42.1/log.txt` — the page `system/cheip-www` rebuilds every 20 s. Full text:
+`devices/xiaomi-wayne/triage/2026-12-24-baseline.txt`; raw page kept beside it.
+
+**Rootfs mount, proven** (boot 2026-12-24 18:38:38 UTC, `7.2.15-sdm660 #3-xiaomi-wayne`):
+
+```
+[    5.946205] [pmOS-rd]: Mount subpartitions of /dev/mmcblk1p61
+[    5.959122]  loop0: p1 p2
+[    8.675142] [pmOS-rd]: pmOS_root: clean, 17184/704704 files, 728681/1427594 blocks
+[    8.768606] [pmOS-rd]: Mount root partition (/dev/loop0p2) to /sysroot (read-write) with options defaults
+[    8.900172] EXT4-fs (loop0p2): mounted filesystem 70fc6b79-3ac6-4db8-a76d-1367e63658bf r/w with ordered data mode.
+[    8.942291] [pmOS-rd]: Switching root
+[   20.018502] EXT4-fs (loop0p2): re-mounted 70fc6b79-3ac6-4db8-a76d-1367e63658bf.
+```
+
+The cmdline's `pmos_root_uuid=70fc6b79-…` matches that filesystem, `Switching root`
+follows, and telnet :23 stays closed (no debug shell) — the mount is a fact of this boot.
+`NOCHANGE: partition 2 could only be grown by -1109` / `The filesystem is already
+1427594 (4k) blocks long` says the rootfs fills p61: more space needs a bigger image,
+not a resize.
+
+**New defect in the same log — the DPU's RCG rejects its rate:**
+
+```
+[    1.563434] ------------[ cut here ]------------
+[    1.563480] mdp_clk_src: rcg didn't update its configuration.
+[    1.563544] WARNING: drivers/clk/qcom/clk-rcg2.c:136 at update_config+0xe4/0xf8, CPU#2: udevd/171
+   update_config <- clk_rcg2_configure <- clk_rcg2_set_rate_and_parent <- clk_change_rate
+   <- clk_set_rate <- _opp_config_clk_single <- dev_pm_opp_set_rate <- dpu_kms_init [msm]
+   <- msm_drm_kms_init <- msm_drm_bind <- … <- nt36672a_panel_probe
+```
+
+Inference (unproven): `dpu_kms_init()` sets the DPU core clock through the OPP table and
+the `mdp_clk_src` RCG does not accept the configuration, so the driver's own `WARN_ON`
+fires. Non-fatal — `[drm] fb0: msmdrmfb` appears 0.6 s later — but the DPU then runs at
+whatever rate the RCG actually holds. No fix staged; candidate for its own card.
+
+**Rest of the baseline** (evidence lines in the triage file):
+
+| section | observation |
+|---|---|
+| GPU | `adreno 5000000.gpu: GPU speedbin fuse 135 (0x87)`, `dpu hardware revision:0x30020000`; `a530_pm4.fw`/`a530_pfp.fw` fail at 1.6 s (`error -2`, pre-rootfs) then load at 34.0 s (`loaded … from new location`) — the initramfs firmware list works |
+| Wi-Fi | `wcn3990 hw1.0`, firmware `WLAN.HL.1.0.1.c2-00538`, associated with `08:98:bc:9f:04:c0` at 30.6 s; `invalid MAC address; choosing random` (known signature) |
+| modem | MBA booted, `mpss` loaded, `remoteproc1 … is now up` at 24.68 s; ADSP up 19.89 s, CDSP up 19.71 s; no modem-crash / IPA timeout in this boot |
+| audio | `pm8916-wcd-spmi-codec … CODEC Version: 4`, `card0` + `Xiaomi Mi 6X Headset Jack`; udev coldplug misses module files this build does not ship (`snd-soc-core.ko.zst`, `snd-soc-qcom-sdw.ko.zst`, `qcom-vadc-common.ko.zst`) |
+| camera | `qcom_camss` + `i2c_qcom_cci` loaded, `supply vdda not found, using dummy regulator` per CSI port, no sensor entity (no IMX486/IMX376 mainline driver) |
+| power_supply | charger `Charging`, 4.92 V, `CURRENT_NOW=216411` µA; pack `CAPACITY=1`, `TEMP=338`, `CURRENT_NOW=-273925` µA — net still negative at 1 % |
+| thermal | governors `fair_share`/`bang_bang`/`step_wise`/`user_space` registered; `qcom_smgr 5-53 … BOSCH BMI120 Temperature`; no zone temps in dmesg |
+| cpuidle | `cpuidle: using governor menu`; `psci_idle` WFI+retention; no `cpuidle.off=1` in the cmdline |
+| devices_deferred | the page's `== deferred probes` section is empty — nothing deferred |
+| memory | 3594 MiB RAM, 2955 free, swap 3072 (zram re-made 5.5 G → 2.1 G at 25.8 s), load 0.91 |
+| Android | Waydroid log's last session stopped 18:10:44; the page's `lxc=FROZEN` lines belong to the 13:01 session, not a live container |
+
+Still not measurable without a shell: cpufreq/cpuidle/thermal sysfs values (the last live
+cpufreq read, 2026-12-24 03:39 UTC, is quoted in the triage file), `eglinfo` renderer, and
+the FE→BE audio route. The triage file lists the exact commands.
