@@ -3,6 +3,8 @@
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
 ## Unreleased
+- Charging on the Mi 6X: the phone's charging helper now knows this phone's charger and battery by name, so it actually raises the input current limit instead of only logging it - a phone left on a computer's USB port no longer sits at 0% while claiming to charge (the port itself still decides how much it can give)
+- The charger log now lists every power supply, so a plugged-in phone that is not charging says so in one line
 - Sandboxed Google Play on Waydroid, first real step: the project now carries the full list of GrapheneOS changes the Play layer needs, tools that try them against our newest Android base (Android 16), a test that proves the tools behave, and a CI job that reports exactly where the GrapheneOS changes clash with our base - repo by repo, instead of guessing. Building the complete Android image still needs a much bigger machine than GitHub's free runners, so that part only runs on a self-hosted runner; the clash report runs on the free ones
 - The Play Store apps themselves stay ordinary apps (never system-privileged), and the image checker now refuses an image that grants them system powers
 
