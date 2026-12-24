@@ -3482,3 +3482,54 @@ IPv6 link-local address instead:
 `ssh -6 -o BindInterface=enx063bd2649d48 cheip@fe80::3b:d2ff:fe64:9d48%enx063bd2649d48`
 (`sshd.pam`, password auth). Root work on the phone goes through
 `sudo -A` with `SUDO_ASKPASS` pointing at a one-line script.
+
+
+## 2026-12-24 - GmsCompat layer: the base is Android 13, and the build is runner-bound (card t_5dc5c9c7)
+
+The A16 pivot is withdrawn for this device. Evidence read live today:
+
+- `ota.waydro.id/vendor/waydroid_arm64/MAINLINE.json` newest =
+  `lineage-20.0-20261022-MAINLINE-waydroid_arm64-vendor.zip` (147,676,229 B,
+  2026-10-22); system channels are `lineage-20.0` too (`VANILLA`:
+  `lineage-20.0-20260927`). MAINLINE is Android 13, the card keeps that vendor
+  image, so our system image must be Android 13 / API 33.
+- GrapheneOS A13 exists as tags: `2023100300` = `TQ3A.230901.001` (last A13),
+  `2023100800` = `UP1A.231005.007` (first A14);
+  `platform_manifest@2023100300` -> AOSP `android-13.0.0_r75` (merge ancestor).
+- `sn-00-x/lineage-gmscompat` (the series the card names) is "for Lineage 18.1
+  (for microG)", last push 2021-09-24: an Android 11 / microG experiment, not an
+  API 33 sandboxed-Play layer.
+
+Layer derivation, network only, run on the dev box:
+
+```
+extract-a16-layer.py --port /opt/data/cache/scratch/gmscompat-port \
+  --tag 2023100300 --aosp-ref android-13.0.0_r75 --base lineage-20.0 \
+  --out a13-layer --materialize a13-tree --jobs 6
+-> 579 files: NEW 84, TAKE_GOS 106, CLEAN_MERGE 45, CONFLICT 12,
+   TAKE_LOS 33, SAME 90, A17_ONLY 209
+```
+
+(The A16 run for comparison, tag `2026061600`: 174 NEW, 195 TAKE_GOS, 53 clean,
+10 conflict, 64 no-ancestor before the googlesource backoff was added - the 429s
+had been read as "no ancestor".)
+
+Runners, measured with `.github/workflows/runner-probe.yml`:
+
+- `ubuntu-24.04` starts in 9 s: 4 vCPU, 15 GB RAM, 145 GB disk, **89 GB free**,
+  6 h job cap.
+- `ubuntu-latest-4-cores` and `ubuntu-latest-8-cores` stay queued indefinitely:
+  this account has no larger runners.
+
+CI wired this run: `waydroid-gmscompat-layer.yml` (derive, assemble, publish the
+layer as a release asset), `waydroid-gmscompat-build.yml`
+(`mode=sync-probe` measures the synced tree; `mode=build` applies the Waydroid
+patches + the layer and builds `systemimage` only - the vendor image stays on
+ota.waydro.id). `make-layer.sh` and `apply-layer.sh` are self-tested locally
+(idempotent re-apply, refuses a repo the tree lacks).
+
+Open, in order: the 12 A13 conflicts (list in
+`docs/waydroid-gmscompat-feasibility.md`), the A13-native commit list (needs a
+blobless clone per GrapheneOS repo), the full build (needs >= 250 GB and >= 8 h
+of runner), then the on-device proof (`pm path app.grapheneos.gmscompat`, Play
+Store sign-in). Nothing was flashed; the phone was not touched in this run.
