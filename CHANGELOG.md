@@ -2,6 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## Unreleased
+- Sandboxed Google Play on Waydroid, first real step: the project now carries the full list of GrapheneOS changes the Play layer needs, tools that try them against our newest Android base (Android 16), a test that proves the tools behave, and a CI job that reports exactly where the GrapheneOS changes clash with our base - repo by repo, instead of guessing. Building the complete Android image still needs a much bigger machine than GitHub's free runners, so that part only runs on a self-hosted runner; the clash report runs on the free ones
+- The Play Store apps themselves stay ordinary apps (never system-privileged), and the image checker now refuses an image that grants them system powers
+
 ## 0.6.46
 - Quick settings: the handle has its own place, no longer over the brightness slider
 - Files: the volume keys turn a video up and down, and leaving a video frees the sound for everything else
