@@ -12,6 +12,10 @@ on:
       - "shell/**"
       - "translations/**"
       - "RELEASE"
+  # by hand (Actions, Shell (test e screenshot), Run workflow): lets a branch
+  # that is not a PR be rendered, e.g. the picture-in-picture screens that the
+  # PR job does not ask for
+  workflow_dispatch:
 
 concurrency:
   group: shell-${{ github.workflow }}-${{ github.ref }}
@@ -81,6 +85,17 @@ jobs:
           # can delete the asset under another (HTTP 404): try again, and only
           # warn, the build and the tests are what this job checks
           cd .. && for t in 1 2 3; do gh release upload shell-dev screens-apps.zip --clobber && exit 0; sleep $((t * 20)); done; echo "::warning::screens-apps.zip not uploaded"
+      - name: Picture in picture, over the home and over an app
+        # the small window a video keeps when its app is left (Ydnerr's pick,
+        # PR #429 follow-up): the screens the PR job does not render
+        working-directory: shell
+        run: |
+          CHEIP_ONLY=pip cargo run --release --no-default-features --features screens --bin cheip-screens -- ../screens-pip
+          ls -la ../screens-pip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-pip
+          path: screens-pip/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: screens
