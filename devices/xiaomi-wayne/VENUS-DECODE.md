@@ -88,6 +88,14 @@ Sink order matters: the shell owns DRM master, so `kmssink` usually fails with
 `Could not open DRM device`/permission; `fpsdisplaysink` then `fakesink` are the
 useful fallbacks, and the venus IRQ delta is what proves the hardware ran.
 
+GStreamer element expectation: the sdm660 venus driver registers a **stateful**
+v4l2 mem2mem codec (HFI_VERSION_3XX, firmware `qcom/venus-4.4/venus.mdt`), so
+the H.264 decode element is `v4l2h264dec` (gst-plugins-good v4l2 plugin), **not**
+`v4l2slh264dec` — the latter is stateless-only and will not bind to the venus
+node. `gst-inspect-1.0 | grep -i h264` should show `v4l2h264dec`. ffmpeg's
+`h264_v4l2m2m` decoder uses the same stateful m2m path and is the more reliable
+throughput measurement when gstreamer is absent from the image.
+
 ## Open items (nothing below is claimed as verified)
 
 1. **The live run has never executed.** 2026-12-25 08:40 UTC: the only Wayne
