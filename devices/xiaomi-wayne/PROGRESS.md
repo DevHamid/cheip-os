@@ -4572,3 +4572,24 @@ instead of `msleep(100)` in the `input->open()` path. No report is lost: registe
 Both verified with `git apply --check` on `origin/wayne-cheip` and on top of 0018,
 applied in order (0018+0019+0020 reproduces the intended blob), and
 `checkpatch.pl` reports 0 errors / 0 warnings. Not built or flashed.
+
+## 2026-12-25 - The modem is not broken, it is shutting itself down
+
+Live probe of the running phone (`884402d`, `7.2.15-sdm660`, uptime 17701 s): the modem
+remoteproc is `running`, QRTR answers, and `qmicli --uim-get-card-status` reports
+`Slot [1] Card state: 'present'` - **the SIM is readable**. But
+`qmicli --dms-get-operating-mode` returns `'shutting-down'`, and that single state explains
+`not-registered-searching`, `CS: detached`, `PS: detached`, `-128 dBm`, no data, no calls and
+no SMS.
+
+`--dms-set-operating-mode=online` is accepted (`Selected network: '3gpp'`) and the modem falls
+back to `'shutting-down'` about 40 s later on its own. Nothing in userspace is asking it to shut
+down: ModemManager does not manage it at all (`mmcli -L` -> "No modems were found", it needs a
+QMI net port), while `rmtfs`, `tqftpserv` and `qmi-proxy` are up.
+
+Root cause: the modem firmware waits for IPA `init_done`, and there is no IPA on this image - no
+`ipa@14780000` node, no `ipa2_lite` module - because patch **0017 was corrupt** and no image
+could carry it. Evidence: `orch-run-2026-12-25/modem-mode-probe.txt`, analysis in
+`orch-run-2026-12-25/MODEM-SHUTTING-DOWN-ROOTCAUSE.md`. Unblocking step: the repaired patch
+chain (`fix/wayne-kernel-patch-chain`), then boot and re-read the operating mode before
+anything else.
