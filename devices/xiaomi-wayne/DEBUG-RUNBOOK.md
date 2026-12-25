@@ -80,3 +80,63 @@ paste then covers every subsystem.
 recovery zip took on `/sdcard/wayne-backup`. DVFS is the only risky change;
 if the phone hangs at boot after it, that itself answers the OSM/TZ question —
 flash the previous boot back and note it.
+
+## The screen is black but the phone answers: bring the panel back
+
+Owner report 2026-12-25: after a screenshot (Power + Volume Down) the panel went
+black and would not wake. The phone was **not** hung - SSH answered and
+`/usr/bin/cheip-shell` kept running. What the shell left behind:
+
+    /sys/class/graphics/fb0/blank                         = 4   (FB_BLANK_POWERDOWN)
+    /sys/class/backlight/backlight/bl_power               = 4   (panel powered off)
+    /sys/class/backlight/backlight/brightness             = 0
+
+### The writes that do nothing
+
+    echo 0    > /sys/class/backlight/backlight/bl_power      # accepted, panel stays dark
+    echo 2000 > /sys/class/backlight/backlight/brightness    # accepted, panel stays dark
+
+That is what was tried first, and it is not enough: on this phone the panel is
+blanked through the **framebuffer console** (`console=tty0` in
+`deviceinfo_kernel_cmdline`, and `loglevel=4` on purpose so `consoleblank` can
+blank it), and `bl_power` only drives the backlight class device. While
+`fb0/blank` is 4 nothing lights the panel.
+
+### The order that works
+
+As root on the phone (over the PC hop; `sudo -A` with a `SUDO_ASKPASS` file, see
+PARITY-MATRIX.md):
+
+    # 1. unblank the framebuffer - the one write nobody had done
+    echo 0 > /sys/class/graphics/fb0/blank
+    # 2. then the panel's power, then its light
+    echo 0    > /sys/class/backlight/backlight/bl_power
+    echo 2000 > /sys/class/backlight/backlight/brightness
+    # 3. look: 0, 0, <brightness>
+    cat /sys/class/graphics/fb0/blank /sys/class/backlight/backlight/bl_power \
+        /sys/class/backlight/backlight/brightness
+
+If `blank` goes back to 4 within seconds, the console blanked it again (it does
+that after `consoleblank` seconds with nothing printed). Reset its timer, and
+let the shell re-assert the screen:
+
+    printf ' ' > /dev/tty0          # any console write resets the blank timer
+    rc-service cheip-shell restart  # the shell sets screen-on again at start
+
+If the panel is lit but shows the **last frame frozen**, the renderer stopped
+presenting: `rc-service cheip-shell restart`. A snapshot taken from the evdev
+thread used to do exactly that on the Skia backend (`take_snapshot()` off the
+event loop, fixed in PR #43).
+
+### How far this is proven
+
+Steps 1-3 are the same writes the shell now does on every wake
+(`system::set_screen`, `controller::display_wake`, PR #43), and the owner's
+attempt failed because `fb0/blank` was never written. They are **not yet
+confirmed on the handset**: the phone was not on the cable when this was written
+(the USB gadget on the PC was the ImmortalWrt unit, LuCI at 192.168.1.1), so the
+proof is still the owner's next cycle - screenshot, black, power, panel back,
+`fb0/blank` 0, and one of these lines in `/var/log/cheip-shell.log`:
+
+    cheip-shell: display: fb blank was 4, unblanking
+    cheip-shell: screenshot: snapshot in <n> ms
