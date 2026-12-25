@@ -4593,3 +4593,18 @@ could carry it. Evidence: `orch-run-2026-12-25/modem-mode-probe.txt`, analysis i
 `orch-run-2026-12-25/MODEM-SHUTTING-DOWN-ROOTCAUSE.md`. Unblocking step: the repaired patch
 chain (`fix/wayne-kernel-patch-chain`), then boot and re-read the operating mode before
 anything else.
+
+## 2026-12-25 - kernel patch chain repaired (0001-0020 against v7.2.15-sdm660)
+
+Three patches were stale against their own predecessors, one was malformed:
+- 0004 (clk: sdm660 cpu-osm): the sdm630.dtsi:65 hunk still expected
+  `cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>`; 0002 had already shortened that
+  line in all 8 CPU nodes. Regenerated on top of 0001-0003, added lines unchanged.
+- 0011 (pm660l flash LED): appended at wayne.dts EOF with pre-0009 context (camera nodes);
+  regenerated on top of 0001-0010, same 28 added lines.
+- 0017 (IPA): corrupt - no `diff --git` headers, stray `---`, stale line numbers. Rebuilt from
+  the verified IPA node (`ipa@14780000` before `camss@ca00020`) + `&ipa { status = "okay"; };`,
+  regenerated on top of 0001-0016.
+Verification: clean `git reset --hard v7.2.15-sdm660`, then `git apply` in numeric order ->
+  RESULT: 20/20 patches applied in numeric order to v7.2.15-sdm660
+(0007/0008/0010 needed drivers/media and include/linux/iio checked out in the test worktree.)
