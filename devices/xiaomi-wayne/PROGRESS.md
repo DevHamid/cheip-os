@@ -3824,3 +3824,24 @@ Live verification (dmesg: follower mode -> on_novatek_panel_prepared -> input:
 nt36672a-ts) pending phone shell access (SSH key-gated: dropbear 2026.95
 publickey-only on 172.16.42.1:22 from cheip-remote with only claude-dev.pub
 authorized).
+
+
+## 25 December 2026 - felipecrs intake merged (charging limit + mount matrix)
+
+Branch `intake/felipecrs-2026-12-25` merged into main; all picks
+`cherry-pick -x` with Felipe Santos <felipecassiors@gmail.com> as author:
+
+- `cd8ff6ee53d8` shell: choose where charging stops (Protect battery)
+- `83303f83d1a1` shell: Protect battery shows the kernel's level on every way in
+- `70f9bcd54549` shell: Protect battery says when it pauses, drops a 2nd tap
+- `af7b95b5d4b0` shell: auto-rotate reads the st_accel mount matrix
+- `6171b3952981` shell: the camera's level line follows the mount matrix too
+  (the two mount-matrix commits needed test-layout conflict resolution; original
+  author kept + cherry-pick trailer + Co-authored-by: shifu <shifu@hermes.local>)
+
+Skipped: shell-tablet-upside-down (overlapping tablet/mount-matrix edits),
+sec-tmp / mtp-user / sleep-guards / autosleep-switch / answers-and-fixes (already
+in main), and Lumia/device/release/fork-app branches.
+
+Wayne supports the charging limit (proven by the wayne-openwrt project), so the
+Protect battery toggle applies to this phone.
