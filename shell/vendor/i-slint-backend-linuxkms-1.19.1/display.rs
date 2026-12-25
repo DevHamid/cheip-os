@@ -126,6 +126,23 @@ pub(crate) fn runtime_rotation() -> Option<RenderingRotation> {
     }
 }
 
+/// Cheip OS: the rotation the renderer really draws with - a runtime turn
+/// (auto-rotate) wins over the power-on value of SLINT_KMS_ROTATION.
+/// The touch mapping must use exactly this rotation and nothing else, so a
+/// finger lands on the picture that is on the panel.
+static INITIAL_ROTATION: std::sync::OnceLock<RenderingRotation> = std::sync::OnceLock::new();
+
+pub(crate) fn effective_rotation() -> RenderingRotation {
+    runtime_rotation().unwrap_or_else(|| {
+        *INITIAL_ROTATION.get_or_init(|| {
+            std::env::var("SLINT_KMS_ROTATION")
+                .ok()
+                .and_then(|rot_str| rot_str.as_str().try_into().ok())
+                .unwrap_or(RenderingRotation::NoRotation)
+        })
+    })
+}
+
 impl RenderingRotation {
     /// Touch point on the unrotated screen (logical units, screen w x h) to
     /// the rotated window

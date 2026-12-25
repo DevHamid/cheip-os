@@ -131,7 +131,8 @@ impl FullscreenWindowAdapter {
 
     /// Cheip OS: the shell can turn the screen while running
     fn current_rotation(&self) -> RenderingRotation {
-        crate::display::runtime_rotation().unwrap_or(self.rotation)
+        // the same rotation the touch mapping uses - one source of truth
+        crate::display::effective_rotation()
     }
 
     pub fn set_loop_signal(&self, signal: calloop::LoopSignal) {

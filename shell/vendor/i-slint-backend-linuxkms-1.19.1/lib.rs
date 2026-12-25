@@ -133,8 +133,11 @@ mod renderer {
             match factory(device_opener, requested_graphics_api) {
                 Ok(renderer) => return Ok(renderer),
                 Err(err) => {
+                    if !name.is_empty() {
+                        eprintln!("slint linuxkms backend: {name} renderer failed: {err}");
+                    }
                     renderer_errors.push(if !name.is_empty() {
-                        format!("Error from {} renderer: {}", name, err)
+                        format!("Error from {name} renderer: {err}")
                     } else {
                         "No renderers configured.".into()
                     });

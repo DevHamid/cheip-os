@@ -3025,6 +3025,35 @@ pub fn display_size_env() {
     if i != 1 {
         std::env::set_var("SLINT_SCALE_FACTOR", format!("{:.3}", base * [0.875f32, 1.0, 1.08][i]));
     }
+    // The UI is designed at 360 logical points across the panel width: a
+    // scale pin below that shrinks everything below its designed size
+    // (text and targets at one third on a 1080-wide panel). A stale pin is
+    // not a choice - raise it to the panel's design floor and say so.
+    if let Some(floor) = panel_design_scale() {
+        let current = std::env::var("SLINT_SCALE_FACTOR")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(base);
+        if current < floor {
+            std::env::set_var("SLINT_SCALE_FACTOR", format!("{:.3}", floor));
+            eprintln!(
+                "cheip-shell: scale pin {current} below the panel design floor {floor}, using {floor}"
+            );
+        }
+    }
+}
+
+/// The panel's design scale: 360 logical points across the panel width.
+/// Read from the panel's own mode; nothing when the panel cannot be found.
+fn panel_design_scale() -> Option<f32> {
+    let drm = std::fs::read_dir("/sys/class/drm").ok()?;
+    let card = drm.flatten().find(|e| {
+        e.file_name().to_string_lossy().contains("-DSI-")
+    })?;
+    let modes = std::fs::read_to_string(card.path().join("modes")).ok()?;
+    let width = modes.lines().next()?.split_once('x')?.0.trim().parse::<u32>().ok()?;
+    if width == 0 { return None; }
+    Some(width as f32 / 360.0)
 }
 
 /// A new display size picked in Settings: kept, and on the phone the
