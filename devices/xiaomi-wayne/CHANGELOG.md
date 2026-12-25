@@ -25,6 +25,13 @@ the phone.
 - **What is still not proven: that a sensor actually answers.** That needs one look at the phone's own log after booting an image built from this change, and the phone's remote login stopped answering tonight, so I did not get that look. Until someone reads that log, the cameras are "wired and driven, not yet confirmed alive".
 - **No photo is claimed.** One raw frame is the next milestone and a separate step from a working camera app.
 
+## 25 December 2026 — the camera test itself was wrong; it is fixed and can now be checked without the phone
+
+- **The script that was meant to take the first picture could not have taken one, and I found that out before spending another phone session on it.** It asked the camera for a picture size the camera does not have — this sensor offers only two — so the sensor and the rest of the chain ended up disagreeing, and the phone refuses to start a picture when they disagree. It also asked for the wrong image format, and it left the camera's internal wiring switched on in every possible direction instead of just one.
+- **The phone's first camera slot is not the main camera.** The old test would have looked for a picture on the 20-megapixel rear extra — the first module in the phone's own wiring list — instead of the 12-megapixel rear main. The new test asks the wiring itself which module it is looking at.
+- **The test now proves itself without a phone.** A small model of this phone's camera hardware runs the test on any computer and checks five things: exactly one path switched on, the picture size the sensor really offers, the right image format, a flat picture rejected, and a missing camera device reported. All of them pass. The same model run against the old script ends in "no frame", which is what the phone would have done.
+- **What this is not: a photograph.** The model is a model. The phone ran the older system all day today, so no picture exists yet, and this does not change that.
+
 ## 25 December 2026 — the modem driver source is ready; the phone test waits
 
 - **Mobile data driver, source only.** The kernel half of mobile data on the

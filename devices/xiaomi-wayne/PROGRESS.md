@@ -3718,3 +3718,62 @@ build**, not the old branch artifact, and wrote the on-device test.
 - **Still open:** boot the current `ports` boot image (`fastboot boot`, no
   partition write) on a charged phone and run `cam-bringup.sh`. No frame exists
   yet; this card cannot close on a green build.
+
+## 25 December 2026 — the merged capture test could not have produced a frame
+
+Found offline, in the script PR #19 merged, before spending another phone
+window on it. Three independent faults, each one fatal on its own:
+
+1. **No link management.** `camss_link_entities()` (`camss.c:4953`) creates
+   *every* csiphy->csid (3x4), csid->ispif (4x4) and ispif->VFE-RDI (4x6)
+   link at probe; `camss_parse_ports()` (`camss.c:4820`) only adds the one
+   sensor->csiphy link the DT endpoint names. The old script set formats and
+   streamed without touching the links, so they stayed as the core left them —
+   and with links enabled, the first enabled sensor edge is
+   `imx376 2-001a -> msm_csiphy0`, the rear *extra*, not the rear main.
+2. **The requested size does not exist on the sensor.** The script asked every
+   entity for `1280x960`. imx486 has 4032x3016 and 2016x1508, and
+   `imx486_set_pad_format()` clamps with `v4l2_find_nearest_size()` and then
+   writes `mode->width`/`mode->height` back. Sensor at one size, pipeline at
+   another, and `v4l2_subdev_link_validate()` refuses the stream.
+3. **Wrong fourcc.** `PIXFMT=BG10` is `V4L2_PIX_FMT_SBGGR10` (2x8 pad-high).
+   What this pipeline produces for `SBGGR10_1X10` is `V4L2_PIX_FMT_SBGGR10P`
+   (`camss-vfe.c`, `formats_rdi_8x96`).
+
+Replaced by `tools/cam-bringup.sh` v2: it finds the sensor in the graph, finds
+the csiphy that sensor actually feeds (no assumption about which slot is
+main), turns every other link off and only the four path links on, sets the
+sensor format, reads back the clamped size and propagates *that*, reads the
+V4L2 pixel format from the video node instead of naming it, and refuses to
+report a frame when the file is flat.
+
+**Tested without a phone.** `tools/cam-bringup-harness/run-harness.sh` models
+the SDM660 camss graph (three csiphys, four csids, four ispif lines, two VFEs x
+three RDIs, every cross-link; a sensor that clamps; a stream that fails when
+the two ends of an enabled link disagree):
+
+```
+PASS boot-on: rear main imx486 takes csiphy1/csid1/ispif1/rdi0
+PASS boot-on: exactly one 4-link path left enabled
+PASS boot-on: a frame was written
+PASS boot-off: exactly one 4-link path enabled
+PASS boot-off: a frame was written
+PASS clamp: sensor clamped 1280x960 to 2016x1508
+PASS clamp: pipeline took the clamped size
+PASS clamp: capture used the clamped size and packed 10-bit
+PASS flat: flat frame rejected
+PASS flat: no ^FRAME CAPTURED
+PASS nomdev: missing /dev/mediaN reported
+```
+
+The same model run against the *merged* script (from `origin/main`) ends in
+`NO FRAME`, with 118 links still enabled and the rear extra as the first
+enabled sensor edge. The harness is a model of the driver, not the driver: it
+proves the script's logic, not the silicon.
+
+**Still open (unchanged).** The phone ran the ImmortalWrt 4.19 install all of
+25 December — `lsusb` on the PC hop shows the gadget `iProduct "Wayne M5"`,
+`iSerial deadbeef001155`, USB-ECM `enxcef32c0d6244` at 192.168.1.214 —
+`172.16.42.1` does not answer, and there is no adb or fastboot device, so the
+mainline image could not be booted. One `fastboot boot` of the `ports` boot
+image plus `sh cam-bringup.sh` on a charged phone is the whole remaining step.
