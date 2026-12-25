@@ -139,8 +139,13 @@ jobs:
           curl -fsSL "$url" -o /tmp/layer.tar.gz
           sha256sum /tmp/layer.tar.gz
           mkdir -p /tmp/layer && tar -xzf /tmp/layer.tar.gz -C /tmp/layer
-          # the layer is a per-repo overlay tree: copy it over the checkout
-          bash ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree android
+          # the layer is a per-repo overlay tree: copy it over the checkout.
+          # Paths are relative to the shell's cwd, which this job left inside
+          # android/ in the "Init and sync the tree" step (steps do not get a
+          # fresh cwd): a root-relative ci/... here is exit 127 "No such file
+          # or directory" before the first compile, and --tree android would
+          # mean android/android. Hence ../ci/... and --tree .
+          bash ../ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree .
 
       # Prove the published layer carries what it claims before spending a
       # runner on a build. This is static: no compiler needed.
