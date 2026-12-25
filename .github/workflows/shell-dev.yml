@@ -145,3 +145,45 @@ jobs:
         run: |
           gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
           gh release upload shell-dev cheip-shell-aarch64 cheip-shell-aarch64.sha256 --clobber
+
+  # Same shell with the Skia renderer (Ganesh GLES on freedreno), for wayne.
+  # Skia is built from source for aarch64 musl; published as
+  # cheip-shell-skia-aarch64 next to the FemtoVG binary. The phone runs this
+  # backend (linuxkms-skia-opengl); this job is what lets a renderer change
+  # (e.g. the glFinish before swap_buffers in opengl_surface.rs) reach the phone
+  # without a full system image.
+  build-skia-aarch64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device-skia
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alpine edge aarch64 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # fresh caches after the Ubuntu 26.04 runs left broken ones (10/12)
+          prefix-key: v2-u2404
+          workspaces: shell
+          key: aarch64-skia
+          cache-on-failure: true
+      - name: Build
+        env:
+          # Novagram's Telegram key (my.telegram.org), from the repository secrets
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          sh scripts/cross-shell.sh sysroot cheip-shell-skia-aarch64
+          sha256sum cheip-shell-skia-aarch64 > cheip-shell-skia-aarch64.sha256
+          git rev-parse HEAD > cheip-shell-skia-aarch64.commit
+      - name: Publish (shell-dev prerelease)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
+          gh release upload shell-dev cheip-shell-skia-aarch64 cheip-shell-skia-aarch64.sha256 cheip-shell-skia-aarch64.commit --clobber
