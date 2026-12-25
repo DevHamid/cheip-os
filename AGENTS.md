@@ -16,18 +16,6 @@
 - **Device not detected -> pause and report.** Do not improvise a different transport.
 - `userdata` is never written. `system` (p61) holds the rootfs image; `boot` is p58.
 - Use `wayne-connect.sh` (in the `wayne-live-debug` skill) - it enforces all of the above.
-- **Two Waynes can be attached to the PC at once.** Match them by gadget, not by name:
-  cheip-os is the `cdc_ncm` gadget on `172.16.42.x`; the ImmortalWrt unit is the
-  `cdc_ether` gadget on `192.168.1.x`. `ip route get 172.16.42.1` names the interface.
-
-## Moving files and downloads
-
-- **Download big things on the PC, never across the tailnet.** ROMs, CI artifacts and
-  toolchains come from the internet: fetch them with the PC's own connection, then
-  carry them to the phone over the USB gadget. A tailnet download can be DERP-relayed
-  (painfully slow) and counts against the dev box's egress.
-- Phone `/tmp` is tmpfs: stage and use a file in the same session. Compress multi-MB
-  payloads and verify size AND md5 on both ends before using them.
 
 ## Disk before long work
 
