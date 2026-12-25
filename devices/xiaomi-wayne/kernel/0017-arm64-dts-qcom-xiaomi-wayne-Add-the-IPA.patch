@@ -64,8 +64,8 @@ Co-authored-by: XerlB <XerlB@users.noreply.github.com>
 +++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
 @@ -54,3 +54,7 @@
  &wifi {
-	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
-};
+ 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
+ };
 +
 +&ipa {
 +	status = "okay";

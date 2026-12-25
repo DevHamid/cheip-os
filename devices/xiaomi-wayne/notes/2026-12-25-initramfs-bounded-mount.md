@@ -174,11 +174,14 @@ initramfs and kernel):
 |---|---|
 | 51789505354 (`ddee354`) | patch applied, `RESULT: all checks passed` in the prepare step; died afterwards on `device-xiaomi-wayne: checksum failed` — `wget: HTTP/1.1 503 Backend.max_conn reached` from codeload.github.com |
 | 51791274097 (`e4ad72b`) | patch applied, `RESULT: all checks passed`; died on `linux-xiaomi-wayne: checksum failed` — `wget: HTTP/1.1 429 Too Many Requests` for the kernel tarball |
+| 51792497015 (`cd141f3`) | patch applied, `RESULT: all checks passed`; died in the kernel prepare: `0017-arm64-dts-qcom-xiaomi-wayne-Add-the-IPA.patch` is malformed on main (`patch: **** malformed patch at line 68`) — two context lines lost their leading space in 7144ff0, so **no** image could be built from main since 02:39Z that day |
 
-Both failures are GitHub rate-limiting the runner while several image builds
-ran concurrently, not this change: in both logs the initramfs prepare step
-applies the patches, regenerates the package checksums and runs the simulation
-green before the unrelated package fetch fails.
+The first two failures are GitHub rate-limiting the runner while several image
+builds ran concurrently, not this change: in both logs the initramfs prepare
+step applies the patches, regenerates the package checksums and runs the
+simulation green before the unrelated package fetch fails. The third is a
+pre-existing breakage on main, repaired here (byte-identical to commit 7d55665
+on `fix/camss-sdm660-vfe-vbif`).
 
 {{CI_FINAL}}
 

@@ -4499,5 +4499,13 @@ and `0002-initramfs-stage-markers.patch`.
   are present in the shipped file. It cannot exercise the scan loop itself (that
   gates on `/sys/class/block/<name>/partition`, unfakeable without a root
   chroot) - the handset soak (t_594206d4) is that test.
+- Carried a one-line repair of `kernel/0017-arm64-dts-qcom-xiaomi-wayne-Add-the-IPA.patch`:
+  its second hunk had two context lines without the leading space every context
+  line needs, so `patch` reported `**** malformed patch at line 68` and the
+  kernel package could not prepare at all - main has been unable to build an
+  image since 7144ff0 (02:39Z today), which is what killed the first three CI
+  attempts on this branch. The repair is byte-identical to commit 7d55665 on
+  `fix/camss-sdm660-vfe-vbif` (found independently by that lane), so whichever
+  branch lands second is a no-op merge.
 - CI: pending (see the PR; the image build runs `prepare-aports.sh`, so the sim
   is a build gate, not a side note).
