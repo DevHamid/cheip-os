@@ -21,5 +21,8 @@ pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne
 #
 # Bumping pkgrel by hand is worse than --force: a miss produces the same silent
 # run, and a non-monotonic pkgrel can confuse the package manager. Forcing the
-# two packages this repo actually owns costs minutes and is always correct.
-pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne
+# packages this repo actually touches costs minutes and is always correct.
+# postmarketos-initramfs is here because prepare-aports.sh patches it (the
+# bounded stage-1 probes and the stage markers); --force makes sure the image
+# carries the patched build even if pkgrel handling ever goes wrong.
+pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne postmarketos-initramfs

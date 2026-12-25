@@ -1,0 +1,377 @@
+diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
+index 1516d61..9f7f27b 100644
+--- a/main/postmarketos-initramfs/init_functions.sh
++++ b/main/postmarketos-initramfs/init_functions.sh
+@@ -335,6 +335,82 @@ get_uptime_seconds() {
+ 	awk -F '.' '{print $1}' /proc/uptime
+ }
+ 
++# Emit a boot-stage marker that outlives a wedged boot.
++#
++# The cmdline pins loglevel=4, so the priority-6 (user.info) lines this
++# initramfs logs through logger() only ever reach the kernel ring buffer: they
++# never reach tty0 and never reach the pstore/ramoops console zone, and a hard
++# power-off then destroys them. These markers are written straight to /dev/kmsg
++# as KERN_ERR (level 3): console visible at loglevel=4, therefore also captured
++# by the ramoops console zone. /sys/fs/pstore is not writable, so "persistent"
++# here means "the console recorded it", not "a file was written".
++#
++# The uptime prefix places the stage on the same timeline as the dmesg lines,
++# which is what made the 2026-12-22 reconstruction guesswork.
++stage_mark() {
++	local t
++	t="$(get_uptime_seconds)"
++	echo "<3>$LOG_PREFIX stage: $* (t=${t}s)" > /dev/kmsg 2>/dev/null || true
++	echo "$LOG_PREFIX stage: $* (t=${t}s)"
++}
++
++# Run a command with a hard deadline.
++# $1: deadline in seconds
++# $2..: command and its arguments
++# Prints the command's stdout. Returns the command's exit status, or 124 when
++# the deadline expired.
++#
++# Every block-device probe in stage 1 goes through this helper: fdisk, losetup,
++# blkid, fsck and mount all issue requests that can block forever in kernel D
++# state (e.g. an eMMC whose controller was left dirty by a warm reboot - wayne's
++# sdhci-msm registers no shutdown hook). One such call used to wedge the whole
++# initramfs before fail_halt_boot()/debug_shell() could ever be reached, so the
++# device answered ping on its USB network and nothing else, forever.
++#
++# Two rules make this safe against a task stuck in D state:
++#  - the command's stdout goes to a temporary FILE, never to a pipe: an
++#    abandoned child that still holds the write end of a pipe would keep
++#    "$(timed_run ...)" blocked on EOF, i.e. it would re-create the very wedge
++#    this helper exists to break;
++#  - completion is detected through a status file the child writes, not through
++#    kill -0: an exited child stays a zombie until it is waited for, and kill -0
++#    succeeds on a zombie, so polling that would burn the whole deadline on
++#    every healthy call. An expired child is signalled and abandoned, never
++#    waited for: a task in uninterruptible sleep ignores signals until its
++#    syscall returns, so wait would block indefinitely.
++timed_run() {
++	local deadline="$1"
++	shift
++	local n="${TIMED_RUN_N:-0}"
++	TIMED_RUN_N=$((n + 1))
++	local out="/tmp/timed_run.$$.$n"
++	local p ticks=0 max rc
++	max=$((deadline * 20))
++
++	( "$@" > "$out" 2>/dev/null; echo $? > "$out.rc.tmp" && mv "$out.rc.tmp" "$out.rc" ) &
++	p=$!
++	while [ ! -e "$out.rc" ] && [ "$ticks" -lt "$max" ]; do
++		sleep 0.05
++		ticks=$((ticks + 1))
++	done
++
++	if [ -e "$out.rc" ]; then
++		rc="$(cat "$out.rc")"
++		wait "$p" 2>/dev/null
++	else
++		echo "$LOG_PREFIX ERROR: '$*' still running after ${deadline}s, abandoning it"
++		for c in $(cat "/proc/$p/task/$p/children" 2>/dev/null); do
++			kill -TERM "$c" 2>/dev/null
++		done
++		kill -TERM "$p" 2>/dev/null
++		rc=124
++	fi
++
++	cat "$out" 2>/dev/null
++	rm -f "$out" "$out.rc" "$out.rc.tmp"
++	return "$rc"
++}
++
+ setup_dynamic_partitions() {
+ 	command -v make-dynpart-mappings > /dev/null || return
+ 	attempt_start=$(get_uptime_seconds)
+@@ -355,24 +431,32 @@ setup_dynamic_partitions() {
+ 	done
+ }
+ 
+-mount_subpartitions() {
+-	# skip if ran already (unmerged -extra)
+-	if [ -n "$PMOS_ROOT" ] && [ -n "$PMOS_BOOT" ]; then
+-		return
+-	fi
++# One bounded attempt at subpartition discovery.
++# $1: attempt number (1 = primary, >1 = fallback), $2: attempt window in seconds
++#
++# cheip (card t_dfff6a47): every block probe is wrapped in timed_run(), and the
++# candidate list is rebuilt on each attempt - upstream computes android_parts
++# once, before the loop, so a device node that mdev publishes late (the usual
++# case after a warm reboot) is never looked at. The fallback attempt also drops
++# --direct-io=on: buffered loop I/O goes through the page cache and still works
++# when direct I/O is refused by the controller or the kernel.
++mount_subpartitions_attempt() {
++	local attempt="$1"
++	local wait_seconds="$2"
++	local try_parts android_parts losetup_args x partition partitions part_count
+ 	try_parts="/dev/disk/by-partlabel/userdata /dev/disk/by-partlabel/system* /dev/mapper/system*"
+ 	android_parts=""
+ 	for x in $try_parts; do
+ 		[ -e "$x" ] && android_parts="$android_parts $x"
+ 	done
+ 
+-	local losetup_args="--show -Pf --direct-io=on"
++	losetup_args="--show -Pf --direct-io=on"
++	[ "$attempt" -le 1 ] || losetup_args="--show -Pf"
+ 	if [ -n "$deviceinfo_rootfs_image_sector_size" ]; then
+ 		losetup_args="$losetup_args --sector-size $deviceinfo_rootfs_image_sector_size"
+ 	fi
+ 	attempt_start=$(get_uptime_seconds)
+-	wait_seconds=10
+-	echo "Trying to mount subpartitions for $wait_seconds seconds..."
++	echo "Trying to mount subpartitions for $wait_seconds seconds (attempt $attempt)..."
+ 
+ 	# Subpartition init uses losetup, so make sure the loop module is loaded.
+ 	modprobe loop 2>/dev/null || true
+@@ -382,6 +466,12 @@ mount_subpartitions() {
+ 		partitions="$android_parts $(grep -v "loop\|ram" < /proc/diskstats |\
+ 			sed 's/\(\s\+[0-9]\+\)\+\s\+//;s/ .*//;s/^/\/dev\//')"
+ 		for partition in $partitions; do
++			# Stop probing once this attempt's window is spent: the window used
++			# to be checked only after a full pass over every partition, so a
++			# sick device could run many probes past its deadline.
++			if [ "$(get_uptime_seconds)" -ge $(( attempt_start + wait_seconds )) ]; then
++				break
++			fi
+ 		    # Skip whole disks - only check partitions and logical device-mapper devices for subpartitions
+ 			[ -e "/sys/class/block/$(basename "$partition")/partition" ] || [ -d "/sys/class/block/$(basename "$partition")/dm" ] || continue
+ 			# Count subpartitions and only attempt to probe deeper if there are an expected
+@@ -396,14 +486,13 @@ mount_subpartitions() {
+ 			#   1     2048   499711  243M primary
+ 			#  MBR:
+ 			# /dev/mmcblk0p62p1 *  4,4,1   979,210,2   2048  499711   97664  243M 83 Linux
+-			local part_count
+-			part_count="$(fdisk -l "$partition" 2>/dev/null | grep -cE '^ +[0-9]|^'"$partition")"
++			part_count="$(timed_run 15 fdisk -l "$partition" 2>/dev/null | grep -cE '^ +[0-9]|^'"$partition")"
+ 			# It's probably the right "disk" if it has 2 partitions on it.
+ 			if [ "$part_count" -eq 2 ]; then
+ 				echo "Mount subpartitions of $partition"
+ 				SUBPARTITION_DEV="$partition"
+ 				# shellcheck disable=SC2086
+-				SUBPARTITION_LOOP="$(losetup $losetup_args "$partition")"
++				SUBPARTITION_LOOP="$(timed_run 10 losetup $losetup_args "$partition")"
+ 				if [ -z "$SUBPARTITION_LOOP" ]; then
+ 					echo "WARNING: failed to create loop device for $partition"
+ 					SUBPARTITION_DEV=""
+@@ -416,13 +505,13 @@ mount_subpartitions() {
+ 				if [ -n "$PMOS_ROOT" ]; then
+ 					break
+ 				fi
+-				[ -n "$SUBPARTITION_LOOP" ] && losetup -d "$SUBPARTITION_LOOP"
++				[ -n "$SUBPARTITION_LOOP" ] && timed_run 5 losetup -d "$SUBPARTITION_LOOP"
+ 				SUBPARTITION_DEV=""
+ 				SUBPARTITION_LOOP=""
+ 			fi
+ 		done
+ 		if [ "$(get_uptime_seconds)" -ge $(( attempt_start + wait_seconds )) ]; then
+-			echo "ERROR: failed to mount subpartitions!"
++			echo "ERROR: failed to mount subpartitions (attempt $attempt)!"
+ 			return;
+ 		fi
+ 		sleep 0.1;
+@@ -431,6 +520,49 @@ mount_subpartitions() {
+ 	done
+ }
+ 
++mount_subpartitions() {
++	# skip if ran already (unmerged -extra)
++	if [ -n "$PMOS_ROOT" ] && [ -n "$PMOS_BOOT" ]; then
++		return
++	fi
++
++	# Bounded retry loop with a hard deadline (cheip, card t_dfff6a47).
++	#
++	# Upstream checks its 10 s window only between probes, so a single block op
++	# that never returns wedges stage 1 forever. With every probe bounded, this
++	# wrapper bounds the whole discovery: two ~10 s attempts, a 5 s settle and an
++	# mdev re-scan between them, then a loud marker and return.
++	#
++	# Not calling fail_halt_boot() here is deliberate: a device with a normal
++	# pmOS_boot/pmOS_root layout has no subpartitions at all, so "no subpartitions"
++	# is not an error by itself. wait_boot_partition() owns that verdict - it
++	# polls 30 s and then calls fail_halt_boot() -> debug_shell() (telnetd on
++	# 172.16.42.1:23 plus the ACM getty), the documented recovery path. Net
++	# effect: a wedged boot is reachable in well under a minute instead of never,
++	# and the last completed stage is in ramoops.
++	local attempt=1 settle=5
++	stage_mark "mount_subpartitions: start"
++	while :; do
++		mount_subpartitions_attempt "$attempt" 10
++		if [ -n "$PMOS_ROOT" ]; then
++			stage_mark "mount_subpartitions: root found on attempt $attempt ($PMOS_ROOT)"
++			return
++		fi
++		if [ "$attempt" -ge 2 ]; then
++			break
++		fi
++		echo "ERROR: subpartition mount failed on attempt $attempt, retrying with buffered I/O after ${settle}s"
++		stage_mark "mount_subpartitions: attempt $attempt failed, retrying"
++		sleep "$settle"
++		# The node that was missing on attempt 1 often exists by now.
++		mdev -s 2>/dev/null || true
++		attempt=$((attempt + 1))
++	done
++	echo "$LOG_PREFIX ERROR: failed to mount subpartitions after $attempt attempts!"
++	stage_mark "mount_subpartitions: FAILED after $attempt attempts, boot partition wait follows"
++	return
++}
++
+ # Rewrite /dev/dm-X paths to /dev/mapper/...
+ pretty_dm_path() {
+ 	dm="$1"
+@@ -458,7 +590,7 @@ find_partition() {
+ 	local partition
+ 
+ 	if [ -n "$uuid" ]; then
+-		partition="$(blkid --uuid "$uuid")"
++		partition="$(timed_run 4 blkid --uuid "$uuid")"
+ 		if [ -z "$partition" ]; then
+ 			# Don't fall back to anything if the given UUID wasn't
+ 			# found, it might show up later but if not we should
+@@ -479,12 +611,12 @@ find_partition() {
+ 	fi
+ 
+ 	if [ -z "$partition" ]; then
+-		partition="$(blkid --label "$label")"
++		partition="$(timed_run 4 blkid --label "$label")"
+ 	fi
+ 
+ 	if [ -z "$partition" ] && [ -n "$extra" ]; then
+ 		# check for arbitrary blkid tag
+-		partition="$(blkid --match-token "$extra" | cut -d ":" -f 1 | head -n 1)"
++		partition="$(timed_run 4 blkid --match-token "$extra" | cut -d ":" -f 1 | head -n 1)"
+ 	fi
+ 
+ 	# prettify e.g. /dev/dm-0 to /dev/mapper/userdata1
+@@ -534,7 +666,7 @@ find_boot_partition() {
+ get_partition_type() {
+ 	local partition
+ 	partition="$1"
+-	blkid "$partition" | sed 's/^.*\ TYPE="\([a-zA-Z0-9_]*\)".*$/\1/'
++	timed_run 4 blkid "$partition" | sed 's/^.*\ TYPE="\([a-zA-Z0-9_]*\)".*$/\1/'
+ }
+ 
+ get_mounted_filesystem_type() {
+@@ -546,6 +678,7 @@ check_filesystem() {
+ 	local partition=""
+ 	local status=""
+ 	local type=""
++	local fsck_rc=""
+ 
+ 	partition="$1"
+ 	type="$(get_partition_type "$partition")"
+@@ -554,29 +687,39 @@ check_filesystem() {
+ 	case "$type" in
+ 		ext*)
+ 			echo "Auto-repair and check 'ext' filesystem ($partition)"
+-			e2fsck -p "$partition"
+-			if [ $? -ge 4 ]; then
++			timed_run 450 e2fsck -p "$partition"
++			fsck_rc=$?
++			if [ "$fsck_rc" -eq 124 ]; then
++				echo "ERROR: filesystem check did not finish ($partition)"
++				fail_halt_boot
++			fi
++			if [ "$fsck_rc" -ge 4 ]; then
+ 				status="fail"
+ 			fi
+ 			;;
+ 		f2fs)
+ 			echo "Auto-repair and check 'f2fs' filesystem ($partition)"
+-			fsck.f2fs -p "$partition"
+-			status=$?
+-			if [ $? -gt 4 ]; then
++			timed_run 450 fsck.f2fs -p "$partition"
++			fsck_rc=$?
++			if [ "$fsck_rc" -eq 124 ]; then
++				echo "ERROR: filesystem check did not finish ($partition)"
++				fail_halt_boot
++			fi
++			status=$fsck_rc
++			if [ "$fsck_rc" -gt 4 ]; then
+ 				status="fail"
+ 			fi
+ 			;;
+ 		vfat)
+ 			echo "Auto-repair and check 'vfat' filesystem ($partition)"
+-			fsck.vfat -p "$partition"
++			timed_run 200 fsck.vfat -p "$partition"
+ 			if [ $? -gt 4 ]; then
+ 				status="fail"
+ 			fi
+ 			;;
+ 		xfs)
+ 			echo "Auto-repair and check 'xfs' filesystem ($partition)"
+-			fsck.xfs -p "$partition"
++			timed_run 200 fsck.xfs -p "$partition"
+ 			if [ $? -gt 4 ]; then
+ 				status="fail"
+ 			fi
+@@ -637,7 +780,11 @@ mount_boot_partition() {
+ 	esac
+ 
+ 	# shellcheck disable=SC2086
+-	mount $mount_opts "$partition" "$1"
++	if ! timed_run 15 mount $mount_opts "$partition" "$1"; then
++		echo "ERROR: unable to mount boot partition ($partition)!"
++		splash_set_error "Unable to mount boot partition ($partition)\nhttps://postmarketos.org/troubleshooting"
++		fail_halt_boot
++	fi
+ }
+ 
+ # $1: initramfs-extra path
+@@ -746,7 +893,7 @@ mount_root_partition() {
+ 		btrfs device scan
+ 	fi
+ 
+-	if ! mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
++	if ! timed_run 15 mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
+ 		echo "ERROR: unable to mount root partition!"
+ 		splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
+ 		fail_halt_boot
+@@ -756,7 +903,7 @@ mount_root_partition() {
+ 		umount /sysroot
+ 
+ 		mkdir /stowaway
+-		mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
++		timed_run 15 mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
+ 		mount --bind /stowaway/.stowaways/pmos/ /sysroot
+ 	fi
+ 
+@@ -1373,16 +1520,16 @@ create_logs_disk() {
+ 
+ 	dd if=/dev/zero of=/tmp/logs.img bs=1M count=32
+ 	# The log device used is assumed to be $loop_dev
+-	losetup -f /tmp/logs.img
++	timed_run 10 losetup -f /tmp/logs.img
+ 	mkfs.vfat -n "PMOS_LOGS" "$loop_dev"
+ 	mkdir -p /tmp/logs
+ 	modprobe vfat
+-	mount "$loop_dev" /tmp/logs
++	timed_run 10 mount "$loop_dev" /tmp/logs
+ 
+ 	# Copy logs
+ 	cp /pmOS_init.log /tmp/logs/pmOS_init.txt
+ 	dmesg > /tmp/logs/dmesg.txt
+-	blkid > /tmp/logs/blkid.txt
++	timed_run 10 blkid > /tmp/logs/blkid.txt
+ 	cat /proc/cmdline > /tmp/logs/cmdline.txt
+ 	cat /proc/partitions > /tmp/logs/partitions.txt
+ 	# Include FDT if it exists
+@@ -1433,7 +1580,12 @@ export_logs() {
+ 
+ fail_halt_boot() {
+ 	beebzzr -b 3 -d 250 &
+-	export_logs
++	# Do NOT dump logs here: create_logs_disk() runs losetup and a bare blkid,
++	# i.e. the same block layer that may be wedged and that brought us here.
++	# The debug shell (telnetd on the USB network, getty on the console) must
++	# come up first; the log dump stays available from inside it with
++	# 'pmos_logdump' (handled in the debug_shell() loop).
++	stage_mark "fail_halt_boot: entering debug shell"
+ 	debug_shell
+ 	echo "Looping forever"
+ 	while true; do

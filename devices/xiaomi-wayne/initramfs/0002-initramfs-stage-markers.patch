@@ -1,0 +1,39 @@
+diff --git a/main/postmarketos-initramfs/init.sh b/main/postmarketos-initramfs/init.sh
+index 882dda5..b07e0cc 100644
+--- a/main/postmarketos-initramfs/init.sh
++++ b/main/postmarketos-initramfs/init.sh
+@@ -38,6 +38,7 @@ parse_cmdline < /proc/cmdline
+ setup_log
+ echo "  ❬❬ PMOS STAGE 1 ❭❭"
+ echo "initramfs version: $INITRAMFS_PKG_VERSION"
++stage_mark "stage1: log up, cmdline parsed"
+ setup_firmware_path
+ 
+ # Jump straight to the 2nd stage init if available
+@@ -53,6 +54,7 @@ load_modules /lib/modules/initramfs.load
+ 
+ setup_usb_network
+ start_unudhcpd
++stage_mark "stage1: usb network up ($HOST_IP)"
+ 
+ if [ "$IN_CI" = "false" ]; then
+ 	setup_framebuffer
+@@ -61,13 +63,18 @@ fi
+ # Discover the partitions if they're "subpartitions"
+ # (where the whole disk image is flashed to a partition)
+ mount_subpartitions
++stage_mark "stage1: mount_subpartitions done (root=${PMOS_ROOT:-none})"
+ 
+ # Poll for the boot partition to become available or crash
+ wait_boot_partition
++stage_mark "stage1: boot partition found"
+ mount_boot_partition /boot
++stage_mark "stage1: /boot mounted"
+ extract_initramfs_extra /boot/initramfs-extra
++stage_mark "stage1: initramfs-extra extracted"
+ # /boot is mounted later into the rootfs
+ umount /boot
++stage_mark "stage1: /boot unmounted, switching to stage 2"
+ 
+ # Kill mdev, since it's replaced by udev in the
+ # second stage init

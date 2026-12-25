@@ -6,6 +6,25 @@ the phone.
 
 ---
 
+## 25 December 2026 — a boot that gets stuck now says where it got stuck, and gives up loudly instead of hanging for half an hour
+
+- **What was done:** the first moments of every boot (the part that finds and
+  mounts the phone's storage, before the system itself starts) were written so
+  that a single storage command that never answers hangs the boot forever. That
+  is what happened on 22 December: the phone answered ping but nothing else for
+  21 minutes until it was force-restarted, and because it never got far enough
+  to write a log, nobody could say where it stopped. Every storage step in that
+  phase now has a time limit, the search is retried once with a different
+  method, and each step announces itself in a way that survives a crash, so the
+  next boot can be read afterwards. If the storage really is unusable, the
+  phone now drops into its repair screen (reachable over the USB cable and by
+  `telnet` on the same address) in under two minutes.
+- **What it sounds like to you:** a stuck boot should stop being a silent
+  half-hour; worst case it is a minute or two and then a repair screen that can
+  be talked to. Nothing on the phone was changed or restarted for this — the
+  fix is in the source and in the build, and the 20-reboot stress test that
+  proves it on the handset is still to come.
+
 ## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
 
 - **What was done:** instead of asking the system what speed it had asked the
