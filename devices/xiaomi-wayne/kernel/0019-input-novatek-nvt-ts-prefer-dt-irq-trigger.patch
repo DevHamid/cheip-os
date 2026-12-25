@@ -1,0 +1,128 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DevHamid <devhamid@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 22:39:51 +0000
+Subject: [PATCH] input: novatek-nvt-ts: prefer the DT IRQ trigger over the
+ parameters byte
+
+The IRQ trigger handed to devm_request_threaded_irq() is taken from
+parameters byte 0x0b of the controller. On the Xiaomi Mi 6X (wayne) that
+byte disagrees with the board description, which declares
+interrupts-extended = <&tlmm 67 IRQ_TYPE_EDGE_RISING>, so the requested
+type silently replaces the DTS with firmware data written for the NT11205.
+The trigger is on the reliability path of every report: with IRQF_ONESHOT
+the line stays masked for the whole ~2 ms I2C read, so a level trigger
+costs an extra handler entry per report and an edge trigger that is
+requested where the line idles the other way loses reports.
+
+Read the trigger from the interrupt descriptor with irq_get_trigger_type()
+and prefer it whenever DT specifies one; only fall back to the parameters
+byte when DT has no trigger, which keeps the Acer Iconia One 7 (NT11205)
+working unchanged. IRQF_TRIGGER_* and IRQ_TYPE_* share their values, so
+the existing nvt_ts_irq_type[] table is reused as is. The type actually
+used is logged once when the input device is registered, and a warning is
+emitted when the firmware byte and DT disagree.
+
+Test: not yet on the phone. Expect "IRQ 67 using edge-rising trigger" in
+dmesg once on_novatek_panel_prepared() has run; a disagreement warning
+means the firmware byte says something else and DT won.
+
+Signed-off-by: DevHamid <devhamid@users.noreply.github.com>
+---
+ drivers/input/touchscreen/novatek-nvt-ts.c | 47 +++++++++++++++++++---
+ 1 file changed, 42 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts.c b/drivers/input/touchscreen/novatek-nvt-ts.c
+index dd453b300..35c8991ce 100644
+--- a/drivers/input/touchscreen/novatek-nvt-ts.c
++++ b/drivers/input/touchscreen/novatek-nvt-ts.c
+@@ -10,6 +10,7 @@
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/interrupt.h>
++#include <linux/irq.h>
+ #include <linux/i2c.h>
+ #include <linux/input.h>
+ #include <linux/input/mt.h>
+@@ -47,6 +48,23 @@ static const int nvt_ts_irq_type[4] = {
+ 	IRQF_TRIGGER_HIGH
+ };
+ 
++/* IRQF_TRIGGER_* and IRQ_TYPE_* share their values. */
++static const char *nvt_ts_irq_type_str(unsigned int flags)
++{
++	switch (flags) {
++	case IRQF_TRIGGER_RISING:
++		return "edge-rising";
++	case IRQF_TRIGGER_FALLING:
++		return "edge-falling";
++	case IRQF_TRIGGER_LOW:
++		return "level-low";
++	case IRQF_TRIGGER_HIGH:
++		return "level-high";
++	default:
++		return "unsupported";
++	}
++}
++
+ struct nvt_ts_i2c_chip_data {
+ 	u8 chip_id;
+ };
+@@ -219,7 +237,8 @@ static int nvt_ts_resume(struct device *dev)
+ static int nvt_ts_initial_power_on_and_register_inputdev(struct nvt_ts_data *data)
+ {
+ 	struct device *dev = &data->client->dev;
+-	int error, width, height, irq_type;
++	int error, width, height, fw_irq_type;
++	unsigned int irq_flags;
+ 	const struct nvt_ts_i2c_chip_data *chip;
+ 	struct input_dev *input;
+ 
+@@ -265,17 +284,36 @@ static int nvt_ts_initial_power_on_and_register_inputdev(struct nvt_ts_data *dat
+ 	width  = get_unaligned_be16(&data->buf[NVT_TS_PARAMS_WIDTH]);
+ 	height = get_unaligned_be16(&data->buf[NVT_TS_PARAMS_HEIGHT]);
+ 	data->max_touches = data->buf[NVT_TS_PARAMS_MAX_TOUCH];
+-	irq_type = data->buf[NVT_TS_PARAMS_IRQ_TYPE];
++	fw_irq_type = data->buf[NVT_TS_PARAMS_IRQ_TYPE];
++	/*
++	 * The trigger declared in DT describes how the line is actually wired,
++	 * the parameters byte is firmware data written for the NT11205. Prefer
++	 * DT and only fall back to the parameters byte when DT has no trigger.
++	 */
++	irq_flags = irq_get_trigger_type(data->client->irq);
+ 
+ 	if (width > NVT_TS_MAX_SIZE || height >= NVT_TS_MAX_SIZE ||
+ 	    data->max_touches > NVT_TS_MAX_TOUCHES ||
+-	    irq_type >= ARRAY_SIZE(nvt_ts_irq_type) ||
++	    (!irq_flags && fw_irq_type >= ARRAY_SIZE(nvt_ts_irq_type)) ||
+ 	    data->buf[NVT_TS_PARAMS_CHIP_ID] != chip->chip_id) {
+ 		dev_err(dev, "Unsupported touchscreen parameters: %*ph\n",
+ 			NVT_TS_PARAMS_SIZE, data->buf);
+ 		return -EIO;
+ 	}
+ 
++	if (irq_flags) {
++		if (fw_irq_type < ARRAY_SIZE(nvt_ts_irq_type) &&
++		    nvt_ts_irq_type[fw_irq_type] != irq_flags)
++			dev_warn(dev, "firmware IRQ type %d (%s) disagrees with DT (%s), using DT\n",
++				 fw_irq_type, nvt_ts_irq_type_str(nvt_ts_irq_type[fw_irq_type]),
++				 nvt_ts_irq_type_str(irq_flags));
++	} else {
++		irq_flags = nvt_ts_irq_type[fw_irq_type];
++	}
++
++	dev_info(dev, "IRQ %d using %s trigger\n", data->client->irq,
++		 nvt_ts_irq_type_str(irq_flags));
++
+ 	dev_dbg(dev, "Detected %dx%d touchscreen with %d max touches\n",
+ 		width, height, data->max_touches);
+ 
+@@ -305,8 +343,7 @@ static int nvt_ts_initial_power_on_and_register_inputdev(struct nvt_ts_data *dat
+ 
+ 	error = devm_request_threaded_irq(dev, data->client->irq, NULL,
+ 					  nvt_ts_irq,
+-					  IRQF_ONESHOT | IRQF_NO_AUTOEN |
+-						nvt_ts_irq_type[irq_type],
++					  IRQF_ONESHOT | IRQF_NO_AUTOEN | irq_flags,
+ 					  data->client->name, data);
+ 	if (error) {
+ 		dev_err(dev, "failed to request irq: %d\n", error);

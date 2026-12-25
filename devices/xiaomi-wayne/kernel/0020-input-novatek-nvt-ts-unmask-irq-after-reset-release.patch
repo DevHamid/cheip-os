@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DevHamid <devhamid@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 22:40:32 +0000
+Subject: [PATCH] input: novatek-nvt-ts: unmask the IRQ after reset release,
+ drop the 100 ms open stall
+
+nvt_ts_start() unmasks the interrupt before it takes the controller out of
+reset. While RESET_N is held the NT36672A does not answer on I2C, so an
+interrupt delivered in that window only produces a failed transfer
+("Error reading from 0x00") and, since the handler is requested with
+IRQF_ONESHOT, an immediate re-entry of the threaded handler. It then sleeps
+100 ms before returning, and that sleep is inside input->open(), i.e. it
+blocks libinput's device open on every session start and every resume.
+
+Release reset first, settle, and only then enable_irq(). The 100 ms comes
+from the NT11205 driver, where the parameters block is read immediately
+after reset release; that read happens in probe, and the probe keeps its
+own 100 ms wait. For scan start the controller needs about 10 ms - the
+vendor nt36xxx driver uses usleep_range(10000, 10000) between reset release
+and its first I2C access - so settle with usleep_range(10000, 12000)
+instead of msleep(100). No report can be lost in the shorter window: the
+NT36672A only raises INT while it is scanning with a finger down, and
+register 0x00 is an absolute snapshot of all slots that the handler
+re-reads on every interrupt, so an edge raised while the line is still
+masked costs at most one scan period (~8 ms at 120 Hz) before the first
+event.
+
+Test: not yet on the phone. Expect input->open() to return in ~10 ms and
+no "Error reading from 0x00" in dmesg right after a session start; touch
+must still work after the first open and after a suspend/resume cycle.
+
+Signed-off-by: DevHamid <devhamid@users.noreply.github.com>
+---
+ drivers/input/touchscreen/novatek-nvt-ts.c | 28 ++++++++++++++++++++--
+ 1 file changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts.c b/drivers/input/touchscreen/novatek-nvt-ts.c
+index 35c8991ce..ee81cce47 100644
+--- a/drivers/input/touchscreen/novatek-nvt-ts.c
++++ b/drivers/input/touchscreen/novatek-nvt-ts.c
+@@ -34,6 +34,12 @@
+ #define NVT_TS_MAX_TOUCHES		10
+ #define NVT_TS_MAX_SIZE			4096
+ 
++/*
++ * Time the NT36672A needs after RESET_N release before it answers on I2C;
++ * the vendor nt36xxx driver uses usleep_range(10000, 10000) for this.
++ */
++#define NVT_TS_RESET_SETTLE_US		10000
++
+ #define NVT_TS_TOUCH_INVALID		0xff
+ #define NVT_TS_TOUCH_SLOT_SHIFT		3
+ #define NVT_TS_TOUCH_TYPE_MASK		GENMASK(2, 0)
+@@ -182,9 +188,27 @@ static int nvt_ts_start(struct input_dev *dev)
+ 		return error;
+ 	}
+ 
+-	enable_irq(data->client->irq);
++	/*
++	 * Release reset before unmasking the interrupt: while RESET_N is held
++	 * the controller does not answer on I2C, so an interrupt taken in that
++	 * window only ends in a failed transfer and, because of IRQF_ONESHOT,
++	 * in an immediate re-entry of the threaded handler.
++	 */
+ 	gpiod_set_value_cansleep(data->reset_gpio, 0);
+-	msleep(100); // TODO: is it really needed? probably
++
++	/*
++	 * The NT36672A boots its own firmware from reset release and answers on
++	 * I2C about 10 ms later, and it only raises INT once it is scanning and
++	 * has a report to give. The previous 100 ms was inherited from the
++	 * NT11205 driver, where the parameters block is read straight after
++	 * reset - that read happens in probe, not here. Shortening the settle
++	 * cannot lose a report: register 0x00 is an absolute snapshot of all
++	 * slots that every interrupt re-reads, so a report raised while the
++	 * line is still masked only delays the first event by one scan period
++	 * (~8 ms at 120 Hz).
++	 */
++	usleep_range(NVT_TS_RESET_SETTLE_US, NVT_TS_RESET_SETTLE_US + 2000);
++	enable_irq(data->client->irq);
+ 
+ 	data->running = true;
+ 	return 0;
