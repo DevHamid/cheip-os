@@ -149,6 +149,81 @@ layer is framework code, so the image is the delivery vehicle with the right
 privilege shape, not a working Play stack. Details and the go/no-go gate:
 `docs/waydroid-sandboxed-play.md` §5.
 
+## Starting Android in parallel with the shell ("Ready at start")
+
+Android's cold boot on this SoC is about **98 s** from `lxc-start` to
+`system_server` (measured on the phone, 2026-12-24). "Ready at start"
+(Settings ▸ Android apps, `/var/lib/cheip/android-warm`, off by default) runs
+that boot **while the user is on the home screen**, so the first app tapped
+opens in seconds instead of starting the boot from zero.
+
+The start point is the shell's **first presented frame + 4 s**, not a fixed
+delay: the interface has the machine to itself until it has something on the
+screen, then Android starts behind it. A 60 s fallback keeps the feature alive
+if the first-frame signal never arrives. The 8-minute stop guard is unchanged
+(a container left booting in a loop kept the CPU busy all night once).
+
+Android runs *below* the shell, not beside it:
+
+- container cgroup `cpu.weight` **40** against the shell's **100**
+  (`/sys/fs/cgroup/openrc/lxc.payload.waydroid/cpu.weight`; the `android start`
+  watcher writes it only when the file is writable, so a different cgroup
+  layout on another install costs nothing);
+- `lxc-start` re-niced to 8 and `oom_score_adj` 600, applied by a watcher that
+  waits for the process to exist (the previous loop ran before `lxc-start`
+  existed and hit nothing);
+- no `lxc-attach` in the polling path at all — boot is read from our own
+  `/proc` (`crate::system::android_booted()`).
+
+### The three gates, and why they answer from the disk
+
+Every one of these used to be answered by `lxc-attach` into the container, and
+after a reboot the container is **stopped** — so the answers were "no apps" and
+"not booted" forever, and on a **frozen** container the attach ignored SIGTERM
+and never returned (two were found sitting for four hours, reparented to init).
+
+| helper verb | answers from | works with the container stopped |
+|---|---|---|
+| `android havepkgs` | `/var/lib/waydroid/userdata/app` on disk (stale `*.tmp` install dirs ignored) | yes |
+| `android running` | `lxc-info -sH` = `RUNNING` | yes (returns "no") |
+| `android booted` / `pkgs` | state guard first, then `timeout -k 3` around the attach | yes (returns "no" in 0 s) |
+
+`ensure_android()` counts Android as up only when the session process exists
+**and** the container is running: a `waydroid session start` process outlives
+its container, and trusting it made prewarm give up permanently.
+
+### Checking all of this without the phone
+
+`tools/waydroid/helper-android-gate-test.sh` runs the shipped `cheip-helper`
+against a temporary `WAYDROID_DIR` and stub `lxc-info`/`lxc-attach` (one of
+which can be told to hang), and asserts both that the gates are right with the
+container stopped or frozen and that no gate waits on an attach:
+
+```
+sh tools/waydroid/helper-android-gate-test.sh     # 14 passed, 0 failed
+```
+
+`WAYDROID_DIR` exists only for this test (the same pattern as `CHEIP_DIR` in
+`helper-channel-test.sh`); unset on the phone it is `/var/lib/waydroid`.
+
+**Not measured yet:** boot → first app launch on a charged handset, and the
+shell's frame rate while Android boots behind it. This unit also has no
+third-party Android app installed, so the disk gate is correctly `false` and
+prewarm does nothing until one is installed from the Store.
+
+**Installing an app from the command line does not work while the shell runs.**
+The shell freezes Android 8 s after an app window is hidden, and
+`waydroid app install <apk>` from an SSH session is not covered by the
+`ANDROID_BUSY` guard, so the install dies with
+`Failed to get service waydroidplatform` (a 12.7 MB APK did not finish in
+200 s). Install from the Store inside the shell, or with the shell stopped.
+
+**The helper and the shell must be deployed together.** The `android running`
+verb only exists from `ac54772` on; a helper from `6d4c855` answers `rc 2`
+("unknown verb") and the shell then treats a running container as stopped on
+every call. Check both md5s after any hand-install
+(`md5sum /usr/libexec/cheip/cheip-helper /usr/bin/cheip-shell`).
+
 ## Next steps on this phone, in order
 
 1. `waydroid init` on the phone with the system channel pointed at
