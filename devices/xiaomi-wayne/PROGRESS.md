@@ -4,6 +4,41 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-25 — GmsCompat layer: buildable and provable without building
+
+Commit b4041e6, branch dbg-ui/gmscompat-layer6 on DevHamid/cheip-os.
+
+- Dependency closure found and added the 5 GrapheneOS framework files the merged
+  layer imports but the reference patch series never mapped: GnssConstants,
+  RemoteProvisioningConstants, ClientPriorityManager, FileProxyService and
+  IFileProxyService.aidl (tag 2023100300). Without them framework-minus-apex does
+  not compile - layer-5 shipped without them.
+- audit-layer.py now proves, statically: manifest matches files, zero unresolved
+  GrapheneOS symbols (292 source files, 1024 types), every PRODUCT_PACKAGES module
+  in product-fragment.mk is provided by the layer, and all A13 compat entry points
+  are present AND called: Instrumentation -> GmsCompat.maybeEnable,
+  Binder -> GmsHooks.onBinderTransaction, ActivityThread ->
+  ActivityThreadHooks.onBind, Application -> GmsCompat.isEnabled; the config APK
+  declares app.grapheneos.gmscompat.config.
+- Architecture finding: at tag 2023100300 (last Android 13) there is no
+  GmsCompatLib and no IGmsCompatLib (verified against GrapheneOS tags); the
+  compat logic is in-framework. The card's GmsCompatLib / IGmsCompatLib piece is
+  A14+, and LogViewer / AppCompatConfig / AppStore / vanadium have no A13 tag -
+  none of them can be in this image.
+- integrate-product.sh wires product-fragment.mk into
+  device/waydroid/waydroid/device.mk (one inherit line; it refuses if the product
+  never inherits device.mk), so GmsCompat reaches PRODUCT_PACKAGES. CI gates this
+  with get_build_var before m systemimage.
+- CI dispatched: waydroid-gmscompat-layer.yml run 51701943325 publishes
+  gmscompat-layer-6 from this branch - outcome pending in the run log below.
+- Build blocker unchanged: the free runner holds a 78 GB lineage-20.0 tree with
+  3 GB free; mode=build needs >= 250 GB disk and >= 8 h (self-hosted or large
+  runner).
+- Phone half parked per owner directive: the handset is charging. Live
+  verification (pm path app.grapheneos.gmscompat, dumpsys package ... |
+  grep -E "versionCode|signatures", Play Store sign-in screen inside Waydroid)
+  waits for a charged handset.
+
 ## Run log
 
 Every run this document cites, in the order it was dispatched, with the failure
