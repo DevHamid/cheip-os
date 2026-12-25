@@ -1,0 +1,206 @@
+From e55aabff760c0975e246d93135c272fc3ccc65cd Mon Sep 17 00:00:00 2001
+From: Hermes shifu <shifu@hermes.local>
+Date: Fri, 25 Dec 2026 10:55:00 +0000
+Subject: [PATCH] media: qcom: camss: program the SDM660 VFE VBIF
+
+camss on SDM660 streams: the sensor, CSIPHY, CSID and ISPIF deliver
+frames to the VFE RDI, the RDI takes its register update, and then the
+write master overflows on every frame - VFE_0_IRQ_STATUS_1 bit 9,
+IMAGE_MASTER_0_BUS_OVERFLOW, 30 times in 5 s on VFE0 and 153 times in
+8 s on VFE1, in one case together with the bus error bit (0x210). The
+frame buffer is never written: no IMAGE_MASTER_n_PING_PONG (status0
+bit 8) and no IMAGE_COMPOSITE_DONE_n ever arrives, and streamoff ends in
+"VFE halt timeout" because the write master never goes idle. Both VFE
+instances do it, so it is not a VFE0 power-domain problem.
+
+The VFE write masters do not write memory directly, they go through the
+VFE VBIF, and camss never programs that block on this SoC: vfe_res_660
+has no has_vbif, and vfe_vbif_apply_settings() was only reached from the
+VFE 4.1 path (camss-vfe-4-1.c vfe_set_qos()). The vendor ISP driver
+writes the three blocks before every stream, in this order
+(msm_isp47_init_hardware_reg() in the downstream sdm660 kernel):
+
+	msm_vfe47_init_dt_parms(qos)   -> vfe_base
+	msm_vfe47_init_dt_parms(ds)    -> vfe_base
+	msm_vfe47_init_dt_parms(vbif)  -> vfe_vbif_base
+	BUS_CFG = 0x101
+
+The QoS and DS values are already hardcoded in camss-vfe-4-8.c and match
+the vendor qos-settings/ds-settings; the VBIF writes were missing, which
+leaves the write path's AXI client unconfigured - the frames arrive at
+the write master and are never drained.
+
+Set has_vbif/vbif_name for both vfe_res_660 entries, make
+vfe_vbif_apply_settings() pick the settings per SoC (keep the existing
+MSM8939 pair, add the SDM660 triple from the vendor device tree), and
+apply them from vfe_set_qos() in camss-vfe-4-8.c - the same place the
+VFE 4.1 path uses.
+
+SDM660 has a single VBIF block for both VFEs, so it cannot be claimed in
+the iomem resource tree once per VFE: the second
+devm_platform_ioremap_resource_byname() would fail with -EBUSY and take
+the whole camss device down. Map the region with devm_ioremap() instead,
+so every VFE gets its own mapping of the same block and either of them
+can program it.
+
+Needs 0019 (the DT region); without it the VBIF lookup fails and camss
+does not probe.
+
+Not compiled here: this box does not build kernels, the build runs on
+GitHub Actions.
+
+Signed-off-by: Hermes shifu <shifu@hermes.local>
+---
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -1028,6 +1028,8 @@
+ 		.vfe = {
+ 			.line_num = 3,
+ 			.has_pd = true,
++			.has_vbif = true,
++			.vbif_name = "vfe_vbif",
+ 			.hw_ops = &vfe_ops_4_8,
+ 			.formats_rdi = &vfe_formats_rdi_8x96,
+ 			.formats_pix = &vfe_formats_pix_8x96
+@@ -1056,6 +1058,8 @@
+ 		.vfe = {
+ 			.line_num = 3,
+ 			.has_pd = true,
++			.has_vbif = true,
++			.vbif_name = "vfe_vbif",
+ 			.hw_ops = &vfe_ops_4_8,
+ 			.formats_rdi = &vfe_formats_rdi_8x96,
+ 			.formats_pix = &vfe_formats_pix_8x96
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -1833,11 +1833,23 @@
+ 	}
+ 
+ 	if (vfe->res->has_vbif) {
+-		vfe->vbif_base = devm_platform_ioremap_resource_byname(pdev,
+-								       vfe->res->vbif_name);
+-		if (IS_ERR(vfe->vbif_base)) {
++		struct resource *vbif;
++
++		vbif = platform_get_resource_byname(pdev, IORESOURCE_MEM,
++						    vfe->res->vbif_name);
++		if (!vbif)
++			return -ENODEV;
++
++		/*
++		 * A VBIF block can be shared by several VFEs (SDM660 has one for
++		 * both of them), so it cannot be claimed in the iomem resource tree
++		 * once per VFE: map it without claiming it.
++		 */
++		vfe->vbif_base = devm_ioremap(dev, vbif->start,
++					      resource_size(vbif));
++		if (!vfe->vbif_base) {
+ 			dev_err(dev, "could not map vbif memory\n");
+-			return PTR_ERR(vfe->vbif_base);
++			return -ENOMEM;
+ 		}
+ 	}
+ 
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe-4-8.c b/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
+--- a/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
+@@ -16,6 +16,7 @@
+ #include "camss.h"
+ #include "camss-vfe.h"
+ #include "camss-vfe-gen1.h"
++#include "camss-vfe-vbif.h"
+ 
+ #define VFE_0_GLOBAL_RESET_CMD		0x018
+ #define VFE_0_GLOBAL_RESET_CMD_CORE	BIT(0)
+@@ -1034,6 +1035,7 @@
+ 	u32 val3 = VFE_0_BUS_BDG_QOS_CFG_3_CFG;
+ 	u32 val4 = VFE_0_BUS_BDG_QOS_CFG_4_CFG;
+ 	u32 val7 = VFE_0_BUS_BDG_QOS_CFG_7_CFG;
++	int ret;
+ 
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_0);
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_1);
+@@ -1043,6 +1045,14 @@
+ 	writel_relaxed(val4, vfe->base + VFE_0_BUS_BDG_QOS_CFG_5);
+ 	writel_relaxed(val4, vfe->base + VFE_0_BUS_BDG_QOS_CFG_6);
+ 	writel_relaxed(val7, vfe->base + VFE_0_BUS_BDG_QOS_CFG_7);
++
++	/* SoC-specific VBIF settings */
++	if (vfe->res->has_vbif) {
++		ret = vfe_vbif_apply_settings(vfe);
++		if (ret < 0)
++			dev_err_ratelimited(vfe->camss->dev,
++					    "VFE: VBIF error %d\n", ret);
++	}
+ }
+ 
+ static void vfe_set_ds(struct vfe_device *vfe)
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe-vbif.c b/drivers/media/platform/qcom/camss/camss-vfe-vbif.c
+--- a/drivers/media/platform/qcom/camss/camss-vfe-vbif.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-vbif.c
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include <linux/io.h>
++#include <linux/kernel.h>
+ 
+ #include "camss.h"
+ #include "camss-vfe.h"
+@@ -17,6 +18,29 @@
+ #define VBIF_FIXED_SORT_EN	0x30
+ #define VBIF_FIXED_SORT_SEL0	0x34
+ 
++/*
++ * The VFE VBIF settings are SoC specific. They are the vbif-regs and
++ * vbif-settings pairs of the downstream device trees, which the vendor ISP
++ * driver writes into the VFE VBIF block every time a stream starts.
++ */
++struct vfe_vbif_setting {
++	u32 reg;
++	u32 val;
++};
++
++/* MSM8916/MSM8939/MSM8952: arbitration order, fixes black stripes */
++static const struct vfe_vbif_setting vfe_vbif_settings_8x16[] = {
++	{ VBIF_FIXED_SORT_EN,		0xfff },
++	{ VBIF_FIXED_SORT_SEL0,		0x555000 },
++};
++
++/* SDM630/SDM660: AXI client configuration for the VFE write masters */
++static const struct vfe_vbif_setting vfe_vbif_settings_660[] = {
++	{ 0x124,			0x3 },
++	{ 0xac,				0x40 },
++	{ 0xd0,				0x1010 },
++};
++
+ void vfe_vbif_write_reg(struct vfe_device *vfe, u32 reg, u32 val)
+ {
+ 	writel_relaxed(val, vfe->vbif_base + reg);
+@@ -24,8 +48,23 @@
+ 
+ int vfe_vbif_apply_settings(struct vfe_device *vfe)
+ {
+-	vfe_vbif_write_reg(vfe, VBIF_FIXED_SORT_EN, 0xfff);
+-	vfe_vbif_write_reg(vfe, VBIF_FIXED_SORT_SEL0, 0x555000);
++	const struct vfe_vbif_setting *settings;
++	unsigned int num;
++	unsigned int i;
++
++	switch (vfe->camss->res->version) {
++	case CAMSS_660:
++		settings = vfe_vbif_settings_660;
++		num = ARRAY_SIZE(vfe_vbif_settings_660);
++		break;
++	default:
++		settings = vfe_vbif_settings_8x16;
++		num = ARRAY_SIZE(vfe_vbif_settings_8x16);
++		break;
++	}
++
++	for (i = 0; i < num; i++)
++		vfe_vbif_write_reg(vfe, settings[i].reg, settings[i].val);
+ 
+ 	return 0;
+ }

@@ -1,0 +1,76 @@
+From 07ab7f2f75cf13ecb76e27b797cc68d918cd5384 Mon Sep 17 00:00:00 2001
+From: Hermes shifu <shifu@hermes.local>
+Date: Fri, 25 Dec 2026 10:20:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm660: add the camss VFE VBIF region
+
+The VFE on SDM630/SDM660 does not reach memory on its own: its write
+masters go through a VBIF block, which the vendor device tree maps as
+the second reg of each VFE node:
+
+	vfe0: qcom,vfe0@ca10000 {
+		reg = <0xca10000 0x4000>,
+		      <0xca40000 0x3000>;
+		reg-names = "vfe", "vfe_vbif";
+		vbif-entries = <3>;
+		vbif-regs = <0x124 0xac 0xd0>;
+		vbif-settings = <0x3 0x40 0x1010>;
+	};
+
+(sdm660-camera.dtsi in the downstream kernel; vfe1 carries the same
+second reg, the block is shared by both VFEs).
+
+Mainline camss has no region for it on this SoC, so the driver has no
+address to program (see the following patch). Add it to the camss node
+and to the binding; the driver looks it up by the "vfe_vbif" name.
+
+Tested: applies on v7.2.15-sdm660 after 0003 and 0007 (the hunks are in
+the reg/reg-names list, 0007 only touches power-domains). Not compiled
+here: this box does not build kernels, the build runs on GitHub Actions.
+
+Signed-off-by: Hermes shifu <shifu@hermes.local>
+---
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -1984,7 +1984,8 @@
+ 			      <0x0ca00128 0x4>,
+ 			      <0x0ca31000 0x500>,
+ 			      <0x0ca10000 0x1000>,
+-			      <0x0ca14000 0x1000>;
++			      <0x0ca14000 0x1000>,
++			      <0x0ca40000 0x3000>;
+ 			reg-names = "csi_clk_mux",
+ 				    "csid0",
+ 				    "csid1",
+@@ -1998,7 +1999,8 @@
+ 				    "csiphy2_clk_mux",
+ 				    "ispif",
+ 				    "vfe0",
+-				    "vfe1";
++				    "vfe1",
++				    "vfe_vbif";
+ 			interrupts = <GIC_SPI 296 IRQ_TYPE_EDGE_RISING>,
+ 				     <GIC_SPI 297 IRQ_TYPE_EDGE_RISING>,
+ 				     <GIC_SPI 298 IRQ_TYPE_EDGE_RISING>,
+diff --git a/Documentation/devicetree/bindings/media/qcom,sdm660-camss.yaml b/Documentation/devicetree/bindings/media/qcom,sdm660-camss.yaml
+--- a/Documentation/devicetree/bindings/media/qcom,sdm660-camss.yaml
++++ b/Documentation/devicetree/bindings/media/qcom,sdm660-camss.yaml
+@@ -202,8 +202,8 @@
+               - data-lanes
+ 
+   reg:
+-    minItems: 14
+-    maxItems: 14
++    minItems: 15
++    maxItems: 15
+ 
+   reg-names:
+     items:
+@@ -221,6 +221,7 @@
+       - const: ispif
+       - const: vfe0
+       - const: vfe1
++      - const: vfe_vbif
+ 
+   vdda-supply:
+     description:
