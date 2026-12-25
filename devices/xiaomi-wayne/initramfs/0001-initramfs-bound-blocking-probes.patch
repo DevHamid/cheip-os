@@ -1,8 +1,8 @@
 diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
-index 1516d61..9f7f27b 100644
+index 1516d61..729a535 100644
 --- a/main/postmarketos-initramfs/init_functions.sh
 +++ b/main/postmarketos-initramfs/init_functions.sh
-@@ -335,6 +335,82 @@ get_uptime_seconds() {
+@@ -335,6 +335,98 @@ get_uptime_seconds() {
  	awk -F '.' '{print $1}' /proc/uptime
  }
  
@@ -56,12 +56,28 @@ index 1516d61..9f7f27b 100644
 +	TIMED_RUN_N=$((n + 1))
 +	local out="/tmp/timed_run.$$.$n"
 +	local p ticks=0 max rc
-+	max=$((deadline * 20))
++	# Poll granularity. A shell that does not accept "sleep 0.05" returns from
++	# it instantly (busybox needs FLOAT_DURATION for fractional sleeps, dash
++	# and some ash builds have neither), and the loop would then burn every
++	# tick in a few milliseconds and abandon a command that is still healthy -
++	# the exact opposite of what this helper is for. Probe once per boot.
++	if [ -z "${TIMED_RUN_TICK:-}" ]; then
++		if sleep 0.05 2>/dev/null; then
++			TIMED_RUN_TICK=0.05
++		else
++			TIMED_RUN_TICK=1
++		fi
++	fi
++	if [ "$TIMED_RUN_TICK" = "1" ]; then
++		max="$deadline"
++	else
++		max=$((deadline * 20))
++	fi
 +
 +	( "$@" > "$out" 2>/dev/null; echo $? > "$out.rc.tmp" && mv "$out.rc.tmp" "$out.rc" ) &
 +	p=$!
 +	while [ ! -e "$out.rc" ] && [ "$ticks" -lt "$max" ]; do
-+		sleep 0.05
++		sleep "$TIMED_RUN_TICK"
 +		ticks=$((ticks + 1))
 +	done
 +
@@ -85,7 +101,7 @@ index 1516d61..9f7f27b 100644
  setup_dynamic_partitions() {
  	command -v make-dynpart-mappings > /dev/null || return
  	attempt_start=$(get_uptime_seconds)
-@@ -355,24 +431,32 @@ setup_dynamic_partitions() {
+@@ -355,24 +447,32 @@ setup_dynamic_partitions() {
  	done
  }
  
@@ -126,7 +142,7 @@ index 1516d61..9f7f27b 100644
  
  	# Subpartition init uses losetup, so make sure the loop module is loaded.
  	modprobe loop 2>/dev/null || true
-@@ -382,6 +466,12 @@ mount_subpartitions() {
+@@ -382,6 +482,12 @@ mount_subpartitions() {
  		partitions="$android_parts $(grep -v "loop\|ram" < /proc/diskstats |\
  			sed 's/\(\s\+[0-9]\+\)\+\s\+//;s/ .*//;s/^/\/dev\//')"
  		for partition in $partitions; do
@@ -139,7 +155,7 @@ index 1516d61..9f7f27b 100644
  		    # Skip whole disks - only check partitions and logical device-mapper devices for subpartitions
  			[ -e "/sys/class/block/$(basename "$partition")/partition" ] || [ -d "/sys/class/block/$(basename "$partition")/dm" ] || continue
  			# Count subpartitions and only attempt to probe deeper if there are an expected
-@@ -396,14 +486,13 @@ mount_subpartitions() {
+@@ -396,14 +502,13 @@ mount_subpartitions() {
  			#   1     2048   499711  243M primary
  			#  MBR:
  			# /dev/mmcblk0p62p1 *  4,4,1   979,210,2   2048  499711   97664  243M 83 Linux
@@ -156,7 +172,7 @@ index 1516d61..9f7f27b 100644
  				if [ -z "$SUBPARTITION_LOOP" ]; then
  					echo "WARNING: failed to create loop device for $partition"
  					SUBPARTITION_DEV=""
-@@ -416,13 +505,13 @@ mount_subpartitions() {
+@@ -416,13 +521,13 @@ mount_subpartitions() {
  				if [ -n "$PMOS_ROOT" ]; then
  					break
  				fi
@@ -172,7 +188,7 @@ index 1516d61..9f7f27b 100644
  			return;
  		fi
  		sleep 0.1;
-@@ -431,6 +520,49 @@ mount_subpartitions() {
+@@ -431,6 +536,49 @@ mount_subpartitions() {
  	done
  }
  
@@ -222,7 +238,7 @@ index 1516d61..9f7f27b 100644
  # Rewrite /dev/dm-X paths to /dev/mapper/...
  pretty_dm_path() {
  	dm="$1"
-@@ -458,7 +590,7 @@ find_partition() {
+@@ -458,7 +606,7 @@ find_partition() {
  	local partition
  
  	if [ -n "$uuid" ]; then
@@ -231,7 +247,7 @@ index 1516d61..9f7f27b 100644
  		if [ -z "$partition" ]; then
  			# Don't fall back to anything if the given UUID wasn't
  			# found, it might show up later but if not we should
-@@ -479,12 +611,12 @@ find_partition() {
+@@ -479,12 +627,12 @@ find_partition() {
  	fi
  
  	if [ -z "$partition" ]; then
@@ -246,7 +262,7 @@ index 1516d61..9f7f27b 100644
  	fi
  
  	# prettify e.g. /dev/dm-0 to /dev/mapper/userdata1
-@@ -534,7 +666,7 @@ find_boot_partition() {
+@@ -534,7 +682,7 @@ find_boot_partition() {
  get_partition_type() {
  	local partition
  	partition="$1"
@@ -255,7 +271,7 @@ index 1516d61..9f7f27b 100644
  }
  
  get_mounted_filesystem_type() {
-@@ -546,6 +678,7 @@ check_filesystem() {
+@@ -546,6 +694,7 @@ check_filesystem() {
  	local partition=""
  	local status=""
  	local type=""
@@ -263,7 +279,7 @@ index 1516d61..9f7f27b 100644
  
  	partition="$1"
  	type="$(get_partition_type "$partition")"
-@@ -554,29 +687,39 @@ check_filesystem() {
+@@ -554,29 +703,39 @@ check_filesystem() {
  	case "$type" in
  		ext*)
  			echo "Auto-repair and check 'ext' filesystem ($partition)"
@@ -310,7 +326,7 @@ index 1516d61..9f7f27b 100644
  			if [ $? -gt 4 ]; then
  				status="fail"
  			fi
-@@ -637,7 +780,11 @@ mount_boot_partition() {
+@@ -637,7 +796,11 @@ mount_boot_partition() {
  	esac
  
  	# shellcheck disable=SC2086
@@ -323,7 +339,7 @@ index 1516d61..9f7f27b 100644
  }
  
  # $1: initramfs-extra path
-@@ -746,7 +893,7 @@ mount_root_partition() {
+@@ -746,7 +909,7 @@ mount_root_partition() {
  		btrfs device scan
  	fi
  
@@ -332,7 +348,7 @@ index 1516d61..9f7f27b 100644
  		echo "ERROR: unable to mount root partition!"
  		splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
  		fail_halt_boot
-@@ -756,7 +903,7 @@ mount_root_partition() {
+@@ -756,7 +919,7 @@ mount_root_partition() {
  		umount /sysroot
  
  		mkdir /stowaway
@@ -341,7 +357,7 @@ index 1516d61..9f7f27b 100644
  		mount --bind /stowaway/.stowaways/pmos/ /sysroot
  	fi
  
-@@ -1373,16 +1520,16 @@ create_logs_disk() {
+@@ -1373,16 +1536,16 @@ create_logs_disk() {
  
  	dd if=/dev/zero of=/tmp/logs.img bs=1M count=32
  	# The log device used is assumed to be $loop_dev
@@ -361,7 +377,7 @@ index 1516d61..9f7f27b 100644
  	cat /proc/cmdline > /tmp/logs/cmdline.txt
  	cat /proc/partitions > /tmp/logs/partitions.txt
  	# Include FDT if it exists
-@@ -1433,7 +1580,12 @@ export_logs() {
+@@ -1433,7 +1596,12 @@ export_logs() {
  
  fail_halt_boot() {
  	beebzzr -b 3 -d 250 &

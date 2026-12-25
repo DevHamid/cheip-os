@@ -97,6 +97,24 @@ a="$(timed_run 5 echo first)"
 b="$(timed_run 5 echo second)"
 [ "$a" = first ] && [ "$b" = second ] || { echo "FAIL: consecutive calls returned '$a' and '$b'"; exit 1; }
 echo "  consecutive calls independent"
+
+# 5. a shell that refuses fractional sleep (busybox needs FLOAT_DURATION for
+#    "sleep 0.05"; dash and some ash builds refuse it). The poll must fall back
+#    to whole seconds - if it spun, it would abandon a healthy command in
+#    milliseconds, which is worse than the wedge it is meant to prevent.
+(
+	sleep() { case "$1" in *.*) return 1 ;; *) command sleep "$1" ;; esac; }
+	TIMED_RUN_TICK=""
+	out2="$(timed_run 5 echo still-here)"
+	[ "$out2" = still-here ] || { echo "FAIL: integer-sleep fallback lost the output ('$out2')"; exit 1; }
+	t2="$(date +%s)"
+	timed_run 2 sleep 10 >/dev/null 2>&1
+	rc2="$?"
+	t3="$(date +%s)"
+	[ "$rc2" = 124 ] || { echo "FAIL: integer-sleep fallback returned $rc2, want 124"; exit 1; }
+	[ "$((t3 - t2))" -ge 2 ] || { echo "FAIL: integer-sleep fallback expired after $((t3 - t2))s, before the deadline"; exit 1; }
+) || exit 1
+echo "  whole-second fallback keeps a healthy command alive"
 exit 0
 EOF
 [ $? = 0 ] && ok "timed_run" || fail "timed_run"

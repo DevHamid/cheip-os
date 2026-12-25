@@ -4463,9 +4463,13 @@ and `0002-initramfs-stage-markers.patch`.
   abandoned, never waited for (a task in D state ignores signals), and its
   stdout goes to a file, not a pipe, so an abandoned child cannot keep
   `$(timed_run ...)` blocked on EOF - i.e. the helper cannot re-create the wedge
-  it exists to break.
-- `mount_subpartitions()` is now `mount_subpartitions()` (2 bounded attempts,
-  5 s settle, `mdev -s`, fallback `losetup` without `--direct-io=on`) wrapping
+  it exists to break. The poll interval is 50 ms only when the shell accepts a
+  fractional `sleep` (Alpine's busybox does, via `FLOAT_DURATION`; dash does
+  not), probed once per boot, because a shell that refuses `sleep 0.05` returns
+  from it instantly and the loop would then abandon healthy commands in
+  milliseconds; otherwise it polls once a second.
+- `mount_subpartitions()` is now a two-attempt wrapper (5 s settle, `mdev -s`,
+  fallback `losetup` without `--direct-io=on`) wrapping
   `mount_subpartitions_attempt()`. The candidate list is rebuilt per attempt;
   upstream built it once before the loop, so a node mdev published late was
   never looked at. The 10 s window is now also checked inside the per-partition

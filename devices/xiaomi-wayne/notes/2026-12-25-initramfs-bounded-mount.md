@@ -49,6 +49,13 @@ subpartitions at all, so "no subpartitions" is not an error. The verdict stays
 with `wait_boot_partition()`, which is also what the upstream recovery path
 expects.
 
+The poll interval is 50 ms, but only after probing that the shell accepts a
+fractional `sleep`: busybox needs `FLOAT_DURATION` for that (Alpine's busybox
+has it, dash and some ash builds do not), and a shell that refuses the argument
+returns from `sleep` instantly, so the loop would burn every tick in
+milliseconds and abandon commands that are still healthy. On such a shell the
+poll falls back to whole seconds - slower, never wrong.
+
 ## 3. The fallback
 
 Attempt 2 is not a repeat of attempt 1:
@@ -90,23 +97,26 @@ that the 2026-12-22 reconstruction had to guess at.
     $ sh devices/xiaomi-wayne/tools/initramfs-wedge-sim.sh .../main/postmarketos-initramfs/init_functions.sh
     shell: bash
     == layer 1: timed_run() ==
-      bounded a never-returning command in 3s (deadline 2s)
+      bounded a never-returning command in 2s (deadline 2s)
       large output intact (164000 bytes)
       consecutive calls independent
+      whole-second fallback keeps a healthy command alive
     ok: timed_run
     == layer 2: mount_subpartitions() retry and failure path ==
       marker: mount_subpartitions: start
       [stub] attempt 1, window 10s
+    ERROR: subpartition mount failed on attempt 1, retrying with buffered I/O after 5s
       marker: mount_subpartitions: attempt 1 failed, retrying
       [stub] mdev -s
       [stub] attempt 2, window 10s
       marker: mount_subpartitions: root found on attempt 2 (/dev/loop0p2)
     ok: retry reaches the fallback attempt and keeps the result
+      (the two ERROR lines below are the scripted failure, expected)
       marker: mount_subpartitions: start
       [stub] attempt 1, window 10s, failing
+    ERROR: subpartition mount failed on attempt 1, retrying with buffered I/O after 5s
       marker: mount_subpartitions: attempt 1 failed, retrying
       [stub] attempt 2, window 10s, failing
-      (the two ERROR lines below are the scripted failure, expected)
     [pmOS-rd] ERROR: failed to mount subpartitions after 2 attempts!
       marker: mount_subpartitions: FAILED after 2 attempts, boot partition wait follows
       marker: stage1: mount_subpartitions done (root=none)
@@ -114,12 +124,23 @@ that the 2026-12-22 reconstruction had to guess at.
       [stub] debug_shell reached
     ok: two failed attempts end in fail_halt_boot -> debug_shell (0s)
     == layer 3: probe bounds wired ==
-    ok: fdisk -l bounded (15 s) ... ok: loud failure marker present
+    ok: fdisk -l bounded (15 s)
+    ok: losetup attach bounded (10 s)
+    ok: losetup detach bounded (5 s)
+    ok: blkid bounded (4 s)
+    ok: e2fsck bounded (450 s)
+    ok: mount bounded (15 s)
+    ok: fallback attempt drops --direct-io=on
+    ok: stage markers present
+    ok: loud failure marker present
+
     RESULT: all checks passed
 
 What it proves: a command that never returns is bounded and does not block the
 caller; a failed discovery retries once with the fallback and keeps the result;
-two failed attempts end in the debug shell with the markers in order; the probe
+two failed attempts end in the debug shell with the markers in order; a shell
+that refuses `sleep 0.05` falls back to whole-second polling instead of
+spinning (a spin would abandon healthy commands in milliseconds); and the probe
 bounds are actually wired into the shipped file.
 
 What it does **not** prove: it never touches a block device, and it does not
