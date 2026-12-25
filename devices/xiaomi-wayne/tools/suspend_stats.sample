@@ -1,0 +1,14 @@
+success: 12
+fail: 2
+failed_freeze: 0
+failed_prepare: 0
+failed_suspend: 2
+failed_suspend_late: 0
+failed_suspend_noirq: 0
+failed_resume: 0
+failed_resume_early: 0
+failed_resume_noirq: 0
+failures:
+  last_failed_dev:	1c0c000.qcom,qup_uart
+  last_failed_errno:	-16
+  last_failed_step:	suspend
