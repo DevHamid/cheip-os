@@ -1,0 +1,44 @@
+2026-12-25T00:27:10Z | shell | noblit | pid=22992 | cheip-shell: backend linuxkms-skia-opengl, renderer GPU | ?
+A512 FD_MESA_DEBUG matrix started 00:22:41
+OK noblit pid=7311 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: 
+  frames-after : skia frames: cpu 14.1 ms, interval 25.0 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK noblit,inorder pid=8598 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.1 ms, interval 25.0 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK noblit,flush pid=9664 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK noblit,sysmem pid=10726 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK noubwc pid=11990 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK inorder,gmem pid=13169 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK inorder pid=14155 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK gmem pid=15371 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU
+  frames-before: skia frames: cpu 14.3 ms, interval 25.1 ms
+  frames-after : skia frames: cpu 14.3 ms, interval 25.1 ms
+  shots: Screenshot_20261225_002747.png -> Screenshot_20261225_002747.png
+OK control(none) pid=16906 environ-verified
+  renderer: cheip-shell: backend linuxkms-skia-opengl, renderer GPU

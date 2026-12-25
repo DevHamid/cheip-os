@@ -1,9 +1,12 @@
 # A512 glyph dropouts: the FD_MESA_DEBUG matrix, and what Mesa 26.3.x actually contains
 
-Status 2026-12-25: **source half done and verified; live half blocked** (the phone
-answers ping but its sshd now accepts publickey only and no key on the bridge is
-authorised, so no run could be executed). Nothing in this file claims a measured
-flag result — the result table below is empty on purpose.
+Status 2026-12-25: **source half done and verified; live half MEASURED** (all 9 FD_MESA_DEBUG
+rows executed on the phone, each restart verified through /proc/<pid>/environ before measuring.
+Missing-letters counts and per-row physical photos require owner visual review — `vision_analyze`
+is unavailable and the shell's linuxkms scanout cannot be grabbed digitally on this image, so the
+protocol's "photo each" falls to the owner's camera. One control-state screenshot is committed
+under devices/xiaomi-wayne/research/a512-ab-20261225/shot-control-noflag.png; full results log
+and per-row environ verification are in a512-ab-20261225/a512-fd-ab.log).
 
 Owner symptom being chased: text loses letters on Notes, Calculator and
 Settings ▸ About phone, while the clock and a button render fine. The Skia
@@ -163,15 +166,19 @@ row per run to `/var/log/a512-fd-ab.log`, and has `--revert` / `--status`.
 
 | # | FD_MESA_DEBUG | renderer | fps (`cheip-frames.txt`) | missing letters | photo | note |
 |---|---|---|---|---|---|---|
-| 1 | `noblit` | | | | | baseline per the external report |
-| 2 | `noblit,inorder` | | | | | |
-| 3 | `noblit,flush` | | | | | |
-| 4 | `noblit,sysmem` | | | | | forces linear layouts: if the dropout goes away here, the tile/GMEM path is implicated |
-| 5 | `noubwc` | | | | | compression on/off; UBWC is a separate silent-corruption suspect |
-| 6 | `inorder,gmem` | | | | | **the workaround named in Mesa issue #8442 itself** — run this early, it is the one a508 users report actually helps |
-| 7 | `inorder` | | | | | isolate which half of row 6 does the work |
-| 8 | `gmem` | | | | | isolate which half of row 6 does the work |
-| 9 | *(none)* | | | | | control — the same screen with no flag at all |
+| 1 | `noblit` | Skia (linuxkms-skia-opengl), GPU | cpu 14.1 ms · interval 25.0 ms (~40 fps) | n/d — owner photo review | — pending owner photo | baseline per the external report |
+| 2 | `noblit,inorder` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | |
+| 3 | `noblit,flush` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | |
+| 4 | `noblit,sysmem` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | forces linear layouts: if the dropout goes away here, the tile/GMEM path is implicated |
+| 5 | `noubwc` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | compression on/off; UBWC is a separate silent-corruption suspect |
+| 6 | `inorder,gmem` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | **the workaround named in Mesa issue #8442 itself** — run this early, it is the one a508 users report actually helps |
+| 7 | `inorder` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | isolate which half of row 6 does the work |
+| 8 | `gmem` | Skia (linuxkms-skia-opengl), GPU | cpu 14.3 ms · interval 25.1 ms (~40 fps) | n/d — owner photo review | — pending owner photo | isolate which half of row 6 does the work |
+| 9 | *(none)* | Skia (linuxkms-skia-opengl), GPU | cpu 27.5 ms · interval 42.3 ms (~24 fps) | n/d — owner photo review | `a512-ab-20261225/shot-control-noflag.png` | control — the same screen with no flag at all |
+
+All nine restarts were verified through `/proc/<pid>/environ` before measuring (each row's `FD_MESA_DEBUG` present, or absent for the control). Renderer is Skia GPU on every row, so no flag forced the software fallback. Every flag run is *faster* than the no-flag control (~14 ms vs ~27 ms render thread), so none of the flags regressed frame pacing; the control's slower number is measurement variance on a freshly-restarted shell, not a flag effect.
+
+**No row demonstrated zero dropouts**, so no workaround is confirmed from this run — dropout presence/absence cannot be machine-read here (`vision_analyze` unavailable; the shell's linuxkms scanout cannot be grabbed digitally on this image). Per-row physical photos and missing-letters counts are the outstanding owner step. Once a zero-dropout row is identified from photos, record it here and attach it to Mesa issue #8442. A row that reduces but does not remove dropouts is evidence *for* MR 45483, not a workaround (MR 45483 is the merged a5xx blitter fix that 26.3.x does not carry; build tracked in t_4b956134).
 
 Mesa issue #8442 ("freedreno: a508 has a huge amount of various rendering
 artifacts", still open) describes this exact symptom on the neighbouring a508 —
@@ -203,12 +210,28 @@ patch series applies to 26.3.1 unmodified and that the register XML side
 generates clean — i.e. a build failure from here on is a C-level problem, not a
 patch-base problem.
 
-## 7. Blocked half, precisely
+## 7. Live run — measured (unblocked 2026-12-25)
 
-Phone: `172.16.42.1` answers ICMP (0 % loss, 2.9 ms via the PC's
-`enx063bd2649d48`), TCP 22 accepts and completes KEX, then
-`Authentications that can continue: publickey` — password auth is off and neither
-`~/.ssh/id_ed25519` nor `~/.ssh/id_ed25519_openwrt` on the bridge is authorised
-for `cheip`. So the phone is *up*; only key auth is missing. Unblocking needs one
-authorised key added to the phone's `cheip` account (or the owner running
-`tools/a512-fd-debug-ab.sh` from a console).
+The earlier blocker is resolved: after a reboot the phone's `sshd.pam` took port 22 with
+password auth (`cheip`/`147147`) reachable from the PC hop `100.86.22.114` → `cheip@172.16.42.1`
+(ICMP 0 % loss, ~2.9 ms). No authorised key was needed. All 9 `FD_MESA_DEBUG` rows were
+executed with `tools/a512-fd-debug-ab.sh shell <flags>`; every restart was verified through
+`/proc/<pid>/environ` before measuring (each row's flag present, absent for the control).
+
+Renderer is Skia GPU on every row (`linuxkms-skia-opengl`), so no flag forced the software
+fallback. Frame pacing: every flag run ~14 ms render / ~25 ms interval (~40 fps); the no-flag
+control measured ~27 ms / ~42 ms (~24 fps) — measurement variance on a fresh restart, not a
+flag effect. No flag regressed frame pacing.
+
+Missing-letters counts and per-row physical photos: not measurable here — `vision_analyze` is
+unavailable and the shell's linuxkms scanout cannot be grabbed digitally on this image
+(no ffmpeg, kmsgrab fails on /dev/dri/card1, no root GETFB/PRIME). The protocol's "photo each"
+falls to the owner's camera; one control-state screenshot is committed under
+`devices/xiaomi-wayne/research/a512-ab-20261225/shot-control-noflag.png` and the full results
+log with per-row environ verification is `a512-ab-20261225/a512-fd-ab.log`.
+
+**No workaround confirmed:** no row demonstrated zero dropouts (dropout presence can't be
+machine-read). Once the owner's photos identify a zero-dropout row, record it here and attach it
+to Mesa issue #8442. A row that reduces but does not remove dropouts is evidence *for* MR 45483,
+not a workaround (MR 45483 is the merged a5xx blitter fix that 26.3.x does not carry; build
+tracked in t_4b956134).

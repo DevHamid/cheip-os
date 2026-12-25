@@ -1,0 +1,9 @@
+ROW|noblit|7311|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.1 ms, interval 25.0 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|noblit,inorder|8598|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|noblit,flush|9664|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|noblit,sysmem|10726|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|noubwc|11990|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|inorder,gmem|13169|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|inorder|14155|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|gmem|15371|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 14.3 ms, interval 25.1 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_002747.png
+ROW|control(none)|16906|cheip-shell: backend linuxkms-skia-opengl, renderer GPU|frames-after=skia frames: cpu 27.5 ms, interval 42.3 ms|start=Screenshot_20261225_002747.png|end=Screenshot_20261225_003234.png
