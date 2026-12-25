@@ -95,38 +95,6 @@ jobs:
           fi
           grep -n 'mesa-mr45483.patch' build.log || true
 
-      - name: Collect APKs and checksums
-        id: collect
-        run: |
-          set -euo pipefail
-          ROOTFS=$PWD/rootfs
-          # abuild writes arch-less package names (mesa-26.3.3-r100.apk) into
-          # $HOME/packages/$CARCH/ (default REPODEST), not into the rootfs DB.
-          REPO="$ROOTFS/home/abuilder/packages/aarch64"
-          ls -la "$REPO" || true
-          mapfile -t APKS < <(find "$REPO" -maxdepth 1 -type f -name 'mesa-*.apk' \
-            ! -name 'mesa-dbg-*' -print | sort)
-          if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::no mesa-*.apk in $REPO; check build.log for '>>> mesa:' failures"
-            find "$ROOTFS/home/abuilder" -maxdepth 4 -type f -name '*.apk' 2>/dev/null || true
-            exit 1
-          fi
-          rm -rf apk-payload && mkdir -p apk-payload
-          cp -v "${APKS[@]}" apk-payload/
-          # wayne's shell needs all of these; a partial set would break the
-          # upgrade (subpackages pin mesa=$pkgver-r$pkgrel).
-          for p in mesa mesa-dri-gallium mesa-egl mesa-gles mesa-gl mesa-gbm mesa-vulkan-freedreno; do
-            if ! ls apk-payload/${p}-26.3.3-r100.apk >/dev/null 2>&1; then
-              echo "::error::expected package $p-26.3.3-r100.apk is missing from the payload"
-              exit 1
-            fi
-          done
-          ( cd apk-payload && sha256sum *.apk > SHA256SUMS )
-          cat apk-payload/SHA256SUMS
-          ls -la apk-payload
-          echo "count=${#APKS[@]}" >> "$GITHUB_OUTPUT"
-          echo "dir=$PWD/apk-payload" >> "$GITHUB_OUTPUT"
-
       - name: Verify MR 45483 landed in the built source tree
         run: |
           set -euo pipefail
@@ -157,6 +125,40 @@ jobs:
           echo "OK: a5xx.xml.h regenerated with the patched enums"
           echo "--- patched translation unit really compiled ---"
           find "$BASE/output" -name 'fd5_blitter*' -type f | head
+
+      - name: Collect APKs and checksums
+        id: collect
+        run: |
+          set -euo pipefail
+          ROOTFS=$PWD/rootfs
+          # abuild writes arch-less package names (mesa-26.3.3-r100.apk) under
+          # $HOME/packages/<repo>/<arch>/ where <repo> defaults to $USER, so the
+          # directory is .../packages/abuilder/aarch64 — search instead of
+          # assuming the arch-only level.
+          mapfile -t APKS < <(find "$ROOTFS/home/abuilder/packages" -type f -name 'mesa-*.apk' \
+            ! -name 'mesa-dbg-*' -print | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::no mesa-*.apk under $ROOTFS/home/abuilder/packages; check build.log for '>>> mesa:' failures"
+            find "$ROOTFS/home/abuilder" -maxdepth 6 -type d 2>/dev/null || true
+            exit 1
+          fi
+          printf 'found %d packages:\n' "${#APKS[@]}"
+          printf '%s\n' "${APKS[@]}"
+          rm -rf apk-payload && mkdir -p apk-payload
+          cp -v "${APKS[@]}" apk-payload/
+          # wayne's shell needs all of these; a partial set would break the
+          # upgrade (subpackages pin mesa=$pkgver-r$pkgrel).
+          for p in mesa mesa-dri-gallium mesa-egl mesa-gles mesa-gl mesa-gbm mesa-vulkan-freedreno; do
+            if ! ls apk-payload/${p}-26.3.3-r100.apk >/dev/null 2>&1; then
+              echo "::error::expected package $p-26.3.3-r100.apk is missing from the payload"
+              exit 1
+            fi
+          done
+          ( cd apk-payload && sha256sum *.apk > SHA256SUMS )
+          cat apk-payload/SHA256SUMS
+          ls -la apk-payload
+          echo "count=${#APKS[@]}" >> "$GITHUB_OUTPUT"
+          echo "dir=$PWD/apk-payload" >> "$GITHUB_OUTPUT"
 
       - name: Publish release assets
         if: success()
