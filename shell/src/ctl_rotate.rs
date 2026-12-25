@@ -149,7 +149,7 @@ fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_record, ChannelLayout, orientation};
+    use super::{decode_record, mount_matrix, ChannelLayout, orientation};
 
     #[test]
     fn decodes_channels_at_scan_indices_and_applies_signed_shift() {
@@ -194,6 +194,16 @@ mod tests {
         assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
         assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
     }
+
+    #[test]
+    fn matrix_of_st_accel_is_read() {
+        let dir = std::env::temp_dir().join(format!("cheip-rotate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mount_matrix"), "-1, 0, 0; 0, 1, 0; 0, 0, -1\n").unwrap();
+        let m = mount_matrix(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(m, [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]);
+    }
 }
 
 /// "a, b, c; d, e, f; g, h, i" from in_mount_matrix (identity when missing)
@@ -209,7 +219,7 @@ fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
         let v: Vec<f32> = t.split(|c| c == ',' || c == ';').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 9).then(|| [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]])
     };
-    if let Ok(t) = std::fs::read_to_string(dir.join("in_mount_matrix")) {
+    if let Some(t) = standard_matrix(dir).and_then(|p| std::fs::read_to_string(p).ok()) {
         return parse(t).unwrap_or(id);
     }
     let Some(mut m) = std::fs::read_to_string(dir.join("in_accel_mount_matrix")).ok().and_then(parse) else { return id };
@@ -217,6 +227,12 @@ fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
         *c = -*c;
     }
     m
+}
+
+/// The mount matrix under the names that are read as they are: in_mount_matrix,
+/// or mount_matrix (st_accel, so ST's chips and Silan's SC7A20)
+fn standard_matrix(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    ["in_mount_matrix", "mount_matrix"].iter().map(|n| dir.join(n)).find(|p| p.exists())
 }
 
 /// How far the phone leans from level, in degrees (0 = upright or exactly
@@ -347,7 +363,7 @@ fn start_sensor() {
             std::thread::sleep(std::time::Duration::from_secs(1));
         };
         let m = mount_matrix(&dir);
-        let mounted = dir.join("in_mount_matrix").exists() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let mounted = standard_matrix(&dir).is_some() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
