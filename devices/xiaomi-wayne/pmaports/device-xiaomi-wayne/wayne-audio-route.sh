@@ -1,47 +1,82 @@
 #!/bin/sh
-# Enable the speaker path on the Mi 6X mainline port.
+# Apply the Mi 6X (wayne) ASoC routes at boot, for images that do not run a
+# UCM session.
 #
-# Why this is needed: the ASoC machine driver (qcom,sdm660-sndcard) has no
-# default FE->BE route, so opening MultiMedia1 fails with
-#   "ASoC: no backend DAIs enabled for MultiMedia1,
-#    possibly missing ALSA mixer-based routing or UCM profile"
-# until something turns on a backend. The speaker backend on this board is
-# PRI_MI2S_RX (the internal PM660L/WCD codec path), and its route control is
-# "PRI_MI2S_RX Audio Mixer MultiMedia1".
+# Why this exists: the sdm660 machine driver (sound/soc/qcom/sm8250.c,
+# compatible qcom,sdm660-sndcard, gated by CONFIG_SND_SOC_SM8250) has no
+# default FE->BE route, so opening a PCM fails with
+#   "ASoC: no backend DAIs enabled for MultiMedia1, possibly missing ALSA
+#    mixer-based routing or UCM profile"
+# until something turns a backend on.
 #
-# Verified on device: after enabling it, aplay -D hw:0,0 plays, and the owner
-# confirmed sound from the speaker. This script is what the image will run at
-# boot until a proper UCM profile for the X6X card exists.
-
-set -e
+# Hardware paths on this board (the wayne DTS is the jasmine DTS plus three
+# lines, so the links are identical):
+#
+#   speaker      PRI_MI2S_RX  -> tas2557 (external amp, &blsp_i2c6 @0x4c)
+#   earpiece     LPI_MI2S_RX_0 -> pm660l analog codec (EAR) + digital codec
+#   headphones   LPI_MI2S_RX_0 -> same, HPHL/HPHR
+#   microphone   LPI_MI2S_TX_3 -> pm660l analog codec ADC -> digital DEC
+#
+# The speaker is NOT on the internal codec: PRI_MI2S_RX feeds the TAS2557.
+# An earlier version of this script said otherwise and used control names that
+# do not exist on the X6X card ("ADC2 MUX AMIC2", "Digital DEC MUX",
+# "MultiMedia1 Mixer PRI_MI2S TX"). Every amixer call was therefore a silent
+# no-op. The names and enum values below are taken from the drivers
+# (q6routing.c, msm8916-wcd-digital.c, msm8916-wcd-analog.c) and from the UCM
+# profiles sdm660-mainline ships for the same codec family; see
+# research/AUDIO-ROUTES.md. None of it has been observed on a live X6X card
+# yet (the phone currently boots ImmortalWrt, not this image).
+#
+# Usage: wayne-audio-route.sh [card] [all|playback|capture]
+# Always exits 0 when a card exists: a missing control must not fail boot.
+# A missing card exits 1, and /etc/local.d/wayne-audio-route.start already
+# guards on /proc/asound/card0.
 
 CARD="${1:-0}"
+MODE="${2:-all}"
 
-# Turn on every FE->BE route that targets the primary MI2S speaker path, for
-# the front-end DAIs a desktop or console session will use.
-for ctl in \
-	"PRI_MI2S_RX Audio Mixer MultiMedia1" \
-	"PRI_MI2S_RX Audio Mixer MultiMedia2" \
-	"PRI_MI2S_RX Audio Mixer MultiMedia3"
-do
-	if amixer -c "$CARD" sget "$ctl" >/dev/null 2>&1; then
-		amixer -c "$CARD" sset "$ctl" 1 >/dev/null 2>&1 || true
-		echo "enabled: $ctl"
+if [ ! -e "/proc/asound/card$CARD" ]; then
+	echo "wayne-audio-route: no /proc/asound/card$CARD (machine driver not loaded)" >&2
+	exit 1
+fi
+
+applied=0
+failed=0
+
+# setc <control name> <value>
+setc() {
+	if amixer -c "$CARD" cset "name=$1" "$2" >/dev/null 2>&1; then
+		echo "wayne-audio-route: $1 = $2"
+		applied=$((applied + 1))
+	else
+		echo "wayne-audio-route: MISSING or rejected: $1 = $2" >&2
+		failed=$((failed + 1))
 	fi
-done
+}
 
-# The internal codec. spmi pm660 codec version 4 is reported in dmesg.
-for ctl in \
-	"RX1 Mix Digital Volume 80" \
-	"RX2 Mix Digital Volume 80"
-do
-	set -- $ctl
-	vol="$2"
-	shift 2
-	name="$*"
-	if amixer -c "$CARD" sget "$name" >/dev/null 2>&1; then
-		amixer -c "$CARD" sset "$name" "80" >/dev/null 2>&1 || true
-	fi
-done
+case "$MODE" in
+all|playback)
+	# Speaker: FE mixer -> PRI_MI2S_RX -> TAS2557. Proven audible on
+	# 2026-12-20 with this one control.
+	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
+	# 0..15 maps to -28..+2 dB on the TAS2557; 14 is 0 dB.
+	setc "Speaker Playback Volume" 14
+	# Internal codec output stage, used by earpiece and headphones.
+	setc "Digital RX1 Digital Volume" 84
+	;;
+esac
 
-echo "speaker route enabled on card $CARD"
+case "$MODE" in
+all|capture)
+	# Internal mic: analog ADC -> digital decimator -> LPI MI2S TX3 ->
+	# MultiMedia1. ADC1/AMIC is the built-in mic on jasmine's shipped
+	# profile; if the recording is silent, the wired source may instead be
+	# AMIC2 (then: ADC2 MUX INP2 + Digital DEC1 MUX ADC2).
+	setc "MultiMedia1 Mixer LPI_MI2S_TX_3" 1
+	setc "Digital CIC1 MUX" AMIC
+	setc "Digital DEC1 MUX" ADC1
+	;;
+esac
+
+echo "wayne-audio-route: card $CARD, mode $MODE, $applied applied, $failed failed"
+exit 0
