@@ -9,6 +9,13 @@ trap 'rm -rf "$TMPD"' EXIT
 
 set -eu
 
+# Where Waydroid keeps its container. Overridable only so the Android gates
+# below can be tested without a phone (tools/waydroid/helper-android-gate-test.sh
+# runs this file with WAYDROID_DIR pointing at a temporary tree and stub lxc
+# tools on PATH), the same way CHEIP_DIR lets the image-channel test run
+# offline. Unset on the phone, where the default is the real path
+WAYDROID_DIR=${WAYDROID_DIR:-/var/lib/waydroid}
+
 # Android commands without Java: "cmd" talks to the services directly, where
 # "waydroid shell -- pm/am/settings" started Python and a Java process each
 # time (a second of CPU and 30 MB, felt as lag)
@@ -19,12 +26,12 @@ acmd() {
 	# reparented to init, after Android was frozen under a package query).
 	# SIGKILL cannot be ignored; the container's own processes are asleep in
 	# a frozen container anyway
-	timeout -k 3 "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
+	timeout -k 3 "$t" lxc-attach -P "$WAYDROID_DIR/lxc" -n waydroid --clear-env -- /system/bin/cmd "$@"
 }
 
 # The container's state as lxc sees it: RUNNING, FROZEN, STOPPED...
 android_state() {
-	lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null | tr -d '\r\n'
+	lxc-info -P "$WAYDROID_DIR/lxc" -n waydroid -sH 2>/dev/null | tr -d '\r\n'
 }
 
 # Which channel the Android SYSTEM image comes from. Upstream VANILLA unless
@@ -515,7 +522,7 @@ case "${1:-}" in
 					RUNNING|FROZEN) ;;
 					*) false; exit 1 ;;
 				esac
-				if [ "$(timeout -k 3 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
+				if [ "$(timeout -k 3 8 lxc-attach -P "$WAYDROID_DIR/lxc" -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
 					# once per Android data, in the background: its own apps that
 					# Cheip OS does the job of (launcher, clock, gallery, contacts,
 					# camera...) and the services that only woke up at start and
@@ -582,7 +589,7 @@ case "${1:-}" in
 				# Does the user have any Android app at all? Read from the
 				# disk, so it answers with the container stopped - which is
 				# exactly when the shell asks it (prewarm, right after boot)
-				A=/var/lib/waydroid/userdata/app
+				A=$WAYDROID_DIR/userdata/app
 				[ -d "$A" ] && [ -n "$(ls -A "$A" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ] ;;
 			du)
 				# Settings > Storage: "kilobytes package" for each Android app on
@@ -678,7 +685,7 @@ case "${1:-}" in
 					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|havepkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|running|booted|unfreeze|freeze|slim|pkgs|havepkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
 		esac
 		;;
 	browser)
