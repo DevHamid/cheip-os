@@ -1,8 +1,13 @@
-# Waydroid GmsCompat backport
+# Waydroid GmsCompat backport (experiment - kept off main)
 
 The sandboxed-Play compatibility layer (GrapheneOS GmsCompat) ported onto
-Waydroid's LineageOS base, with the target base being Waydroid's newest line
-(`dev/lineage-23.2`, Android 16).
+Waydroid's LineageOS base. **Target base: LineageOS 20.0 / Android 13 (A13,
+API 33)** - the same base as Waydroid's MAINLINE vendor image on wayne - from
+GrapheneOS's last Android 13 release tag `2023100300` (`TQ3A.230901.001`),
+built on AOSP `android-13.0.0_r75`. (LineageOS 23.2 / Android 16 and
+GrapheneOS A17 are reference sources only; there is no server to build the
+full Android image, so this lane stays on its own branch until a build
+machine exists.)
 
 This directory holds the plan as executable pieces. Nothing here pretends the
 layer is flashable: it is framework code, and the whole point is to build it
