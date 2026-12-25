@@ -6,7 +6,23 @@
 set -eu
 sh "$2/devices/xiaomi-wayne/build/prepare-aports.sh" "$1" "$2"
 pmbootstrap config device xiaomi-wayne
-pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne
+# `abuild checksum` fetches the kernel tarball from codeload.github.com, and
+# GitHub answers 429 Too Many Requests under load - twice on 2026-12-25
+# (runs 51766212848 and 51767879003) it killed the image before the device
+# package was even built. The download is the only network step in this
+# script and a rate limit is transient, so retry with backoff instead of
+# losing the run.
+for i in 1 2 3 4 5; do
+	if pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne; then
+		break
+	fi
+	echo "::warning::checksum attempt $i failed (codeload rate limit?), retrying"
+	if [ "$i" = 5 ]; then
+		echo "::error::checksum of linux-xiaomi-wayne keeps failing"
+		exit 1
+	fi
+	sleep $((i * 45))
+done
 # --force, and why it is not optional here.
 #
 # pmbootstrap skips a package when its pkgver-pkgrel is unchanged. Editing
