@@ -4010,7 +4010,16 @@ reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
   installed 22 Dec rootfs, or `boot` (p58) + `system` (p61) from one and the same
   run (`p64` userdata untouched); alternatively install `/lib/modules` from run
   51677927038 and reboot, which pins the phone to that debug-branch kernel.
-  Nothing was written to the phone and nothing was rebooted this session - the
-  card is the verification gate and an unverified p58/p61 write is exactly what
-  the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
-  after the image is coherent.
+  Nothing was written to the phone and nothing was rebooted this session - the card is the verification gate and an unverified p58/p61 write is exactly what
+the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
+after the image is coherent.
+
+## 25 December 2026 — panel text glitch: Skia GLES present-sync fix built, deploy staged
+
+- **Symptom:** physical panel shows tiny corrupted glyph regions; shell take_snapshot() screenshots stay clean. Renderer: linuxkms-skia-opengl, shell on phone md5 `13e9d15f` (24 Dec 18:34).
+- **Cause:** `gr_context.flush(None)` + `glutin_surface.swap_buffers()` in `shell/vendor/i-slint-renderer-skia-1.19.1/opengl_surface.rs`, then `drmoutput::post()` issues a plain `drmDevice.page_flip(crtc, fb, EVENT)` with no in-fence, so the scanout can read a frame the GPU is still writing. `use_partial_rendering()` is false on the GL surface (full frames), so partial damage/buffer age is not the cause.
+- **Fix:** `glFinish` (loaded via glutin `get_proc_address`, null-guarded) between the pre-present callback and `swap_buffers`; gated by `CHEIP_SKIA_NO_GLFINISH=1` to disable for A/B. Commit `11d1df9` on branch `fix/skia-glfinish-present`.
+- **CI path:** `shell-dev.yml` shipped aarch64 Skia builds for armv7 only and FemtoVG for aarch64, so a renderer change could not reach wayne. Added job `build-skia-aarch64` (`CHEIP_FEATURES: device-skia`, `CHEIP_ARCH: aarch64`) publishing `cheip-shell-skia-aarch64` (+ .sha256, .commit) to the `shell-dev` prerelease. Commit `5886ce8` on branch `fix/skia-glfinish-test` (contains 11d1df9).
+- **Build:** CI run 51724132226 (workflow_dispatch on `fix/skia-glfinish-test`) completed/success, all four jobs green. Artifact `cheip-shell-skia-aarch64` 99,214,560 B, sha256 `cd80a5567647864fe0b6d07e1023d1e8e77ee0f34fdcc4f1c89a317dc5c33dad`, md5 `3a2b63c0fa48538f745a72c9fa3ceee7`, commit `5886ce86290567e63b08cb234439c0c983093181` — verified against the release checksum file and branch HEAD. Staged on this box at `/opt/data/profiles/dbg-ui/cache/scratch/cheip-shell-skia-aarch64`.
+- **Deploy (not done yet):** phone SSH (`cheip@172.16.42:22` via PC hop 100.86.22.114, password 147147 through wayne-connect.sh) accepts TCP but dropbear sends no banner after 4 attempts — the phone is not reachable. Nothing was written to the phone and nothing was restarted. Plan when access returns: `cp -a /usr/bin/cheip-shell /usr/bin/cheip-shell.bak-13e9d15f`, install the new binary as `/usr/bin/cheip-shell` (chmod 755), **one** restart of cheip-shell only, then verify `/var/log/cheip-shell.log` prints `Using Skia OpenGL renderer` / `backend linuxkms-skia-opengl` and md5 `3a2b63c0…`; owner compares panel photos of the same screen before/after and reports fps/lag (glFinish serializes the GPU — measure for stall).
+- **Mesa MR 45483 apk test (t_4b956134) is kept separate** per the card; not mixed into this run.

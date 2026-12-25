@@ -6,6 +6,15 @@ the phone.
 
 ---
 
+## 25 December 2026 — panel text glitch: a shell build that waits for the graphics chip before flipping the screen
+
+- **What you see:** small pieces of text (mostly letters) flicker or drop strokes on the physical screen. Screenshots of the same screen look perfect — so the drawing itself is fine; the screen flip is sent before the graphics chip confirms it finished writing the frame, and the panel sometimes reads a half-written picture.
+- **The fix:** the shell now waits for the graphics chip to finish its work (`glFinish`) before offering the frame to the screen. It can be switched off with `CHEIP_SKIA_NO_GLFINISH=1` so you can compare before/after on the same screen.
+- **Status:** the new shell is built and passed CI (GitHub run 51724132226; binary md5 `3a2b63c0…`, source commit `5886ce8`). It is **not installed on your phone yet**: the phone's remote access is not answering right now, so I could not copy it over. Nothing on the phone was changed or restarted. As soon as the phone is reachable again I'll install it over a backup of the current shell (`cheip-shell.bak-13e9d15f`), restart the shell once, and you can photograph the same screen before and after. Also tell me whether fps/lag changes — waiting for the chip can cost a little time per frame.
+- **Not mixed in:** the separate Mesa MR 45483 graphics test stays its own experiment.
+
+---
+
 ## 25 December 2026 — Bluetooth can't be used yet: the phone is running two builds at once
 
 - **The Bluetooth chip itself is healthy.** On the current boot the phone wakes the
