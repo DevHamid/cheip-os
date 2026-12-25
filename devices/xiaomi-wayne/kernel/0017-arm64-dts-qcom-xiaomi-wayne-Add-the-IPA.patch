@@ -62,7 +62,7 @@ Co-authored-by: XerlB <XerlB@users.noreply.github.com>
  			reg = <0x0ca00020 0x10>,
 --- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
 +++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
-@@ -54,3 +54,6 @@
+@@ -54,3 +54,7 @@
  &wifi {
 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
 };
