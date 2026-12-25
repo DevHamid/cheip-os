@@ -25,6 +25,22 @@ the phone.
 - **What is still not proven: that a sensor actually answers.** That needs one look at the phone's own log after booting an image built from this change, and the phone's remote login stopped answering tonight, so I did not get that look. Until someone reads that log, the cameras are "wired and driven, not yet confirmed alive".
 - **No photo is claimed.** One raw frame is the next milestone and a separate step from a working camera app.
 
+## 25 December 2026 — the modem driver source is ready; the phone test waits
+
+- **Mobile data driver, source only.** The kernel half of mobile data on the
+  Mi 6X is now in source form: the IPA 2.6L driver the modem firmware needs
+  (without it the modem gives up about two minutes after registering), the
+  device-tree node that exposes it, and a watcher that keeps the modem's radio
+  on. Ported from XerlB's Mi MAX 3 port — same chip (SDM660) — with the
+  original author credited in every patch and in the commit message.
+- **Not proven on a phone yet.** None of this was compiled here (no local
+  builds — kernel builds run in GitHub Actions) and nothing was flashed.
+  The next step lives on the blocked live-test card: a GitHub Actions image
+  build for xiaomi-wayne (`Port images`, console), then on the phone
+  `mmcli -L` must list the modem and `rmnet_ipa0` must appear so data can be
+  pinged over it. The exact commands are in PROGRESS.md.
+- Nothing on the phone was touched in this step; the data partition was never
+  opened.
 
 ## 24 December 2026 (evening) — the tilt sensor is finally reachable; the program on the phone still has to be replaced
 
