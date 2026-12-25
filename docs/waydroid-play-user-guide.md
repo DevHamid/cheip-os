@@ -158,3 +158,34 @@ container.
 The one-line version for the owner: **the plumbing is done and tested offline;
 what is left is the ROM work, and there is now a maintained GrapheneOS-layer port
 for a current LineageOS to start from instead of a four-year-old snapshot.**
+
+## 9. What changed on 2026-12-25: the layer is a real, published build
+
+The compatibility layer is no longer a plan. It is a published artifact,
+`gmscompat-layer-7`, built by CI from GrapheneOS's own Android 13 source (its
+last Android 13 release, tag `2023100300`) merged onto our LineageOS 20 base:
+
+* **380 files**, including the GmsCompat app, the prebuilt config APK, and the
+  framework hooks Play talks to (`GmsCompat`, `GmsHooks`,
+  `ActivityThreadHooks`, the binder and instrumentation call sites).
+* **the extra GrapheneOS files those hooks import** — five of them were missing
+  from the first published layer and would have stopped the framework from
+  compiling at all. CI now adds them every time and proves nothing is left
+  unresolved (292 source files, 1024 types, 0 unresolved symbols).
+* **13 checks that the layer is wired in, not just present**: every hook is
+  present *and called* from the place Android actually calls it, and the config
+  APK declares `app.grapheneos.gmscompat.config`.
+* **the audit is a gate, not a report.** It runs before any image build, and it
+  now fails the run when it should — that sounds obvious, but the first version
+  of this pipeline could report green while its own checker had failed, and it
+  died on a file-permission mistake instead. Both are fixed and re-tested.
+
+What is still missing is a **machine**, not code: the full Android source build
+needs at least 250 GB of disk and about eight hours, and GitHub's free runners
+have 145 GB and six. Until we have a bigger runner (or a self-hosted one), no
+system image exists, so the phone half — `pm path
+app.grapheneos.gmscompat`, the version code and signature check, and a Play
+Store that reaches its sign-in page — cannot start.
+
+The one-line version this time: **the layer is built, audited and published;
+the image is waiting for a runner big enough to build it.**

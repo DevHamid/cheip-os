@@ -5,16 +5,17 @@ Short notes for people, shown on the phone before an update. Technical details l
 ## Unreleased
 - Charging on the Mi 6X: the phone's charging helper now knows this phone's charger and battery by name, so it actually raises the input current limit instead of only logging it - a phone left on a computer's USB port no longer sits at 0% while claiming to charge (the port itself still decides how much it can give)
 - The charger log now lists every power supply, so a plugged-in phone that is not charging says so in one line
-- Sandboxed Google Play on Waydroid: the compatibility layer now targets
-  LineageOS 20 / Android 13 (the MAINLINE vendor image's base). It carries
-  GrapheneOS's GmsCompat app plus the framework hooks Play talks to; every
-  entry point is proven present *and called* by a static audit before any
-  build, and CI refuses to build an image that does not put `GmsCompat` in
-  `PRODUCT_PACKAGES`. The full source build still needs a much bigger machine
-  than GitHub's free runners (>= 250 GB disk, >= 8 h); the Play Store apps
-  themselves stay ordinary apps (never system-privileged), and the image
-  checker refuses an image that grants them system powers.
-- The Play Store apps themselves stay ordinary apps (never system-privileged), and the image checker now refuses an image that grants them system powers
+- Sandboxed Google Play on Waydroid: the compatibility layer is now a real,
+  published build for LineageOS 20 / Android 13 (the MAINLINE vendor image's
+  base) - GrapheneOS's GmsCompat app plus the framework hooks Play talks to, and
+  the extra GrapheneOS files those hooks import. A static audit runs in CI and
+  proves every entry point is present *and called* before any image build, and
+  CI refuses to build an image that does not put `GmsCompat` in
+  `PRODUCT_PACKAGES`. What is still missing is the machine: the full source
+  build needs far more disk and time than GitHub's free runners (>= 250 GB,
+  >= 8 h), so no system image has been built yet. The Play Store apps stay
+  ordinary apps (never system-privileged), and the image checker refuses an
+  image that grants them system powers.
 
 - Mi 6X: the early-boot check that could leave the phone answering only to ping after a warm reboot - everything else dead until a power cycle - is now bounded, so the boot stops at a recovery shell reachable on the USB cable within about half a minute instead. Staged; waiting for a test flash on the phone before it ships.
 |

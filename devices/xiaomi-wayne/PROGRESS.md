@@ -39,6 +39,57 @@ Commit b4041e6, branch dbg-ui/gmscompat-layer6 on DevHamid/cheip-os.
   grep -E "versionCode|signatures", Play Store sign-in screen inside Waydroid)
   waits for a charged handset.
 
+## 2026-12-25 (later) — the pipelines actually run: gmscompat-layer-7 is published
+
+Commit f628dc0, branch dbg-ui/gmscompat-layer6 on DevHamid/cheip-os.
+Run 51710481854, `waydroid-gmscompat-layer.yml`, **success, every step**.
+
+Round-2 review was right that "resource-bound, not code" was false: the branch's
+own run 51701943325 died with `Permission denied` (exit 126) 29 minutes in,
+because `close-deps.py`, `audit-layer.py` and `integrate-product.sh` were mode
+`100644` in git while the workflow executed them directly. Three defects, all
+reproduced before fixing:
+
+- **modes.** All three helpers are `100755` now, and every step calls them
+  through `python3`/`bash`, so a mode regression cannot kill the pipeline again.
+  Replayed the whole layer pipeline from a checkout with *every* exec bit
+  stripped: it passes.
+- **the build pipeline's product step was dead.** `cd android` followed by the
+  root-relative `ci/…/integrate-product.sh` is `No such file or directory`
+  (exit 127); it is `bash ../ci/…` now, and the step asserts its own
+  post-conditions (`gmscompat.mk` exists, `device.mk` carries the inherit line)
+  instead of trusting the log. Reproduced both ways against the real
+  `waydroid/android_device_waydroid_waydroid` lineage-20 files: old form exit
+  127, new form exit 0, idempotent on re-run.
+- **the image-evidence step could not fail.** These `run:` steps log
+  `shell: /usr/bin/bash -e {0}` — no `pipefail` — so `verify-image.py | tee`
+  returned tee's status. Measured: `STEP_RC=0` without pipefail, `1` with it.
+  Every piped step now sets `set -euo pipefail` itself.
+
+Published by the green run: release **`gmscompat-layer-7`**, asset
+`gmscompat-layer-7.tar.gz` 4,859,116 B, sha256
+`bc0fa9d803ad159afbf5defdc5b91c53b7cc36dcdca00c3a17f68d3dbdc93755`. (The tag
+is `-7`, not `-6`: the number is `github.run_number`, and the failed branch run
+consumed 6.) Re-checked from the downloaded asset, not from the runner:
+sha256 `OK`, manifest 381 lines = header + **380 rows**, **0** duplicate
+`(repo,path)` rows, `layer-meta.txt` pins `gos_tag=2023100300`,
+`aosp_ancestor=android-13.0.0_r75`, `lineage_base=lineage-20.0`,
+`reference_port=405b45ad…`; `audit-layer.py --strict` on the extracted release →
+exit 0, `manifest_rows = 380`, `files_on_disk = 380`, `unresolved_symbols = 0`
+(292 source files, 1024 types), 13/13 mechanism checks `ok`.
+
+In the run log: derivation 579 files, whole-repo copies 93 + 3, de-dup 376
+lines, closure `5 file(s) added, 0 symbol(s) still unresolved`, applier
+self-test `2 written` then `0 already identical`.
+
+Still open, unchanged and out of this round's scope:
+
+- `mode=build` needs a `>= 250 GB` / `>= 8 h` runner (free runner: 78 GB tree,
+  3 GB free, 6 h cap). Nothing has been built into a system image yet.
+- Phone evidence waits for that image: `pm path app.grapheneos.gmscompat`,
+  `dumpsys package app.grapheneos.gmscompat | grep -E "versionCode|signatures"`,
+  Play Store sign-in screen inside Waydroid.
+
 ## Run log
 
 Every run this document cites, in the order it was dispatched, with the failure
@@ -75,6 +126,8 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 51674982154 | Port images | `devices: xiaomi-wayne`, `ui: none`, main `f3fe8a5` | the same camera stack after it merged (PR #19), plus 0010/0011 and the duplicate-`CONFIG_I2C_QCOM_CCI` fix | **pending** in the run log when the camera entry below was written — see the entry for the outcome |
 | 51675420770 | DTS check | `t_a713f849-camera-dts` `35977b9` | compile the wayne DTB with the camera nodes in the kernel fork (`DevHamid/linux-sdm660`) | **success** — `DTC arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dtb`, 10.01 s, 65,453 B; the run's decompiled `wayne.dts` carries camss/cci `okay` and all three sensor nodes |
 | 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
+| 51701943325 | GmsCompat layer | `dbg-ui/gmscompat-layer6` `c16210f`, tag `2023100300` | publish gmscompat-layer-6 | **failure** — `Permission denied`, exit 126, at "Close the layer's GrapheneOS dependencies": the helpers were mode `100644` in git while the step ran them directly (derivation had already succeeded, 29 min in) |
+| 51710481854 | GmsCompat layer | `dbg-ui/gmscompat-layer6` `f628dc0`, tag `2023100300` | same, after the mode/path/pipefail fixes | **success** — all 12 steps; closure `5 file(s) added, 0 symbol(s) still unresolved`, audit `manifest_rows = 380` / `files_on_disk = 380` / 0 unresolved / 13-13 ok, published `gmscompat-layer-7` (4,859,116 B, sha256 `bc0fa9d8…93755`, re-verified after download) |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.

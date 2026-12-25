@@ -58,6 +58,23 @@ ci/waydroid-gmscompat/close-deps.py --layer <copy> --tag 2023100300
 ci/waydroid-gmscompat/verify-image.py --search out/
 ```
 
+## How the CI calls these scripts
+
+Every helper is `100755` in git **and** invoked through its interpreter
+(`python3 …`, `bash …`) in both workflows. A checkout that lost an executable
+bit then still runs the pipeline; the layer workflow's first branch run died
+with `Permission denied` (exit 126) on exactly that before the modes were fixed.
+
+The `run:` steps do not inherit `pipefail` (this repo's steps log
+`shell: /usr/bin/bash -e {0}`), so every step whose output is piped through
+`tee`/`tail` sets `set -euo pipefail` itself. Without it a failing
+`audit-layer.py` or `verify-image.py` reported green behind the pipe — the
+step that produces the image evidence is the one that matters most.
+`integrate-product.sh` is called as `bash ../ci/…` from inside the Android
+checkout (the `ci/` tree is a sibling of `android/`, not a child), and the step
+asserts its own post-conditions: `gmscompat.mk` exists and `device.mk` carries
+the inherit line.
+
 ## Decision summary
 
 - **Rebuilding the framework on GitHub Actions does not fit a free runner.**
@@ -71,9 +88,12 @@ ci/waydroid-gmscompat/verify-image.py --search out/
 - **The layer must be in the image.** A zip payload (NikGApps-style) can never
   carry it: the compat code is framework code. No waydroid fork; only the image
   content changes.
-- Layer `gmscompat-layer-5` is published on `DevHamid/cheip-os` (run
-  51673874889, 376 manifest rows, sha256 verified). Layer-6+ adds dependency
-  closure so `framework-minus-apex` compiles; `audit-layer.py` proves it.
+- Layer `gmscompat-layer-7` is published on `DevHamid/cheip-os` (run
+  51710481854, 380 manifest rows, sha256 verified after download). It is the
+  first layer that carries the dependency closure, so `framework-minus-apex`
+  has everything it imports; `audit-layer.py --strict` on the extracted release
+  exits 0 with 13/13 mechanism checks. Layer-5 (run 51673874889, 376 rows) is
+  kept only as the pre-closure reference.
 
 ## Evidence the build is expected to produce
 
