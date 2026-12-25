@@ -4247,3 +4247,17 @@ Evidence: `CPUFREQ.md` (result + what is unproven),
 `research/osm-open-loop-voltage-audit.md` (corner-by-corner comparison against
 `jasmine-q-oss` `sdm660-regulator.dtsi` / `sdm660_wayne.dtsi:1290-1291`, the
 soak procedure, and the bootloader-voltage caveat).
+
+## 2026-12-25 — standby-current measurement methodology for wayne (card `t_a5f47f5e`, offline)
+
+Written as `devices/xiaomi-wayne/notes/standby-current-methodology.md`, defining
+the precondition (a clean `mem` suspend/resume: `suspend_stats.success` rises,
+`fail` stays flat, RTC wake within 60 s ± 10 s, uptime monotonic, no D-state
+task or crashed remoteproc), the instrument and power state (`qcom-battery`
+fuel-gauge `current_now` on the PMI8998 pack rail; screen off + charger input
+suspended; 30 s samples over ≥10 min; settle/warm-up before the window), how
+suspend is distinguished from the measured ~330 mA screen-off idle baseline,
+and the pass/fail and recording rules. The true `mem`-suspend current ballpark
+for wayne is marked unknown; the SDM630 reference (~117 mA) is quoted as
+reference only. The live measurement is handed off to task `t_4cfa5b49` and was
+not executed here. No number from the existing 2026-12-25 baseline was changed.
