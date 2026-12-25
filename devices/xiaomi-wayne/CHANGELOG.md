@@ -6,6 +6,16 @@ the phone.
 
 ---
 
+## 25 December 2026 — the things this phone will never do exactly like Android, written down instead of forgotten
+
+- **Eight items now have a written decision instead of silence.** Android does some things with proprietary pieces we cannot ship: voice calls over LTE, protected video and banking apps, the fingerprint reader, and the way the camera's pictures are tuned. Each one has a short entry that says what is missing, what you lose, and what we do instead — the same page the factory process asks for before a release can be called finished.
+- **Two of the eight cost you nothing.** There is no NFC chip in this phone, and the old MIUI services are part of an operating system that is no longer here.
+- **Two are "possible but different", not impossible.** Face unlock can work as a convenience once the front camera takes a picture — it will never be as secure as Android's. Battery life is the same story: today the phone draws about 330 mA with the screen off, far from the reference, and the fix is the deep-sleep work already on the list.
+- **None of this is approved yet.** The entries are written, the signature lines are blank. That is deliberate: a decision nobody signed is not a decision, so the release gate stays open until the owner reads the page and types a name.
+- **The rest of the phone is unaffected.** The pages that record what works now carry a link to the decision page, so a "not working" entry can no longer be mistaken for "nobody looked".
+
+---
+
 ## 25 December 2026 — the SIM and an SMS were read straight off the modem (no ModemManager needed), and ModemManager's "no net port" refusal is confirmed unfixable by settings
 
 - **What was done:** the phone's modem was read directly over its own control

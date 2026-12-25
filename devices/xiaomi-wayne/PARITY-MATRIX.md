@@ -66,23 +66,47 @@ unmodified result per id.
 | 2 | Wi-Fi | `wifi.iface` `wifi.scan` `wifi.regdom` PASS, `fw.load` WARN | **WARN** | A | `wlan0`, 1 SSID in scan; `country 00` (no `wireless-regdb`); no connect/download test |
 | 3 | Bluetooth | `bt.adapter` PASS | **PASS** | A | `hci0`; pair + audio is a human step |
 | 4 | Cellular | `cell.modem_fw` PASS; `cell.mm` FAIL; `cell.data_dev` FAIL | **FAIL** | A only on the firmware | modem remoteproc running, `mmcli -L` = "No modems were found", no `wwan/rmnet/ipa` netdev |
-| 5 | VoLTE | `volte` MANUAL | **MANUAL** | — | no open IMS stack (CHECKLIST section E) |
-| 6 | NFC | `nfc` SKIP | **N/A** | — | phone has no NFC (owner-confirmed) |
+| 5 | VoLTE | `volte` MANUAL | **MANUAL** | — | no open IMS stack (CHECKLIST section E); modem does advertise the QMI IMS services (`evidence/qmi-control-plane-20261225/01-qrtr-lookup.txt:23,43`) — gap is userspace. **Waiver [W-2](WAIVERS.md#w-2--volteims-and-carrier-features-tile-5-unlikely), unsigned** |
+| 6 | NFC | `nfc` SKIP | **N/A** | — | phone has no NFC (owner-confirmed). **Waiver [W-1](WAIVERS.md#w-1--nfc-tile-6-na), unsigned** |
 | 7 | Charging port | `charge.supply` `charge.online` `usb.udc` PASS, `charge.typec` WARN | **WARN** | A | charger online at 3.66 V / −127 mA. The `typec` class is absent **by design**: `CONFIG_TYPEC=y` but no TCPM and no PM660 port driver, no `typec` node in the DT — CC detection lives inside the SMB2 charger, so `pm660-charger.usb_type` is the only userspace-visible trace of it. Data is USB2-only (`maximum-speed = "high-speed"`, no SS PHY) with the role from one ID GPIO (`extcon_usb`, tlmm 58). The handset enumerated on the PC as `1d6b:0104` "Cheip OS" / `cheip-735` with `cdc_acm`+`cdc_ether`, at 12 Mbps because of a 12 Mbps hub in the chain. **Both cable orientations still untested** — procedure, expectations and probe: `USB-PORT.md`, `tools/probe-usb-port.sh` |
 | 8 | Battery health | `battery.node` `battery.sane` PASS, `battery.health` WARN | **WARN** | A | `qcom-battery` 6 %, 38.8 °C; `charge_full*` not exposed → no health %, nothing to compare to Android |
 | 9 | Speaker & microphone | `audio.cards` `audio.playback` `audio.capture` PASS, `audio.ucm` WARN, `audio.active` SKIP | **WARN** | A | card 0 `X6X`, 2 playback + 2 capture devices; no usable UCM profile; tone/mic need `--active` + a human |
 | 10 | Vibration | `vibra.node` PASS | **PASS** | A | input force-feedback device (`spmi_haptics`); "does it buzz" is a human step |
 | 11 | Touch screen | `touch.device` PASS, `touch.multitouch` MANUAL | **PASS** | A | `nt36672a-ts` (event3, ABS) — the upstream regex missed this name, see adapt 3 |
 | 12 | Colour & burn-in | `display.conn` `display.backlight` PASS, `display.colour` MANUAL | **PASS** | A | `card1-DSI-1` connected, 1080x2160, backlight 1069/4095 |
-| 13 | Camera | `camera.sensor` FAIL, `camera.capture` SKIP, `camera.quality` MANUAL | **FAIL** | — | CAMSS up, media graph has no sensor entity (no IMX486/IMX376 driver); expected (CHECKLIST: Hard) |
+| 13 | Camera | `camera.sensor` FAIL, `camera.capture` SKIP, `camera.quality` MANUAL | **FAIL** | — | CAMSS up, media graph has no sensor entity (no IMX486/IMX376 driver); expected (CHECKLIST: Hard). Capture is an open fix card (`t_554e7930`), **quality is waived: [W-4](WAIVERS.md#w-4--camera-image-quality-tile-13-quality-half-unlikely), unsigned** |
 | 14 | LED flash (rear **and** front) | `flash.rear` FAIL, `flash.front` FAIL | **FAIL** | — | `/sys/class/leds` holds only `mmc1::` — the PMIC flash channels are not exposed as LED class devices at all |
 | 15 | Buttons | `buttons.devices` PASS, `buttons.press` MANUAL | **PASS** | A | `pm8941_pwrkey`, `pm8941_resin`, `gpio-keys` |
 | 16 | Light & proximity | `sensor.light` FAIL, `sensor.proximity` FAIL, `sensor.proximity.hw` PASS, `sensor.proximity.measured` MANUAL, `sensor.light.hw` WARN | **WARN** | A (proximity) | proximity streams via the buffered path (constant 0.05 = nothing detected, near/far untested); **light is not exposed**: `qcom_smgr` enumerates the LiteOn LTR578 ALS half but no `in_illuminance` channel exists anywhere |
 | 17 | Accelerometer | `sensor.accel` FAIL (no `*_raw`), `sensor.accel.hw` PASS, `sensor.accel.measured` PASS | **PASS** | A (+physical range) | `\|a\| = 9.648 m/s²` over 27 buffered samples (target 9.81) — matches the independent read in `PROGRESS.md` (9.635) |
 | 18 | Gyroscope | `sensor.gyro` FAIL, `sensor.gyro.hw` PASS, `sensor.gyro.measured` PASS | **PASS** | A (+physical range) | `\|w\| = 0.00276 rad/s` (< 0.2). A run that samples while the handset is moving reports 0.36 — motion, not a sensor fault (`sensors-confirm.txt`) |
 | 19 | Compass | `sensor.compass` FAIL, `sensor.compass.hw` PASS, `sensor.compass.measured` WARN | **PASS** (confirmed separately) | A (+physical range) | in-run sample missed the window; four separate reads give `\|B\| = 0.51 gauss` (0.25–0.65 expected) |
-| 20a | Biometrics: fingerprint | `bio.fingerprint` FAIL | **FAIL** | — | no reader bound, no `fprintd`; sensor model unknown without an Android baseline |
-| 20b | Biometrics: face unlock | `bio.face_camera` `bio.face_stack` FAIL, `bio.face` MANUAL | **FAIL** | — | front camera does not work yet, `howdy` not installed |
+| 20a | Biometrics: fingerprint | `bio.fingerprint` FAIL | **FAIL** | — | no reader bound, no `fprintd`; sensor model unknown without an Android baseline; sensor is FPC (`run1/dmesg.txt:69`). **Waiver [W-5](WAIVERS.md#w-5--fingerprint-tile-20a-unlikely), unsigned** |
+| 20b | Biometrics: face unlock | `bio.face_camera` `bio.face_stack` FAIL, `bio.face` MANUAL | **FAIL** | — | front camera does not work yet, `howdy` not installed. **Waiver [W-6](WAIVERS.md#w-6--face-unlock-tile-20b-hard-feature--unlikely-11-security), unsigned** |
+
+## Non-1:1 items — waivers (CHECKLIST §E, WORKFLOW G3)
+
+`CHECKLIST.md` §E (lines 84-90) and gate G3 (`WORKFLOW.md:101-105`) require every
+item that cannot reach 1:1 to be listed explicitly with a signed waiver instead of
+being dropped. The register is [`WAIVERS.md`](WAIVERS.md); this is the matrix-side
+index. **All eight entries are unsigned, so G3 is not met** — the list exists, the
+owner's signature does not.
+
+| # | Item | CHECKLIST | Status | Where it bites |
+|---|---|---|---|---|
+| W-1 | NFC | tile 6, §E (no hardware) | **N/A** | tile 6 only |
+| W-2 | VoLTE/IMS and carrier features | tile 5, §E:84 | **Unlikely** | tile 5, and "calls" in tile 4 |
+| W-3 | Widevine L1/DRM, Play Integrity, banking apps | §E:85 | **Unlikely** | no tile; blocks real-world app use, incl. Waydroid Play |
+| W-4 | Camera image quality | tile 13, §E:86 | **Unlikely** (capture stays Hard/open) | the quality half of tile 13 |
+| W-5 | Fingerprint | tile 20a, §E:87 | **Unlikely** | tile 20a |
+| W-6 | Face unlock | tile 20b, §E:88 | **Hard** (feature) / **Unlikely** (1:1 security) | tile 20b |
+| W-7 | Battery life, last 20 % | §E:89, level D | **Hard** | level D column; no tile |
+| W-8 | Xiaomi features (MIUI, FM radio, IR blaster) | §E:90 | **N/A** (MIUI) / out of scope pending hardware fact | none measured |
+
+Two of the eight are N/A (nothing to lose), three are Unlikely with a named
+proprietary dependency (IMS stack, CDM/attestation, FPC trusted app), two are Hard
+but not equivalent (face, battery life), and one is a hardware question the owner can
+settle in a sentence (FM/IR). Nothing in §E was silently dropped.
 
 ## Section C (system-level items)
 
@@ -143,7 +167,9 @@ absent from both runs (`bv()` returns nothing at `parity-check.sh:38`; `battery.
 `cpu.max_vs_android` and the `nfc` hardware gate never fire). **No tile is claimed at level
 C**, and none at level B either — every human step in section B is still outstanding. The
 measured sensor magnitudes are compared against the CHECKLIST's physical targets, not against
-Android.
+Android. The same absence is why several §E waivers rest on the phone's own boot description
+and on owner-confirmed hardware facts instead of `features.txt` — see
+[`WAIVERS.md`](WAIVERS.md) §"Baseline status".
 
 ## Findings worth their own card
 
@@ -185,3 +211,5 @@ sh wayne-connect.sh ssh 'cd /tmp && tar -czf - parity-run1 | base64' > run1.b64
 | `tools/parity/iio-buffered-read.py` | buffered IIO reader used by `sensor.*.measured` |
 | `research/parity/run0/` | unmodified script: `results.tsv`, `summary.txt`, raw logs |
 | `research/parity/run1/` | adapted script: `results.tsv`, `summary.txt`, `console.txt`, `dmesg.txt`, `iio-buffered-read.txt`, `sensors-confirm.txt`, raw logs |
+| [`WAIVERS.md`](WAIVERS.md) | the §E register: one waiver per non-1:1 item, unsigned |
+| [`STATUS.md`](STATUS.md) | tile levels + waiver ids, transcribed from this file (no re-measurement) |

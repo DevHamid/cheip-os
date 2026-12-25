@@ -29,6 +29,13 @@ capture, the whole cellular side (calls, SMS, mobile data — the sdm660 modem
 firmware asserts), suspend/deep sleep, GPS, fingerprint, rotation, and the
 sandboxed-Play Waydroid image. See `PROGRESS.md` for the dated evidence.
 
+**Will never be 1:1, and is now written down**: VoLTE/IMS, Widevine/Play Integrity,
+camera image quality, fingerprint, face unlock's security class, battery life's last
+20 % and the Xiaomi extras — one entry each in [`WAIVERS.md`](WAIVERS.md), with the
+evidence, the cost and the re-open trigger. All eight are **unsigned**, so gate G3
+(`WORKFLOW.md:101-105`) stays open. `STATUS.md` carries the current tile levels and
+the waiver ids.
+
 Those are not all the same kind of "not working", and the difference decides how
 expensive each one is:
 

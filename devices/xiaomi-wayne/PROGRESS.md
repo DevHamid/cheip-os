@@ -4174,3 +4174,31 @@ no sysfs writes are performed, so nothing on the phone is changed by running it.
   `usb_type` SDP/DCP, a non-zero `current_max`, `udc state=configured`,
   `usb0 carrier=1`, the PC listing `1d6b:0104` and the data path answering — in each
   orientation. Tile 7 stays at level A until that row is filled in.
+
+## 25 December 2026 - QC: the non-1:1 items get a waiver register (CHECKLIST §E, G3)
+
+`CHECKLIST.md` §E (lines 84-90) and gate G3 (`WORKFLOW.md:101-105`) say items that
+cannot reach 1:1 must be listed with a signed waiver, not dropped. New
+`devices/xiaomi-wayne/WAIVERS.md` does the listing: eight entries in the
+`templates/waiver.md` shape (item/tile, why, what the user loses, alternative,
+signature) plus a status and a re-open trigger each.
+
+| # | Item | Status | Load-bearing evidence |
+|---|---|---|---|
+| W-1 | NFC (tile 6) | N/A | no hardware, owner-confirmed (`CHECKLIST.md:13,31`); `nfc SKIP` (`run1/results.tsv:16`) |
+| W-2 | VoLTE/IMS + carrier features | Unlikely | modem *does* advertise IMS application (33) / IMS settings (18) / Voice (9) services (`evidence/qmi-control-plane-20261225/01-qrtr-lookup.txt:23,29,43`) - the gap is a userspace IMS client with carrier profiles, not the modem; mainline modem still asserts at ~185 s (`FEATURES.md:115`) |
+| W-3 | Widevine L1/DRM, Play Integrity, banking | Unlikely | `androidboot.verifiedbootstate=orange` (`run1/dmesg.txt:69`); no verified boot / key attestation in Waydroid (`docs/waydroid-sandboxed-play.md:270-275`); no CDM in the tree |
+| W-4 | Camera image quality | Unlikely (capture Hard/open) | no frame at all yet - VFE RDI write master overflows (`evidence/camera-capture-2026-12-25/README.md:3-6`, `t_554e7930`); autofocus/EEPROM off (`CAMERA.md:89`) |
+| W-5 | Fingerprint (20a) | Unlikely | `androidboot.fpsensor=fpc` (`run1/dmesg.txt:69`), nothing bound (`run1/results.tsv:57`), model/protocol unknown, vendor TA proprietary (`CHECKLIST.md:87`) |
+| W-6 | Face unlock (20b) | Hard / Unlikely 1:1 security | front IMX376 capture open (`run1/results.tsv:58`), no howdy+PAM (`:59`), not security-equivalent (`CHECKLIST.md:88`); cards `t_107175ce`, `t_6dfe7891` |
+| W-7 | Battery life, last 20 % | Hard | ~330 mA standby mean vs the SDM630 277->117 mA reference (`SUSPEND.md:118-130`); level D needs an Android figure that does not exist |
+| W-8 | Xiaomi features | N/A / out of scope | MIUI services absent by construction; FM/IR hardware not established by any file (owner fact list `CHECKLIST.md:13` has NFC/fingerprint/face/flashes only) |
+
+Also new: `STATUS.md` (the `templates/STATUS.md` shape) transcribed from
+`PARITY-MATRIX.md` run1 with the waiver ids attached, and a
+"Non-1:1 items - waivers" section plus per-row waiver links in
+`PARITY-MATRIX.md`. No level was re-measured; nothing here moves G3 - every
+signature line is blank, so the gate stays open by definition. One correction to
+the prior biometrics note (`t_3e0bd0be`): the FPC claim is sound, the citation is
+`run1/dmesg.txt:69` = the kernel command line, which is where `androidboot.fpsensor=fpc`
+actually appears.
