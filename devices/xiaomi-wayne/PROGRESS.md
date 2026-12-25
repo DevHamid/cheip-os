@@ -4608,3 +4608,26 @@ Three patches were stale against their own predecessors, one was malformed:
 Verification: clean `git reset --hard v7.2.15-sdm660`, then `git apply` in numeric order ->
   RESULT: 20/20 patches applied in numeric order to v7.2.15-sdm660
 (0007/0008/0010 needed drivers/media and include/linux/iio checked out in the test worktree.)
+
+## 2026-12-25 - cpufreq was open-loop; 0021 makes it report the real clock
+
+`clk_osm_set_rate()` only wrote a LUT index into `DCVS_PERF_STATE_DESIRED_REG`, and
+`clk_osm_recalc_rate()` read **that same register back**, while cpufreq-dt uses
+`cpufreq_generic_get`. Every frequency the system reported - `scaling_cur_freq`,
+`cpuinfo_cur_freq`, `clk_summary`, `time_in_state` - was a mirror of the request, not the
+hardware. The OSM state machine never took the APCS CPU RCG over: `ENABLE_REG` was written but
+never read back, and the sequencer microcode and PLL/mux constants are MSM8998 values. Both
+clusters therefore stayed on their boot-time parents - A73 ~599.4 MHz (gpll0 600 MHz), A53
+~1380.7 MHz (19.2 MHz x 72) - and no LUT row of either table has L=72, which is why no request
+changed anything.
+
+Patch `0021-clk-qcom-sdm660-osm-report-and-verify-real-state.patch`: `recalc_rate` reads the
+CURRENT register (0x1F14) instead of the desired one, `set_rate` polls for the handover (~2 ms)
+and logs one `dev_err` when it does not happen, and the boot path logs enable/desired/current.
+Also fixes the DT side: the perfcl OPP list advertised 2265600/2342400, which exist only in the
+speedbin0 LUT, while this phone reads speed bin 1 (top 2208000) and 2188800 is missing from that
+LUT - requests were silently clamped or rejected. OPP list now matches the LUT (27/27).
+
+Refuted on the way: `opp-supported-hw` masks (the CPU OPP tables have none), `qcom-cpufreq-hw`,
+qfprom speedbin (bin 1 reads correctly) and the thermal maps (70/80/90 C against a 52-64 C
+device). Unbuilt at the time of writing.

@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes rootcause-cpufreq <hermes@lkgeek.local>
+Date: Fri, 25 Dec 2026 23:20:00 +0000
+Subject: [PATCH] clk: qcom: sdm660 osm: report the state the hardware reached,
+ not the one it was asked for
+
+On Xiaomi Mi 6X (wayne, SDM660) both CPU clusters ignore every requested
+frequency: an ARM PMU cycle count and an independent fixed-iteration loop
+measure ~1380 MHz on the pwrcl and ~600 MHz on the perfcl at the 300 MHz floor
+and at the table top alike, while scaling_cur_freq follows the request exactly.
+
+That is not the hardware ignoring cpufreq, it is cpufreq reporting itself.
+clk_osm_set_rate() writes the LUT index into DCVS_PERF_STATE_DESIRED_REG and
+returns 0 without ever looking at the result, and clk_osm_recalc_rate() reads
+the *same* register back, so clk_get_rate() - and with it cpufreq-dt's .get,
+scaling_cur_freq and time_in_state - is a mirror of the last request. Nothing
+in the driver can tell "the FSM moved the cluster" from "the write landed in a
+register nobody reads", which is why the OSM looked like it worked.
+
+Read the hardware's own DCVS_PERF_STATE_CURRENT_REG instead, wait for the
+transition, and say so loudly when it never happens. set_rate() still succeeds
+(the cpufreq policies double as thermal cooling devices and must stay
+registered), but the failure is now one dev_err and the rate reported
+afterwards is the real one, so requested != real becomes visible in one file
+instead of only in a PMU measurement.
+
+Also fix the two DT lists that disagree with each other and with the speed bin
+the phone reports (QFPROM 0x3040008c >> 29 = 1): the perfcl OPP table
+advertised 2265600/2342400, which only exist in the speedbin0 LUT, and dropped
+2188800, which exists in both LUTs but was lost when PR 239 replaced the bin-0
+top rows. clk_osm_determine_rate() used to clamp the first two silently and
+clk_osm_find_index() failed the third, so userspace could select rates the
+cluster cannot be put into.
+
+Signed-off-by: Hermes rootcause-cpufreq <hermes@lkgeek.local>
+---
+diff --git a/drivers/clk/qcom/clk-cpu-osm-sdm660.c b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+--- a/drivers/clk/qcom/clk-cpu-osm-sdm660.c
++++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+@@ -57,6 +57,10 @@
+ #define OSM_REG_SIZE			32
+ 
+ #define DCVS_PERF_STATE_DESIRED_REG	0x1F10
++/* Hardware's own view of the perf state the FSM has actually reached. */
++#define DCVS_PERF_STATE_CURRENT_REG	0x1F14
++/* Budget for one FSM transition (PLL relock + RCG update + APM). */
++#define OSM_TRANSITION_TIMEOUT_US	2000
+ 
+ /* Each cluster has its own OSM register window: pwrcl at +0, perfcl one
+  * window further. */
+@@ -185,6 +189,7 @@
+ 
+ 	struct osm_entry osm_table[OSM_TABLE_SIZE];
+ 	unsigned int num_entries;
++	bool fsm_stuck;			/* FSM never took a transition */
+ 
+ 	u32 *vc_to_uv;
+ 	unsigned int num_vc;
+@@ -609,6 +614,36 @@
+ 	return single_idx;
+ }
+ 
++/*
++ * The FSM is the only thing that reprograms the cluster; this driver just
++ * publishes an index. Read back what the hardware actually reached, so a
++ * transition the FSM did not take is reported instead of being assumed.
++ */
++static void clk_osm_wait_for_state(struct clk_osm *c, unsigned int index)
++{
++	u32 cur = 0;
++	int ret;
++
++	if (c->fsm_stuck)
++		return;
++
++	ret = readl_poll_timeout_atomic(c->base + DCVS_PERF_STATE_CURRENT_REG,
++					cur, cur == index, 5,
++					OSM_TRANSITION_TIMEOUT_US);
++	if (!ret)
++		return;
++
++	/*
++	 * One report per boot is enough: from here on the cluster keeps
++	 * running on whatever parent it already had, and every further
++	 * transition would produce the same message and the same delay.
++	 */
++	c->fsm_stuck = true;
++	dev_err(c->dev,
++		"%s: OSM did not take perf state %u (current state %u after %u us); the cluster stays on its existing parent, so requested != real frequency from now on\n",
++		c->name, index, cur, OSM_TRANSITION_TIMEOUT_US);
++}
++
+ static int clk_osm_set_rate(struct clk_hw *hw, unsigned long rate,
+ 			     unsigned long parent_rate)
+ {
+@@ -621,6 +656,13 @@
+ 	osm_write(c, index, DCVS_PERF_STATE_DESIRED_REG);
+ 	osm_mb(c);
+ 
++	/*
++	 * Deliberately not an error return: the clock must stay usable (the
++	 * thermal cooling devices are cpufreq states), the failure is loud in
++	 * dmesg and visible in recalc_rate()/scaling_cur_freq instead.
++	 */
++	clk_osm_wait_for_state(c, index);
++
+ 	return 0;
+ }
+ 
+@@ -628,7 +670,24 @@
+ 					  unsigned long parent_rate)
+ {
+ 	struct clk_osm *c = to_clk_osm(hw);
+-	u32 index = osm_read(c, DCVS_PERF_STATE_DESIRED_REG);
++	u32 index = osm_read(c, DCVS_PERF_STATE_CURRENT_REG);
++
++	/*
++	 * Report what the FSM reached, not what was requested: reading the
++	 * desired register made clk_get_rate() - and therefore cpufreq-dt's
++	 * .get, scaling_cur_freq and time_in_state - a mirror of the last
++	 * request even when the hardware never moved.
++	 *
++	 * Fall back to the desired register only when the current-state
++	 * register reads outside the table (not implemented on this part),
++	 * so a bad readback cannot make the clock report 0 Hz.
++	 */
++	if (index >= c->num_entries) {
++		dev_warn_once(c->dev,
++			      "%s: current-state register reads %u, using desired state\n",
++			      c->name, index);
++		index = osm_read(c, DCVS_PERF_STATE_DESIRED_REG);
++	}
+ 
+ 	if (index >= c->num_entries)
+ 		return 0;
+@@ -1067,6 +1126,19 @@
+ 				 c->name, c->osm_table[0].frequency);
+ 	}
+ 
++	/*
++	 * One line per cluster that says whether the FSM is really there:
++	 * enable must read 1, and desired/current must agree once the
++	 * sequencer has taken the initial state. A current value that stays
++	 * at the bootloader's index is the whole "reported != real" story.
++	 */
++	dev_info(&pdev->dev,
++		 "%s: OSM enable=%u desired=%u current=%u, table top %u Hz\n",
++		 c->name, osm_read(c, ENABLE_REG),
++		 osm_read(c, DCVS_PERF_STATE_DESIRED_REG),
++		 osm_read(c, DCVS_PERF_STATE_CURRENT_REG),
++		 c->num_entries ? c->osm_table[c->num_entries - 1].frequency : 0);
++
+ 	return devm_clk_hw_register(&pdev->dev, &c->hw);
+ }
+ 
+diff --git a/arch/arm64/boot/dts/qcom/sdm660.dtsi b/arch/arm64/boot/dts/qcom/sdm660.dtsi
+--- a/arch/arm64/boot/dts/qcom/sdm660.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm660.dtsi
+@@ -238,12 +238,16 @@
+ 			opp-hz = /bits/ 64 <2188800000>;
+ 		};
+ 
+-		opp-2265600000 {
+-			opp-hz = /bits/ 64 <2265600000>;
+-		};
+-
+-		opp-2342400000 {
+-			opp-hz = /bits/ 64 <2342400000>;
++		/*
++		 * Top row of qcom,perfcl-speedbin1-v0 (SDM660 speed bin 1,
++		 * the bin wayne reads from QFPROM 0x3040008c >> 29). The
++		 * bin-0 table has two rows above this (2265600/2342400) and
++		 * bin-0 parts read speedbin 0; a bin-1 part cannot program
++		 * them, and clk_osm_determine_rate() used to clamp those
++		 * requests silently. Keep this list identical to the LUT.
++		 */
++		opp-2208000000 {
++			opp-hz = /bits/ 64 <2208000000>;
+ 		};
+ 	};
+ };
+@@ -730,6 +734,12 @@
+ 			<  1958400000 0x04040066 0x09520052 0x2 23 >,
+ 			<  2035200000 0x0404006a 0x09550055 0x3 24 >,
+ 			<  2112000000 0x0404006e 0x0a580058 0x3 25 >,
++			/* Same row as in the speedbin0 table. PR 239 dropped it
++			 * when it replaced the two bin-0 top rows, leaving an
++			 * OPP in cpu_perf_sdm660_opp_table with no LUT row to
++			 * program.
++			 */
++			<  2188800000 0x04040072 0x0a5b005b 0x3 26 >,
+ 			<  2208000000 0x04040073 0x0a5c005c 0x3 26 >;
+ 
+ 		qcom,perfcl-speedbin3-v0 =
