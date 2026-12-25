@@ -4316,3 +4316,27 @@ serial 884402d + product wayne), push the module, `insmod`, then read
 `dmesg | grep -iE 'ipa2|rmnet'`, `/sys/class/net` (expect `rmnet_ipa0`), `mmcli -L`,
 `mmcli -m 0`, and only then `--simple-connect` + `ping -c 20 -s 1300` with
 `tx_packets` watched.
+
+**Live baseline, 2026-12-25 08:30 UTC (read-only, phone back in the cable).** The handset
+is up again — serial 884402d, `7.2.15-sdm660` built by `pmos@runnervm0bzw9`, uptime
+4:30 h, gadget `enx063bd2649d48` 172.16.42.7 → phone 172.16.42.1 — and this closes a gap
+in the card's original plan:
+
+```
+/lib/modules/7.2.15-sdm660/kernel/drivers/net/  ipa/ only (ipa.ko.zst = mainline v3.x); no ipa2-lite
+lsmod | grep -E 'ipa|rmnet'                     (none)
+/proc/device-tree/soc/ | grep -i ipa            (no ipa node)
+/sys/bus/platform/devices/ | grep -i ipa        (no ipa platform device)
+/sys/class/net                                  lo usb0 usb1 wlan0   (no rmnet_ipa0)
+remoteproc2 4080000.remoteproc                  running
+mmcli -L                                        No modems were found
+qmicli -d qrtr://0 --dms-get-operating-mode     'shutting-down'
+```
+
+The installed device tree has **no `ipa@14780000` node**, so the driver could not probe
+even with the right module: `modprobe ipa2_lite` on the installed kernel would load and
+bind nothing. The module and patch `0017` have to arrive together, i.e. the CI boot image
+has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the DTB inside
+the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
+`ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
+build carry the IPA node" an offline question from now on.

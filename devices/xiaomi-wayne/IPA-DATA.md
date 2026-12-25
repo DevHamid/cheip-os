@@ -83,6 +83,11 @@ ssh phone 'sudo insmod /tmp/ipa2_lite.ko'    # or: modprobe ipa2_lite once depmo
 
 ## 3. What to read afterwards (this is the card's result)
 
+All of it is scripted: push `devices/xiaomi-wayne/tools/ipa2-live-test.sh` to the
+phone and run `sh /tmp/ipa2-live-test.sh` (read-only probe) or `sh /tmp/ipa2-live-test.sh
+connect` (also brings a bearer up and pings). Raw commands, in the order the script runs
+them:
+
 ```sh
 dmesg | grep -iE 'ipa2|ipa_lite|rmnet'          # probe, firmware/QMI handshake, no bus error
 ls /sys/class/net                                # rmnet_ipa0 must appear
