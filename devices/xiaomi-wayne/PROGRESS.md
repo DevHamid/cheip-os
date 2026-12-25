@@ -3777,3 +3777,50 @@ proves the script's logic, not the silicon.
 `172.16.42.1` does not answer, and there is no adb or fastboot device, so the
 mainline image could not be booted. One `fastboot boot` of the `ports` boot
 image plus `sh cam-bringup.sh` on a charged phone is the whole remaining step.
+
+
+## 25 December 2026 - touchscreen dead after the 23:27 UTC boot: root cause and fix
+
+Owner report: after the phone rebooted at 23:27 UTC the touchscreen stopped
+responding. Investigation from the phone's own status log (HTTP, no shell: the
+USB SSH port is key-gated by cheip-remote's dropbear).
+
+### Evidence
+
+- Working boot (2026-12-24 18:38 UTC, raw triage log):
+  `[2.172961] novatek-nvt-ts 0-0001: probing in follower mode`,
+  `[2.172996] novatek-nvt-ts 0-0001: on_novatek_panel_prepared`,
+  `[2.280305] input: nt36672a-ts as .../i2c-0/0-0001/input/input3`.
+  Panel module probed at 1.56 s in the initramfs, touch right after.
+- Broken boot (23:27 UTC): `[11.750187] novatek-nvt-ts 0-0001: probing in
+  follower mode` but NO `on_novatek_panel_prepared` line; panel driver only
+  probes from rootfs udev at `[138.09] nt36672a_panel_probe`; no touch input
+  device in `/proc/bus/input/devices` (inputs 0-4: pwrkey, resin, gpio-keys,
+  haptics, headset jack).
+- Code (`drivers/input/touchscreen/novatek-nvt-ts.c` probe): in follower mode
+  it calls `drm_panel_add_follower()` and returns 0. `drm_panel.c` returns
+  `-EPROBE_DEFER` from `find_panel_by_fwnode()` while the panel device is not
+  registered; the probe ignores the return value, so the device is bound with
+  no follower and no input device.
+
+### Root cause
+
+Module load order race: when initramfs loads `novatek-nvt-ts` before
+`panel-novatek-nt36672a`, `drm_panel_add_follower()` fails with -EPROBE_DEFER
+and is silently dropped; the panel appears much later and no follower callback
+ever runs. `modules-initfs` listed `novatek-nvt-ts` before
+`panel-novatek-nt36672a`.
+
+### Fix (this commit)
+
+- `kernel/0018-input-novatek-nvt-ts-defer-probe-until-panel-registered.patch`:
+  propagate the `drm_panel_add_follower()` error so the probe defers until the
+  panel driver registers.
+- `pmaports/device-xiaomi-wayne/modules-initfs`: order `msm`,
+  `panel-novatek-nt36672a`, `novatek-nvt-ts` (panel first).
+- APKBUILD pkgrel 13 -> 14.
+
+Live verification (dmesg: follower mode -> on_novatek_panel_prepared -> input:
+nt36672a-ts) pending phone shell access (SSH key-gated: dropbear 2026.95
+publickey-only on 172.16.42.1:22 from cheip-remote with only claude-dev.pub
+authorized).

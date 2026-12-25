@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=13
+pkgrel=14
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
