@@ -4,6 +4,41 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-25 — OSM DVFS: the real clock is flat, the sysfs numbers were software (t_0edfccea)
+
+**Measured on the phone, and it overturns the 2026-12-21 claim.** Kernel
+`7.2.15-sdm660` `#3-xiaomi-wayne` (built 2026-12-24 22:59 UTC), serial
+`884402d`, via the PC hop. No flash, no partition write; `scaling_max_freq`
+restored afterwards.
+
+- The image has no `perf`, so the ARM PMU is driven directly
+  (`perf_event_open(PERF_TYPE_HARDWARE, PERF_COUNT_HW_CPU_CYCLES,
+  exclude_kernel=1)`) around a fixed 2,000,000-iteration loop pinned per
+  cluster, with `iterations/wall-second` as an independent check.
+- With `scaling_max_freq` interleaved 300000 ↔ top (3 rounds each):
+  pwrcl `cpu0` 1380.7/1379.4/1379.8 vs 1380.8/1381.2/1379.7 MHz;
+  perfcl `cpu1` 599.5/599.2/599.6 vs 598.9/598.5/599.4 MHz. Ratio **1.001 /
+  0.999** where 6.08 / 7.81 was expected; `iter/s` flat ±5 %.
+  **The hardware clock does not follow the policy.**
+- `echo 2265600` and `echo 2342400` into `policy1/scaling_max_freq` both stick
+  and read back in `scaling_cur_freq`, while `cpu-osm-perfcl` clamps to
+  **2208000000** (speedbin1 LUT top) and the core still measures 599.5 MHz.
+  So the "top rate reached" claim was a sysfs value on a clamp.
+- Layer chain: `cpufreq-dt` `.get = cpufreq_generic_get` → `clk_get_rate()` of a
+  cached value; `clk_osm_recalc_rate()` reads back
+  `DCVS_PERF_STATE_DESIRED_REG`, the register `clk_osm_set_rate()` wrote. Both
+  mirror the request, never the silicon — which is why
+  `time_in_state` still shows `2342400 207027` ticks.
+- Live DT confirms the counts: pwrcl speedbin1 = 21 rows (21 OPPs), perfcl
+  speedbin1 = 26 rows against 28 OPPs; efuse `0x3040008c` → speedbin 1.
+- Topology trap recorded: DT node names sort `cpu@0, cpu@1, cpu@100…103, cpu@2,
+  cpu@3`, so Linux `cpu0,5,6,7` = pwrcl (cluster 0) and `cpu1..4` = perfcl.
+- `/dev/mem` is denied for the OSM block (`CONFIG_STRICT_DEVMEM=y`), so
+  "sequencer never took the RCG" stays an inference; perfcl's 599.4 MHz equals
+  `gpll0` = 600 MHz in `clk_summary`.
+- Thermal: pwr-cluster 61.8 → 58.9 °C, cpu3 64.0 → 59.5 °C, 70 °C passive trip
+  not crossed. Docs: `CPUFREQ.md` ("On-device measurement (2026-12-25)").
+
 ## 2026-12-25 — Venus decode live run: one-command runner, still no measurement (t_06218639)
 
 **Prepared, not measured.** The card needs the phone; the phone that is attached

@@ -6,6 +6,25 @@ the phone.
 
 ---
 
+## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
+
+- **What was done:** instead of asking the system what speed it had asked the
+  CPU for, we measured the speed the CPU was actually running at. Two separate
+  methods were used on the phone: the processor's own cycle counter, and a
+  fixed amount of work timed with a stopwatch. Both agree, and both say the same
+  thing — the two CPU groups never change speed. One group sits at about
+  1380 MHz and the other at about 600 MHz, whether the system is told to run
+  them at 300 MHz or at the maximum. Asking for the two highest speeds even
+  succeeds and shows up in the settings, but the chip itself stays at 600 MHz:
+  those two speeds exist in the phone's frequency table for a different chip
+  revision, so the request is quietly rounded down and then ignored.
+- **What it sounds like to you:** the phone's power saving and "turbo" settings
+  currently do nothing real — they change what the system reports, not how fast
+  the processor runs. That also means the earlier "the CPU speeds up and slows
+  down correctly" note was wrong: it was reading the same settings, not the
+  hardware. The rest of the port is unaffected, and nothing was flashed or
+  changed on the phone beyond settings that were put back afterwards.
+
 ## 25 December 2026 — the piece mobile data needs can now be lifted out of the build, and one broken step that stopped every build is fixed
 
 - **What was done:** the driver that lets the phone use mobile data is built as a
