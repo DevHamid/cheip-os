@@ -449,6 +449,26 @@ pub fn start(ui: &AppWindow) {
     g.on_wl_size(|w, h| {
         send(ToWl::Size { w: w.round() as i32, h: h.round() as i32 });
     });
+    g.on_wl_pip(|w, h| send(ToWl::Pip { w: w.round() as i32, h: h.round() as i32 }));
+    g.on_pip_open(|x, y, size| {
+        if let Some((ui, app)) = crate::controller::ui_handle().zip(shown_app()) {
+            ui.global::<Shell>().invoke_open_app(app.into(), x, y, size);
+        }
+    });
+    // closed like from the recent apps: an app kept awake would play on, unseen
+    g.on_pip_close(|| {
+        if let Some((ui, app)) = crate::controller::ui_handle().zip(shown_app()) {
+            ui.global::<Shell>().invoke_close_recent(app.into());
+            pip_end(&ui);
+        }
+    });
+}
+
+fn shown_app() -> Option<String> {
+    WL.with(|w| {
+        let w = w.borrow();
+        w.windows.iter().find(|(_, id)| Some(**id) == w.shown).map(|(app, _)| app.clone())
+    })
 }
 
 fn send(m: ToWl) {
@@ -520,7 +540,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
         }
         ToUi::Scene { id, layers } => {
             let shown = WL.with(|x| x.borrow().shown);
-            let visible = shown == Some(id) && g.get_app_open();
+            let visible = shown == Some(id) && (g.get_app_open() || g.get_pip());
             let mut out: Vec<WlLayer> = Vec::new();
             let mut failed = false;
             let mut uploaded = false;
@@ -645,6 +665,8 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             frame_taken(visible && !same);
         }
         ToUi::Title { .. } => {}
+        // (Android turns its own screen)
+        ToUi::Full(on) => full_screen(ui, on && g.get_app_open() && !WL.with(|w| w.borrow().android_shown)),
         // a text field in the app got focus: the keyboard opens by itself
         // Only after a tap in the app: a page that puts the cursor in a field
         // by itself (YouTube, search pages) opened the keyboard over half the
@@ -658,7 +680,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
         }
         ToUi::Frame { id, buf } => {
             let shown = WL.with(|x| x.borrow().shown);
-            let visible = shown == Some(id) && g.get_app_open();
+            let visible = shown == Some(id) && (g.get_app_open() || g.get_pip());
             if visible {
                 g.set_wl_frame(Image::from_rgba8_premultiplied(buf));
                 g.set_wl_scene(false);
@@ -704,7 +726,9 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             });
             if was_shown {
                 g.set_wl_has_frame(false);
-                if g.get_app_open() {
+                if g.get_pip() {
+                    pip_end(ui);
+                } else if g.get_app_open() {
                     g.invoke_close_app();
                 }
             }
@@ -728,6 +752,15 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
         g.set_wl_app(false);
         return;
     };
+    // the small window's app comes back to the whole screen, or leaves it to
+    // another
+    if g.get_pip() {
+        if WL.with(|w| w.borrow().windows.get(app).copied() == w.borrow().shown) {
+            g.set_pip(false);
+        } else {
+            pip_end(ui);
+        }
+    }
     // One Android app at a time: the others stop (their memory back). Two
     // or three at once filled the 738 MB and Android stopped answering
     // touches (04/12)
@@ -1193,6 +1226,17 @@ fn own_home(app: &str) -> Vec<String> {
     a
 }
 
+/// The chip that decodes and encodes video is a /dev/video too, but it sees
+/// only what the app gives it. The driver says so (V4L2 "memory to memory")
+fn video_codec(p: &std::path::Path) -> bool {
+    use std::os::fd::AsRawFd;
+    const QUERYCAP: u32 = 0x8068_5600;
+    const M2M: u32 = 0x8000 | 0x4000;
+    let mut cap = [0u32; 26]; // struct v4l2_capability, device_caps is the 23rd
+    let Ok(f) = std::fs::File::open(p) else { return false };
+    unsafe { libc::ioctl(f.as_raw_fd(), QUERYCAP as _, cap.as_mut_ptr()) == 0 && cap[22] & M2M != 0 }
+}
+
 /// bubblewrap arguments that put /dev/null in the place of the camera
 /// (video and media devices) or of the sound card's recording devices, for
 /// an app that was not given them. Only the devices themselves: where a
@@ -1204,7 +1248,8 @@ fn denied_devices(cam: bool, mic: bool) -> Vec<String> {
     if cam {
         for e in std::fs::read_dir("/dev").into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().to_string();
-            if n.starts_with("video") || n.starts_with("media") || n.starts_with("v4l-subdev") {
+            let camera = n.starts_with("video") && !video_codec(&e.path());
+            if camera || n.starts_with("media") || n.starts_with("v4l-subdev") {
                 deny(e.path());
             }
         }
@@ -1496,12 +1541,40 @@ fn pause_in_background(app: String) {
     });
 }
 
-/// The app window closed or went to the background
+/// The app on screen takes all of it, for a video, or gives it back: no status
+/// bar, and the phone on its side
+fn full_screen(ui: &AppWindow, on: bool) {
+    let g = ui.global::<Shell>();
+    if g.get_wl_full() != on {
+        g.set_wl_full(on);
+        crate::ctl_rotate::full_screen(ui, on);
+    }
+}
+
+/// The app window closed or went to the background. A video goes on in a
+/// small window
 pub fn hide(ui: &AppWindow) {
     let g = ui.global::<Shell>();
-    if !g.get_wl_app() {
+    if !g.get_wl_app() || g.get_pip() {
         return;
     }
+    full_screen(ui, false);
+    let android = WL.with(|w| w.borrow().android_shown);
+    if g.get_wl_scene() && !android && crate::wl::AWAKE.load(Ordering::Relaxed) {
+        g.set_pip(true);
+        return;
+    }
+    put_away(ui);
+}
+
+/// The small window goes, and its app to the background
+fn pip_end(ui: &AppWindow) {
+    ui.global::<Shell>().set_pip(false);
+    put_away(ui);
+}
+
+fn put_away(ui: &AppWindow) {
+    let g = ui.global::<Shell>();
     // the app that goes to the background (Android: the whole of Android
     // sleeps a little later, below)
     let android_left = WL.with(|w| w.borrow().shown.is_some() && w.borrow().android_shown);
@@ -1976,6 +2049,9 @@ mod gpu {
 /// Screen off: no frames for the app on screen (it stops drawing); back on: again
 pub fn screen(ui: &AppWindow, on: bool) {
     let g = ui.global::<Shell>();
+    if g.get_pip() && !on {
+        pip_end(ui);
+    }
     if !g.get_wl_app() || !g.get_app_open() {
         return;
     }

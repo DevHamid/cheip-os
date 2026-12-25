@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, NumberRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather, AppOpts, Pick, SimG, MailG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
-import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
+import { CalendarApp, NotesApp, CameraApp, PipView, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
 import { MessagesApp } from "messages.slint";
 import { BrowserApp } from "browser.slint";
@@ -158,8 +158,9 @@ export component AppWindow inherits Window {
     property <bool> land: root.width > root.height;
     // A tablet: the browser as on a computer (tabs on top, desktop pages)
     property <bool> web-desk: Sys.dev == "tablet";
-    // the browser's page in full screen (a video): no bars, no status bar
-    property <bool> web-full: Shell.app-open && Shell.wl-app && Shell.app-id == "browser" && WebG.full;
+    // the browser's page, or an app, in full screen (a video): no bars, no
+    // status bar
+    property <bool> web-full: Shell.app-open && Shell.wl-app && (Shell.app-id == "browser" ? WebG.full : Shell.wl-full);
     property <length> side-w: root.land && root.height < 600px && Sys.nav-buttons && root.unlocked && !root.kb-open ? 48px : 0px;
     property <length> nav-h: Sys.nav-buttons && root.side-w == 0px ? 40px : 0px;
     // navigation on the phone's own keys (Settings > System navigation): no
@@ -412,6 +413,11 @@ export component AppWindow inherits Window {
                 ? (Maps.dark ? #f1f1f3 : #22252a)
                 : Theme.on-surface;
         animate fg { duration: 220ms; easing: Theme.ease; }
+    }
+
+    if Shell.pip && root.awake: PipView {
+        room-w: root.width - root.side-w;
+        room-h: root.height - max(root.bottom-h, 24px);
     }
 
     // Bordo alto: i Controlli scendono seguendo il dito

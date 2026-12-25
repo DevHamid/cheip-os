@@ -304,12 +304,20 @@ export global Shell {
     // GPU path: the window's surfaces as layers (no copy)
     in-out property <[WlLayer]> wl-layers;
     in-out property <bool> wl-scene: false;
+    // the app takes the whole screen (a video)
+    in-out property <bool> wl-full: false;
     // on-screen keyboard for the outside app (no text-input protocol yet)
     in-out property <bool> wl-kb: false;
     callback wl-touch(int, int, length, length);
     // back inside the outside app (Android back key, browser history)
     callback wl-back();
     callback wl-size(length, length);
+    // a video goes on in a small window (PipView) when its app is left
+    in-out property <bool> pip: false;
+    callback wl-pip(length, length);
+    // back to its app, which grows from the small window
+    callback pip-open(length, length, length);
+    callback pip-close();
     in-out property <string> app-id: "";
     // icon of the app being opened, for the splash while its window grows
     in-out property <string> app-glyph: "";

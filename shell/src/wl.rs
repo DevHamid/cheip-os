@@ -111,6 +111,9 @@ pub enum ToUi {
     Closed { id: u32 },
     /// The app wants text (a field got focus) or not any more
     Keyboard(bool),
+    /// The app on screen wants the whole of it (a video in full screen), or
+    /// not any more
+    Full(bool),
     /// A new GPU frame of the window, shown without a copy: the shell makes
     /// it a texture. Give `token` back (ToWl::Release) once it is replaced
     Dma { id: u32, w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
@@ -133,6 +136,9 @@ pub enum ToWl {
     Chord(Vec<u32>, u32),
     /// Window size in points (the space under the status bar)
     Size { w: i32, h: i32 },
+    /// The app on screen goes on in a small window of this size (picture in
+    /// picture), until the next Show
+    Pip { w: i32, h: i32 },
     /// Ask the app to close the window
     Close { id: u32 },
     /// The shell shows this window (frames are made only for it)
@@ -595,6 +601,16 @@ impl XdgShellHandler for State {
             }
         }
     }
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, _: Option<wl_output::WlOutput>) {
+        surface.with_pending_state(|s| s.states.set(xdg_toplevel::State::Fullscreen));
+        surface.send_configure();
+        self.tell_full();
+    }
+    fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        surface.with_pending_state(|s| s.states.unset(xdg_toplevel::State::Fullscreen));
+        surface.send_configure();
+        self.tell_full();
+    }
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         if let Some(i) = self.wins.iter().position(|w| w.top == surface && w.under.is_empty() && w.android()) {
             self.android_closed(i);
@@ -679,6 +695,14 @@ impl IdleInhibitHandler for State {
 }
 
 impl State {
+    /// The app on screen gets this size
+    fn fit(&self, size: (i32, i32)) {
+        for w in self.wins.iter().filter(|w| Some(w.id) == self.shown) {
+            w.top.with_pending_state(|s| s.size = Some(size.into()));
+            w.top.send_pending_configure();
+        }
+    }
+
     /// Only for the app that is on screen: music in the background, or an app
     /// left open, does not keep it on
     fn keep_awake(&mut self) {
@@ -1432,6 +1456,7 @@ impl State {
                     win.top.send_pending_configure();
                 }
             }
+            ToWl::Pip { w, h } => self.fit((w, h)),
             ToWl::Close { id } => {
                 if let Some(w) = self.wins.iter().find(|w| w.id == id) {
                     w.top.send_close();
@@ -1458,6 +1483,8 @@ impl State {
                     (self.ui)(ToUi::Closed { id: lost });
                 }
                 self.shown = id;
+                self.tell_full();
+                self.fit(self.size);
                 // the shell dropped its textures when it hid the window: the
                 // next scene goes out even if the app changed nothing
                 self.last_layout.clear();
@@ -1468,6 +1495,14 @@ impl State {
                     }
                 }
             }
+        }
+    }
+
+    /// The shell hears whether the app on screen wants all of it
+    fn tell_full(&self) {
+        if let Some(w) = self.wins.iter().find(|w| Some(w.id) == self.shown) {
+            let on = w.top.with_pending_state(|s| s.states.contains(xdg_toplevel::State::Fullscreen));
+            (self.ui)(ToUi::Full(on));
         }
     }
 
