@@ -6,6 +6,28 @@ the phone.
 
 ---
 
+## 25 December 2026 — the video test is ready to run, but the phone in the cable is the wrong phone
+
+- **What was done:** the test that proves the phone's video accelerator can play
+  a video file is written and checked as far as it can be without the handset.
+  It is now one command on the phone: it loads the video drivers, finds the
+  decoder by its own name instead of a guessed device number, checks the driver
+  firmware is present, makes a short ten-second test clip with the phone's own
+  tools, plays it, and reports frames per second. It also reads the
+  accelerator's own interrupt counter before and after, so the report can tell
+  "the hardware really decoded this" from "the software did it instead".
+- **What it sounds like to you:** the test exists and is ready, but it has not
+  run, so there is still no frames-per-second number. The reason is simple:
+  the phone plugged into the computer is the OpenWrt one. The Linux phone with
+  the new system — the one this test is for — is not connected at all, and the
+  computer was actually reaching the home router when it claimed to reach the
+  phone. Earlier "the phone answers" readings have to be read with that in mind.
+- **What is needed from you:** plug the Linux phone (the one running the new
+  system) into the same USB port and leave it on. Then the test runs in one
+  step and the result goes into the record.
+
+---
+
 ## 25 December 2026 — the SIM and an SMS were read straight off the modem (no ModemManager needed), and ModemManager's "no net port" refusal is confirmed unfixable by settings
 
 - **What was done:** the phone's modem was read directly over its own control

@@ -4,6 +4,49 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-25 — Venus decode live run: one-command runner, still no measurement (t_06218639)
+
+**Prepared, not measured.** The card needs the phone; the phone that is attached
+is the wrong one.
+
+- Added `tools/venus-decode-test.sh` (runs ON the phone): discovers the venus
+  decoder node by its sysfs name instead of assuming `/dev/video6`, modprobes
+  `venus-core/dec/enc`, lists the firmware directory the driver actually asks
+  for, enumerates the node's output formats with `v4l2-ctl`, generates the clip
+  with the phone's own ffmpeg, then measures `gst-play-1.0` wall-clock fps and
+  `ffmpeg -c:v h264_v4l2m2m -benchmark` throughput, and finally reads the
+  **venus IRQ delta** from `/proc/interrupts` — a software fallback (avdec_h264)
+  moves no venus interrupt, so that delta is the hardware proof, not a log line.
+- Reference clip `venus-test.mp4` (320x240 yuv420p H.264 Constrained Baseline,
+  30 fps, 10.00 s, 300 frames, 448 327 B, sha256 `47dce4bc…b537e`) generated and
+  verified offline with ffprobe; the older elementary-stream twin
+  (`venus-test.h264`, `c227b7fb…daba`) is kept for the push path.
+- `VENUS-DECODE.md` rewritten: the runner invocation, the claim→evidence table,
+  the manual fallback with the sink order (the shell owns DRM master, so
+  `kmssink` normally fails and `fpsdisplaysink`/`fakesink` are the useful
+  fallbacks), and an explicit open-items list.
+
+**Why nothing ran: the cheip-os handset is not attached.**
+
+- The only Wayne on the PC's USB is `ID_SERIAL_SHORT=deadbeef001155`
+  (`/dev/ttyACM0`, `/tmp/acm2.log` → `ImmortalWrt 25.12.1 … Dave's Guitar`),
+  i.e. the owner's out-of-scope unit. The cheip-os handset (`884402d`, gadget
+  serial `cheip-735`) is not enumerated on any bus; `lsusb -t` shows one
+  `Multifunction Composite Gadget` (Bus 004 Dev 034, 4-1.2.2).
+- `wayne-connect.sh status` reports `port 22: open`, which is a **false
+  positive**: with the cheip-os gadget absent the PC's route for 172.16.42.1
+  falls through the default gateway (`ip route get 172.16.42.1` →
+  `via 192.168.1.1 dev enxcef32c0d6244 src 192.168.1.214`), so the TCP connect
+  is answered by the router. `ping -c2 172.16.42.1` = 100 % loss, `ip -br addr`
+  has no 172.16.x interface, and the phone-side `ssh` command times out with no
+  banner. Earlier runs' "ports 22/23 open" readings have to be read with that in
+  mind.
+- `getent hosts cheip-os` resolves to a stale `192.168.3.181` — unreachable
+  (100 % loss, port 22 closed), so the handset is not on the LAN either.
+
+Nothing was written to, or read from, the ImmortalWrt unit beyond its USB
+descriptor strings and the PC-side console log that identified it.
+
 ## Run log
 
 Every run this document cites, in the order it was dispatched, with the failure
