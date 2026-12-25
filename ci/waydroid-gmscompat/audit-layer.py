@@ -59,6 +59,7 @@ def check_manifest(layer, report):
         if len(row) < 2:
             continue
         rel = os.path.join(row[0], row[1])
+        listed.add(rel)
         if rel in seen:
             duplicates += 1
         seen.add(rel)

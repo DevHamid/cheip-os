@@ -147,6 +147,7 @@ jobs:
       - name: Static audit of the GmsCompat layer
         if: inputs.mode == 'build'
         run: |
+          set -euo pipefail
           cd android
           python3 ../ci/waydroid-gmscompat/audit-layer.py \
             --layer /tmp/layer \
@@ -159,8 +160,9 @@ jobs:
       - name: Integrate the product fragment
         if: inputs.mode == 'build'
         run: |
+          set -euo pipefail
           cd android
-          ci/waydroid-gmscompat/integrate-product.sh --tree android \
+          ci/waydroid-gmscompat/integrate-product.sh --tree . \
             --fragment ../ci/waydroid-gmscompat/product-fragment.mk 2>&1 | tail -10
 
       - name: Lunch

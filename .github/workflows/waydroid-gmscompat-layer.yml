@@ -4,11 +4,11 @@ name: Waydroid GmsCompat layer (A13)
 # and attaches it to a release, so the image build does not have to redo the
 # derivation and cannot silently use a different one.
 #
-# The layer is derived from GrapheneOS's own Android 16 source (release tags;
-# old branches are deleted, tags are not) using the reference A17 port only as
-# the map of which files the layer touches:
+# The layer is derived from GrapheneOS's own Android 13 source (last A13
+# release tag 2023100300; old branches are deleted, tags are not) using the
+# reference A17 port only as the map of which files the layer touches:
 #   extract-a16-layer.py -> per-file NEW / MERGE / SAME / A17_ONLY,
-#                           3-way merged with AOSP android-16.0.0_r4 as ancestor
+#                           3-way merged with AOSP android-13.0.0_r75 as ancestor
 #   make-layer.sh        -> the overlay tree + layer-manifest.tsv
 #   ci/waydroid-gmscompat/fixes/ -> the hand-reviewed resolutions, applied last
 #
@@ -134,11 +134,13 @@ jobs:
           grep -c 'NEW:WHOLEREPO' "$RUNNER_TEMP/layer/layer-manifest.tsv"
 
       # De-duplicate manifest rows (the whole-repo copy can re-list a file the
-      # merge already owns; apply-layer.sh is idempotent, but two rows for one
-      # file pollutes the report).
+      # merge already owns; two rows for one file pollute the report). Dedup by
+      # (repo, path), not the whole line: the same file can appear under two
+      # statuses (e.g. NEW:COPIED and NEW:WHOLEREPO) which whole-line de-dup
+      # misses, and --strict then turns that warning into a failure.
       - name: De-duplicate the layer manifest
         run: |
-          awk -F'\t' '!seen[$0]++' "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup"
+          awk -F'\t' '!seen[$1 "\t" $2]++' "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup"
           mv "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup" "$RUNNER_TEMP/layer/layer-manifest.tsv"
           wc -l < "$RUNNER_TEMP/layer/layer-manifest.tsv"
 
@@ -150,9 +152,10 @@ jobs:
 
       # Static audit: unresolved symbols, product glue, and that the compat
       # entry points are present AND called. Fails here instead of four hours
-      # into a systemimage build.
+      # into a systemimage build. pipefail so a red audit is not masked by tee|tail.
       - name: Static audit of the published layer
         run: |
+          set -euo pipefail
           ci/waydroid-gmscompat/audit-layer.py --layer "$RUNNER_TEMP/layer" \
             --product-fragment ci/waydroid-gmscompat/product-fragment.mk \
             --external-modules ci/waydroid-gmscompat/external-modules.txt \
@@ -191,7 +194,7 @@ jobs:
           {
             echo "GmsCompat compatibility layer for the Waydroid system image (Android 13 / LineageOS 20 base)."
             echo
-            echo "* derived from GrapheneOS \`${{ inputs.tag }}\` (last Android 16 release)"
+            echo "* derived from GrapheneOS \`${{ inputs.tag }}\` (last Android 13 release, A13, tag 2023100300)"
             echo "* merged per file against LineageOS \`${{ inputs.base }}\`, ancestor AOSP \`${{ inputs.aosp_ref }}\`"
             echo "* reference patch map: \`${{ inputs.port_sha }}\`"
             echo
