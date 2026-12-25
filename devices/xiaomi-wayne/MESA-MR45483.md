@@ -40,10 +40,10 @@ native `ubuntu-24.04-arm` runner — never built locally):
 
 | package | why wayne needs it |
 |---|---|
-| `mesa-26.3.3-r100.apk` | base libgallium/libglapi (megadriver + `libgallium_dri.so` core) |
-| `mesa-dri-gallium-26.3.3-r100.apk` | **the patched driver** — hard links of `libgallium_dri.so` incl. `freedreno_dri.so` (Adreno 512) |
+| `mesa-26.3.3-r100.apk` | `libgallium-26.3.3.so` — the actual gallium compiler/state tracker core |
+| `mesa-dri-gallium-26.3.3-r100.apk` | **the patched driver** — `libdril_dri.so` (132 KB loader stub) plus the driver symlinks into it, incl. `msm_dri.so` (Adreno 512) and `freedreno_dri.so` where present |
 | `mesa-egl-26.3.3-r100.apk` | `libEGL.so` — cheip-shell renders through EGL |
-| `mesa-gles-26.3.3-r100.apk` | `libGLESv2.so` |
+| `mesa-gles-26.3.3-r100.apk` | `libGLESv1_CM.so`, `libGLESv2.so` |
 | `mesa-gbm-26.3.3-r100.apk` | `libgbm.so` (KMS/DRM surface allocation) |
 | `mesa-gl-26.3.3-r100.apk` | `libGL.so` (X11/GTK apps, harmless) |
 | `mesa-vulkan-freedreno-26.3.3-r100.apk` | `libvulkan_freedreno.so` (tu) |
@@ -52,6 +52,14 @@ native `ubuntu-24.04-arm` runner — never built locally):
 | `mesa-rusticl-26.3.3-r100.apk` | OpenCL-on-Rust, freedreno enabled; optional |
 | `mesa-dev-26.3.3-r100.apk` | headers/pkgconfig — only for building against it |
 | `SHA256SUMS` | checksums for the whole set |
+
+Verified against the phone's installed 26.3.2-r0 file list (`apk info -L`):
+`mesa` ships `usr/lib/libgallium-26.3.2.so`; `mesa-dri-gallium` ships
+`usr/lib/dri/libdril_dri.so` plus 56 symlinks to it (`msm_dri.so`,
+`swrast_dri.so`, …). A megadriver rebuild therefore needs **both** `mesa` and
+`mesa-dri-gallium`, and the 26.3.2 → 26.3.3 bump renames the shared library
+(`libgallium-26.3.2.so` → `libgallium-26.3.3.so`), so all subpackages must go
+in one transaction.
 
 `mesa-dbg` is intentionally **not** published (hundreds of MB of debug info).
 
@@ -75,41 +83,84 @@ cd ~/mesa-mr45483 && sha256sum -c SHA256SUMS        # all "OK"
 scp -O -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
     *.apk SHA256SUMS root@192.168.1.1:/tmp/mesa/
 
-# 3. on the phone: verify, then install the set in one apk transaction
+# 3. on the phone: verify, then install the set in ONE apk transaction
 ssh root@192.168.1.1
 cd /tmp/mesa && sha256sum -c SHA256SUMS
-apk add --allow-untrusted \
+# The cheip-os OTA index on the device may fail signature verification
+# ("Refusing to use untrusted repository indexes: BAD signature"), which aborts
+# any apk command that touches the repos. Install from the local files only:
+apk --repositories-file /dev/null add --allow-untrusted --no-network \
     mesa-26.3.3-r100.apk mesa-dri-gallium-26.3.3-r100.apk \
     mesa-egl-26.3.3-r100.apk mesa-gles-26.3.3-r100.apk \
-    mesa-gbm-26.3.3-r100.apk mesa-gl-26.3.3-r100.apk \
-    mesa-vulkan-freedreno-26.3.3-r100.apk mesa-va-gallium-26.3.3-r100.apk
-# apk prints "OK: <n> packages, ... upgraded" and pkgrel 100 wins over r0.
-# `apk add --allow-untrusted /tmp/mesa/*.apk` (whole directory) works too; the
-# explicit list just keeps the unneeded drivers off the phone.
+    mesa-gbm-26.3.3-r100.apk mesa-gl-26.3.3-r100.apk
+# apk prints "OK: <n> packages ... upgraded"; pkgrel 100 beats r0.
+# Add mesa-vulkan-freedreno / mesa-va-gallium if those packages are installed.
 
-# 4. restart the shell (it holds libEGL/libGLESv2 open)
+# 4. restart the shell (it holds libEGL/libGLESv2/libgallium open)
 rc-service cheip-shell restart 2>/dev/null || pkill -TERM cheip-shell
 ```
 
-Rollback: the distro 26.3.3-r0 apks stay in the on-device cache
-(`/var/cache/apk/`) after the first install, so a downgrade is one
-`apk add --allow-untrusted /var/cache/apk/mesa*-26.3.3-r0.apk` away; if the
-cache was pruned, `apk fix mesa mesa-dri-gallium mesa-egl mesa-gles mesa-gbm
-mesa-gl` restores the repo version once network is back.
+Note: the 26.3.2 → 26.3.3 bump renames `libgallium-26.3.2.so` to
+`libgallium-26.3.3.so`, so a partial install (e.g. only `mesa-dri-gallium`)
+leaves the loader pointing at a library that no longer exists. Install all six
+in one command.
+
+Rollback: the distro 26.3.2-r0 apks are **not** left in the on-device cache on
+this image (`/var/cache/apk/` is empty), and the repo index is unusable until
+its signature is fixed. Keep the downloaded 26.3.2-r0 apks (or a copy of
+`/usr/lib/libgallium-26.3.2.so` + `/usr/lib/dri/libdril_dri.so`) before
+installing, and restore them with `apk --repositories-file /dev/null add
+--allow-untrusted --no-network /tmp/mesa-old/*.apk`.
 
 ## Verify
 
+Two levels — both needed. `eglinfo` only proves the driver loaded; the copy
+probe proves the blitter actually copies.
+
+### 1. Driver identity
+
 ```sh
-# driver identity and version must be unchanged except pkgrel
 eglinfo | egrep -i "vendor|version|mesa|adreno|512"
 #   expect: FD512 (Adreno 512), Mesa 26.3.3
-apk info -v | grep '^mesa'          # expect ...-26.3.3-r100
+apk --repositories-file /dev/null info -v mesa mesa-dri-gallium
+#   expect: mesa-26.3.3-r100 / mesa-dri-gallium-26.3.3-r100
+ls -l /usr/lib/libgallium-26.3.3.so /usr/lib/dri/libdril_dri.so
 ```
 
-Then render text (cheip-shell UI, or any GTK/Skia app) with the default
-debug env — **no** `FD_MESA_DEBUG=noblit`. Previously corrupted glyphs should
-be clean; the A/B control is running the same app with
-`FD_MESA_DEBUG=noblit` (unchanged) versus without (fixed).
+### 2. The blitter copy itself (`tools/a512-blit-probe.py`)
+
+`devices/xiaomi-wayne/tools/a512-blit-probe.py` is a self-contained ctypes
+probe (no compiler needed on device). It copies a 64×64 red/blue checkerboard
+into a texture prefilled opaque green through `glCopyTexSubImage2D`,
+`glBlitFramebuffer` and `glCopyImageSubData`, and compares the destination
+pixels — because the failure is silent (`glGetError=0`). It self-checks the
+context/upload/`glClear` path first and reports `RESULT: INVALID` (exit 2)
+rather than a false verdict.
+
+Measured on wayne (2026-12-25), stock **26.3.2-r0**:
+
+```
+EGL 1.5 renderer: FD512  (GLES3)
+[self-check]
+  texture upload -> readback identical: True
+  glClear(0,1,0,1) -> readback identical: True
+  [glCopyTexSubImage2D] FAIL: copy did not reproduce the source (destination still holds the stale prefill)
+      glGetError=0x0 got=00ff00ff00ff00ff want=ff0000ffff0000ff
+  [glBlitFramebuffer] PASS: destination matches the source pattern
+  [glCopyImageSubData] FAIL: copy did not reproduce the source (destination still holds the stale prefill)
+RESULT: FAIL
+```
+
+Control: `FD_MESA_DEBUG=noblit python3 a512-blit-probe.py` → `RESULT: PASS`
+(all three), i.e. without the 2D blitter the copy works. MR 45483 fixes the
+blitter itself, so after the install the expected result is:
+
+```sh
+python3 a512-blit-probe.py          # RESULT: PASS, exit 0, WITHOUT noblit
+```
+
+Then look at rendered text in the cheip-shell UI — glyphs that were corrupted
+before should be clean.
 
 What CI proves (source level, from the same tree that produced the apks —
 `abuild -r -K` keeps `src/mesa-26.3.3`, and the workflow asserts on it before
@@ -122,8 +173,8 @@ collecting the packages):
 - the apk payload contains base + egl/gles/gl/gbm/dri-gallium/vulkan-freedreno,
   with `SHA256SUMS` computed over exactly those files.
 
-What it does not prove: that the A512 still renders correctly — that is the
-live phone step.
+What it does not prove: that the A512 actually copies correctly — that is the
+live phone step above.
 
 ## Rebuild
 
