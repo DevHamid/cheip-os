@@ -66,7 +66,7 @@ in one transaction.
 All packages are signed with the ephemeral CI build key, so the install needs
 `--allow-untrusted`. They are only trusted by SHA256 here, not by an apk key.
 
-## Install (phone, Alpine — live step, parked)
+## Install (phone, Alpine — done 2026-12-25)
 
 Preconditions: phone charged and reachable (`ssh root@192.168.1.1` over
 USB-ECM; if the SSH host key changed after a re-image, add
@@ -189,8 +189,9 @@ Build time ~11–17 min on a native arm64 runner.
 
 ## Open items
 
-- Live install + glyph check on wayne (parked; phone must be charged and
-  reachable). Do not flash userdata for this.
+- Done — live install + probe A/B ran on wayne 2026-12-25 (charged, reachable,
+  no userdata written): `RESULT: PASS` on patched 26.3.3-r100 without `noblit`
+  vs `RESULT: FAIL` on stock 26.3.2-r0. See PROGRESS.md "25 December 2026".
 - If glyph corruption survives the install, the next suspects are the
   freedreno `fd5_emit.c` program-reload dirty bits (MR 45465, already in
   26.3.2) and the Skia atlas copy path itself.

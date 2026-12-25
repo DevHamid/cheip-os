@@ -40,6 +40,10 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 51674982154 | Port images | `devices: xiaomi-wayne`, `ui: none`, main `f3fe8a5` | the same camera stack after it merged (PR #19), plus 0010/0011 and the duplicate-`CONFIG_I2C_QCOM_CCI` fix | **pending** in the run log when the camera entry below was written — see the entry for the outcome |
 | 51675420770 | DTS check | `t_a713f849-camera-dts` `35977b9` | compile the wayne DTB with the camera nodes in the kernel fork (`DevHamid/linux-sdm660`) | **success** — `DTC arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dtb`, 10.01 s, 65,453 B; the run's decompiled `wayne.dts` carries camss/cci `okay` and all three sensor nodes |
 | 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
+| 51702314712 | Mesa MR 45483 apk | `dbg-mesa/t_4b956134` `74493c7` | first build attempt: all 20 subpackages built (`mesa-mr45483.patch: OK`), then `abuild -r` cleaned `src/mesa-26.3.3` before the verify step could assert `BLIT_OP_SCALE` | **failure** — `Cleaning up srcdir` deleted the assert target; release `mesa-mr45483-26.3.3` never published |
+| 51707839100 | Mesa MR 45483 apk | `dbg-mesa/t_4b956134` `ac16667` | `abuild -r -K` keeps `src/` for the assert; collect step hardcoded `packages/aarch64`, but abuild's REPODEST is `.local/share/abuild/abuilder/aarch64` | **failure** — collect found no `mesa-*.apk`, publish skipped |
+| 51712013690 | Mesa MR 45483 apk | `dbg-mesa/t_4b956134` `301321a` | collect now searches the whole `home/abuilder` tree; probe baseline captured on phone | **failure** — same REPODEST layout (packages one level deeper under `abuilder/`) |
+| 51714856668 | Mesa MR 45483 apk | `dbg-mesa/t_4b956134` `7540f1f` | `abuild -r -K` on Alpine edge aarch64 chroot (`ubuntu-24.04-arm` native runner, never local): assert `BLIT_OP_SCALE` x2 / `BLIT_OP_COPY` x0 + regenerated `a5xx.xml.h` with `RB_2D_BLIT_CNTL_IFMT`; collect all `mesa-*.apk` minus `-dbg`; SHA256SUMS; release `mesa-mr45483-26.3.3` with 21 assets | **success** — `mesa-26.3.3-r100.apk` 37.2 MB; sha256sum -c OK on PC and phone |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -3824,3 +3828,36 @@ Live verification (dmesg: follower mode -> on_novatek_panel_prepared -> input:
 nt36672a-ts) pending phone shell access (SSH key-gated: dropbear 2026.95
 publickey-only on 172.16.42.1:22 from cheip-remote with only claude-dev.pub
 authorized).
+
+## 25 December 2026 - Mesa MR 45483 CP_BLIT fix installed on wayne (card t_4b956134)
+
+- Built via GitHub Actions run **51714856668** (`dbg-mesa/t_4b956134` at `7540f1f`,
+  never local): Alpine edge aarch64 chroot on `ubuntu-24.04-arm`, `abuild -r -K`,
+  assert `fd5_blitter.c` emits `CP_BLIT_0_OP(BLIT_OP_SCALE)` at both former
+  `BLIT_OP_COPY` sites with zero `BLIT_OP_COPY` left, regenerated
+  `a5xx.xml.h` carries `A5XX_RB_2D_BLIT_CNTL_IFMT` + `adreno_2d_ifmt`; all 20
+  `mesa-*.apk` (minus `-dbg`) collected + SHA256SUMS, published to release
+  **`mesa-mr45483-26.3.3`** on github.com/DevHamid/cheip-os. `sha256sum -c
+  SHA256SUMS` OK on the PC and on the phone.
+- Installed on wayne (`mesa`, `mesa-dri-gallium`, `mesa-egl`, `mesa-gles`,
+  `mesa-gbm`, `mesa-gl` 26.3.2-r0 → 26.3.3-r100) with
+  `apk --repositories-file /dev/null add --allow-untrusted --no-network` (the
+  cheip-os OTA index fails signature verification on this image), then
+  `rc-service cheip-shell restart`. `eglinfo`: `OpenGL core profile renderer:
+  FD512 ... OpenGL core profile version: 3.1 Mesa 26.3.3`.
+- Phone probe `tools/a512-blit-probe.py` (self-checks pass; verdict is pixels,
+  because the failure is silent): stock **26.3.2-r0** →
+  `glCopyTexSubImage2D` and `glCopyImageSubData` silently drop copies
+  (`glGetError=0x0`), `glBlitFramebuffer` OK, `RESULT: FAIL`;
+  `FD_MESA_DEBUG=noblit` → PASS; patched **26.3.3-r100** → all three PASS
+  **without** noblit, `RESULT: PASS`, exit 0 — matches the clover port's
+  56/56 result. Glyph atlas copies now go through the blitter instead of being
+  silently dropped.
+- Rollback kept on phone: `~/mesa-rollback-26.3.2` has `libgallium-26.3.2.so`,
+  `libdril_dri.so`, and the `/lib/apk/db/installed` backup; restore with
+  `apk --repositories-file /dev/null add --allow-untrusted --no-network` if
+  anything regresses.
+- Branch note: `dbg-mesa/t_4b956134` is mesa-scoped only (workflow, APKBUILD,
+  patch, docs, probe). It sits on `pkgrel=12` main without `wayne-modem-watch`;
+  cherry-pick only the mesa commits into main — do not merge the branch
+  wholesale.
