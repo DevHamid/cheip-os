@@ -4631,3 +4631,17 @@ LUT - requests were silently clamped or rejected. OPP list now matches the LUT (
 Refuted on the way: `opp-supported-hw` masks (the CPU OPP tables have none), `qcom-cpufreq-hw`,
 qfprom speedbin (bin 1 reads correctly) and the thermal maps (70/80/90 C against a 52-64 C
 device). Unbuilt at the time of writing.
+
+## 2026-12-25 - Shell: the flip wait is bounded, input is drained before a frame
+
+Four changes in the vendored linuxkms backend (`shell/vendor/i-slint-backend-linuxkms-1.19.1`), branch
+`fix/femtovg-bounded-flip`. `DrmOutput::wait_for_page_flip()` (drmoutput.rs) no longer loops on a blocking
+`receive_events()`: it polls the DRM fd for at most two panel periods (`2 * 1000/hz + 4` ms) and returns,
+so a flip that lands late costs a frame instead of the whole shell. The FemtoVG adapter now implements
+`drm_event_fd()` / `is_flip_pending()` / `on_drm_readable()` - the plumbing `renderer/skia.rs` already had -
+so the loop reaps the flip from its DRM source and posts the frame queued behind it. Touch motion is queued
+per slot and flushed once per libinput FRAME (`queue_motion`/`flush_motion`, also on down/up/cancel), and the
+loop drains pending input with a zero-timeout `dispatch()` before rendering. The CPU and Skia paths keep their
+behaviour apart from the bound. Verified by reading each function and matching every call site to its
+definition; the compile runs in the shell-dev lane of the change itself, PR #63 (`fix/femtovg-bounded-flip`).
+This entry lands on its own because a pull request may only touch one folder and #63 changes `shell/`.
