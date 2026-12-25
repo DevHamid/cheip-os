@@ -4448,3 +4448,52 @@ has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the D
 the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
 `ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
 build carry the IPA node" an offline question from now on.
+
+## 2026-12-25 — initramfs stage 1 is bounded: the wedge now ends in a debug shell, not in 21 silent minutes (t_dfff6a47)
+
+**Source change + offline demonstration; no device write, no reboot.** Two
+patches against `main/postmarketos-initramfs` (byte-identical to pmaports `main`
+`3.12.9-r0`, verified today by `cmp` against the extracted initramfs in
+`p58.img`): `devices/xiaomi-wayne/initramfs/0001-initramfs-bound-blocking-probes.patch`
+and `0002-initramfs-stage-markers.patch`.
+
+- `timed_run()` bounds every stage-1 block probe: `fdisk -l` 15 s,
+  `losetup -Pf` 10 s, `losetup -d` 5 s, `blkid` 4 s, `e2fsck`/`fsck.f2fs` 450 s,
+  `fsck.vfat`/`xfs` 200 s, `mount` 15 s. An expired probe is signalled and
+  abandoned, never waited for (a task in D state ignores signals), and its
+  stdout goes to a file, not a pipe, so an abandoned child cannot keep
+  `$(timed_run ...)` blocked on EOF - i.e. the helper cannot re-create the wedge
+  it exists to break.
+- `mount_subpartitions()` is now `mount_subpartitions()` (2 bounded attempts,
+  5 s settle, `mdev -s`, fallback `losetup` without `--direct-io=on`) wrapping
+  `mount_subpartitions_attempt()`. The candidate list is rebuilt per attempt;
+  upstream built it once before the loop, so a node mdev published late was
+  never looked at. The 10 s window is now also checked inside the per-partition
+  loop, not only after a full pass.
+- Failure is loud: `ERROR: failed to mount subpartitions after 2 attempts!` plus
+  a `KERN_ERR` marker, then `wait_boot_partition()` (30 s) and
+  `fail_halt_boot()` -> `debug_shell()` (telnetd `172.16.42.1:23`, ACM getty).
+  `fail_halt_boot()` no longer runs `export_logs` first: that is `losetup` +
+  a bare `blkid` on the very block layer that may be wedged; the shell offers
+  `pmos_logdump` instead.
+- `stage_mark()` writes one line per stage straight to `/dev/kmsg` as
+  `KERN_ERR` (level 3), because the `logger` lines are level 6 against
+  `loglevel=4` and never reached `tty0` or the ramoops console zone - the
+  reason the 2026-12-22 boot left nothing behind. Markers: log up, USB network
+  up, subpartition start/attempt/root/failed, boot partition found, `/boot`
+  mounted, initramfs-extra extracted, `/boot` unmounted, entering the debug
+  shell; each carries the uptime.
+- Wiring stays inside the device folder: `build/prepare-aports.sh` applies both
+  patches with `git apply` from the aports root, fails the build if either no
+  longer applies, greps for the two sentinels, bumps `pkgrel` by 100 and runs
+  `pmbootstrap checksum`; `build.sh` force-builds `postmarketos-initramfs`.
+- Offline demonstration, executed here in 3.5 s: `devices/xiaomi-wayne/tools/initramfs-wedge-sim.sh`
+  sources the real patched `init_functions.sh` and shows (a) a command that never
+  returns is bounded at its deadline, (b) attempt 1 fails -> fallback attempt ->
+  root found on attempt 2, (c) both attempts failing end in
+  `fail_halt_boot -> debug_shell` with the markers in order, (d) the probe bounds
+  are present in the shipped file. It cannot exercise the scan loop itself (that
+  gates on `/sys/class/block/<name>/partition`, unfakeable without a root
+  chroot) - the handset soak (t_594206d4) is that test.
+- CI: pending (see the PR; the image build runs `prepare-aports.sh`, so the sim
+  is a build gate, not a side note).

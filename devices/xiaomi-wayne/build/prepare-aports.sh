@@ -35,4 +35,41 @@ mkdir -p "$PMA/device/testing/device-xiaomi-wayne"
 # plain cp of a glob dies with "omitting directory" and fails the whole image
 # build at the prepare step.
 cp -r "$DEV"/pmaports/device-xiaomi-wayne/* "$PMA/device/testing/device-xiaomi-wayne/"
+
+# --- the initramfs: bounded stage-1 block probes and stage markers ----------
+# wayne runs the stock postmarketos-initramfs. Two patches in ../initramfs add
+# the wedge fix (a warm reboot could leave a block probe stuck in D state and
+# hang stage 1 forever, see notes/2026-12-22-initramfs-wedge-analysis.md) and
+# the stage markers that make the next wedge legible in ramoops.
+#
+# A patch that no longer applies means upstream moved. Fail the build HERE:
+# publishing a boot image that silently lacks the fix is worse than a red run.
+PMA_ABS="$(cd "$PMA" && pwd)"
+I="$PMA_ABS/main/postmarketos-initramfs"
+[ -f "$I/init_functions.sh" ] || { echo "postmarketos-initramfs not found in $PMA_ABS" >&2; exit 1; }
+# git apply, from the aports root: GIT_CEILING_DIRECTORIES keeps it from
+# walking up into the cheip-os checkout and skipping the paths as foreign.
+apply() {
+	( cd "$PMA_ABS" && GIT_CEILING_DIRECTORIES="$(dirname "$PMA_ABS")" git apply -p1 "$@" )
+}
+for p in "$DEV"/initramfs/*.patch; do
+	pabs="$(cd "$(dirname "$p")" && pwd)/$(basename "$p")"
+	apply --check "$pabs" || {
+		echo "::error::$pabs no longer applies to $I: re-roll it against current pmaports" >&2
+		exit 1
+	}
+	apply "$pabs"
+done
+grep -q 'card t_dfff6a47' "$I/init_functions.sh" || { echo "init_functions.sh patch did not land" >&2; exit 1; }
+grep -q 'stage_mark "stage1: usb network up' "$I/init.sh" || { echo "init.sh patch did not land" >&2; exit 1; }
+# pkgrel up: pmbootstrap skips a package whose pkgver-pkgrel it has already
+# built, and the image would then carry the unpatched initramfs (the same
+# silent-cache trap documented in build.sh).
+r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
+sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
+pmbootstrap checksum postmarketos-initramfs
+# The patched code, exercised with a simulated block layer. Seconds, and it
+# catches a broken or half-applied patch before the 40 minute image build.
+sh "$DEV/tools/initramfs-wedge-sim.sh" "$I/init_functions.sh"
+
 echo "prepared: $DST"; grep -n -A8 '^source=' "$A"
