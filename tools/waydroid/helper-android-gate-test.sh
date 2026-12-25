@@ -57,18 +57,24 @@ call() {
 	rc=$?
 	t1=$(date +%s)
 	ELAPSED=$((t1 - t0))
+	# the clock can step backwards on a shared box; a negative number must not
+	# read as a pass
+	[ "$ELAPSED" -lt 0 ] && ELAPSED=0
 	return $rc
 }
 
 pass=0
 fail=0
 n=0
-# want <name> <0|1> <max seconds> <rc> <elapsed>  (1 = "no", not "verb missing")
+# want <name> <0|1> <max seconds> <rc> <elapsed> [stderr substring]
 want() {
 	n=$((n + 1))
 	ok=1
 	[ "$4" = "$2" ] || ok=0
 	[ "$5" -le "$3" ] || ok=0
+	if [ "${6:--}" != "-" ]; then
+		grep -qF -- "$6" "$T/err" || ok=0
+	fi
 	if [ "$ok" = 1 ]; then
 		pass=$((pass + 1))
 		printf 'ok   %-46s rc=%s %ss\n' "$1" "$4" "$5"
@@ -98,6 +104,18 @@ call STOPPED "" 0 "$A" havepkgs
 want "havepkgs: one installed app, container stopped" 0 5 $? $ELAPSED
 call FROZEN "" 1 "$A" havepkgs
 want "havepkgs: frozen container, hanging attach" 0 5 $? $ELAPSED
+
+# --- havepkgs and the two /data trees (card t_c479cb50): packages in the
+# session tree while the durable one is empty means Android's live /data is
+# the wrong tree. Answer "no", but say why instead of looking like an empty
+# phone
+B=$T/waydroid-two-tree
+mkdir -p "$B/userdata/app" "$T/session/app/com.shadow.app-1"
+WAYDROID_SESSION_DATA=$T/session call STOPPED "" 0 "$B" havepkgs
+want "havepkgs: packages only in the session tree" 1 5 $? $ELAPSED "two-tree bug"
+mkdir -p "$B/userdata/app/com.example.app-1"
+WAYDROID_SESSION_DATA=$T/session call STOPPED "" 0 "$B" havepkgs
+want "havepkgs: durable tree has one too" 0 5 $? $ELAPSED
 
 # --- running: lxc state only, so a leftover session process cannot pass for a
 # running Android (that made prewarm give up forever)

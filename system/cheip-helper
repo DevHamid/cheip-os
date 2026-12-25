@@ -590,7 +590,21 @@ case "${1:-}" in
 				# disk, so it answers with the container stopped - which is
 				# exactly when the shell asks it (prewarm, right after boot)
 				A=$WAYDROID_DIR/userdata/app
-				[ -d "$A" ] && [ -n "$(ls -A "$A" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ] ;;
+				if [ -d "$A" ] && [ -n "$(ls -A "$A" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ]; then
+					exit 0
+				fi
+				# Nothing in the durable tree. If the packages are in
+				# waydroid's SESSION tree instead, then Android's live /data
+				# is the wrong one of the two (card t_c479cb50, seen on the
+				# phone 22/12): say so once, rather than answering "no apps"
+				# as if the phone had none and leaving the owner with an
+				# Android that has nothing to open
+				H=$(awk -F: '$3==10000{print $6}' /etc/passwd)
+				S=${WAYDROID_SESSION_DATA:-${H:-/home/cheip}/.local/share/waydroid/data}/app
+				if [ -d "$S" ] && [ -n "$(ls -A "$S" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ]; then
+					echo "cheip-helper: packages in $S, none in $A: the container's /data is the session tree (two-tree bug, card t_c479cb50)" >&2
+				fi
+				exit 1 ;;
 			du)
 				# Settings > Storage: "kilobytes package" for each Android app on
 				# disk (APK, data, its media folder). Works with Android stopped
