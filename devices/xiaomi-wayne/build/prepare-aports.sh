@@ -20,6 +20,19 @@ fi
 A="$DST/APKBUILD"
 sed -i 's|^_flavor=.*|_flavor="xiaomi-wayne"|' "$A"
 sed -i '/pmb:kconfigcheck-community/d' "$A"
+# The kernel source tarball comes from codeload.github.com, which answers
+# anonymous downloads of this 254 MB tag archive with "429 Too Many Requests"
+# and kills the build in `abuild checksum` (runs 51773730647 and its retry,
+# 2026-12-25; also 49712022334 on 2026-12-16). Take it from the mirror in the
+# "distfiles" release instead. When the tag changes, upload the new archive
+# there first - the check below fails loudly if the mirror line did not land.
+MIRROR=https://github.com/DevHamid/cheip-os/releases/download/distfiles
+sed -i "s|https://github.com/sdm660-mainline/linux/archive/refs/tags/|$MIRROR/|" "$A"
+grep -q "$MIRROR" "$A" || {
+	echo "prepare-aports: kernel source line does not point at $MIRROR" >&2
+	echo "the pmaports APKBUILD changed shape; fix the sed, then re-run" >&2
+	exit 1
+}
 # source list: the config file and our patches
 PATCHES=$(cd "$DST" && ls *.patch | sed 's/^/\t/')
 python3 - "$A" "$PATCHES" <<'PY'
