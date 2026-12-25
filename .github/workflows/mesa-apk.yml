@@ -1,0 +1,177 @@
+# Build mesa 26.3.3-r100 aarch64 APKs with MR 45483 (CP_BLIT fix for A512)
+# for the Xiaomi Mi 6X (wayne).
+#
+# Runs on ubuntu-24.04-arm so the Alpine aarch64 rootfs builds natively — no
+# x86_64 cross toolchain, no pmbootstrap, no local builds. The workflow lives
+# on the DevHamid/cheip-os fork and is dispatched manually or by push to this
+# branch. Built APKs are published as a GitHub release asset set with SHA256.
+#
+# Trigger paths are limited to the workflow itself and the mesa package dir so
+# a docs-only commit (which records the run id of the previous build) does not
+# start another 12-minute build.
+name: Mesa MR 45483 aarch64 apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dbg-mesa/t_4b956134]
+    paths:
+      - '.github/workflows/mesa-apk.yml'
+      - 'devices/xiaomi-wayne/pmaports/mesa/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bootstrap Alpine edge aarch64 rootfs
+        run: |
+          set -euo pipefail
+          MIRROR=https://dl-cdn.alpinelinux.org/alpine
+          ROOTFS=$PWD/rootfs
+          MINI=alpine-minirootfs-20261128-aarch64.tar.gz
+          rm -rf "$ROOTFS" apktools
+          mkdir -p "$ROOTFS" apktools
+          # apk is a dynamic aarch64 binary: run it inside the minirootfs
+          # chroot, which ships the musl loader it needs.
+          wget -q "$MIRROR/edge/main/aarch64/apk-tools-3.0.15-r0.apk" -O apktools/apk.apk
+          tar -xzf apktools/apk.apk -C "$ROOTFS" || true
+          wget -q "$MIRROR/edge/releases/aarch64/$MINI"
+          tar -xzf "$MINI" -C "$ROOTFS"
+          rm -f "$MINI"
+          sudo mkdir -p "$ROOTFS/tmp" "$ROOTFS/var/tmp"
+          sudo chmod 1777 "$ROOTFS/tmp" "$ROOTFS/var/tmp"
+          {
+            echo "$MIRROR/edge/main"
+            echo "$MIRROR/edge/community"
+          } > "$ROOTFS/etc/apk/repositories"
+          cp /etc/resolv.conf "$ROOTFS/etc/"
+          sudo mount -t proc proc "$ROOTFS/proc"
+          sudo mount --bind /dev "$ROOTFS/dev"
+          sudo mount -t sysfs sysfs "$ROOTFS/sys"
+          sudo chroot "$ROOTFS" /sbin/apk --no-cache --initdb --allow-untrusted add \
+            alpine-base abuild build-base fakeroot sudo util-linux openssl
+          echo 'abuilder ALL=(ALL) NOPASSWD:ALL' | sudo tee "$ROOTFS/etc/sudoers.d/abuilder" >/dev/null
+          sudo chroot "$ROOTFS" adduser -D -s /bin/sh abuilder
+          sudo sed -i '/^abuilder:/s#:[^:]*:/bin/sh$#:/home/abuilder:/bin/sh#' "$ROOTFS/etc/passwd"
+          sudo mkdir -p "$ROOTFS/home/abuilder/mesa"
+          sudo cp -a devices/xiaomi-wayne/pmaports/mesa/. "$ROOTFS/home/abuilder/mesa/"
+          sudo chroot "$ROOTFS" chown -R abuilder:abuilder /home/abuilder
+          sudo umount "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/proc" 2>/dev/null || true
+
+      - name: Build mesa aarch64 APKs
+        run: |
+          set -euo pipefail
+          ROOTFS=$PWD/rootfs
+          sudo mount -t proc proc "$ROOTFS/proc"
+          sudo mount --bind /dev "$ROOTFS/dev"
+          sudo mount -t sysfs sysfs "$ROOTFS/sys"
+          # -K keeps srcdir/pkgdir after the build: the verify step below asserts
+          # on the patched source and the generated register header, and abuild
+          # deletes both at the end of a normal run ("Cleaning up srcdir").
+          sudo chroot "$ROOTFS" sh -c '
+            addgroup abuild 2>/dev/null || true
+            AGID=$(grep "^abuild:" "/etc/group" | cut -d: -f3)
+            sed -i "s#^abuilder:[^:]*:[0-9]*:[0-9]*:#abuilder:x:1000:$AGID:#" "/etc/passwd"
+            export HOME=/home/abuilder
+            su abuilder -l -c "abuild-keygen -n"
+            mkdir -p "/etc/apk/keys"
+            cp /home/abuilder/.config/abuild/*.rsa.pub "/etc/apk/keys/"
+            su abuilder -l -c "K=\$(/bin/ls \"\$HOME/.config/abuild/\"*.rsa 2>/dev/null | head -1); echo \"PACKAGER_PRIVKEY=\$K\" > \"\$HOME/.config/abuild/abuild.conf\""
+            su abuilder -l -c "cd /home/abuilder/mesa && abuild -r -K"
+          ' 2>&1 | tee build.log
+          sudo umount "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/proc"
+          # abuild's own exit code is already fatal through pipefail; this makes
+          # a swallowed per-package failure visible too.
+          if grep -q '^>>> ERROR' build.log; then
+            echo "::error::abuild reported an error line; see build.log"
+            grep -n '^>>> ERROR' build.log
+            exit 1
+          fi
+          grep -n 'mesa-mr45483.patch' build.log || true
+
+      - name: Collect APKs and checksums
+        id: collect
+        run: |
+          set -euo pipefail
+          ROOTFS=$PWD/rootfs
+          # abuild writes arch-less package names (mesa-26.3.3-r100.apk) into
+          # $HOME/packages/$CARCH/ (default REPODEST), not into the rootfs DB.
+          REPO="$ROOTFS/home/abuilder/packages/aarch64"
+          ls -la "$REPO" || true
+          mapfile -t APKS < <(find "$REPO" -maxdepth 1 -type f -name 'mesa-*.apk' \
+            ! -name 'mesa-dbg-*' -print | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::no mesa-*.apk in $REPO; check build.log for '>>> mesa:' failures"
+            find "$ROOTFS/home/abuilder" -maxdepth 4 -type f -name '*.apk' 2>/dev/null || true
+            exit 1
+          fi
+          rm -rf apk-payload && mkdir -p apk-payload
+          cp -v "${APKS[@]}" apk-payload/
+          # wayne's shell needs all of these; a partial set would break the
+          # upgrade (subpackages pin mesa=$pkgver-r$pkgrel).
+          for p in mesa mesa-dri-gallium mesa-egl mesa-gles mesa-gl mesa-gbm mesa-vulkan-freedreno; do
+            if ! ls apk-payload/${p}-26.3.3-r100.apk >/dev/null 2>&1; then
+              echo "::error::expected package $p-26.3.3-r100.apk is missing from the payload"
+              exit 1
+            fi
+          done
+          ( cd apk-payload && sha256sum *.apk > SHA256SUMS )
+          cat apk-payload/SHA256SUMS
+          ls -la apk-payload
+          echo "count=${#APKS[@]}" >> "$GITHUB_OUTPUT"
+          echo "dir=$PWD/apk-payload" >> "$GITHUB_OUTPUT"
+
+      - name: Verify MR 45483 landed in the built source tree
+        run: |
+          set -euo pipefail
+          ROOTFS=$PWD/rootfs
+          # abuild -K kept src/<pkg>-<ver>/ under the APKBUILD dir.
+          BASE="$ROOTFS/home/abuilder/mesa/src/mesa-26.3.3"
+          SRC="$BASE/src/gallium/drivers/freedreno/a5xx/fd5_blitter.c"
+          HDR="$BASE/output/src/freedreno/registers/adreno/a5xx.xml.h"
+          if [ ! -d "$BASE" ]; then
+            echo "::error::srcdir $BASE is gone (abuild -K did not keep it); cannot assert the patch landed"
+            ls -la "$ROOTFS/home/abuilder/mesa" || true
+            exit 1
+          fi
+          test -f "$SRC"
+          test -f "$HDR"
+          echo "--- patch application in build.log ---"
+          grep -n 'mesa-mr45483.patch' build.log
+          echo "--- BLIT op sites in fd5_blitter.c ---"
+          grep -n 'CP_BLIT_0_OP(BLIT_OP' "$SRC" || true
+          n_copy=$(grep -c 'CP_BLIT_0_OP(BLIT_OP_COPY)' "$SRC" || true)
+          n_scale=$(grep -c 'CP_BLIT_0_OP(BLIT_OP_SCALE)' "$SRC" || true)
+          test "$n_copy" = "0"
+          test "$n_scale" -ge 2
+          echo "OK: fd5_blitter.c emits $n_scale x BLIT_OP_SCALE, $n_copy x BLIT_OP_COPY"
+          echo "--- generated register header sanity ---"
+          grep -q 'A5XX_RB_2D_BLIT_CNTL_IFMT' "$HDR"
+          grep -q 'adreno_2d_ifmt' "$HDR"
+          echo "OK: a5xx.xml.h regenerated with the patched enums"
+          echo "--- patched translation unit really compiled ---"
+          find "$BASE/output" -name 'fd5_blitter*' -type f | head
+
+      - name: Publish release assets
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd apk-payload
+          TAG=mesa-mr45483-26.3.3
+          apt-get update -qq && apt-get install -y -qq gh
+          if ! gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "Mesa 26.3.3-r100 aarch64 — MR 45483 CP_BLIT fix (wayne)" \
+              --notes "Mesa 26.3.3-r100 aarch64 APKs for Xiaomi Mi 6X (wayne, Adreno 512). Backport of Mesa MR 45483 (freedreno/a5xx CP_BLIT BLIT_OP_SCALE on A512). Patch credit: Dmitry Baryshkov et al., Mesa MR 45483; clover port verification: dingyi222666/mi-pad-4-ubuntu. Packaging: Cheip OS wayne port, kanban task t_4b956134. Install (on the phone): cd /tmp/mesa && sha256sum -c SHA256SUMS && apk add --allow-untrusted *.apk (all of them, they replace the distro mesa 26.3.3-r0 via pkgrel 100), then restart cheip-shell and verify eglinfo still shows FD512 Mesa 26.3.3. Packages are signed with the CI build key, hence --allow-untrusted. Do not flash userdata; test only when charged and reachable via wayne-connect.sh. See devices/xiaomi-wayne/MESA-MR45483.md."
+          fi
+          gh release upload "$TAG" *.apk SHA256SUMS --clobber
+          echo "::notice::Published release $TAG"
+          gh release view "$TAG" --json url -q '.url'
