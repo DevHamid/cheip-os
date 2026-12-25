@@ -45,10 +45,10 @@ Related commits read for §8: `6b9d391` ("wayne: give a wedged boot a log …"),
 
 | Time (UTC) | WITA | Event | Evidence |
 |---|---|---|---|
-| 08:24:57 (derived) | 16:24 | boot #1 starts: kernel `#3-xiaomi-wayne SMP PREEMPT Sun Dec 20 07:20:10 UTC 2026`, clang 23.1.7 | E2 banner; E2 tail last line at 20 473.92 s and the reboot at 14:06:14Z |
+| 08:25:00 (derived) | 16:25 | boot #1 starts: kernel `#3-xiaomi-wayne SMP PREEMPT Sun Dec 20 07:20:10 UTC 2026`, clang 23.1.7 | E2 banner; E2 tail last line at 20 473.92 s and the reboot at 14:06:14Z |
 | 14:05:35 | 22:05 | dbg-modem announces a warm reboot on card t_1a2b7d2a | kanban comment |
 | 14:06:11 | 22:06 | `SUDO_ASKPASS=/tmp/ask.sh sudo -A /sbin/reboot` on the phone | E1 |
-| 14:06:12.4 → 14:06:14.0 | 22:06 | clean shutdown: EXT4 unmounts (loop2, loop1, loop0p1, mmcblk1p48), ath10k deauth, glink intent timeout; last kernel message at 20 473 921 295 ns = 20 473.92 s | E2 tail |
+| ~14:05:36 → 14:06:14 (derived) | 22:06 | clean shutdown: EXT4 unmounts (loop2, loop1, loop0p1, mmcblk1p48), ath10k deauth, glink intent timeout; the quoted lines span 20 436 → 20 474 s, last kernel message at 20 473 921 295 ns | E2 tail |
 | 14:06:14 → ~14:27 | | **boot #2: the wedge.** No userspace, no log file | absence of rotation (§4) |
 | 14:06:38 | | dbg-modem SSH probe to the phone fails | dbg-modem log |
 | 14:12:50 | 22:12 | status: PC hop up, adb none, fastboot none, `phone usb0 : 0 interface(s)`, `port 22: open`, `port 23: open` | E2/state.db 143817; **contradictory, see §6** |
