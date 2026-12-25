@@ -25,7 +25,7 @@
 # chroot). The handset soak (card t_594206d4) is the test for that path.
 #
 # Exit 0 = every check passed. Exit 1 = a check failed, with the reason printed.
-# Runtime: about 25 s (two deliberate timeouts plus a 5 s settle).
+# Runtime: about 4 s (two short deliberate timeouts; the settle is stubbed).
 
 set -u
 
