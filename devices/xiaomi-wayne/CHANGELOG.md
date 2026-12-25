@@ -6,6 +6,33 @@ the phone.
 
 ---
 
+## 25 December 2026 — touch works again, and we finally know why it still feels slow
+
+- **What was done:** we measured the phone properly this time instead of guessing.
+  The touch panel is fine: the system sees it as a normal direct-touch screen, and
+  it really is interrupting (about four times a second while nobody is touching,
+  which is normal idle chatter — that number was never the problem). The real
+  message is in the shell's own log: 87 times it admitted that it was **late**
+  reading the touch stream, the worst case by a fifth of a second. The screen is
+  drawn by the same loop that reads your finger, and one frame takes about 30 ms
+  right now, so a slow frame becomes a missed swipe.
+- **What it sounds like to you:** it is not the panel or the cable. It is the
+  drawing. The faster renderer (Skia, 16.8 ms a frame) was switched off because it
+  scrambled letters on the screen in December, so the phone fell back to the
+  slower one — and the phone also builds that fallback-only shell, so the fast one
+  was not even inside the program.
+- **Why the letters looked "grable":** that was scrambling, not a missing font —
+  screenshots were always clean while the glass showed nonsense, which is the
+  graphics chip handing over a frame before it finished drawing it. The slow
+  renderer draws correctly, so text is readable today.
+- **What changed in the code:** the phone's build now contains both renderers, the
+  correct one stays the default, and the fast one is a switch away for testing
+  (`echo skia > /var/lib/cheip/renderer`, then restart the shell; `echo femtovg`
+  puts it back). No font and no letter-spacing was touched.
+- **Safety:** every flashing command now has to prove it is talking to your phone
+  (serial `884402d` and product `wayne`) before it writes anything, and the check
+  is tested — 50 cases, all passing.
+
 ## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
 
 - **What was done:** instead of asking the system what speed it had asked the
