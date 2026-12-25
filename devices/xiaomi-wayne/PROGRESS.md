@@ -4497,3 +4497,57 @@ and `0002-initramfs-stage-markers.patch`.
   chroot) - the handset soak (t_594206d4) is that test.
 - CI: pending (see the PR; the image build runs `prepare-aports.sh`, so the sim
   is a build gate, not a side note).
+
+## 2026-12-25 - orchestrator run: live access restored, touch lag pinned to userspace, renderer lane found
+
+Access re-proven end to end. PC hop `devhamid@100.86.22.114` (key
+`/opt/data/profiles/shifu/home/.ssh/id_ed25519`) then `cheip@172.16.42.1` over the
+USB gadget; the phone's SSH only accepts a password now (both PC keys denied), so the
+hop uses `SSH_ASKPASS` + `SSH_ASKPASS_REQUIRE=force` on the PC. Identity confirmed
+before anything else: `uname -r` = `7.2.15-sdm660`, `/proc/device-tree/model` =
+`Xiaomi Mi 6X`.
+
+Live touch evidence (read-only; the phone shell is `ash`, so scripts run with `sh -s`):
+
+- `/dev/input/event3` = `nt36672a-ts`, `PROP=2` (PROP_DIRECT), `ABS=260800000000003`
+  (MT slots + X/Y + tracking present). Declaration is correct.
+- IRQ 160 `msmgpio 67 Edge nt36672a-ts`; 39 interrupts in 10 s on an idle screen
+  (3.9/s). The "~4 IRQ/s" figure from the earlier session is idle chatter, **not** a
+  throttled or polled controller - it is the wrong number to judge smoothness by.
+- `grep -c 'lagging behind' /var/log/cheip-shell.log` = **87**, worst 149 ms
+  (`libinput error: event3 - nt36672a-ts: client bug: event processing lagging
+  behind by 149ms`): libinput's own verdict that the app drains events late, i.e. the
+  render loop blocks the input loop.
+
+Root cause in `orch-run-2026-12-25/touch-smoothness-rootcause.md`: the nvt-ts driver
+is threaded-IRQ and reports MT-B correctly; the regression is userspace - the Slint
+event loop renders on the same thread that drains libinput, the hotfix moved the
+phone to FemtoVG (~30 ms/frame vs Skia's 16.8 ms), and `shell/src/keys.rs` spawns a
+second blocking reader on the touchscreen node.
+
+Renderer: the deployed binary (Dec 25 12:43) contains `femtovg_mdp` /
+`i_slint_renderer_femtovg` symbols and **no** `i_slint_renderer_skia`, so it was
+built with `CHEIP_FEATURES=device`. `port-images.yml:65` already used `device-skia`;
+the dev lane (`shell-dev.yml`) did not - that was the gap. "Grable" is the owner's
+spelling of *garbled*: the 2026-12-24 Skia build scrambled glyph shapes on the
+physical panel while screenshots stayed clean (GPU present path; Mesa MR 45483
+`fd5_blitter.c` COPY->SCALE plus the unmerged `glFinish`-before-swap fix). FemtoVG
+is the text-correct renderer today. PR #57 (`42c3dc5`) sets wayne to
+`linuxkms-femtovg` by default with Skia on explicit opt-in and builds `device-skia`
+in the dev lane so one binary carries both.
+
+Also landed: `wayne-flash-gate.sh` (serial allowlist `884402d` + product probe,
+refuses foreign `-s`, userdata targets, ambiguous listings, and fastboot while
+adb-recovery answers) with `tests/run-gate-tests.sh` at **50 passed / 0 failed**,
+installed in the `wayne-boot-flash` skill and referenced from
+`wayne-rom-build-flash`. The AGENTS.md write of the same rules was refused by the
+sandbox hook even after owner approval, so the rules live in the skills only.
+
+Disk: cleanup worker reclaimed 119.3 MiB across 4247 files (`disk-cleanup-report.md`);
+`/opt/data` stays at 96% with ~840 MB free, so builds remain on GitHub Actions.
+
+Analysis produced this run (all in `cheip-os-work/orch-run-2026-12-25/`):
+`touch-smoothness-rootcause.md`, `TEXT-RENDER-FINDINGS.md`,
+`findings-modem-data-calls-sms.md`, `audit-suspend-thermal.md`,
+`findings-subsystems-status-matrix.md`, `triage-plan.md`, `wayne-flash-gate*`,
+`touch-live-snapshot.txt`, `ACCESS-STATUS.md`.

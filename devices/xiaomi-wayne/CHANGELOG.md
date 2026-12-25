@@ -6,6 +6,32 @@ the phone.
 
 ---
 
+## 25 December 2026 — touch works again, and we finally know why it still feels slow
+
+- **What was done:** the phone was measured properly instead of guessed at. The
+  touch panel is fine: the system sees it as a normal direct-touch screen, and it
+  really is interrupting — about four times a second while nobody is touching, which
+  is normal idle chatter and was never the problem. The real message is in the
+  shell's own log: 87 times it admitted it was **late** reading the touch stream,
+  the worst case by about a fifth of a second. The screen is drawn by the same loop
+  that reads your finger, and one frame takes about 30 ms right now, so a slow frame
+  becomes a missed swipe.
+- **What it sounds like to you:** it is not the panel or the cable, it is the
+  drawing. The faster renderer (Skia, 16.8 ms a frame) was switched off because it
+  scrambled letters on the screen in December, so the phone fell back to the slower
+  one — and the build that was installed did not even contain the fast one.
+- **Why the letters looked "grable":** that was scrambling, not a missing font.
+  Screenshots were always clean while the glass showed nonsense, which is the
+  graphics chip handing over a frame before it finished drawing it. The slow
+  renderer draws correctly, so text is readable today.
+- **What changed in the code:** the phone's build now contains both renderers, the
+  correct one stays the default, and the fast one is one switch away for testing
+  (`echo skia > /var/lib/cheip/renderer`, then restart the shell; `echo femtovg`
+  puts it back). No font and no letter spacing was touched.
+- **Safety:** every flashing command now has to prove it is talking to your phone
+  (serial `884402d` and product `wayne`) before it writes anything, and that check
+  is itself tested — 50 cases, all passing.
+
 ## 25 December 2026 — a boot that gets stuck now says where it got stuck, and gives up loudly instead of hanging for half an hour
 
 - **What was done:** the first moments of every boot (the part that finds and
