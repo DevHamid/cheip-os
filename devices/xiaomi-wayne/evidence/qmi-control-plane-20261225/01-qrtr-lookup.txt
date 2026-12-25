@@ -1,0 +1,72 @@
+  Service Version Instance Node  Port
+        2       1        0    0    81 Device Management Service
+       47       1        0    0    68 Data Port Mapper service
+       54       1        0    0    42 <unknown>
+     4097 N/A        1    0    29 DIAG service (MODEM:CMD)
+        4       1        0    0    71 Quality Of Service service
+     4098       0        0    0    45 <unknown>
+     4097 N/A        3    0    32 DIAG service (MODEM:DCI_CMD)
+        7       1        0    0    74 Authentication service
+       50       1        0    0    61 UIMRMT service
+       41       1        1    0    48 RF radiated performance enhancement service
+       36       1        0    0    35 Persistent device configuration service
+       21       1        0    0    22 Modem embedded file system service
+       57       1        0    0   103 WLPS service
+        3       1        0    0    64 Network Access Service
+       22       1        0    0    25 Time service
+       42       1        0    0    80 Data system determination service
+       11       1        0    0    67 User Identity Module service
+       68       1        0    0    83 <unknown>
+        1       1        0    0    70 Wireless Data Service
+       55       1        2    0    57 QMI-SLIM service
+       74       1        0    0    44 <unknown>
+       33       1        0    0    86 IMS application service
+       71       1        0    0    73 UIMHTTP service
+       34       1        0    0    47 Coexistence service
+       15       1        0    0    21 Test service
+       69       1        0    0    89 ATH10k WLAN firmware service
+       29       1        0    0    76 Circuit switched videotelephony service
+        9       2        0    0    63 Voice service
+       23       1        0    0    24 Thermal sensors service
+       10       2        0    0    66 Card Application Toolkit service (v2)
+       66       1      180    0     1 Service registry notification service
+       48       1        0    0    82 QMI DFS service
+        5       1        0    0    69 Wireless Messaging Service
+       17       1        0    0    43 Specific absorption rate service
+       43       2       18    0     4 Subsystem control service
+       26       1        0    0    72 Wireless data administrative service
+     4099       0        0    0   101 <unknown>
+       51       1        3    0    88 CoreSight remote tracing service
+        8       1        0    0    75 AT service
+       49       1        2    0    36 IPA control service
+       24       1        0    0    23 Thermal mitigation device service
+       18       1        0    0    91 IMS settings service
+       16       2        0    0    78 Location service (~ PDS v2)
+       12       1        0    0    65 Phonebook Management service
+       64       1        1    1 16384 Service registry locator service
+       49       1        1    1 16439 IPA control service
+     4097 N/A      130    1 16426 DIAG service (WCNSS:DATA)
+     4097 N/A      128    1 16442 DIAG service (WCNSS:CNTL)
+     4097 N/A      196    1 16429 DIAG service (SENSORS:DCI)
+     4097 N/A        0    1 16416 DIAG service (MODEM:CNTL)
+     4097 N/A      324    1 16432 DIAG service (WDSP:DCI)
+     4097 N/A      386    1 16435 DIAG service (<unk>:DATA)
+     4097 N/A        2    1 16422 DIAG service (MODEM:DATA)
+     4097 N/A       68    1 16425 DIAG service (LPASS:DCI)
+     4096       1        0    1 16386 TFTP
+     4097 N/A       64    1 16441 DIAG service (LPASS:CNTL)
+     4097 N/A      132    1 16428 DIAG service (WCNSS:DCI)
+     4097 N/A      320    1 16444 DIAG service (WDSP:CNTL)
+     4097 N/A      322    1 16431 DIAG service (WDSP:DATA)
+       52       1        1    1 16447 Dynamic Heap Memory Sharing
+     4097 N/A      260    1 16434 DIAG service (CDSP:DCI)
+     1053       1        0    1 16437 <unknown>
+     4097 N/A       66    1 16424 DIAG service (LPASS:DATA)
+       14       1        0    1    14 Remote file system service
+     4097 N/A      192    1 16443 DIAG service (SENSORS:CNTL)
+     4097 N/A      194    1 16430 DIAG service (SENSORS:DATA)
+     4097 N/A      384    1 16417 DIAG service (<unk>:CNTL)
+     4097 N/A      256    1 16446 DIAG service (CDSP:CNTL)
+     4097 N/A      258    1 16433 DIAG service (CDSP:DATA)
+     4097 N/A      388    1 16436 DIAG service (<unk>:DCI)
+     4097 N/A        4    1 16423 DIAG service (MODEM:DCI)

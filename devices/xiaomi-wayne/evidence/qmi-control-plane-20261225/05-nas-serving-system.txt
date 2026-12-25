@@ -1,0 +1,30 @@
+[qrtr://0] Successfully got serving system:
+	Registration state: 'registered'
+	CS: 'attached'
+	PS: 'attached'
+	Selected network: '3gpp'
+	Radio interfaces: '1'
+		[0]: 'lte'
+	Roaming status: 'off'
+	Data service capabilities: '1'
+		[0]: 'lte'
+	Current PLMN:
+		MCC: '510'
+		MNC: '10'
+		Description: 'TSEL'
+	Roaming indicators: '1'
+		[0]: 'off' (lte)
+	3GPP time zone offset: '480' minutes
+	3GPP location area code: '65534'
+	3GPP cell ID: '<redacted-cell-id>'
+	Detailed status:
+		Status: 'available'
+		Capability: 'cs-ps'
+		HDR Status: 'none'
+		HDR Hybrid: 'no'
+		Forbidden: 'no'
+	LTE tracking area code: '7452'
+	Full operator code info:
+		MCC: '510'
+		MNC: '10'
+		MNC with PCS digit: 'no'

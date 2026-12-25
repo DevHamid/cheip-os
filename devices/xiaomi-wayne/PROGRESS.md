@@ -44,6 +44,55 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-25 — the net-port gate answered from source; SIM/SMS proven over `qrtr://0` (card `t_d0c042a3`)
+
+Two results from different images; they are kept separate on purpose.
+
+**Source (image-independent).** `mm_base_modem_organize_ports()` in
+`src/mm-base-modem.c` returns `Failed to find a net port in the QMI modem` for
+any QMI modem without a net port. Fetched and read at tag `1.22.0` (line 1519)
+and at `1.25.95-dev` (line 1688, the pmOS image's version) — identical. The
+`qcom-soc` plugin's `create_modem()` only requires a QMI port, so the object is
+built and then discarded by core. No environment variable, plugin flag or udev
+tag bypasses it. Behind it, `peek_port_qmi_for_data()` accepts only
+`net_port_driver` `ipa` or `bam-dmux` (same in both versions).
+
+**Measured (ImmortalWrt 24.10 ROM, vendor kernel `4.19.325-LKGeek`, modem
+`ONLINE`, uptime 13.7 h, `qmicli 1.36.0`, `mmcli 1.22.0`).** `rmnet_ipa0` exists
+and is parented to `soc:qcom,rmnet-ipa`; its driver name is `rmnet_ipa`, so this
+image ships a patched MM (`wayne-opkg-feed/files/wayne-mm-ep-fix.py`; the
+installed binary contains the `rmnet_ipa` constant). With the port present MM
+lists `Modem/0` (`qrtr0 (qmi)` + `rmnet_ipa0 (net)`), reports `connected` on
+LTE/TELKOMSEL, and its log states `SIM is ready`. Read-only QMI proof of the
+control plane, saved under `evidence/qmi-control-plane-20261225/`:
+
+- `--dms-get-operating-mode` → `online`.
+- `--uim-get-card-status` → provisioning application slot 2 / app 1; slot 2
+  usim `ready`, isim `detected`, PIN1 `disabled` (slot 1: usim `detected`, no
+  card).
+- `--nas-get-serving-system` → `registered`, CS+PS `attached`, LTE; signal
+  RSRP −107 dBm, SINR 9.0 dB.
+- `--wms-get-routes` → 6 routes (class 0/1 `nv` store-and-notify, class 2
+  `uim`); `--wms-get-supported-messages` → QMI error 71 `InvalidQmiCommand`
+  (firmware does not implement the Get). This qmicli build has no SMS list/send
+  option at all.
+- SMS proven through MM instead: `--messaging-list-sms` lists 6 received
+  messages, one timestamped inside this boot (`2026-12-25T04:54:30+07`).
+- Bearer 0 (default-attach) on `rmnet_data0`, 10.129.106.149/30, 1 121 436 392 B
+  rx / 113 180 690 B tx since boot; a 15 s counter delta moved both ways with
+  zero drops. Observed interface traffic, **not** a reachability test — no
+  traffic was generated.
+
+**Consequence for mainline.** `kernel/0012-net-Add-the-Qualcomm-IPA-2.X-lite-driver.patch`
+registers netdev `rmnet_ipa0` on a `platform_driver` named `ipa`, so upstream MM
+passes both gates once IPA probes — no MM patch needed on mainline, unlike the
+ROM that keeps the vendor name `rmnet_ipa`. Until then `mmcli -L` stays empty,
+but the SIM/SMS proof does not need MM: the five `qmicli -d qrtr://0` reads above
+close it on the next mainline boot.
+
+Correction: the `1.25.95` ModemManager in the 2026-12-24 entries is the pmOS
+image; the image measured here carries 1.22.0.
+
 ## 2026-12-25 — Android starts in parallel with the shell: rebased onto main, and the gates proved offline
 
 The fix for card `t_ab02e444` ("Android apps open instantly, in parallel with

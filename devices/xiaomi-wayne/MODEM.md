@@ -422,3 +422,101 @@ Not claimed: SIM contents (never reached `mmcli -m 0`), calls (audio —
 separate task), data sessions (IPA — separate task). No phone write was
 performed for this check; every line above came from read-only probes over the
 USB cable.
+
+## 2026-12-25 — why a netless QMI modem is rejected (source), and the whole control plane measured on the OpenWrt ROM
+
+Two separate results, kept separate because they come from different images:
+one is read from ModemManager source at the exact version, the other is measured
+on the phone's other image (ImmortalWrt 24.10, vendor 4.19 kernel) which was the
+only image reachable in this session. Raw output: `evidence/qmi-control-plane-20261225/`.
+
+**1. The rejection cannot be configured away — it is a hard gate in MM core.**
+`src/mm-base-modem.c`, `mm_base_modem_organize_ports()`:
+
+```c
+#if defined WITH_QMI
+    /* On QMI-based modems, we need to have at least a net port */
+    if (qmi && !data_net) { ... "Failed to find a net port in the QMI modem" ... return FALSE; }
+#endif
+```
+
+Present verbatim at tag `1.22.0` (line 1519) and at `1.25.95-dev` (line 1688) —
+the pmOS image's version. It runs on every QMI modem regardless of plugin, so
+`qcom-soc`'s `create_modem()` succeeding (it only requires a QMI port) does not
+help: the modem object is discarded right after. There is no environment
+variable, plugin flag or udev property that skips it. **A netless QMI modem
+cannot be accepted by ModemManager; it must wait for the net port.**
+
+A second gate sits behind it, in the plugin: `plugins/qcom-soc/
+mm-broadband-modem-qmi-qcom-soc.c` `peek_port_qmi_for_data()` accepts only
+`net_port_driver` `"ipa"` or `"bam-dmux"` (identical at `1.22.0` line 128 and
+`1.25.95-dev`). Any other driver name makes the modem usable for control but
+fails every data-bearer connect with `Unsupported QMI kernel driver for
+'net/<if>': <driver>`.
+
+**2. Measured on the ImmortalWrt 24.10 ROM (kernel `4.19.325-LKGeek`, modem
+`ONLINE`, uptime 13.7 h): the net port exists and everything above it works.**
+`rmnet_ipa0` is parented (`/sys/class/net/rmnet_ipa0/device -> soc:qcom,rmnet-ipa`)
+and its driver is named **`rmnet_ipa`**, i.e. exactly the name upstream MM
+rejects at the second gate. This image therefore ships a locally patched MM
+(`wayne-opkg-feed/files/wayne-mm-ep-fix.py`: accept `rmnet_ipa`, add a
+`device/driver` fallback for the netdev's driver, force `EMBEDDED/0` on QRTR);
+`strings /usr/sbin/ModemManager | grep -c '^rmnet_ipa$'` = 1 proves the patched
+build is the installed one.
+
+With the net port present, MM 1.22.0 lists the modem and the control plane is
+complete, all read-only:
+
+- `mmcli -m 0` → ports `qrtr0 (qmi)` + `rmnet_ipa0 (net)`, plugin `qcom-soc`,
+  state `connected`, access tech `lte`, operator TELKOMSEL (510-10),
+  signal 63 %; its own log says `SIM is ready, and no need for the after SIM
+  unlock step`.
+- `qmicli -d qrtr://0 --uim-get-card-status` → provisioning application
+  slot 2 / app 1; slot 2 usim `ready`, isim `detected`, PIN1 `disabled`.
+  Slot 1 reports a `detected` (never ready) usim application — no card there.
+- `qmicli -d qrtr://0 --nas-get-serving-system` → `registered`, CS and PS
+  `attached`, LTE; `--nas-get-signal-strength` → RSRP −107 dBm, SINR 9.0 dB.
+- `qmicli -d qrtr://0 --wms-get-routes` → 6 routes (class 0/1 → `nv`
+  store-and-notify, class 2 → `uim` store-and-notify).
+  `--wms-get-supported-messages` answers QMI error 71 `InvalidQmiCommand`
+  (firmware does not implement that Get) — a completed exchange with a
+  protocol-level refusal, not a transport failure. This qmicli build (1.36.0)
+  has no SMS list/send option at all.
+- SMS is nevertheless proven end to end: `mmcli -m 0 --messaging-list-sms`
+  lists 6 received messages and `mmcli -s 5` carries a timestamp inside this
+  boot (`2026-12-25T04:54:30+07`), so a real SMS arrived, was stored and was
+  read back through the control plane.
+- The default-attach bearer is up on `rmnet_data0` with 10.129.106.149/30,
+  gw .150, DNS 192.168.154.30, MTU 1500, 1 121 436 392 B rx / 113 180 690 B tx
+  since boot, and a 15 s counter delta moved both directions (+2175 B rx,
+  +2318 B tx, zero drops). That is interface traffic observed without
+  generating any; it is **not** an end-to-end reachability test.
+
+**3. Consequence for mainline.** The mainline IPA 2.6L port
+(`kernel/0012-net-Add-the-Qualcomm-IPA-2.X-lite-driver.patch`) registers netdev
+`rmnet_ipa0` with `SET_NETDEV_DEV(ndev, dev)` on a `platform_driver` whose
+`.name` is **`ipa`** — so once that driver probes, upstream MM (1.25.95 included)
+passes *both* gates without any local MM patch; only the ROM that keeps the
+vendor driver name `rmnet_ipa` needs the MM patch. Nothing else in the control
+plane is missing for `mmcli -m 0`.
+
+**4. What to run on the next mainline boot, before IPA lands.** The SIM/SMS
+proof does not need ModemManager and does not need the net port — it needs only
+`qrtr://0`, which already answers on the mainline image:
+
+```sh
+qmicli -d qrtr://0 --dms-get-operating-mode
+qmicli -d qrtr://0 --uim-get-card-status
+qmicli -d qrtr://0 --nas-get-serving-system
+qmicli -d qrtr://0 --nas-get-signal-strength
+qmicli -d qrtr://0 --wms-get-routes
+```
+
+Expected on a healthy boot, by analogy with the measurement above: `online`,
+slot 2 usim `ready`, `registered` + PS `attached`, and the six WMS routes. Those
+five reads close "SIM readable" for the mainline image while `mmcli -L` stays
+empty until `rmnet_ipa0` exists.
+
+Correction to the 2026-12-24 entry: the `1.25.95` ModemManager version belongs
+to the pmOS image; the image measured here is ImmortalWrt 24.10 with
+**ModemManager 1.22.0** (`PKG_RELEASE` 23, wayne-patched).

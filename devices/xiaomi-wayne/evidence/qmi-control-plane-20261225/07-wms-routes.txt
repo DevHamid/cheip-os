@@ -1,0 +1,31 @@
+[qrtr://0] Got 6 SMS routes:
+  Route #1:
+      Message Type: point
+     Message Class: 0
+      Storage Type: nv
+    Receipt Action: store-and-notify
+  Route #2:
+      Message Type: point
+     Message Class: 1
+      Storage Type: nv
+    Receipt Action: store-and-notify
+  Route #3:
+      Message Type: point
+     Message Class: 2
+      Storage Type: uim
+    Receipt Action: store-and-notify
+  Route #4:
+      Message Type: point
+     Message Class: 3
+      Storage Type: none
+    Receipt Action: transfer-only
+  Route #5:
+      Message Type: point
+     Message Class: none
+      Storage Type: none
+    Receipt Action: transfer-only
+  Route #6:
+      Message Type: point
+     Message Class: cdma
+      Storage Type: none
+    Receipt Action: transfer-only

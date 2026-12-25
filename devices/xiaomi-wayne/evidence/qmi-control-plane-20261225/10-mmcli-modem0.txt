@@ -1,0 +1,67 @@
+  -----------------------------------
+  General  |                    path: /org/freedesktop/ModemManager1/Modem/0
+           |               device id: 83203859f4e222bac9b6e01772fc9f1bc2e855c7
+  -----------------------------------
+  Hardware |            manufacturer: QUALCOMM INCORPORATED
+           |                   model: 0
+           |       firmware revision: MPSS.AT.3.1-00777-SDM660_GEN_PACK-1.290939.2.294155.1  1  [Jun 02 2020 11:00:00]
+           |          carrier config: ROW_Commercial
+           | carrier config revision: 0801080C
+           |            h/w revision: 10000
+           |               supported: gsm-umts, lte, tds
+           |                          cdma-evdo, lte, tds
+           |                          lte, tds
+           |                          cdma-evdo, gsm-umts, lte, tds
+           |                 current: gsm-umts, lte, tds
+           |            equipment id: <redacted-imei>
+  -----------------------------------
+  System   |                  device: qcom-soc
+           |                 drivers: qrtr, rmnet_ipa
+           |                  plugin: qcom-soc
+           |            primary port: qrtr0
+           |                   ports: qrtr0 (qmi), rmnet_ipa0 (net)
+  -----------------------------------
+  Numbers  |                     own: <redacted-msisdn>
+  -----------------------------------
+  Status   |                    lock: sim-pin2
+           |          unlock retries: sim-pin (3), sim-puk (10), sim-pin2 (3), sim-puk2 (10)
+           |                   state: [32mconnected[0m
+           |             power state: on
+           |             access tech: lte
+           |          signal quality: 65% (recent)
+  -----------------------------------
+  Modes    |               supported: allowed: 2g; preferred: none
+           |                          allowed: 3g; preferred: none
+           |                          allowed: 2g, 3g; preferred: 3g
+           |                          allowed: 2g, 3g; preferred: 2g
+           |                          allowed: 2g, 4g; preferred: 4g
+           |                          allowed: 2g, 4g; preferred: 2g
+           |                          allowed: 3g, 4g; preferred: 4g
+           |                          allowed: 3g, 4g; preferred: 3g
+           |                          allowed: 2g, 3g, 4g; preferred: 4g
+           |                          allowed: 2g, 3g, 4g; preferred: 3g
+           |                          allowed: 2g, 3g, 4g; preferred: 2g
+           |                 current: allowed: 2g, 3g, 4g; preferred: 4g
+  -----------------------------------
+  Bands    |               supported: egsm, dcs, pcs, g850, utran-1, utran-6, utran-5, utran-8, 
+           |                          utran-2, eutran-1, eutran-3, eutran-5, eutran-7, eutran-8, 
+           |                          eutran-34, eutran-38, eutran-39, eutran-40, eutran-41, cdma-bc0
+           |                 current: egsm, dcs, pcs, g850, utran-1, utran-5, utran-8, utran-2, 
+           |                          eutran-1, eutran-3, eutran-5, eutran-7, eutran-8, eutran-34, 
+           |                          eutran-38, eutran-39, eutran-40, eutran-41, cdma-bc0
+  -----------------------------------
+  IP       |               supported: ipv4, ipv6, ipv4v6
+  -----------------------------------
+  3GPP     |                    imei: <redacted-imei>
+           |           enabled locks: fixed-dialing
+           |             operator id: 51010
+           |           operator name: TELKOMSEL
+           |            registration: home
+           |    packet service state: attached
+  -----------------------------------
+  3GPP EPS |     initial bearer path: /org/freedesktop/ModemManager1/Bearer/1
+           |  initial bearer ip type: ipv4v6
+  -----------------------------------
+  SIM      |        primary sim path: /org/freedesktop/ModemManager1/SIM/0
+  -----------------------------------
+  Bearer   |                   paths: /org/freedesktop/ModemManager1/Bearer/0

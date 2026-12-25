@@ -6,6 +6,33 @@ the phone.
 
 ---
 
+## 25 December 2026 — the SIM and an SMS were read straight off the modem (no ModemManager needed), and ModemManager's "no net port" refusal is confirmed unfixable by settings
+
+- **What was done:** the phone's modem was read directly over its own control
+  channel, with no ModemManager in the way. The SIM in slot 2 answers as ready,
+  the network says the line is registered on LTE (Telkomsel), signal reads
+  −107 dBm, the SMS routing table answers, and ModemManager's own inbox shows
+  six received text messages — one of them arrived during the session. Nothing
+  was sent, nothing was dialled, no data was spent; every command was a read.
+- **What it sounds like to you:** the phone's SIM and texting work. The phone
+  was running the OpenWrt image for this check, which is the image that already
+  has the modem's network device; the newer Linux image we are building still
+  cannot show the modem in ModemManager.
+- **Why the newer image is still stuck (now proven, not guessed):** ModemManager
+  refuses any modem that has no network interface, and that check is hard-coded
+  in its core at every version we use — there is no switch to turn it off. So
+  the fix is not in ModemManager at all: the Linux kernel image has to bring up
+  the modem's network device first. Our IPA patch does that, and its driver is
+  named exactly what ModemManager expects, so once IPA probes the modem will
+  appear in ModemManager without patching it.
+- **What is not claimed:** the SIM was not read on the newer Linux image — only
+  on the OpenWrt one, which was the image on the phone. Internet was not tested
+  (that would spend data); the interface counters show about 1.1 GB received and
+  113 MB sent since boot with nothing dropped, which is traffic observed, not a
+  test. Calls still need the audio work.
+
+---
+
 ## 25 December 2026 — Bluetooth can't be used yet: the phone is running two builds at once
 
 - **The Bluetooth chip itself is healthy.** On the current boot the phone wakes the

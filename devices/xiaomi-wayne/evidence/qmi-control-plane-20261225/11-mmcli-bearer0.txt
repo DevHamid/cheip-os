@@ -1,0 +1,29 @@
+  ------------------------------------
+  General            |           path: /org/freedesktop/ModemManager1/Bearer/0
+                     |           type: default
+  ------------------------------------
+  Status             |      connected: yes
+                     |      suspended: no
+                     |    multiplexed: yes
+                     |      interface: rmnet_data0
+                     |     ip timeout: 20
+  ------------------------------------
+  Properties         |            apn: byu
+                     |        roaming: forbidden
+                     |        ip type: ipv4
+  ------------------------------------
+  IPv4 configuration |         method: static
+                     |        address: 10.129.106.149
+                     |         prefix: 30
+                     |        gateway: 10.129.106.150
+                     |            dns: 192.168.154.30
+                     |            mtu: 1500
+  ------------------------------------
+  Statistics         |     start date: 2026-12-24T15:09:50Z
+                     |       duration: 50520
+                     |       bytes rx: 1121436392
+                     |       bytes tx: 113180690
+                     |       attempts: 1
+                     | total-duration: 50520
+                     | total-bytes rx: 1121436392
+                     | total-bytes tx: 113180690
