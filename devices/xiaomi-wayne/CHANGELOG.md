@@ -1409,3 +1409,16 @@ why the last images never had it.
 
 So the modem is not damaged and the SIM is not the problem. Once we ship the fixed build with IPA
 in it, the modem should stay on - and data, calls and SMS all become reachable.
+
+## 25 December 2026 - A screen that stays responsive
+
+- **The shell waits a short, fixed time for the screen, then carries on.** Before, when the display took
+  longer than expected to accept a frame, the shell stopped handling touches until that frame came back -
+  which is what a freeze looks like. Now it gives up after two screen refreshes, drops that one frame and
+  keeps reading touches.
+- **Touches are collected before the next picture is drawn.** A finger moving across the glass used to be
+  read one tiny step at a time; now all the steps that arrived together are read at once and the newest
+  position is the one drawn, so dragging is smoother.
+- **Where it is now.** The change is a pull request against the shell, the part every Cheip OS phone runs.
+  Changes like that go in with a release after the owner tests them on the phones already out there, so it
+  is not on our phone yet. It is recorded in `PROGRESS.md` for 25 December.
