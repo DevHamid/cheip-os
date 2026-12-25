@@ -11,12 +11,13 @@ name: Waydroid GmsCompat image build
 #   sync-probe - repo init + sync the LineageOS tree with the Waydroid local
 #                manifests, then report wall time, du and df. No build.
 #   build      - the same sync, the Waydroid patch series, the GmsCompat layer
-#                from the published layer release, then `m systemimage`.
+#                from the published layer release, the product fragment that puts
+#                GmsCompat in PRODUCT_PACKAGES, then `m systemimage`.
 #
 # Measured runner (ubuntu-24.04, 2026-12-24): 4 vCPU, 15 GB RAM, 145 GB disk
-# with 89 GB free after freeing the image, 6 h job cap. A clean Android 16
-# platform build is planned at >= 250 GB and >= 8 h, so `build` needs a
-# larger or self-hosted runner; `sync-probe` is the part that fits here and
+# with 89 GB free after freeing the image, 6 h job cap. An Android 13 / LineageOS
+# 20 source build is planned at >= 250 GB and >= 8 h, so `build` needs a larger
+# or self-hosted runner; `sync-probe` is the part that fits here.
 # produces the numbers the sizing decision rests on.
 
 on:
@@ -141,6 +142,27 @@ jobs:
           # the layer is a per-repo overlay tree: copy it over the checkout
           ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree android
 
+      # Prove the published layer carries what it claims before spending a
+      # runner on a build. This is static: no compiler needed.
+      - name: Static audit of the GmsCompat layer
+        if: inputs.mode == 'build'
+        run: |
+          cd android
+          python3 ../ci/waydroid-gmscompat/audit-layer.py \
+            --layer /tmp/layer \
+            --product-fragment ../ci/waydroid-gmscompat/product-fragment.mk \
+            --external-modules ../ci/waydroid-gmscompat/external-modules.txt \
+            --strict 2>&1 | tee /tmp/audit.log | tail -30
+
+      # Wire the product fragment into the Waydroid device tree (one inherit line
+      # in device/waydroid/waydroid/device.mk; see ci/waydroid-gmscompat/integrate-product.sh).
+      - name: Integrate the product fragment
+        if: inputs.mode == 'build'
+        run: |
+          cd android
+          ci/waydroid-gmscompat/integrate-product.sh --tree android \
+            --fragment ../ci/waydroid-gmscompat/product-fragment.mk 2>&1 | tail -10
+
       - name: Lunch
         if: inputs.mode == 'build'
         run: |
@@ -148,6 +170,11 @@ jobs:
           . build/envsetup.sh
           lunch lineage_waydroid_arm64-userdebug
           printenv TARGET_PRODUCT TARGET_BUILD_VARIANT
+          # Product gate: GmsCompat must actually be in PRODUCT_PACKAGES.
+          # Without it the build succeeds silently and ships an image with no layer.
+          packages="$(get_build_var PRODUCT_PACKAGES)"
+          printf '%s\n' "$packages" | sort | tee /tmp/packages.txt
+          printf '%s\n' "$packages" | grep -qx 'GmsCompat'
 
       - name: Build the system image
         if: inputs.mode == 'build'

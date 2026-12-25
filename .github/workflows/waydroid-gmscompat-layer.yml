@@ -133,6 +133,31 @@ jobs:
             f38353276021be991bedfd839384bfd2739abdec
           grep -c 'NEW:WHOLEREPO' "$RUNNER_TEMP/layer/layer-manifest.tsv"
 
+      # De-duplicate manifest rows (the whole-repo copy can re-list a file the
+      # merge already owns; apply-layer.sh is idempotent, but two rows for one
+      # file pollutes the report).
+      - name: De-duplicate the layer manifest
+        run: |
+          awk -F'\t' '!seen[$0]++' "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup"
+          mv "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup" "$RUNNER_TEMP/layer/layer-manifest.tsv"
+          wc -l < "$RUNNER_TEMP/layer/layer-manifest.tsv"
+
+      # Dependency closure: GrapheneOS files the reference patch series never
+      # touched but merged GOS files import. Without them framework-minus-apex
+      # does not compile, so a layer that skips this never builds at all.
+      - name: Close the layer's GrapheneOS dependencies
+        run: ci/waydroid-gmscompat/close-deps.py --layer "$RUNNER_TEMP/layer" --tag '${{ inputs.tag }}'
+
+      # Static audit: unresolved symbols, product glue, and that the compat
+      # entry points are present AND called. Fails here instead of four hours
+      # into a systemimage build.
+      - name: Static audit of the published layer
+        run: |
+          ci/waydroid-gmscompat/audit-layer.py --layer "$RUNNER_TEMP/layer" \
+            --product-fragment ci/waydroid-gmscompat/product-fragment.mk \
+            --external-modules ci/waydroid-gmscompat/external-modules.txt \
+            --strict 2>&1 | tee "$RUNNER_TEMP/audit.log" | tail -30
+
       - name: Offline self-test of the applier against the layer
         run: |
           set -euo pipefail
@@ -164,7 +189,7 @@ jobs:
           set -euo pipefail
           tag="gmscompat-layer-${{ github.run_number }}"
           {
-            echo "GmsCompat compatibility layer for the Waydroid system image (Android 16 base)."
+            echo "GmsCompat compatibility layer for the Waydroid system image (Android 13 / LineageOS 20 base)."
             echo
             echo "* derived from GrapheneOS \`${{ inputs.tag }}\` (last Android 16 release)"
             echo "* merged per file against LineageOS \`${{ inputs.base }}\`, ancestor AOSP \`${{ inputs.aosp_ref }}\`"

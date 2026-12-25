@@ -1,0 +1,12 @@
+# Modules product-fragment.mk may name that the layer does not provide.
+#
+# audit-layer.py resolves every PRODUCT_PACKAGES entry against the modules the
+# layer defines; anything left over must be listed here as coming from the
+# LineageOS 20 base. An entry that is in neither place is a kati "Unknown
+# module" error, which is exactly the class of mistake that only surfaces after
+# a 4-hour build - so it is checked statically instead.
+#
+# One module per line. The list is deliberately empty: the only product package
+# is GmsCompat, which the layer provides. Do not add a module here to silence
+# the audit; either the layer is missing a file (fix the layer) or the module
+# does not exist on this base (remove it from the fragment).
