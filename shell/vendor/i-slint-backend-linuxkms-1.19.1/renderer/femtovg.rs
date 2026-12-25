@@ -203,4 +203,20 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for FemtoVGRendererAdapt
     fn size(&self) -> i_slint_core::api::PhysicalSize {
         self.size
     }
+    // Cheip OS: the same flip plumbing renderer/skia.rs already has. Without
+    // it the page flip is only reaped by the wait inside swap_buffers(), on
+    // the thread that drains libinput, and a frame queued behind a flip is
+    // never posted.
+    fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        Some(self.gbm_display.drm_output.drm_raw_fd())
+    }
+    /// A frame is queued behind the flip: drawing another one now would only
+    /// overwrite it (see DrmOutput::present_or_queue)
+    fn is_flip_pending(&self) -> bool {
+        self.gbm_display.drm_output.is_waiting_for_page_flip()
+            && self.gbm_display.drm_output.has_pending_present()
+    }
+    fn on_drm_readable(&self) -> bool {
+        self.gbm_display.drm_output.handle_drm_events()
+    }
 }

@@ -472,6 +472,10 @@ impl DrmOutput {
         completed
     }
 
+    /// Wait for the in-flight page flip, but never longer than two panel
+    /// periods. The caller draws the next frame on the thread that also drains
+    /// input, so a flip that lands late (or never) must cost a dropped frame,
+    /// not a blocked shell.
     pub fn wait_for_page_flip(&self) {
         if matches!(
             *self.page_flip_state.borrow(),
@@ -482,15 +486,34 @@ impl DrmOutput {
             return;
         }
 
+        // Cheip OS: this used to be a `loop { receive_events() }` on the
+        // blocking DRM fd, with no timeout. A flip that landed two to five
+        // vblanks late (a frame queued behind another, the GPU behind in
+        // eglSwapBuffers, the panel in a long vblank) held the shell for that
+        // long, and the libinput drain only runs after the frame. Poll the fd
+        // and give up after two panel periods: a frame still queued then is
+        // posted by handle_drm_events() when the flip lands, from the event
+        // loop's DRM source.
+        let fd = self.drm_raw_fd();
+        let period_ms = 1000 / crate::display::panel_refresh_hz().max(1) as u64;
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_millis(2 * period_ms + 4);
         loop {
-            let Ok(mut event_it) = self.drm_device.receive_events() else {
+            // reaps the flip and posts the frame queued behind it
+            if self.handle_drm_events() {
                 return;
-            };
-
-            if event_it.any(|event| matches!(event, drm::control::Event::PageFlip(..)))
-                && let PageFlipState::WaitingForPageFlip { .. } =
-                    self.page_flip_state.replace(PageFlipState::ReadyForNextBuffer)
-            {
+            }
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            let mut pfd =
+                nix::libc::pollfd { fd, events: nix::libc::POLLIN, revents: 0 };
+            let timeout_ms = left.as_millis().min(i32::MAX as u128) as i32;
+            let r = unsafe { nix::libc::poll(&mut pfd, 1, timeout_ms) };
+            if r <= 0 {
+                // the bound ran out, or the poll was interrupted: return
+                // instead of spinning, the DRM source reaps what is left
                 return;
             }
         }
