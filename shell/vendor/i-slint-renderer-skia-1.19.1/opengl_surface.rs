@@ -145,6 +145,20 @@ impl super::Surface for OpenGLSurface {
             pre_present_callback();
         }
 
+        // Cheip OS: the KMS page flip is issued right after this returns, and the
+        // display controller starts scanning the buffer out on the next vblank.
+        // Nothing on wayne's kernel makes it wait for the GPU: the DPU planes
+        // expose no IN_FENCE_FD (checked on the device with modetest), so the
+        // fenced flip the wgpu path uses cannot be used here, and the panel can
+        // read rows this frame has not written yet - the glitch the owner sees,
+        // while take_snapshot() (an independent render) stays clean.
+        // CHEIP_GPU_FINISH=1 waits for the GPU here instead: the frame is
+        // complete before it is handed to the display. Off by default, so the
+        // same binary can be A/B'd from /var/lib/cheip/shell.env.
+        if wait_for_gpu_before_present() {
+            finish_gpu(self.glutin_context.display());
+        }
+
         // Cheip OS: graphics memory full for a moment (Android or the browser
         // holding the carveout) used to end the shell ("out of memory" on
         // swap). Drop the GPU caches and skip the frame; give up only if it
@@ -566,6 +580,52 @@ impl Drop for OpenGLSurface {
                 "Skia OpenGL Renderer warning: Failed to make context current for destruction - considering context abandoned."
             );
             self.gr_context.borrow_mut().abandon();
+        }
+    }
+}
+
+/// Cheip OS: whether [`finish_gpu`] runs before each frame is handed to the display.
+///
+/// `CHEIP_GPU_FINISH` is read once: unset or `0` keeps the renderer as it was,
+/// anything else waits for the GPU. The shell reads the same variable from
+/// `/var/lib/cheip/shell.env`, so one binary can run both halves of the A/B.
+fn wait_for_gpu_before_present() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        let enabled = std::env::var_os("CHEIP_GPU_FINISH")
+            .is_some_and(|value| value != std::ffi::OsString::from("0"));
+        if enabled {
+            eprintln!("Cheip: waiting for the GPU before every present (CHEIP_GPU_FINISH)");
+        }
+        enabled
+    })
+}
+
+/// Blocks until the GPU finished every command the current context submitted.
+///
+/// The buffer swap that follows is what the KMS page flip then scans out, and
+/// on wayne nothing in the display path waits for the GPU (the DPU planes have
+/// no `IN_FENCE_FD` property), so without this the panel can read a frame that
+/// is still being written.
+fn finish_gpu(display: &glutin::display::Display) {
+    use std::ffi::{CStr, c_void};
+
+    let address = |name: &CStr| display.get_proc_address(name);
+    let gl_finish = address(CStr::from_bytes_with_nul(b"glFinish\0").unwrap());
+    let egl_wait_client = address(CStr::from_bytes_with_nul(b"eglWaitClient\0").unwrap());
+    // Safety: both take no arguments and return nothing, and each address comes
+    // from the EGL loader of the display the current context belongs to.
+    unsafe {
+        if !gl_finish.is_null() {
+            let gl_finish =
+                std::mem::transmute::<*const c_void, unsafe extern "C" fn()>(gl_finish);
+            gl_finish();
+        } else if !egl_wait_client.is_null() {
+            let egl_wait_client =
+                std::mem::transmute::<*const c_void, unsafe extern "C" fn() -> u32>(
+                    egl_wait_client,
+                );
+            egl_wait_client();
         }
     }
 }

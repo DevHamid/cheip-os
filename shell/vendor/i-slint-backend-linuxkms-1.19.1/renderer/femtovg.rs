@@ -132,6 +132,14 @@ unsafe impl i_slint_renderer_femtovg::opengl::OpenGLInterface for GlContextWrapp
         // Make sure the in-flight font-buffer from the previous swap_buffers call has been
         // posted to the screen.
         self.gbm_display.drm_output.wait_for_page_flip();
+        // Cheip OS: the same GPU/scanout race the Skia renderer has (see its
+        // opengl_surface.rs): the page flip is issued right after this swap and
+        // wayne's DPU planes have no IN_FENCE_FD, so the display can read a frame
+        // the GPU is still writing. CHEIP_GPU_FINISH=1 waits here instead.
+        if gpu_finish_enabled() {
+            self.ensure_current()?;
+            finish_gpu(self.glutin_context.display());
+        }
         self.glutin_surface.swap_buffers(&self.glutin_context).map_err(
             |glutin_error| -> PlatformError {
                 format!("FemtoVG: Error swapping buffers: {glutin_error}").into()
@@ -202,5 +210,51 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for FemtoVGRendererAdapt
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {
         self.size
+    }
+}
+
+/// Cheip OS: whether [`finish_gpu`] runs before each frame is handed to the display.
+///
+/// `CHEIP_GPU_FINISH` is read once: unset or `0` keeps the renderer as it was,
+/// anything else waits for the GPU. The Skia renderer reads the same variable
+/// from its own copy of this helper, and the shell sets it in
+/// `/var/lib/cheip/shell.env`, so one binary can run both halves of the A/B.
+fn gpu_finish_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        let enabled = std::env::var_os("CHEIP_GPU_FINISH")
+            .is_some_and(|value| value != std::ffi::OsString::from("0"));
+        if enabled {
+            eprintln!("Cheip: waiting for the GPU before every present (CHEIP_GPU_FINISH)");
+        }
+        enabled
+    })
+}
+
+/// Blocks until the GPU finished every command the current context submitted.
+///
+/// The swap that follows is what the KMS page flip then scans out, and wayne's
+/// DPU planes expose no `IN_FENCE_FD`, so nothing in the display path waits for
+/// the GPU: without this the panel can read a frame that is still being written.
+fn finish_gpu(display: &glutin::display::Display) {
+    use std::ffi::{CStr, c_void};
+
+    let address = |name: &CStr| display.get_proc_address(name);
+    let gl_finish = address(CStr::from_bytes_with_nul(b"glFinish\0").unwrap());
+    let egl_wait_client = address(CStr::from_bytes_with_nul(b"eglWaitClient\0").unwrap());
+    // Safety: both take no arguments and return nothing, and each address comes
+    // from the EGL loader of the display the current context belongs to.
+    unsafe {
+        if !gl_finish.is_null() {
+            let gl_finish =
+                std::mem::transmute::<*const c_void, unsafe extern "C" fn()>(gl_finish);
+            gl_finish();
+        } else if !egl_wait_client.is_null() {
+            let egl_wait_client =
+                std::mem::transmute::<*const c_void, unsafe extern "C" fn() -> u32>(
+                    egl_wait_client,
+                );
+            egl_wait_client();
+        }
     }
 }
