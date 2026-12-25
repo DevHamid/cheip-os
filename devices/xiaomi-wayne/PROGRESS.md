@@ -197,6 +197,18 @@ Next (blocked card t_dd344171; its first step t_b8159b5a waits on rmnet_ipa0):
 Commit: dbg-modem/ipa-wayne-26l (this worktree); PR to origin/main,
 devices/xiaomi-wayne/ files only.
 
+## 2026-12-25 — Android app boot measurement (live card t_7aedf686): prerequisites verified, number not measured
+
+Identity gate: serial 884402d, product wayne, `uname -r` = `7.2.15-sdm660 #3-xiaomi-wayne SMP PREEMPT Thu Dec 24 22:59:32 UTC 2026`, reached through PC hop 100.86.22.114 with askpass written new-name-then-mv. Deployed helper md5 `9e268384594543baf8db819d5f52bcc4` (branch `fix/wayne-android-parallel-boot-main` @ 79c20c3); deployed shell md5 `13e9d15feb48908a5a4137e063678c38`. Both match.
+
+Gate test (read-only, live): `cheip-helper android running` rc 1 (Waydroid `Session: STOPPED`); `cheip-helper android havepkgs` rc 1 (`/var/lib/waydroid/userdata/app` empty). `/var/lib/cheip/android-warm` exists, content `1`, mtime 01:00:38 — armed by another worker, not by this card; state left as found.
+
+Prewarm blocker fixed: `waydroid session start` alone answers `WayDroid container is not listening`; `cheip-helper android start` (starts `rc-service waydroid-container`, lowers lxc-start priority to nice 8, sets oom_score_adj 600 on lxc-start) must run first. With that fix: container RUNNING in 18 s from helper start. `sys.boot_completed` never seen — the handset hard-reset mid-Android-init while the shell booted Android in the background (`/var/log/cheip-kmsg-prev.log` ends at 2612 s uptime during `init: ... bootanim ... pid 306`, no `panic`, `oops`, `watchdog`, `reboot:` or `Restarting system` marker — an abrupt reset without a logged kernel fault). Kernel unchanged before and after: `7.2.15-sdm660 #3-xiaomi-wayne` (the camera test image) both times. Nothing flashed, nothing written to userdata.
+
+No restart→first-app-window number yet. Smoothness: the shell log shows `libinput ... lagging behind ... by up to 125 ms` during that boot attempt (touch input on an idle screen) and `skia frames: cpu 7.0 ms, interval 27.7 ms` after the reset — 7 ms render vs the 16.7 ms panel budget at idle. Nothing attributable to shell frame pacing during the boot itself.
+
+Unblock: retry phase 2 once (a) no other live card is touching the handset and (b) Android boots on this kernel without resetting — otherwise switch the measurement to the non-camera boot image. Phase-1 script on the phone: `/home/cheip/prewarm-install.sh` md5 `96829977a48bfe7f426f5016c7e19f57`; apk `/home/cheip/fdroid.apk` md5 `659ed77b4ec24a6c0ff0e248d8ccd873`; container service start is the required first step.
+
 ## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
 
 **1. What the handset is actually running.** No shell access (below), so the one

@@ -60,6 +60,13 @@ the phone.
 
 ---
 
+## 25 December 2026 — Android apps open instantly at boot: prepared, not yet measured
+
+- **Ready to measure.** Identity checked (serial 884402d, product wayne, kernel 7.2.15-sdm660) and the helper/shell pair matches the branch build. The shell's "Ready at start" setting correctly does nothing because there is no Android app on disk yet.
+- **Fixed the missing startup step.** The Waydroid container service wasn't starting ahead of the shell's background Android start — once that step runs, the container is up in 18 seconds.
+- **The phone reset while Android was booting** during the measured run. No crash was logged, nothing was flashed or written to your data, and nothing was lost. The number I was asked for (shell restart → first app window) is still not measured, because another test round is actively rebooting the handset right now (the garbled-letters fix on the screen).
+- **State left on the phone:** Android session stopped, no app installed, nothing flashed, nothing in your data changed. Safe to continue from here once the handset settles.
+
 ## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
 
 - **I checked the boot image the cloud build actually published, byte for byte, and it carries the whole camera setup.** The kernel inside it has both sensor drivers compiled in, and the phone's own boot description inside it names the camera block, the control bus and all three camera modules with the correct power lines, clocks and reset pins. A small checker now re-runs that proof on any future image: 33 checks, all passing on today's.
