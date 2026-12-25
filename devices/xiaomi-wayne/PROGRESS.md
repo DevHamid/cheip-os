@@ -3801,3 +3801,44 @@ image plus `sh cam-bringup.sh` on a charged phone is the whole remaining step.
   `performance`, policy0 `performance`, per-animation stall isolation) run with
   `tools/perf-frames.sh` once SSH works. Commands and pass signals: GFX-TRIAGE.md.
 - Nothing was written to the phone this session.
+
+
+## 25 December 2026 — deep-sleep suspend/resume test on the phone: sent, not verified (card t_6ad697e5)
+
+Test attempted live on the handset (kernel `7.2.15-sdm660 #3`, battery 100%, password sudo confirmed working with `echo 147147 | sudo -S id` -> uid=0):
+
+    echo +60 > /sys/class/rtc/rtc0/wakealarm; echo mem > /sys/power/state
+
+run as `sudo sh -c '...'` over SSH through the PC hop
+`100.86.22.114 -> cheip@172.16.42.1`, launched with `nohup ... &` so the script
+survives the SSH channel drop at suspend.
+
+Pre-flight confirmed on the phone before the test:
+- `/sys/power/state` = `freeze mem disk` — mem is advertised
+- `/sys/power/mem_sleep` = `[s2idle]` only — no `deep` state listed
+- `/sys/class/rtc/rtc0/wakealarm` present (root-owned; written via sudo)
+- debugfs mounted
+
+What happened: the script wrote the +60 s RTC wakealarm and `echo mem`, then the
+SSH channel dropped as expected at suspend. The handset never came back. TCP
+handshake to `172.16.42.1:22`/`:23` completes but no SSH banner ever arrives —
+the same partial-up signature seen in an earlier outage — ping is 100% loss,
+no adb or fastboot device is listed, and the PC hop shows no `172.16` USB-ECM
+interface. The management path is down.
+
+Result: NOTHING VERIFIED. No `suspend_stats` was read and no before/after
+timestamps came back. The result files were left on the handset
+(`/tmp/st-run.log`, `/tmp/st-before`, `/tmp/st-after`, `/tmp/st-stats`,
+`/tmp/st-dmesg`) and cannot be collected until the handset answers again.
+
+Next step when the handset is back: wake or power-cycle it, confirm it runs the
+mainline `7.2.15-sdm660` image (identity gate: serial `884402d`, product
+`wayne`), then re-run the exact command above and read
+`/sys/kernel/debug/suspend_stats` plus `dmesg` after resume. One item to watch:
+only `[s2idle]` is listed in `mem_sleep`, so `mem` may fall back to idle rather
+than enter real suspend-to-RAM — that must be observed in the test output, not
+assumed. Nothing was written to the phone that persists; the test files live in
+`/tmp`.
+
+Standby current for this card is covered by the follow-up task `t_4cfa5b49`,
+committed to `devices/xiaomi-wayne/SUSPEND.md` (main `946554d`).

@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 25 December 2026 — deep sleep: suspend/resume test started on the phone; the phone did not wake back up
+
+- **What was attempted:** one real suspend cycle on the handset — set the RTC alarm for 60 seconds, then `echo mem > /sys/power/state`, and read the kernel's suspend statistics (`/sys/kernel/debug/suspend_stats`) after it wakes. This proves the phone can go to sleep and wake up on its own. It had been written down and prepared for months but never run on the phone.
+- **What happened:** the command was sent over SSH and the phone went quiet exactly as it should at suspend. It never came back: the phone answers at the link level but sends no login banner, and it does not show up over USB or adb either. It may still be asleep or may have failed to wake — I cannot tell from here.
+- **What I did not do:** no reboot, no re-flash, no recovery or cable writes. The rules for this phone forbid all of those until the handset is back under the owner's control, so the phone was left exactly as it is.
+- **What is not claimed:** nothing about suspend working. No statistics were read, no wake time was measured. The test script left its output files on the phone (`/tmp/st-*`); they can be read once someone with the handset wakes it and SSH works again.
+- **What happens next:** as soon as the phone answers again, re-run the same command and read `/sys/kernel/debug/suspend_stats`. One detail is already worth watching: the kernel lists only the `s2idle` sleep state, not a deep one, so `mem` may not be a true suspend-to-RAM on this build — the test output will show that, not a guess.
+- **Standby current:** the before/after current measurement for this card lives in the follow-up task `t_4cfa5b49`, already committed to `devices/xiaomi-wayne/SUSPEND.md`.
+
+---
+
 ## 25 December 2026 — homescreen stutter under Skia: analysis recorded, live test parked
 
 - **The occasional dropped frame has a measured shape.** With Skia active the
