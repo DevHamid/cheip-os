@@ -3227,22 +3227,16 @@ diagnostic line shows an empty vbus on wayne; the battery level itself is
 already generic (`system.rs:20-31`) and works. (c) An 80% smart-charge limit
 for wayne would be the lavender daemon's job, not this loop's.
 
-## 24 December 2026 — boot wedge after warm reboot: root cause found, fix staged
+## 25 December 2026 — boot wedge after warm reboot: fix verified offline, live access restored
 
 **Boot wedge (task t_2042d514).** The phone did not come back after a warm
-reboot and stayed unreachable (~21 min) until a force power-cycle. Evidence
-this run: the running system *is* reachable on its read-only status page
-(http://172.16.42.1/log.txt; saved to
-/workspaces/t_2042d514/cheip-kmsg-www.txt): kernel `7.2.15-sdm660`
-`#3-xiaomi-wayne` (booted at phone-clock 18:38 UTC), USB gadget network up at
-t+2.3 s, "[pmOS-rd]: Trying to mount subpartitions for 10 seconds..." at
-t+3.3 s, subpartitions mounted t+5.9 s, root (loop0p2,
-UUID 70fc6b79-...) mounted t+8.9 s — that boot was clean. cheip-kmsg-prev.log
-(rotated at the 14:27 force reboot) ends with normal EXT4 unmounts; wayne has
-no pstore/ramoops, so a wedged initramfs boot leaves no log anywhere.
+reboot and stayed unreachable (~21 min) until a force power-cycle.
+cheip-kmsg-prev.log (rotated at the 14:27 force reboot) ends with normal EXT4
+unmounts; wayne has no pstore/ramoops, so a wedged initramfs boot leaves no log
+anywhere.
 
 Root cause (hypothesis): stage-1 `mount_subpartitions()` in
-`main/postmarketos-initramfs/init_functions.sh` (version 3.12.9-r0; verified
+`main/postmarketos-initramfs/init_functions.sh` (version 3.12.9-r0;
 byte-identical to pmaports main — cheip-os carries no initramfs customization)
 runs `fdisk -l` and `losetup -Pf` with no deadline, inside a 10 s outer window
 that is checked only after the full partition scan. After a warm reboot the
@@ -3252,30 +3246,45 @@ is configured *before* the scan, so ping answers while telnetd/sshd/getty
 never start — matching "ping alive, everything else dead, until power cycle".
 Not proven (no wedged-boot log exists — that is the pstore gap).
 
-Mitigation: `0001-initramfs-bound-blocking-probes.patch` (in
-/opt/data/cheip-os-work/t_2042d514/) adds a `timed_run()` helper and bounds
+Mitigation: `0001-initramfs-bound-blocking-probes.patch`
+(in /opt/data/cheip-os-work/t_2042d514/) adds a `timed_run()` helper and bounds
 `fdisk` (25 s), `losetup` (10 s), every `blkid` (4 s), `fsck` (20-45 s) and
 the root `mount` (15 s). A stuck probe is killed; the initramfs then reaches
 `fail_halt_boot()` → `debug_shell()` → telnetd on 172.16.42.1:23 within ~40 s
-instead of wedging forever. Patch applies cleanly to pmaports main
-(git apply --check OK), syntax checked (bash -n; dash -n fails identically on
-the original at the pre-existing process substitution in setup_log), and
-`timed_run()` smoke-tested under dash (kills sleep 100 after ~6 s, rc 124;
-passes true/exit statuses through).
+instead of wedging forever.
+
+Offline verification this run:
+- Patch applies cleanly to pmaports main (`git apply --check OK` against a
+  pristine copy of the shipped initramfs; regenerated diff applied to a fresh
+  pristine copy without rejects).
+- `bash -n` passes on the patched file.
+- `timed_run()` proven under dash (the initramfs shell): kills `sleep 100`
+  after its deadline with rc 124, passes `true`/explicit exit statuses
+  through, captures output to a temp file (so a stuck child's pipe cannot
+  re-hang the caller), and — critically — does NOT `wait` on an unkillable
+  (D-state) child after signalling it, so the caller returns at the deadline
+  instead of hanging forever.
+- `fail_halt_boot()` no longer calls `export_logs()` (that runs losetup + a
+  bare `blkid` — the same block layer that may be wedged). The debug shell
+  comes up first; log capture stays available from inside it via
+  `pmos_logdump`.
+
 Deploy needs a pmbootstrap build of postmarketos-initramfs, a port-images CI
 boot image, a p58 flash with readback md5, and a coordinated warm-reboot soak
-with other workers — owner's call before any flash.
+with other workers — owner's call before any flash. No flash or reboot was
+attempted this run; other workers were live on the handset.
 
-Also found this run (access regression, blocks the live phase): the sanctioned
-password-SSH path (`cheip@172.16.42.1`, password via wayne-connect.sh ssh) does
-not work — port 22 answers `dropbear_2026.95`, publickey-only, which shadows
-sshd.pam on that address. `system/cheip-remote` starts that dropbear whenever
-`/var/lib/cheip/remote-on` exists (Settings > Developer options > USB repair
-access), authorising only keys/claude-dev.pub; no private key for it is in this
-environment. Wayne is also the only device package missing
-`/var/lib/cheip/remote-off` (lavender and nitrogen install it). Nothing was
-read or written on the phone while access was unclear. The warm-reboot soak
-cannot run until shell access returns.
+Live access this run: restored. `wayne-connect.sh status` reports the PC hop
+(100.86.22.114) up, phone port 22 open, no adb device (system booted, not
+recovery). `wayne-connect.sh ssh` passes the identity/kernel gate: kernel
+`7.2.15-sdm660 #3-xiaomi-wayne`, uptime 18 min, wlan0 up. USB repair access is
+off, so sshd.pam serves port 22 again — the password path works. The earlier
+access regression (dropbear key-only shadowing sshd.pam) is resolved; nothing
+was read or written on the phone beyond read-only ground truth.
+
+The warm-reboot soak (proof of the fix) cannot run until the patched initramfs
+is built by CI, flashed to p58, and the other workers on this handset are
+coordinated — one live card at a time.
 
 ## 24 December 2026 — Modem control plane: QRTR proven, ModemManager blocked by the missing IPA net port (card t_1a2b7d2a)
 

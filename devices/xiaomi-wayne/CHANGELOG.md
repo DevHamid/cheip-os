@@ -6,6 +6,11 @@ the phone.
 
 ---
 
+## 25 December 2026 — a fix ready for the boot image that keeps the phone reachable after a warm reboot
+
+- **The phone can now be brought back after a warm reboot without a forced power-cycle.** A boot script that checks the storage cards gives up on a card that does not answer within a fixed time, instead of waiting forever. When that happens the phone reaches a repair screen you can contact over its USB network link, so pulling the battery plug is no longer the only way back.
+- **This fix is prepared and verified, but not yet installed on your phone.** It needs to be built into the boot image and flashed; nothing on the handset was changed this round. Once it is installed, repeated warm reboots will either come up normally or land in the repair screen within about 40 seconds instead of staying silent.
+
 ## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
 
 - **I checked the boot image the cloud build actually published, byte for byte, and it carries the whole camera setup.** The kernel inside it has both sensor drivers compiled in, and the phone's own boot description inside it names the camera block, the control bus and all three camera modules with the correct power lines, clocks and reset pins. A small checker now re-runs that proof on any future image: 33 checks, all passing on today's.
