@@ -520,3 +520,46 @@ empty until `rmnet_ipa0` exists.
 Correction to the 2026-12-24 entry: the `1.25.95` ModemManager version belongs
 to the pmOS image; the image measured here is ImmortalWrt 24.10 with
 **ModemManager 1.22.0** (`PKG_RELEASE` 23, wayne-patched).
+
+## The IPA 2.6L module: where it comes from, and how a wrong one is caught (t_b8159b5a)
+
+The driver that makes `rmnet_ipa0` exist is `drivers/net/ipa2-lite/` (patches
+`0012`-`0017`), module **`ipa2_lite`**, `CONFIG_QCOM_IPA2_LITE=m` in
+`kernel/config-additions`. `=m` is deliberate: a built-in IPA driver hung the boot
+(bisect H). The consequence is the one this section is about — the module must come from
+the *same* build as the running kernel, and it has to be carried onto the phone by hand.
+
+The installed rootfs carries the **release** kernel's modules, so a test boot (RAM boot
+of a CI `boot.img`) has to bring its own `ipa2_lite.ko`. Getting it does not need the
+2.1 GB image: the `ports` release ships each image as 1 MiB chunks with a manifest of
+offset/length/sha256, and `tools/pull-image-file.py` reads a single path out of it
+(GPT, then ext4 — both block-map and extents, symlinks, `.ko.zst`).
+
+```sh
+gh release download ports --repo DevHamid/cheip-os -p xiaomi-wayne-manifest.json --clobber
+
+# is the module in this image at all?
+python3 tools/pull-image-file.py --manifest xiaomi-wayne-manifest.json \
+    --ls /usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa2-lite
+
+# lift it out, and check the stamp before it is loaded anywhere
+python3 tools/pull-image-file.py --manifest xiaomi-wayne-manifest.json \
+    --partition-scan /usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa2-lite/ipa2_lite.ko.zst \
+    --out ipa2_lite.ko.zst --modinfo
+#   vermagic=7.2.15-sdm660 SMP preempt mod_unload aarch64
+#   name=ipa2_lite
+```
+
+The `vermagic` line is the mismatch check that used to cost a round trip: it must equal
+the running kernel's release plus the same SMP/preempt/mod_unload flags. On the phone,
+`uname -r` gives the release; if the two disagree the module cannot load and the test
+would be measuring the wrong thing. Load it with `insmod /tmp/ipa2_lite.ko` (after
+`zstd -d`), or `modprobe ipa2_lite` once the tree is in place; the DT node from `0017`
+must be present or the driver never probes (`ls /sys/bus/platform/devices | grep -i ipa`).
+
+The image published before run 51752745554 (`51677927038`, main `979cc36`) does **not**
+contain it — its `modules.dep` has only mainline `ipa.ko` (v3.x, cannot bind v2.6L hw)
+and `rmnet.ko`. That is the check that says "the build, not the driver, was missing".
+
+Runbook for the live half, including why it is blocked (no cheip-os handset attached —
+the phone in the cable is the 192.168.1.x ImmortalWrt unit): [IPA-DATA.md](IPA-DATA.md).

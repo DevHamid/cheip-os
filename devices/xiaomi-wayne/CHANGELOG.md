@@ -6,6 +6,28 @@ the phone.
 
 ---
 
+## 25 December 2026 — the piece mobile data needs can now be lifted out of the build, and one broken step that stopped every build is fixed
+
+- **What was done:** the driver that lets the phone use mobile data is built as a
+  loadable piece rather than baked into the kernel (baking it in once stopped the phone
+  from starting). That means the piece has to match the exact build it is loaded into,
+  and it has to be carried onto the phone by hand. A small tool now takes it straight
+  out of the published build without downloading the whole two-gigabyte image — it reads
+  only the small parts of the image where that file lives, and it prints the module's
+  own "built for this kernel" stamp so a wrong one is caught before it is loaded.
+  Separately, the last image build failed before compiling anything, because a newly
+  added sound-profile folder could not be copied into the build tree; that is fixed and
+  the build was started again.
+- **What it sounds like to you:** the phone-side test is prepared down to a single
+  command, but it still has not run. The phone connected to the PC is not the one
+  running this system — it is the other handset, the one on the home network — so
+  nothing could be flashed, loaded or measured. Nothing was written to any phone.
+- **What is needed:** plug in the phone that runs this system, and this is the last
+  hand-off before a data test.
+- **What is still unproven:** everything past "the driver loads". No `rmnet_ipa0`
+  interface has been seen on this kernel, the modem's own view of it has not been
+  reached, and no packet has been sent or received over mobile data.
+
 ## 25 December 2026 — the video test is ready to run, but the phone in the cable is the wrong phone
 
 - **What was done:** the test that proves the phone's video accelerator can play

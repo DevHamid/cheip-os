@@ -4247,3 +4247,72 @@ Evidence: `CPUFREQ.md` (result + what is unproven),
 `research/osm-open-loop-voltage-audit.md` (corner-by-corner comparison against
 `jasmine-q-oss` `sdm660-regulator.dtsi` / `sdm660_wayne.dtsi:1290-1291`, the
 soak procedure, and the bootloader-voltage caveat).
+
+## 25 December 2026 — IPA 2.6L: the module is `ipa2_lite` and it can be read out of the published image (t_b8159b5a)
+
+The card was written as "copy `/lib/modules/7.2.15-sdm660` out of the G run image, modprobe
+`ipa`". Both halves of that moved:
+
+- **The driver is not `ipa.ko`.** `drivers/net/ipa/` is mainline IPA v3.x and sdm660 is
+  v2.6L (`qcom,ipa-hw-ver = <6>`). The wayne series `kernel/0012..0017` adds
+  `drivers/net/ipa2-lite/`, module name `ipa2_lite` (`CONFIG_QCOM_IPA2_LITE=m` in
+  `kernel/config-additions`, `=m` on purpose — a built-in IPA hung the boot in bisect H).
+- **The published image had no IPA 2.6L at all.** Read the module tree of the image on
+  the `ports` release (build 51677927038, main `979cc36`, the last green one before the
+  IPA merge) and grepped its `modules.dep`: only
+  `kernel/drivers/net/ipa/ipa.ko.zst` (v3.x, cannot bind this hw) and
+  `kernel/drivers/net/ethernet/qualcomm/rmnet/rmnet.ko.zst`. So the artifact this card
+  needs is the module tree of a build that contains 0012-0017.
+
+**Getting one file out of a 2 GB image without downloading it.** The `ports` release
+ships each image as 1 MiB chunks (`xiaomi-wayne-NNNN.gz`) plus a manifest with
+offset/length/sha256 per chunk, so the image is randomly accessible at 1 MiB. New tool
+`tools/pull-image-file.py` walks the GPT, then the ext4 (both mapping styles, symlinks,
+`.ko.zst`), fetching only the chunks a path touches:
+
+```sh
+gh release download ports --repo DevHamid/cheip-os -p xiaomi-wayne-manifest.json --clobber
+python3 tools/pull-image-file.py --manifest xiaomi-wayne-manifest.json \
+    --partition-scan /usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa/ipa.ko.zst \
+    --out /dev/null --modinfo
+#   vermagic=7.2.15-sdm660 SMP preempt mod_unload aarch64
+#   name=ipa
+```
+
+Verified on the release image: `/etc/os-release` (265 B, correct text), `modules.dep`
+(81 242 B), `ipa.ko.zst` (75 674 B, vermagic printed above); each pull cost 1-2 chunks
+(6-12 MB of gzip) instead of a 359 MB download and a 2.1 GB decompress. Image layout
+learned while writing it: GPT disk image, **two** ext4 filesystems — p1 `boot` 487 MiB
+(1 KiB blocks, no extents), p2 `pmOS_root` 1512 MiB (4 KiB blocks, extents, 64-bit);
+`/lib` is a symlink to `usr/lib`.
+
+**Build blocker found and fixed.** Run **51749666163** (main `ddc6805`, `ui=cheip`,
+`ubuntu-24.04-arm`) failed in `image (xiaomi-wayne)` — not in the kernel. The prepare
+step died on
+
+```
+cp: -r not specified; omitting directory '.../pmaports/device-xiaomi-wayne/ucm2'
+```
+
+`devices/xiaomi-wayne/build/prepare-aports.sh:34` copies the device package with a
+non-recursive glob, and the audio commit `211d243` added the `ucm2/` directory to that
+package, so **every** wayne image build was failing there. Fixed to `cp -r` in `baab583`
+and re-dispatched as run **51752745554** (main `baab583`). The `ucm2/` content itself
+belongs to the audio card; only the copy semantics changed.
+
+**Live half still blocked — the phone in the cable is not the cheip-os one.** At
+08:00 UTC `wayne-connect.sh status` reports `adb`/`fastboot` empty and
+`phone usb0 : 0 interface(s)`; the only gadget NIC on the PC is `enxcef32c0d6244`
+192.168.1.214/24 and `ip route get 172.16.42.1` resolves *via 192.168.1.1* — i.e. the
+LAN router, not a USB gadget — so the "port 22 open" line is a false positive and
+`ssh cheip@172.16.42.1` returns nothing. That is the owner's ImmortalWrt unit
+(192.168.1.x), which is never a target. No phone write was attempted.
+
+Open item, in order, once the cheip-os handset is plugged in (full runbook:
+`/opt/data/cheip-os-work/t_b8159b5a/README-ipa-live-runbook.md`): pull
+`ipa2_lite.ko.zst` from the image of run 51752745554 with the command above, check its
+`vermagic`, `fastboot boot` that same run's `xiaomi-wayne-boot.img` (identity gate
+serial 884402d + product wayne), push the module, `insmod`, then read
+`dmesg | grep -iE 'ipa2|rmnet'`, `/sys/class/net` (expect `rmnet_ipa0`), `mmcli -L`,
+`mmcli -m 0`, and only then `--simple-connect` + `ping -c 20 -s 1300` with
+`tx_packets` watched.
