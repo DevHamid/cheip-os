@@ -4298,6 +4298,32 @@ Evidence: `CPUFREQ.md` (result + what is unproven),
 `jasmine-q-oss` `sdm660-regulator.dtsi` / `sdm660_wayne.dtsi:1290-1291`, the
 soak procedure, and the bootloader-voltage caveat).
 
+
+## 2026-12-25 - orchestrator run: access re-proven, PRs merged, 6 parallel subagents
+
+Access (this run): PC hop `devhamid@100.86.22.114` with
+`/opt/data/profiles/shifu/home/.ssh/id_ed25519`, then askpass password auth from
+the PC to `cheip@172.16.42.1`. Identity gate passed: `uname -r` =
+`7.2.15-sdm660`, `uname -v` = `#3-xiaomi-wayne SMP PREEMPT Thu Dec 24 22:59:32 UTC
+2026`, `/proc/device-tree/model` = `Xiaomi Mi 6X`, uptime 4:03. Two
+`Multifunction Composite Gadget` devices were attached: cheip = `cdc_ncm`
+`enx063bd2649d48` (PC side `172.16.42.7`), the ImmortalWrt unit = `cdc_ether`
+`enxcef32c0d6244` (`192.168.1.214`, not touched). A first hop attempt timed out
+during banner exchange and the next one was refused (`Too many authentication
+failures`, key not accepted) - the askpass path is the working one, re-probe
+rather than concluding the phone is down.
+
+Integration: PR #42 (cherry/ydnerr-picks, Ydnerr) merged as `510ccbb`, #37 and
+#5 merged, a bounded background loop merges #16/#39/#43 as GitHub recomputes
+mergeability (each merge invalidates the others' status).
+
+Dispatch: three subagents on fenced board cards `t_64a7491d` (CI plan),
+`t_e24fc862` (suspend harness), `t_a5f47f5e` (standby methodology); three more on
+`t_10d66ac6` (initramfs wedge timeline), `t_91908673` (GmsCompat A13 audit),
+`t_2005545e` (one CI build of DT fix + cmdline).
+
+Disk: finished-card workspaces and stale worktrees reclaimed; `/opt/data` at 94%
+(~1.2 GB free) before the wave.
 ## 2026-12-25 — standby-current measurement methodology for wayne (card `t_a5f47f5e`, offline)
 
 Written as `devices/xiaomi-wayne/notes/standby-current-methodology.md`, defining

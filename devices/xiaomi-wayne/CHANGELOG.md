@@ -1340,3 +1340,11 @@ More on 25 December: a new "Protect battery" charging-limit option from Felipe S
 - **A missing "USB-C role" page is expected, not a fault.** The list of port roles a newer phone exposes does not exist on this build, because nothing in the kernel owns the connector yet. What we read instead is the charger's own report, and that is the honest evidence for this item.
 - **One check still needs your hands.** Plug the cable in, note the result, unplug it, turn it round, plug it in again: charging and file/network access have to work both times. There is a one-command snapshot to take at each step, so nothing has to be typed by hand. Until that is done this item counts as "the hardware is recognised" only, not as working.
 - **A slow cable is the hub, not the phone.** The last time we watched the phone connect to the computer it came up at the slowest USB speed, because the hub it hangs off runs at that speed. Plug it straight into the computer for the flip test.
+
+
+## 25 December 2026 - several fixes at once, and the phone answers again
+
+- **We can talk to the phone again.** This time the connection was checked end to end before anything else: the phone identified itself as our Xiaomi Mi 6X running the new 7.x Linux kernel. Two phones can be plugged into the computer at the same time, so we always confirm which one is ours first - the other one is never touched.
+- **Four improvements from a fellow porter are now in our main branch.** They let apps use the phone's video decoder, take the whole screen (with the screen rotated), keep a video playing in a small window, and set the volume slider's top level per device. Their author is credited on every commit.
+- **Six helpers are working in parallel.** Each one owns a separate task: writing the plan for the Android build, a sleep/wake test kit, a battery-standby measuring guide, a timeline of the one bad boot from 22 December, a check of the Android-compatibility layer sources, and one combined build of the display and boot settings.
+- **The board stays honest.** A task is only counted as done when its result is in the repo; the ones waiting on the phone or on a build are marked as such, not hidden.
