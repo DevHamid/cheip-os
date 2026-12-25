@@ -4014,3 +4014,70 @@ reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
   card is the verification gate and an unverified p58/p61 write is exactly what
   the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
   after the image is coherent.
+
+## 25 December 2026 — panel garble: GPU/scanout race, fix staged (branch ui/gpu-wait-before-present)
+
+**Finding (source + device evidence):**
+- Skia Ganesh on freedreno (linuxkms-skia-opengl): `render_and_present()` →
+  `render_transformed(full 1080x2160)` → `presenter.present()` →
+  `gbmdisplay::present()` (`gbm_surface.lock_front_buffer()` + add_framebuffer)
+  → `drmoutput::post()` → `drmDevice.page_flip(CRTC, fb, EVENT)`. No `glFinish`,
+  no EGL fence, no DRM in-fence between GPU completion and the scanout flip.
+- `use_partial_rendering()` is false on the OpenGL surface (only SoftwareSurface
+  overrides it true), so Skia redraws full frames — hypothesis A (partial
+  rendering/buffer age mismatch) is ruled out by code review.
+- Device probe (read-only, `wayne-connect.sh ssh`, serial 884402d / product
+  wayne confirmed):
+  - `modetest -M msm -p`: no `IN_FENCE_FD` property on any DPU plane → the
+    fenced-flip path (`present_framebuffer_after`, cfg'd `skia_wgpu_30` only)
+    cannot be used on this kernel; verified empirically (modetest dump shows
+    only zpos among fence-related props).
+  - `/sys/kernel/debug/dri/1/state`: scanout fb 69, `format=XR24`,
+    `modifier=0x0` (LINEAR), pitch 4352, allocated by cheip-shell → not a UBWC
+    compression/resolve problem either.
+  - Renderer confirmed: `Using Skia OpenGL renderer`,
+    `backend linuxkms-skia-opengl, renderer GPU`, shell md5
+    `13e9d15feb48908a5a4137e063678c38` (built 24 Dec 18:34).
+- Root cause: the panel can read a buffer the GPU is still writing; glyphs are
+  the last small draws, so they glitch first while an independent
+  `take_snapshot()` screenshot stays clean. Matches the owner's "really tiny
+  garble after a clean reboot, screenshots still clean".
+
+**Fix staged (commit 7af173a, branch ui/gpu-wait-before-present, pushed to origin):**
+- `shell/vendor/i-slint-renderer-skia-1.19.1/opengl_surface.rs`: before
+  `swap_buffers`, `CHEIP_GPU_FINISH=1` waits for the GPU (`glFinish` via EGL
+  loader, `eglWaitClient` fallback); first enabled frame logs
+  "Cheip: waiting for the GPU before every present (CHEIP_GPU_FINISH)".
+- `shell/vendor/i-slint-backend-linuxkms-1.19.1/renderer/femtovg.rs`: same
+  wait in `GlContextWrapper::swap_buffers` (FemtoVG shares the race; earlier
+  owner photos showed it glitching too).
+- Env unset/0 = unchanged behaviour, so one binary runs both halves of the A/B
+  from `/var/lib/cheip/shell.env`. Documented in
+  `shell/vendor/i-slint-renderer-skia-1.19.1/CHEIP-PATCH.md`.
+
+**CI:** `gh workflow run port-images.yml -f devices=xiaomi-wayne -f ui=cheip
+--ref ui/gpu-wait-before-present` → run 51723483599 (shell-aarch64 job
+building; artifact `port-shell-aarch64`/`cheip-shell-aarch64` is the deliverable,
+retention 3 days). Image job not needed for this fix.
+
+**Deploy plan (no reflash, shell-only, owner-mandated discipline):**
+- PC: `gh run download -n port-shell-aarch64 -R DevHamid/cheip-os -r 51723483599`,
+  verify sha256 locally.
+- Phone via `wayne-connect.sh ssh`: back up `/usr/bin/cheip-shell` and
+  `/var/lib/cheip/shell.env` (`*.bak-<tag>`), push the new binary with stdin
+  redirection, compare `md5sum` AND `wc -c` on both ends before installing
+  (`install -m 755` over `/usr/bin/cheip-shell`).
+- CRITICAL before any restart: `/run/user/10000/gpu-ui-fails` currently reads
+  `2` (Dec 25 01:05) → the session script picks `linuxkms-software` at
+  `_n >= 2`. Zero it first (`printf 0 > /run/user/10000/gpu-ui-fails`) so the
+  A/B actually runs Skia.
+- A/B on the live phone: control run with `CHEIP_GPU_FINISH` unset (owner looks
+  at panel, photos), then `export CHEIP_GPU_FINISH=1` in shell.env, restart
+  once (`rc-service cheip-shell restart`), owner re-looks at the same screen
+  (Notes/Settings), photos again. If garble vanishes with the wait: the
+  GPU/scanout race is confirmed as the cause and the env stays the workaround;
+  a follow-up card can evaluate posting the previous frame instead (flip one
+  frame late on the 3-buffer GBM ring) to avoid the CPU stall.
+
+**NOT done yet:** CI result, deploy, owner panel photos. Nothing was written to
+the phone this session beyond read-only probes.

@@ -1235,3 +1235,23 @@ Offline check on the same day found the likely real reason letters still break: 
 - **Still to verify on the phone:** after a boot with this build, dmesg must show "on_novatek_panel_prepared" and "input: nt36672a-ts". SSH is currently key-gated (USB repair access), so that needs a reboot or the repair-access switch turned off.
 
 More on 25 December: a new "Protect battery" charging-limit option from Felipe Santos' fork was taken with full credit, so the phone can stop charging at a chosen level (wayne supports this, as the wayne-openwrt project showed). Two related rotation fixes from the same fork were taken too: the tilt sensor now follows the phone's mounting matrix, and the camera level line does the same.
+
+## 25 December 2026 - garbled text on the panel: the present path waits for the GPU now
+
+**What you see:** letters go missing or look garbled on the physical panel
+(Notes page most obvious), while a screenshot of the same screen is perfect.
+**Cause:** the shell draws each frame on the GPU and hands it to the panel with
+no synchronization. The panel can start scanning the buffer out while the GPU is
+still writing the last bits of it - small things like glyphs glitch first. It is
+not a font problem, not a screenshot problem, and not the text renderer itself.
+
+**The fix (built, waiting for CI and then for install on the phone):**
+Both GPU renderers now wait for the GPU to finish before the panel flip, when
+you turn the option on with `CHEIP_GPU_FINISH=1` in `/var/lib/cheip/shell.env`.
+It is off by default so we can test back-to-back: you look at the panel with it
+off, then on, on the same screen, and decide.
+
+**What I need from you:** after I install the build, one look at the Notes page
+with the option off, then one look with it on - and a photo of each if you can.
+Until then the phone is untouched (the session files are still backed up, and
+nothing is flashed - this is a shell-only swap).

@@ -138,7 +138,7 @@ unsafe impl i_slint_renderer_femtovg::opengl::OpenGLInterface for GlContextWrapp
         // the GPU is still writing. CHEIP_GPU_FINISH=1 waits here instead.
         if gpu_finish_enabled() {
             self.ensure_current()?;
-            finish_gpu(self.glutin_context.display());
+            finish_gpu(&self.glutin_context.display());
         }
         self.glutin_surface.swap_buffers(&self.glutin_context).map_err(
             |glutin_error| -> PlatformError {

@@ -156,7 +156,7 @@ impl super::Surface for OpenGLSurface {
         // complete before it is handed to the display. Off by default, so the
         // same binary can be A/B'd from /var/lib/cheip/shell.env.
         if wait_for_gpu_before_present() {
-            finish_gpu(self.glutin_context.display());
+            finish_gpu(&self.glutin_context.display());
         }
 
         // Cheip OS: graphics memory full for a moment (Android or the browser
