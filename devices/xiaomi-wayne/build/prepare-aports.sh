@@ -52,22 +52,28 @@ I="$PMA_ABS/main/postmarketos-initramfs"
 apply() {
 	( cd "$PMA_ABS" && GIT_CEILING_DIRECTORIES="$(dirname "$PMA_ABS")" git apply -p1 "$@" )
 }
-for p in "$DEV"/initramfs/*.patch; do
-	pabs="$(cd "$(dirname "$p")" && pwd)/$(basename "$p")"
-	apply --check "$pabs" || {
-		echo "::error::$pabs no longer applies to $I: re-roll it against current pmaports" >&2
-		exit 1
-	}
-	apply "$pabs"
-done
+# This script runs twice in a full-UI build: once from the UI step and once
+# from build.sh. The second pass must be a no-op, not a "does not apply" abort.
+if grep -q 'card t_dfff6a47' "$I/init_functions.sh"; then
+	echo "initramfs: patches already applied, leaving them alone"
+else
+	for p in "$DEV"/initramfs/*.patch; do
+		pabs="$(cd "$(dirname "$p")" && pwd)/$(basename "$p")"
+		apply --check "$pabs" || {
+			echo "::error::$pabs no longer applies to $I: re-roll it against current pmaports" >&2
+			exit 1
+		}
+		apply "$pabs"
+	done
+	# pkgrel up: pmbootstrap skips a package whose pkgver-pkgrel it has already
+	# built, and the image would then carry the unpatched initramfs (the same
+	# silent-cache trap documented in build.sh).
+	r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
+	sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
+	pmbootstrap checksum postmarketos-initramfs
+fi
 grep -q 'card t_dfff6a47' "$I/init_functions.sh" || { echo "init_functions.sh patch did not land" >&2; exit 1; }
 grep -q 'stage_mark "stage1: usb network up' "$I/init.sh" || { echo "init.sh patch did not land" >&2; exit 1; }
-# pkgrel up: pmbootstrap skips a package whose pkgver-pkgrel it has already
-# built, and the image would then carry the unpatched initramfs (the same
-# silent-cache trap documented in build.sh).
-r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
-sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
-pmbootstrap checksum postmarketos-initramfs
 # The patched code, exercised with a simulated block layer. Seconds, and it
 # catches a broken or half-applied patch before the 40 minute image build.
 sh "$DEV/tools/initramfs-wedge-sim.sh" "$I/init_functions.sh"
