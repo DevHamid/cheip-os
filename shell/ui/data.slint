@@ -103,6 +103,10 @@ export global Sys {
     // has no such setting and Battery protection stays hidden
     in-out property <int> charge-limit: 0;
     callback set-charge-limit(int);
+    // plugged in, but that limit keeps the charger off: `charging` only says
+    // the cable is in, so anything that says "Charging" reads `charging-now`
+    in property <bool> charge-held;
+    out property <bool> charging-now: self.charging && !self.charge-held;
     in-out property <int> low-warn: 15;
     // System page: live clocks and swap (limited while Battery Saver is on)
     in property <string> cpu-clock: "";

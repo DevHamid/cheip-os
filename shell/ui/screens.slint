@@ -593,7 +593,7 @@ component HeroItem inherits Rectangle {
     in property <bool> compact: false;
     property <length> ring: root.compact ? 32px : 40px;
     property <string> icon: root.kind == "weather" ? (Weather.glyph != "" ? Weather.glyph : Icons.sun-f) : root.kind == "alarm" ? Icons.alarm-f
-        : root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging ? Icons.bolt-f : Icons.battery-f)
+        : root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging-now ? Icons.bolt-f : Icons.battery-f)
         : root.kind == "calendar" ? Icons.calendar-f : Icons.music-f;
     property <string> value: root.kind == "weather" ? (Weather.temp != "" ? Weather.temp : "Weather")
         : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : "No alarm")
@@ -736,10 +736,10 @@ component WidgetTile inherits Rectangle {
     property <color> ink: root.glass < 0.35 ? Style.wp-ink
         : root.tone == 0 ? Theme.on-primary-container : root.tone == 1 ? Theme.on-secondary-container : root.tone == 2 ? Theme.on-tertiary-container : Theme.on-surface;
     property <color> ink2: root.glass < 0.35 ? Style.wp-ink.with-alpha(0.8) : root.tone == 3 ? Theme.on-surface-variant : root.ink.with-alpha(0.78);
-    property <string> glyph: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging ? Icons.bolt-f : Icons.battery-f)
+    property <string> glyph: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging-now ? Icons.bolt-f : Icons.battery-f)
         : root.kind == "disk" ? Icons.storage-f : root.kind == "weather" ? (Weather.glyph != "" ? Weather.glyph : Icons.sun-f)
         : root.kind == "music" ? Icons.music-f : root.kind == "calendar" ? Icons.calendar-f : root.kind == "alarm" ? Icons.alarm-f : Icons.edit-f;
-    property <string> label: root.kind == "ram" ? @tr("Memory") : root.kind == "bat" ? (Sys.charging ? @tr("Charging") : @tr("Battery"))
+    property <string> label: root.kind == "ram" ? @tr("Memory") : root.kind == "bat" ? (Sys.charging-now ? @tr("Charging") : @tr("Battery"))
         : root.kind == "disk" ? @tr("Storage") : root.kind == "weather" ? (Weather.place != "" ? Weather.place : @tr("Weather"))
         : root.kind == "music" ? (Audio.active ? (Audio.playing ? @tr("Playing") : @tr("Paused")) : @tr("Music"))
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].day : @tr("Calendar"))
@@ -1000,7 +1000,7 @@ export component HomeScreen inherits Rectangle {
             y: root.land ? glance-date.y + (glance-date.height - 22px) / 2 + 1px : max(42px, glance-date.y + glance-date.height + 4px); height: 22px; spacing: 6px;
             Icon { d: Clock.next-alarm != "" ? Icons.alarm-f : Icons.bolt-f; size: 18px; tint: Style.wp-ink; y: 2px; }
             Text {
-                text: Clock.next-alarm != "" ? @tr("Alarm ") + Clock.next-alarm : (!Sys.has-battery ? (Sys.charging ? @tr("Charging") : @tr("Battery level not available")) : (Sys.charging ? @tr("Charging · ") + Sys.battery + "%" : Sys.battery + @tr("% battery")));
+                text: Clock.next-alarm != "" ? @tr("Alarm ") + Clock.next-alarm : (!Sys.has-battery ? (Sys.charging ? @tr("Charging") : @tr("Battery level not available")) : (Sys.charging-now ? @tr("Charging · ") + Sys.battery + "%" : Sys.battery + @tr("% battery")));
                 color: Style.wp-ink; font-family: Theme.body; font-size: 15px; vertical-alignment: center;
             }
         }

@@ -27,6 +27,12 @@ pub fn charge_limit() -> i32 {
         .map_or(0, |v| if v == 0 { 100 } else { v })
 }
 
+/// Plugged in, but the limit keeps the charger off. `taking` is the battery's
+/// own "Charging"; drivers start again a few percent under the limit
+pub fn charge_held(plugged: bool, taking: bool, level: i32, limit: i32) -> bool {
+    plugged && !taking && (1..100).contains(&limit) && level >= limit - 5
+}
+
 /// (percentuale, in carica)
 pub fn battery() -> Option<(i32, bool)> {
     for d in class_dirs("power_supply") {
@@ -1881,6 +1887,15 @@ mod tests {
         assert!(!is_speaker_digital_pair(&max98937, "Master"));
         assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
         assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
+    }
+
+    #[test]
+    fn charge_held_only_by_a_limit() {
+        use super::charge_held;
+        assert!(charge_held(true, false, 80, 80) && charge_held(true, false, 100, 80) && charge_held(true, false, 76, 80));
+        // Off, no setting, unplugged, really charging, or far below the limit
+        assert!(!charge_held(true, false, 100, 100) && !charge_held(true, false, 100, 0));
+        assert!(!charge_held(false, false, 80, 80) && !charge_held(true, true, 79, 80) && !charge_held(true, false, 40, 80));
     }
 }
 

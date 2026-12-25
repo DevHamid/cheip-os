@@ -352,7 +352,7 @@ export component SettingsApp inherits Rectangle {
                     Rectangle { height: 14px; }
                     MainRow { current: root.wide && root.entry == "apps"; first: true; icon: Icons.apps; hue: 1; label: @tr("Apps"); detail: @tr("Recent apps, all apps, Android"); clicked => { root.entry = "apps"; Settings.open-page("apps"); } }
                     MainRow { current: root.wide && root.entry == "notifications"; icon: Icons.bell-f; hue: 1; label: @tr("Notifications"); detail: @tr("Do Not Disturb"); clicked => { root.entry = "notifications"; Settings.open-page("notifications"); } }
-                    MainRow { current: root.wide && root.entry == "battery"; icon: Icons.battery-f; hue: 1; label: @tr("Battery"); detail: !Sys.has-battery ? @tr("Level not available") : Sys.battery + "%" + (Sys.charging ? @tr(" · Charging") : ""); clicked => { root.entry = "battery"; Settings.open-page("battery"); } }
+                    MainRow { current: root.wide && root.entry == "battery"; icon: Icons.battery-f; hue: 1; label: @tr("Battery"); detail: !Sys.has-battery ? @tr("Level not available") : Sys.battery + "%" + (Sys.charging-now ? @tr(" · Charging") : ""); clicked => { root.entry = "battery"; Settings.open-page("battery"); } }
                     MainRow { current: root.wide && root.entry == "storage"; last: true; icon: Icons.storage; hue: 1; label: @tr("Storage"); detail: Settings.storage-used + @tr(" used of ") + Settings.storage-total; clicked => { root.entry = "storage"; Settings.open-page("storage"); } }
                     Rectangle { height: 14px; }
                     MainRow { current: root.wide && root.entry == "sound"; first: true; icon: Sys.ringer == 0 ? Icons.speaker-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); hue: 2; label: @tr("Sound & vibration"); detail: (Sys.ringer == 0 ? @tr("Ring") : (Sys.ringer == 1 ? @tr("Vibrate") : @tr("Silent"))) + @tr(" · Volume ") + round(Sys.volume * 100) + "%"; clicked => { root.entry = "sound"; Settings.open-page("sound"); } }
@@ -602,7 +602,7 @@ export component SettingsApp inherits Rectangle {
         GroupItem {
             first: true; last: true; height: 206px;
             Text { x: 24px; y: 14px; text: Sys.has-battery ? Sys.battery + "%" : "--"; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 64px; }
-            if Sys.charging: Rectangle {
+            if Sys.charging-now: Rectangle {
                 x: parent.width - 72px; y: 26px; width: 48px; height: 48px; border-radius: 24px; background: Theme.primary-container;
                 Icon { d: Icons.bolt-f; size: 26px; tint: Theme.on-primary-container; }
             }
@@ -613,7 +613,7 @@ export component SettingsApp inherits Rectangle {
             Text { x: 26px; y: 92px; width: parent.width - 52px; text: Sys.bat-time; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; font-weight: 500; overflow: elide; }
             Text {
                 x: 26px; y: 118px; width: parent.width - 52px;
-                text: (Sys.charging ? @tr("Charging") : Sys.eco-on ? @tr("Battery Saver on") : @tr("On battery")) + (Sys.bat-current != "" ? "  ·  " + Sys.bat-current : "");
+                text: (Sys.charging-now ? @tr("Charging") : Sys.charging ? @tr("Not charging") : Sys.eco-on ? @tr("Battery Saver on") : @tr("On battery")) + (Sys.bat-current != "" ? "  ·  " + Sys.bat-current : "");
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
             }
             Rectangle {
@@ -721,7 +721,12 @@ export component SettingsApp inherits Rectangle {
                 x: 16px; y: 68px; width: parent.width - 32px;
                 items: [@tr("Off"), "80%", "85%", "90%", "95%"];
                 selected: parent.choice;
-                picked(i) => { Sys.set-charge-limit(i == 0 ? 100 : 75 + 5 * i); }
+                picked(i) => {
+                    // one helper at a time (two could finish out of order), and
+                    // a dropped tap leaves no highlight behind
+                    if Settings.busy-key == "" { Sys.set-charge-limit(i == 0 ? 100 : 75 + 5 * i); }
+                    self.selected = parent.choice;
+                }
             }
         }
     }

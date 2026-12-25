@@ -362,27 +362,27 @@ msgstr "Стоп"
 msgid "Snooze"
 msgstr "Отложить"
 
-#: shell/ui/data.slint:564
+#: shell/ui/data.slint:568
 msgid "Home"
 msgstr ""
 
-#: shell/ui/data.slint:565
+#: shell/ui/data.slint:569
 msgid "Work"
 msgstr ""
 
-#: shell/ui/data.slint:566
+#: shell/ui/data.slint:570
 msgid "Other"
 msgstr ""
 
-#: shell/ui/data.slint:567
+#: shell/ui/data.slint:571
 msgid "Mobile"
 msgstr ""
 
-#: shell/ui/data.slint:958 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+#: shell/ui/data.slint:962 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
 msgstr "Файлы"
 
-#: shell/ui/data.slint:1089 shell/ui/settings.slint:316 shell/ui/webchrome.slint:277
+#: shell/ui/data.slint:1093 shell/ui/settings.slint:316 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Настройки"
 
@@ -454,7 +454,7 @@ msgstr "Держите, чтобы выйти"
 msgid "Tap for the night clock, hold to leave"
 msgstr "Нажмите для ночных часов, держите, чтобы выйти"
 
-#: shell/ui/files.slint:87 shell/ui/phone.slint:476 shell/ui/settings.slint:1192
+#: shell/ui/files.slint:87 shell/ui/phone.slint:476 shell/ui/settings.slint:1197
 msgid "Name"
 msgstr "Имя"
 
@@ -558,7 +558,7 @@ msgstr "Новая папка"
 msgid "No preview for this file type"
 msgstr "Для такого файла предпросмотра нет"
 
-#: shell/ui/files.slint:735 shell/ui/settings.slint:878 shell/ui/store.slint:35
+#: shell/ui/files.slint:735 shell/ui/settings.slint:883 shell/ui/store.slint:35
 msgid "Open"
 msgstr "Открыть"
 
@@ -566,7 +566,7 @@ msgstr "Открыть"
 msgid "Updating…"
 msgstr "Обновляю…"
 
-#: shell/ui/files.slint:738 shell/src/controller.rs:2771
+#: shell/ui/files.slint:738 shell/src/controller.rs:2777
 msgid "Installing…"
 msgstr "Устанавливаю…"
 
@@ -858,7 +858,7 @@ msgstr "Перезапустите phone, чтобы закончить обно
 msgid "Later"
 msgstr "Позже"
 
-#: shell/ui/main.slint:1044 shell/ui/settings.slint:843
+#: shell/ui/main.slint:1044 shell/ui/settings.slint:848
 msgid "Restart now"
 msgstr "Перезапустить сейчас"
 
@@ -1502,11 +1502,11 @@ msgstr "Добавить в док"
 msgid "Remove from dock"
 msgstr "Убрать из дока"
 
-#: shell/ui/screens.slint:1794 shell/ui/settings.slint:864
+#: shell/ui/screens.slint:1794 shell/ui/settings.slint:869
 msgid "App info"
 msgstr "О приложении"
 
-#: shell/ui/screens.slint:1798 shell/ui/screens.slint:1836 shell/ui/settings.slint:879
+#: shell/ui/screens.slint:1798 shell/ui/screens.slint:1836 shell/ui/settings.slint:884
 msgid "Uninstall"
 msgstr "Удалить"
 
@@ -1698,7 +1698,7 @@ msgstr "Экран и касания"
 msgid "Brightness, navigation, screen timeout"
 msgstr "Яркость, навигация, время до гашения"
 
-#: shell/ui/settings.slint:360 shell/ui/settings.slint:912
+#: shell/ui/settings.slint:360 shell/ui/settings.slint:917
 msgid "Wallpaper & home"
 msgstr "Обои и главный экран"
 
@@ -1730,31 +1730,31 @@ msgstr "Местоположение"
 msgid "GPS"
 msgstr "GPS"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:774 shell/ui/settings.slint:780
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:779 shell/ui/settings.slint:785
 msgid "Android apps"
 msgstr "Приложения Android"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Downloading"
 msgstr "Скачиваю"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Setting up"
 msgstr "Настраиваю"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Starting"
 msgstr "Запускаю"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Running"
 msgstr "Работает"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Suspended"
 msgstr "Приостановлено"
 
-#: shell/ui/settings.slint:366 shell/ui/settings.slint:792
+#: shell/ui/settings.slint:366 shell/ui/settings.slint:797
 msgid "Not set up"
 msgstr "Не настроено"
 
@@ -1766,7 +1766,7 @@ msgstr "Система"
 msgid "Languages, time, reset"
 msgstr "Языки, время, сброс"
 
-#: shell/ui/settings.slint:368 shell/ui/settings.slint:827 shell/src/ctl_settings.rs:804
+#: shell/ui/settings.slint:368 shell/ui/settings.slint:832 shell/src/ctl_settings.rs:804
 msgid "System update"
 msgstr "Обновление системы"
 
@@ -1778,7 +1778,7 @@ msgstr "Доступно обновление: "
 msgid "About tablet"
 msgstr ""
 
-#: shell/ui/settings.slint:369 shell/src/ctl_settings.rs:920 shell/src/system.rs:1731
+#: shell/ui/settings.slint:369 shell/src/ctl_settings.rs:920 shell/src/system.rs:1737
 msgid "About phone"
 msgstr "О телефоне"
 
@@ -2042,7 +2042,7 @@ msgstr "Что открывает двойное нажатие питания"
 msgid "Display size"
 msgstr "Размер интерфейса"
 
-#: shell/ui/settings.slint:578 shell/ui/settings.slint:1041 shell/src/ctl_settings.rs:750
+#: shell/ui/settings.slint:578 shell/ui/settings.slint:1046 shell/src/ctl_settings.rs:750
 msgid "Small"
 msgstr "Мелкий"
 
@@ -2050,7 +2050,7 @@ msgstr "Мелкий"
 msgid "Default"
 msgstr "Обычный"
 
-#: shell/ui/settings.slint:578 shell/ui/settings.slint:1041 shell/src/ctl_settings.rs:750
+#: shell/ui/settings.slint:578 shell/ui/settings.slint:1046 shell/src/ctl_settings.rs:750
 msgid "Large"
 msgstr "Крупный"
 
@@ -2085,6 +2085,10 @@ msgstr "Никогда"
 #: shell/ui/settings.slint:589 shell/src/ctl_settings.rs:754
 msgid "Frame rate"
 msgstr "Частота кадров"
+
+#: shell/ui/settings.slint:616 shell/src/ctl_battery.rs:157
+msgid "Not charging"
+msgstr ""
 
 #: shell/ui/settings.slint:616 shell/src/ctl_settings.rs:819
 msgid "Battery Saver on"
@@ -2178,259 +2182,259 @@ msgstr ""
 msgid "Stops charging at {}%"
 msgstr ""
 
-#: shell/ui/settings.slint:742
+#: shell/ui/settings.slint:747
 msgid "used of "
 msgstr "занято из "
 
-#: shell/ui/settings.slint:759
+#: shell/ui/settings.slint:764
 msgid "What uses the space"
 msgstr "Что занимает место"
 
-#: shell/ui/settings.slint:765
+#: shell/ui/settings.slint:770
 msgid "Measuring apps and files"
 msgstr "Считаю приложения и файлы"
 
-#: shell/ui/settings.slint:773
+#: shell/ui/settings.slint:778
 msgid "Memory (RAM)"
 msgstr "Память (ОЗУ)"
 
-#: shell/ui/settings.slint:773
+#: shell/ui/settings.slint:778
 msgid "{} of {} MB in use"
 msgstr "Занято {} из {} МБ"
 
-#: shell/ui/settings.slint:792
+#: shell/ui/settings.slint:797
 msgid "Suspending"
 msgstr "Приостанавливаю"
 
-#: shell/ui/settings.slint:792
+#: shell/ui/settings.slint:797
 msgid "Set up failed"
 msgstr "Настроить не вышло"
 
-#: shell/ui/settings.slint:809
+#: shell/ui/settings.slint:814
 msgid "Please wait…"
 msgstr "Подождите…"
 
-#: shell/ui/settings.slint:809
+#: shell/ui/settings.slint:814
 msgid "Set up"
 msgstr "Настроить"
 
-#: shell/ui/settings.slint:809
+#: shell/ui/settings.slint:814
 msgid "Suspend"
 msgstr "Приостановить"
 
-#: shell/ui/settings.slint:809 apps/maps/ui/app.slint:444
+#: shell/ui/settings.slint:814 apps/maps/ui/app.slint:444
 msgid "Start"
 msgstr "Запустить"
 
-#: shell/ui/settings.slint:817
+#: shell/ui/settings.slint:822
 msgid "Ready at start"
 msgstr "Готов при включении"
 
-#: shell/ui/settings.slint:818
+#: shell/ui/settings.slint:823
 msgid "Android starts by itself after the tablet turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
 msgstr "Android запускается сам после того, как tablet включится, а потом засыпает. Первое приложение Android открывается за секунды вместо примерно минуты, но Android держит память занятой"
 
-#: shell/ui/settings.slint:818
+#: shell/ui/settings.slint:823
 msgid "Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
 msgstr "Android запускается сам после того, как phone включится, а потом засыпает. Первое приложение Android открывается за секунды вместо примерно минуты, но Android держит память занятой"
 
-#: shell/ui/settings.slint:840 shell/ui/settings.slint:841 apps/code/src/ui.rs:943
+#: shell/ui/settings.slint:845 shell/ui/settings.slint:846 apps/code/src/ui.rs:943
 msgid "Checking…"
 msgstr "Проверяю…"
 
-#: shell/ui/settings.slint:843
+#: shell/ui/settings.slint:848
 msgid "Download and install"
 msgstr "Скачать и установить"
 
-#: shell/ui/settings.slint:843
+#: shell/ui/settings.slint:848
 msgid "Check for update"
 msgstr "Проверить обновления"
 
-#: shell/ui/settings.slint:881
+#: shell/ui/settings.slint:886
 msgid "Managed by Android"
 msgstr "Управляется Android"
 
-#: shell/ui/settings.slint:881
+#: shell/ui/settings.slint:886
 msgid "Installed from the Linux repositories"
 msgstr "Установлено из репозиториев Linux"
 
-#: shell/ui/settings.slint:881
+#: shell/ui/settings.slint:886
 msgid "Part of Cheip OS"
 msgstr "Часть Cheip OS"
 
-#: shell/ui/settings.slint:882
+#: shell/ui/settings.slint:887
 msgid "Version"
 msgstr "Версия"
 
-#: shell/ui/settings.slint:882
+#: shell/ui/settings.slint:887
 msgid "From Android"
 msgstr "Из Android"
 
-#: shell/ui/settings.slint:882
+#: shell/ui/settings.slint:887
 msgid "Updated with the system"
 msgstr "Обновляется вместе с системой"
 
-#: shell/ui/settings.slint:885 shell/ui/store.slint:138
+#: shell/ui/settings.slint:890 shell/ui/store.slint:138
 msgid "Permissions"
 msgstr "Разрешения"
 
-#: shell/ui/settings.slint:1034
+#: shell/ui/settings.slint:1039
 msgid "Home screen"
 msgstr "Главный экран"
 
-#: shell/ui/settings.slint:1035
+#: shell/ui/settings.slint:1040
 msgid "App names"
 msgstr "Подписи приложений"
 
-#: shell/ui/settings.slint:1035
+#: shell/ui/settings.slint:1040
 msgid "Show the name under each app"
 msgstr "Показывать имя под каждым значком"
 
-#: shell/ui/settings.slint:1036
+#: shell/ui/settings.slint:1041
 msgid "Home widgets"
 msgstr "Виджеты на экране"
 
-#: shell/ui/settings.slint:1036
+#: shell/ui/settings.slint:1041
 msgid "Hold an empty spot on the home to add or move them"
 msgstr "Держите пустое место на экране, чтобы добавить или подвинуть"
 
-#: shell/ui/settings.slint:1039 shell/ui/settings.slint:1040 shell/src/ctl_settings.rs:755
+#: shell/ui/settings.slint:1044 shell/ui/settings.slint:1045 shell/src/ctl_settings.rs:755
 msgid "Home grid"
 msgstr "Сетка экрана"
 
-#: shell/ui/settings.slint:1039
+#: shell/ui/settings.slint:1044
 msgid " (columns x rows)"
 msgstr " (столбцы x строки)"
 
-#: shell/ui/settings.slint:1039 shell/ui/settings.slint:1040
+#: shell/ui/settings.slint:1044 shell/ui/settings.slint:1045
 msgid " columns"
 msgstr " столбца"
 
-#: shell/ui/settings.slint:1040 shell/src/calendar.rs
+#: shell/ui/settings.slint:1045 shell/src/calendar.rs
 msgid "As many columns as fit"
 msgstr "Сколько столбцов поместится"
 
-#: shell/ui/settings.slint:1040
+#: shell/ui/settings.slint:1045
 msgid ", next to the big clock"
 msgstr ", рядом с большими часами"
 
-#: shell/ui/settings.slint:1041 shell/src/ctl_settings.rs:756
+#: shell/ui/settings.slint:1046 shell/src/ctl_settings.rs:756
 msgid "Icon size"
 msgstr "Размер значков"
 
-#: shell/ui/settings.slint:1041
+#: shell/ui/settings.slint:1046
 msgid "Normal"
 msgstr "Обычный"
 
-#: shell/ui/settings.slint:1042
+#: shell/ui/settings.slint:1047
 msgid "Wallpaper"
 msgstr "Обои"
 
-#: shell/ui/settings.slint:1055
+#: shell/ui/settings.slint:1060
 msgid "Color palette"
 msgstr "Палитра"
 
-#: shell/ui/settings.slint:1076
+#: shell/ui/settings.slint:1081
 msgid "Color style"
 msgstr "Стиль цвета"
 
-#: shell/ui/settings.slint:1077
+#: shell/ui/settings.slint:1082
 msgid "Tonal"
 msgstr "Тональный"
 
-#: shell/ui/settings.slint:1077
+#: shell/ui/settings.slint:1082
 msgid "Vibrant"
 msgstr "Яркий"
 
-#: shell/ui/settings.slint:1077
+#: shell/ui/settings.slint:1082
 msgid "Expressive"
 msgstr "Живой"
 
-#: shell/ui/settings.slint:1077
+#: shell/ui/settings.slint:1082
 msgid "Neutral"
 msgstr "Нейтральный"
 
-#: shell/ui/settings.slint:1077
+#: shell/ui/settings.slint:1082
 msgid "Mono"
 msgstr "Моно"
 
-#: shell/ui/settings.slint:1082
+#: shell/ui/settings.slint:1087
 msgid "AMOLED black"
 msgstr "Чёрный AMOLED"
 
-#: shell/ui/settings.slint:1082
+#: shell/ui/settings.slint:1087
 msgid "Black everywhere, wallpaper included, with Lumia colours"
 msgstr "Чёрное везде, вместе с обоями, с цветами Lumia"
 
-#: shell/ui/settings.slint:1086
+#: shell/ui/settings.slint:1091
 msgid "Theme"
 msgstr "Тема"
 
-#: shell/ui/settings.slint:1087
+#: shell/ui/settings.slint:1092
 msgid "Dark"
 msgstr "Тёмная"
 
-#: shell/ui/settings.slint:1087
+#: shell/ui/settings.slint:1092
 msgid "Light"
 msgstr "Светлая"
 
-#: shell/ui/settings.slint:1087
+#: shell/ui/settings.slint:1092
 msgid "Auto"
 msgstr "Авто"
 
-#: shell/ui/settings.slint:1088
+#: shell/ui/settings.slint:1093
 msgid "Icon shape"
 msgstr "Форма значков"
 
-#: shell/ui/settings.slint:1104
+#: shell/ui/settings.slint:1109
 msgid "Icon pack"
 msgstr "Набор значков"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Themed"
 msgstr "По теме"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Icons follow your wallpaper colors"
 msgstr "Значки в цветах обоев"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Colorful"
 msgstr "Цветные"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Each app with its own color"
 msgstr "У каждого приложения свой цвет"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Monochrome"
 msgstr "Монохромные"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Neutral icons, no color"
 msgstr "Нейтральные значки без цвета"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Outline"
 msgstr "Контур"
 
-#: shell/ui/settings.slint:1105
+#: shell/ui/settings.slint:1110
 msgid "Thin outline, transparent"
 msgstr "Тонкий контур, прозрачный"
 
-#: shell/ui/settings.slint:1142
+#: shell/ui/settings.slint:1147
 msgid "Keep running in standby"
 msgstr "Оставлять работать в ожидании"
 
-#: shell/ui/settings.slint:1143
+#: shell/ui/settings.slint:1148
 msgid "The others close a minute after the screen goes off"
 msgstr "Остальные закрываются через минуту после гашения"
 
-#: shell/ui/settings.slint:1156
+#: shell/ui/settings.slint:1161
 msgid "  ·  always"
 msgstr "  ·  всегда"
 
-#: shell/ui/settings.slint:1241
+#: shell/ui/settings.slint:1246
 msgid "Changing language…"
 msgstr "Меняю язык…"
 
@@ -3998,35 +4002,35 @@ msgstr "Микрофон ничего не записал"
 msgid "Hold the microphone to record, let go to send"
 msgstr "Держите микрофон, чтобы записать, отпустите, чтобы отправить"
 
-#: shell/src/controller.rs:1361
+#: shell/src/controller.rs:1363
 msgid "%1 of %2 MB"
 msgstr ""
 
-#: shell/src/controller.rs:2419
+#: shell/src/controller.rs:2425
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2661 shell/src/controller.rs:2680 shell/src/controller.rs:2719
+#: shell/src/controller.rs:2667 shell/src/controller.rs:2686 shell/src/controller.rs:2725
 msgid "You're up to date"
 msgstr "Всё обновлено"
 
-#: shell/src/controller.rs:2721
+#: shell/src/controller.rs:2727
 msgid "Server unreachable"
 msgstr "Сервер недоступен"
 
-#: shell/src/controller.rs:2745 shell/src/controller.rs:2812
+#: shell/src/controller.rs:2751 shell/src/controller.rs:2818
 msgid "Installed, restart to finish"
 msgstr "Установлено, перезагрузите для завершения"
 
-#: shell/src/controller.rs:2748 shell/src/ctl_store.rs:849
+#: shell/src/controller.rs:2754 shell/src/ctl_store.rs:849
 msgid "Downloading…"
 msgstr "Скачиваю…"
 
-#: shell/src/controller.rs:2814
+#: shell/src/controller.rs:2820
 msgid "Install failed, try again"
 msgstr "Не удалось установить, попробуйте ещё раз"
 
-#: shell/src/controller.rs:3242
+#: shell/src/controller.rs:3248
 msgid "Tap Check to look for updates"
 msgstr "Нажмите «Проверить», чтобы найти обновления"
 
@@ -4038,55 +4042,55 @@ msgstr "Снимок экрана не вышел"
 msgid "Couldn't save the screenshot"
 msgstr "Снимок экрана не сохранился"
 
-#: shell/src/controller.rs:1786
+#: shell/src/controller.rs:1789
 msgid "Charging: Battery Saver off"
 msgstr "Зарядка: экономия выключена"
 
-#: shell/src/controller.rs:2799
+#: shell/src/controller.rs:2805
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Приложения обновлены. Экран вернётся через миг"
 
-#: shell/src/controller.rs:2932
+#: shell/src/controller.rs:2938
 msgid "The screen comes back in a moment with the new size"
 msgstr "Экран вернётся через миг с новым размером"
 
-#: shell/src/controller.rs:3418
+#: shell/src/controller.rs:3424
 msgid "Could not change it"
 msgstr "Изменить не вышло"
 
-#: shell/src/controller.rs:3426
+#: shell/src/controller.rs:3432
 msgid "Android is not part of this system image"
 msgstr "Android нет в этой сборке системы"
 
-#: shell/src/controller.rs:3431
+#: shell/src/controller.rs:3437
 msgid "Android is busy, wait a moment"
 msgstr "Android занят, подождите"
 
-#: shell/src/controller.rs:3437
+#: shell/src/controller.rs:3443
 msgid "Downloading Android, about 1.1 GB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3439
+#: shell/src/controller.rs:3445
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3450
+#: shell/src/controller.rs:3456
 msgid "Starting Android"
 msgstr "Запускаю Android"
 
-#: shell/src/controller.rs:3728
+#: shell/src/controller.rs:3734
 msgid "Three at most: take one off first"
 msgstr "Больше трёх нельзя: сначала уберите один"
 
-#: shell/src/controller.rs:3780
+#: shell/src/controller.rs:3786
 msgid "Add the app from the Store first"
 msgstr "Сначала поставьте приложение из магазина"
 
-#: shell/src/controller.rs:4106
+#: shell/src/controller.rs:4112
 msgid "Give the event a title"
 msgstr "Дайте событию название"
 
-#: shell/src/controller.rs:4130
+#: shell/src/controller.rs:4136
 msgid "Event deleted"
 msgstr "Событие удалено"
 
@@ -4818,7 +4822,7 @@ msgstr "Для разработчика"
 msgid "Frame rate, test updates"
 msgstr "Частота кадров, пробные обновления"
 
-#: shell/src/ctl_settings.rs:870 shell/src/system.rs:1733
+#: shell/src/ctl_settings.rs:870 shell/src/system.rs:1739
 msgid "Restart into Windows Phone"
 msgstr "Перезапустить в Windows Phone"
 
@@ -5062,19 +5066,19 @@ msgstr "Сесто-Календе"
 msgid "Mostly sunny"
 msgstr "В основном солнечно"
 
-#: shell/src/system.rs:1317
+#: shell/src/system.rs:1323
 msgid "%1 of %2 cores, up to %3"
 msgstr "%1 из %2 ядер, до %3"
 
-#: shell/src/system.rs:1732
+#: shell/src/system.rs:1738
 msgid "restart the phone"
 msgstr "перезапустите телефон"
 
-#: shell/src/system.rs:1734
+#: shell/src/system.rs:1740
 msgid "headphones and a phone number"
 msgstr "наушники и номер телефона"
 
-#: shell/src/system.rs:1735
+#: shell/src/system.rs:1741
 msgid "This phone has a 32-bit processor"
 msgstr "У этого телефона 32-битный процессор"
 
