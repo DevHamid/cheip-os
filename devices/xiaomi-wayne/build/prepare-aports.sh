@@ -25,7 +25,10 @@ sed -i '/pmb:kconfigcheck-community/d' "$A"
 # and kills the build in `abuild checksum` (runs 51773730647 and its retry,
 # 2026-12-25; also 49712022334 on 2026-12-16). Take it from the mirror in the
 # "distfiles" release instead. When the tag changes, upload the new archive
-# there first - the check below fails loudly if the mirror line did not land.
+# there first - and repack it so it unpacks to linux-<pkgver>-sdm660 (the web
+# archive drops the leading "v", the API one names the directory after the
+# commit), or the APKBUILD's builddir no longer matches. The check below fails
+# loudly if the mirror line did not land.
 MIRROR=https://github.com/DevHamid/cheip-os/releases/download/distfiles
 sed -i "s|https://github.com/sdm660-mainline/linux/archive/refs/tags/|$MIRROR/|" "$A"
 grep -q "$MIRROR" "$A" || {
