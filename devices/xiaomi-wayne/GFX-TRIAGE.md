@@ -174,3 +174,31 @@ before the gadget comes up looks identical from here, and there is no remote way
 in without USB. Runs 2-4 are **not measured**; nothing in this section claims a
 fix, and the 21.9 ms above is an average from one 120-frame window, not a
 distribution.
+
+## Glyph dropouts: the missing Mesa fix is MR 45483, not MR 45465 (2026-12-25)
+
+Source audit against `gitlab.freedesktop.org` (full evidence, hashes, patch
+application log and generated headers:
+`devices/xiaomi-wayne/research/A512-MESA-FLAG-MATRIX.md`):
+
+- `fd5_emit.c` is md5 `3cdb6f2…` in `mesa-26.3.2`, `mesa-26.3.3` and branch
+  `26.3`, and all three carry `bool reload = dirty & FD_DIRTY_PROG;` — i.e.
+  **MR 45465 is already in the build the phone runs** (26.3.2, FD512). A
+  "before/after MR 45465" test on 26.3.x can only be run as a revert; it is not
+  a fix test, and the dropouts persist with the fix present.
+- `fd5_blitter.c` is **identical** (`9b4904b…`) in 26.3.1/26.3.2/26.3.3 and
+  branch `26.3`, and still emits `CP_BLIT_0_OP(BLIT_OP_COPY)` at lines 324 and
+  444. `main` uses `BLIT_OP_SCALE` (lines 404, 562) plus a real `adreno_2d_ifmt`
+  conversion. That is **MR 45483**: on Adreno 512 the 2D blitter silently
+  ignores `BLIT_OP_COPY`, so a copy returns stale source data with no error —
+  the exact shape of "a few letters missing from a freshly uploaded glyph
+  atlas", and the reason `FD_MESA_DEBUG=noblit` reduces but does not remove it.
+- The 3-commit 26.3.1 backport (`mesa-26.3.1-mr45483.patch`) applies to real
+  26.3.1 sources with offsets only, the register XML regenerates clean under
+  `gen_header.py --validate`, and `BLIT_OP_SCALE` already exists in 26.3.1 —
+  the build (t_4b956134) is the only remaining step.
+- The `FD_MESA_DEBUG` matrix is scripted in `tools/a512-fd-debug-ab.sh`
+  (`shell` and `waydroid` targets, verified through `/proc/<pid>/environ`,
+  `--revert` / `--status`). Not yet executed: the phone answers ping and
+  completes SSH KEX but offers `publickey` only, and no key on the bridge is
+  authorised for `cheip`. No flag result is claimed anywhere.
