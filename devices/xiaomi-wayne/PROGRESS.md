@@ -4551,3 +4551,24 @@ Analysis produced this run (all in `cheip-os-work/orch-run-2026-12-25/`):
 `findings-modem-data-calls-sms.md`, `audit-suspend-thermal.md`,
 `findings-subsystems-status-matrix.md`, `triage-plan.md`, `wayne-flash-gate*`,
 `touch-live-snapshot.txt`, `ACCESS-STATUS.md`.
+
+## 2026-12-25 - nvt-ts IRQ hygiene: two patches for the touch driver
+
+`0019-input-novatek-nvt-ts-prefer-dt-irq-trigger.patch` - the trigger handed to
+`devm_request_threaded_irq()` came from parameters byte 0x0b of the controller,
+which on wayne disagrees with the board file
+(`interrupts-extended = <&tlmm 67 IRQ_TYPE_EDGE_RISING>`, `sdm660-xiaomi-jasmine.dts:167`).
+The patch reads `irq_get_trigger_type()`, prefers the DT value, falls back to the
+params byte only when the DT has none (Acer NT11205 keeps its behaviour), logs the
+chosen type once (`IRQ %d using %s trigger`) and warns when the two disagree.
+
+`0020-input-novatek-nvt-ts-unmask-irq-after-reset-release.patch` - `nvt_ts_start()`
+called `enable_irq()` while the chip was still in reset, so the first interrupts
+produced failed I2C reads and ONESHOT re-entry. Reset release now happens first,
+then `usleep_range(10000, 12000)` (the vendor nt36xxx driver's own settle time)
+instead of `msleep(100)` in the `input->open()` path. No report is lost: register
+0x00 is an absolute snapshot re-read on every IRQ, worst case one ~8 ms scan period.
+
+Both verified with `git apply --check` on `origin/wayne-cheip` and on top of 0018,
+applied in order (0018+0019+0020 reproduces the intended blob), and
+`checkpatch.pl` reports 0 errors / 0 warnings. Not built or flashed.
