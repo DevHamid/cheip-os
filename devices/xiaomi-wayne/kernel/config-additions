@@ -105,3 +105,23 @@ CONFIG_VIDEO_IMX486=y
 # build load in a test boot (RAM boot with the installed system).
 CONFIG_QCOM_IPA2_LITE=m
 CONFIG_MODULE_ALLOW_BTF_MISMATCH=y
+
+# pstore/ramoops: the crash channel that makes a wedged boot observable
+# (../notes/2026-12-25-pstore-ramoops.md). Every line below is already =y in
+# the pmOS sdm660 base config, and the region comes from the board DTS
+# (sdm660-xiaomi-jasmine.dts reserved-memory ramoops@a0000000, 4 MiB at
+# 0xa0000000, console/record/pmsg 128 KiB each), so this block changes nothing
+# in the current build. It is here as a pin: those symbols live in a defconfig
+# we do not own (prepare-aports.sh renames
+# device/testing/linux-postmarketos-qcom-sdm660/config-postmarketos-qcom-sdm660.aarch64),
+# and an upstream bump that dropped them would silently remove the only way to
+# read a dead boot's log. BOOTPARAM_HUNG_TASK_PANIC is part of the channel, not
+# a tuning knob: it turns the D-state initramfs wedge into a panic after 120 s,
+# and only a panic writes the dump.
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
+CONFIG_PSTORE_COMPRESS=y
+CONFIG_DETECT_HUNG_TASK=y
+CONFIG_BOOTPARAM_HUNG_TASK_PANIC=y
