@@ -6,6 +6,19 @@ the phone.
 
 ---
 
+## 25 December 2026 — homescreen stutter under Skia: analysis recorded, live test parked
+
+- **The occasional dropped frame has a measured shape.** With Skia active the
+  render thread averages **21.9 ms per frame** against the 16.7 ms 60 Hz panel
+  period: every Skia frame redraws the whole 1080x2160 window, so an overrun
+  lands on the next vblank and one animation in ten stutters. The overlay only
+  shows averages, so the frame stats now also emit p95/max/over-budget counts
+  (shell change committed unbuilt — CI builds it).
+- **Phone: not on the cable.** USB is back (172.16.42.1 up) but SSH accepts no
+  key we hold, so the four clock/governor/redraw runs can't happen until the
+  phone accepts SSH again. The exact runs and pass signals are in GFX-TRIAGE.md;
+  nothing touches your data.
+
 ## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
 
 - **I checked the boot image the cloud build actually published, byte for byte, and it carries the whole camera setup.** The kernel inside it has both sensor drivers compiled in, and the phone's own boot description inside it names the camera block, the control bus and all three camera modules with the correct power lines, clocks and reset pins. A small checker now re-runs that proof on any future image: 33 checks, all passing on today's.

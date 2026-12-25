@@ -202,3 +202,90 @@ application log and generated headers:
   `--revert` / `--status`). Not yet executed: the phone answers ping and
   completes SSH KEX but offers `publickey` only, and no key on the bridge is
   authorised for `cheip`. No flag result is claimed anywhere.
+
+---
+
+## Skia steady-60 polish: offline analysis + ranked experiments (live half parked)
+
+### What is known from measured reads (all live, serial 884402d)
+
+| read | value |
+|---|---|
+| renderer | `Using Skia OpenGL renderer`, `backend linuxkms-skia-opengl, renderer GPU` |
+| `/var/lib/cheip/shell.env` md5 | `dbd0090f1b2e5a446d9ec7f5124a8212` (Skia branch, `SLINT_SCALE_FACTOR=3`) |
+| cheip-frames.txt, wake+unlock+swipe | `skia frames: cpu 21.9 ms, interval 28.2 ms` (120-frame average) |
+| same file, previous shell process (17:12) | `skia frames: cpu 14.8 ms, interval 25.1 ms` |
+| GPU devfreq `5000000.gpu` | `simple_ondemand`, idle 19.2 MHz, table 19.2/160/266/370/465/588 MHz |
+| CPU | `cpufreq-dt` + `schedutil`, policy0 300M-1.82G, policy1 300M-2.34G |
+| input stalls | libinput `event processing lagging behind`, worst 270 ms in the run; 5 lines (21-114 ms) after the Skia marker |
+
+Reading those numbers: 21.9 ms of *render-thread CPU* per frame is already 1.3x
+the 16.7 ms panel period before any GPU or vsync time is counted, so raising
+GPU clocks cannot fix the average on its own. The wall interval (28.2 ms ≈ 35 fps)
+includes the vsync wait installed as the pre-present callback
+(`SkiaRendererAdapter::new_opengl` →
+`display.drm_output.wait_for_page_flip()`, `renderer/skia.rs:175-182`), so a
+frame overrunning by a few ms lands on the *next* vblank: occasional overruns
+become dropped frames.
+
+### Structural finding (code read, no device time)
+
+`SkiaRendererAdapter::render_and_present` (`skia.rs:264-278`) calls
+`render_transformed()` for the full `size` (1080x2160) every frame, then
+`presenter.present()`. The OpenGL surface never overrides `use_partial_rendering()`
+(that defaults to `false`; only `SoftwareSurface` overrides it to `true`), so
+**every Skia frame redraws the whole window** — full-screen fill, wallpaper
+image, every element — while the software path copies only dirty rows.
+Per-frame cost scales with the *screen*, not with what changed: a moving sheet
+costs the same as a static home screen.
+
+The shell has no continuous redraw timer (`start_timers` clock = 1 s; screen-off
+tick every 20 s) — idle cost is not the issue. The cost is per animation frame.
+
+### The overlay blind spot
+
+`frame_stats.rs` writes 120-frame *averages* only: no p95, no max, no count of
+frames over 16.7 ms. The occasional stutter the owner sees never appears in the
+line the overlay parses (`shell/src/controller.rs:4523-4545` reads `cpu N ms`
+and `interval N ms` tokens). Offline fix committed: `frame_stats.rs` now also
+emits `cpu_p95 N ms, ivl_p95 N ms, max N ms, over16 N` per window (tokens stay
+in place, parser unchanged) — see `shell/vendor/i-slint-renderer-skia-1.19.1/CHEIP-PATCH.md`.
+Ships unbuilt (no rust toolchain / no aarch64-musl rust-skia); CI verifies on
+build.
+
+### Ranked experiments, one run each (phone required)
+
+All runs with `tools/perf-frames.sh <label>` as root via `wayne-connect.sh ssh`,
+sheet down/up × 3 cycles, tracefs vblank timestamps + GPU/CPU clocks sampled
+every 100 ms. Snapshot `shell.env` md5, shell pid, renderer line, loadavg with
+every run so a contaminated run is identifiable.
+
+| # | hypothesis | change (temporary, reverted after the run) | pass signal |
+|---|---|---|---|
+| 1 | full-screen fill dominates; cost flat across screens | same animation on lock screen vs home vs quick settings (different element counts) | if per-frame `cpu` is flat across screens, the fill dominates → fix = partial rendering on the GL surface or a cheaper background |
+| 2 | GPU ramp lag | `echo 370000000 > /sys/class/devfreq/5000000.gpu/min_freq`, then `performance` governor | `interval`/p95 fall while `cpu` is unchanged |
+| 3 | little cluster stays low (schedutil) | `echo performance > policy0/scaling_governor` | p99/max interval and libinput lag lines fall |
+| 4 | one animation path stalls | one animation per run (unlock swipe only / sheet only / app open only) | one animation shows the stall, the others do not |
+
+### Before/after record (template for the live session)
+
+```
+before:  cpu 21.9 ms, interval 28.2 ms (avg, n=120)  p95/max/over16: not recorded (averages only)
+after:   cpu N ms, interval N ms, cpu_p95 N ms, ivl_p95 N ms, max N ms, over16 N
+```
+
+Goal: steady 60 fps → mean interval ≤ 16.7 ms, p95 ≤ 16.7 ms, over16 = 0 on the
+home-screen animations. A workaround (shell.env `FD_MESA_DEBUG`, governor pin)
+is recorded only if a run measures it to help.
+
+### Blocked: no accepted phone credential right now
+
+The phone re-enumerated (USB-NC at 172.16.42.1, dropbear_2026.95) but SSH
+offers `publickey` only, and none of the three keys on this box (`id_ed25519`,
+`id_ed25519_openwrt`, the shifu profile key) is accepted for `cheip`/`root`/`user`.
+The key-only gate `system/cheip-remote` authorises `keys/claude-dev.pub` for
+`dev` only when `/var/lib/cheip/remote-on` exists (Settings >
+Developer options > USB repair access); no private key for that entry is held.
+`adb devices` is empty, port 5555 closed. Live runs 1-4 are parked until the
+owner restores an accepted credential; nothing on the phone was written in this
+session, and nothing will be until SSH works.

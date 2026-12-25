@@ -3777,3 +3777,27 @@ proves the script's logic, not the silicon.
 `172.16.42.1` does not answer, and there is no adb or fastboot device, so the
 mainline image could not be booted. One `fastboot boot` of the `ports` boot
 image plus `sh cam-bringup.sh` on a charged phone is the whole remaining step.
+
+## 25 December 2026 — homescreen frame-time analysis under Skia (phone off the cable)
+
+- **Measured before the phone left the cable:** Skia OpenGL renderer,
+  shell.env md5 `dbd0090f1b2e5a446d9ec7f5124a8212`,
+  `skia frames: cpu 21.9 ms, interval 28.2 ms` over one 120-frame window
+  (averages only — no p95, no max, no over-budget count), GPU
+  `simple_ondemand` 19.2/588 MHz, both CPU clusters schedutil, libinput lag
+  worst 270 ms (5 post-Skia lines, 21-114 ms).
+- **Why frames drop:** every Skia frame redraws the full 1080x2160 window
+  (fill + wallpaper + all elements), so render-thread CPU averages 21.9 ms
+  against the 16.7 ms panel period; an overrun lands on the next vblank and
+  shows as a dropped frame. Idle cost is not the issue (clock timer is 1 s).
+- **Offline change committed:** `shell/vendor/i-slint-renderer-skia-1.19.1/
+  renderer/frame_stats.rs` now emits `cpu_p95 N ms, ivl_p95 N ms, max N ms,
+  over16 N` per window alongside the existing averages; the overlay parser is
+  unchanged. See `CHEIP-PATCH.md` next to it. Ships unbuilt (no rust toolchain
+  here, skia CI parked upstream); CI verifies on the shell build.
+- **Live half parked:** the phone is back on USB (172.16.42.1 up, dropbear
+  key-only) but none of the keys on this box is accepted for `cheip`/`root`/
+  `user`; `adb devices` is empty. Runs 1-4 (baseline, GPU min_freq 370 MHz +
+  `performance`, policy0 `performance`, per-animation stall isolation) run with
+  `tools/perf-frames.sh` once SSH works. Commands and pass signals: GFX-TRIAGE.md.
+- Nothing was written to the phone this session.
