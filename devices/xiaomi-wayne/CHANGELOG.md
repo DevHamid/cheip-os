@@ -6,6 +6,35 @@ the phone.
 
 ---
 
+## 25 December 2026 — Bluetooth can't be used yet: the phone is running two builds at once
+
+- **The Bluetooth chip itself is healthy.** On the current boot the phone wakes the
+  chip, checks it, sends it two firmware files taken from the phone's own
+  Bluetooth partition and finishes the handshake — the system log ends with the
+  driver's own "setup on UART is completed". That part is not in doubt.
+- **But nothing can actually talk to it.** Every program that tries — the pairing
+  service and the command-line tools — is killed by the system the moment it opens
+  a Bluetooth connection, and the fault is inside the Bluetooth kernel code
+  itself. So there is no Bluetooth address to show and no scan can start. The
+  board item asking for a working scan therefore stays open; I am not calling it
+  done.
+- **Why: the phone is running two builds at once.** Its boot image was replaced on
+  24 December with one from a debugging build, but the rest of the system is still
+  the 22 December install — including its Bluetooth driver files. Nothing warns
+  about this, because both builds present themselves with the same name and the
+  same build number. Yesterday, with the 22 December boot image in place, the same
+  system read the Bluetooth address fine (`02:00:5D:5E:9C:D2`); today it crashes.
+  The boot image is the only thing that changed.
+- **What it needs:** one coherent image — either put back the boot image that
+  belongs with the 22 December system, or update both halves together. Both mean a
+  flash, which needs you at the handset for fastboot. Your data partition is not
+  touched by either. I did not flash or reboot anything: I only looked.
+- **One thing worth knowing:** the boot image on the phone comes from a
+  *debugging* branch, not from the main line, so the phone is not on a normal
+  build right now.
+
+---
+
 ## 25 December 2026 (later) — the phone came back for a few minutes, and the first real check found a broken piece
 
 - **The Android helper program on the phone was the wrong version, and that is why the "Ready at start" switch still had nothing to do.** The interface asks the helper whether Android is running; the version on the phone did not understand that question at all, so it answered "no" every single time. The helper on the phone is now the matching version, and I checked it on the device: it says "running" when Android runs, "not running" when Android is asleep, and it no longer hangs when the container is frozen — it gives up in a few seconds instead of sitting there for hours.

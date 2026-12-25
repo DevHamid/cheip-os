@@ -3955,3 +3955,62 @@ in main), and Lumia/device/release/fork-app branches.
 
 Wayne supports the charging limit (proven by the wayne-openwrt project), so the
 Protect battery toggle applies to this phone.
+
+## 25 December 2026 — Bluetooth: controller up, HCI socket layer oopses (t_28250a59)
+
+**Card t_28250a59 ("verify hci0, BD address, `bluetoothctl scan`") FAILS, and the
+reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
+`uname -v` = `#3-xiaomi-wayne SMP PREEMPT Thu Dec 24 22:59:32 UTC 2026`.
+
+- **hci_qca init is complete.** `sudo dmesg | grep -i hci_qca` returns nothing
+  (the driver logs as `Bluetooth: hci0:`); the real lines are
+  `setting up wcn399x` (24.07 s) -> `QCA Product ID 0x0000000a`,
+  `QCA SOC Version 0x40020140`, `QCA ROM Version 0x00000201`,
+  `QCA Patch Version 0x00000001`, `QCA controller version 0x01400201` ->
+  `QCA Downloading qca/crbtfw21.tlv` -> `QCA Downloading qca/crnv21.bin` ->
+  `QCA setup on UART is completed` (24.96 s) -> `AOSP extensions version v0.96`.
+  So the serdev/UART path works and both firmware files come off the phone's own
+  `bluetooth` partition through `msm-firmware-loader`.
+- **hci0 exists and is unblocked** (`rfkill`: `hci0` soft/hard blocked `no`;
+  `/sys/class/bluetooth/hci0` -> `.../c1af000.serial:0.0/serial0/serial0-0/bluetooth/hci0`).
+- **But every HCI socket open oopses the kernel**, so no BD address can be read:
+  `sudo hciconfig -a` -> `Segmentation fault`, rc=139, and
+  `Internal error: Oops: 0000000096000004 [#4]` with
+  `pc : bt_sock_alloc+0x90/0x144 [bluetooth]`,
+  trace `bt_sock_alloc -> hci_sock_create -> bt_sock_create -> __sock_create ->
+  __sys_socket`, `NULL pointer dereference at virtual address 0x180`,
+  `note: hciconfig[12354] exited with preempt_count 2`.
+  Four oopses this boot, same signature, three programs: `hciconfig` (24.1 s),
+  `btmgmt` (24.2 s), `bluetoothd` (28.3 s), `hciconfig` (677.6 s); the previous
+  boot also shows one from UID 10000, so it is not root-only.
+- `bluetoothd` (bluez 5.88) is installed and started at boot; it dies on that
+  oops and never restarts, so `bluetoothctl show` / `list` / `scan on` print
+  **nothing** and exit 0. No controller line, no `[NEW] Device`. Acceptance is
+  therefore not met.
+- **Regression, not "never worked".** On 2026-12-24 13:05 UTC the same rootfs and
+  the same `/lib/modules` read the controller fine: `#3-xiaomi-wayne SMP PREEMPT
+  Tue Dec 22 18:07:39 UTC 2026` with `hci0 UP RUNNING, BD Address
+  02:00:5D:5E:9C:D2`. The boot image is the only variable.
+- **Image is incoherent.** Boot partition carries the port-images run
+  **51677927038** kernel (branch `dbg-pstore/t_85d29e47`, head
+  `979cc3642b08160eb81aca05c9f19815f94766e1`, success 2026-12-24T23:06:34Z,
+  kernel compiled 22:59:32), while the whole rootfs is still the 2026-12-22
+  18:10 install (`/lib/modules`, `/etc/os-release`, `/lib/apk/db/installed` all
+  dated 22 Dec; `bluetooth.ko.zst` 22 Dec 18:05). Only `/usr/bin/cheip-shell`
+  is newer (24 Dec 18:34, the documented shell-only deploy).
+  `CONFIG_MODVERSIONS` is unset and both builds carry the same localversion
+  (`7.2.15-sdm660`, both print `#3-xiaomi-wayne`), so vermagic matches and the
+  stale modules load with no warning at all.
+- **Inference (not proven):** a boot-image-only update left stale modules whose
+  view of the structures `bt_sock_alloc`/`hci_sock_create` use no longer matches
+  the running kernel, so the first HCI socket dereferences NULL inside the
+  module. What is proven is the A/B (same modules, older kernel -> BD address;
+  same modules, 24 Dec kernel -> oops).
+- **Open item / fix:** flash a coherent pair - the boot image that pairs with the
+  installed 22 Dec rootfs, or `boot` (p58) + `system` (p61) from one and the same
+  run (`p64` userdata untouched); alternatively install `/lib/modules` from run
+  51677927038 and reboot, which pins the phone to that debug-branch kernel.
+  Nothing was written to the phone and nothing was rebooted this session - the
+  card is the verification gate and an unverified p58/p61 write is exactly what
+  the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
+  after the image is coherent.
