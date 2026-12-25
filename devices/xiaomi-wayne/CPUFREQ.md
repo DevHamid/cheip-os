@@ -40,3 +40,29 @@ corner voltages from DT with no CPRh (`OSM-PR239-INVENTORY.md:77-83`), so the
 frequency is real but the voltage at each rate is an assumption. Sustained
 top-rate stability and the 70 °C thermal-throttle path are separate open tasks
 (thermal cooling maps). None of this invalidates the measured frequency control.
+
+## Open-loop voltage audit (2026-12-25)
+
+`research/osm-open-loop-voltage-audit.md` compares the DT corner arrays against
+the stock SDM660 CPRh tables (`jasmine-q-oss`,
+`sdm660-regulator.dtsi`/`sdm660_wayne.dtsi`). Result: the per-row values are
+exactly the downstream CPR *ceilings* of the corner each row falls into
+(apc0 724/788/868/1068 mV over 8 corners; apc1 724/788/868/988/1068 over 7),
+so the derivation is faithful — but nothing in the series programs the CPU rail:
+the OPP tables carry no `opp-microvolt` and cpu0..7 have no `cpu-supply`, so the
+rail stays at the bootloader value while `clk_osm_set_rate()` only writes the OSM
+desired-state index. The corner arrays reach hardware only as the per-row
+`VOLT_REG` field and the APM crossover. Downstream instead binds both domains to
+the CPRh corner regulators (`sdm660_wayne.dtsi:1290-1291`).
+
+So a passing top-rate soak proves the bootloader voltage survived, not that the
+OSM voltage/frequency pair is safe. The soak procedure (rail readback, 70 °C
+abort, time_in_state cross-check) is in section 4 of the audit and has been
+handed to the thermal card `t_137dd948`.
+
+Note on the numbers above: the 2026-12-21 log recorded `policy0` 19 rates and
+`policy1` 25 rates, while the PR DT has 21 and 28 OPPs. That count has not been
+reproduced and the phone has since moved to another image, so treat the rate
+counts as unconfirmed; the top rates, the cap behaviour and the climb values
+came from the same log and are unchanged.
+

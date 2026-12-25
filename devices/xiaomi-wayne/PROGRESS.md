@@ -4217,3 +4217,33 @@ no sysfs writes are performed, so nothing on the phone is changed by running it.
   `usb_type` SDP/DCP, a non-zero `current_max`, `udc state=configured`,
   `usb0 carrier=1`, the PC listing `1d6b:0104` and the data path answering — in each
   orientation. Tile 7 stays at level A until that row is filled in.
+
+## 25 December 2026 — CPU frequency result reported upstream, and the voltage question answered (t_7df8ddfe)
+
+The CPU-speed result from 21 December is now posted on the upstream PR that
+contains the driver (`sdm660-mainline/linux#239`, comment `8060226497`): all 21
+commits rebase cleanly onto our kernel tag, the built image really contains the
+driver, and on the phone both CPU clusters move, the 300 MHz cap holds under
+load, and the top rate is reached. That is the first full SDM660-family report
+with a working result, so it is the most useful thing we can give the author.
+
+The same post asks the one question our own log could not answer: our chip's
+table stops at 2.208 GHz while the DT advertises 2.3424 GHz, so is our "top
+rate" real or only the table's top? The handset has since been moved to another
+image, so that cannot be re-checked today.
+
+We also answered "is the voltage right?", and the answer is no in a way that
+matters. The driver's built-in voltage numbers are the stock *maximum* voltage of
+each speed step, copied faithfully — but nothing in this driver ever sets the CPU
+voltage. It only tells the CPU what speed to run; the rail stays at whatever the
+bootloader left (about 870 mV on a similar phone). Above roughly 1.5 GHz the CPU
+is therefore being told it has more voltage than it has. A stress test that only
+watches speed and temperature can pass while the chip is undervolted, which is
+why the soak plan handed to the thermal card (`t_137dd948`) now reads the voltage
+back and treats a crash or an ECC-style error as a voltage failure, not a heat
+failure.
+
+Evidence: `CPUFREQ.md` (result + what is unproven),
+`research/osm-open-loop-voltage-audit.md` (corner-by-corner comparison against
+`jasmine-q-oss` `sdm660-regulator.dtsi` / `sdm660_wayne.dtsi:1290-1291`, the
+soak procedure, and the bootloader-voltage caveat).
