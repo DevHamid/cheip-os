@@ -156,9 +156,9 @@ package() {
 	# letter), so a directory named after the id is never looked at. The
 	# mapping file is generated here because its name contains a space and a
 	# space in an abuild source= line is not safe to parse.
-	install -Dm644 "$srcdir"/ucm2/Xiaomi/wayne/wayne.conf \
+	install -Dm644 "$startdir"/ucm2/Xiaomi/wayne/wayne.conf \
 		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/wayne.conf
-	install -Dm644 "$srcdir"/ucm2/Xiaomi/wayne/HiFi.conf \
+	install -Dm644 "$startdir"/ucm2/Xiaomi/wayne/HiFi.conf \
 		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/HiFi.conf
 	install -d "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660
 	printf '%s\n' '../../Xiaomi/wayne/wayne.conf' \
