@@ -4090,3 +4090,48 @@ reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
   card is the verification gate and an unverified p58/p61 write is exactly what
   the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
   after the image is coherent.
+
+### Thermal: 70 C cpu cooling-map soak staged, not yet measurable — cheip phone unattached (25 December 2026)
+
+Card t_137dd948, target: prove the CPU zones' 70 C passive trips drive both
+OSM cpufreq policies under a bounded 10-minute soak and that nothing reaches
+90 C while the battery stays at/below 45 C.
+
+Offline state:
+- Patch 0006 (arm64: dts: qcom: sdm630: cpu thermal cooling maps) is in the
+  wayne kernel series: it binds each cpu0-3-thermal zone's 70 C passive trip
+  to &cpu0. On the device exactly two cpufreq cooling devices exist, one per
+  policy (cpufreq-cpu0 max_state 20 / policy0, cpufreq-cpu1 max_state 27 /
+  policy1), so pointing all four zones at &cpu0 is correct; &cpu1..3 would bind
+  nothing.
+- On-device probe 2026-12-21/22 (serial 884402d, card t_9feb96a2) confirmed the
+  trip -> cdev -> freq path: every CPU zone carries exactly one cdev pointing at
+  cpufreq-cpu1; lowering cpu3's passive trip to 45 C moved cpufreq-cpu1 to
+  state 26 (policy1 max 2342400 -> 345600 kHz); pwr-cluster-thermal has no cdev
+  (its 70 C trip is inert). CHECKLIST thermal item holds at idle historically:
+  zones present, none >= 90 C (idle ~45-49 C, parity run1 thermal.txt).
+- Local-only experimental stepped maps (commits 1c24344 / 5dd390a on
+  thermal/wayne-real-cooling-maps in /opt/data/cheip-os-work/kernel-src) bind
+  all four CPU zones plus pwr-cluster across both policies at 70/80/90 C. They
+  are staged, not pushed, and CONFLICT with patch 0006 on the same zones: they
+  must supersede it, never be applied alongside.
+
+The soak itself has NOT run: the cheip phone (serial 884402d) is not plugged
+into the PC hop; the only Wayne USB gadget present is deadbeef001155 (the
+owner's ImmortalWrt unit, out of scope, never touched). mi-6x tailnet node has
+been offline since 2026-10-25. A previous 10-minute attempt (2026-12-22) ended
+in a hard power event with the pack at 3% on a ~0.35 A port - charge first.
+
+Staged recipe: devices/xiaomi-wayne/tools/thermal-soak.sh (also mirrored in
+this card's workspace /opt/data/kanban/boards/linux-wayne-mainline/workspaces/
+t_137dd948/thermal-soak.sh). Unprivileged on the phone: probe mode dumps zones,
+cooling devices, zone->cdev maps, cpufreq policies/OSM rates and battery; soak
+mode runs 8 self-terminating busy loops for 10 minutes, samples every 2 s, and
+auto-aborts on any zone >= 90 C, battery > 45 C, capacity < 15% or voltage <
+3.5 V. It reports time to first cdev throttle and per-policy median frequency
+over the last 120 s. Syntax-checked and exercised against a fake sysfs tree;
+not yet run on device.
+
+Next when the phone hop returns: plug serial 884402d, charge above ~30%, then
+run probe, then soak. Abort conditions and sample log are part of the recipe;
+no sysfs writes are performed, so nothing on the phone is changed by running it.

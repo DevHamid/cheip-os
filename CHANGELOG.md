@@ -623,8 +623,17 @@ Short notes for people, shown on the phone before an update. Technical details l
 ## 0.4.81
 - The clock stays right after a restart
 - Faster start
+## 25 December 2026 - Thermal soak recipe staged, awaiting the phone
 
-## 0.4.80
+The CPU thermal trips' control of cpufreq was verified step-by-step on the
+phone: when a CPU zone crosses 70 C, its cooling device steps down and the
+cluster's maximum frequency follows (measured 2342400 -> 345600 kHz). A full
+ten-minute sustained-load soak could not run because the Mi 6X running cheip-os
+is not currently connected to the PC - only the owner's separate ImmortalWrt
+unit is attached, which is out of scope. A recipe that auto-aborts if any zone
+reaches 90 C or the battery exceeds 45 C is staged under
+devices/xiaomi-wayne/tools/thermal-soak.sh and ready to run once the phone is
+plugged in and charged above ~30 %.
 - Wi-Fi no longer freezes the phone
 - Battery charges to 100%
 - Lighter updates
