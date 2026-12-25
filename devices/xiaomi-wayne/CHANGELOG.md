@@ -6,6 +6,13 @@ the phone.
 
 ---
 
+## 25 December 2026 — mobile data: the image build started
+
+- **What was started:** a Cheip OS image build for this phone (GitHub Actions run 51778491435, branch `t_b8159b5a-ipa`). Its boot image carries the IPA driver as a loadable piece plus the device-tree node that lets it probe — the two things that have to match each other, and that the phone's installed image lacks.
+- **What was fixed along the way:** every image build was dying before compiling anything, because a newly added sound-profile folder could not be copied into the build tree. That step now passes.
+- **What it sounds like to you:** once the build is green, the test is one RAM boot (nothing written to your phone's partitions), then loading the module and watching for `rmnet_ipa0`, the modem answering, and a ping over mobile data. Exact commands are in PROGRESS.md; nothing runs until your handset is plugged in and no other test is mid-run.
+- **What is still unproven:** `rmnet_ipa0` on this kernel, ModemManager seeing the modem, any packet over mobile data.
+
 ## 25 December 2026 — the piece mobile data needs can now be lifted out of the build, and one broken step that stopped every build is fixed
 
 - **What was done:** the driver that lets the phone use mobile data is built as a

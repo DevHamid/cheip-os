@@ -4338,5 +4338,11 @@ even with the right module: `modprobe ipa2_lite` on the installed kernel would l
 bind nothing. The module and patch `0017` have to arrive together, i.e. the CI boot image
 has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the DTB inside
 the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
-`ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
-build carry the IPA node" an offline question from now on.
+`ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this build carry the IPA node" an offline question from now on.
+
+## 2026-12-25 — IPA image build dispatched; one board-wide build break fixed
+
+- `Port images` run `51778491435` on branch `t_b8159b5a-ipa` (`devices: xiaomi-wayne`, `ui: cheip`) — builds linux-xiaomi-wayne + device-xiaomi-wayne; per-run artifact `image-xiaomi-wayne-<run_id>` pins `boot.img`, the rootfs image, the manifest and `sha256` (14 days retention, not overwritten by later runs). Follow at github.com/DevHamid/cheip-os/actions/runs/51778491435.
+- Fix that unblocked every wayne image build: `device-xiaomi-wayne` install died with `install: can't stat '.../src/ucm2/Xiaomi/wayne/wayne.conf'` because abuild verifies nested local sources at `$startdir` but never copies them into `$srcdir`. The two UCM install lines now read from `$startdir`; commit f831b14 on `t_b8159b5a-ipa`, pushed to origin.
+- Offline baseline re-verified this session (read-only, phone back in the cable): kernel `7.2.15-sdm660 #3-xiaomi-wayne`, built Thu Dec 24 22:59:32 UTC 2026; `/proc/device-tree/soc/` has no ipa node, `drivers/net/ipa/` holds only mainline `ipa.ko.zst` (v3.x), no `ipa2_lite`, no `rmnet_ipa0`, `mmcli -L` empty. The installed rootfs cannot run IPA — the module and patch 0017 must arrive together via the CI boot image RAM-booted (`fastboot boot`, identity gate serial 884402d + product wayne, no partition writes).
+- Live half is parked until a reboot window with no other worker mid-run; nothing was written to any phone this session. Runbook for the live half: `/opt/data/cheip-os-work/t_b8159b5a/README-ipa-live-runbook.md` (referenced at the top of this file).
