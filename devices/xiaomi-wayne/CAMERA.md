@@ -135,6 +135,14 @@ the buffer IOVA is not being rejected; the VBIF clocks (`vfe_ahb`/`vfe_axi` =
 `icc_res`, unlike sm6150) stay a hypothesis for a later patch: it would slow the
 path down, not stop it.
 
+Run **51793703419** builds the pair, and the artifact was decoded offline before
+the phone is touched: the DTB appended to `xiaomi-wayne-boot.img` carries 15
+`reg` entries on `camss@ca00020`, the 15th named `vfe_vbif` at
+`0x0ca40000`/`0x3000`, and the `Image` inside the same boot image carries
+`VFE: VBIF error %d`, a string only `0020` introduces. That is compiled and
+linked, not observed: no frame has completed yet, and the VBIF hypothesis stands
+or falls on the next capture.
+
 Acceptance is unchanged: one non-empty `/tmp/cam/frame.raw` of 24,321,024 B
 (4032x3016 `SRGGB10P`).
 

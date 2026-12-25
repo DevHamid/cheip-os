@@ -45,6 +45,7 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 51773730647 | Port images | `fix/camss-sdm660-vfe-vbif` `a9bce85` | the image to test: 0019 (DT region + binding) and 0020 (driver) | **failure** — twice, both before the kernel was compiled: `abuild checksum` for `linux-xiaomi-wayne` fetched the tag archive from codeload.github.com and got `HTTP/1.1 429 Too Many Requests`. Not the patches: nothing of them was compiled yet |
 | 51785551425 | Port images | `fix/camss-sdm660-vfe-vbif` `918026cd` | the same patches, with the kernel tarball taken from the new `distfiles` release instead of codeload | **failure** — the mirror worked (`Fetching …/distfiles/v7.2.15-sdm660.tar.gz: OK`, all 20 patches `OK`), then `>>> ERROR: linux-xiaomi-wayne: Is $builddir set correctly?`: the API tarball unpacks to `sdm660-mainline-linux-4230b3d`, not `linux-7.2.15-sdm660`. Repacked the asset with the expected root and re-uploaded it |
 | 51789285395 | Port images | `fix/camss-sdm660-vfe-vbif` `918026cd` | the same, with the repacked mirror archive | **failure** — the mirror and the unpack worked, 0019 applied (`Hunk #1 succeeded at 2209, offset 225 lines`) and 0020 applied to all four files, then `0017-arm64-dts-qcom-xiaomi-wayne-Add-the-IPA.patch` died with `patch: **** malformed patch at line 68: };`: two context lines of its second hunk lost their leading space, so the hunk was corrupt for every build, not just this one. Fixed the two lines |
+| 51793703419 | Port images | `fix/camss-sdm660-vfe-vbif` `7d55665` | the image to test: 0019 (DT region + binding) and 0020 (driver), after the mirror, the unpack root and the corrupt 0017 hunk were fixed | **success** — 3/3 jobs; `image (xiaomi-wayne)` 380,931,589 B, version 0.6.46 published to the `ports` release, `xiaomi-wayne-boot.img` 22,507,520 B sha256 `238dde462ab05d488de72ced2b3321907e31a9f5dbbcd701054ef78dcd89f923` (matches the run's own log line). Decoded offline: the appended DTB gives `camss@ca00020` **15** regs with the 15th `vfe_vbif` at `0x0ca40000`/`0x3000`, and the `Image` inside the boot image carries `VFE: VBIF error %d`, a string only 0020 introduces |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -4058,7 +4059,15 @@ Two patches, one change each:
   down; the first draft of the patch did exactly that and was caught before it
   reached a build (run 51770544731 cancelled).
 
-Run **51773730647** builds it. Next step is on the phone: flash the run's
+Run **51793703419** builds it, and the artifact is checked offline before it goes
+near the phone: the DTB appended to `xiaomi-wayne-boot.img` (sha256 `238dde46…`,
+the same value the run's own log prints) decodes to **15** `reg` entries on
+`camss@ca00020` with the 15th named `vfe_vbif` at `0x0ca40000`/`0x3000`, and the
+gzipped `Image` inside that boot image carries `VFE: VBIF error %d` — a string
+only 0020 introduces. Compiled and linked, not yet run: the VBIF hypothesis
+stays unproven until one frame completes.
+
+Next step is on the phone: flash the run's
 `wayne-boot.img` (boot partition only, `system`/`userdata` untouched — the rootfs
 is unchanged, the patches touch no struct a module sees), then
 `reset-camss.sh` + `capture-frame.sh` and look at `/tmp/cam/frame.raw`: it must be
