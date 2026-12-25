@@ -132,6 +132,13 @@ build() {
 	# creates $builddir (no tarball to extract). Create it so the patched
 	# board-2.bin has a directory to be written into.
 	mkdir -p "$builddir"
+	# abuild symlinks every source into $srcdir by basename (default_fetch:
+	# ln -sf "$file" "$srcdir"/), so a source whose name carries a path -
+	# ucm2/Xiaomi/wayne/wayne.conf - lands as $srcdir/wayne.conf and
+	# package()'s install from $srcdir/ucm2/... cannot find it. The UCM block
+	# arrived with pkgrel=15 and never built (the image still carries r10), so
+	# copy the tree explicitly instead of trusting the symlink.
+	cp -a "$startdir"/ucm2 "$srcdir"/
 	# Generate the world-regdomain WCN3990 board container at build time: copy
 	# the pinned stock jasmine board-2.bin, rewrite the bus=snoc,qmi-board-id=ff
 	# image's regdomain field (0x14) to 0x6C and recompute the u16-XOR checksum
