@@ -1269,3 +1269,11 @@ Offline check on the same day found the likely real reason letters still break: 
 - **Still to verify on the phone:** after a boot with this build, dmesg must show "on_novatek_panel_prepared" and "input: nt36672a-ts". SSH is currently key-gated (USB repair access), so that needs a reboot or the repair-access switch turned off.
 
 More on 25 December: a new "Protect battery" charging-limit option from Felipe Santos' fork was taken with full credit, so the phone can stop charging at a chosen level (wayne supports this, as the wayne-openwrt project showed). Two related rotation fixes from the same fork were taken too: the tilt sensor now follows the phone's mounting matrix, and the camera level line does the same.
+
+## 25 December 2026 - the charging port: what it can and cannot do, in plain words
+
+- **The port is a simple one, and that is fine.** This build talks to the phone over USB 2.0 only: there is no fast SuperSpeed link, and the phone always appears to the computer as a device, never as a host. So the two ways round you can plug the cable cannot change how data behaves.
+- **The cable is still read, for power.** A small chip in the charger circuit looks at which of the connector's two sense pins is in contact and uses that to tell a computer cable from a wall charger, so the phone charges at a safe current for either. That reading is why we can say the port is being detected at all.
+- **A missing "USB-C role" page is expected, not a fault.** The list of port roles a newer phone exposes does not exist on this build, because nothing in the kernel owns the connector yet. What we read instead is the charger's own report, and that is the honest evidence for this item.
+- **One check still needs your hands.** Plug the cable in, note the result, unplug it, turn it round, plug it in again: charging and file/network access have to work both times. There is a one-command snapshot to take at each step, so nothing has to be typed by hand. Until that is done this item counts as "the hardware is recognised" only, not as working.
+- **A slow cable is the hub, not the phone.** The last time we watched the phone connect to the computer it came up at the slowest USB speed, because the hub it hangs off runs at that speed. Plug it straight into the computer for the flip test.

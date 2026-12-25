@@ -4135,3 +4135,42 @@ not yet run on device.
 Next when the phone hop returns: plug serial 884402d, charge above ~30%, then
 run probe, then soak. Abort conditions and sample log are part of the recipe;
 no sysfs writes are performed, so nothing on the phone is changed by running it.
+
+## 25 December 2026 — USB-C port (tile 7): what the port is, and the one test that needs hands (t_9132537b)
+
+- **Tree read**: `DevHamid/linux-sdm660` `1c243445d` (7.2.15). wayne's board file is
+  jasmine's plus three deltas (`kernel/0001-...wayne.patch`), so port behaviour is
+  jasmine's behaviour.
+- **There is no Type-C port controller on this port.** `CONFIG_TYPEC=y` but
+  `# CONFIG_TYPEC_TCPM is not set`, no PM660 TCPC, and no `typec` node in the DT, so
+  `/sys/class/typec` has nothing in it. The parity result `charge.typec WARN  no typec
+  class` is therefore the expected answer, not a defect: CC detection is done inside
+  the PM660 SMB2 charger (`drivers/power/supply/qcom_smbx.c:141-190` register fields,
+  `:472-505` SDP/DCP/CDP decision) and reaches userspace only as
+  `/sys/class/power_supply/pm660-charger/usb_type`.
+- **Data is USB2-only, by DT.** `sdm660-xiaomi-jasmine.dts:838-845` keeps only
+  `qusb2phy0` and sets `maximum-speed = "high-speed"`; `usb3_qmpphy` stays
+  `status = "disabled"` (`sdm630.dtsi:1288`). The data role comes from
+  `dr_mode = "peripheral"` plus `extcon_usb` on a single GPIO (tlmm 58,
+  `sdm660-xiaomi-jasmine.dts:125-127`, wired at `:844`), whose own comment says the
+  type-C detection is not hooked up. Consequence (inference, to be confirmed by the
+  human test): the two cable orientations are electrically identical for data, and a
+  flip can only change the current budget the charger negotiates.
+- **Observed on the PC this session**: the cheip handset enumerated as `1d6b:0104`,
+  `Product: Cheip OS`, `SerialNumber: cheip-735`, with `cdc_acm` + `cdc_ether`; three
+  plug events between uptime 631173 s and 631195 s, disconnect at 633133 s. It ran at
+  **12 Mbps** (`not running at top speed; connect to a high speed hub`) because the
+  hub it hangs off enumerates at 12 M (`lsusb -t`: `Dev 026 ... Hub 4p, 12M`) — the
+  link is capped by the hub chain, not by the phone. Any transfer or SSH-latency
+  number taken over that chain measures the hub.
+- **The phone was not attached when this was written** (`adb devices` empty, no
+  172.16.42.x gadget NIC on the PC). The handset on the PC's hub was the other unit
+  (`ID_SERIAL_SHORT=deadbeef001155`), which is out of scope and was not touched.
+- **Written**: `USB-PORT.md` (topology, what to read instead of the typec class, the
+  per-orientation procedure with a result table, the L3 boundary) and
+  `tools/probe-usb-port.sh` (read-only snapshot: charger props, pack, UDC, gadget,
+  `usb0` counters, typec class, filtered kmsg).
+- **Open item**: charging + data in both orientations. Pass needs `online=1`,
+  `usb_type` SDP/DCP, a non-zero `current_max`, `udc state=configured`,
+  `usb0 carrier=1`, the PC listing `1d6b:0104` and the data path answering — in each
+  orientation. Tile 7 stays at level A until that row is filled in.
