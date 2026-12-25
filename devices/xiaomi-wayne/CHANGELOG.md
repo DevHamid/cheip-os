@@ -1393,3 +1393,19 @@ More on 25 December: a new "Protect battery" charging-limit option from Felipe S
 - **Four improvements from a fellow porter are now in our main branch.** They let apps use the phone's video decoder, take the whole screen (with the screen rotated), keep a video playing in a small window, and set the volume slider's top level per device. Their author is credited on every commit.
 - **Six helpers are working in parallel.** Each one owns a separate task: writing the plan for the Android build, a sleep/wake test kit, a battery-standby measuring guide, a timeline of the one bad boot from 22 December, a check of the Android-compatibility layer sources, and one combined build of the display and boot settings.
 - **The board stays honest.** A task is only counted as done when its result is in the repo; the ones waiting on the phone or on a build are marked as such, not hidden.
+
+### The SIM works - the modem is switching itself off
+
+We looked at the phone while it was running. The SIM is fine: the modem can read the card, and
+it says "card present". But the modem reports that it is **shutting down**, and while it is
+shutting down it cannot register on the network - which means no mobile data, no calls and no
+SMS, all from that one thing.
+
+We asked the modem to switch back on. It said "ok", showed the network for a moment, and then
+went back to shutting down on its own about 40 seconds later. The reason is that the modem needs
+a piece of the phone called IPA (the part that carries mobile data) before it will stay up, and
+that piece is missing from this build. The file that was supposed to add it was broken, which is
+why the last images never had it.
+
+So the modem is not damaged and the SIM is not the problem. Once we ship the fixed build with IPA
+in it, the modem should stay on - and data, calls and SMS all become reachable.
