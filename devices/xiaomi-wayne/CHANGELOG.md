@@ -6,6 +6,25 @@ the phone.
 
 ---
 
+## 25 December 2026 — the video decoder is switched on in the build, and the reason it never worked is now known
+
+- **What was done:** the phone's video hardware block (Venus) has been sitting in
+  the device tree all along — the earlier note that it was missing was wrong — but
+  nothing could start it: the firmware file the driver asks for is not shipped by
+  anyone's public firmware collection for this chip, and the driver modules on the
+  phone were built against a different kernel than the one running. The firmware
+  now ships inside the build (taken from another phone with the same processor),
+  and the modules are loaded automatically a few seconds after the screen comes up.
+- **What it sounds like to you:** video playback is not fixed by this change
+  alone — the phone needs one complete build flashed, because the driver has to
+  match the kernel it runs on. After that flash, the decoder either appears as a
+  video device or the log in `/var/log/wayne-venus.log` says exactly which step
+  refused (missing firmware, or the phone's security processor rejecting it).
+- **What is still unknown:** whether this firmware image is accepted by this
+  phone's security processor. Nothing has been flashed or changed on the phone in
+  this step; every check above was read-only.
+
+
 ## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
 
 - **What was done:** instead of asking the system what speed it had asked the

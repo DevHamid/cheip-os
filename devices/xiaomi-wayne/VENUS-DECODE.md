@@ -1,9 +1,43 @@
 # Venus H.264 decode test — wayne (Mi 6X)
 
 Goal: decode one H.264 file through qcom-venus and record a measured fps.
-Status: **kernel side audited and ready; the live run has never executed** — no
-frame, dmesg line or fps number in this file is a measurement. Everything under
-"Recipe" is a command list, not evidence.
+Status: **bring-up in progress (2026-12-25) — the decoder has never probed, so
+no fps number exists yet.** Everything under "Recipe" is a command list, not
+evidence.
+
+## Bring-up state, measured on the handset 2026-12-25
+
+Read-only probes on the cheip-os handset (`7.2.15-sdm660 #3-xiaomi-wayne`, built
+Thu Dec 24 22:59:32 UTC 2026) settled the three prerequisites, and two of them
+were failing:
+
+| prerequisite | state | measurement |
+| --- | --- | --- |
+| device tree node | **present and enabled** | `/proc/device-tree/soc@0/video-codec@cc00000` exists: `compatible "qcom,sdm660-venus"`, `status "okay"`, children `venus-decoder` / `venus-encoder`, `reg <0x0cc00000 0xff000>`, GIC_SPI 287, 20 iommus on `mmss_smmu` |
+| firmware | **absent, and it is not in linux-firmware** | `/lib/firmware/qcom/` held only `a530_pfp.fw`, `a530_pm4.fw`, `a530v3_gpmu.fw2`; `find /lib/firmware -iname '*venus*'` empty. linux-firmware `WHENCE` has venus 1.8 / 4.2 / 5.2 / 5.4 / 6.0 and **no 4.4**; the jasmine firmware package and TheMuppets wayne-common carry no video blob; the phone's own stock vendor partition (`/run/msm-firmware-loader/mnt/vendor`, `firmware/` + empty `firmware_mnt/`) has none either |
+| module load | **fails** | `modprobe venus-core venus-dec venus-enc` → `modprobe: ERROR: could not insert 'venus_core': Exec format error`; dmesg: `mc: exports duplicate symbol __media_device_register (owned by kernel)` |
+
+The module failure is a build mismatch, not a Venus bug: the rootfs module tree
+is `linux-xiaomi-wayne-7.2.15-r2` (files dated Dec 22 18:05, built with
+`CONFIG_MEDIA_CONTROLLER=m`, hence `mc.ko.zst`), while the kernel running in p58
+was built later (Dec 24 22:59, `/boot/boot.img` written Dec 22 18:10 and the
+backup `/boot/boot.img-DEC22` made Dec 25 00:22) with `CONFIG_MEDIA_CONTROLLER=y`
+— so `mc` is already in the kernel and `venus_core`, which depends on `mc` and on
+`mdt_loader`, cannot be inserted against it. Nothing can be fixed on the phone:
+kernel and `/lib/modules` have to come out of one CI run.
+
+What this card changed, so the next run starts from a bootable state:
+
+- the sdm660 Venus firmware is now part of the device package
+  (`/usr/lib/firmware/qcom/venus-4.4/venus.mdt` + `venus.b00..b04`), sourced from
+  another sdm660 vendor tree (ASUS X00QD) at a pinned commit — see the APKBUILD
+  comment for why every more authoritative source was ruled out;
+- `/etc/local.d/wayne-venus.start` inserts `venus-core venus-dec venus-enc` at
+  boot (OpenRC `local`, after `/lib/firmware` is readable) and logs the result to
+  `/var/log/wayne-venus.log`, never fatal.
+
+The DT node needs no patch. The remaining gate is a single CI image
+(kernel + rootfs from one run) followed by the decode run below.
 
 ## One command (after the cheip-os handset is plugged in)
 

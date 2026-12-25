@@ -4448,3 +4448,57 @@ has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the D
 the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
 `ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
 build carry the IPA node" an offline question from now on.
+
+## 2026-12-25 — Venus bring-up: the DT node was already there, the firmware and the module tree were not (t_37d1163b)
+
+The card body said the device tree had no venus node. That was wrong, and it
+matters because it would have sent the next run into a DTS patch that changes
+nothing. Measured on the handset (`7.2.15-sdm660 #3-xiaomi-wayne`, built
+Thu Dec 24 22:59:32 UTC 2026), read-only:
+
+```
+/proc/device-tree/soc@0/video-codec@cc00000      compatible "qcom,sdm660-venus", status "okay"
+                                                  reg <0x0cc00000 0xff000>, GIC_SPI 287, 20 iommus
+children                                          venus-decoder, venus-encoder
+/sys/bus/platform/devices/cc00000.video-codec      present, unbound (no driver loaded)
+/lib/firmware/qcom/                                a530_pfp.fw a530_pm4.fw a530v3_gpmu.fw2 only
+lsmod | grep venus                                 (none)
+```
+
+Two of the three prerequisites fail, for different reasons.
+
+**Firmware.** `venus_boot()` asks for `qcom/venus-4.4/venus.mdt` (`sdm660_res.fwname`;
+no `firmware-name` in the DT, so the res table wins). linux-firmware's `WHENCE`
+lists venus 1.8, 4.2, 5.2, 5.4, 6.0 and vpu 1.0/2.0 — there is **no 4.4
+directory at all** (`tree/` and `plain/` both 404), and the 4.2 blob is the
+msm8996 one. The pmaports jasmine firmware package installs ath10k + `a512_zap`
+only; TheMuppets wayne-common (30 files) has no video blob; the phone's own stock
+vendor partition, mounted read-only by msm-firmware-loader at
+`/run/msm-firmware-loader/mnt/vendor` (mmcblk1p62), holds `firmware/` with no
+venus file and an empty `firmware_mnt/`. GitHub code search for `venus.mdt`
+turned up one sdm660 vendor tree that does ship it: ASUS X00QD
+(`AndroidBlobs/vendor_asus_X00QD`, sdm660, ELF32-ARM `venus.mdt` with 5 program
+headers + `venus.b00..b04`). That tree is now a pinned source of the device
+package (commit `594df8e`), installed to `/usr/lib/firmware/qcom/venus-4.4/`
+(`/lib` is a symlink to `usr/lib` on this rootfs). It is a SoC-family blob, not a
+wayne blob; if TZ auth rejects it, the fallback is a venus-4.4 image out of a
+wayne stock ROM's `vendor` partition, which this unit does not have.
+
+**Module tree.** `modprobe venus-core venus-dec venus-enc` returns
+`Exec format error`, dmesg `mc: exports duplicate symbol __media_device_register
+(owned by kernel)`. Cause: the rootfs modules are `linux-xiaomi-wayne-7.2.15-r2`
+(Dec 22 18:05, `CONFIG_MEDIA_CONTROLLER=m`, so `mc.ko.zst` exists), while the
+kernel in p58 was rebuilt afterwards (Dec 24 22:59) with
+`CONFIG_MEDIA_CONTROLLER=y`, so `mc` is inside the kernel and the venus modules'
+`mc` dependency can never be satisfied. Confirmed by config of the running
+kernel (`CONFIG_VIDEO_QCOM_VENUS=m`, `CONFIG_QCOM_MDT_LOADER=m`,
+`CONFIG_QCOM_SCM=y`) and by `mc.ko.zst`'s own vermagic, which matches the
+kernel's — the mismatch is the config, not the ABI string. No on-phone fix
+exists: kernel and `/lib/modules` must come out of one CI run.
+
+Device package now also installs `/etc/local.d/wayne-venus.start`, which inserts
+the three modules after the rootfs (and therefore the firmware) is readable and
+logs to `/var/log/wayne-venus.log`; the platform device is registered before
+`/` exists, so udev's modalias autoload cannot cover it. `pkgrel` 15 → 16.
+
+Not measured: fps, frames, IRQ delta — the decoder has not probed yet.

@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=15
+pkgrel=16
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -86,10 +86,17 @@ source="deviceinfo
 	waydroid-wayne.start
 	80-wayne-iio.rules
 	cheip-iio
+	wayne-venus.start
 	$pkgname.post-install
 	$pkgname.post-upgrade
 	https://gitlab.com/m.01001101.01010110/firmware-xiaomi-jasmine_sprout/-/raw/b23003b2a8fa8f71374c72d69cfdbfd048e63c33/board-2.bin
-	https://raw.githubusercontent.com/DevHamid/cheip-os/41d83ad25ebacf051a22fd362bdaface6fa262a4/devices/xiaomi-wayne/tools/wayne-wifi-bdf.py"
+	https://raw.githubusercontent.com/DevHamid/cheip-os/41d83ad25ebacf051a22fd362bdaface6fa262a4/devices/xiaomi-wayne/tools/wayne-wifi-bdf.py
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.mdt
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b00
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b01
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b02
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b03
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b04"
 sha512sums="13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
 063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
 0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
@@ -108,10 +115,17 @@ e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
 4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
 c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
+45818fac393b154181df5aa130749954313b1de56a5b68f6ce3e08ead0191451887f0518e86d49414dd040362d05d3a7fd4f143577171c02789bd0442c0f5bce  wayne-venus.start
 141a511e3d95225d404d8dc78d12c2fd14a9efa035c596a954f83a62336f9b718e2aa3998d9a8cde2a8e663ca01cd645fae7b0cc080731f588aa1a5e0fd25ace  device-xiaomi-wayne.post-install
 ff9aa1ba36061700c318673319870c34f45d5e2eb9d1debbb0b3a6024ee0f16df3c766b5bd321dfa0abccf0ac94360d8da0b3ecf34a4516c15c5fa52b41c8  device-xiaomi-wayne.post-upgrade
 424d328ebc8cf56d2112f687ab4f175cdf97cb8eac37e9390b6aeee87c022c6b97b7ad29cb2a1b955a781df02a88cff900cd1495bbcda9029af86754289fefe4  board-2.bin
-a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py"
+a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py
+1b227ecdce480af4c91442f680c42c6ca60d9c886b3226431a4b55409994971be5ead6cf3d2ff8acab46cb3d18106ca17d8c54e8d5f0ec5f566aa52bf98c8648  venus.mdt
+735b7345b7b632bfe6ac398b396e589294caf5718599f8ec0bc50be95fcb74e827bb437e5ade9472670c2fbefa13c2ee4a728efd7cceedfa8bb9ef050d74b29c  venus.b00
+3322af8f26ad54c994e3855bee65ae18fb65751a593b2e03ed29ef1588e2256ff6910013ee3f197bf14139555129d14c53dca9d3880f2e6b50bf837054b61797  venus.b01
+da4156f031972ab9befdaf6291ed7951f43ff51895abb5a6e7a0581b4373725042a79247fe2124ce65182d9f94fe58c0ea981f1dbc8b88e4262a38b2a6649b7f  venus.b02
+e15b2d4509a587846ea5845dbb8eed19795e7bf1705dc319ccb26c0269a3e2d06cc3c3fc202f7a080c5733e65f53899e87a6eb0e5beb2827ffebb7e10ad086f4  venus.b03
+3c3544528b44d39b205ac38944db67adb1d4a6e393256fdfa6958e580d09aa8a01196190d6cf64bd0fd8cdbf0399a8e8e87b5a7a62c6cd6b4b32db6d5390df26  venus.b04"
 
 build() {
 	# pmbootstrap downloads standalone remote sources into $srcdir but never
@@ -210,4 +224,21 @@ package() {
 	# overlays it (post-install + post-upgrade).
 	install -Dm644 "$builddir"/board-2.bin \
 		"$pkgdir"/usr/share/wayne/ath10k/board-2.bin
+
+	# Venus (SDM660 video DSP). The module asks for qcom/venus-4.4/venus.mdt;
+	# linux-firmware has no venus-4.4 directory at all (it stops at 4.2, which
+	# is the msm8996 blob) and neither the jasmine firmware package nor the
+	# TheMuppets wayne vendor tree ship a video blob, so the firmware comes
+	# from another sdm660 vendor tree (ASUS X00QD, pinned by commit). The
+	# phone's own stock vendor partition was checked read-only: firmware/ and
+	# firmware_mnt/ hold no venus file either. Without this, venus_boot()
+	# returns -ENOENT and the decoder never registers a video node.
+	install -d "$pkgdir"/usr/lib/firmware/qcom/venus-4.4
+	for _f in venus.mdt venus.b00 venus.b01 venus.b02 venus.b03 venus.b04; do
+		install -m644 "$srcdir"/$_f \
+			"$pkgdir"/usr/lib/firmware/qcom/venus-4.4/$_f
+	done
+	install -Dm755 "$srcdir"/wayne-venus.start \
+		"$pkgdir"/etc/local.d/wayne-venus.start
+
 }

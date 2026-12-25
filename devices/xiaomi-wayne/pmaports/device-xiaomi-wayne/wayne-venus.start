@@ -1,0 +1,38 @@
+#!/bin/sh
+# Load the SDM660 Venus video DSP at boot.
+#
+# The device tree node (video-codec@cc00000, compatible "qcom,sdm660-venus") is
+# already enabled, but CONFIG_VIDEO_QCOM_VENUS=m means nothing probes it until
+# the modules are inserted, and the platform device is registered long before
+# the rootfs exists, so udev never autoloads it. Loading here - OpenRC local,
+# after / and /lib/firmware are mounted, because venus_boot() reads
+# qcom/venus-4.4/venus.mdt - is what makes the qcom-venus /dev/videoN node
+# appear for the decoder userspace.
+#
+# Never fatal: a missing firmware blob or a TZ auth reject must not stop the
+# phone from booting. Everything goes to a log for triage.
+LOG=/var/log/wayne-venus.log
+
+# Already bound (e.g. this ran twice, or the module is builtin): nothing to do.
+if [ -d /sys/bus/platform/drivers/venus ]; then
+	exit 0
+fi
+
+: > "$LOG" 2>/dev/null || LOG=/tmp/wayne-venus.log
+
+{
+	echo "== venus load $(date 2>/dev/null)"
+	modprobe venus-core venus-dec venus-enc
+	echo "modprobe rc=$?"
+	lsmod | grep -E '^(venus|mc|mdt_loader|qcom_common)'
+	for d in /sys/class/video4linux/video*; do
+		[ -r "$d/name" ] || continue
+		name=$(cat "$d/name")
+		case $name in
+		*venus*|*Venus*) echo "node ${d##*/}: $name" ;;
+		esac
+	done
+	echo "driver dir: $(ls -d /sys/bus/platform/drivers/venus 2>/dev/null || echo absent)"
+} >>"$LOG" 2>&1
+
+exit 0
