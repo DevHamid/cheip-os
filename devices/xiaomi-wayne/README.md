@@ -39,7 +39,11 @@ expensive each one is:
 - **Audio** — speaker playback works through the sdm660 card; the microphone
   capture chain (DEC mux/ADC) is the part still missing.
 - **Mobile data** — a different driver family (the phone has IPA v2.6L; mainline
-  starts at v3.1). The hardest item on the list.
+  starts at v3.1). The driver now exists in this tree (`drivers/net/ipa2-lite/`,
+  patches `0012`-`0017`, module `ipa2_lite`, `=m` because a built-in IPA hung the
+  boot), and `tools/pull-image-file.py` lifts that module out of a published image
+  without downloading it. Still unproven: no `rmnet_ipa0` has been seen on this
+  kernel, and no packet has crossed mobile data. See [MODEM.md](MODEM.md).
 - **CPU frequency scaling** — solved with kernel patches `0004`/`0005` (OSM
   driver without TZ); see [CPUFREQ.md](CPUFREQ.md) for the history.
 
