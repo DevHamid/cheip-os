@@ -149,7 +149,7 @@ fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_record, mount_matrix, ChannelLayout, orientation};
+    use super::{chip, decode_record, roll, ChannelLayout, IDENTITY, orientation};
 
     #[test]
     fn decodes_channels_at_scan_indices_and_applies_signed_shift() {
@@ -200,13 +200,29 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cheip-rotate-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("mount_matrix"), "-1, 0, 0; 0, 1, 0; 0, 0, -1\n").unwrap();
-        let m = mount_matrix(&dir);
+        let turned = chip(&dir);
+        // what the kernel writes when the device tree has no mount-matrix
+        std::fs::write(dir.join("mount_matrix"), "1, 0, 0; 0, 1, 0; 0, 0, 1\n").unwrap();
+        let plain = chip(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(m, [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]]);
+        assert_eq!(turned, ([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]], true));
+        assert_eq!(plain, (IDENTITY, false));
+    }
+
+    #[test]
+    fn level_line_leans_the_same_way_with_a_matrix() {
+        // turned 10 degrees clockwise: by the standard the left edge is up
+        let (s, c) = 10f32.to_radians().sin_cos();
+        for (x, mounted) in [(-s, true), (s, false)] {
+            assert!((roll(x, c, 0.0, mounted).unwrap() - 10.0).abs() < 0.01);
+        }
     }
 }
 
-/// "a, b, c; d, e, f; g, h, i" from in_mount_matrix (identity when missing)
+const IDENTITY: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+/// "a, b, c; d, e, f; g, h, i" from in_mount_matrix or mount_matrix (identity
+/// when missing)
 ///
 /// kxcjk-1013 (the Lumias' Kionix) names the file in_accel_mount_matrix and
 /// went unread: orientation() and roll_deg() were tuned on the Lumia 735's
@@ -214,15 +230,14 @@ mod tests {
 /// y row turned back, so the 735 reads exactly as before and a Lumia whose
 /// chip sits another way round (the 636: -1, 1, 1) reads like the 735
 fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
-    let id = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     let parse = |t: String| -> Option<[[f32; 3]; 3]> {
         let v: Vec<f32> = t.split(|c| c == ',' || c == ';').filter_map(|x| x.trim().parse().ok()).collect();
         (v.len() == 9).then(|| [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]])
     };
     if let Some(t) = standard_matrix(dir).and_then(|p| std::fs::read_to_string(p).ok()) {
-        return parse(t).unwrap_or(id);
+        return parse(t).unwrap_or(IDENTITY);
     }
-    let Some(mut m) = std::fs::read_to_string(dir.join("in_accel_mount_matrix")).ok().and_then(parse) else { return id };
+    let Some(mut m) = std::fs::read_to_string(dir.join("in_accel_mount_matrix")).ok().and_then(parse) else { return IDENTITY };
     for c in &mut m[1] {
         *c = -*c;
     }
@@ -230,25 +245,40 @@ fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
 }
 
 /// The mount matrix under the names that are read as they are: in_mount_matrix,
-/// or mount_matrix (st_accel, so ST's chips and Silan's SC7A20)
+/// or mount_matrix (st_accel, so ST's chips and Silan's SC7A20; st_lsm6dsx and
+/// InvenSense's inv_icm426xx and inv_icm45600)
 fn standard_matrix(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     ["in_mount_matrix", "mount_matrix"].iter().map(|n| dir.join(n)).find(|p| p.exists())
+}
+
+/// The chip's mount matrix, and whether the device tree turned it: then the
+/// axes follow the standard (x > 0: right edge up), otherwise x reads the
+/// other way, as on the Lumia 735
+fn chip(dir: &std::path::Path) -> ([[f32; 3]; 3], bool) {
+    let m = mount_matrix(dir);
+    (m, standard_matrix(dir).is_some() && m != IDENTITY)
 }
 
 /// How far the phone leans from level, in degrees (0 = upright or exactly
 /// on its side), for the camera's level line. None with no accelerometer
 /// file or when the phone lies flat
 pub fn roll_deg() -> Option<f32> {
-    static DIR: std::sync::OnceLock<Option<(std::path::PathBuf, [[f32; 3]; 3])>> = std::sync::OnceLock::new();
-    let (dir, m) = DIR.get_or_init(|| accel_dir().map(|d| { let m = mount_matrix(&d); (d, m) })).as_ref()?;
+    static DIR: std::sync::OnceLock<Option<(std::path::PathBuf, ([[f32; 3]; 3], bool))>> = std::sync::OnceLock::new();
+    let (dir, (m, mounted)) = DIR.get_or_init(|| accel_dir().map(|d| { let c = chip(&d); (d, c) })).as_ref()?;
     let (rx, ry, rz) = sample(dir)?;
     let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
     let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
     let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
+    roll(x, y, z, *mounted)
+}
+
+/// The lean of one reading, None when flat
+fn roll(x: f32, y: f32, z: f32, mounted: bool) -> Option<f32> {
     if (x * x + y * y).sqrt() < z.abs() * 0.5 {
         return None;
     }
-    let roll = x.atan2(y).to_degrees();
+    // the line was tuned on the Lumia 735, whose x reads the other way
+    let roll = (if mounted { -x } else { x }).atan2(y).to_degrees();
     Some((roll + 45.0).rem_euclid(90.0) - 45.0)
 }
 
@@ -362,8 +392,7 @@ fn start_sensor() {
             }
             std::thread::sleep(std::time::Duration::from_secs(1));
         };
-        let m = mount_matrix(&dir);
-        let mounted = standard_matrix(&dir).is_some() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let (m, mounted) = chip(&dir);
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
