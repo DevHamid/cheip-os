@@ -6,6 +6,25 @@ the phone.
 
 ---
 
+## 25 December 2026 — the sleep experiment is one image now, built and checked on the bench
+
+- **What was done:** the phone's processor is now described with a single kind of
+  sleep state per core (one that keeps the core's context, so it cannot stall),
+  and the old start-up switch that turned sleeping off entirely is gone. Both
+  changes are in the same image — kept apart, the second one cancels the first.
+  The image built cleanly on GitHub and was checked by reading it back: the
+  start-up line no longer carries the old switch, and the device description
+  inside the image holds exactly two sleep states, both of the safe kind, one
+  per core. Nothing was flashed; the phone was not touched.
+- **What it sounds like to you:** the build that has been failing for days was
+  not failing because of the sleep work. Three separate breakages were in the
+  way: a patch file with two lines of damage that made the patching tool give
+  up, a GitHub download limit that killed two builds mid-flight, and a sound
+  profile the packager looked for in the wrong folder. All three are fixed on
+  the experiment branch. The next step is the one that matters — putting this
+  image on the phone and watching whether it survives a night with the screen
+  off.
+
 ## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
 
 - **What was done:** instead of asking the system what speed it had asked the

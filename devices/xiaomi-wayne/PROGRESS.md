@@ -4,6 +4,51 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-25 — idle experiment image built: DT retention-only + no `cpuidle.off=1`, one image (t_2005545e)
+
+**Run 51774557283 green.** `port-images.yml`, ref `t_2005545e-idle-cmdline` @
+`c2607c0`, `devices=xiaomi-wayne ui=none runner=ubuntu-24.04-arm`,
+2026-12-25 11:01:32Z → 11:54:04Z. Both changes are in the one image, proven
+offline from the artifact (no phone involved, nothing flashed):
+
+- cmdline, read from the Android boot header at offset `0x40`:
+  `console=tty0 loglevel=4 clk_ignore_unused pd_ignore_unused
+  pmos_boot_uuid=b2e3d952-… pmos_root_uuid=61aa5026-… pmos_rootfsopts=defaults`
+  — **no `cpuidle.off=1`**.
+- appended DTB at offset `0xb7c1a3` (72,479 B): `cpus/idle-states/cpu-sleep-0-0`
+  = `pwr-retention` and `cpu-sleep-1-0` = `perf-retention`, both
+  `arm,psci-suspend-param = <0x00000002>`; all 8 CPUs reference exactly one
+  state; no `power-collapse` string, no `local-timer-stop`. That is patch 0002
+  applied, and nothing beyond it.
+- `xiaomi-wayne-boot.img` sha256 `10e15d92624430ded40ec529de9e58346fb3f9ad9cc86355c8aeb7048137ebc3`,
+  identical to the run's own `xiaomi-wayne.sha256`.
+- Artifact `image-xiaomi-wayne-51774557283` (196,556,255 B = boot.img + img.xz +
+  manifest + sha256), and the same files published in the `ports` pre-release
+  (version 0.6.46; system image 1,214,251,008 B in 93 chunks).
+
+**Three blockers had to be cleared first — every wayne image build on main was
+failing, and none of the three touches patch 0002 or the cmdline:**
+
+1. `0017-…-Add-the-IPA.patch` had two context lines in its second hunk without
+   the unified-diff leading space: `patch: **** malformed patch at line 68: };`
+   → `ERROR: The following patches failed to apply` (run 51760029647, main).
+   Fixed in `b293166`.
+2. `build.sh` ran `pmbootstrap checksum` once. That step fetches the kernel
+   tarball from codeload.github.com, which answered `429 Too Many Requests` and
+   killed runs 51766212848 and 51767879003 before the device package existed.
+   Five attempts with backoff (`b293166`): attempt 1 failed, attempt 2
+   succeeded in the green run.
+3. The device package installed its UCM profile from `$srcdir`, where abuild
+   never put it: `install: can't stat
+   '/home/pmos/build/src/ucm2/Xiaomi/wayne/wayne.conf'` while the same file sat
+   at `/home/pmos/build/ucm2/Xiaomi/wayne/wayne.conf` with a passing sha512
+   (run 51770002077). abuild leaves a local source that carries a subdirectory
+   in the aport dir; the two install lines now use `$startdir` (`c2607c0`).
+
+**Open:** these three fixes exist only on `t_2005545e-idle-cmdline`. Main
+cannot build a wayne image until they are merged. The flash and the on-device
+cmdline/dmesg verification are t_10d3f216.
+
 ## 2026-12-25 — OSM DVFS: the real clock is flat, the sysfs numbers were software (t_0edfccea)
 
 **Measured on the phone, and it overturns the 2026-12-21 claim.** Kernel
