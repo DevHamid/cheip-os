@@ -1348,3 +1348,10 @@ More on 25 December: a new "Protect battery" charging-limit option from Felipe S
 - **Four improvements from a fellow porter are now in our main branch.** They let apps use the phone's video decoder, take the whole screen (with the screen rotated), keep a video playing in a small window, and set the volume slider's top level per device. Their author is credited on every commit.
 - **Six helpers are working in parallel.** Each one owns a separate task: writing the plan for the Android build, a sleep/wake test kit, a battery-standby measuring guide, a timeline of the one bad boot from 22 December, a check of the Android-compatibility layer sources, and one combined build of the display and boot settings.
 - **The board stays honest.** A task is only counted as done when its result is in the repo; the ones waiting on the phone or on a build are marked as such, not hidden.
+
+
+## 25 December 2026 - the video decoder is not switched on yet
+
+- **What we hoped:** apps playing video through the phone's hardware decoder.
+- **What we found:** the decoder chip is not enabled in this build at all - the kernel has its driver as a module, but the phone's hardware description never lists the chip, its firmware is missing, and the driver is not loaded. The video apps themselves are installed and ready.
+- **What happens next:** a new task adds the chip to the hardware description, ships its firmware and loads it, then the video test runs again. Until then, video plays in software.

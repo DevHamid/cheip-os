@@ -4429,3 +4429,20 @@ has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the D
 the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
 `ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
 build carry the IPA node" an offline question from now on.
+
+
+## 2026-12-25 (later) - Venus video decode: chain blocked at the first gate
+
+Live probe over the PC hop (identity 7.2.15-sdm660 / Xiaomi Mi 6X):
+
+- `/dev/video6` does not exist. Only `video0-5`, all `msm_vfe` camera nodes.
+- kernel config has `CONFIG_VIDEO_QCOM_VENUS=m`, but no venus module is loaded.
+- `/lib/firmware/qcom` has no venus firmware.
+- `/proc/device-tree/soc@0` has no venus node, so the module cannot probe even
+  if it were loaded.
+- userspace is ready: `gst-play-1.0`, `ffmpeg` with `h264/hevc/vp8/vp9_v4l2m2m`
+  decoders, `v4l2-ctl` are installed.
+
+Cards `t_d046011a`, `t_ecf6e537`, `t_578cfee4`, `t_d231aabe` are blocked with
+this evidence and a bring-up card `t_37d1163b` (dbg-kernel, p85) was created:
+DT node + firmware + module load, build in CI, then re-run the decode chain.
