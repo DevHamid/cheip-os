@@ -1,0 +1,154 @@
+From 7ab8f28ce7d03f91eafa888e4a12ab8849eda0f7 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Wed, 16 Dec 2026 02:14:30 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm630: Keep only the retention idle state
+ per CPU
+
+sdm630.dtsi gives each CPU two idle states: retention (0x00000002) and
+power collapse (0x40000003). d7b264b1ba6f ("Drop the cluster idle
+states") and 04a148b9cdf6 ("Fix the CPU retention idle state parameter")
+removed the three cluster states and cleared bit 30 on retention, which
+leaves power collapse as the only state cpuidle can still fail to enter.
+
+The firmware denies that request. In the October 2026 thread ("sdm630:
+Fix the CPU idle states") those two fixes took the failed idle entries on
+a Moto X4 from about 30 to about 9 per second, not to zero; with the
+cluster states gone and retention entered about 50 times per second, the
+failures that remain can only be power-collapse requests. A failed
+request for the deepest state is retried instead of sleeping, which is
+the behaviour that made dropping the cluster states worth 277 mA -> 115
+mA.
+
+Drop power collapse too, so every state left keeps its context. That is
+what makes it safe to stop passing cpuidle.off=1: nothing cpuidle can
+enter leaves a CPU powered down. Power collapse returns with the cluster
+states in the PSCI power domain description, where a cluster state can be
+requested per cluster.
+
+Upstream accepted dropping only the cluster states, as a temporary step
+(Konrad Dybcio, same thread); this patch applies the same argument one
+state further and stays in the board tree until the power domain series
+lands.
+
+Tested: sdm660-xiaomi-wayne.dtb builds in GitHub Actions, DTS check run
+49699961189 (2.53 s), and the decoded DTB carries two idle states in
+total - pwr-retention and perf-retention, arm,psci-suspend-param = 0x02 -
+with every CPU referencing one of them. Not booted: no hardware access
+when the patch was written.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ arch/arm64/boot/dts/qcom/sdm630.dtsi | 34 +++++++---------------------
+ 1 file changed, 8 insertions(+), 26 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index 35e33e7..778c1d8 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -63,7 +63,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x100>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -79,7 +79,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x101>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -90,7 +90,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x102>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -101,7 +101,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x103>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
++			cpu-idle-states = <&perf_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1126>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_1>;
+@@ -112,7 +112,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x0>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -128,7 +128,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x1>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -139,7 +139,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x2>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -150,7 +150,7 @@
+ 			compatible = "arm,cortex-a53";
+ 			reg = <0x0 0x3>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
++			cpu-idle-states = <&pwr_cpu_sleep_0>;
+ 			capacity-dmips-mhz = <1024>;
+ 			#cooling-cells = <2>;
+ 			next-level-cache = <&l2_0>;
+@@ -206,15 +206,6 @@
+ 				min-residency-us = <200>;
+ 			};
+ 
+-			pwr_cpu_sleep_1: cpu-sleep-0-1 {
+-				compatible = "arm,idle-state";
+-				idle-state-name = "pwr-power-collapse";
+-				arm,psci-suspend-param = <0x40000003>;
+-				entry-latency-us = <515>;
+-				exit-latency-us = <1821>;
+-				min-residency-us = <1000>;
+-				local-timer-stop;
+-			};
+ 
+ 			perf_cpu_sleep_0: cpu-sleep-1-0 {
+ 				compatible = "arm,idle-state";
+@@ -225,15 +216,6 @@
+ 				min-residency-us = <200>;
+ 			};
+ 
+-			perf_cpu_sleep_1: cpu-sleep-1-1 {
+-				compatible = "arm,idle-state";
+-				idle-state-name = "perf-power-collapse";
+-				arm,psci-suspend-param = <0x40000003>;
+-				entry-latency-us = <262>;
+-				exit-latency-us = <301>;
+-				min-residency-us = <1000>;
+-				local-timer-stop;
+-			};
+ 		};
+ 	};
+ 
+-- 
+2.47.3
+

@@ -1,0 +1,72 @@
+From: Hermes dbg-kernel <shifu@hermes.local>
+Subject: [PATCH] arm64: dts: qcom: xiaomi-wayne: Add the IPA
+
+What: the IPA node (compatible qcom,ipa-lite-v2.6, driver of patches
+0012-0016) in sdm630.dtsi, disabled by default, and enabled in the wayne
+device tree. Same SoC block as on the Mi MAX 3 (nitrogen): register window
+starting at 0x14780000, size 0x4f000; interrupts SPI 333 (ipa-irq) and SPI
+432 (bam-irq); core clock = the rpmcc IPA clock; the SMMU stream ids
+0x19c0 (AP) and 0x19c2 (microcontroller) of the anoc2 SMMU
+(arm,smmu-anoc2@16c0000); qcom,ipa-hw-ver 6 = IPA v2.6L; the modem
+remoteproc is &remoteproc_mss. Interconnects and their trigger types follow
+the pull request; the stock tree describes none of this.
+
+Where the values come from: the stock Mi MAX 3 device tree
+(qcom,ipa@14780000), the interrupt trigger types and the interconnect path
+list from the pull request; modem-remoteproc is driver specific. Nothing
+here is nitrogen board data: sdm630.dtsi is shared by SDM630/636/660, so
+any SDM660 board can enable the node the same way wayne does.
+
+Test: DTB builds in CI (port-images.yml builds sdm660-xiaomi-wayne.dtb;
+the DTS check lane in DevHamid/linux-sdm660 builds it in 14.7 s). Not run
+on the phone.
+Credit: ported to Xiaomi Mi 6X (wayne) from XerlB's xiaomi-nitrogen patch 0047;
+the original author is kept:
+Co-authored-by: XerlB <XerlB@users.noreply.github.com>
+
+
+---
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -1969,6 +1969,31 @@
+ 			};
+ 		};
+ 
++		ipa: ipa@14780000 {
++			compatible = "qcom,ipa-lite-v2.6";
++			reg = <0x14780000 0x4f000>;
++
++			clocks = <&rpmcc RPM_SMD_IPA_CLK>;
++
++			interrupts = <GIC_SPI 333 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "ipa", "dma";
++
++			interconnects = <&a2noc MASTER_IPA &bimc SLAVE_EBI>,
++					<&a2noc MASTER_IPA &snoc SLAVE_IMEM>,
++					<&gnoc MASTER_APSS_PROC &snoc SLAVE_IPA>;
++			interconnect-names = "ipa-mem",
++					     "ipa-imem",
++					     "cpu-cfg";
++
++			iommus = <&anoc2_smmu 0x19c0>,
++				 <&anoc2_smmu 0x19c2>;
++
++			modem-remoteproc = <&remoteproc_mss>;
++
++			status = "disabled";
++		};
++
+ 		camss: camss@ca00020 {
+ 			compatible = "qcom,sdm660-camss";
+ 			reg = <0x0ca00020 0x10>,
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -54,3 +54,7 @@
+ &wifi {
+	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
+};
++
++&ipa {
++	status = "okay";
++};

@@ -1,0 +1,99 @@
+From 0d1e6e3f6a8c7d1f0e3f1a2b3c4d5e6f7a8b9c0d Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Wed, 17 Dec 2026 13:15:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm630: give the CPU thermal zones a cooling
+ map
+
+The four little-core thermal zones (cpu0..cpu3-thermal) trip at 70 C
+"passive" but had no cooling-maps, so the thermal core had no actuator to
+drive. Harmless while the SoC had no cpufreq; with the OSM driver (0004 +
+0005) the cooling devices now exist on device
+(/sys/class/thermal/cooling_device*: cpufreq-cpu0 max_state=20,
+cpufreq-cpu1 max_state=27) but no zone binds them, so the trips were inert.
+
+Each of the four zones is a separate temperature sensor on the same little
+cluster, and that cluster is one cpufreq policy. So all four maps point at
+&cpu0 - the CPU that owns the little-cluster cooling device. Pointing
+cpu1..cpu3-thermal at &cpu1..&cpu3 would be wrong: those CPUs share the
+cluster policy, there is no separate cooling device for them, and the
+binding would fail (verified against the device: only two cpufreq cooling
+devices exist, one per policy). The sc7180 DTS in mainline lists every CPU
+in the map, but there each CPU is its own policy.
+
+THERMAL_NO_LIMIT for both bounds lets the governor use the whole OPP range.
+
+Only the cpu0..cpu3 zones get a map: their trips are "passive" at 70 C. The
+cpuss0/1 and pwr-cluster zones carry 125 C "hot" trips (notification only),
+so a cooling-map there would bind nothing until a passive trip is added.
+
+Mainline sdm660.dtsi has zero cooling-maps today, so this is new work, not a
+backport.
+
+Tested: builds in GitHub Actions; the DTB decoded from the artifact carries
+the four cooling-maps. Not yet booted with this patch alone.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ arch/arm64/boot/dts/qcom/sdm630.dtsi | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -2633,6 +2633,13 @@
+ 
+ 			thermal-sensors = <&tsens 3>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu0_alert0>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
+ 				cpu0_alert0: trip-point0 {
+ 					temperature = <70000>;
+@@ -2653,6 +2660,13 @@
+ 
+ 			thermal-sensors = <&tsens 4>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu1_alert0>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
+ 				cpu1_alert0: trip-point0 {
+ 					temperature = <70000>;
+@@ -2673,6 +2687,13 @@
+ 
+ 			thermal-sensors = <&tsens 5>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&cpu2_alert0>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++
+ 			trips {
+ 				cpu2_alert0: trip-point0 {
+ 					temperature = <70000>;
+@@ -2692,6 +2713,13 @@
+ 			polling-delay-passive = <250>;
+ 
+ 			thermal-sensors = <&tsens 6>;
++
++			cooling-maps {
++				map0 {
++					trip = <&cpu3_alert0>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
+ 
+ 			trips {
+ 				cpu3_alert0: trip-point0 {
+-- 
+2.43.0

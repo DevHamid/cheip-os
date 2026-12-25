@@ -1,0 +1,2 @@
+[    1.586091] msm_dpu c901000.display-controller: Direct firmware load for qcom/a530_pm4.fw failed with error -2
+[   18.860943] qcom_sns_reg.qcom-sns-reg qcom_common.sns-reg.0: Direct firmware load for qcom/sensors/sns.reg-xiaomi,wayne failed with error -2

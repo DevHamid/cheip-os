@@ -1,0 +1,200 @@
+# Xiaomi Mi 6X — technical notes
+
+Everything here is about the build, the partitions and the parts that are
+known to be hard on this SoC. What the phone can do is in `README.md`; which
+subsystem is a device-tree line and which needs a driver nobody has written is
+in `FEATURES.md`; how the port got here, with dates and run numbers, is in
+`PROGRESS.md`.
+
+## Why this port is small
+
+`wayne` (Mi 6X) and `jasmine_sprout` (Mi A2) are the same board: same SoC
+(SDM660), same panel (Tianma TL060FVXS16-00, Novatek NT36672A touch), same
+PMIC, same modem. postmarketOS already carries a Mi A2 port, so the device tree
+here is 23 lines:
+
+```
+sdm660-xiaomi-wayne.dts
+├── #include "sdm660-xiaomi-jasmine.dts"     the whole board
+├── model / compatible                        "Xiaomi Mi 6X", "xiaomi,wayne"
+├── &sound { model = "Xiaomi Mi 6X"; }         ALSA card name
+└── &wifi { vdd-3.3-ch1-supply = <&vreg_l19a_3p3>; }
+```
+
+Anything the Mi A2 port gains, this phone gains with it.
+
+## Build chain
+
+```
+.github/workflows/port-images.yml  (matrix: devices/xiaomi-wayne)
+  └─ shell-aarch64 job: cross-built Slint shell (skipped when ui = none)
+  └─ image job (runs-on: inputs.runner — `ubuntu-24.04` by default,
+       300 min timeout; `ubuntu-24.04-arm` when the x86_64 side of Alpine is
+       mid-rebuild, because pmbootstrap's cross toolchain lives in an x86_64
+       chroot and that chroot needs packages that may not be rebuilt yet)
+       └─ devices/xiaomi-wayne/build.sh <aports> <repo>
+            └─ build/prepare-aports.sh
+                 ├─ linux-postmarketos-qcom-sdm660 → linux-xiaomi-wayne
+                 │    _flavor=xiaomi-wayne, config renamed,
+                 │    kernel/*.patch added to source=,
+                 │    kernel/config-additions appended
+                 └─ device-xiaomi-wayne (APKBUILD, deviceinfo, modules-initfs)
+       └─ pmbootstrap build --arch aarch64 linux-xiaomi-wayne
+       └─ pmbootstrap -y install --zap  → rootfs image
+       └─ pmbootstrap export → boot.img + xiaomi-wayne.img
+       └─ release "ports": xiaomi-wayne-boot.img, xiaomi-wayne.img.xz,
+          .sha256, .version, -manifest.json
+```
+
+Measured on a stock runner (`ubuntu-24.04`, run 49426033383, probe):
+
+| step | time | size |
+|---|---|---|
+| sdm660 kernel from scratch | 2713 s | apk 41 MB |
+| pmbootstrap work dir | — | 1.5 GB |
+| ccache after the build | — | 648 MB |
+| disk after everything | — | 84 GB free of 145 GB |
+
+That is the whole answer to "does this need a 200 GB server": no.
+
+The `image` job caches `$WORK/packages` per device, so a retry after a failure
+in a later step does not re-pay the kernel build.
+
+Measured again for the **desktop** variant (`ui: cheip`, `ubuntu-24.04-arm`, run
+49690148922, warm package cache): `shell-aarch64` 13 m 20 s, `image
+(xiaomi-wayne)` 5 m 14 s. What came out is 360,088,836 B compressed against
+115 MB for the console variant — 135 chunks, 1281 MiB of image data — plus a
+24,076,288 B `boot.img`, published at version `0.6.42`.
+
+Both variants publish under the same asset names in the `ports` release, so the
+last build wins. Before flashing anything, read `xiaomi-wayne.version` and
+compare `xiaomi-wayne.sha256` with what you downloaded: a console image and a
+desktop image are 245 MB apart and nothing in the filename says which one you
+have.
+
+## Flash layout (measured on a real Mi 6X)
+
+```
+p56  modem firmware   192 MiB
+p58  boot              64 MiB   ← boot.img
+p61  system           5.7 GiB   ← rootfs.img, the whole postmarketOS disk image (886 MB)
+p62  vendor
+p64  userdata          48 GiB   ← Android's data. Never written by this port.
+```
+
+Cheip OS goes into `system`, not `userdata`. The image is 886 MB against a
+5.7 GiB partition, and the initramfs supports the layout by design: it looks for
+a nested partition table inside a partition, trying
+`/dev/disk/by-partlabel/userdata`, then `/dev/disk/by-partlabel/system*`, then
+every disk in `/proc/diskstats`, and takes the first where `kpartx -l` reports
+two partitions and both `pmOS_boot` and `pmOS_root` resolve
+(`main/postmarketos-initramfs/init_functions.sh`, `mount_subpartitions`). Ours
+has exactly two.
+
+`userdata` is left alone for two reasons: it is the user's data, and it is the
+reason going back to Android is a reflash rather than a wipe. A wipe-based
+installer forces a format on the way back — the phone returns to Android with a
+foreign filesystem in `p64` and Android can only offer to erase it.
+
+The cost of this choice: Android's own system image is replaced, so Android will
+not boot until `p61` is restored from the stock ROM (`fastboot flash system`).
+Data is unaffected either way.
+
+`boot.img` is an Android boot image (`ANDROID!` magic), not a raw
+`Image.gz-dtb`. mkbootimg parameters used by the port:
+
+| field | offset |
+|---|---|
+| base | 0x00000000 |
+| kernel | 0x00008000 |
+| ramdisk | 0x01000000 |
+| second | 0x00f00000 |
+| tags | 0x00000100 |
+| page size | 4096 |
+
+## Two ways in
+
+**fastboot** (`install.json`): `fastboot flash system`, `fastboot flash boot`.
+Fine from a PC, one image at a time.
+
+**Recovery zip** (`tools/romzip/`): one file, `adb sideload` from TWRP. It backs
+up `p58` to `/sdcard/wayne-backup/` first (that backup now survives, because
+`p64` is no longer written), checks the payload fits in `p61` *before* touching
+anything, writes boot, reads it back and compares md5, streams the root
+filesystem into `p61`, then reads the partition back at offset 512 and requires
+`EFI PART` — so a sparse payload or a truncated write cannot report success. It
+refuses to run on a device that is not a wayne, and refuses a payload that is
+not gzip.
+
+Sideload rather than "flash from internal storage" because internal storage is
+`p64`: reading a zip from the partition being written is a race, and USB
+streaming has no such problem.
+
+`tools/romzip/test.sh` covers all of it without a phone: it packs with the real
+packer, runs the real installer against fake partitions, and asserts that boot
+matches byte for byte, that a sentinel in `userdata` is untouched, that an
+oversized image is refused, and that the sparse refusal still bites.
+
+## Firmware
+
+Three kinds of blob exist for this phone, and they are not interchangeable:
+
+| kind | use on mainline |
+|---|---|
+| WCN3990 Wi-Fi/BT (`board-2.bin`, `firmware-5.bin`, `a512_zap.mbn`) | **needed**, works |
+| ADSP/CDSP (audio, sensors, modem DSP) | needed later, for audio |
+| HALs, vendor libs, Android services from `/vendor` | **useless**: no Android userspace on mainline |
+
+The Wi-Fi firmware is currently taken from the Mi A2 package. The board file
+(BDF) is the part that might be product-specific: flaky 5 GHz or reconnect
+crashes would point at the wrong BDF, not at the driver.
+
+## Kernel
+
+Two trees, kept in step:
+
+- `DevHamid/linux-sdm660` branch `wayne-cheip` — a fork of
+  `sdm660-mainline/linux` at tag `v7.2.15-sdm660` plus the wayne DTS. This is
+  where kernel work happens.
+- `devices/xiaomi-wayne/kernel/0001-*.patch` — the same change as a numbered
+  patch, so it can go upstream and so the package can build from either.
+
+Patch rules: one change per patch, header says what/why/how it was tested, and
+`git apply --check` before pushing.
+
+## Known hard parts
+
+- **No CPU frequency scaling.** Verified: no OPPs on the CPU nodes, no sdm660
+  entry in `qcom-cpufreq-nvmem`, no `clk-cpu-660.c` in the tree. The phone runs
+  at fixed clocks. See `CPUFREQ.md` for the full picture and the plan.
+- **CPU DVFS: SOLVED and proven on hardware (2026-12-17).** `schedutil` is live:
+  policy0 300 MHz–1.82 GHz, policy1 300 MHz–2.34 GHz; `dmesg` shows
+  `qcom-clk-cpu-osm-sdm660 179c0000.clock-controller: pwrcl/perfcl: enabled`.
+  The OSM no-TZ init path works on wayne, so PR239 + `0005-wayne-osm-no-tz` is
+  the correct, landed fix (`0004` + `0005` in `kernel/`). See `CPUFREQ.md`.
+- **Init is systemd, not OpenRC.** Verified on device: `/sbin/init ->
+  /usr/lib/systemd/systemd`. Package `depends` and hooks must use systemctl /
+  systemd units; an rc-update-only hook silently does nothing. The device
+  package now detects systemd and enables units accordingly.
+- **Console getty.** `getty@tty1.service` execs `agetty` (util-linux), absent in
+  this image; it failed `203/EXEC` → start-limit-hit → no text on the panel (the
+  "black screen after the boot log"). Fixed with a drop-in using busybox
+  `/sbin/getty` (`getty-tty1-busybox.conf`).
+- **Mobile data is the one real gap.** Modem QMI works (IMEI readable via
+  `qmicli -d qrtr://0 --dms-get-ids`), but ModemManager logs `Failed to find a
+  net port in the QMI modem` and `mmcli -L` is empty: rmnet needs IPA, and
+  mainline `drivers/net/ipa/` has no v2.x table (sdm660 = IPA v2.6L).
+- **Deep idle.** The `cpuidle.off=1` workaround has been **removed** (patch
+  0002 keeps only the retention idle state per CPU, so nothing cpuidle can
+  enter powers a CPU down; the flag is absent from the built images, verified
+  on runs 49783269058 and 49789998345). What remains is hardware proof: the
+  board must boot clean on the retention-only description across reboots, and
+  the standby-current drop must be measured. Deep cluster states return with
+  the PSCI power-domain series, not before.
+- **Modem.** The node, the firmware names and the rmtfs/qrtr plumbing all exist
+  and the built DTB is proven to carry them (run 49654958218; `FEATURES.md`).
+  What is missing is `ModemManager` in the image, and after that the SIM. Until
+  then this is a Wi-Fi tablet, not a phone.
+- **Panel variants.** The Mi A2 DTS lists one panel (Tianma TL060FVXS16-00).
+  If this phone shipped a BOE panel, the screen stays black on boot while
+  everything else works — that is the single most likely first-boot surprise.

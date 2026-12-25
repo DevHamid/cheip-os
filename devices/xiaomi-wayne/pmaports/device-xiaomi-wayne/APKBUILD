@@ -1,0 +1,195 @@
+# Maintainer: DevHamid <devhamid@users.noreply.github.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-xiaomi-wayne
+pkgdesc="Xiaomi Mi 6X"
+pkgver=0.1
+pkgrel=14
+url="https://cheipstudio.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+# The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
+# the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
+# file may be needed later; see README.md.
+#
+# modemmanager is the control plane for the modem: QMI over QRTR on the glink
+# IPCRTR edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
+# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is the
+# daemon, and without it the modem boots and answers nothing. The Alpine build
+# links libqrtr-glib, which is what makes it see the qrtr nodes at all. See
+# MODEM.md.
+#
+# The three *-openrc packages are listed by hand on purpose. Their APKINDEX
+# records carry install_if, but install_if did not fire in the image built by
+# apk-tools 3.0.12: run 49715404651 produced a rootfs with /usr/sbin/ModemManager
+# and no /etc/init.d/modemmanager, /etc/init.d/dbus or /etc/init.d/polkit
+# (verified by scanning the published image). soc-qcom-sdm660-rproc-openrc
+# depends on qcom-diag-openrc/rmtfs-openrc/tqftpserv-openrc the same way.
+#
+# qrtr is the package that carries qrtr-lookup and qrtr-cfg. It is here so the
+# first check on a flashed image - does the modem appear as a qrtr node at all -
+# is a command on the device and not an ad-hoc apk add.
+#
+# (No comments inside depends="" - abuild reads every word as a package name.)
+depends="
+	dbus-openrc
+	firmware-xiaomi-jasmine_sprout
+	firmware-qcom-adreno-a530
+	linux-xiaomi-wayne
+	mkbootimg
+	modemmanager
+	modemmanager-openrc
+	msm-firmware-loader
+	polkit-openrc
+	postmarketos-base
+	qrtr
+	soc-qcom-sdm660
+	soc-qcom-sdm660-rproc
+	bluez
+	bluez-openrc
+	wireless-regdb
+	wpa_supplicant
+	iw
+	v4l-utils
+	libcamera
+	libcamera-tools
+	i2c-tools
+	usbutils
+	evtest
+	libqmi
+	alsa-utils
+	strace
+	libdrm-tests
+	"
+# The init scripts exist but nothing links them into a runlevel, and
+# postmarketos-base enables only its own list (udev, sshd, logbookd, ...), so
+# the hook below is what makes the daemon start at boot instead of only on a
+# manual rc-service.
+install="$pkgname.post-install $pkgname.post-upgrade"
+makedepends="devicepkg-dev python3"
+source="deviceinfo
+	modules-initfs
+	getty-tty1-busybox.conf
+	wpa_supplicant-wlan0.conf
+	wayne-audio-route.sh
+	wayne-audio-route.service
+	wayne-audio-route.start
+	wayne-wifi-nm.sh
+	wayne-wifi-nm.start
+	shell.env
+	wayne-modem-watch
+	wayne-modem-watch.start
+	waydroid-wayne.sh
+	waydroid-wayne.start
+	80-wayne-iio.rules
+	cheip-iio
+	$pkgname.post-install
+	$pkgname.post-upgrade
+	https://gitlab.com/m.01001101.01010110/firmware-xiaomi-jasmine_sprout/-/raw/b23003b2a8fa8f71374c72d69cfdbfd048e63c33/board-2.bin
+	https://raw.githubusercontent.com/DevHamid/cheip-os/41d83ad25ebacf051a22fd362bdaface6fa262a4/devices/xiaomi-wayne/tools/wayne-wifi-bdf.py"
+sha512sums="13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
+063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
+0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
+c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad0492ff081365f558f43869ce3226f8180db7a29a177fab74  wpa_supplicant-wlan0.conf
+e4a7327d33934470545d52f654a3f58ff3322865a3306b362cfbe968140cda5bf86e9af0c1b46cb9962116476aa6a2a373bcde016361bcd3b943f5d6685b35f2  wayne-audio-route.sh
+a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468b6d2eb49df91127462b8802ece423466189526d6b0b63900  wayne-audio-route.service
+2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
+78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
+63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
+55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
+89ef83f4db28053871497442b0952600ca78bacce1911245d676907f923136aaa7f2e8f87d28dfc18712e0216db9cb7086dd76c9f967fa4f32c67324f7127d23  wayne-modem-watch
+4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
+e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
+e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
+4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
+c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
+141a511e3d95225d404d8dc78d12c2fd14a9efa035c596a954f83a62336f9b718e2aa3998d9a8cde2a8e663ca01cd645fae7b0cc080731f588aa1a5e0fd25ace  device-xiaomi-wayne.post-install
+ff9aa1ba36061700c318673319870c34f45d5e2eb9d1debbb0b3a6024ee0f16df3c766b5bd321dfa0abccf0ac94360d8da0b3ecf34a4516c15c5fa52b41c8  device-xiaomi-wayne.post-upgrade
+424d328ebc8cf56d2112f687ab4f175cdf97cb8eac37e9390b6aeee87c022c6b97b7ad29cb2a1b955a781df02a88cff900cd1495bbcda9029af86754289fefe4  board-2.bin
+a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py"
+
+build() {
+	# pmbootstrap downloads standalone remote sources into $srcdir but never
+	# creates $builddir (no tarball to extract). Create it so the patched
+	# board-2.bin has a directory to be written into.
+	mkdir -p "$builddir"
+	# Generate the world-regdomain WCN3990 board container at build time: copy
+	# the pinned stock jasmine board-2.bin, rewrite the bus=snoc,qmi-board-id=ff
+	# image's regdomain field (0x14) to 0x6C and recompute the u16-XOR checksum
+	# at 0x0a. The generator refuses to write when the XOR invariant is not
+	# 0xffff, and the sha256 byte check below fails the build loudly if the
+	# upstream vendor container ever changes (instead of silently shipping
+	# different calibration bytes).
+	python3 "$srcdir"/wayne-wifi-bdf.py patch "$srcdir"/board-2.bin \
+		"$builddir"/board-2.bin 'bus=snoc,qmi-board-id=ff' 0x6C
+	echo "f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c  $builddir/board-2.bin" | sha256sum -c -
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+	# systemd's getty@tty1 calls agetty (util-linux) which this image lacks, so
+	# the unit fails 203/EXEC and the panel stays black. Point it at busybox
+	# getty, which is present. See the file header for the on-device proof.
+	install -Dm644 "$srcdir"/getty-tty1-busybox.conf \
+		"$pkgdir"/etc/systemd/system/getty@tty1.service.d/busybox-getty.conf
+	# wpa_supplicant@wlan0 (template instance) drives wlan0; the stock
+	# wpa_supplicant.service (-u) only provides D-Bus and leaves the radio
+	# unmanaged. Verified on device: with this config wpa_cli scans 5 APs.
+	install -Dm600 "$srcdir"/wpa_supplicant-wlan0.conf \
+		"$pkgdir"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+	# Speaker route: the sdm660 machine driver has no default FE->BE route, so
+	# MultiMedia1 refuses to open until PRI_MI2S_RX is enabled. Verified on
+	# device: with this route the owner heard sound from the speaker.
+	install -Dm755 "$srcdir"/wayne-audio-route.sh \
+		"$pkgdir"/usr/libexec/wayne-audio-route.sh
+	install -Dm644 "$srcdir"/wayne-audio-route.service \
+		"$pkgdir"/etc/systemd/system/wayne-audio-route.service
+	# Renderer choice: Skia OpenGL when the shell carries it, FemtoVG after one
+	# GPU failure, the CPU after two. FemtoVG misplaces glyphs on freedreno and
+	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
+	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
+	# userdata partition (mounted outside /var/lib/waydroid/data), a
+	# sanitised /proc/cmdline for the bootloader's charger mode. Idempotent,
+	# re-run before waydroid-container starts.
+	install -Dm755 "$srcdir"/waydroid-wayne.sh \
+		"$pkgdir"/usr/libexec/waydroid-wayne.sh
+	# This image boots busybox init with OpenRC services (/sbin/init is busybox,
+	# /etc/init.d/local is an OpenRC script), so the systemd units above never
+	# run. /etc/init.d/local executes every /etc/local.d/*.start at boot: that is
+	# where the audio route and the Waydroid settings actually get applied.
+	install -Dm755 "$srcdir"/waydroid-wayne.start \
+		"$pkgdir"/etc/local.d/waydroid-wayne.start
+	install -Dm755 "$srcdir"/wayne-audio-route.start \
+		"$pkgdir"/etc/local.d/wayne-audio-route.start
+	# One owner for wlan0: NetworkManager gets the credentials the standalone
+	# supplicant was using, and the supplicant stops holding the device.
+	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
+		"$pkgdir"/usr/libexec/wayne-wifi-nm.sh
+	install -Dm755 "$srcdir"/wayne-wifi-nm.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-nm.start
+	# Auto-rotate: the motion sensors sit behind the ADSP (qcom-smgr) and have
+	# no in_accel_x_raw, so the shell reads their IIO buffer through
+	# /dev/iio:deviceN as the user cheip (group wheel). The kernel creates those
+	# nodes root-only and nothing in the image made them reachable, so the
+	# shell's buffered reader opened nothing and auto-rotate never moved -
+	# silently, with no line in /var/log/cheip-shell.log. The rule is
+	# group-scoped (never world-readable) and matches only qcom-smgr-*; the
+	# helper makes the buffer attributes writable for the same group, because
+	# the char device alone is not enough. See PROGRESS.md.
+	install -Dm644 "$srcdir"/80-wayne-iio.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-wayne-iio.rules
+	install -Dm755 "$srcdir"/cheip-iio \
+		"$pkgdir"/usr/libexec/cheip/cheip-iio
+	# World-regdomain WCN3990 board file, generated at build time from the
+	# pinned jasmine board-2.bin (see build()). Private install path: device
+	# package owns /usr/share/wayne/ath10k/board-2.bin; the jasmine firmware
+	# package owns /lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin, which we
+	# do not declare here to avoid an apk file conflict. The .install hook
+	# overlays it (post-install + post-upgrade).
+	install -Dm644 "$builddir"/board-2.bin \
+		"$pkgdir"/usr/share/wayne/ath10k/board-2.bin
+}

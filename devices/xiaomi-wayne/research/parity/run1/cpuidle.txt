@@ -1,0 +1,2 @@
+state0 name=WFI usage=192995 time=320398578
+state1 name=cpu-sleep-0-0 usage=2866657 time=72397432659

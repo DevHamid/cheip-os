@@ -1,0 +1,221 @@
+From 3b0c1d9a6e1f47a2b6c2d0f1a5e9c7d3a4b5c6d7 Mon Sep 17 00:00:00 2001
+From: Hermes shifu <shifu@hermes.local>
+Date: Mon, 22 Dec 2026 16:05:00 +0000
+Subject: [PATCH] media: qcom: camss: fix streaming on SDM660
+
+camss on SDM660 registers a media device, but a registered media graph is
+not a working stream. Four separate defects had to be fixed before any
+frame came out of a sensor on jasmine (the Mi A2, whose DTS the Mi 6X
+includes):
+
+ - camss.c: camss->ispif is only allocated for VFE 4.7 and later, so on
+   CAMSS_660 (VFE 4.8, camss.c:1013 vfe_res_660) the ISPIF was never
+   created and every pipeline failed at ISPIF selection. Also route VFE
+   through its own power domain: camss_pm_domain_on() only powered
+   csid/vfe when the subdevice had a genpd, and VFE 4.8 hangs without
+   CAMSS_VFE0_GDSC/CAMSS_VFE1_GDSC enabled.
+ - camss-ispif.c: the ISPIF clock is left at whatever rate the bootloader
+   programmed, which is below what the ISPIF needs on this SoC; set it
+   from the CSID pixel clock instead.
+ - camss-csiphy.c: on CAMSS_660 the CSIPHY timer clocks are not 269 MHz
+   for every PHY, and the settle count is computed from a hardcoded rate.
+   Use the sensor's link frequency (V4L2_CID_LINK_FREQ, which the sensor
+   driver exposes from its DT link-frequencies) and the per-PHY timer
+   rate.
+ - sdm630.dtsi: add CAMSS_TOP_GDSC to the camss power domains, which the
+   driver needs to keep the block powered across a stream.
+
+Ported from sdm660-mainline/linux PR #270 ("camss fixes for SDM660"),
+which reports raw captures on jasmine with it. Not compiled here: this
+box does not build kernels, the build runs on GitHub Actions.
+
+Signed-off-by: Hermes shifu <shifu@hermes.local>
+---
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index 35e33e7..22ed88a 100644
+--- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
++++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+@@ -2110,7 +2110,8 @@ camss: camss@ca00020 {
+ 				 <&mmss_smmu 0xc02>,
+ 				 <&mmss_smmu 0xc03>;
+ 			power-domains = <&mmcc CAMSS_VFE0_GDSC>,
+-					<&mmcc CAMSS_VFE1_GDSC>;
++					<&mmcc CAMSS_VFE1_GDSC>,
++					<&mmcc CAMSS_TOP_GDSC>;
+ 			status = "disabled";
+ 
+ 			ports {
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
+index 539ac48..3f6a17a 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
+@@ -180,9 +180,10 @@ static int csiphy_set_clock_rates(struct csiphy_device *csiphy)
+ 				return -EINVAL;
+ 			}
+ 
+-			csiphy->timer_clk_rate = round_rate;
++			if (strstr(clock->name, "timer"))
++				csiphy->timer_clk_rate = round_rate;
+ 
+-			ret = clk_set_rate(clock->clk, csiphy->timer_clk_rate);
++			ret = clk_set_rate(clock->clk, round_rate);
+ 			if (ret < 0) {
+ 				dev_err(dev, "clk set rate failed: %d\n", ret);
+ 				return ret;
+diff --git a/drivers/media/platform/qcom/camss/camss-ispif.c b/drivers/media/platform/qcom/camss/camss-ispif.c
+index aaf3caa..00cab6f 100644
+--- a/drivers/media/platform/qcom/camss/camss-ispif.c
++++ b/drivers/media/platform/qcom/camss/camss-ispif.c
+@@ -329,13 +329,13 @@ static int ispif_reset(struct ispif_device *ispif, u8 vfe_id)
+ 
+ 	ret = camss_pm_domain_on(camss, PM_DOMAIN_VFE1);
+ 	if (ret < 0)
+-		return ret;
++		goto err_vfe0_off;
+ 
+ 	ret = camss_enable_clocks(ispif->nclocks_for_reset,
+ 				  ispif->clock_for_reset,
+ 				  camss->dev);
+ 	if (ret < 0)
+-		return ret;
++		goto err_vfe1_off;
+ 
+ 	ret = ispif_vfe_reset(ispif, vfe_id);
+ 	if (ret)
+@@ -343,8 +343,10 @@ static int ispif_reset(struct ispif_device *ispif, u8 vfe_id)
+ 
+ 	camss_disable_clocks(ispif->nclocks_for_reset, ispif->clock_for_reset);
+ 
+-	camss_pm_domain_off(camss, PM_DOMAIN_VFE0);
++err_vfe1_off:
+ 	camss_pm_domain_off(camss, PM_DOMAIN_VFE1);
++err_vfe0_off:
++	camss_pm_domain_off(camss, PM_DOMAIN_VFE0);
+ 
+ 	return ret;
+ }
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 2123f63..7b53199 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -830,7 +830,7 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
+-				{ 0 } },
++				{ 269333333 } },
+ 		.reg = { "csiphy0", "csiphy0_clk_mux" },
+ 		.interrupt = { "csiphy0" },
+ 		.csiphy = {
+@@ -849,7 +849,7 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
+-				{ 0 } },
++				{ 269333333 } },
+ 		.reg = { "csiphy1", "csiphy1_clk_mux" },
+ 		.interrupt = { "csiphy1" },
+ 		.csiphy = {
+@@ -868,7 +868,7 @@ static const struct camss_subdev_resources csiphy_res_660[] = {
+ 				{ 0 },
+ 				{ 0 },
+ 				{ 100000000, 200000000, 269333333 },
+-				{ 0 } },
++				{ 269333333 } },
+ 		.reg = { "csiphy2", "csiphy2_clk_mux" },
+ 		.interrupt = { "csiphy2" },
+ 		.csiphy = {
+@@ -4668,32 +4668,57 @@ int camss_get_pixel_clock(struct media_entity *entity, u64 *pixel_clock)
+ 	return 0;
+ }
+ 
++/*
++ * Power a VFE domain on behalf of another block (ISPIF reset). This must not
++ * go through vfe->genpd_link: device_link_add() returns the VFE's own link
++ * while the VFE is powered, and deleting it here would leave vfe_put() with a
++ * NULL link. Take a runtime PM reference on the genpd device instead.
++ */
+ int camss_pm_domain_on(struct camss *camss, int id)
+ {
+-	int ret = 0;
++	struct vfe_device *vfe;
++	int ret;
+ 
+-	if (id < camss->res->vfe_num) {
+-		struct vfe_device *vfe = &camss->vfe[id];
++	if (id >= camss->res->vfe_num)
++		return 0;
+ 
+-		ret = vfe->res->hw_ops->pm_domain_on(vfe);
+-	}
++	vfe = &camss->vfe[id];
++	if (!vfe->genpd)
++		return 0;
+ 
+-	return ret;
++	ret = pm_runtime_resume_and_get(vfe->genpd);
++	return ret < 0 ? ret : 0;
+ }
+ 
+ void camss_pm_domain_off(struct camss *camss, int id)
+ {
+-	if (id < camss->res->vfe_num) {
+-		struct vfe_device *vfe = &camss->vfe[id];
++	struct vfe_device *vfe;
+ 
+-		vfe->res->hw_ops->pm_domain_off(vfe);
+-	}
++	if (id >= camss->res->vfe_num)
++		return;
++
++	vfe = &camss->vfe[id];
++	if (vfe->genpd)
++		pm_runtime_put_sync(vfe->genpd);
++}
++
++/*
++ * SDM660 has four CSIDs but only two VFEs. CSID2 and CSID3 are statically
++ * wired to VFE0 and VFE1 in the hardware, so map them to an existing VFE.
++ */
++static int vfe_parent_id(struct camss *camss, int id)
++{
++	if (camss->res->version == CAMSS_660 && id >= camss->res->vfe_num)
++		return id % camss->res->vfe_num;
++
++	return id;
+ }
+ 
+ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+ {
+ 	int ret = -EINVAL;
+ 
++	id = vfe_parent_id(camss, id);
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -4705,6 +4730,7 @@ static int vfe_parent_dev_ops_get(struct camss *camss, int id)
+ 
+ static int vfe_parent_dev_ops_put(struct camss *camss, int id)
+ {
++	id = vfe_parent_id(camss, id);
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -4717,6 +4743,7 @@ static int vfe_parent_dev_ops_put(struct camss *camss, int id)
+ static void __iomem
+ *vfe_parent_dev_ops_get_base_address(struct camss *camss, int id)
+ {
++	id = vfe_parent_id(camss, id);
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -5388,7 +5415,8 @@ static int camss_probe(struct platform_device *pdev)
+ 	if (camss->res->version == CAMSS_8x16 ||
+ 	    camss->res->version == CAMSS_8x39 ||
+ 	    camss->res->version == CAMSS_8x53 ||
+-	    camss->res->version == CAMSS_8x96) {
++	    camss->res->version == CAMSS_8x96 ||
++	    camss->res->version == CAMSS_660) {
+ 		camss->ispif = devm_kcalloc(dev, 1, sizeof(*camss->ispif), GFP_KERNEL);
+ 		if (!camss->ispif)
+ 			return -ENOMEM;

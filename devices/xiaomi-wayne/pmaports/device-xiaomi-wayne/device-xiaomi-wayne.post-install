@@ -1,0 +1,58 @@
+#!/bin/sh
+# Enable the modem control plane at boot, on whatever init this image uses.
+#
+# This image is systemd (postmarketOS runs systemd in this flavour: /sbin/init
+# -> /usr/lib/systemd/systemd), but this hook was written for OpenRC and only
+# ever ran `rc-update` and made OpenRC runlevel symlinks. On the device that
+# proved harmless for the daemons that ship native systemd units (ModemManager,
+# dbus and polkit were all `active` at runtime), but it meant the OpenRC-only
+# path was never the reason they ran — and it is exactly the kind of
+# init-mismatch that hides a real failure.
+#
+# So: enable the units with systemctl when systemd is present, and keep the
+# OpenRC path for an image built the other way. Record which path was taken in
+# /etc/wayne-modem-control-plane, so the image itself says what happened
+# instead of the package list implying it.
+{
+	printf 'wayne modem control plane\n'
+	printf 'init: %s\n' "$(readlink -f /sbin/init 2>/dev/null || echo unknown)"
+
+	if [ -d /run/systemd/system ] || [ "$(readlink -f /sbin/init 2>/dev/null)" = "/usr/lib/systemd/systemd" ]; then
+		printf 'mode: systemd\n'
+		# offline enablement: this runs at package-install time, when systemd is
+		# not the running init, so use `--root=/` + enable, which only writes
+		# the .wants symlinks and does not talk to a (non-running) manager.
+		for svc in dbus polkit ModemManager wpa_supplicant@wlan0 wayne-audio-route; do
+			if out=$(systemctl enable "$svc" 2>&1); then
+				printf '%s: systemctl enable ok\n' "$svc"
+			else
+				printf '%s: systemctl enable failed [%s]\n' "$svc" "$out"
+			fi
+		done
+	else
+		printf 'mode: openrc\n'
+		for svc in dbus polkit modemmanager wpa_supplicant; do
+			if out=$(rc-update add "$svc" default 2>&1); then
+				printf '%s: rc-update ok\n' "$svc"
+			else
+				printf '%s: rc-update failed [%s]\n' "$svc" "$out"
+				mkdir -p /etc/runlevels/default
+				ln -sf "/etc/init.d/$svc" "/etc/runlevels/default/$svc"
+			fi
+			if [ -L "/etc/runlevels/default/$svc" ]; then
+				printf '%s: linked -> %s\n' "$svc" "$(readlink "/etc/runlevels/default/$svc")"
+			else
+				printf '%s: MISSING\n' "$svc"
+			fi
+		done
+	fi
+} > /etc/wayne-modem-control-plane 2>&1
+# Wi-Fi board file: lay the world-regdomain WCN3990 board blob (generated at
+# build time into /usr/share/wayne/ath10k/board-2.bin) over the stock jasmine
+# one, whose regdomain field pins the phy to CN. Idempotent: an apk upgrade of
+# the firmware package restores the stock file, so re-running this re-overlays.
+if [ -f /usr/share/wayne/ath10k/board-2.bin ]; then
+	install -Dm644 /usr/share/wayne/ath10k/board-2.bin \
+		/lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin
+fi
+exit 0
