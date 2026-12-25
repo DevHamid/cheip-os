@@ -31,5 +31,8 @@ t = re.sub(r'sha512sums="[^"]*"', 'sha512sums=""', t, flags=re.S)
 open(a, "w").write(t)
 PY
 mkdir -p "$PMA/device/testing/device-xiaomi-wayne"
-cp "$DEV"/pmaports/device-xiaomi-wayne/* "$PMA/device/testing/device-xiaomi-wayne/"
+# -r: the package carries directories (ucm2/ for the codec routes), and a
+# plain cp of a glob dies with "omitting directory" and fails the whole image
+# build at the prepare step.
+cp -r "$DEV"/pmaports/device-xiaomi-wayne/* "$PMA/device/testing/device-xiaomi-wayne/"
 echo "prepared: $DST"; grep -n -A8 '^source=' "$A"
