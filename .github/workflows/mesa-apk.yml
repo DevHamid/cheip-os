@@ -131,14 +131,15 @@ jobs:
         run: |
           set -euo pipefail
           ROOTFS=$PWD/rootfs
-          # abuild writes arch-less package names (mesa-26.3.3-r100.apk) under
-          # $HOME/packages/<repo>/<arch>/ where <repo> defaults to $USER, so the
-          # directory is .../packages/abuilder/aarch64 — search instead of
-          # assuming the arch-only level.
-          mapfile -t APKS < <(find "$ROOTFS/home/abuilder/packages" -type f -name 'mesa-*.apk' \
-            ! -name 'mesa-dbg-*' -print | sort)
+          # abuild writes arch-less names (mesa-26.3.3-r100.apk) into
+          # REPODEST, which in current abuild defaults to
+          # ~/.local/share/abuild/<repo>/<arch> (repo defaults to $USER) — not
+          # ~/packages as older versions did. Search the whole home tree for
+          # *.apk rather than hardcoding the layout.
+          mapfile -t APKS < <(find "$ROOTFS/home/abuilder" -type f -name 'mesa-*.apk' \
+            ! -name 'mesa-dbg-*' ! -path '*/src/*' ! -path '*/pkg/*' -print | sort)
           if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::no mesa-*.apk under $ROOTFS/home/abuilder/packages; check build.log for '>>> mesa:' failures"
+            echo "::error::no mesa-*.apk under $ROOTFS/home/abuilder; check build.log for '>>> mesa:' failures"
             find "$ROOTFS/home/abuilder" -maxdepth 6 -type d 2>/dev/null || true
             exit 1
           fi
