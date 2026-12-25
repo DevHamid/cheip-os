@@ -3473,6 +3473,25 @@ the root `mount` (15 s). A stuck probe is killed; the initramfs then reaches
 `fail_halt_boot()` → `debug_shell()` → telnetd on 172.16.42.1:23 within ~40 s
 instead of wedging forever.
 
+**Update (t_10d66ac6): the incident reconstructed from the surviving logs.**
+`notes/2026-12-22-initramfs-wedge-analysis.md` builds the UTC timeline from the
+state DB captures (the reboot command at 14:06:11Z, the clean unmount tail at
+20 473.92 s, the 14:27Z power-cycle, the 15:08Z reboot that destroyed the last
+copy of the log) and ranks the hypotheses. Two corrections to this entry:
+- The wedge is **not** attributable to a missing pstore: the DTB in `p58.img`
+  carries `ramoops@a0000000` and the kernel binds it (`pstore: Registered
+  ramoops as persistent store backend`). What was missing was the *trigger*
+  (no panic for a D-state hang, now `hung_task_panic=1`) and the fact that the
+  only recovery, a hard power-off, wipes DRAM.
+- The initramfs progress lines are level 6 (`LOG_USER|INFO`) while the cmdline
+  pins `loglevel=4`, so they never reached `tty0` or the ramoops console zone:
+  the panel was as blind as the log. Emitting the stage markers at `KERN_ERR`
+  is a one-line fix.
+Still not proven: where the wedge sat. The `port 22/23 open` probe from
+14:12:50Z is internally contradictory (`0 interface(s)`) and is excluded as
+stage evidence; `telnet 172.16.42.1 23` before power-cycling is the zero-cost
+discriminator next time.
+
 Offline verification this run:
 - Patch applies cleanly to pmaports main (`git apply --check OK` against a
   pristine copy of the shipped initramfs; regenerated diff applied to a fresh

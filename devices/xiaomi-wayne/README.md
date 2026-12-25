@@ -174,6 +174,7 @@ sh devices/xiaomi-wayne/build.sh "$(pmbootstrap config aports)" "$PWD"
 | `TECHNICAL.md` | partitions, offsets, build chain, firmware, hard parts |
 | `CHANGELOG.md` | plain-language history for whoever owns the phone |
 | `PROGRESS.md` | dated log with run numbers — what was proven, and when |
+| `notes/` | focused forensic notes, one incident each (e.g. `2026-12-22-initramfs-wedge-analysis.md`: the warm-reboot wedge timeline, ranked hypotheses and instrumentation gaps) |
 | `CPUFREQ.md` | the missing CPU frequency scaling, verified and planned |
 | `PARITY-MATRIX.md` | the Android-parity scorecard: 20 tiles + system items, per-tile PASS/FAIL/WARN and the parity level reached |
 | `tools/parity/` | the parity checker adapted for the SSH path, plus the buffered-IIO sensor reader it needs |
