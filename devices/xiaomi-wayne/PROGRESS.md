@@ -40,6 +40,9 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 | 51674982154 | Port images | `devices: xiaomi-wayne`, `ui: none`, main `f3fe8a5` | the same camera stack after it merged (PR #19), plus 0010/0011 and the duplicate-`CONFIG_I2C_QCOM_CCI` fix | **pending** in the run log when the camera entry below was written — see the entry for the outcome |
 | 51675420770 | DTS check | `t_a713f849-camera-dts` `35977b9` | compile the wayne DTB with the camera nodes in the kernel fork (`DevHamid/linux-sdm660`) | **success** — `DTC arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dtb`, 10.01 s, 65,453 B; the run's decompiled `wayne.dts` carries camss/cci `okay` and all three sensor nodes |
 | 51631780871 | Shell (test e screenshot) | `feat/screen-off-control` `20f97cf` | screen-off control + the `ctl_rotate` test-module fix | **success** — `cargo test --lib`: 144 passed, 0 failed, 1 ignored (the 10 `screenoff` tests among them); screenshots rendered, `screens` artifact 13,970,510 B |
+| 51770544731 | Port images | `fix/camss-sdm660-vfe-vbif` `a8fabf5` | first VFE VBIF attempt | **cancelled** — before the kernel step: the patch would have mapped the VBIF region once per VFE, and `devm_platform_ioremap_resource_byname()` rejects the second claim with `-EBUSY`, taking camss down instead of fixing it |
+| 51772559643 | Port images | `fix/camss-sdm660-vfe-vbif` `8032979` | same, after mapping the shared block with `devm_ioremap()` | **cancelled** — before the kernel step: `camss-vfe-vbif.c` used `ARRAY_SIZE` without including `<linux/kernel.h>` |
+| 51773730647 | Port images | `fix/camss-sdm660-vfe-vbif` `a9bce85` | the image to test: 0019 (DT region + binding) and 0020 (driver) | **pending** when this entry was written |
 
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
@@ -4014,3 +4017,48 @@ reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
   card is the verification gate and an unverified p58/p61 write is exactly what
   the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
   after the image is coherent.
+
+## 25 December 2026 — camera: the VFE write master overflows because nothing ever programs the VBIF (t_554e7930)
+
+The previous card proved the receive chain and then died on the write side. What
+the 24 Dec image shows while streaming (evidence `camera-capture-2026-12-25/`,
+PR #41): `VIDIOC_STREAMON` accepted, 30 fps of `RDIn_SOF`, `IMAGE_MASTER_0_BUS_OVERFLOW`
+(`VFE_0_IRQ_STATUS_1` bit 9) on **every** frame — 30 times in 5 s on VFE0, 153 in
+8 s on VFE1 — and never `IMAGE_MASTER_n_PING_PONG` (status0 bit 8) or
+`IMAGE_COMPOSITE_DONE_n`. The frame buffer stays empty and streamoff ends in
+`VFE halt timeout` because the write master never idles. Both VFEs do it, so it
+is not the VFE0 power domain.
+
+Frames reach the write master and nothing drains them. On SDM660 the VFE's AXI
+path goes through a VBIF block at `0xca40000`: the vendor device tree maps it as
+the second reg of each VFE node (`reg-names = "vfe", "vfe_vbif"`) and
+`msm_isp47_init_hardware_reg()` writes qos-regs, ds-regs **and** vbif-regs before
+every stream, then `BUS_CFG = 0x101`. camss has the qos and ds values hardcoded
+in `camss-vfe-4-8.c` and they match the vendor ones — but on `CAMSS_660` it never
+maps or programs the VBIF: `vfe_res_660` has no `has_vbif`, and
+`vfe_vbif_apply_settings()` is only reached from the VFE 4.1 path.
+
+Ruled out on the device first: no SMMU/IOMMU fault lines anywhere and an empty
+`/sys/kernel/debug/iommu/`, so the buffer IOVA is not being rejected; the VBIF
+clocks are already in `vfe_res_660` and enabled (50000 Hz each, 0 users when
+idle). Missing interconnect votes stay a hypothesis for a later patch — they
+would slow the path down, not stop it.
+
+Two patches, one change each:
+
+- **0019** — `sdm630.dtsi` gains `<0x0ca40000 0x3000>` and `"vfe_vbif"` on the
+  camss node, and the sdm660-camss binding gains the 15th reg and the name.
+- **0020** — `has_vbif`/`vbif_name` on both `vfe_res_660` entries,
+  `vfe_vbif_apply_settings()` made per-SoC (the existing MSM8939 pair, the
+  SDM660 triple from the vendor tree), applied from `vfe_set_qos()` in
+  `camss-vfe-4-8.c`. The block is shared by both VFEs, so it is mapped with
+  `devm_ioremap()` — claiming it per VFE would fail `-EBUSY` and take camss
+  down; the first draft of the patch did exactly that and was caught before it
+  reached a build (run 51770544731 cancelled).
+
+Run **51773730647** builds it. Next step is on the phone: flash the run's
+`wayne-boot.img` (boot partition only, `system`/`userdata` untouched — the rootfs
+is unchanged, the patches touch no struct a module sees), then
+`reset-camss.sh` + `capture-frame.sh` and look at `/tmp/cam/frame.raw`: it must be
+24,321,024 B (4032x3016 `SRGGB10P`). If the buffer is still empty, the next
+suspect is the missing interconnect vote (`vfe-mem`), not the VBIF.

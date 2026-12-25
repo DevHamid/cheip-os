@@ -89,6 +89,55 @@ probe and no frame is claimed here.
 4. **Then** the other two slots, and separately autofocus (DW9763), EEPROM,
    flash and libcamera integration.
 
+## The VFE VBIF: why the write master overflows (patches 0019, 0020)
+
+Evidence: `evidence/camera-capture-2026-12-25/` and PR #41.
+
+What the 2026-12-24 image proved: the whole receive side works. `imx486 1-0010`
+→ `msm_csiphy1` → `msm_csid1` → `msm_ispif1` → `msm_vfe0_rdi0`, 30 fps of SOF,
+`VIDIOC_STREAMON` accepted. The VFE RDI then takes its register update and its
+write master overflows on **every** frame (`VFE_0_IRQ_STATUS_1` bit 9,
+`IMAGE_MASTER_0_BUS_OVERFLOW`; 30 times in 5 s on VFE0, 153 in 8 s on VFE1,
+sometimes with the bus-error bit 4). No `IMAGE_MASTER_n_PING_PONG` and no
+`IMAGE_COMPOSITE_DONE_n` ever arrive, the frame buffer stays empty, and
+streamoff ends in `VFE halt timeout` because the write master never idles.
+Both VFEs do it, so it is not the VFE0 power domain.
+
+Reading: frames reach the write master and nothing drains them to memory. The
+VFE's AXI path does not go straight to the NoC — it goes through a VBIF block
+at `0xca40000`, which the vendor device tree maps as the second reg of each VFE
+node and the vendor ISP driver programs before every stream:
+
+```
+reg = <0xca10000 0x4000>, <0xca40000 0x3000>;
+reg-names = "vfe", "vfe_vbif";
+vbif-entries = <3>;  vbif-regs = <0x124 0xac 0xd0>;
+                     vbif-settings = <0x3 0x40 0x1010>;
+```
+
+(`sdm660-camera.dtsi`; trinket and qm215 carry the same `0x124` value.)
+`msm_isp47_init_hardware_reg()` writes qos-regs, ds-regs and then vbif-regs
+before setting `BUS_CFG = 0x101`. camss has the qos and ds values hardcoded in
+`camss-vfe-4-8.c` and they match the vendor ones, but it never maps or programs
+the VBIF on `CAMSS_660`: `vfe_res_660` has no `has_vbif`, and
+`vfe_vbif_apply_settings()` is only reached from the VFE 4.1 path.
+
+So: `0019` adds the region to `sdm630.dtsi` and to the sdm660-camss binding,
+`0020` sets `has_vbif`/`vbif_name` on both `vfe_res_660` entries, selects the
+settings per SoC, and applies them from `vfe_set_qos()` in
+`camss-vfe-4-8.c` — the hook the VFE 4.1 path already uses.
+
+Ruled out before writing the patch, from the device itself: no SMMU/IOMMU fault
+lines anywhere in the ring buffer and an empty `/sys/kernel/debug/iommu/`, so
+the buffer IOVA is not being rejected; the VBIF clocks (`vfe_ahb`/`vfe_axi` =
+`CAMSS_VFE_VBIF_AHB_CLK`/`CAMSS_VFE_VBIF_AXI_CLK`) are already in
+`vfe_res_660` and enabled. Missing interconnect votes (`vfe_res_660` has no
+`icc_res`, unlike sm6150) stay a hypothesis for a later patch: it would slow the
+path down, not stop it.
+
+Acceptance is unchanged: one non-empty `/tmp/cam/frame.raw` of 24,321,024 B
+(4032x3016 `SRGGB10P`).
+
 ## Blocked vs unwritten
 
 - **No longer unwritten:** the drivers and the board DT are in the tree and in

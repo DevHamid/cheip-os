@@ -6,6 +6,33 @@ the phone.
 
 ---
 
+## 25 December 2026 — the camera stops at the last stage: a part of the chip is never switched on (new image, needs a flash)
+
+- **The picture arrives and then goes nowhere.** On the camera image from
+  24 December, pressing the shutter starts the sensor, the camera pipeline runs
+  at a full 30 frames per second, and the very last stage — the one that writes
+  the picture into memory — fails on every single frame. The memory buffer stays
+  empty and the driver gives up. Everything before that stage is fine, so this is
+  not a wiring, power or sensor problem.
+- **Why: a "traffic controller" inside the camera block was never configured.**
+  Before frames can be written to memory they pass through a small block that
+  decides how that traffic goes out. On this phone's chip that block exists and
+  the phone's factory software configures it before every capture — but the
+  Linux driver does not even know where it is for this chip, so it never touches
+  it. Frames queue up at the exit and are dropped.
+- **What changed:** two kernel patches (one adds the missing block to the phone's
+  hardware description, one teaches the driver to configure it), built into a new
+  image. Nothing else about the phone is touched: no sensor driver, no UI, no
+  setting.
+- **What it needs from you:** a flash of the boot image only, at the handset, in
+  fastboot — your system and data partitions are not touched, and the image is
+  otherwise the same as what is on the phone now. Then one capture test tells us
+  whether the frame lands: either a 24 MB raw picture appears, or it still fails
+  and the next suspect is the memory-bandwidth setting for that path.
+- **Nothing was written to the phone and nothing was rebooted from my side.**
+
+---
+
 ## 25 December 2026 — Bluetooth can't be used yet: the phone is running two builds at once
 
 - **The Bluetooth chip itself is healthy.** On the current boot the phone wakes the
