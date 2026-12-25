@@ -44,6 +44,21 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-25 — Audio: route matrix + UCM audit (card `t_6ea77747`, offline)
+
+**Source (image-independent).** Read from the audited trees, not from memory:
+- `sdm660-mainline/linux` at `v7.2.15-sdm660`: no `CONFIG_SND_SOC_SDM660` and no `sound/soc/qcom/sdm660.c`; the sdm660 machine driver is `sound/soc/qcom/sm8250.c` line 213 (`qcom,sdm660-sndcard`, gated by `CONFIG_SND_SOC_SM8250`).
+- pmaports `main` `device/testing/linux-postmarketos-qcom-sdm660/config-postmarketos-qcom-sdm660.aarch64` (Linux/arm64 7.2.15, fetched live from gitlab.nura.eco project 226): `CONFIG_SND_SOC_SM8250=m`, `CONFIG_SND_SOC_TAS2557=m`, MSM8916 WCD analog/digital, QDSP6, SDM660 LPI pinctrl; `WCD9335`/`WSA881X` off. The machine driver is built as a module. (The older 7.0.14 pmaports snapshot carries `SDM660_INT=m` instead — applying it to the 7.2.15 tree drops the unknown symbol and yields a kernel with **no machine driver at all**, matching the `--- no soundcards ---` seen on 2026-12-25.)
+- Card id derivation: `model = "Xiaomi Mi 6X` → id `X6X` (`sound/core/init.c` last-word rule); deterministic across boots.
+
+**Offline result.**
+- Route matrix in `research/AUDIO-ROUTES.md`: speaker (proven audible 2026-12-20 via `PRI_MI2S_RX`→TAS2557); earpiece/headphones/mic/headset jack/call derived with exact control names and enum values from `q6routing.c`, `q6afe-dai.c`, `msm8916-wcd-{analog,digital}.c` and the DTS links. Every `cset` line in the new UCM profile was checked verbatim against a profile sdm660-mainline ships for the same codec family (jasmine/clover/lavender/tulip) — none invented.
+- `wayne-audio-route.sh` rewritten: name-based `amixer cset`, speaker + capture chain, guarded so a missing control never fails boot. Old names (`ADC2 MUX AMIC2`, `Digital DEC MUX`, `MultiMedia1 Mixer PRI_MI2S TX`) do not exist on the card — they were silent no-ops.
+- UCM shipped on the real probe path: `ucm2/conf.d/sdm660/Xiaomi Mi 6X.conf` → `ucm2/Xiaomi/wayne/wayne.conf` + `HiFi.conf` (Speaker, Earpiece, Headphones, Mic, Headset Mic; jack control `Headset Jack`). Old `ucm2/X6X/HiFi.conf` was unreachable (alsa-lib probes `conf.d/<driver>/<longname>.conf`, never `ucm2/<id>`) and not UCM2 syntax.
+- APKBUILD pkgrel 14→15; `alsa-ucm-conf-qcom-sdm660` added to depends; sha512sums refreshed. Branch `audio/wayne-routes-t_6ea77747` on `DevHamid/cheip-os`, not yet pushed.
+
+**Blocked (needs the owner).** The phone runs ImmortalWrt 25.12.1 (LKGeek 4.19, `/dev/mmcblk0p61`); there is no `pmOS_boot`/`pmOS_root` partition, so nothing in this card can be verified live until a mainline image is built and flashed. Checklist tile 9 stays **partial** (speaker only). Gaps G1–G6 in the research doc; the live recipe (amixer/arecord/alsaucm/evtest steps) is ready to paste the moment the card boots.
+
 ## 2026-12-25 — the net-port gate answered from source; SIM/SMS proven over `qrtr://0` (card `t_d0c042a3`)
 
 Two results from different images; they are kept separate on purpose.

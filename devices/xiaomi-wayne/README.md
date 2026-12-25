@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — Cheip OS shell runs on mainline `7.2.15-sdm660` with the Skia renderer on Adreno 512 (freedreno FD512); hardware verified on 2026-12-24: display/touch, GPU, CPU/GPU DVFS, battery + charging, Bluetooth controller (hci0), speaker playback, Waydroid Android on freedreno. Open: Wi-Fi/BT data path, audio capture, camera capture, cellular (IPA v2.6L), suspend, sandboxed-Play image — see `PROGRESS.md`. |
+| Status | **port** — Cheip OS shell runs on mainline `7.2.15-sdm660` with the Skia renderer on Adreno 512 (freedreno FD512); hardware verified on 2026-12-24: display/touch, GPU, CPU/GPU DVFS, battery + charging, Bluetooth controller (hci0), speaker playback, Waydroid Android on freedreno. Audio: ALSA card `X6X` (sdm660-sndcard via `sm8250.c`, built `CONFIG_SND_SOC_SM8250=m`) proven present on mainline 2026-12-17/20; capture, earpiece, headphones and headset jack routes derived from the driver sources and upstream UCM profiles but not proven on this phone — the handset currently boots ImmortalWrt 25.12.1 with no mainline partition, so live audio verification is blocked until an image is built and flashed. Open: Wi-Fi/BT data path, audio capture, camera capture, cellular (IPA v2.6L), suspend, sandboxed-Play image — see `PROGRESS.md`. |
 
 ## What to expect
 

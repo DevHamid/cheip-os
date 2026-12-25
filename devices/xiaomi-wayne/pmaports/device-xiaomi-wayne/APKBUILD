@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=14
+pkgrel=15
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -58,6 +58,7 @@ depends="
 	evtest
 	libqmi
 	alsa-utils
+	alsa-ucm-conf-qcom-sdm660
 	strace
 	libdrm-tests
 	"
@@ -74,6 +75,8 @@ source="deviceinfo
 	wayne-audio-route.sh
 	wayne-audio-route.service
 	wayne-audio-route.start
+	ucm2/Xiaomi/wayne/wayne.conf
+	ucm2/Xiaomi/wayne/HiFi.conf
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
@@ -91,7 +94,9 @@ sha512sums="13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c
 063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
 0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
 c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad0492ff081365f558f43869ce3226f8180db7a29a177fab74  wpa_supplicant-wlan0.conf
-e4a7327d33934470545d52f654a3f58ff3322865a3306b362cfbe968140cda5bf86e9af0c1b46cb9962116476aa6a2a373bcde016361bcd3b943f5d6685b35f2  wayne-audio-route.sh
+25215f76108331525f8865123fac076c1ce3bff82ac00fb6c899302e2e7413e62de10455e1cd3d1ac32d03e3bc33016a46db92bc2bffe23eb5d2ec934a46a25d  wayne-audio-route.sh
+0a8d9b43aed9d50ba86cf5595f766b428db3991adaa3c0a2283e6a877a0d45de8a83b44a2136519d6b7a9e802c865a139e0ba00e3c123f68b1976f2fd5de0596  ucm2/Xiaomi/wayne/wayne.conf
+a658cf060988185e3462ee7b77adb0d189e7d848bedd9dd5b77786557ec908598f51ed7a070a8257ca36b4081887390585aeabfddef5ddf0db3d8f98f4eb2605  ucm2/Xiaomi/wayne/HiFi.conf
 a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468b6d2eb49df91127462b8802ece423466189526d6b0b63900  wayne-audio-route.service
 2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
 78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
@@ -145,6 +150,19 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-audio-route.sh
 	install -Dm644 "$srcdir"/wayne-audio-route.service \
 		"$pkgdir"/etc/systemd/system/wayne-audio-route.service
+	# UCM. alsa-lib probes conf.d/<card driver>/<card long name>.conf, and for
+	# this card that is conf.d/sdm660/"Xiaomi Mi 6X.conf" - the card id X6X is
+	# only derived from the long name (last word, digit-prefixed with the first
+	# letter), so a directory named after the id is never looked at. The
+	# mapping file is generated here because its name contains a space and a
+	# space in an abuild source= line is not safe to parse.
+	install -Dm644 "$srcdir"/ucm2/Xiaomi/wayne/wayne.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/wayne.conf
+	install -Dm644 "$srcdir"/ucm2/Xiaomi/wayne/HiFi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/HiFi.conf
+	install -d "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660
+	printf '%s\n' '../../Xiaomi/wayne/wayne.conf' \
+		> "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
 	# Renderer choice: Skia OpenGL when the shell carries it, FemtoVG after one
 	# GPU failure, the CPU after two. FemtoVG misplaces glyphs on freedreno and
 	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
