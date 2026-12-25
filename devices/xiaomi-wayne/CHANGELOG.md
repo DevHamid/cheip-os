@@ -6,10 +6,30 @@ the phone.
 
 ---
 
+## 25 December 2026 (later) — the phone came back for a few minutes, and the first real check found a broken piece
+
+- **The Android helper program on the phone was the wrong version, and that is why the "Ready at start" switch still had nothing to do.** The interface asks the helper whether Android is running; the version on the phone did not understand that question at all, so it answered "no" every single time. The helper on the phone is now the matching version, and I checked it on the device: it says "running" when Android runs, "not running" when Android is asleep, and it no longer hangs when the container is frozen — it gives up in a few seconds instead of sitting there for hours.
+- **The phone's own storage now tells the truth about installed apps.** It correctly reports "no Android app installed" on this unit, and it now also says so out loud when apps exist in the wrong one of the two data trees — that is the pattern behind "the app is installed but will not open".
+- **The stopwatch is still not measured, and I want to be exact about why.** Three other tests were running on the same phone at the same time (a battery-current measurement that reboots it, a graphics flag matrix, an Android image job), and restarting the interface for the measurement would have ruined them. The phone also rebooted into a newer kernel in the middle of my session. So the number from a real boot — power-on to first Android app opening — is not claimed here.
+- **One thing I learned that the next run needs:** installing an app on this phone from a command line takes minutes and keeps getting interrupted, because the interface puts Android to sleep as soon as nothing is on screen. Installing from the Store inside the interface does not have that problem. The test procedure for the next session is written down with that in mind.
+
+---
+
 ## 25 December 2026 — a fix ready for the boot image that keeps the phone reachable after a warm reboot
 
 - **The phone can now be brought back after a warm reboot without a forced power-cycle.** A boot script that checks the storage cards gives up on a card that does not answer within a fixed time, instead of waiting forever. When that happens the phone reaches a repair screen you can contact over its USB network link, so pulling the battery plug is no longer the only way back.
 - **This fix is prepared and verified, but not yet installed on your phone.** It needs to be built into the boot image and flashed; nothing on the handset was changed this round. Once it is installed, repeated warm reboots will either come up normally or land in the repair screen within about 40 seconds instead of staying silent.
+
+## 25 December 2026 — "Ready at start" now really starts Android while you are on the home screen
+
+- **The Android side of the phone starts with the interface instead of two minutes after it.** Android needs about 100 seconds to come up on this hardware. Before, that wait began two minutes after the phone had finished booting, so the first Android app you tapped paid the whole two minutes. Now the wait begins as soon as the home screen has something on it, and Android boots behind you while you use the phone.
+- **The setting had been doing nothing at all, and now I know why.** The phone asked the Android container "do I have any Android app installed?" — but after a reboot that container is not running yet, so the answer was always "no apps" and the phone gave up before starting anything. It now reads the answer from storage, which works whether Android is running or not.
+- **A second bug of the same family:** a leftover Android process could make the phone believe Android was already up, so it never tried to start it again. "Up" now means the container is actually running.
+- **Android is deliberately kept behind the interface.** While it boots it gets a smaller share of the processor than the shell, and it is the first thing the phone gives up when memory runs short — the interface never waits for it.
+- **None of this was tested on the phone this time.** The handset is flat and does not charge from the PC's USB port, so I built a checker that runs the phone's own helper program on this machine with a fake container, including a container that hangs the way a frozen one does. On the old code it fails 11 of 14 checks (one of them takes 20 seconds and then answers "no apps" as if all were well); on the new code all 14 pass in a fraction of a second.
+- **What is still missing, plainly:** the stopwatch number from a real boot (how long from power-on to the first Android app opening), the shell's smoothness while Android boots behind it, and — on this unit — an Android app at all: none is installed, so the feature correctly stays asleep until you install one from the Store.
+
+---
 
 ## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
 

@@ -44,6 +44,107 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 2026-12-25 — Android starts in parallel with the shell: rebased onto main, and the gates proved offline
+
+The fix for card `t_ab02e444` ("Android apps open instantly, in parallel with
+the shell") existed on `fix/wayne-android-parallel-boot` (`6d4c855`, `ac54772`),
+based on `7dc9c94` — **731 commits behind `main`**, so it could not be merged as
+it stood. This session rebased the two code commits onto `603257d` (both applied
+clean, no conflicts), added the offline proof that was missing, and opened
+**PR #39** from `fix/wayne-android-parallel-boot-main` (`2c3ccac`).
+
+**The defect, restated from the code** (live root cause was found on 24/12):
+`prewarm_android()` waited 120 s, then asked the *running* container
+(`android pkgs` → `lxc-attach`) whether any app was installed. With the
+container stopped — every boot — the answer was "no apps" and prewarm returned
+before starting anything. `ensure_android()` trusted `android_session()`, and a
+`waydroid session start` process outlives its container, so Android looked up
+while stopped. On a *frozen* container `lxc-attach` ignores SIGTERM: two were
+found sitting for four hours, reparented to init.
+
+**New in this session — `tools/waydroid/helper-android-gate-test.sh`.** It runs
+the *shipped* `system/cheip-helper` (not a copy) with `WAYDROID_DIR` pointing at
+a temporary tree and stub `lxc-info`/`lxc-attach` on `PATH`, one of which can be
+told to hang, and pins both properties the bug needed: the gates answer from the
+disk / from lxc state while the container is stopped or frozen, and no gate
+waits on an attach (a case is allowed 5 s; the hang cases are the regression
+test for the 4 h attaches).
+
+```
+$ sh tools/waydroid/helper-android-gate-test.sh            # fix branch
+14 passed, 0 failed                                          (0.12 s)
+
+$ HELPER=<origin/main copy> sh tools/waydroid/helper-android-gate-test.sh
+3 passed, 11 failed
+  FAIL havepkgs: one installed app, container stopped  want rc=0, got rc=2
+  FAIL pkgs: stopped container, hanging attach         want rc=1, got rc=0 20s
+  FAIL booted: stopped container, hanging attach       want rc=1, got rc=1 8s
+```
+
+Two of those failures are the bug in numbers: on `main`, `pkgs` against a
+stopped container takes **20 s** (the attach's timeout) and then answers **rc 0
+with no output** — "no apps" — which is exactly what made "Ready at start"
+silent. `booted` takes 8 s per poll on the same path.
+
+Supporting change: the helper's lxc paths (`acmd`, `android_state`, `booted`)
+read `WAYDROID_DIR=${WAYDROID_DIR:-/var/lib/waydroid}`, the same test-only
+override pattern as `CHEIP_DIR` in `helper-channel-test.sh`; unset on the phone,
+so the shipped behaviour is unchanged. `running` was also added to the helper's
+usage line.
+
+**Rebase evidence:** `git diff origin/main..HEAD` touches only
+`shell/src/ctl_wl.rs` (+70/−16) and `system/cheip-helper`; every symbol the new
+code calls on `main` was checked to exist (`system::helper`, `android_booted`,
+`android_pending`, `ANDROID_SHOWN`, `android_sleep_empty`). Compile verification
+is the PR's `Shell (test e screenshot)` run — no local Rust toolchain on this box.
+
+**Still open, and this is the whole live half:** boot → first Android app launch
+(`am start -W`) on a charged handset, shell frame rate during the parallel boot,
+and an installed third-party app (`pm list packages -3` is empty on this unit,
+so `havepkgs` is correctly `false`). The phone is at 0 % and discharging from
+the PC's USB port (input capped at 225 mA), so no reboot test was possible.
+
+### 2026-12-25, later — the phone came back, and the first live round found a real mismatch
+
+The handset was reachable again (kernel `7.2.15-sdm660`, battery 100 % Full,
+`waydroid status` = `Session: STOPPED`). Read-only first, and one finding
+stopped the test from being meaningful:
+
+**The helper on the phone was the wrong build.** `/usr/libexec/cheip/cheip-helper`
+had md5 `e4c0f442…`, which is git blob `1d604b11` — the version from `6d4c855`,
+i.e. **before `ac54772` added `android running`**. The shell binary on the phone
+(md5 `13e9d15f…`, the CI build of `ac54772`) calls that verb, so every
+`ensure_android()` got `rc 2` ("unknown verb") and concluded the container was
+not running. The 24/12 note that the helper with `running` had been deployed was
+wrong: `6d4c855`'s helper was deployed instead.
+
+Deployed the branch helper (`9e268384…`, 64 018 B, backup
+`cheip-helper.bak-20261225`), md5-verified on both ends. Live checks after the
+deploy, as root through `doas`:
+
+| check | result |
+|---|---|
+| `android running`, container RUNNING | rc 0 |
+| `android running`, container FROZEN | rc 1 (by design: `ensure_android()` unfreezes first) |
+| `android booted`, container RUNNING | rc 0 |
+| `android booted`, container FROZEN | rc 1 after ~8 s, **no hang** (`timeout -k 3`) |
+| `android havepkgs` | rc 1 — `/var/lib/waydroid/userdata/app` holds only `vmdl689832491.tmp` (the stale-install-tmp case the gate test pins) |
+
+Two environment facts worth writing down: `lxc-info` as `cheip` answers
+`Insufficent privileges to control waydroid`, so the state gates only work
+through the helper (root) — the shell never calls lxc directly, so this is
+fine; and `waydroid app install` of a 12.7 MB APK did not finish in 200 s
+while the shell's 8 s `hide()` timer kept freezing the container (that freeze
+is guarded only for installs started *from the shell*), so the app install is
+a step for a session where the shell is not fighting it.
+
+The live half then had to stop: the handset rebooted into a different kernel
+(`#3-xiaomi-wayne … Thu Dec 24 22:59:32`, uptime 6 min) while three other
+cards were running on it (`t_4cfa5b49` standby-current measurement,
+`t_fc8484be` A512 flag matrix, `t_5dc5c9c7` image work). Restarting the shell
+for the prewarm measurement would have corrupted their runs, so the measurement
+is staged for the follow-up card rather than forced now.
+
 ## 2026-12-24 — IPA 2.6L source port (offline card t_f98312b4)
 
 Source-only: no phone, no local build (/opt/data is full; no kernel tree on
