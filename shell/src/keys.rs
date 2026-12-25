@@ -18,13 +18,153 @@ pub enum Key {
     Recents,
 }
 
-/// Power held right now (the keys sit on two input devices: the combo for a
-/// screenshot needs both)
-static POWER_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static VOLDOWN_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// The power press under way: its id, bit 31 once it is used (long press or
-/// screenshot) so its release is not a short press too
-static POWER_HELD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Power held right now, the press under way and the volume-down device: the
+/// keys sit on two input devices, so what a press is depends on what the
+/// other device reported. All of it lives in [`KeyBook`], one lock, no
+/// atomics shared between the two evdev threads.
+static BOOK: std::sync::Mutex<KeyBook> = std::sync::Mutex::new(KeyBook::new());
+
+/// How long a power press must be held to be a long press (power menu)
+pub const LONG_PRESS_MS: u64 = 600;
+
+/// A press of the power key, as one of the input devices reported it
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Press {
+    /// Which input device reported it: two devices can carry the same key
+    /// (pm8941_pwrkey and gpio-keys on wayne), so the same physical press
+    /// must not be counted twice
+    dev: usize,
+    id: u32,
+    at_ms: u64,
+    /// Already used for a long press or a screenshot: its release is not a
+    /// short press too
+    used: bool,
+}
+
+/// What one evdev event means: the keys to handle and, after a fresh power
+/// press, the id to arm the long-press timer with
+#[derive(Default, Debug, PartialEq)]
+pub struct Step {
+    pub keys: Vec<Key>,
+    pub arm_long: Option<u32>,
+}
+
+/// The power and volume keys as a small state machine, apart from evdev so the
+/// combinations can be tested without a device.
+///
+/// One physical press gives at most one event; a press seen on a second device
+/// is ignored; and the press after a screenshot always counts - a screenshot
+/// that swallowed the next power press left the screen dark until a reboot
+/// (wayne, 2026-12-25).
+#[derive(Debug)]
+pub struct KeyBook {
+    press: Option<Press>,
+    /// The device holding volume down, if any
+    vol_down: Option<usize>,
+    next_id: u32,
+}
+
+impl Default for KeyBook {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl KeyBook {
+    pub const fn new() -> Self {
+        Self { press: None, vol_down: None, next_id: 1 }
+    }
+
+    /// One EV_KEY event from device `dev`. `now_ms` is [`mono_ms`].
+    pub fn feed(&mut self, dev: usize, code: u16, value: i32, now_ms: u64) -> Step {
+        use crate::evdev_lite::{KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
+        let mut step = Step::default();
+        // 1 press, 2 auto-repeat, 0 release
+        if code == KEY_POWER {
+            match value {
+                1 => {
+                    // the same press, seen on the other device: nothing new
+                    if self.press.is_some() {
+                        return step;
+                    }
+                    let id = self.next_id;
+                    self.next_id = self.next_id.wrapping_add(1).max(1);
+                    self.press = Some(Press { dev, id, at_ms: now_ms, used: false });
+                    if self.vol_down.is_some() {
+                        // power and volume down together: a screenshot
+                        if let Some(p) = self.press.as_mut() {
+                            p.used = true;
+                        }
+                        step.keys.push(Key::Screenshot);
+                    } else {
+                        step.arm_long = Some(id);
+                    }
+                }
+                0 => {
+                    // a release belongs to the press of its own device: the
+                    // other device's release is not this one ending
+                    if let Some(p) = self.press.filter(|p| p.dev == dev) {
+                        self.press = None;
+                        if !p.used && now_ms.saturating_sub(p.at_ms) < LONG_PRESS_MS {
+                            step.keys.push(Key::Power);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return step;
+        }
+        if code == KEY_VOLUMEDOWN {
+            match value {
+                1 => {
+                    self.vol_down = self.vol_down.or(Some(dev));
+                    // power held: the combo takes this press, not the volume
+                    if let Some(p) = self.press.as_mut() {
+                        if !p.used {
+                            p.used = true;
+                            step.keys.push(Key::Screenshot);
+                        }
+                        return step;
+                    }
+                }
+                0 => {
+                    if self.vol_down == Some(dev) {
+                        self.vol_down = None;
+                    }
+                    return step;
+                }
+                // auto-repeat: the volume keeps moving while held
+                _ if self.press.is_some() => return step,
+                _ => {}
+            }
+        } else if value == 0 {
+            return step;
+        }
+        if self.press.is_some() {
+            // nothing but the combo means anything while power is held
+            return step;
+        }
+        match (code, value) {
+            (KEY_VOLUMEUP, 1 | 2) => step.keys.push(Key::VolumeUp),
+            (KEY_VOLUMEDOWN, 1 | 2) => step.keys.push(Key::VolumeDown),
+            (KEY_HOME | KEY_HOMEPAGE, 1) => step.keys.push(Key::Home),
+            (KEY_BACK, 1) => step.keys.push(Key::Back),
+            (KEY_MENU | KEY_APPSELECT, 1) => step.keys.push(Key::Recents),
+            _ => {}
+        }
+        step
+    }
+
+    /// The long-press timer for press `id` came due: still held and unused?
+    pub fn long_press(&mut self, id: u32) -> Option<Key> {
+        let p = self.press.as_mut().filter(|p| p.id == id)?;
+        if p.used {
+            return None;
+        }
+        p.used = true;
+        Some(Key::PowerLong)
+    }
+}
 
 /// Seconds since the epoch of the last touch or key (screen timeout)
 pub static LAST_ACTIVITY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -130,7 +270,7 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
     use crate::evdev_lite::{enumerate, EV_KEY, KEY_A, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
     touch_activity();
     let (mut home, mut back) = (false, false);
-    for mut dev in enumerate() {
+    for (dev_id, mut dev) in enumerate().into_iter().enumerate() {
         // a keyboard's Home is a text key, not the phone's
         if !dev.has_key(KEY_A) {
             home |= dev.has_key(KEY_HOME) || dev.has_key(KEY_HOMEPAGE);
@@ -154,8 +294,9 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
             continue;
         }
         let on_key = on_key.clone();
-        // Power: short press on release, long press after 600 ms held
-        let held = &POWER_HELD;
+        // Power: short press on release, long press after LONG_PRESS_MS held,
+        // and the combo with volume down. What a press is depends on the other
+        // device too, so it goes through the shared book, not per-thread state
         let _ = std::thread::Builder::new().name("keys".into()).spawn(move || loop {
             let Ok(events) = dev.read_events() else { return };
             for ev in events {
@@ -163,62 +304,23 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
                     continue;
                 }
                 touch_activity();
-                if ev.code == KEY_POWER {
-                    use std::sync::atomic::Ordering::SeqCst;
-                    if ev.value == 1 {
-                        POWER_DOWN.store(true, SeqCst);
-                        let id = (held.fetch_add(1, SeqCst) + 1) & 0x7fff_ffff;
-                        held.store(id, SeqCst);
-                        if VOLDOWN_DOWN.load(SeqCst) {
-                            held.store(id | 0x8000_0000, SeqCst);
-                            on_key(Key::Screenshot);
-                            continue;
+                let step = match BOOK.lock() {
+                    Ok(mut b) => b.feed(dev_id, ev.code, ev.value, mono_ms()),
+                    Err(_) => continue,
+                };
+                for k in step.keys {
+                    on_key(k);
+                }
+                if let Some(id) = step.arm_long {
+                    let on_key = on_key.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(LONG_PRESS_MS));
+                        // still the same press and not released: long press
+                        let long = BOOK.lock().ok().and_then(|mut b| b.long_press(id));
+                        if let Some(k) = long {
+                            on_key(k);
                         }
-                        let on_key = on_key.clone();
-                        std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_millis(600));
-                            // Still the same press and not released: long press
-                            if held.compare_exchange(id, id | 0x8000_0000, SeqCst, SeqCst).is_ok() {
-                                on_key(Key::PowerLong);
-                            }
-                        });
-                    } else if ev.value == 0 {
-                        POWER_DOWN.store(false, SeqCst);
-                        let v = held.load(SeqCst);
-                        if v & 0x8000_0000 == 0 {
-                            // Released before 600 ms: short press. Bump so the timer sees a new id
-                            held.store((v + 1) & 0x7fff_ffff, SeqCst);
-                            on_key(Key::Power);
-                        } else {
-                            held.store((v + 1) & 0x7fff_ffff, SeqCst);
-                        }
-                    }
-                    continue;
-                }
-                if ev.code == KEY_VOLUMEDOWN {
-                    use std::sync::atomic::Ordering::SeqCst;
-                    VOLDOWN_DOWN.store(ev.value != 0, SeqCst);
-                    if ev.value == 1 && POWER_DOWN.load(SeqCst) {
-                        // the power press becomes part of the screenshot
-                        POWER_HELD.fetch_or(0x8000_0000, SeqCst);
-                        on_key(Key::Screenshot);
-                        continue;
-                    }
-                    if ev.value == 2 && POWER_DOWN.load(SeqCst) {
-                        continue;
-                    }
-                }
-                // Solo la pressione (1) e la ripetizione (2), non il rilascio
-                if ev.value == 0 {
-                    continue;
-                }
-                match ev.code {
-                    KEY_VOLUMEUP => on_key(Key::VolumeUp),
-                    KEY_VOLUMEDOWN => on_key(Key::VolumeDown),
-                    KEY_HOME | KEY_HOMEPAGE if ev.value == 1 => on_key(Key::Home),
-                    KEY_BACK if ev.value == 1 => on_key(Key::Back),
-                    KEY_MENU | KEY_APPSELECT if ev.value == 1 => on_key(Key::Recents),
-                    _ => {}
+                    });
                 }
             }
         });
@@ -302,4 +404,125 @@ mod tests {
         assert!(!touch_down(&mut s, &[(1, 300), (2, 300)], 2000));
         assert!(!touch_move(&mut s, &[800, 800], 2100));
     }
+
+    // ---- power and volume: one physical press, one event ----
+
+    use super::{KeyBook, LONG_PRESS_MS};
+    const KEY_POWER: u16 = 116;
+    const KEY_VOLUMEDOWN: u16 = 114;
+    const KEY_HOME: u16 = 102;
+    const KEY_BACK: u16 = 158;
+    /// pm8941_pwrkey
+    const PWRKEY: usize = 0;
+    /// gpio-keys (the volume keys)
+    const GPIO: usize = 1;
+
+    fn keys(b: &mut KeyBook, dev: usize, code: u16, value: i32, now: u64) -> Vec<super::Key> {
+        b.feed(dev, code, value, now).keys
+    }
+
+    #[test]
+    fn a_short_power_press_is_one_wake() {
+        let mut b = KeyBook::new();
+        let step = b.feed(PWRKEY, KEY_POWER, 1, 1000);
+        assert!(step.keys.is_empty());
+        let armed = step.arm_long.expect("a fresh press arms the long-press timer");
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1100), vec![super::Key::Power]);
+        // the timer came due after the release: the press is over
+        assert_eq!(b.long_press(armed), None);
+    }
+
+    #[test]
+    fn one_press_seen_on_two_devices_is_still_one_wake() {
+        // the same physical press reported by pm8941_pwrkey and gpio-keys:
+        // handling it twice toggled the screen off again at once
+        let mut b = KeyBook::new();
+        assert!(b.feed(PWRKEY, KEY_POWER, 1, 1000).keys.is_empty());
+        let again = b.feed(GPIO, KEY_POWER, 1, 1005);
+        assert!(again.keys.is_empty());
+        assert_eq!(again.arm_long, None);
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1100), vec![super::Key::Power]);
+        assert!(keys(&mut b, GPIO, KEY_POWER, 0, 1100).is_empty());
+    }
+
+    #[test]
+    fn power_then_volume_down_takes_a_screenshot_and_no_wake() {
+        let mut b = KeyBook::new();
+        let p = b.feed(PWRKEY, KEY_POWER, 1, 1000);
+        assert_eq!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 1, 1050), vec![super::Key::Screenshot]);
+        assert!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1100).is_empty());
+        assert!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 0, 1150).is_empty());
+        // the long press armed at the power press does nothing now
+        assert_eq!(b.long_press(p.arm_long.expect("armed")), None);
+    }
+
+    #[test]
+    fn volume_down_then_power_takes_a_screenshot() {
+        let mut b = KeyBook::new();
+        assert_eq!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 1, 1000), vec![super::Key::VolumeDown]);
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 1, 1050), vec![super::Key::Screenshot]);
+        assert!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1100).is_empty());
+        assert!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 0, 1150).is_empty());
+    }
+
+    #[test]
+    fn the_press_after_a_screenshot_always_wakes() {
+        // owner report 2026-12-25: screenshot, then power, panel stayed black
+        let mut b = KeyBook::new();
+        b.feed(PWRKEY, KEY_POWER, 1, 1000);
+        assert_eq!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 1, 1050), vec![super::Key::Screenshot]);
+        keys(&mut b, PWRKEY, KEY_POWER, 0, 1100);
+        keys(&mut b, GPIO, KEY_VOLUMEDOWN, 0, 1150);
+        let p = b.feed(PWRKEY, KEY_POWER, 1, 4000);
+        assert!(p.keys.is_empty());
+        assert!(p.arm_long.is_some());
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 0, 4100), vec![super::Key::Power]);
+    }
+
+    #[test]
+    fn a_long_press_fires_once_and_its_release_is_not_a_wake() {
+        let mut b = KeyBook::new();
+        let p = b.feed(PWRKEY, KEY_POWER, 1, 1000);
+        let armed = p.arm_long.expect("armed");
+        assert_eq!(b.long_press(armed), Some(super::Key::PowerLong));
+        assert_eq!(b.long_press(armed), None);
+        assert!(keys(&mut b, PWRKEY, KEY_POWER, 0, 2000).is_empty());
+        // and the next press is a wake again
+        b.feed(PWRKEY, KEY_POWER, 1, 3000);
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 0, 3100), vec![super::Key::Power]);
+    }
+
+    #[test]
+    fn a_held_press_released_late_is_not_a_short_press() {
+        let mut b = KeyBook::new();
+        b.feed(PWRKEY, KEY_POWER, 1, 1000);
+        assert!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1000 + LONG_PRESS_MS).is_empty());
+    }
+
+    #[test]
+    fn a_release_without_a_press_does_nothing() {
+        let mut b = KeyBook::new();
+        assert!(keys(&mut b, GPIO, KEY_POWER, 0, 1000).is_empty());
+    }
+
+    #[test]
+    fn holding_volume_down_keeps_moving_the_volume() {
+        let mut b = KeyBook::new();
+        assert_eq!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 1, 1000), vec![super::Key::VolumeDown]);
+        assert_eq!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 2, 1100), vec![super::Key::VolumeDown]);
+        assert!(keys(&mut b, GPIO, KEY_VOLUMEDOWN, 0, 1200).is_empty());
+        // the combo is not armed by a plain volume press
+        let p = b.feed(PWRKEY, KEY_POWER, 1, 1300);
+        assert!(p.arm_long.is_some());
+        assert_eq!(keys(&mut b, PWRKEY, KEY_POWER, 0, 1400), vec![super::Key::Power]);
+    }
+
+    #[test]
+    fn home_and_back_map_once_per_press() {
+        let mut b = KeyBook::new();
+        assert_eq!(keys(&mut b, GPIO, KEY_HOME, 1, 1000), vec![super::Key::Home]);
+        assert!(keys(&mut b, GPIO, KEY_HOME, 0, 1050).is_empty());
+        assert_eq!(keys(&mut b, GPIO, KEY_BACK, 1, 1100), vec![super::Key::Back]);
+    }
+
 }

@@ -76,6 +76,10 @@ struct Scene {
 /// A frame was handed to the renderer: once it is drawn, the compositor is
 /// told (frame callbacks, next frame). False while no notifier is installed
 static PACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The first frame reached the screen: the interface is up, so Android may
+/// start without fighting it for the first seconds after boot
+static FIRST_FRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 thread_local! {
     static PRESENT_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -92,6 +96,7 @@ fn frame_taken(drawn_later: bool) {
 }
 
 fn presented() {
+    FIRST_FRAME.store(true, Ordering::Relaxed);
     WL.with(|x| {
         if let Some(h) = &x.borrow().handle {
             h.taken.store(true, Ordering::Release);
@@ -136,7 +141,11 @@ pub fn ensure_android() {
     // Android sleeps (container frozen) after a while with no apps: wake it
     // first, or an install waits forever on a frozen container
     android_freeze(false);
-    if android_session() {
+    // A `waydroid session start` process can outlive its container (it was
+    // frozen or stopped): android_session() alone would claim Android is up
+    // while nothing runs, and prewarm would give up forever. Gate on the
+    // container state too
+    if android_session() && crate::system::helper(&["android", "running"]) {
         return;
     }
     let Some(socket) = SOCKET.lock().ok().and_then(|s| s.clone()) else { return };
@@ -162,7 +171,12 @@ pub fn ensure_android() {
             }
         }
     }
-    crate::system::helper(&["android", "start"]);
+    // The container itself only needs starting when it is not up: a stopped
+    // container with a leftover session process would otherwise look "up"
+    // to android_session() and nothing would ever (re)start it
+    if !crate::system::helper(&["android", "running"]) {
+        crate::system::helper(&["android", "start"]);
+    }
     // its output kept for the phone report (Android not starting is hard
     // to see otherwise)
     let log = std::env::var("XDG_RUNTIME_DIR").map(|d| format!("{d}/cheip-waydroid-session.log")).unwrap_or_else(|_| "/tmp/cheip-waydroid-session.log".into());
@@ -185,37 +199,61 @@ static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 static GPU_IMPORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// "Ready at start" (Settings, Android apps; off by default since 0.6.34):
-/// Android starts two minutes after boot, then sleeps frozen and its memory
-/// goes to swap after three minutes. The first Android app then opens in
-/// seconds instead of a cold start, at the price of memory kept busy
+/// Android starts as soon as the interface has drawn its first frame, then
+/// sleeps frozen and its memory goes to swap after three minutes. The first
+/// Android app then opens in seconds instead of a cold start, at the price
+/// of memory kept busy
 pub const ANDROID_WARM: &str = "/var/lib/cheip/android-warm";
 
 fn prewarm_android() {
-    if !std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() || !std::path::Path::new(ANDROID_WARM).exists() {
+    if !android_ready() || !std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() || !std::path::Path::new(ANDROID_WARM).exists() {
         return;
     }
     std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_secs(120));
-        let apps = crate::system::helper_out(&["android", "pkgs"]).map(|o| o.lines().any(|l| l.starts_with("package:"))).unwrap_or(false);
-        if !apps || android_session() {
+        // Android needs about 100 s to boot on this phone, and the first app
+        // tapped before it is up starts that boot from zero. Waiting two
+        // minutes before starting it (0.5.x) put the whole boot after the
+        // point where the interface was already usable, so the first app
+        // waited the two minutes plus the boot. Started right after the
+        // first frame, those 100 s run while the user is on the home screen,
+        // which is why the phone's own boot does not wait for Android
+        // either. The interface keeps the CPU it needs: the container's
+        // cgroup weight is lowered and lxc-start reniced by the helper.
+        let t = std::time::Instant::now();
+        while !FIRST_FRAME.load(Ordering::Relaxed) && t.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        // a moment for the first frames and the touch thread to settle: a
+        // container start takes CPU away from whatever is still starting up
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        // Any app of the user's? Read from the disk by the helper. Asking the
+        // running container (lxc-attach) made this answer "no apps" whenever
+        // the container was stopped - which is every boot - so "Ready at
+        // start" silently did nothing at all (24/12)
+        if !crate::system::helper(&["android", "havepkgs"]) {
             return;
         }
         eprintln!("android: starting in the background");
         ensure_android();
-        for _ in 0..90 {
-            std::thread::sleep(std::time::Duration::from_secs(5));
-            if crate::system::helper(&["android", "booted"]) {
+        // Asked of our own /proc (the container shares it): no lxc-attach,
+        // which on a frozen container never returns at all
+        for _ in 0..160 {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            if android_pending() || ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
+                // an app is opening: its own path waits for the boot and
+                // decides when Android sleeps
+                return;
+            }
+            if crate::system::android_booted() {
                 eprintln!("android: ready, sleeping until an app opens");
-                if !android_pending() && !ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
-                    android_sleep_empty();
-                }
+                android_sleep_empty();
                 return;
             }
         }
         // never came up: a container left booting in a loop kept the CPU
         // busy all night with the screen off (80% to 10% in 3 hours, 0.6.19)
         if !android_pending() && !ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
-            eprintln!("android: did not start in 7 min, stopped");
+            eprintln!("android: did not start in 8 min, stopped");
             crate::system::helper(&["android", "stop"]);
         }
     });

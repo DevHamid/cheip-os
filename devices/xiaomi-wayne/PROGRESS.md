@@ -4,6 +4,84 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-25 — OSM DVFS: the real clock is flat, the sysfs numbers were software (t_0edfccea)
+
+**Measured on the phone, and it overturns the 2026-12-21 claim.** Kernel
+`7.2.15-sdm660` `#3-xiaomi-wayne` (built 2026-12-24 22:59 UTC), serial
+`884402d`, via the PC hop. No flash, no partition write; `scaling_max_freq`
+restored afterwards.
+
+- The image has no `perf`, so the ARM PMU is driven directly
+  (`perf_event_open(PERF_TYPE_HARDWARE, PERF_COUNT_HW_CPU_CYCLES,
+  exclude_kernel=1)`) around a fixed 2,000,000-iteration loop pinned per
+  cluster, with `iterations/wall-second` as an independent check.
+- With `scaling_max_freq` interleaved 300000 ↔ top (3 rounds each):
+  pwrcl `cpu0` 1380.7/1379.4/1379.8 vs 1380.8/1381.2/1379.7 MHz;
+  perfcl `cpu1` 599.5/599.2/599.6 vs 598.9/598.5/599.4 MHz. Ratio **1.001 /
+  0.999** where 6.08 / 7.81 was expected; `iter/s` flat ±5 %.
+  **The hardware clock does not follow the policy.**
+- `echo 2265600` and `echo 2342400` into `policy1/scaling_max_freq` both stick
+  and read back in `scaling_cur_freq`, while `cpu-osm-perfcl` clamps to
+  **2208000000** (speedbin1 LUT top) and the core still measures 599.5 MHz.
+  So the "top rate reached" claim was a sysfs value on a clamp.
+- Layer chain: `cpufreq-dt` `.get = cpufreq_generic_get` → `clk_get_rate()` of a
+  cached value; `clk_osm_recalc_rate()` reads back
+  `DCVS_PERF_STATE_DESIRED_REG`, the register `clk_osm_set_rate()` wrote. Both
+  mirror the request, never the silicon — which is why
+  `time_in_state` still shows `2342400 207027` ticks.
+- Live DT confirms the counts: pwrcl speedbin1 = 21 rows (21 OPPs), perfcl
+  speedbin1 = 26 rows against 28 OPPs; efuse `0x3040008c` → speedbin 1.
+- Topology trap recorded: DT node names sort `cpu@0, cpu@1, cpu@100…103, cpu@2,
+  cpu@3`, so Linux `cpu0,5,6,7` = pwrcl (cluster 0) and `cpu1..4` = perfcl.
+- `/dev/mem` is denied for the OSM block (`CONFIG_STRICT_DEVMEM=y`), so
+  "sequencer never took the RCG" stays an inference; perfcl's 599.4 MHz equals
+  `gpll0` = 600 MHz in `clk_summary`.
+- Thermal: pwr-cluster 61.8 → 58.9 °C, cpu3 64.0 → 59.5 °C, 70 °C passive trip
+  not crossed. Docs: `CPUFREQ.md` ("On-device measurement (2026-12-25)").
+
+## 2026-12-25 — Venus decode live run: one-command runner, still no measurement (t_06218639)
+
+**Prepared, not measured.** The card needs the phone; the phone that is attached
+is the wrong one.
+
+- Added `tools/venus-decode-test.sh` (runs ON the phone): discovers the venus
+  decoder node by its sysfs name instead of assuming `/dev/video6`, modprobes
+  `venus-core/dec/enc`, lists the firmware directory the driver actually asks
+  for, enumerates the node's output formats with `v4l2-ctl`, generates the clip
+  with the phone's own ffmpeg, then measures `gst-play-1.0` wall-clock fps and
+  `ffmpeg -c:v h264_v4l2m2m -benchmark` throughput, and finally reads the
+  **venus IRQ delta** from `/proc/interrupts` — a software fallback (avdec_h264)
+  moves no venus interrupt, so that delta is the hardware proof, not a log line.
+- Reference clip `venus-test.mp4` (320x240 yuv420p H.264 Constrained Baseline,
+  30 fps, 10.00 s, 300 frames, 448 327 B, sha256 `47dce4bc…b537e`) generated and
+  verified offline with ffprobe; the older elementary-stream twin
+  (`venus-test.h264`, `c227b7fb…daba`) is kept for the push path.
+- `VENUS-DECODE.md` rewritten: the runner invocation, the claim→evidence table,
+  the manual fallback with the sink order (the shell owns DRM master, so
+  `kmssink` normally fails and `fpsdisplaysink`/`fakesink` are the useful
+  fallbacks), and an explicit open-items list.
+
+**Why nothing ran: the cheip-os handset is not attached.**
+
+- The only Wayne on the PC's USB is `ID_SERIAL_SHORT=deadbeef001155`
+  (`/dev/ttyACM0`, `/tmp/acm2.log` → `ImmortalWrt 25.12.1 … Dave's Guitar`),
+  i.e. the owner's out-of-scope unit. The cheip-os handset (`884402d`, gadget
+  serial `cheip-735`) is not enumerated on any bus; `lsusb -t` shows one
+  `Multifunction Composite Gadget` (Bus 004 Dev 034, 4-1.2.2).
+- `wayne-connect.sh status` reports `port 22: open`, which is a **false
+  positive**: with the cheip-os gadget absent the PC's route for 172.16.42.1
+  falls through the default gateway (`ip route get 172.16.42.1` →
+  `via 192.168.1.1 dev enxcef32c0d6244 src 192.168.1.214`), so the TCP connect
+  is answered by the router. `ping -c2 172.16.42.1` = 100 % loss, `ip -br addr`
+  has no 172.16.x interface, and the phone-side `ssh` command times out with no
+  banner. Earlier runs' "ports 22/23 open" readings have to be read with that in
+  mind.
+- `getent hosts cheip-os` resolves to a stale `192.168.3.181` — unreachable
+  (100 % loss, port 22 closed), so the handset is not on the LAN either.
+
+Nothing was written to, or read from, the ImmortalWrt unit beyond its USB
+descriptor strings and the PC-side console log that identified it.
+
 ## Run log
 
 Every run this document cites, in the order it was dispatched, with the failure
@@ -4174,3 +4252,154 @@ no sysfs writes are performed, so nothing on the phone is changed by running it.
   `usb_type` SDP/DCP, a non-zero `current_max`, `udc state=configured`,
   `usb0 carrier=1`, the PC listing `1d6b:0104` and the data path answering — in each
   orientation. Tile 7 stays at level A until that row is filled in.
+
+## 25 December 2026 - CI plan for the LineageOS 20 sync + system-image build
+
+- **Written**: `CI-LINEAGE20.md` - the execution plan for a full `repo sync`
+  of `lineage-20.0` plus `m systemimage` (Waydroid system image), sized from
+  run `51669369526` (sync 615 s, `.repo` 26 GB + checkout 78 GB = 104 GB on an
+  89 GB-free hosted runner, 360 min cap).
+- **Decision**: self-hosted runner `[self-hosted, linux, x64, cheip-android]`,
+  >= 400 GB free disk before sync, >= 16 GB RAM (32 recommended), >= 8 vCPU,
+  600 min job timeout. Larger hosted runners queue forever on this account and
+  the hosted disk cannot hold the tree, so neither a hosted runner nor a longer
+  timeout alone is sufficient.
+- **Not a build**: nothing was synced or compiled; the lane workflow remains on
+  `waydroid-sandboxed` (`waydroid-gmscompat-build.yml`), which this plan
+  records and sizes rather than replaces.
+
+## 25 December 2026 — CPU frequency result reported upstream, and the voltage question answered (t_7df8ddfe)
+
+The CPU-speed result from 21 December is now posted on the upstream PR that
+contains the driver (`sdm660-mainline/linux#239`, comment `8060226497`): all 21
+commits rebase cleanly onto our kernel tag, the built image really contains the
+driver, and on the phone both CPU clusters move, the 300 MHz cap holds under
+load, and the top rate is reached. That is the first full SDM660-family report
+with a working result, so it is the most useful thing we can give the author.
+
+The same post asks the one question our own log could not answer: our chip's
+table stops at 2.208 GHz while the DT advertises 2.3424 GHz, so is our "top
+rate" real or only the table's top? The handset has since been moved to another
+image, so that cannot be re-checked today.
+
+We also answered "is the voltage right?", and the answer is no in a way that
+matters. The driver's built-in voltage numbers are the stock *maximum* voltage of
+each speed step, copied faithfully — but nothing in this driver ever sets the CPU
+voltage. It only tells the CPU what speed to run; the rail stays at whatever the
+bootloader left (about 870 mV on a similar phone). Above roughly 1.5 GHz the CPU
+is therefore being told it has more voltage than it has. A stress test that only
+watches speed and temperature can pass while the chip is undervolted, which is
+why the soak plan handed to the thermal card (`t_137dd948`) now reads the voltage
+back and treats a crash or an ECC-style error as a voltage failure, not a heat
+failure.
+
+Evidence: `CPUFREQ.md` (result + what is unproven),
+`research/osm-open-loop-voltage-audit.md` (corner-by-corner comparison against
+`jasmine-q-oss` `sdm660-regulator.dtsi` / `sdm660_wayne.dtsi:1290-1291`, the
+soak procedure, and the bootloader-voltage caveat).
+
+## 2026-12-25 — standby-current measurement methodology for wayne (card `t_a5f47f5e`, offline)
+
+Written as `devices/xiaomi-wayne/notes/standby-current-methodology.md`, defining
+the precondition (a clean `mem` suspend/resume: `suspend_stats.success` rises,
+`fail` stays flat, RTC wake within 60 s ± 10 s, uptime monotonic, no D-state
+task or crashed remoteproc), the instrument and power state (`qcom-battery`
+fuel-gauge `current_now` on the PMI8998 pack rail; screen off + charger input
+suspended; 30 s samples over ≥10 min; settle/warm-up before the window), how
+suspend is distinguished from the measured ~330 mA screen-off idle baseline,
+and the pass/fail and recording rules. The true `mem`-suspend current ballpark
+for wayne is marked unknown; the SDM630 reference (~117 mA) is quoted as
+reference only. The live measurement is handed off to task `t_4cfa5b49` and was
+not executed here. No number from the existing 2026-12-25 baseline was changed.
+## 25 December 2026 — IPA 2.6L: the module is `ipa2_lite` and it can be read out of the published image (t_b8159b5a)
+
+The card was written as "copy `/lib/modules/7.2.15-sdm660` out of the G run image, modprobe
+`ipa`". Both halves of that moved:
+
+- **The driver is not `ipa.ko`.** `drivers/net/ipa/` is mainline IPA v3.x and sdm660 is
+  v2.6L (`qcom,ipa-hw-ver = <6>`). The wayne series `kernel/0012..0017` adds
+  `drivers/net/ipa2-lite/`, module name `ipa2_lite` (`CONFIG_QCOM_IPA2_LITE=m` in
+  `kernel/config-additions`, `=m` on purpose — a built-in IPA hung the boot in bisect H).
+- **The published image had no IPA 2.6L at all.** Read the module tree of the image on
+  the `ports` release (build 51677927038, main `979cc36`, the last green one before the
+  IPA merge) and grepped its `modules.dep`: only
+  `kernel/drivers/net/ipa/ipa.ko.zst` (v3.x, cannot bind this hw) and
+  `kernel/drivers/net/ethernet/qualcomm/rmnet/rmnet.ko.zst`. So the artifact this card
+  needs is the module tree of a build that contains 0012-0017.
+
+**Getting one file out of a 2 GB image without downloading it.** The `ports` release
+ships each image as 1 MiB chunks (`xiaomi-wayne-NNNN.gz`) plus a manifest with
+offset/length/sha256 per chunk, so the image is randomly accessible at 1 MiB. New tool
+`tools/pull-image-file.py` walks the GPT, then the ext4 (both mapping styles, symlinks,
+`.ko.zst`), fetching only the chunks a path touches:
+
+```sh
+gh release download ports --repo DevHamid/cheip-os -p xiaomi-wayne-manifest.json --clobber
+python3 tools/pull-image-file.py --manifest xiaomi-wayne-manifest.json \
+    --partition-scan /usr/lib/modules/7.2.15-sdm660/kernel/drivers/net/ipa/ipa.ko.zst \
+    --out /dev/null --modinfo
+#   vermagic=7.2.15-sdm660 SMP preempt mod_unload aarch64
+#   name=ipa
+```
+
+Verified on the release image: `/etc/os-release` (265 B, correct text), `modules.dep`
+(81 242 B), `ipa.ko.zst` (75 674 B, vermagic printed above); each pull cost 1-2 chunks
+(6-12 MB of gzip) instead of a 359 MB download and a 2.1 GB decompress. Image layout
+learned while writing it: GPT disk image, **two** ext4 filesystems — p1 `boot` 487 MiB
+(1 KiB blocks, no extents), p2 `pmOS_root` 1512 MiB (4 KiB blocks, extents, 64-bit);
+`/lib` is a symlink to `usr/lib`.
+
+**Build blocker found and fixed.** Run **51749666163** (main `ddc6805`, `ui=cheip`,
+`ubuntu-24.04-arm`) failed in `image (xiaomi-wayne)` — not in the kernel. The prepare
+step died on
+
+```
+cp: -r not specified; omitting directory '.../pmaports/device-xiaomi-wayne/ucm2'
+```
+
+`devices/xiaomi-wayne/build/prepare-aports.sh:34` copies the device package with a
+non-recursive glob, and the audio commit `211d243` added the `ucm2/` directory to that
+package, so **every** wayne image build was failing there. Fixed to `cp -r` in `baab583`
+and re-dispatched as run **51752745554** (main `baab583`). The `ucm2/` content itself
+belongs to the audio card; only the copy semantics changed.
+
+**Live half still blocked — the phone in the cable is not the cheip-os one.** At
+08:00 UTC `wayne-connect.sh status` reports `adb`/`fastboot` empty and
+`phone usb0 : 0 interface(s)`; the only gadget NIC on the PC is `enxcef32c0d6244`
+192.168.1.214/24 and `ip route get 172.16.42.1` resolves *via 192.168.1.1* — i.e. the
+LAN router, not a USB gadget — so the "port 22 open" line is a false positive and
+`ssh cheip@172.16.42.1` returns nothing. That is the owner's ImmortalWrt unit
+(192.168.1.x), which is never a target. No phone write was attempted.
+
+Open item, in order, once the cheip-os handset is plugged in (full runbook:
+`/opt/data/cheip-os-work/t_b8159b5a/README-ipa-live-runbook.md`): pull
+`ipa2_lite.ko.zst` from the image of run 51752745554 with the command above, check its
+`vermagic`, `fastboot boot` that same run's `xiaomi-wayne-boot.img` (identity gate
+serial 884402d + product wayne), push the module, `insmod`, then read
+`dmesg | grep -iE 'ipa2|rmnet'`, `/sys/class/net` (expect `rmnet_ipa0`), `mmcli -L`,
+`mmcli -m 0`, and only then `--simple-connect` + `ping -c 20 -s 1300` with
+`tx_packets` watched.
+
+**Live baseline, 2026-12-25 08:30 UTC (read-only, phone back in the cable).** The handset
+is up again — serial 884402d, `7.2.15-sdm660` built by `pmos@runnervm0bzw9`, uptime
+4:30 h, gadget `enx063bd2649d48` 172.16.42.7 → phone 172.16.42.1 — and this closes a gap
+in the card's original plan:
+
+```
+/lib/modules/7.2.15-sdm660/kernel/drivers/net/  ipa/ only (ipa.ko.zst = mainline v3.x); no ipa2-lite
+lsmod | grep -E 'ipa|rmnet'                     (none)
+/proc/device-tree/soc/ | grep -i ipa            (no ipa node)
+/sys/bus/platform/devices/ | grep -i ipa        (no ipa platform device)
+/sys/class/net                                  lo usb0 usb1 wlan0   (no rmnet_ipa0)
+remoteproc2 4080000.remoteproc                  running
+mmcli -L                                        No modems were found
+qmicli -d qrtr://0 --dms-get-operating-mode     'shutting-down'
+```
+
+The installed device tree has **no `ipa@14780000` node**, so the driver could not probe
+even with the right module: `modprobe ipa2_lite` on the installed kernel would load and
+bind nothing. The module and patch `0017` have to arrive together, i.e. the CI boot image
+has to be RAM-booted (`fastboot boot`, no partition writes). Same check on the DTB inside
+the published image — `sdm660-xiaomi-wayne.dtb` (72 114 bytes) contains neither
+`ipa-lite-v2.6` nor `ipa@14780000`, pulled with the tool above — which makes "does this
+build carry the IPA node" an offline question from now on.

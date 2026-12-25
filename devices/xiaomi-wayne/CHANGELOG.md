@@ -6,6 +6,69 @@ the phone.
 
 ---
 
+## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
+
+- **What was done:** instead of asking the system what speed it had asked the
+  CPU for, we measured the speed the CPU was actually running at. Two separate
+  methods were used on the phone: the processor's own cycle counter, and a
+  fixed amount of work timed with a stopwatch. Both agree, and both say the same
+  thing — the two CPU groups never change speed. One group sits at about
+  1380 MHz and the other at about 600 MHz, whether the system is told to run
+  them at 300 MHz or at the maximum. Asking for the two highest speeds even
+  succeeds and shows up in the settings, but the chip itself stays at 600 MHz:
+  those two speeds exist in the phone's frequency table for a different chip
+  revision, so the request is quietly rounded down and then ignored.
+- **What it sounds like to you:** the phone's power saving and "turbo" settings
+  currently do nothing real — they change what the system reports, not how fast
+  the processor runs. That also means the earlier "the CPU speeds up and slows
+  down correctly" note was wrong: it was reading the same settings, not the
+  hardware. The rest of the port is unaffected, and nothing was flashed or
+  changed on the phone beyond settings that were put back afterwards.
+
+## 25 December 2026 — the piece mobile data needs can now be lifted out of the build, and one broken step that stopped every build is fixed
+
+- **What was done:** the driver that lets the phone use mobile data is built as a
+  loadable piece rather than baked into the kernel (baking it in once stopped the phone
+  from starting). That means the piece has to match the exact build it is loaded into,
+  and it has to be carried onto the phone by hand. A small tool now takes it straight
+  out of the published build without downloading the whole two-gigabyte image — it reads
+  only the small parts of the image where that file lives, and it prints the module's
+  own "built for this kernel" stamp so a wrong one is caught before it is loaded.
+  Separately, the last image build failed before compiling anything, because a newly
+  added sound-profile folder could not be copied into the build tree; that is fixed and
+  the build was started again.
+- **What it sounds like to you:** the phone-side test is prepared down to a single
+  command, but it still has not run. The phone connected to the PC is not the one
+  running this system — it is the other handset, the one on the home network — so
+  nothing could be flashed, loaded or measured. Nothing was written to any phone.
+- **What is needed:** plug in the phone that runs this system, and this is the last
+  hand-off before a data test.
+- **What is still unproven:** everything past "the driver loads". No `rmnet_ipa0`
+  interface has been seen on this kernel, the modem's own view of it has not been
+  reached, and no packet has been sent or received over mobile data.
+
+## 25 December 2026 — the video test is ready to run, but the phone in the cable is the wrong phone
+
+- **What was done:** the test that proves the phone's video accelerator can play
+  a video file is written and checked as far as it can be without the handset.
+  It is now one command on the phone: it loads the video drivers, finds the
+  decoder by its own name instead of a guessed device number, checks the driver
+  firmware is present, makes a short ten-second test clip with the phone's own
+  tools, plays it, and reports frames per second. It also reads the
+  accelerator's own interrupt counter before and after, so the report can tell
+  "the hardware really decoded this" from "the software did it instead".
+- **What it sounds like to you:** the test exists and is ready, but it has not
+  run, so there is still no frames-per-second number. The reason is simple:
+  the phone plugged into the computer is the OpenWrt one. The Linux phone with
+  the new system — the one this test is for — is not connected at all, and the
+  computer was actually reaching the home router when it claimed to reach the
+  phone. Earlier "the phone answers" readings have to be read with that in mind.
+- **What is needed from you:** plug the Linux phone (the one running the new
+  system) into the same USB port and leave it on. Then the test runs in one
+  step and the result goes into the record.
+
+---
+
 ## 25 December 2026 — the SIM and an SMS were read straight off the modem (no ModemManager needed), and ModemManager's "no net port" refusal is confirmed unfixable by settings
 
 - **What was done:** the phone's modem was read directly over its own control
