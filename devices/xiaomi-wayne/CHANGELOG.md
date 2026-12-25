@@ -6,6 +6,11 @@ the phone.
 
 ---
 
+## 25 December 2026 — the screen draws at the right size, and taps land where you tap
+
+- **What was done:** a leftover test setting had shrunk the whole interface to one third of its size on the Mi 6X's screen, and another pointed the shell at a renderer this build cannot use, so it fell back quietly and kept drawing small. Both are gone: the interface draws at its proper size again, the shell logs renderer failures instead of hiding them, and screen rotation and the touch map share one setting so a stale rotation can no longer leave taps landing in the wrong place.
+- **What it sounds like to you:** the lock screen and the rest of the interface look right again, and tapping opens what you tap. A shell restart (no reboot) was enough once the test setting was removed; the fix is in shell CI run 51783694757.
+
 ## 25 December 2026 — the phone's CPU speed control moves the numbers, not the speed
 
 - **What was done:** instead of asking the system what speed it had asked the

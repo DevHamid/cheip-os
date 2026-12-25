@@ -4,7 +4,24 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
-## 2026-12-25 — OSM DVFS: the real clock is flat, the sysfs numbers were software (t_0edfccea)
+## 2026-12-25 — UI: wrong resolution + dead touch (t_95e62a85)
+
+**Measured on the phone, Xiaomi Mi 6X, kernel `7.2.15-sdm660`, via the PC hop.** The owner's 07:29 report: the UI looked wrong-resolution and taps did nothing; panel mode was fine (card1-DSI-1 1080x2160, connected, enabled), touch hardware healthy (nt36672a-ts/input3, no stuck contact), shell alive but quiet.
+
+**Root cause.** /var/log/cheip-shell.log and /var/lib/cheip/shell.env on the phone:
+- a stale A/B pin (t_f535dcc4) left `SLINT_BACKEND=linuxkms-skia-opengl` and `SLINT_SCALE_FACTOR=1.0` in /var/lib/cheip/shell.env. `linuxkms-skia-opengl` is not a renderer this build knows (`feature renderer-skia-opengl` not compiled in), so the backend logged "slint linuxkms backend: unrecognized renderer skia-opengl, falling back default" and fell back to FemtoVG in silence; `SLINT_SCALE_FACTOR=1.0` drew the whole UI at one third of its designed size on the 1080-wide panel ("resolution wrong").
+- the vendored backend split the rotation source: the renderer drew with `runtime_rotation() || self.rotation` (the `SLINT_KMS_ROTATION` power-on value) while touch Down/Motion read `runtime_rotation().unwrap_or_default()` (`NoRotation` unless auto-rotate had already run). A stale rotation therefore turns the picture without turning the touch map — taps land nowhere. Rotation was never applied in any captured session on this phone, so this incident's live trigger was the scale pin; the rotation split is the latent fault class and is closed by this fix.
+
+**Fix.** Branch `ui/hotfix-rotation-touch-scale`, commit a41341565f4b6d1288a58a7777acf91df4eca21f; shell-dev.yml CI run 51783694757: build / build-skia / build-aarch64 all success.
+- shell/vendor/i-slint-backend-linuxkms-1.19.1/display.rs: new `effective_rotation()` — one source of truth; runtime auto-rotation wins over the `SLINT_KMS_ROTATION` power-on value.
+- fullscreenwindowadapter.rs and calloop_backend/input.rs: renderer and touch Down/Motion both use `effective_rotation()` — picture and touch map always agree.
+- lib.rs: a renderer that fails in `try_skia_then_femtovg_then_software` now logs why instead of falling silently to FemtoVG.
+- shell/src/controller.rs `display_size_env()`: a scale pin below the panel's design floor (panel width / 360 logical points) is raised to the floor and logged — can no longer shrink the UI below its designed size.
+- shell.env on the phone: stale pin removed (requires root via sudo); the session script picks backend and scale from the panel mode again (scale 3 on Wayne).
+
+**Deployed.** cheip-shell artifact sha256 `c4329622ccdf077d6400c0f2c3db9fef909d32b9c7ad0b43c3cf2d4c28064178`, commit a4134156, armv7 musl, FemtoVG/MDP backend — installed at /usr/bin/cheip-shell and the shell restarted via rc-service. (FemtoVG is what runs stably on this phone right now: the Skia start crashed and respawned into FemtoVG; see below.)
+
+**Still open:** phone-side verification that taps land where you touch (needs the owner present with the phone in hand); restoring the Skia build (device-skia cross-build is parked — no armv7-musl rust-skia binaries, from-source cross fails on the libstdc++/musl ABI mismatch).
 
 **Measured on the phone, and it overturns the 2026-12-21 claim.** Kernel
 `7.2.15-sdm660` `#3-xiaomi-wayne` (built 2026-12-24 22:59 UTC), serial
