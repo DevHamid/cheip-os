@@ -41,6 +41,29 @@ re-check. `Port images` is `port-images.yml` in this repo; `DTS check` is
 `DTS check` builds one `.dtb` and nothing else (14.7 s cold), which is why it is
 the feedback loop while the image lane is being fixed.
 
+## 25 December 2026 — Waydroid live test (card t_b5b4d6dc, run 238): offline half verified, live half parked
+
+**Offline half (no phone needed; nothing was read from or written to the handset).**
+
+1. Release `waydroid-sandbox-1` verified from GitHub (DevHamid/cheip-os, tag `5a7692a`, published 2026-12-20T15:32:53Z).
+   - Asset `lineage-20.0-20260927-CHEIP-waydroid_arm64-system.zip`: GitHub sha256 `a8985d799f4f91cf3709ee11f8097d6ea8ffdc23cc9820be5367184023a6d486`, 929 MB.
+   - Asset `VANILLA.json`: sha256 `e05275abe0f94a21a7363571de491af35c0a69e591806d6f44479d8628ed75fc`, 413 B. Its entry: filename `lineage-20.0-20260927-CHEIP-waydroid_arm64-system.zip`, `id` = `a8985d79…` (== the zip's own GitHub digest), `size` = 973728033, `romtype` = `CHEIP`, `version` = `20.0`, `url` = the release download URL. Channel entry and published bytes agree — the digest claim stands.
+2. `tools/waydroid/helper-channel-test.sh`: PASS 8 checks, exit 0 (dev box, no phone, no network). `wd_system_json()` reads `/etc/cheip/waydroid-system.json`, falls back to upstream VANILLA when the file is missing, empty or not an http(s) URL; the vendor channel stays hardcoded to `ota.waydro.id/vendor/$A/MAINLINE.json` (no CHEIP vendor build).
+3. `devices/xiaomi-wayne/tools/waydroid-live-test.sh`: `sh -n` and `dash -n` clean. It verifies the zip against `VANILLA.json` before unpacking, refuses non-phone environments, and is not yet run on a phone — nothing in this session changes that.
+4. `system/cheip-helper`: `cheip-helper waydroid-system <url|upstream>` writes or removes `/etc/cheip/waydroid-system.json`; `android setup` logs `system image channel: <url>` into `/run/cheip-android-setup.log` (committed earlier: 0a4257e).
+5. Last committed phone state (2026-12-24, `docs/evidence/wayne-phone-state-20261224.txt`): container STOPPED at 18:10:44, packaged upstream VANILLA image (`images_path = /usr/share/waydroid-extra/images`, datetimes 0), no Play layer installed.
+
+**Live half — parked, per owner directive 2026-12-25 00:12, until the handset is charged and on the cable.**
+- `wayne-connect.sh ssh` did not complete this session (no shell answer over the PC hop). Earlier credential check: dropbear is publickey-only; the three local keys were refused for `cheip`, `dev` and `root`. No phone state was read or written.
+- What unblocks it, exactly: on the phone, add the PC key
+  `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILpunOmR2pycZBMsuslUfkKLBp7MdvHzPLrjaJIuqt6T`
+  to `/home/cheip/.ssh/authorized_keys` (`mkdir -p /home/cheip/.ssh; chmod 700 /home/cheip/.ssh`), or turn on Settings > Developer options > USB repair access and hand over the matching `dev` key (`keys/claude-dev.pub`, SHA256:P9rNzm…).
+- Then (owner commands, written out once a credential exists):
+  `cheip-helper waydroid-system https://github.com/DevHamid/cheip-os/releases/download/waydroid-sandbox-1/VANILLA.json`
+  → `cheip-helper android setup`
+  → `waydroid-live-test.sh --zip lineage-20.0-20260927-CHEIP-waydroid_arm64-system.zip --json VANILLA.json --apk <one APK>`.
+  Sign-in stays a human step (the owner's Google account, finger on glass); the script marks it UNPROVEN by design.
+
 ## 2026-12-24 (evening) — the live Waydroid test: the phone is up, no credential is, and the helper never pointed at our image
 
 **1. What the handset is actually running.** No shell access (below), so the one

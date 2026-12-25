@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 25 December 2026 — the Play-Store test on the phone is ready to run, but the phone is not reachable yet
+
+- **What was checked without the phone.** The published Play image (release `waydroid-sandbox-1`) and its channel file both verified against GitHub: the zip's own digest matches what the channel file promises, byte for byte. The helper that tells the phone which image to install passed all 8 of its checks, and the acceptance script that runs on the phone was syntax-checked twice — it verifies the image before it installs anything, refuses to run on the wrong machine, and stops at sign-in so you do that part yourself with your own account.
+- **Why the test did not run.** The phone is not answering on the cable this session: there is no shell we can reach, and no accepted login key — the same wall as before. Nothing was installed, flashed, or written on the phone.
+- **What needs your hand.** Charge the handset, plug it in, then either add our key to the phone's account
+  (`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILpunOmR2pycZBMsuslUfkKLBp7MdvHzPLrjaJIuqt6T`
+  in `/home/cheip/.ssh/authorized_keys`) or switch on *Settings → Developer options → USB repair access*
+  and give us the matching key for the `dev` account. After that:
+  `cheip-helper waydroid-system <the release's VANILLA.json URL>` → `cheip-helper android setup` →
+  `waydroid-live-test.sh --zip … --json … --apk …`. Exact commands are in PROGRESS.md. None of it touches your data partition.
+
 ## 24 December 2026 (evening) — Android is asleep on the phone, and the phone will not let us in
 
 - **The phone is fine. Our way in is not.** It is on the cable, it answers, and its own status page (served over the USB connection) shows it running the image built this afternoon. But it now accepts **only a key, never a password**, and the key it trusts is not one we have. That single fact is what blocks the Google Play test today — nothing is wrong with the handset.
