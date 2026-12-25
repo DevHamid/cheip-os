@@ -44,4 +44,47 @@ do
 	fi
 done
 
+# Capture path: open the codec DEC/ADC chain so arecord can capture from the
+# mic on MultiMedia1. Chain (control names from the live card, numids in
+# parentheses - exact enum values must be read off the card with
+#   amixer -c 0 sget <control>
+# and this section adjusted before it is trusted):
+#
+#   1. ADC2 MUX        (numid 59)  - selects the analog source feeding ADC2;
+#                                    intended value: AMIC2 (mic 2, MIC BIAS External2)
+#   2. Digital DEC MUX (numid 74/75, one per decimator) - selects what the
+#                                    decimators feed to the MI2S TX line;
+#                                    intended value: ADC2
+#   3. MultiMedia1 Mixer PRI_MI2S TX (numid 654) - gates the MI2S TX capture
+#                                    path into the MultiMedia1 capture mixer; on
+#
+# arecord verification (once the card exists):
+#   arecord -D hw:0,0 -f S16_LE -r 48000 -c 1 -d 3 /tmp/mic-test.wav
+#   aplay -D hw:0,0 /tmp/mic-test.wav
+#
+# NOTE: none of the values below have been proven on a live card - this image
+# has no ALSA card at all (the sdm660 machine driver is not built), so every
+# sset here is a no-op until a kernel with the machine driver is flashed.
+# Treat every intended value as a guess until `amixer sget` shows the enum.
+for ctl in \
+	"ADC2 MUX AMIC2" \
+	"Digital DEC MUX ADC2" \
+	"Digital DEC MUX ADC2" \
+	"MultiMedia1 Mixer PRI_MI2S TX 1"
+do
+	set -- $ctl
+	val="$1"
+	shift 1
+	name="$*"
+	if amixer -c "$CARD" sget "$name" >/dev/null 2>&1; then
+		if amixer -c "$CARD" sset "$name" "$val" >/dev/null 2>&1; then
+			echo "capture: set $name = $val"
+		else
+			echo "capture: FAILED to set $name = $val (wrong enum value?)" >&2
+		fi
+	else
+		echo "capture: control '$name' not present on card $CARD (kernel route missing?)" >&2
+	fi
+done
+
 echo "speaker route enabled on card $CARD"

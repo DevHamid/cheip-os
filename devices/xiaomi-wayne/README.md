@@ -37,7 +37,9 @@ expensive each one is:
   are in the patch series. What is left is per-sensor capture proof, not a new
   driver.
 - **Audio** — speaker playback works through the sdm660 card; the microphone
-  capture chain (DEC mux/ADC) is the part still missing.
+  capture chain (DEC mux/ADC) is wired in the boot-time route script and a UCM2
+  profile template is written, but it still needs a kernel that exposes the
+  sound card and a live `arecord` test on the phone.
 - **Mobile data** — a different driver family (the phone has IPA v2.6L; mainline
   starts at v3.1). The hardest item on the list.
 - **CPU frequency scaling** — solved with kernel patches `0004`/`0005` (OSM

@@ -3845,3 +3845,58 @@ in main), and Lumia/device/release/fork-app branches.
 
 Wayne supports the charging limit (proven by the wayne-openwrt project), so the
 Protect battery toggle applies to this phone.
+
+## 25 December 2026 — Audio: microphone capture routing (offline half), card t_66379269
+
+Playback (PRI_MI2S_RX, numid 150) was proven live on 2026-12-20; capture is the
+remaining gap. Root cause today: the handset's current 7.2.15-sdm660 boot has
+NO ALSA card at all (`cat /proc/asound/cards` -> "--- no soundcards ---";
+q6 DSP + msm8916-wcd-analog modules load but nothing binds them into a card).
+`CONFIG_SND_SOC_SDM660` does not exist in this build - mainline 7.2.15 has no
+sdm660 ASoC machine driver, and the pmOS qcom-sdm660 config enables none
+either. The card `X6X` with 1209 controls (playback + capture devices) proven
+on 2026-12-20 came from an earlier image whose kernel source is not in this
+tree; reproducing that card is the kernel-side prerequisite and is not part of
+this commit.
+
+Offline half shipped under devices/xiaomi-wayne/pmaports/device-xiaomi-wayne:
+
+1. usr/libexec/wayne-audio-route.sh - extended with the capture chain, applied
+   at boot via /etc/local.d/wayne-audio-route.start once /proc/asound/card0
+   exists (same guard as the playback section):
+     - ADC2 MUX        (numid 59)  -> AMIC2  (intended value)
+     - Digital DEC MUX (numid 74/75) -> ADC2 (intended value, both controls)
+     - MultiMedia1 Mixer PRI_MI2S TX (numid 654) -> on
+   Every control is guarded with sget; a missing control logs
+   "control ... not present ... (kernel route missing?)" and the boot keeps
+   going. Exact enum values are NOT verified on a live card - they must be
+   read with `amixer -c 0 sget <control>` and the script adjusted before it
+   is trusted.
+2. ucm2/X6X/HiFi.conf - UCM2 HiFi profile TEMPLATE for card X6X
+   (alsa-ucm-conf ships no X6X profile; `alsaucm -c X6X` finds nothing today).
+   Marked UNVERIFIED TEMPLATE: mixer paths/names need live verification.
+3. APKBUILD - pkgrel 13 -> 14; both new files added to source/ and sha512sums;
+   wayne-audio-route.sh checksum refreshed; ucm2 installed to
+   /usr/share/alsa/ucm2/X6X/HiFi.conf. alsa-utils (arecord/aplay/amixer) was
+   already in depends; nothing to add there. sh -n OK; every checksum
+   re-verified against checked-in files.
+
+Open items (need the phone + a kernel that actually exposes the card):
+ K-1. Add an sdm660 ASoC machine driver (qcom,sdm660-sndcard) binding
+      q6afedai/q6asmdai FE + q6routing platform + pm660l_codec (DTS already
+      describes mm1, pri-mi2s-playback, int0-mi2s, int3-mi2s-capture links),
+      enable its config, build via GitHub Actions, flash boot
+      (fastboot boot first, then flash; identity gate serial 884402d +
+      product wayne; never write userdata).
+ K-2. With the card up, verify amixer enums:
+      `amixer -c 0 sget 'ADC2 MUX'`, `sget 'Digital DEC Mux'`,
+      `sget 'MultiMedia1 Mixer PRI_MI2S TX'`; adjust the script values.
+ K-3. Capture proof: `arecord -D hw:0,0 -f S16_LE -r 48000 -c 1 -d 3
+      /tmp/mic-test.wav`, then `aplay -D hw:0,0 /tmp/mic-test.wav`; and
+      `alsaucm -c X6X` once alsa-ucm-conf is installed.
+ K-4. Decide ship-mode: amixer route script (playback was proven without UCM)
+      vs. a finished UCM profile for X6X.
+
+Nothing was written to the phone in this session; the handset was not touched
+(the SSH tunnel to cheip@172.16.42.1:22 answered but probe commands hung, so
+no state was read or changed either).

@@ -6,6 +6,24 @@ the phone.
 
 ---
 
+## 25 December 2026 — microphone capture route prepared (offline), live test parked
+
+- **What was done:** the boot-up script that switches the speaker on now also
+  opens the microphone path: it sets the codec's ADC mux (ADC2 MUX), the
+  digital decimation mux (Digital DEC MUX) and the MultiMedia1 TX mixer, so
+  that once the phone's sound card is up, `arecord` can record from the mic.
+  A UCM2 profile template for the phone's sound card (`X6X`) was written too.
+- **What it sounds like to you:** nothing yet - this is preparation. The phone
+  cannot record until a kernel that actually exposes the sound card is built
+  and installed (that build is a cloud job; nothing was flashed to your phone
+  in this session).
+- **What is not claimed:** nothing was tested on the handset. The mixer values
+  are best-guess and must be read off the live card before they are trusted;
+  the recording test (record a short clip with `arecord`, play it back with
+  `aplay`) is written down exactly, but not run.
+
+---
+
 ## 24 December 2026 (late) — what the shipped phone image really contains for the cameras, and the one test still waiting
 
 - **I checked the boot image the cloud build actually published, byte for byte, and it carries the whole camera setup.** The kernel inside it has both sensor drivers compiled in, and the phone's own boot description inside it names the camera block, the control bus and all three camera modules with the correct power lines, clocks and reset pins. A small checker now re-runs that proof on any future image: 33 checks, all passing on today's.
