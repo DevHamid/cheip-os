@@ -139,6 +139,9 @@ EOF
 
 # 2b: both attempts fail: loud marker, bounded, then the documented recovery
 t0="$(date +%s)"
+# The ERROR lines printed below are the failure this check asks for; they are
+# not a build error. Say so, because CI logs get grepped for ERROR.
+echo "  (the two ERROR lines below are the scripted failure, expected)"
 $SH -s "$FUNCS" <<'EOF'
 set -u
 . "$1"

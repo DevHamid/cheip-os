@@ -106,6 +106,7 @@ that the 2026-12-22 reconstruction had to guess at.
       [stub] attempt 1, window 10s, failing
       marker: mount_subpartitions: attempt 1 failed, retrying
       [stub] attempt 2, window 10s, failing
+      (the two ERROR lines below are the scripted failure, expected)
     [pmOS-rd] ERROR: failed to mount subpartitions after 2 attempts!
       marker: mount_subpartitions: FAILED after 2 attempts, boot partition wait follows
       marker: stage1: mount_subpartitions done (root=none)
@@ -144,8 +145,21 @@ next one now leaves markers behind.
 
 ## 7. CI evidence
 
-`port-images` run **{{CI_RUN}}** on branch `initramfs/bounded-mount-t_dfff6a47`
-built the image from this tree. {{CI_RESULT}}
+Branch `initramfs/bounded-mount-t_dfff6a47`, workflow `Port images`,
+`devices=xiaomi-wayne`, `ui=none` (the console lane, which is the same
+initramfs and kernel):
+
+| run | result |
+|---|---|
+| 51789505354 (`ddee354`) | patch applied, `RESULT: all checks passed` in the prepare step; died afterwards on `device-xiaomi-wayne: checksum failed` — `wget: HTTP/1.1 503 Backend.max_conn reached` from codeload.github.com |
+| 51791274097 (`e4ad72b`) | patch applied, `RESULT: all checks passed`; died on `linux-xiaomi-wayne: checksum failed` — `wget: HTTP/1.1 429 Too Many Requests` for the kernel tarball |
+
+Both failures are GitHub rate-limiting the runner while several image builds
+ran concurrently, not this change: in both logs the initramfs prepare step
+applies the patches, regenerates the package checksums and runs the simulation
+green before the unrelated package fetch fails.
+
+{{CI_FINAL}}
 
 ## 8. What is still open
 
