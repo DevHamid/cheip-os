@@ -42,6 +42,14 @@ expensive each one is:
   starts at v3.1). The hardest item on the list.
 - **CPU frequency scaling** — solved with kernel patches `0004`/`0005` (OSM
   driver without TZ); see [CPUFREQ.md](CPUFREQ.md) for the history.
+- **Sensors** — accel/gyro/mag/prox are ADSP-backed IIO (`qcom_smgr` on I2C
+  5-54: BMI120 accel+gyro, AK09918 mag, LTR578 ALSPS); buffered reads at rest
+  measure |a|=9.64 m/s² (target ≈9.81), |w|=0.0028 rad/s (<0.2),
+  |B|=0.51 gauss (0.25–0.65), prox constant 0.050003 (cover/uncover untested).
+  Light channel missing in the running image; patch `524a3fc` (`0010`)
+  declares `in_illuminance`, measured 143–149 lux, merged to `origin/main`,
+  not yet in a built image. Full inventory:
+  [research/sensors/SENSORS-INVENTORY.md](research/sensors/SENSORS-INVENTORY.md).
 
 What we deliberately do not run together — and what that costs — is written down in
 [CONFLICTS.md](CONFLICTS.md). The sources behind every "not yet" above are in

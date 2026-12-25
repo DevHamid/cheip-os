@@ -4090,3 +4090,38 @@ reason is not the driver.** Probed live at 00:41-00:47 UTC on serial `884402d`,
   card is the verification gate and an unverified p58/p61 write is exactly what
   the phone-safety rule forbids. Re-run `hciconfig -a` + `bluetoothctl scan on`
   after the image is coherent.
+
+## 25 December 2026 — Sensors: IIO vs ADSP inventory for gyro/compass/proximity, magnitudes compared (card `t_b7f1366b`, offline)
+
+**Source.** `devices/xiaomi-wayne/research/parity/run1/` (kernel `7.2.15-sdm660` #3,
+2026-12-24): dmesg, `results.tsv`, `iio-buffered-read.txt`, `sensors-confirm.txt`.
+Patch `0010` (commit `524a3fc`, merged to `origin/main`, not in the last built
+image) declares the LTR578 light channel.
+
+**Inventory.** `qcom_smgr` on I2C 5-54 enumerates BMI120 accel (0x00), BMI120
+gyro (0x0a), AK09918 mag (0x14), LTR578 ALSPS prox+light (0x28). Four IIO
+devices: iio:device2 `qcom-smgr-prox`, device3 `qcom-smgr-mag`, device4
+`qcom-smgr-gyro`, device5 `qcom-smgr-accel`. All are ADSP-backed (remoteproc0
+`adsp` up at boot; `qcom/sensors/sns.reg-xiaomi,wayne` firmware load -2 yet
+enumeration works); only `*_scale`/`scan_elements`/`*_sampling_frequency`
+exist, no `*_raw` — that is the ADSP-buffered transport shape, proven working
+by the buffered reads below.
+
+**Magnitudes vs runbook targets (CHECKLIST tiles 17-19):** accel |a| = 9.64
+m/s² (target ≈9.81) PASS; gyro |w| = 0.0028 rad/s at rest (<0.2) PASS;
+compass |B| = 0.51 gauss (0.25–0.65) PASS; prox constant 0.050003,
+cover/uncover untested WARN/manual; light channel absent in the running image,
+patch `524a3fc` measured 143–149 lux → IIO channel gap with a fix merged, not
+an ADSP dead end.
+
+**Classification:** no missing axis is an ADSP dead end — gyro/compass/prox
+hardware is present, IIO-visible, and inside physical ranges; the light
+channel gap is an IIO channel declaration gap (patch `524a3fc`, scan_index 1,
+u32/32 LE, SCALE only). Android baseline `sensors.txt` could not be captured:
+the phone boots ImmortalWrt 25.12.1 (4.19), not stock Android, so
+android-baseline.sh has nothing to run against; physical ranges from the
+runbook are used instead. Live re-verification is blocked until a mainline
+image carrying `524a3fc` is built via `build-kernel.yml` and flashed.
+
+Full inventory: `devices/xiaomi-wayne/research/sensors/SENSORS-INVENTORY.md`;
+README.md summary line added.
