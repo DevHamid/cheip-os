@@ -4217,3 +4217,19 @@ no sysfs writes are performed, so nothing on the phone is changed by running it.
   `usb_type` SDP/DCP, a non-zero `current_max`, `udc state=configured`,
   `usb0 carrier=1`, the PC listing `1d6b:0104` and the data path answering — in each
   orientation. Tile 7 stays at level A until that row is filled in.
+
+## 25 December 2026 - CI plan for the LineageOS 20 sync + system-image build
+
+- **Written**: `CI-LINEAGE20.md` - the execution plan for a full `repo sync`
+  of `lineage-20.0` plus `m systemimage` (Waydroid system image), sized from
+  run `51669369526` (sync 615 s, `.repo` 26 GB + checkout 78 GB = 104 GB on an
+  89 GB-free hosted runner, 360 min cap).
+- **Decision**: self-hosted runner `[self-hosted, linux, x64, cheip-android]`,
+  >= 400 GB free disk before sync, >= 16 GB RAM (32 recommended), >= 8 vCPU,
+  600 min job timeout. Larger hosted runners queue forever on this account and
+  the hosted disk cannot hold the tree, so neither a hosted runner nor a longer
+  timeout alone is sufficient.
+- **Not a build**: nothing was synced or compiled; the lane workflow remains on
+  `waydroid-sandboxed` (`waydroid-gmscompat-build.yml`), which this plan
+  records and sizes rather than replaces.
+
