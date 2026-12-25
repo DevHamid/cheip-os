@@ -399,3 +399,83 @@ re-run the Variable B checks on a fresh image —
 `iw reg get` → `phy#0 country 99: DFS-UNSET`, `ath: EEPROM regdomain: 0x6c`
 in dmesg. Boot-time test only — `modprobe -r ath10k_snoc` hangs in the unload
 path (§7), driver reload is not an option.
+
+
+## 9. MAC address — stable across boots, per device
+
+### Root cause
+
+`dmesg` prints `invalid MAC address; choosing random` at every boot, and
+`wlan0` associates with a fresh locally-administered address each time
+(captured on the device: `wlan0: authenticate with ...
+(local address=02:00:89:e4:8f:9f)`; association and beacons work, the
+address changes per boot).
+
+The failure is in the driver, not the board file:
+
+- `ath10k_core` calls `device_get_mac_address(ar->dev, ar->mac_addr)`
+  (`drivers/net/wireless/ath/ath10k/core.c:3452`), which reads DT
+  `mac-address`/`local-mac-address`/`address` and an nvmem cell named
+  `mac-address`. Wayne's `&wifi` node has none of these
+  (`sdm660-xiaomi-wayne.dts:21-23` only adds a supply;
+  `sdm660-xiaomi-jasmine.dts:851-858` has no MAC property), so
+  `ar->mac_addr` stays all-zero.
+- `mac.c:9992-9995` then rejects the zero address and picks
+  `eth_random_addr()` — "invalid MAC address; choosing random" — once per
+  boot, before NetworkManager ever touches `wlan0`.
+- The WCN3990 firmware build (WLAN.HL.1.0.1.c2-00538) does not deliver a
+  usable MAC through the WMI READY event in this path, so nothing
+  reprograms `wlan0` either.
+
+### Rejected approaches
+
+- **DT `local-mac-address`** would silence the warning, but it hardcodes
+  one address for every wayne unit — all Mi 6X units would collide on the
+  same MAC. Rejected: the address must remain per-device unique.
+- **Hardcoding any address** (random-looking or not): explicitly ruled out
+  by the task ("Do not hardcode a random address"), and it cannot be
+  verified against this unit without device access anyway.
+
+### Fix: deterministic set-macaddr from persist
+
+Stock Android/QCA provisions this phone's WLAN MAC in the persist
+partition (`wlan_mac.bin`, `Intf0MacAddress=...`). `msm-firmware-loader`
+(already a device-xiaomi-wayne dependency) mounts persist read-only at
+boot, so the provisioned MAC is available to userspace.
+
+New device package files:
+
+- `pmaports/device-xiaomi-wayne/wayne-wifi-mac` — reads the provisioned
+  MAC from persist (`/persist/wlan_mac.bin`,
+  `/persist/WCNSS/wlan_mac.bin`, `/run/persist/wlan_mac.bin`), validates
+  it, and runs `ip link set dev wlan0 address $mac`. No valid MAC found
+  -> exit 0, behaviour identical to today. Nothing secret is printed or
+  committed; only the interface is touched.
+- `pmaports/device-xiaomi-wayne/wayne-wifi-mac.start` — `/etc/local.d/`
+  starter that runs the setter. OpenRC executes `/etc/local.d/*.start`
+  alphabetically, so `wayne-wifi-mac.start` runs before
+  `wayne-wifi-nm.start`: `wlan0` is still down (driver-created at boot,
+  brought up by NetworkManager) when the MAC is set, and NM does not
+  change the MAC on activation, so the provisioned address is what the
+  phone associates with for the rest of the boot.
+
+Packaging: `APKBUILD` gained the two new sources + install lines
+(`pkgrel` 15 -> 16). No kernel or DT change; the board file and
+regdomain fix from `t_d415f0be`/`t_9aac33d8` are untouched.
+
+### Verification (blocked on device access this session)
+
+The handset currently boots the ImmortalWrt image and is not reachable as
+mainline, so the live proof is deferred to the next flash. On a fresh
+mainline boot:
+
+1. `dmesg` must NOT contain `invalid MAC address; choosing random`.
+2. `cat /sys/class/net/wlan0/address` shows the provisioned MAC — the same
+   value stock Android reports in `/sys/class/net/wlan0/address` and the
+   value found in persist — across **two reboots** (stable).
+3. That address differs from other wayne units (unique); association and
+   DHCP still work.
+
+If persist is mounted somewhere other than `/persist` on the running
+image (`mount | grep persist`), add that path to the search list in
+`wayne-wifi-mac` — one line, no behaviour change when absent.

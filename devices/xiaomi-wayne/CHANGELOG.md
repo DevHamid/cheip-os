@@ -6,6 +6,23 @@ the phone.
 
 ---
 
+## 25 December 2026 — Wi-Fi keeps the same address across reboots
+
+- **What was done:** wlan0 used to pick a new random MAC address every boot
+  (`dmesg: "invalid MAC address; choosing random"`) because the WCN3990
+  driver found no MAC source on this board. The phone now programs wlan0
+  with the WLAN MAC address provisioned for this unit at the factory and
+  stored in the persist partition, before NetworkManager brings the
+  interface up - one read of persist, one `ip link set` at boot, nothing
+  secret leaves the phone.
+- **What it sounds like to you:** the Wi-Fi address stays the same from boot
+  to boot instead of changing every time, and it stays this phone's own
+  address instead of colliding with other Mi 6X units.
+- **Status:** staged in the device package; the live proof (same address
+  across two reboots) needs the mainline image flashed on the handset - the
+  phone is currently running the OpenWrt image, so this check happens at
+  the next flash.
+
 ## 25 December 2026 — the SIM and an SMS were read straight off the modem (no ModemManager needed), and ModemManager's "no net port" refusal is confirmed unfixable by settings
 
 - **What was done:** the phone's modem was read directly over its own control

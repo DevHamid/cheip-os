@@ -27,7 +27,10 @@ speaker playback, and the Waydroid Android container rendering on freedreno.
 **Still open**: Wi-Fi and Bluetooth data paths, audio microphone capture, camera
 capture, the whole cellular side (calls, SMS, mobile data — the sdm660 modem
 firmware asserts), suspend/deep sleep, GPS, fingerprint, rotation, and the
-sandboxed-Play Waydroid image. See `PROGRESS.md` for the dated evidence.
+sandboxed-Play Waydroid image. Wi-Fi keeps a stable per-device MAC across
+reboots (set from the factory-provisioned persist value at boot); its
+two-reboot proof waits on the next mainline flash. See `PROGRESS.md` for the
+dated evidence.
 
 Those are not all the same kind of "not working", and the difference decides how
 expensive each one is:

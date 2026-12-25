@@ -1,0 +1,51 @@
+#!/bin/sh
+# wayne-wifi-mac: give wlan0 the WLAN MAC provisioned for this device,
+# once, before NetworkManager brings the interface up.
+#
+# Root cause: ath10k_snoc on WCN3990 finds no MAC source at probe time -
+# neither a DT `mac-address`/`local-mac-address` property nor an nvmem cell
+# named "mac-address" exists on wayne's &wifi node, so
+# device_get_mac_address() (drivers/net/wireless/ath/ath10k/core.c:3452)
+# leaves ar->mac_addr all-zero and mac.c:9992 falls back to
+# eth_random_addr() - dmesg "invalid MAC address; choosing random" - and the
+# address changes on every boot (association works, the address does not).
+#
+# Stock Android/QCA provisions this phone's WLAN MAC in the persist
+# partition (wlan_mac.bin, "Intf0MacAddress=..."). msm-firmware-loader already
+# mounts persist read-only at boot (a device package dependency), so read it
+# there and program the MAC deterministically from the device's own
+# provisioned value. No random address is ever invented: if no valid MAC is
+# found, the script exits 0 and behaviour is unchanged from today.
+# Nothing secret is printed and nothing is written anywhere but the
+# interface itself.
+#
+# Ordering: /etc/local.d/*.start runs alphabetically, so
+# wayne-wifi-mac.start runs before wayne-wifi-nm.start and wlan0 is still
+# down (driver-created at boot, brought up by NetworkManager) when the MAC
+# is set. NM does not change the MAC on activation, so the provisioned
+# address is what the phone associates with for the rest of the boot.
+
+mac=""
+for cand in /persist/wlan_mac.bin /persist/WCNSS/wlan_mac.bin /run/persist/wlan_mac.bin; do
+    [ -r "$cand" ] || continue
+    mac=$(grep -a -o -E 'Intf0MacAddress=[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}' "$cand" 2>/dev/null | head -n 1 | cut -d'=' -f2)
+    [ -n "$mac" ] && break
+    mac=$(grep -a -o -E '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' "$cand" 2>/dev/null | head -n 1)
+    [ -n "$mac" ] && break
+done
+
+[ -n "$mac" ] || { echo "wayne-wifi-mac: no provisioned WLAN MAC in persist, skipping"; exit 0; }
+printf '%s' "$mac" | grep -q -E '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' || {
+    echo "wayne-wifi-mac: '$mac' is not a valid MAC address, skipping"; exit 0;
+}
+
+if [ -e /sys/class/net/wlan0 ]; then
+    cur=$(cat /sys/class/net/wlan0/address 2>/dev/null)
+    [ "$cur" = "$mac" ] && { echo "wayne-wifi-mac: wlan0 already $mac"; exit 0; }
+    if ip link set dev wlan0 address "$mac" 2>/dev/null; then
+        echo "wayne-wifi-mac: wlan0 -> $mac"
+    else
+        echo "wayne-wifi-mac: failed to set $mac on wlan0"
+    fi
+fi
+exit 0

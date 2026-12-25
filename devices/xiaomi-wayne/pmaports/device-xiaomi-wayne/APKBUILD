@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=15
+pkgrel=16
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -77,6 +77,8 @@ source="deviceinfo
 	wayne-audio-route.start
 	ucm2/Xiaomi/wayne/wayne.conf
 	ucm2/Xiaomi/wayne/HiFi.conf
+	wayne-wifi-mac
+	wayne-wifi-mac.start
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
@@ -100,6 +102,8 @@ a658cf060988185e3462ee7b77adb0d189e7d848bedd9dd5b77786557ec908598f51ed7a070a8257
 a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468b6d2eb49df91127462b8802ece423466189526d6b0b63900  wayne-audio-route.service
 2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
 78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
+c1a559d3c4d997201efb0cc044573f1af233bbea16ed9c29f2d70e29318edbd6502c51fa7cdb85d92c5592048e799775c34a49503070050d4b2ada1eb4d7e561  wayne-wifi-mac
+92b877a5461f61f2384897cc966e0871bb84ae2361fa618d7c042cfa8b040a6fbf33615e21d6acd58668e4a0c4117265e3c5a2cf4338eb4b0c9e30b821ca0bc3  wayne-wifi-mac.start
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
 89ef83f4db28053871497442b0952600ca78bacce1911245d676907f923136aaa7f2e8f87d28dfc18712e0216db9cb7086dd76c9f967fa4f32c67324f7127d23  wayne-modem-watch
@@ -185,6 +189,10 @@ package() {
 		"$pkgdir"/etc/local.d/wayne-audio-route.start
 	# One owner for wlan0: NetworkManager gets the credentials the standalone
 	# supplicant was using, and the supplicant stops holding the device.
+	install -Dm755 "$srcdir"/wayne-wifi-mac \
+		"$pkgdir"/usr/libexec/wayne-wifi-mac
+	install -Dm755 "$srcdir"/wayne-wifi-mac.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-mac.start
 	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
 		"$pkgdir"/usr/libexec/wayne-wifi-nm.sh
 	install -Dm755 "$srcdir"/wayne-wifi-nm.start \
