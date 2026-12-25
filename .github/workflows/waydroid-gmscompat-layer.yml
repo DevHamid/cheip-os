@@ -88,7 +88,7 @@ jobs:
       - name: Assemble the overlay tree
         run: |
           set -o pipefail
-          ci/waydroid-gmscompat/make-layer.sh \
+          bash ci/waydroid-gmscompat/make-layer.sh \
             --report "$RUNNER_TEMP/a16-layer/report.tsv" \
             --tree "$RUNNER_TEMP/a16-tree" \
             --out "$RUNNER_TEMP/layer" \
@@ -140,6 +140,7 @@ jobs:
       # misses, and --strict then turns that warning into a failure.
       - name: De-duplicate the layer manifest
         run: |
+          set -euo pipefail
           awk -F'\t' '!seen[$1 "\t" $2]++' "$RUNNER_TEMP/layer/layer-manifest.tsv" > "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup"
           mv "$RUNNER_TEMP/layer/layer-manifest.tsv.dedup" "$RUNNER_TEMP/layer/layer-manifest.tsv"
           wc -l < "$RUNNER_TEMP/layer/layer-manifest.tsv"
@@ -147,8 +148,10 @@ jobs:
       # Dependency closure: GrapheneOS files the reference patch series never
       # touched but merged GOS files import. Without them framework-minus-apex
       # does not compile, so a layer that skips this never builds at all.
+      # Called through python3, never as ./script: a checkout that lost the
+      # executable bit must not be able to fail this step with exit 126.
       - name: Close the layer's GrapheneOS dependencies
-        run: ci/waydroid-gmscompat/close-deps.py --layer "$RUNNER_TEMP/layer" --tag '${{ inputs.tag }}'
+        run: python3 ci/waydroid-gmscompat/close-deps.py --layer "$RUNNER_TEMP/layer" --tag '${{ inputs.tag }}'
 
       # Static audit: unresolved symbols, product glue, and that the compat
       # entry points are present AND called. Fails here instead of four hours
@@ -156,7 +159,7 @@ jobs:
       - name: Static audit of the published layer
         run: |
           set -euo pipefail
-          ci/waydroid-gmscompat/audit-layer.py --layer "$RUNNER_TEMP/layer" \
+          python3 ci/waydroid-gmscompat/audit-layer.py --layer "$RUNNER_TEMP/layer" \
             --product-fragment ci/waydroid-gmscompat/product-fragment.mk \
             --external-modules ci/waydroid-gmscompat/external-modules.txt \
             --strict 2>&1 | tee "$RUNNER_TEMP/audit.log" | tail -30
@@ -171,8 +174,8 @@ jobs:
           repo=$(sed -n 2p "$T/layer/layer-manifest.tsv" | cut -f1)
           mkdir -p "$T/layer/$repo" "$T/tree/$repo"
           cp -r "$RUNNER_TEMP/layer/$repo/." "$T/layer/$repo/"
-          ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree"
-          ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree" \
+          bash ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree"
+          bash ci/waydroid-gmscompat/apply-layer.sh --layer "$T/layer" --tree "$T/tree" \
             | grep -q '0 written'
 
       - name: Package

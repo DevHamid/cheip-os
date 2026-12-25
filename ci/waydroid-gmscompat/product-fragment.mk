@@ -5,7 +5,7 @@
 # copies it into the checkout as
 #   device/waydroid/waydroid/gmscompat.mk
 # and adds exactly one line to device/waydroid/waydroid/device.mk:
-#   $(call inherit-product, $(LOCAL_PATH)/gmscompat.mk)
+#   $(call inherit-product, device/waydroid/waydroid/gmscompat.mk)
 # device.mk is what every Waydroid product inherits, so the fragment reaches
 # lineage_waydroid_arm64 without touching the product mk itself.
 #

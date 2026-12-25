@@ -140,7 +140,7 @@ jobs:
           sha256sum /tmp/layer.tar.gz
           mkdir -p /tmp/layer && tar -xzf /tmp/layer.tar.gz -C /tmp/layer
           # the layer is a per-repo overlay tree: copy it over the checkout
-          ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree android
+          bash ci/waydroid-gmscompat/apply-layer.sh --layer /tmp/layer --tree android
 
       # Prove the published layer carries what it claims before spending a
       # runner on a build. This is static: no compiler needed.
@@ -157,13 +157,17 @@ jobs:
 
       # Wire the product fragment into the Waydroid device tree (one inherit line
       # in device/waydroid/waydroid/device.mk; see ci/waydroid-gmscompat/integrate-product.sh).
+      # The script lives outside the Android checkout, so the path is ../ci/ after
+      # the cd - a root-relative ci/... here is "No such file or directory".
       - name: Integrate the product fragment
         if: inputs.mode == 'build'
         run: |
           set -euo pipefail
           cd android
-          ci/waydroid-gmscompat/integrate-product.sh --tree . \
-            --fragment ../ci/waydroid-gmscompat/product-fragment.mk 2>&1 | tail -10
+          bash ../ci/waydroid-gmscompat/integrate-product.sh --tree . \
+            --fragment ../ci/waydroid-gmscompat/product-fragment.mk 2>&1 | tee /tmp/integrate.log | tail -10
+          test -f device/waydroid/waydroid/gmscompat.mk
+          grep -qF 'device/waydroid/waydroid/gmscompat.mk' device/waydroid/waydroid/device.mk
 
       - name: Lunch
         if: inputs.mode == 'build'
@@ -193,6 +197,11 @@ jobs:
       - name: Verify the image offline
         if: inputs.mode == 'build'
         run: |
+          # This step produces the image evidence, so its exit status must be the
+          # verifier's: the default Actions shell is `bash -e` without pipefail
+          # (run 51701943325 logged `shell: /usr/bin/bash -e {0}`), which made a
+          # red verifier report green behind tee.
+          set -euo pipefail
           cd android
           python3 ../ci/waydroid-gmscompat/verify-image.py --search "$OUT" | tee /tmp/verify.log
 
