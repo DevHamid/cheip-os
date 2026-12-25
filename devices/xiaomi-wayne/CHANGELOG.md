@@ -32,6 +32,12 @@ the phone.
 - **The test now proves itself without a phone.** A small model of this phone's camera hardware runs the test on any computer and checks five things: exactly one path switched on, the picture size the sensor really offers, the right image format, a flat picture rejected, and a missing camera device reported. All of them pass. The same model run against the old script ends in "no frame", which is what the phone would have done.
 - **What this is not: a photograph.** The model is a model. The phone ran the older system all day today, so no picture exists yet, and this does not change that.
 
+## 25 December 2026 — the kernel build is green again after the IPA device-tree patch fix
+
+- **The cloud build could not produce a boot image at all.** The device-tree patch that switches the Mi 6X's IPA data block on had two lines mangled when it was merged, so `patch` rejected it and every wayne image failed to build - not just the IPA one. The two context lines have their spacing back and the hunk count is right now; the patch applies cleanly and the IPA node lands in both device trees. The fix is PR #38, and the cloud build still needs to run `port-images.yml` on it to confirm.
+- **Mobile data testing is one step closer but not claimed.** Once the phone is back on the cable and charged, one `fastboot boot` of the ports image plus the modem connect test is all that remains before we can say whether uplink packets move. The port author's lavender board hits a BAM bus error on pipe 4 (`ctrl=0x3112`); whether wayne shows the same signature is not known yet - nothing about the uplink is claimed here.
+- Nothing on the phone was touched in this step; the data partition was never opened.
+
 ## 25 December 2026 — the modem driver source is ready; the phone test waits
 
 - **Mobile data driver, source only.** The kernel half of mobile data on the
