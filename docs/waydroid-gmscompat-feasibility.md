@@ -1,3 +1,10 @@
+> **Retarget (2026-12-25, owner decision):** the target base for this lane is
+> **Android 13 / LineageOS 20.0 (API 33)**, derived from GrapheneOS release tag
+> `2023100300` (`TQ3A.230901.001`), AOSP `android-13.0.0_r75`. Sections below
+> that mention Android 16 / A16 or A17 are the earlier investigation notes and
+> are kept as history only. Android 16/17 would be picked only if a maintained
+> GrapheneOS source lane for them were available; it is not today.
+
 # GrapheneOS sandboxed Play on Waydroid: feasibility report
 
 Status: **feasibility only - nothing was built.** Written 2026-12-21 by a

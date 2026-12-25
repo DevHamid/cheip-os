@@ -4,11 +4,12 @@ name: Waydroid GmsCompat layer (A13)
 # and attaches it to a release, so the image build does not have to redo the
 # derivation and cannot silently use a different one.
 #
-# The layer is derived from GrapheneOS's own Android 16 source (release tags;
-# old branches are deleted, tags are not) using the reference A17 port only as
-# the map of which files the layer touches:
+# Target: Android 13 (LineageOS 20.0 / API 33). The layer is derived from
+# GrapheneOS's own Android 13 source (release tag 2023100300, built on AOSP
+# android-13.0.0_r75; old branches are deleted, tags are not) using the
+# reference port only as the map of which files the layer touches:
 #   extract-a16-layer.py -> per-file NEW / MERGE / SAME / A17_ONLY,
-#                           3-way merged with AOSP android-16.0.0_r4 as ancestor
+#                           3-way merged with the AOSP tag in aosp_ref as ancestor
 #   make-layer.sh        -> the overlay tree + layer-manifest.tsv
 #   ci/waydroid-gmscompat/fixes/ -> the hand-reviewed resolutions, applied last
 #
@@ -164,9 +165,9 @@ jobs:
           set -euo pipefail
           tag="gmscompat-layer-${{ github.run_number }}"
           {
-            echo "GmsCompat compatibility layer for the Waydroid system image (Android 16 base)."
+            echo "GmsCompat compatibility layer for the Waydroid system image (Android 13 base)."
             echo
-            echo "* derived from GrapheneOS \`${{ inputs.tag }}\` (last Android 16 release)"
+            echo "* derived from GrapheneOS \`${{ inputs.tag }}\` (last Android 13 release)"
             echo "* merged per file against LineageOS \`${{ inputs.base }}\`, ancestor AOSP \`${{ inputs.aosp_ref }}\`"
             echo "* reference patch map: \`${{ inputs.port_sha }}\`"
             echo
