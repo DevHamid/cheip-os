@@ -26,9 +26,11 @@ Co-authored-by: XerlB <XerlB@users.noreply.github.com>
 
 
 ---
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index a46664ae0..a606187f3 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-@@ -1969,6 +1969,31 @@
+@@ -2169,6 +2169,31 @@ pil-reloc@94c {
  			};
  		};
  
@@ -60,13 +62,17 @@ Co-authored-by: XerlB <XerlB@users.noreply.github.com>
  		camss: camss@ca00020 {
  			compatible = "qcom,sdm660-camss";
  			reg = <0x0ca00020 0x10>,
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+index 3e5c7b149..10d9806f2 100644
 --- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
 +++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
-@@ -54,3 +54,7 @@
- &wifi {
-	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
-};
+@@ -54,3 +54,9 @@ led-1 {
+ 		flash-max-timeout-us = <1280000>;
+ 	};
+ };
 +
++
++/* IPA 2.6L: the rmnet data path (patches 0012-0016) */
 +&ipa {
 +	status = "okay";
 +};

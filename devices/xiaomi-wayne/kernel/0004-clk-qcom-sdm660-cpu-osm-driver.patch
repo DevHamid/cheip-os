@@ -1,6 +1,6 @@
 diff --git a/Documentation/devicetree/bindings/clock/qcom,sdm660-cpu-clock-osm.yaml b/Documentation/devicetree/bindings/clock/qcom,sdm660-cpu-clock-osm.yaml
 new file mode 100644
-index 00000000000000..2d64f6cedfdb6f
+index 000000000..2d64f6ced
 --- /dev/null
 +++ b/Documentation/devicetree/bindings/clock/qcom,sdm660-cpu-clock-osm.yaml
 @@ -0,0 +1,236 @@
@@ -241,82 +241,82 @@ index 00000000000000..2d64f6cedfdb6f
 +            <787200000 0x05040029 0x04200020 0x1 2>;
 +    };
 diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-index 35e33e7936aa08..51e6796108729a 100644
+index 778c1d8a6..1cd138bc8 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-@@ -65,6 +65,8 @@
+@@ -65,6 +65,8 @@ cpu0: cpu@100 {
  			enable-method = "psci";
- 			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
 +			clocks = <&cpu_clock_osm 1>;
 +			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_1>;
  			l2_1: l2-cache {
-@@ -81,6 +83,8 @@
+@@ -81,6 +83,8 @@ cpu1: cpu@101 {
  			enable-method = "psci";
- 			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
 +			clocks = <&cpu_clock_osm 1>;
 +			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_1>;
  		};
-@@ -92,6 +96,8 @@
+@@ -92,6 +96,8 @@ cpu2: cpu@102 {
  			enable-method = "psci";
- 			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
 +			clocks = <&cpu_clock_osm 1>;
 +			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_1>;
  		};
-@@ -103,6 +109,8 @@
+@@ -103,6 +109,8 @@ cpu3: cpu@103 {
  			enable-method = "psci";
- 			cpu-idle-states = <&perf_cpu_sleep_0 &perf_cpu_sleep_1>;
+ 			cpu-idle-states = <&perf_cpu_sleep_0>;
  			capacity-dmips-mhz = <1126>;
 +			clocks = <&cpu_clock_osm 1>;
 +			operating-points-v2 = <&cpu_perf_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_1>;
  		};
-@@ -114,6 +122,8 @@
+@@ -114,6 +122,8 @@ cpu4: cpu@0 {
  			enable-method = "psci";
- 			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
 +			clocks = <&cpu_clock_osm 0>;
 +			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_0>;
  			l2_0: l2-cache {
-@@ -130,6 +140,8 @@
+@@ -130,6 +140,8 @@ cpu5: cpu@1 {
  			enable-method = "psci";
- 			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
 +			clocks = <&cpu_clock_osm 0>;
 +			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_0>;
  		};
-@@ -141,6 +153,8 @@
+@@ -141,6 +153,8 @@ cpu6: cpu@2 {
  			enable-method = "psci";
- 			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
 +			clocks = <&cpu_clock_osm 0>;
 +			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_0>;
  		};
-@@ -152,6 +166,8 @@
+@@ -152,6 +166,8 @@ cpu7: cpu@3 {
  			enable-method = "psci";
- 			cpu-idle-states = <&pwr_cpu_sleep_0 &pwr_cpu_sleep_1>;
+ 			cpu-idle-states = <&pwr_cpu_sleep_0>;
  			capacity-dmips-mhz = <1024>;
 +			clocks = <&cpu_clock_osm 0>;
 +			operating-points-v2 = <&cpu_pwr_sdm630_opp_table>;
  			#cooling-cells = <2>;
  			next-level-cache = <&l2_0>;
  		};
-@@ -249,6 +265,208 @@
+@@ -231,6 +247,208 @@ memory@80000000 {
  		reg = <0x0 0x80000000 0x0 0x0>;
  	};
  
@@ -525,7 +525,7 @@ index 35e33e7936aa08..51e6796108729a 100644
  	dsi_opp_table: opp-table-dsi {
  		compatible = "operating-points-v2";
  
-@@ -2540,6 +2758,155 @@
+@@ -2522,6 +2740,155 @@ frame@17928000 {
  			};
  		};
  
@@ -682,10 +682,10 @@ index 35e33e7936aa08..51e6796108729a 100644
  			compatible = "arm,gic-v3";
  			reg = <0x17a00000 0x10000>,	   /* GICD */
 diff --git a/arch/arm64/boot/dts/qcom/sdm636-xiaomi-whyred-common.dtsi b/arch/arm64/boot/dts/qcom/sdm636-xiaomi-whyred-common.dtsi
-index 0623dc81fdedfc..16e5c315d07f07 100644
+index 0623dc81f..16e5c315d 100644
 --- a/arch/arm64/boot/dts/qcom/sdm636-xiaomi-whyred-common.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm636-xiaomi-whyred-common.dtsi
-@@ -223,6 +223,11 @@
+@@ -223,6 +223,11 @@ bluetooth {
  	};
  };
  
@@ -698,7 +698,7 @@ index 0623dc81fdedfc..16e5c315d07f07 100644
  	status = "okay";
  };
 diff --git a/arch/arm64/boot/dts/qcom/sdm636.dtsi b/arch/arm64/boot/dts/qcom/sdm636.dtsi
-index 38e6e3bfc3ce12..613dc0c5061774 100644
+index 38e6e3bfc..613dc0c50 100644
 --- a/arch/arm64/boot/dts/qcom/sdm636.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm636.dtsi
 @@ -10,6 +10,8 @@
@@ -710,7 +710,7 @@ index 38e6e3bfc3ce12..613dc0c5061774 100644
  
  / {
  	/delete-node/ smp2p-cdsp;
-@@ -20,9 +22,372 @@
+@@ -20,9 +22,372 @@ buffer_mem: tzbuffer@94a00000 {
  			no-map;
  		};
  	};
@@ -1084,7 +1084,7 @@ index 38e6e3bfc3ce12..613dc0c5061774 100644
 +	operating-points-v2 = <&cpu_pwr_sdm636_opp_table>;
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sdm660.dtsi b/arch/arm64/boot/dts/qcom/sdm660.dtsi
-index 70505591f2d651..3bf90798e6fffd 100644
+index 70505591f..3bf90798e 100644
 --- a/arch/arm64/boot/dts/qcom/sdm660.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm660.dtsi
 @@ -10,6 +10,8 @@
@@ -1096,7 +1096,7 @@ index 70505591f2d651..3bf90798e6fffd 100644
  
  / {
  	smp2p-cdsp {
-@@ -38,6 +40,212 @@
+@@ -38,6 +40,212 @@ cdsp_region: cdsp@94a00000 {
  			no-map;
  		};
  	};
@@ -1309,7 +1309,7 @@ index 70505591f2d651..3bf90798e6fffd 100644
  };
  
  &adreno_gpu {
-@@ -148,49 +356,49 @@
+@@ -148,49 +356,49 @@ opp-19200000 {
  &cpu0 {
  	compatible = "qcom,kryo260";
  	capacity-dmips-mhz = <1024>;
@@ -1367,7 +1367,7 @@ index 70505591f2d651..3bf90798e6fffd 100644
  };
  
  &gcc {
-@@ -435,6 +643,214 @@
+@@ -435,6 +643,214 @@ compute-cb@11 {
  			};
  		};
  	};
@@ -1583,7 +1583,7 @@ index 70505591f2d651..3bf90798e6fffd 100644
  
  &tlmm {
 diff --git a/arch/arm64/configs/sdm660_defconfig b/arch/arm64/configs/sdm660_defconfig
-index 3695b920a560ad..62b0b4419bb2c6 100644
+index 3695b920a..62b0b4419 100644
 --- a/arch/arm64/configs/sdm660_defconfig
 +++ b/arch/arm64/configs/sdm660_defconfig
 @@ -794,6 +794,7 @@ CONFIG_DMABUF_HEAPS_SYSTEM=y
@@ -1595,7 +1595,7 @@ index 3695b920a560ad..62b0b4419bb2c6 100644
  # CONFIG_CLK_X1P42100_VIDEOCC is not set
  CONFIG_QCOM_CLK_SMD_RPM=y
 diff --git a/drivers/clk/qcom/Kconfig b/drivers/clk/qcom/Kconfig
-index 7d84c2f1d911a3..6e4bcc20a2fc65 100644
+index 7d84c2f1d..6e4bcc20a 100644
 --- a/drivers/clk/qcom/Kconfig
 +++ b/drivers/clk/qcom/Kconfig
 @@ -1781,4 +1781,11 @@ config SM_VIDEOCC_8450
@@ -1611,7 +1611,7 @@ index 7d84c2f1d911a3..6e4bcc20a2fc65 100644
 +	  OSM (Operating State Manager) hardware block.
  endif
 diff --git a/drivers/clk/qcom/Makefile b/drivers/clk/qcom/Makefile
-index 58f9a5eb6fd7fc..14731a9d8a8eb7 100644
+index 58f9a5eb6..14731a9d8 100644
 --- a/drivers/clk/qcom/Makefile
 +++ b/drivers/clk/qcom/Makefile
 @@ -212,3 +212,4 @@ obj-$(CONFIG_SPMI_PMIC_CLKDIV) += clk-spmi-pmic-div.o
@@ -1621,7 +1621,7 @@ index 58f9a5eb6fd7fc..14731a9d8a8eb7 100644
 +obj-$(CONFIG_SDM_CPU_OSM_660)	+= clk-cpu-osm-sdm660.o
 diff --git a/drivers/clk/qcom/clk-cpu-osm-sdm660.c b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
 new file mode 100644
-index 00000000000000..36d22c7c9e5ba3
+index 000000000..36d22c7c9
 --- /dev/null
 +++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
 @@ -0,0 +1,1196 @@

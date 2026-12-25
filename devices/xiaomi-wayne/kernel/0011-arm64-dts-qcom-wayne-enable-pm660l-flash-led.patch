@@ -48,12 +48,12 @@ leds-qcom-flash bind and light each LED.
  1 file changed, 28 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
-index 569499e..2a1f9d9 100644
+index ba2454700..3e5c7b149 100644
 --- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
 +++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
-@@ -21,3 +21,31 @@ &sound {
- &wifi {
- 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
+@@ -26,3 +26,31 @@ &cpu_clock_osm {
+ 	/* TZ does not initialise OSM on this device */
+ 	qcom,osm-no-tz;
  };
 +
 +/*
