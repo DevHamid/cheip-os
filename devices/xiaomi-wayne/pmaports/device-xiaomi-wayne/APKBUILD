@@ -6,8 +6,11 @@ pkgver=0.1
 pkgrel=16
 url="https://cheipstudio.org"
 license="MIT"
+# strip every installed file: the venus .mdt is ELF-like with no sections and
+# strip errors out ("input file ... has no sections"); the scripts are text and
+# nothing here is a real ELF binary, so strip is disabled for the whole package.
+options="!check !archcheck !strip"
 arch="aarch64"
-options="!check !archcheck"
 # The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
 # the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
 # file may be needed later; see README.md.
