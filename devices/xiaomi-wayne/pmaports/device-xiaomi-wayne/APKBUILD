@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=18
+pkgrel=19
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -105,7 +105,7 @@ fe27681f889e022abbbd533ac72536fc43d2a7a8a28a972ad06e98d984e55adc185969f727c379b0
 bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9cd969eedaa25a94950eaedc4b4400460ea0ada47ff645473  wayne-bt-addr.start
 78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
-55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
+d114471bcfba0df7336b0b290600144e29d460eb563868aad9e9854143cf54f01068462aa6bc0d87d0235b7460e77ba6b3745a0c0191c7bee2e3d3cab7e354ee  shell.env
 89ef83f4db28053871497442b0952600ca78bacce1911245d676907f923136aaa7f2e8f87d28dfc18712e0216db9cb7086dd76c9f967fa4f32c67324f7127d23  wayne-modem-watch
 4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
 e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
@@ -170,9 +170,11 @@ package() {
 	install -d "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660
 	printf '%s\n' '../../Xiaomi/wayne/wayne.conf' \
 		> "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
-	# Renderer choice: Skia OpenGL when the shell carries it, FemtoVG after one
-	# GPU failure, the CPU after two. FemtoVG misplaces glyphs on freedreno and
-	# the CPU renderer cannot keep 1080x2160 at the panel rate. See shell.env.
+	# Renderer choice: Skia OpenGL (the shell's default renderer now that the
+	# image carries the MR 45483 mesa, which fixes the Adreno 512 glyph-atlas
+	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after one
+	# GPU failure, the CPU after two. See shell.env and
+	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
 	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
