@@ -25,6 +25,8 @@ rc-service cheip-shell -> started   card1-DSI-1 status connected
 | Bluetooth (transport) | `hci0 Type: Primary Bus: UART`, `UP RUNNING`, `errors:0`, 1658 commands sent |
 | RTC | `rtc-pm8xxx 800f000.spmi:pmic@0:rtc@6000` present |
 | Thermal | zone0 44 C at idle |
+| **Wi-Fi with working internet** | `wlan0 up`, DHCP `192.168.3.181/24`, default route via `192.168.3.1`, gateway ping 0% loss / 2.5 ms, `1.1.1.1` 0% loss / 79 ms, DNS resolves `github.com`, `wget --spider http://example.com` rc=0. MAC is the placeholder `02:00:89:e4:8f:9f` (locally administered) |
+| **Haptics / vibrator** | `input4 : spmi_haptics`, ff bitmap `107030000`, modules `qcom_spmi_haptics` + `pm8xxx_vibrator`, `spmi-haptics` bound to `800f000.spmi:pmic@1:vibrator@c000`; an `FF_RUMBLE` effect uploaded (`id 0`) and played 1.2 s without error |
 | ADSP / audio DSP | `remoteproc0 (4080000) running`, `remoteproc1 adsp running`, `remoteproc2 cdsp running`; `q6asm_dai`, `q6routing`, `q6adm`, `q6afe_dai`, `q6afe_clocks`, `q6asm` loaded |
 
 ## Broken or incomplete
@@ -33,9 +35,9 @@ rc-service cheip-shell -> started   card1-DSI-1 status connected
 |---|---|---|
 | **Audio playback** | **works once the route is applied** - see below; the failure is the installed route script, not the driver | `speaker-test -D hw:0,0` -> `Time per period = 5.226846`, tone audible to the owner |
 | Audio routing config | `/usr/share/alsa/ucm2/Xiaomi/wayne/` **does not exist** | the UCM2 files are in the repo; the installed rootfs predates their packaging fix, so `alsaucm` has nothing to load. The `/etc/local.d/wayne-audio-route.start` route script is what covers this gap |
-| Audio capture | not yet tested | playback path proven; capture controls (`MultiMedia1 Mixer LPI_MI2S_TX_3`, `Digital CIC1 MUX`, `Digital DEC1 MUX`) still to be confirmed on the live card |
-| UCM route names | `HiFi.conf` routes `Speaker` through `PRI_MI2S_RX Audio Mixer MultiMedia1`, and 16 `PRI_MI2S` controls do exist, but the amp path is on SLIMBUS (`MultiMedia1 Mixer SLIMBUS_0_TX`..`_6_TX` present) | the UCM's device routes need auditing against the controls the kernel actually registers |
-| Haptics / vibration | `/sys/class/leds/` contains only `mmc1::` - no vibrator device | haptics not wired up yet |
+| Audio capture | records, but silence: peak 6/32768 (-89.7 dBFS) on `hw:0,0`, 7 (-90.3 dBFS) on `hw:0,1`, and 189 (-69.4 dBFS) with the alternate AMIC2 wiring | the front end is fine; the analog capture path is the open task. All three capture controls exist (`6 applied, 0 failed`) |
+| UCM route names | audited: all 12 mixer controls `HiFi.conf` sets exist and every enum value is valid; only `Headset Jack` is missing (`Cannot find the given element`) | one control to add, not a rewrite |
+| Wi-Fi / BT identity | `wlan0` MAC `02:00:89:e4:8f:9f` and `hci0` BD `02:00:5D:5E:9C:D2` are both locally-administered placeholders (`02:` prefix) | the QMI/nvmem identity is never read; factory values live in `persist` |
 | Bluetooth address | `BD Address: 02:00:5D:5E:9C:D2` - first octet `0x02` is a locally-administered placeholder, not a Xiaomi OUI | controller works, identity is fake; factory address lives in `persist` |
 | CPU frequency control | `policy0 scaling_cur_freq = 1324800`, `policy1 = 1344000` at idle | the known cluster-ignores-request problem; the OPP-speed-bin kernel patch is not in this boot image |
 | RTC wakealarm | `cat /sys/class/rtc/rtc0/wakealarm` empty | no alarm armed; suspend/resume test not yet run |

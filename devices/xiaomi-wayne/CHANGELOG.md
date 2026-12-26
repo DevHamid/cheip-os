@@ -13,7 +13,9 @@ Now that it boots, I checked each part directly instead of assuming.
 - **Works:** the screen (panel detected, backlight on), your home screen (the shell is
   running), the graphics chip, the camera's hardware (8 video channels appear), the
   motion, compass, proximity and light/voltage sensors, Bluetooth switching on cleanly,
-  the clock chip, and the audio chip *inside* the phone.
+  the clock chip, the vibration motor, the audio chip *inside* the phone, and **Wi-Fi with
+  real internet** — it joined the network, got an address, and reached the outside world
+  (DNS and web both answered).
 - **Sound works — and the reason it seemed broken is a one-line bug.** The speaker plays
   (I played a tone on the phone and you heard it). What was actually wrong: the small
   startup script that switches the speaker path on used the wrong command, the command
@@ -21,10 +23,13 @@ Now that it boots, I checked each part directly instead of assuming.
   "enabled" every time and never actually enabled anything. The corrected script is
   already in the project; it just isn't on the phone yet, because the phone's system was
   built before the correction. Nothing in the kernel needs to change.
-- **Microphone not tested yet**, and the phone is still missing its speaker/mic "map"
-  file for the general audio system (same build-age reason). Both come with the next
-  system build.
-- **Vibration does not exist yet.** The phone has no vibration device registered at all.
+- **Microphone records silence.** The phone can open the recording path and write a file,
+  but what it captures is just hiss, not sound. That is the next audio job. The phone is
+  also still missing its speaker/mic "map" file for the general audio system (same
+  build-age reason).
+- **Vibration works at the hardware level.** I was wrong before when I said there was no
+  vibrator: it is there and the system accepts a real vibration command. I sent one —
+  whether it actually buzzed in your hand is the thing I cannot measure from here.
 - **Bluetooth turns on but lies about its name.** It reports `02:00:5D:5E:9C:D2`, which is
   a made-up placeholder, not this phone's real factory address. Second person on it now.
 - **The CPU still ignores speed requests** (about 1324 MHz and 1344 MHz at idle no matter

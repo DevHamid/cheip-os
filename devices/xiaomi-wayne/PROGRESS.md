@@ -88,10 +88,21 @@ Broken, with the measurement that shows it:
   `speaker-test -D hw:0,0` plays (`Time per period = 5.226846`) with the tone audible to
   the owner. Card constraints are healthy (`S16_LE`/`S24_LE`, 1-8 ch, 8k-192k). **No kernel
   change needed for playback; the fix is already on `main`, just not on this rootfs.**
-- Audio capture: untested. `/usr/share/alsa/ucm2/Xiaomi/wayne/` is also absent on this
-  rootfs (predates the packaging fix), and the UCM device routes still need auditing
-  against the controls the live card registers.
-- Haptics: `/sys/class/leds/` holds only `mmc1::`, no vibrator device.
+- **Wi-Fi carries working internet.** `wlan0 up`, DHCP `192.168.3.181/24`, default route
+  via `192.168.3.1`; gateway ping 0% loss / 2.5 ms, `1.1.1.1` 0% loss / 79 ms, DNS
+  resolves `github.com`, `wget --spider http://example.com` rc=0. Its MAC is the
+  placeholder `02:00:89:e4:8f:9f` (locally administered), the same identity gap as
+  Bluetooth.
+- **Haptics exist and accept a real effect.** `input4 : spmi_haptics`, ff bitmap
+  `107030000`, modules `qcom_spmi_haptics` + `pm8xxx_vibrator`, driver bound to
+  `800f000.spmi:pmic@1:vibrator@c000`. An `FF_RUMBLE` effect uploaded with `id 0` and
+  played for 1.2 s without error. (An earlier note said "no vibrator" because it looked
+  only at `/sys/class/leds/`, which is the wrong place on this port.)
+- Audio capture: records but is silent - peak 6/32768 (-89.7 dBFS) on `hw:0,0`, 7
+  (-90.3 dBFS) on `hw:0,1`, 189 (-69.4 dBFS) with the alternate `Digital DEC1 MUX ADC2` +
+  `ADC2 MUX INP2` wiring. All capture controls exist, so this is the analog path, not the
+  front end. `/usr/share/alsa/ucm2/Xiaomi/wayne/` is also absent on this rootfs; the UCM
+  audit found every one of its 12 controls present and only `Headset Jack` missing.
 - Bluetooth identity: `BD Address: 02:00:5D:5E:9C:D2` - a locally-administered
   placeholder, not a Xiaomi OUI. The transport itself is healthy (`UP RUNNING`,
   `errors:0`, 1658 commands).
