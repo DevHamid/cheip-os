@@ -146,16 +146,48 @@ impl super::Surface for OpenGLSurface {
         }
 
         // Cheip OS wayne test: wait for the GPU before the page flip. The DRM
-        // page_flip() in drmoutput.rs carries no in-fence, so without this the
-        // panel can scan out a frame the GPU is still writing (small corrupted
+        // page_flip() in drmoutput.rs carries no in-fence, so the panel must
+        // never scan out a frame the GPU is still writing (small corrupted
         // regions - glyphs are the last small draws - while a take_snapshot()
-        // screenshot stays clean). CHEIP_SKIA_NO_GLFINISH=1 disables it.
+        // screenshot stays clean). A fence with a bounded client wait keeps
+        // CPU/GPU overlap, unlike glFinish which serialises them.
+        // CHEIP_SKIA_NO_GLFINISH=1 skips the wait entirely.
         if std::env::var_os("CHEIP_SKIA_NO_GLFINISH").is_none() {
-            let name = std::ffi::CStr::from_bytes_with_nul(b"glFinish\0").unwrap();
-            let proc = self.glutin_context.display().get_proc_address(name);
-            if !proc.is_null() {
-                let finish: unsafe extern "system" fn() = unsafe { std::mem::transmute(proc) };
-                unsafe { finish() };
+            const GL_SYNC_GPU_COMMANDS_COMPLETE: u32 = 0x9117;
+            const GL_SYNC_FLUSH_COMMANDS_BIT: u32 = 0x0001;
+            const GL_TIMEOUT_50MS_NS: u64 = 50_000_000;
+            let display = self.glutin_context.display();
+            let load = |name: &[u8]| -> *const std::ffi::c_void {
+                let cname = std::ffi::CStr::from_bytes_with_nul(name).unwrap();
+                display.get_proc_address(cname)
+            };
+            let fence_proc = load(b"glFenceSync\0");
+            let wait_proc = load(b"glClientWaitSync\0");
+            let delete_proc = load(b"glDeleteSync\0");
+            if !fence_proc.is_null() && !wait_proc.is_null() && !delete_proc.is_null() {
+                let fence_sync: unsafe extern "system" fn(u32, u32) -> *const std::ffi::c_void =
+                    unsafe { std::mem::transmute(fence_proc) };
+                let client_wait_sync: unsafe extern "system" fn(
+                    *const std::ffi::c_void,
+                    u32,
+                    u64,
+                ) -> u32 = unsafe { std::mem::transmute(wait_proc) };
+                let delete_sync: unsafe extern "system" fn(*const std::ffi::c_void) =
+                    unsafe { std::mem::transmute(delete_proc) };
+                unsafe {
+                    let sync = fence_sync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+                    if !sync.is_null() {
+                        client_wait_sync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_50MS_NS);
+                        delete_sync(sync);
+                    }
+                }
+            } else {
+                // Fallback: fence symbols unavailable, keep the #67 finish.
+                let proc = load(b"glFinish\0");
+                if !proc.is_null() {
+                    let finish: unsafe extern "system" fn() = unsafe { std::mem::transmute(proc) };
+                    unsafe { finish() };
+                }
             }
         }
 
