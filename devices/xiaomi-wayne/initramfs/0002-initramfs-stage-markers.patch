@@ -1,24 +1,21 @@
 diff --git a/main/postmarketos-initramfs/init.sh b/main/postmarketos-initramfs/init.sh
-index 882dda5..b07e0cc 100644
+index d991106..926d073 100644
 --- a/main/postmarketos-initramfs/init.sh
 +++ b/main/postmarketos-initramfs/init.sh
-@@ -38,6 +38,7 @@ parse_cmdline < /proc/cmdline
+@@ -30,10 +30,12 @@ mount_proc_sys_dev
  setup_log
  echo "  ❬❬ PMOS STAGE 1 ❭❭"
  echo "initramfs version: $INITRAMFS_PKG_VERSION"
 +stage_mark "stage1: log up, cmdline parsed"
  setup_firmware_path
  
- # Jump straight to the 2nd stage init if available
-@@ -53,6 +54,7 @@ load_modules /lib/modules/initramfs.load
- 
  setup_usb_network
  start_unudhcpd
-+stage_mark "stage1: usb network up ($HOST_IP)"
++stage_mark "stage1: usb network up"
  
- if [ "$IN_CI" = "false" ]; then
- 	setup_framebuffer
-@@ -61,13 +63,18 @@ fi
+ # Jump straight to the 2nd stage init if available
+ # (no separate -extra) or no-op otherwise
+@@ -54,13 +56,18 @@ load_modules /lib/modules/initramfs.load
  # Discover the partitions if they're "subpartitions"
  # (where the whole disk image is flashed to a partition)
  mount_subpartitions

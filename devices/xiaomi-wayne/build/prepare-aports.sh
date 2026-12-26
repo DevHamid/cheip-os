@@ -96,6 +96,11 @@ fi
 pmbootstrap checksum postmarketos-initramfs
 # The patched code, exercised with a simulated block layer. Seconds, and it
 # catches a broken or half-applied patch before the 40 minute image build.
-sh "$DEV/tools/initramfs-wedge-sim.sh" "$I/init_functions.sh"
+# A failed sim is a hard error: silently shipping an unpatched initramfs is
+# the exact silent-cache trap this script exists to prevent.
+sh "$DEV/tools/initramfs-wedge-sim.sh" "$I/init_functions.sh" || {
+	echo "ERROR: initramfs wedge-sim failed, not shipping this initramfs" >&2
+	exit 1
+}
 
 echo "prepared: $DST"; grep -n -A8 '^source=' "$A"
