@@ -6,6 +6,24 @@ the phone.
 
 ---
 
+## 26 December 2026 — sound out and sound in no longer fight over one lane
+
+The sound system has two lanes: one carries sound out, one carries sound in. The startup
+script was sending the microphone down the *output* lane, and a lane can only carry one
+thing at a time — so switching the mic on switched the speaker off. That is how the phone
+ends up silent after boot.
+
+I moved the microphone to its own lane (the second one, which the general audio config
+already used) and made the script switch the speaker back on at the very end, so the order
+can never leave you with no sound.
+
+Tested on the phone: started with the speaker switched off, ran the corrected script, and it
+ended with the speaker on and a tone playing — and the recording lane opened and wrote a
+file. The microphone still records silence, because that is a separate problem on the
+analog side; that is the next audio task.
+
+---
+
 ## 26 December 2026 — why the phone stopped at a text screen, and what it will take to fix it
 
 - **What was happening:** the phone showed the postmarketOS "debug shell" — a black

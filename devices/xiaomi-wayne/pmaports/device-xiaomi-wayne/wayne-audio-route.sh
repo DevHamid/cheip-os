@@ -17,6 +17,11 @@
 #   headphones   LPI_MI2S_RX_0 -> same, HPHL/HPHR
 #   microphone   LPI_MI2S_TX_3 -> pm660l analog codec ADC -> digital DEC
 #
+# Front ends: MultiMedia1 is playback (hw:0,0) and MultiMedia2 is capture
+# (hw:0,1). A front end carries ONE backend at a time, so the TX route must
+# never be written on MultiMedia1 - it would displace the speaker route and
+# leave the phone silent after boot.
+#
 # The speaker is NOT on the internal codec: PRI_MI2S_RX feeds the TAS2557.
 # An earlier version of this script said otherwise and used control names that
 # do not exist on the X6X card ("ADC2 MUX AMIC2", "Digital DEC MUX",
@@ -73,13 +78,29 @@ esac
 
 case "$MODE" in
 all|capture)
-	# Internal mic: analog ADC -> digital decimator -> LPI MI2S TX3 ->
-	# MultiMedia1. ADC1/AMIC is the built-in mic on jasmine's shipped
-	# profile; if the recording is silent, the wired source may instead be
-	# AMIC2 (then: ADC2 MUX INP2 + Digital DEC1 MUX ADC2).
-	setc "MultiMedia1 Mixer LPI_MI2S_TX_3" 1
+	# Internal mic: analog ADC -> digital decimator -> LPI MI2S TX3.
+	# ADC1/AMIC is the built-in mic on jasmine's shipped profile; if the
+	# recording is silent, the wired source may instead be AMIC2 (then:
+	# ADC2 MUX INP2 + Digital DEC1 MUX ADC2).
+	#
+	# The TX route MUST land on MultiMedia2, never MultiMedia1. A front end
+	# carries one backend at a time, so "MultiMedia1 Mixer LPI_MI2S_TX_3"
+	# switches "PRI_MI2S_RX Audio Mixer MultiMedia1" back off - measured on
+	# the phone 2026-12-26: values=on before, values=off after - which
+	# silently kills the speaker on every boot in the default `all` mode.
+	# MultiMedia1 is the playback front end (hw:0,0); capture is the second
+	# PCM, hw:0,1.
+	setc "MultiMedia2 Mixer LPI_MI2S_TX_3" 1
 	setc "Digital CIC1 MUX" AMIC
 	setc "Digital DEC1 MUX" ADC1
+	;;
+esac
+
+# Re-assert the speaker route last, so no ordering can leave it off. This is
+# idempotent and costs one mixer write when playback mode already did it.
+case "$MODE" in
+all|playback)
+	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
 	;;
 esac
 
