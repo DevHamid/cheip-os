@@ -1,0 +1,139 @@
+diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
+--- a/main/postmarketos-initramfs/init_functions.sh
++++ b/main/postmarketos-initramfs/init_functions.sh
+@@ -335,6 +437,92 @@ setup_dynamic_partitions() {
+ 	done
+ }
+ 
++# Last-resort UUID-independent lookup: is there a filesystem with this LABEL
++# on $1 or on one of the subpartitions of $1 (when it was losetup'ed)?
++# Prints the device that carries the label, or nothing.
++#
++# blkid --label scans every block device in the system, so it only answers once
++# the node exists - and a subpartition of an Android "system" partition never
++# has a node of its own until the losetup in mount_subpartitions_attempt() has
++# run. This helper looks exactly there. Bounded, no losetup of its own: it
++# never creates a loop device, it only reads what the caller already created.
++# find_labeled_any() below is the wider scan for everything else.
++find_labeled_subpartition() {
++	local cand="$1" label="$2" n
++
++	# The loop mount_subpartitions_attempt() created, before anything else: its
++	# subpartitions carry the labels of a rootfs flashed as an image.
++	if [ -n "$SUBPARTITION_LOOP" ] && [ "$SUBPARTITION_DEV" = "$cand" ]; then
++		for n in "$SUBPARTITION_LOOP" "$SUBPARTITION_LOOP"p*; do
++			[ -e "$n" ] || continue
++			[ "$(timed_run 4 blkid -s LABEL -o value "$n")" = "$label" ] || continue
++			echo "$n"
++			return
++		done
++	fi
++
++	if [ -e "$cand" ]; then
++		n="$(timed_run 4 blkid -o device -t "LABEL=$label" "$cand")"
++		[ -n "$n" ] && echo "$n" && return
++	fi
++}
++
++# Bounded scan of every block device for $1. Last stop of the fallback: a boot
++# partition that was not created by mount_subpartitions_attempt() in this boot
++# (a plain pmOS_boot partition, or a loop the caller does not own) is only
++# reachable through blkid's own device list.
++find_labeled_any() {
++	local label="$1" dev
++	for dev in $(timed_run 4 blkid -o device -t "LABEL=$label"); do
++		[ "$(timed_run 4 blkid -s LABEL -o value "$dev")" = "$label" ] || continue
++		echo "$dev"
++		return
++	done
++}
++
++# Print a one-line WARNING when a cmdline UUID did not resolve but the same
++# filesystem was found by LABEL instead, then the device that carries the
++# label. Nothing is printed when the UUID did match: the label scan is only
++# reached after the normal lookup came back empty.
++#
++# Why this exists: the boot image and the rootfs are separate build artifacts,
++# and a boot partition flashed on its own leaves the cmdline pmos_root_uuid /
++# pmos_boot_uuid pointing at the UUIDs of the *other* build. The filesystems
++# are fine, the labels are unchanged, and before this fallback the boot ended in
++# the stage-1 debug shell with "failed to mount subpartitions!".
++find_labeled_partition() {
++	local label="$1" uuid="$2" dev found_uuid cand msg
++
++	# One scan per boot: wait_partition() polls find_boot_partition() 30 times,
++	# and a 30-line warning repeated 30 times is not a warning any more.
++	[ "$LABEL_SCAN_DONE" = "$label" ] && return
++	LABEL_SCAN_DONE="$label"
++
++	# The device mount_subpartitions_attempt() just losetup'ed comes first, so
++	# its subpartitions are looked at before anything else; find_labeled_any()
++	# covers a boot partition no caller owns a loop for.
++	for cand in "$SUBPARTITION_DEV" "$SUBPARTITION_LOOP" \
++		/dev/disk/by-partlabel/userdata /dev/disk/by-partlabel/system* /dev/mapper/system*; do
++		[ -e "$cand" ] || continue
++		dev="$(find_labeled_subpartition "$cand" "$label")"
++		[ -n "$dev" ] && break
++		dev=""
++	done
++	[ -n "$dev" ] || dev="$(find_labeled_any "$label")"
++
++	[ -n "$dev" ] || return 0
++	found_uuid="$(timed_run 4 blkid -s UUID -o value "$dev")"
++	msg="WARNING: pmos_${label#pmOS_}"
++	[ -n "$uuid" ] && msg="$msg UUID $uuid"
++	msg="$msg not found, falling back to LABEL=$label on $dev"
++	[ -n "$found_uuid" ] && msg="$msg (UUID $found_uuid)"
++	# The caller is always "$(...)" - find_root_partition() stores what this
++	# function prints into PMOS_ROOT - so the log line must not share stdout
++	# with the device path. Same split mount_subpartitions_attempt() relies on.
++	echo "$LOG_PREFIX $msg" >&2
++	pretty_dm_path "$dev"
++}
++
+ # One bounded attempt at subpartition discovery.
+ # $1: attempt number (1 = primary, >1 = fallback), $2: attempt window in seconds
+ #
+@@ -407,6 +595,15 @@ mount_subpartitions_attempt() {
+ 				# subpartitions, but aren't our subpartition.
+ 				find_root_partition
+ 				if [ -n "$PMOS_ROOT" ]; then
++					# The root was found by LABEL on this loop (a UUID
++					# mismatch), so this loop is about to survive into
++					# stage 2. Take pmOS_boot from the same loop now:
++					# once root exists, find_boot_partition() no longer
++					# reaches the subpartition scan, and a detached loop
++					# is no device blkid could find the label on.
++					if [ -z "$PMOS_BOOT" ]; then
++						PMOS_BOOT="$(find_labeled_subpartition "$SUBPARTITION_LOOP" "pmOS_boot")"
++					fi
+ 					break
+ 				fi
+ 				[ -n "$SUBPARTITION_LOOP" ] && timed_run 5 losetup -d "$SUBPARTITION_LOOP"
+@@ -543,6 +740,14 @@ find_root_partition() {
+ 		PMOS_ROOT="$(find_partition "$root_uuid" "$root_path" "pmOS_root" "TYPE=crypto_LUKS")"
+ 	fi
+ 
++	# Last resort, only after the cmdline UUID/path/partlabel lookup failed:
++	# the boot image and the rootfs can come from different builds, and then
++	# root_uuid matches nothing on the device while the filesystem is healthy.
++	# Warn with both UUIDs and boot on; never halt on a UUID mismatch.
++	if [ -z "$PMOS_ROOT" ]; then
++		PMOS_ROOT="$(find_labeled_partition "pmOS_root" "$root_uuid")"
++	fi
++
+ 	# Set the result, since using a subshell prevents us from caching
+ 	if [ -n "$result" ]; then eval "$result=\"$PMOS_ROOT\""; fi
+ }
+@@ -560,6 +765,11 @@ find_boot_partition() {
+ 			mount --bind /sysroot/boot /boot
+ 		else
+ 			PMOS_BOOT="$(find_partition "$boot_uuid" "$boot_path" "pmOS_boot")"
++			# Same last resort as find_root_partition(): a boot partition
++			# flashed without its matching rootfs keeps the pmOS_boot label.
++			if [ -z "$PMOS_BOOT" ]; then
++				PMOS_BOOT="$(find_labeled_partition "pmOS_boot" "$boot_uuid")"
++			fi
+ 		fi
+ 	fi
+ 
