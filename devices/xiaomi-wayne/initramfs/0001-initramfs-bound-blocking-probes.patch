@@ -1,8 +1,8 @@
 diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
-index 1516d61..9f7f27b 100644
+index 1516d61..1e709ae 100644
 --- a/main/postmarketos-initramfs/init_functions.sh
 +++ b/main/postmarketos-initramfs/init_functions.sh
-@@ -335,6 +335,82 @@ get_uptime_seconds() {
+@@ -335,6 +335,88 @@ get_uptime_seconds() {
  	awk -F '.' '{print $1}' /proc/uptime
  }
  
@@ -49,6 +49,12 @@ index 1516d61..9f7f27b 100644
 +#    every healthy call. An expired child is signalled and abandoned, never
 +#    waited for: a task in uninterruptible sleep ignores signals until its
 +#    syscall returns, so wait would block indefinitely.
++#
++# A deadline is a bound, not a verdict: no caller may call fail_halt_boot()
++# merely because timed_run returned 124. A slow probe on a freshly flashed or
++# busy eMMC must warn (device, probe and deadline are in the message) and let
++# the boot continue; otherwise the fix for a silent wedge becomes a new way to
++# make a healthy device unbootable.
 +timed_run() {
 +	local deadline="$1"
 +	shift
@@ -85,7 +91,7 @@ index 1516d61..9f7f27b 100644
  setup_dynamic_partitions() {
  	command -v make-dynpart-mappings > /dev/null || return
  	attempt_start=$(get_uptime_seconds)
-@@ -355,24 +431,32 @@ setup_dynamic_partitions() {
+@@ -355,24 +437,32 @@ setup_dynamic_partitions() {
  	done
  }
  
@@ -126,7 +132,7 @@ index 1516d61..9f7f27b 100644
  
  	# Subpartition init uses losetup, so make sure the loop module is loaded.
  	modprobe loop 2>/dev/null || true
-@@ -382,6 +466,12 @@ mount_subpartitions() {
+@@ -382,6 +472,12 @@ mount_subpartitions() {
  		partitions="$android_parts $(grep -v "loop\|ram" < /proc/diskstats |\
  			sed 's/\(\s\+[0-9]\+\)\+\s\+//;s/ .*//;s/^/\/dev\//')"
  		for partition in $partitions; do
@@ -139,7 +145,7 @@ index 1516d61..9f7f27b 100644
  		    # Skip whole disks - only check partitions and logical device-mapper devices for subpartitions
  			[ -e "/sys/class/block/$(basename "$partition")/partition" ] || [ -d "/sys/class/block/$(basename "$partition")/dm" ] || continue
  			# Count subpartitions and only attempt to probe deeper if there are an expected
-@@ -396,14 +486,13 @@ mount_subpartitions() {
+@@ -396,14 +492,13 @@ mount_subpartitions() {
  			#   1     2048   499711  243M primary
  			#  MBR:
  			# /dev/mmcblk0p62p1 *  4,4,1   979,210,2   2048  499711   97664  243M 83 Linux
@@ -156,7 +162,7 @@ index 1516d61..9f7f27b 100644
  				if [ -z "$SUBPARTITION_LOOP" ]; then
  					echo "WARNING: failed to create loop device for $partition"
  					SUBPARTITION_DEV=""
-@@ -416,13 +505,13 @@ mount_subpartitions() {
+@@ -416,13 +511,13 @@ mount_subpartitions() {
  				if [ -n "$PMOS_ROOT" ]; then
  					break
  				fi
@@ -172,7 +178,7 @@ index 1516d61..9f7f27b 100644
  			return;
  		fi
  		sleep 0.1;
-@@ -431,6 +520,49 @@ mount_subpartitions() {
+@@ -431,6 +526,49 @@ mount_subpartitions() {
  	done
  }
  
@@ -222,7 +228,7 @@ index 1516d61..9f7f27b 100644
  # Rewrite /dev/dm-X paths to /dev/mapper/...
  pretty_dm_path() {
  	dm="$1"
-@@ -458,7 +590,7 @@ find_partition() {
+@@ -458,7 +596,7 @@ find_partition() {
  	local partition
  
  	if [ -n "$uuid" ]; then
@@ -231,7 +237,7 @@ index 1516d61..9f7f27b 100644
  		if [ -z "$partition" ]; then
  			# Don't fall back to anything if the given UUID wasn't
  			# found, it might show up later but if not we should
-@@ -479,12 +611,12 @@ find_partition() {
+@@ -479,12 +617,12 @@ find_partition() {
  	fi
  
  	if [ -z "$partition" ]; then
@@ -246,7 +252,7 @@ index 1516d61..9f7f27b 100644
  	fi
  
  	# prettify e.g. /dev/dm-0 to /dev/mapper/userdata1
-@@ -534,7 +666,7 @@ find_boot_partition() {
+@@ -534,7 +672,7 @@ find_boot_partition() {
  get_partition_type() {
  	local partition
  	partition="$1"
@@ -255,7 +261,7 @@ index 1516d61..9f7f27b 100644
  }
  
  get_mounted_filesystem_type() {
-@@ -546,6 +678,7 @@ check_filesystem() {
+@@ -546,6 +684,7 @@ check_filesystem() {
  	local partition=""
  	local status=""
  	local type=""
@@ -263,7 +269,7 @@ index 1516d61..9f7f27b 100644
  
  	partition="$1"
  	type="$(get_partition_type "$partition")"
-@@ -554,29 +687,39 @@ check_filesystem() {
+@@ -554,30 +693,47 @@ check_filesystem() {
  	case "$type" in
  		ext*)
  			echo "Auto-repair and check 'ext' filesystem ($partition)"
@@ -272,10 +278,11 @@ index 1516d61..9f7f27b 100644
 +			timed_run 450 e2fsck -p "$partition"
 +			fsck_rc=$?
 +			if [ "$fsck_rc" -eq 124 ]; then
-+				echo "ERROR: filesystem check did not finish ($partition)"
-+				fail_halt_boot
-+			fi
-+			if [ "$fsck_rc" -ge 4 ]; then
++				# A deadline is not a filesystem verdict: fsck can be slow on a
++				# large or freshly written filesystem. Warn, keep the bound, and
++				# boot on; halting here makes a slow boot an unbootable one.
++				echo "$LOG_PREFIX WARNING: e2fsck on $partition did not finish within 450s, continuing without a completed check"
++			elif [ "$fsck_rc" -ge 4 ]; then
  				status="fail"
  			fi
  			;;
@@ -284,64 +291,92 @@ index 1516d61..9f7f27b 100644
 -			fsck.f2fs -p "$partition"
 -			status=$?
 -			if [ $? -gt 4 ]; then
+-				status="fail"
 +			timed_run 450 fsck.f2fs -p "$partition"
 +			fsck_rc=$?
 +			if [ "$fsck_rc" -eq 124 ]; then
-+				echo "ERROR: filesystem check did not finish ($partition)"
-+				fail_halt_boot
-+			fi
-+			status=$fsck_rc
-+			if [ "$fsck_rc" -gt 4 ]; then
- 				status="fail"
++				echo "$LOG_PREFIX WARNING: fsck.f2fs on $partition did not finish within 450s, continuing without a completed check"
++			else
++				status=$fsck_rc
++				if [ "$fsck_rc" -gt 4 ]; then
++					status="fail"
++				fi
  			fi
  			;;
  		vfat)
  			echo "Auto-repair and check 'vfat' filesystem ($partition)"
 -			fsck.vfat -p "$partition"
+-			if [ $? -gt 4 ]; then
 +			timed_run 200 fsck.vfat -p "$partition"
- 			if [ $? -gt 4 ]; then
++			fsck_rc=$?
++			if [ "$fsck_rc" -eq 124 ]; then
++				echo "$LOG_PREFIX WARNING: fsck.vfat on $partition did not finish within 200s, continuing without a completed check"
++			elif [ "$fsck_rc" -gt 4 ]; then
  				status="fail"
  			fi
  			;;
  		xfs)
  			echo "Auto-repair and check 'xfs' filesystem ($partition)"
 -			fsck.xfs -p "$partition"
+-			if [ $? -gt 4 ]; then
 +			timed_run 200 fsck.xfs -p "$partition"
- 			if [ $? -gt 4 ]; then
++			fsck_rc=$?
++			if [ "$fsck_rc" -eq 124 ]; then
++				echo "$LOG_PREFIX WARNING: fsck.xfs on $partition did not finish within 200s, continuing without a completed check"
++			elif [ "$fsck_rc" -gt 4 ]; then
  				status="fail"
  			fi
-@@ -637,7 +780,11 @@ mount_boot_partition() {
+ 			;;
+@@ -637,7 +793,13 @@ mount_boot_partition() {
  	esac
  
  	# shellcheck disable=SC2086
 -	mount $mount_opts "$partition" "$1"
-+	if ! timed_run 15 mount $mount_opts "$partition" "$1"; then
-+		echo "ERROR: unable to mount boot partition ($partition)!"
-+		splash_set_error "Unable to mount boot partition ($partition)\nhttps://postmarketos.org/troubleshooting"
-+		fail_halt_boot
++	if ! timed_run 60 mount $mount_opts "$partition" "$1"; then
++		# The deadline bounds a wedged mount; it is not a verdict that the
++		# mount failed. Warn and boot on, so a slow first mount after a flash
++		# cannot turn into an unbootable device. A real failure surfaces at
++		# the next stage, which needs /boot.
++		echo "$LOG_PREFIX WARNING: mounting boot partition ($partition) did not finish within 60s, continuing"
 +	fi
  }
  
  # $1: initramfs-extra path
-@@ -746,7 +893,7 @@ mount_root_partition() {
+@@ -746,17 +908,28 @@ mount_root_partition() {
  		btrfs device scan
  	fi
  
 -	if ! mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
-+	if ! timed_run 15 mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
- 		echo "ERROR: unable to mount root partition!"
- 		splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
- 		fail_halt_boot
-@@ -756,7 +903,7 @@ mount_root_partition() {
+-		echo "ERROR: unable to mount root partition!"
+-		splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
+-		fail_halt_boot
++	if ! timed_run 60 mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
++		# A deadline is not a mount failure: the mount may have completed just
++		# after it, and a freshly written rootfs can legitimately be slow. If
++		# /sysroot is up, continue; otherwise retry once before the upstream
++		# failure path.
++		if mountpoint -q /sysroot; then
++			echo "$LOG_PREFIX WARNING: root mount on $partition exceeded 60s but /sysroot is mounted, continuing"
++		else
++			echo "$LOG_PREFIX WARNING: root mount on $partition did not finish within 60s, retrying once"
++			if ! timed_run 60 mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
++				echo "ERROR: unable to mount root partition!"
++				splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
++				fail_halt_boot
++			fi
++		fi
+ 	fi
+ 
+ 	if [ -e /sysroot/.stowaways/pmos/usr/lib/os-release ]; then
  		umount /sysroot
  
  		mkdir /stowaway
 -		mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
-+		timed_run 15 mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
++		timed_run 60 mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
  		mount --bind /stowaway/.stowaways/pmos/ /sysroot
  	fi
  
-@@ -1373,16 +1520,16 @@ create_logs_disk() {
+@@ -1373,16 +1546,16 @@ create_logs_disk() {
  
  	dd if=/dev/zero of=/tmp/logs.img bs=1M count=32
  	# The log device used is assumed to be $loop_dev
@@ -361,7 +396,7 @@ index 1516d61..9f7f27b 100644
  	cat /proc/cmdline > /tmp/logs/cmdline.txt
  	cat /proc/partitions > /tmp/logs/partitions.txt
  	# Include FDT if it exists
-@@ -1433,7 +1580,12 @@ export_logs() {
+@@ -1433,7 +1606,12 @@ export_logs() {
  
  fail_halt_boot() {
  	beebzzr -b 3 -d 250 &

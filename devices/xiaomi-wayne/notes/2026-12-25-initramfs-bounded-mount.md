@@ -31,17 +31,24 @@ minutes, and the next boot can say which stage it died in.
 | `losetup --show -Pf` | 10 s | same |
 | `losetup -d` (cleanup of a wrong loop) | 5 s | cleanup must never be the thing that hangs |
 | `blkid --uuid/--label/--match-token/<dev>` | 4 s | called in a 30 s poll loop; a hung one would stall that loop |
-| `e2fsck` / `fsck.f2fs` | 450 s | a real journal replay can take minutes; on timeout it goes straight to the debug shell instead of the upstream "press a key" wait, which on a wedged device never comes |
+| `e2fsck` / `fsck.f2fs` | 450 s | a real journal replay can take minutes; a timeout warns and continues (no debug shell) |
 | `fsck.vfat` / `fsck.xfs` | 200 s | |
-| `mount` (boot, root, stowaway, logs) | 15 s | |
+| `mount` (boot, root, stowaway, logs) | 60 s | a first mount after a flash can replay a journal; 60 s is still a hard bound. A timeout warns and boots on (root retries once) instead of halting |
 | attempt window | 10 s, checked *inside* the per-partition loop | upstream checked it only after a full pass, so a sick device could run many probes past its deadline |
 | whole discovery | 2 attempts + 5 s settle + mdev re-scan | then the loud marker and `wait_boot_partition()` (30 s) -> `fail_halt_boot()` -> debug shell |
 
 Worst case from "block layer is dead" to "debug shell answers": one probe
-overrun (15 s) + attempt 1, 5 s settle, attempt 2, then the 30 s boot-partition
-poll, i.e. about 80 s. A healthy boot is unchanged: the baseline in the
+overrun (60 s) + attempt 1, 5 s settle, attempt 2, then the 30 s boot-partition
+poll, i.e. about 2 min. A healthy boot is unchanged: the baseline in the
 analysis note was 8.9 s from power-on to `switch_root`, and the added cost is
 one 50 ms poll per bounded probe.
+
+A deadline is a bound, not a verdict: no timeout path calls `fail_halt_boot()`.
+fsck, boot-mount and root-mount timeouts warn with the device, probe and
+deadline and continue (root retries once), so a slow probe on a freshly
+flashed device cannot make a bootable system unbootable. `mount` was raised
+15 s -> 60 s for that reason; `blkid` stays at 4 s because it runs inside the
+30x1 s partition poll, i.e. it is retried, not a one-shot verdict.
 
 `mount_subpartitions()` deliberately does **not** call `fail_halt_boot()`
 itself: a device with a normal `pmOS_boot`/`pmOS_root` layout has no
