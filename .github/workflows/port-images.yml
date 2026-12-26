@@ -148,6 +148,11 @@ jobs:
           yes "" | pmbootstrap init || true
           pmbootstrap config user cheip
           pmbootstrap config hostname cheip-os
+          # The chroot cache outlives a channel change: a 'native' chroot built for
+          # systemd-edge is rejected when the config says edge (and vice versa), and
+          # the run dies in 'pmbootstrap checksum'. Let pmbootstrap zap the stale one
+          # and rebuild, instead of failing the whole image build.
+          pmbootstrap config auto_zap_misconfigured_chroots yes
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
       # Compiler cache kept between runs. The kernel package is built with
