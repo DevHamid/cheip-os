@@ -34,3 +34,9 @@ Then run the offline check the image build runs, before pushing:
 `prepare-aports.sh` runs the same script on the patched aports tree, so a
 half-applied patch fails the image build in seconds rather than producing a
 boot image that quietly lacks the fix.
+
+`prepare-aports.sh` is called twice in one image job (the Cheip OS packages
+step and again through `build.sh`), so it probes
+`git apply --reverse --check` first and skips a patch that is already applied.
+A second call leaves the tree and `pkgrel` unchanged instead of failing with
+`no longer applies` on an already patched tree.
