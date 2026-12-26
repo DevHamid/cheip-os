@@ -145,6 +145,20 @@ impl super::Surface for OpenGLSurface {
             pre_present_callback();
         }
 
+        // Cheip OS wayne test: wait for the GPU before the page flip. The DRM
+        // page_flip() in drmoutput.rs carries no in-fence, so without this the
+        // panel can scan out a frame the GPU is still writing (small corrupted
+        // regions - glyphs are the last small draws - while a take_snapshot()
+        // screenshot stays clean). CHEIP_SKIA_NO_GLFINISH=1 disables it.
+        if std::env::var_os("CHEIP_SKIA_NO_GLFINISH").is_none() {
+            let name = std::ffi::CStr::from_bytes_with_nul(b"glFinish\0").unwrap();
+            let proc = self.glutin_context.display().get_proc_address(name);
+            if !proc.is_null() {
+                let finish: unsafe extern "system" fn() = unsafe { std::mem::transmute(proc) };
+                unsafe { finish() };
+            }
+        }
+
         // Cheip OS: graphics memory full for a moment (Android or the browser
         // holding the carveout) used to end the shell ("out of memory" on
         // swap). Drop the GPU caches and skip the frame; give up only if it
