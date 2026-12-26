@@ -4,6 +4,72 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — modem + mobile-data bring-up kit: probe script and plan — READY, NOT RUN ON THE PHONE
+
+**Prepared offline, not run on a phone.** No modem state, counter or ping result
+in this entry is a measurement of this build; the point is that the next flash
+has one command that answers "is the modem up, and did a packet move" instead of
+a manual checklist.
+
+- Added `devices/xiaomi-wayne/tools/modem-data-probe.sh` (760 lines, `dash`
+  clean). It re-execs through passwordless `doas`/`sudo` or exits 2; all state
+  lives in `/tmp/modem-probe.$$` behind an EXIT/INT/TERM trap, and only
+  `/tmp/modem-probe-report.txt` survives. It never writes a partition, never
+  reboots, never unbinds (`ipa2_lite` sets `suppress_bind_attrs`, so an unbind
+  stops the modem).
+- Probe order: kernel config (`IPA2_LITE`, `Q6V5_MSS`, `RMTFS_MEM`, `QRTR`,
+  `QRTR_SMD`, `RMNET`, `QMI_HELPERS`) → DT `ipa@14780000`
+  (`qcom,ipa-lite-v2.6`, status, reg/clocks/interrupts/interconnects/iommus/
+  `modem-remoteproc`) and `remoteproc@4080000` (`qcom,sdm660-mss-pil`,
+  `firmware-name`, glink label `modem`, smp2p, rmtfs carveout) → firmware under
+  the `firmware_class` path → remoteproc state plus dmesg for "now up" and the
+  assertion signature → `rmtfs`/`tqftpserv`/`dbus`/`modemmanager` →
+  `qrtr-lookup` and `qmicli` DMS/UIM/NAS → `ipa2_lite` (udev or `/tmp`, vermagic
+  gate, `modprobe qcom_qmi_helpers`, `insmod`), `14780000.ipa` bind, `IPA
+  version register`, SSR notifier, `rmnet_ipa0` driver `ipa` → `mmcli -L`.
+  `connect` adds `mmcli --simple-connect`, an IPv4 address, 20 × 1300-byte
+  pings, and the tx/rx deltas; `SOAK` re-reads the modem state after a wait.
+- Exit codes: 0 stack ready (probe) or packets both ways (connect); 1 the probe
+  could not start (no `/tmp`, no report, unknown argument) or was interrupted;
+  2 not root; 3 no modem node (DT/remoteproc/QRTR/QMI); 4 no data node or a step
+  failed; 5 **silence** — a command returned 0 but nothing moved (ModemManager
+  lists no modem with `rmnet_ipa0` present, no address after a "successful"
+  connect, or a ping that moved no counters).
+- The vermagic gate is real: a module built for `6.1.0-other` is refused and
+  `insmod` is not called (asserted in the fixture run).
+- Added `devices/xiaomi-wayne/research/MODEM-DATA-BRINGUP-PLAN.md`: the quoted
+  DT/driver facts with line numbers, the check order, the exact
+  `wayne-connect.sh`/base64 command sequence (including the offline
+  `pull-image-file.py` preflight that reads the image's DTB and `ipa2_lite.ko`
+  before anything is flashed), a silence-vs-error table keyed to the report's
+  own lines, how to read the counters, and the two failure playbooks.
+- Facts re-read for the plan: `sdm630.dtsi:951-1007` (MSS), `369-376` (rmtfs),
+  `465-481` (smp2p); `sdm660-xiaomi-jasmine.dts:351-355`; patch 0017 (the
+  `ipa@14780000` node, reg `0x4f000`, SPI 333/432, `RPM_SMD_IPA_CLK`, anoc2
+  SIDs `0x19c0`/`0x19c2`, `modem-remoteproc`); patch 0012 (netdev
+  `rmnet_ipa0`, `ipa_lan%d`, QMI service `0x31` 1/2, "IPA version register",
+  the Kconfig "IPA assertion some minutes after it has registered"); patch 0013
+  (`enable`, version-register guard, modem restart when already running);
+  `config-additions:94-106` (`=m`, udev modalias, `ipa2_lite.enable=0`).
+- Offline verification only: `dash -n` clean; thirteen fixture scenarios plus
+  one assertion run on a PC against a fake `/proc/device-tree` + `/sys` tree
+  with stubbed `mmcli`/`qmicli`/`qrtr-lookup`/`ip`/`ping`/`modprobe`/`insmod`:
+  healthy probe 0, healthy connect 0, crashed modem 3, no IPA DT node 4, no
+  `rmnet_ipa0` 4, ModemManager empty 5, connect without an address 5, failed
+  connect 4, failed ping 4, ping rc 0 with zero counters 5, failed QMI read 4,
+  empty QRTR 3, vermagic mismatch 4 (and `insmod` not called). The non-root path
+  exits 2 on the host. `python3 tools/device_check.py devices/xiaomi-wayne`: ok.
+- **Not done:** the phone is not on the cable in this session, so there is still
+  no `mmcli -L` line, `rmnet_ipa0` counter or ping reply for this kit anywhere
+  in the repo.
+
+**Open, and the plan says so:** patch 0017 as committed on `origin/main` does not
+`git apply` to the 7.2.15 tree (the `&ipa` hunk context in
+`sdm660-xiaomi-wayne.dts`); the fix exists only on `t_b8159b5a-ipa`. The plan's
+§3.1 offline preflight reads the image's DTB for `qcom,ipa-lite-v2.6` before a
+flash, which is what catches this; a build without the node makes the probe exit
+4 and no module push can fix it.
+
 ## 2026-12-26 — post-flash verification runbook: all eleven checks in one ordered pass — READY, NOT RUN ON THE PHONE
 
 New `tools/post-flash-verify.sh` + `research/POST-FLASH-VERIFY.md`. The next build
