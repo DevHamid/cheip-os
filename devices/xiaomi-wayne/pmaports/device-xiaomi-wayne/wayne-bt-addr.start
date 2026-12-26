@@ -1,0 +1,16 @@
+#!/bin/sh
+# Apply the per-unit Bluetooth address at boot.
+#
+# This image boots busybox init with OpenRC services, so /etc/init.d/local runs
+# every /etc/local.d/*.start - a systemd unit would never run here. The
+# controller is a UART device (wcn3990) that appears a few seconds into boot,
+# so wait for it, bounded, instead of failing once and never retrying.
+i=0
+while [ ! -e /sys/class/bluetooth/hci0 ] && [ "$i" -lt 15 ]; do
+	i=$((i + 1))
+	sleep 1
+done
+
+if [ -x /usr/libexec/wayne-bt-addr.sh ]; then
+	/usr/libexec/wayne-bt-addr.sh hci0
+fi

@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=17
+pkgrel=18
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -75,6 +75,8 @@ source="deviceinfo
 	wayne-audio-route.sh
 	wayne-audio-route.service
 	wayne-audio-route.start
+	wayne-bt-addr.sh
+	wayne-bt-addr.start
 	ucm2/Xiaomi/wayne/wayne.conf
 	ucm2/Xiaomi/wayne/HiFi.conf
 	wayne-wifi-nm.sh
@@ -99,6 +101,8 @@ c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad
 a658cf060988185e3462ee7b77adb0d189e7d848bedd9dd5b77786557ec908598f51ed7a070a8257ca36b4081887390585aeabfddef5ddf0db3d8f98f4eb2605  ucm2/Xiaomi/wayne/HiFi.conf
 a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468b6d2eb49df91127462b8802ece423466189526d6b0b63900  wayne-audio-route.service
 2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
+fe27681f889e022abbbd533ac72536fc43d2a7a8a28a972ad06e98d984e55adc185969f727c379b02980112c020774d68f27df434ae2d0f12ec6e32cc2cde2e9  wayne-bt-addr.sh
+bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9cd969eedaa25a94950eaedc4b4400460ea0ada47ff645473  wayne-bt-addr.start
 78670dc747a86a98859e1000b95f1ed318e9a96339f370778ecb5f3869581c8af28e9e65218d6204fa0786cb910db91f9580f8e23d8c23c75941596176d062e2  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 55eeafc221a5e4f07f2edca39b09908c8fd00200216b4732f43a584e4e29f661c2d5871919a2ef286291133961abdeb87ab85bd9c9ea75183941f1760c90bd6d  shell.env
@@ -186,6 +190,15 @@ package() {
 		"$pkgdir"/etc/local.d/waydroid-wayne.start
 	install -Dm755 "$srcdir"/wayne-audio-route.start \
 		"$pkgdir"/etc/local.d/wayne-audio-route.start
+	# The wcn3990 carries no factory BD address on this unit (/persist/bluetooth
+	# is empty, the DT has no local-bd-address), so every such phone boots with
+	# the same placeholder. Derive a stable per-unit address from the eMMC
+	# serial and machine-id and apply it at boot. btmgmt needs root, and
+	# /etc/local.d scripts run as root. See research/BT-BD-ADDRESS.md.
+	install -Dm755 "$srcdir"/wayne-bt-addr.sh \
+		"$pkgdir"/usr/libexec/wayne-bt-addr.sh
+	install -Dm755 "$srcdir"/wayne-bt-addr.start \
+		"$pkgdir"/etc/local.d/wayne-bt-addr.start
 	# One owner for wlan0: NetworkManager gets the credentials the standalone
 	# supplicant was using, and the supplicant stops holding the device.
 	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
