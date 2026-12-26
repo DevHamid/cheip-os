@@ -4,6 +4,43 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — the boot image and the rootfs were from different builds
+
+**Root cause confirmed on the phone, in the initramfs debug shell. No build, no write.**
+Analysis: `research/BOOT-ROOT-UUID-MISMATCH.md`.
+
+The flashed boot image (51903983556) asks for `pmos_root_uuid=d8222616-…` and
+`pmos_boot_uuid=ae8bcff2-…`. The filesystems on the phone answer to `70fc6b79-…`
+(`pmOS_root`) and `91f7a8f6-…` (`pmOS_boot`). `find_root_partition()` resolves
+root only through that cmdline UUID, and `mount_subpartitions()` reuses the same
+UUID on every retry, so the mismatch can never recover: three
+`Mount subpartitions of /dev/mmcblk1p61` lines, then
+`ERROR: failed to mount subpartitions!`, then the debug shell. `/sysroot` empty,
+`dmsetup ls` empty.
+
+The storage and the rootfs are fine, measured in the live shell:
+
+```
+fdisk -l /dev/mmcblk1p61        valid GPT, 2 partitions (487M, 5576M)
+losetup --show -Pf /dev/mmcblk1p61   -> /dev/loop1
+blkid /dev/loop1p1              LABEL=pmOS_boot UUID=91f7a8f6-… ext2
+blkid /dev/loop1p2              LABEL=pmOS_root UUID=70fc6b79-… ext4
+mount -o ro /dev/loop1p2 /mnt   rc=0, full Linux tree
+```
+
+The on-disk UUIDs match the command line recorded in
+`research/parity/run1/dmesg.txt`, and the Dec 22 artefacts on the PC carry the
+`d8222616…` pair with each other. UUIDs are per build, so **`boot` alone is not
+a valid unit of installation** — writing only `p58` from a newer build guarantees
+this stop. The earlier udevd theory is dead: the same `No such file or directory`
+lines appear on working boots.
+
+Not yet fixed on the device (the phone left the USB bus). Recovery that keeps
+`/home` intact is `tune2fs -U` on the loop subpartitions to match the cmdline,
+then `pmos_continue_boot`; reflashing `boot`+`system` also works but rolls
+`/home` back, because `/home` lives on `p61`. Hardening branch
+`fix/initramfs-root-uuid-fallback` adds a `LABEL=pmOS_root` fallback.
+
 ## 2026-12-26 — initramfs: a probe deadline warns and boots on, it never halts
 
 **Source change, verified offline; no device write, no build, no phone.**

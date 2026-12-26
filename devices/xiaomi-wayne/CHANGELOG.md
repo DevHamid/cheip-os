@@ -6,6 +6,35 @@ the phone.
 
 ---
 
+## 26 December 2026 — why the phone stopped at a text screen, and what it will take to fix it
+
+- **What was happening:** the phone showed the postmarketOS "debug shell" — a black
+  text screen instead of your home screen. That screen is the emergency console the
+  installer drops into when it cannot find the operating system on the disk.
+- **Why:** the phone's storage holds two things that must belong together: a small
+  "starter" image that gets the phone going, and the operating system itself. Each
+  build stamps both with the same serial number (a UUID). This time only the starter
+  image was updated, from a newer build, while the operating system on the disk stayed
+  from an older build. So the starter went looking for serial `d8222616…` and found
+  `70fc6b79…`, and gave up. It is not a hardware fault and nothing is corrupted.
+- **The proof:** from the emergency console we could open the operating system by hand —
+  it mounted immediately and showed a complete system (`bin`, `etc`, `home`, and so on).
+  Only the "which serial number are you" question was failing.
+- **What it means for you:** nothing was wiped. Your personal files live inside the
+  system partition on this OS, so the tempting fix — re-flashing the operating system
+  image — would roll your files back to December 22. There is a gentler fix that just
+  corrects the serial numbers in place and keeps everything.
+- **What I need from you:** plug the phone back into the PC. The cable is currently
+  serving your other phone (the ImmortalWrt one, `192.168.1.x`), and I will not touch
+  that device. With our phone back on the cable I can fix it in about a minute, without
+  a re-flash.
+- **So it cannot happen again:** the build is being hardened so that when the serial
+  number does not match, it falls back to the volume's name (`pmOS_root`) and boots
+  anyway, with a warning in the log. And the rule is now written down: the starter image
+  and the operating system are installed together, never one without the other.
+
+---
+
 ## 25 December 2026 — touch works again, and we finally know why it still feels slow
 
 - **What was done:** the phone was measured properly instead of guessed at. The
