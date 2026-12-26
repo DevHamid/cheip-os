@@ -24,6 +24,37 @@ analog side; that is the next audio task.
 
 ---
 
+## 26 December 2026 — the microphone: we now know exactly what is wrong with it
+
+The microphone still records silence, but this run turned a vague "it doesn't work" into
+a precise answer, measured on the phone.
+
+- The phone's audio chip **is** listening and **is** measuring. A 3-second recording gave
+  144,000 samples with 171 different values — a real (very quiet) hiss, not a frozen
+  stream of zeros. So the recording path itself is fine.
+- The audio chip **is** switching on the microphone's power supply while recording.
+- The audio chip is **not** switching on the part that actually feeds power *into* the
+  microphone — the tiny bias resistor. The phone sends voltage to the mic's power rail,
+  but never through the mic. Result: a mic that is "powered" on paper and dead in
+  practice, which is exactly the faint hiss we measured.
+- I also tested all three microphone inputs the chip has, and the digital-microphone
+  option. All three analog inputs gave the same hiss, and the digital option gave
+  perfect silence — so this phone uses an analog mic and the problem is the same
+  everywhere.
+
+Nothing about the kernel driver is broken or customised — it matches upstream exactly, and
+the device-tree wiring is correct.
+
+Next: read the microphone wiring out of Xiaomi's own boot image (the authoritative
+description of this board), then test two small fixes in the next build — one line
+removing an inherited setting from the Mi A2, and one that explicitly connects the mic to
+its bias resistor. Both are judged by measuring the recording again, not by ear.
+
+Sound output was restored and verified after all this testing, so the phone is still
+usable.
+
+---
+
 ## 26 December 2026 — Bluetooth stopped lying about its name, and found your band
 
 Every Mi 6X running this system used to introduce itself with the *same* made-up
