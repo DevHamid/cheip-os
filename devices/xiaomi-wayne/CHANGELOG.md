@@ -6,6 +6,25 @@ the phone.
 
 ---
 
+## 26 December 2026 — a video-playback check, ready for the next boot
+
+The phone has a dedicated video decoder chip. It is wired up in the kernel, but
+nothing has ever asked it to decode a frame, so nobody knows yet whether it
+works — or whether video plays on the processor instead, which looks identical
+from the outside.
+
+This run wrote the check for that, ready to run after the next flash: one script
+that reports what the decoder chip is doing (power, clocks, firmware, the video
+device it offers), then plays a short test clip and says plainly whether the
+chip did the work or the processor did. It also measures how many frames per
+second come out, and compares that with the processor alone. The result fits in
+one line, e.g. `RESULT node=/dev/video6 frames=60 fps_v4l2m2m=… irq_delta=…`,
+and the full report is a text file on the phone.
+
+**Not tested on the phone yet** — the handset was not connected while this was
+written. If the chip turns out to be missing its firmware file, the report says
+so in as many words instead of leaving a silent failure.
+
 ## 26 December 2026 — sound out and sound in no longer fight over one lane
 
 The sound system has two lanes: one carries sound out, one carries sound in. The startup

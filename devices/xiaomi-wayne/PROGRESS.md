@@ -4,6 +4,53 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — Venus decode bring-up kit: probe script + plan, still no measurement
+
+**Prepared offline, not run on a phone.** No decoder number in this entry is a
+measurement; the point is that the next flash has one command to run instead of
+a manual checklist.
+
+- Added `tools/venus-decode-probe.sh` (runs ON the phone, root-safe, idempotent).
+  It refuses to prompt (non-root without passwordless doas/sudo exits 2), and
+  every temp file lives in `/tmp/venus-probe.$$` behind an EXIT trap; only
+  `/tmp/venus-probe-report.txt` survives a run. It mounts debugfs only if it is
+  not already mounted and unmounts it on exit.
+- The probe dumps, in order: kernel config (`/boot/config-*` or
+  `/proc/config.gz`) and the three modules; the `video-codec@cc00000` DT node
+  (compatible, clock/domain/iommu cell counts, `firmware-name`); driver binding
+  of `cc00000.video-codec` plus `power/runtime_status`; the firmware directory
+  (`qcom/venus-4.4`, `venus.mdt`, `venus.b*`); `clk_summary`, `pm_genpd_summary`
+  (`venus`, `venus_core0`), `regulator_summary`, `interconnect_summary`; the
+  `/sys/kernel/debug/venus` tree with `freq`/`fw_version`; every `videoN` name;
+  `v4l2-ctl --all` and both format lists.
+- Then it decodes an **embedded, byte-pinned** 320x240 Constrained Baseline MP4
+  (30 fps, 60 frames, 2.0 s, sha256 `3fabbb2e92a69f615cdd9b2f8df018d06080472dc3ee395a99b619a6eef450f2`)
+  through `h264_v4l2m2m`, runs the software `h264` decoder on the same clip as
+  a reference, and uses `gst-play-1.0` when it exists. fps = 60 frames / wall
+  time; the venus IRQ delta across the run is what separates hardware from a
+  silent software fallback. Exit codes: 0 proven, 2 not root, 3 no decoder
+  node, 4 decode failed, 5 success-but-no-interrupt.
+- Added `research/VENUS-BRINGUP-PLAN.md`: check order, exact ssh/base64 command
+  sequence, a silence-vs-error table keyed to the report's own lines, how to
+  read the three fps numbers, and the two failure playbooks (no node, no
+  firmware).
+- DT re-read from `/opt/data/cheip-os-work/kernel-src` (Linux 7.2.15):
+  `video-codec@cc00000`, `qcom,sdm660-venus`, GIC_SPI 287, clocks
+  core/iface/bus/bus_throttle, 20 `mmss_smmu` stream IDs, `venus@9f800000`
+  8 MiB carveout, `VENUS_GDSC` + `VENUS_CORE0_GDSC` (sdm630.dtsi:2161–2209,
+  408–411), enabled by `sdm660-xiaomi-jasmine.dts:847` and inherited through
+  `sdm660-xiaomi-wayne.dts:10`. That checkout carries `drivers/media/platform/qcom/camss`
+  only — **no `venus/` source**, so driver internals stay **[audit]** claims from
+  `VENUS-DECODE.md` (t_1b2294f0, `core.c:77`, `Kconfig:1`).
+- Verified offline only: `dash -n`, the embedded clip unpacks to the pinned
+  sha256, and the non-root (exit 2) and node-missing (exit 3) paths were run on
+  a PC with stubbed `modprobe`/`mount`/`dmesg`. Nothing has touched the phone.
+- `python3 tools/device_check.py devices/xiaomi-wayne`: ok.
+
+**Blocked:** same as the 2026-12-25 runner — the cheip-os handset is not on the
+cable in this session, so there is still no frame, dmesg line or fps number for
+venus anywhere in the repo.
+
 ## 2026-12-26 — the mic is silent because its bias path is never switched on
 
 **Measured on the phone, kernel `7.2.15-sdm660`. No build.** Full evidence chain:
