@@ -59,8 +59,13 @@ all|playback)
 	# Speaker: FE mixer -> PRI_MI2S_RX -> TAS2557. Proven audible on
 	# 2026-12-20 with this one control.
 	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
-	# 0..15 maps to -28..+2 dB on the TAS2557; 14 is 0 dB.
-	setc "Speaker Playback Volume" 14
+	# 0..15 maps to -28..+2 dB on the TAS2557 (2 dB steps); 14 is 0 dB.
+	# 9 is -10 dB and is the ceiling: at 14 a full-scale tone from the phone
+	# speaker is painful, and nothing upstream attenuates it (the shell's
+	# volume slider is built for the Lumia's RX3 codec and does not reach this
+	# control), so the mixer has to be the limit. Verified on the phone
+	# 2026-12-26: cset to 9 reads back values=9 and -10 dB on card X6X.
+	setc "Speaker Playback Volume" 9
 	# Internal codec output stage, used by earpiece and headphones.
 	setc "Digital RX1 Digital Volume" 84
 	;;
