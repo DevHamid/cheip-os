@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 26 December 2026 - the boot settings now target the right system (and stay there)
+
+- **The boot-settings build failed again - this time for a clear reason.** The boot system on the build server is a *different* one than we fitted the changes to last time: there are two branches and the server uses the other one. The two small changes were re-fitted to the right branch.
+- **The changes are still just two.** The third (the label fallback that got the phone booting on the 26th) is built into the boot system itself, so only the no-hang probe settings and the boot markers are ours.
+- **The build server no longer moves the target.** We told it to keep using exactly the boot system version we fitted the changes to, so the next build can't quietly miss it while upstream changes underneath.
+- **A new build runs next** to make the phone image with the correctly-fitted boot settings.
 ## 26 December 2026 - the boot settings are back in step with the system
 
 - **The last build had one honest failure.** It stopped before the phone image was made, because the boot system (the part that starts the phone) has grown a new way of working and our three small changes no longer matched it. Nothing broke - the build is set up to refuse a half-fitted change rather than make a phone that quietly misses it.

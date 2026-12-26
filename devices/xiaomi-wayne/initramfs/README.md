@@ -7,7 +7,7 @@ package inside the pmaports clone at image-build time, by
 
 | patch | what it does |
 |---|---|
-| `0001-initramfs-bound-blocking-probes.patch` | `timed_run()` helper; every stage-1 block probe (`kpartx -l/-afs/-d`, `blkid`, `fsck`, `mount`) gets a hard deadline, and `mount_subpartitions()` (the kpartx loop upstream now uses) carries entry/failure/found stage markers; `fail_halt_boot()` no longer dumps logs over the wedged block layer before the debug shell |
+| `0001-initramfs-bound-blocking-probes.patch` | `timed_run()` helper; every stage-1 block probe (`fdisk -l`, `losetup`, `losetup -d`, `blkid`, `fsck`, `mount`) gets a hard deadline, and `mount_subpartitions()` (the losetup loop upstream `main` uses) carries entry/failure/found stage markers; `fail_halt_boot()` no longer dumps logs over the wedged block layer before the debug shell |
 | `0002-initramfs-stage-markers.patch` | one `stage_mark` line per stage in `/init`, written to `/dev/kmsg` at `KERN_ERR` so it reaches `tty0` and the ramoops console zone (the upstream `logger` lines are level 6 and never left the ring buffer) |
 
 The former `0003-initramfs-uuid-independent-root.patch` (LABEL= fallback for a
@@ -25,9 +25,12 @@ The failure that started this: [notes/2026-12-22-initramfs-wedge-analysis.md](..
 ## Re-rolling a patch against a newer pmaports
 
 The patches are context diffs against the pmaports `main` snapshot that
-`prepare-aports.sh` applies to (2026-12-26: `mount_subpartitions()` is kpartx
-based, `find_root_partition()`/`find_boot_partition()` carry the LABEL
-fallback). When upstream moves and `prepare-aports.sh` fails with
+`prepare-aports.sh` applies to (2026-12-26: `mount_subpartitions()` uses the
+losetup loop — `fdisk -l` counts subpartitions, `losetup --show -Pf` creates
+the loop device; `find_root_partition()`/`find_boot_partition()` carry the
+LABEL fallback). The CI pins pmaports to `1c42a1c1de98` (see
+`port-images.yml`, `APORTS_PIN`) so this snapshot is stable between runs.
+When upstream moves and `prepare-aports.sh` fails with
 `no longer applies`, regenerate them instead of hand-editing:
 
     # a scratch clone of the package, at the version pmaports now ships
@@ -41,8 +44,9 @@ Then run the offline check, before pushing:
 
     sh devices/xiaomi-wayne/tools/initramfs-wedge-sim.sh /tmp/ap/main/postmarketos-initramfs/init_functions.sh
 
-The stub harness drives the real `timed_run()`, the kpartx
-`mount_subpartitions()` loop (success path and timeout path) and greps the
+The stub harness drives the real `timed_run()`, the losetup
+`mount_subpartitions()` flow (success marker path and the timeout path that
+ends in `fail_halt_boot()` -> `debug_shell()`) and greps the
 probe bounds, so a broken or half-applied patch is caught in seconds.
 
 `prepare-aports.sh` runs the same script on the patched aports tree and treats
