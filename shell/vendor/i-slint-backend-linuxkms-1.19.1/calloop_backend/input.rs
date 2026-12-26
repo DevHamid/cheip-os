@@ -127,6 +127,10 @@ pub struct LibInputHandler<'a> {
     /// Fixed-capacity to avoid heap allocation — touchscreens rarely report
     /// more than 5 simultaneous contacts.
     last_touch_positions: [(i32, Option<LogicalPosition>); 5],
+    /// Cheip OS: the last motion per slot since libinput last closed a frame.
+    /// A 120 Hz drag then costs one touch event and one redraw per frame
+    /// instead of one per sample (position, libinput time in ms)
+    pending_motion: [(i32, Option<(LogicalPosition, u32)>); 5],
     /// Cheip OS: touch slots (one bit each) of fingers past the edge of the
     /// panel, which the window does not get until they lift
     off_panel: u32,
@@ -153,6 +157,7 @@ impl<'a> LibInputHandler<'a> {
             token: Default::default(),
             mouse_pos: None,
             last_touch_positions: Default::default(),
+            pending_motion: Default::default(),
             off_panel: 0,
             window,
             keystate: Default::default(),
@@ -189,6 +194,38 @@ fn take_touch_pos(
         .find(|(s, _)| *s == slot)
         .and_then(|entry| entry.1.take())
         .unwrap_or_default()
+}
+
+fn queue_motion(
+    pending: &mut [(i32, Option<(LogicalPosition, u32)>); 5],
+    slot: i32,
+    pos: LogicalPosition,
+    time: u32,
+) {
+    if let Some(entry) = pending.iter_mut().find(|(s, _)| *s == slot) {
+        entry.1 = Some((pos, time));
+    } else if let Some(entry) = pending.iter_mut().find(|(_, p)| p.is_none()) {
+        *entry = (slot, Some((pos, time)));
+    }
+}
+
+/// Send what the finger did since the last frame, once, at the frame boundary
+fn flush_motion(
+    pending: &mut [(i32, Option<(LogicalPosition, u32)>); 5],
+    window: &i_slint_core::api::Window,
+    input_timestamp: impl Fn(u64) -> Instant,
+) {
+    for (slot, entry) in pending.iter_mut() {
+        let Some((pos, time)) = entry.take() else { continue };
+        touch_hook(1, *slot, pos.x, pos.y, time);
+        window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
+            id: *slot,
+            position: logical_point_from_api(pos),
+            phase: i_slint_core::input::TouchPhase::Moved,
+            event_time: Some(input_timestamp(time as u64 * 1000)),
+            history: Default::default(),
+        }));
+    }
 }
 
 // Match the wheel step used by the winit backend.
@@ -366,6 +403,9 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                 }
                 input::Event::Touch(touch_event) => match touch_event {
                     input::event::TouchEvent::Down(touch_down_event) => {
+                        // a move that arrived before the down belongs to the
+                        // frame that is closing now
+                        flush_motion(&mut self.pending_motion, window, &input_timestamp);
                         // Cheip OS: the touch panel stays portrait, the window turns
                         let rot = crate::display::runtime_rotation().unwrap_or_default();
                         let (pw, ph) = portrait(rot, screen_size.width, screen_size.height);
@@ -394,6 +434,7 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         }
                     }
                     input::event::TouchEvent::Up(touch_up_event) => {
+                        flush_motion(&mut self.pending_motion, window, &input_timestamp);
                         let slot = touch_up_event.slot().unwrap_or(0) as i32;
                         let bit = slot_bit(slot);
                         if self.off_panel & bit != 0 {
@@ -431,6 +472,12 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                             // under the finger, so no list scrolls
                             self.off_panel |= bit;
                             take_touch_pos(&mut self.last_touch_positions, slot);
+                            // nothing moved under the finger: no motion to send
+                            if let Some(entry) =
+                                self.pending_motion.iter_mut().find(|(s, _)| *s == slot)
+                            {
+                                entry.1 = None;
+                            }
                             let away = LogicalPosition::new(-10000., -10000.);
                             touch_hook(2, slot, away.x, away.y, touch_motion_event.time());
                             window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
@@ -443,18 +490,18 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         } else {
                             let (tx, ty) = rot.screen_to_window(px, py, pw, ph);
                             let pos = LogicalPosition::new(tx, ty);
-                            touch_hook(1, slot, tx, ty, touch_motion_event.time());
                             set_touch_pos(&mut self.last_touch_positions, slot, pos);
-                            window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
-                                id: slot,
-                                position: logical_point_from_api(pos),
-                                phase: i_slint_core::input::TouchPhase::Moved,
-                                event_time: Some(input_timestamp(touch_motion_event.time_usec())),
-                                history: Default::default(),
-                            }));
+                            // coalesced: one event per frame, see flush_motion()
+                            queue_motion(
+                                &mut self.pending_motion,
+                                slot,
+                                pos,
+                                touch_motion_event.time(),
+                            );
                         }
                     }
                     input::event::TouchEvent::Cancel(touch_cancel_event) => {
+                        flush_motion(&mut self.pending_motion, window, &input_timestamp);
                         let slot = touch_cancel_event.slot().unwrap_or(0) as i32;
                         let bit = slot_bit(slot);
                         if self.off_panel & bit != 0 {
@@ -472,7 +519,10 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         }
                     }
                     // Cheip OS: every finger of this moment has been told
-                    input::event::TouchEvent::Frame(f) => touch_hook(3, 0, 0., 0., f.time()),
+                    input::event::TouchEvent::Frame(f) => {
+                        flush_motion(&mut self.pending_motion, window, &input_timestamp);
+                        touch_hook(3, 0, 0., 0., f.time());
+                    }
                     _ => {}
                 },
                 input::Event::Keyboard(input::event::KeyboardEvent::Key(key_event)) => {

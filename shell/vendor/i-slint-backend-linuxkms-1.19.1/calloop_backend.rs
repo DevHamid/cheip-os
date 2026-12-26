@@ -450,6 +450,13 @@ impl i_slint_core::platform::Platform for Backend {
                 #[cfg(not(feature = "libseat"))]
                 console.update();
 
+                // Cheip OS: take the input that is already waiting before the
+                // frame. The frame ends in a page-flip wait, and anything that
+                // arrives during it would otherwise age by a whole frame
+                event_loop
+                    .dispatch(Some(std::time::Duration::ZERO), &mut loop_data)
+                    .map_err(|e| format!("Error dispatch events: {e}"))?;
+
                 if let Some(adapter) = self.window.borrow().as_ref() {
                     adapter.clone().render_if_needed()?;
                     adapter.flush_unless_frame_follows()?;
