@@ -41,6 +41,44 @@ then `pmos_continue_boot`; reflashing `boot`+`system` also works but rolls
 `/home` back, because `/home` lives on `p61`. Hardening branch
 `fix/initramfs-root-uuid-fallback` adds a `LABEL=pmOS_root` fallback.
 
+## 2026-12-26 — audio: the mic route was switching the speaker off
+
+**Measured on the phone, kernel `7.2.15-sdm660`.**
+
+A front end carries one backend at a time. Written out on the live card:
+
+```
+cset "PRI_MI2S_RX Audio Mixer MultiMedia1" 1   -> values=on
+cset "MultiMedia1 Mixer LPI_MI2S_TX_3"      1   -> speaker route reads values=off
+cset "MultiMedia2 Mixer LPI_MI2S_TX_3"      1   -> speaker route stays values=on
+```
+
+`wayne-audio-route.sh` in its **default** mode (`all`) wrote the capture route on
+`MultiMedia1` - the same front end the speaker uses - so a boot hook running the default
+mode would enable the mic and silently disable the speaker, even after the script was
+fixed to use `cset`. The UCM profile already had this right (`ucm2/Xiaomi/wayne/HiFi.conf`
+routes `Mic` and `Headset Mic` through `MultiMedia2 Mixer LPI_MI2S_TX_3`), so the script
+was the odd one out.
+
+Changed:
+
+- capture route moved to `MultiMedia2 Mixer LPI_MI2S_TX_3`; capture PCM is `hw:0,1`,
+  playback stays `hw:0,0` on `MultiMedia1`;
+- the speaker route is re-asserted at the end of the script, so no ordering can leave it
+  off;
+- header documents the one-backend-per-front-end rule; `pkgrel` 16 -> 17.
+
+Verified on the device: speaker route forced off, then the patched script run in default
+mode - `7 applied, 0 failed`, speaker route `values=on`, `speaker-test -D hw:0,0` played
+(`Time per period = 5.227217`), and `arecord -D hw:0,1` wrote 192044 bytes.
+
+Still open: the recording is the noise floor, not signal. The earlier live pass measured
+peak 6/32768 (-89.7 dBFS) on both the AMIC1 and AMIC2 wirings, so mic input needs the
+analog path resolved - not a front-end problem any more.
+
+Minor: the script sets `Speaker Playback Volume` to 9 while `research/AUDIO-ROUTES.md`
+records 14 (0 dB) as the proven-loud value; audible at 9, left alone here.
+
 ## 2026-12-26 — initramfs: a probe deadline warns and boots on, it never halts
 
 **Source change, verified offline; no device write, no build, no phone.**
