@@ -4854,3 +4854,37 @@ clears `android-soft` and retries the GPU.
 
 This is the offline half — the phone is offline (battery empty, offline charging).
 The on-device verify is an explicit open item (below).
+
+## 2026-12-26 — initramfs patches rerolled against current pmaports master
+
+**Problem.** Consolidated build `51973283342` failed at `Device kernel and image`:
+`error: patch failed: main/postmarketos-initramfs/init_functions.sh:335` /
+`patch does not apply`. Upstream pmaports restructured `init_functions.sh`
+(`get_uptime_seconds()` moved ~335→~130, `mount_subpartitions()` is now a
+kpartx loop with its own `attempt_start`/`wait_seconds=10` window), so our
+three initramfs patches no longer anchored. `prepare-aports.sh` fails loudly by
+design rather than shipping a boot image silently missing the wedge fix.
+
+**Reroll (merged `4f028aba`).** `0001` and `0002` re-derived against master;
+`0003` dropped — current master already implements the
+`LABEL=pmOS_root`/`LABEL=pmOS_boot` fallback inside
+`find_root_partition()`/`find_boot_partition()`, so the 2026-12-26 UUID-mismatch
+boot fix is now covered upstream.
+
+- `0001`: `timed_run()` bounds every stage-1 block probe it wraps (`kpartx -l/-afs/-d`,
+  `blkid`, `fsck`, `mount`); `mount_subpartitions()` carries entry/failure/found
+  stage markers; `fail_halt_boot()` no longer dumps logs over the wedged block
+  layer before the debug shell.
+- `0002`: `stage_mark` per stage in `/init`, written to `/dev/kmsg` at `KERN_ERR`
+  so it reaches tty0 and the ramoops console zone.
+- `initramfs-wedge-sim.sh` updated to the kpartx reality (it asserted the old
+  losetup structure) and is now a hard build gate (`prepare-aports.sh` fails
+  loudly instead of shipping an unpatched initramfs).
+- `initramfs-uuid-fallback-stub.sh` removed — it tested `0003`-only
+  `find_labeled_*` helpers that no longer exist in this patch set.
+
+**Verification.** On a pristine copy of current master: `0001` then `0002` apply
+cleanly (`git apply -p1`), `bash -n` clean on both, `initramfs-wedge-sim.sh`
+all checks pass (timed_run, kpartx loop success + timeout→debug_shell, and the
+12 probe-bound checks). `device_check` ok. Consolidated build re-dispatched
+(run `51984426811`).

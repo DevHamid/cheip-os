@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 26 December 2026 - the boot settings are back in step with the system
+
+- **The last build had one honest failure.** It stopped before the phone image was made, because the boot system (the part that starts the phone) has grown a new way of working and our three small changes no longer matched it. Nothing broke - the build is set up to refuse a half-fitted change rather than make a phone that quietly misses it.
+- **The three changes were re-fitted to the new boot system.** The first keeps every disk probe from waiting forever, the second stamps the boot with a marker at every step so we can see where it got to, and the third turned out to be already built into the boot system now - the label-based fallback that got the phone booting on the 26th is part of the system itself, so our copy of it was removed rather than kept twice.
+- **A new build is running now.** It makes the phone image again, this time with the re-fitted changes. It is the one we were waiting for before trying the modem, the microphone fix, the audio route and the Bluetooth address on the phone.
+
 ## 26 December 2026 — sound out and sound in no longer fight over one lane
 
 The sound system has two lanes: one carries sound out, one carries sound in. The startup
