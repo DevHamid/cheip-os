@@ -4643,5 +4643,9 @@ so the loop reaps the flip from its DRM source and posts the frame queued behind
 per slot and flushed once per libinput FRAME (`queue_motion`/`flush_motion`, also on down/up/cancel), and the
 loop drains pending input with a zero-timeout `dispatch()` before rendering. The CPU and Skia paths keep their
 behaviour apart from the bound. Verified by reading each function and matching every call site to its
-definition; the compile runs in the shell-dev lane of the change itself, PR #63 (`fix/femtovg-bounded-flip`).
-This entry lands on its own because a pull request may only touch one folder and #63 changes `shell/`.
+definition. This entry lands on its own because a pull request may only touch one folder and #63 changes
+`shell/`.
+
+Verified on #63: `Shell (test e screenshot)` passed (run 51865021369) - the vendored backend compiles and the
+shell renders in the harness - and `Device check` is green (run 51865021393). The `Shell dev build (armv7 and
+aarch64)` lane is still queued (run 51865026013) at the time of writing.
