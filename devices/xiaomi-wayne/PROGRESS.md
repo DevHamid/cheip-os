@@ -4,6 +4,29 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — suspend harness: one RTC-woken cycle with a verdict — READY, NOT RUN ON THE PHONE
+
+New `tools/suspend-cycle.sh` + `research/SUSPEND-HARNESS.md`. The phone has never
+recorded a suspend (`suspend_stats` success 0 / fail 0, `mem_sleep=[s2idle]`), so
+the harness does one attempt and decides from the kernel's own counters:
+preflight (root, `mem` in `/sys/power/state`, debugfs stats, `rtc0/wakealarm`,
+remoteproc states, battery, SSH guard) → before-state written and `sync`ed →
+`echo +N > wakealarm` → `echo mem > /sys/power/state` → after-state → verdict
+`PASS` / `EARLY` / `ABORTED` / `FAIL` / `ANOMALY`, exit 0/1/2. One attempt, no
+retry or polling loop, lock file, one log per run.
+
+Offline only — **no phone run in this session** (no device, no ssh/adb). What is
+verified here: `sh -n`/`dash -n` clean; `--self-test` builds a sysfs fixture and
+passes 17 checks (verdict table, preflight refusals for no-`mem`, crashed rproc,
+missing wakealarm, garbage stats, 10 % battery; dry run writes nothing); the
+real-run path was exercised end to end against that fixture, where a plain file
+cannot suspend, and correctly ended `ABORTED` with exit 2 and a complete log.
+
+Two things the first phone run will hit: `--dry-run` will refuse while the modem
+rproc is `crashed` (stop it first, MODEM.md), and `rtc@6000` has no
+`wakeup-source`, so the alarm may arm without waking the phone — the harness
+warns and the recovery plan is a power-button cycle, never a data wipe.
+
 ## 2026-12-26 — the mic is silent because its bias path is never switched on
 
 **Measured on the phone, kernel `7.2.15-sdm660`. No build.** Full evidence chain:
