@@ -36,6 +36,20 @@ mkdir -p "$PMA/device/testing/device-xiaomi-wayne"
 # build at the prepare step.
 cp -r "$DEV"/pmaports/device-xiaomi-wayne/* "$PMA/device/testing/device-xiaomi-wayne/"
 
+# --- mesa: MR 45483 (a512 CP_BLIT fix) ---------------------------------------
+# Skia's glyph atlas is uploaded with glTexSubImage2D; a tiled texture upload
+# on freedreno goes staging -> resource_copy_region -> fd5_blitter, and on the
+# Adreno 512 the 2D blitter silently ignores CP_BLIT(BLIT_OP_COPY), so glyphs
+# land as stale pixels. Mesa 26.3.x carries that bug; MR 45483 replaces the op
+# with BLIT_OP_SCALE. The package is pkgrel 100 so it wins over Alpine's r0 of
+# the same upstream version. See research/SKIA-GLYPH-ROOTCAUSE.md.
+MESA="$DEV/pmaports/mesa"
+[ -f "$MESA/APKBUILD" ] || { echo "mesa package missing: $MESA" >&2; exit 1; }
+grep -q 'CP_BLIT_0_OP(BLIT_OP_SCALE)' "$MESA/mesa-mr45483.patch" \
+	|| { echo "mesa-mr45483.patch does not carry the BLIT_OP_SCALE hunks" >&2; exit 1; }
+rm -rf "$PMA/main/mesa"
+cp -r "$MESA" "$PMA/main/mesa"
+
 # --- the initramfs: bounded stage-1 block probes and stage markers ----------
 # wayne runs the stock postmarketos-initramfs. Two patches in ../initramfs add
 # the wedge fix (a warm reboot could leave a block probe stuck in D state and

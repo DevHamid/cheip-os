@@ -6,7 +6,7 @@
 set -eu
 sh "$2/devices/xiaomi-wayne/build/prepare-aports.sh" "$1" "$2"
 pmbootstrap config device xiaomi-wayne
-pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne
+pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa
 # --force, and why it is not optional here.
 #
 # pmbootstrap skips a package when its pkgver-pkgrel is unchanged. Editing
@@ -25,4 +25,10 @@ pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne
 # postmarketos-initramfs is here because prepare-aports.sh patches it (the
 # bounded stage-1 probes and the stage markers); --force makes sure the image
 # carries the patched build even if pkgrel handling ever goes wrong.
-pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne postmarketos-initramfs
+#
+# mesa is here for the same reason: prepare-aports.sh drops in the wayne copy
+# with Mesa MR 45483 (the Adreno 512 CP_BLIT fix the Skia glyphs need). A
+# cached 26.3.x binary from Alpine has pkgrel 0-9, our package pkgrel 100, so
+# apk would prefer ours anyway - --force only removes the doubt, and the
+# package is big enough that a stale build would be expensive to debug.
+pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne postmarketos-initramfs mesa
