@@ -93,3 +93,10 @@ thread.
    while moving text; also read `/run/cheip-frames.txt` for the per-120-frame
    `cpu` / `interval` line. Compare with `CHEIP_SKIA_NO_GLFINISH=1` to see the
    `glFinish` cost.
+
+## fence follow-up
+
+#67's plain `glFinish` is replaced by `glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE)`
++ `glClientWaitSync(..., GL_SYNC_FLUSH_COMMANDS_BIT, 50ms)` + `glDeleteSync` before
+`swap_buffers`, symbols via glutin `display().get_proc_address` (falls back to
+`glFinish` if any is null). `CHEIP_SKIA_NO_GLFINISH=1` still skips the wait.
