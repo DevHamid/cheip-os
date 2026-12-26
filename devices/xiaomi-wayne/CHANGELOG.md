@@ -11,6 +11,24 @@ the phone.
 - **The last build had one honest failure.** It stopped before the phone image was made, because the boot system (the part that starts the phone) has grown a new way of working and our three small changes no longer matched it. Nothing broke - the build is set up to refuse a half-fitted change rather than make a phone that quietly misses it.
 - **The three changes were re-fitted to the new boot system.** The first keeps every disk probe from waiting forever, the second stamps the boot with a marker at every step so we can see where it got to, and the third turned out to be already built into the boot system now - the label-based fallback that got the phone booting on the 26th is part of the system itself, so our copy of it was removed rather than kept twice.
 - **A new build is running now.** It makes the phone image again, this time with the re-fitted changes. It is the one we were waiting for before trying the modem, the microphone fix, the audio route and the Bluetooth address on the phone.
+## 26 December 2026 — a video-playback check, ready for the next boot
+
+The phone has a dedicated video decoder chip. It is wired up in the kernel, but
+nothing has ever asked it to decode a frame, so nobody knows yet whether it
+works — or whether video plays on the processor instead, which looks identical
+from the outside.
+
+This run wrote the check for that, ready to run after the next flash: one script
+that reports what the decoder chip is doing (power, clocks, firmware, the video
+device it offers), then plays a short test clip and says plainly whether the
+chip did the work or the processor did. It also measures how many frames per
+second come out, and compares that with the processor alone. The result fits in
+one line, e.g. `RESULT node=/dev/video6 frames=60 fps_v4l2m2m=… irq_delta=…`,
+and the full report is a text file on the phone.
+
+**Not tested on the phone yet** — the handset was not connected while this was
+written. If the chip turns out to be missing its firmware file, the report says
+so in as many words instead of leaving a silent failure.
 
 ## 26 December 2026 — sound out and sound in no longer fight over one lane
 
