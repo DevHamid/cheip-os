@@ -60,6 +60,43 @@ still `shutting-down` and `mmcli -L` still finds no modem (the IPA gate), therma
 44 C, `cheip-shell` starting. Hardening: PR #77 adds a `LABEL=pmOS_root` fallback so a
 mismatched boot image warns and boots instead of dropping to the console.
 
+## 2026-12-26 — first honest subsystem snapshot from a real userspace boot
+
+**Device measurements, kernel `7.2.15-sdm660`, no build.** Full table:
+`research/LIVE-STATUS-2026-12-26.md`.
+
+With the phone booting again the daily-driver matrix could be measured instead of
+inferred.
+
+Working: `/` on `/dev/loop0p2` ext4 and `/boot` on `/dev/loop0p1`, `card1-DSI-1`
+connected with the shell unblanking fb, `cheip-shell` started, `/dev/dri/card1` +
+`renderD128`, camera enumerating `/dev/media0` and `video0`-`video7`, six IIO devices
+(`pm660-rradc`, spmi adc, `qcom-smgr-mag/prox/gyro/accel`), `hci0 UP RUNNING errors:0`,
+`rtc-pm8xxx` present, ADSP and CDSP remoteprocs running with `q6asm`/`q6routing`/
+`q6adm`/`q6afe` loaded.
+
+Broken, with the measurement that shows it:
+
+- **Audio: every PCM open fails `EINVAL`.** `speaker-test -D hw:0,0` ->
+  `Playback open error: -22`, `arecord -D hw:0,1` -> `audio open error: Invalid
+  argument`, and `aplay --dump-hw-params` fails at open so the constraints cannot even be
+  listed. The card registers as `0 [X6X] sdm660` with 1209 mixer controls and the ADSP is
+  up, so this is a DAI-link/card-level defect, not a missing driver.
+- `/usr/share/alsa/ucm2/Xiaomi/wayne/` is absent on this rootfs (it predates the
+  packaging fix), so `alsaucm` has nothing to load; the repo's `HiFi.conf` also routes
+  `Speaker` through `PRI_MI2S_RX` while the amp path is on SLIMBUS mixers - the device
+  routes need auditing against the controls the kernel actually registers.
+- Haptics: `/sys/class/leds/` holds only `mmc1::`, no vibrator device.
+- Bluetooth identity: `BD Address: 02:00:5D:5E:9C:D2` - a locally-administered
+  placeholder, not a Xiaomi OUI. The transport itself is healthy (`UP RUNNING`,
+  `errors:0`, 1658 commands).
+- cpufreq: `policy0` 1324800 / `policy1` 1344000 at idle, i.e. the known
+  cluster-ignores-request problem; the OPP speed-bin patch is not in this boot image.
+- Modem unchanged: `shutting-down`, `mmcli -L` finds nothing (IPA gate).
+
+Two device workers were dispatched on this evidence: the audio PCM-open root cause, and
+the Bluetooth factory address from `persist`.
+
 ## 2026-12-26 — initramfs: a probe deadline warns and boots on, it never halts
 
 **Source change, verified offline; no device write, no build, no phone.**

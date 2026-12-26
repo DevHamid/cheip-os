@@ -6,6 +6,33 @@ the phone.
 
 ---
 
+## 26 December 2026 — what the phone can actually do today (measured, not guessed)
+
+Now that it boots, I checked each part directly instead of assuming.
+
+- **Works:** the screen (panel detected, backlight on), your home screen (the shell is
+  running), the graphics chip, the camera's hardware (8 video channels appear), the
+  motion, compass, proximity and light/voltage sensors, Bluetooth switching on cleanly,
+  the clock chip, and the audio chip *inside* the phone.
+- **Sound does not play yet.** The audio chip is there and its processor is running, but
+  the moment anything tries to open a speaker or a microphone it is refused. That is a
+  wiring/config problem inside the audio setup, not a missing driver — I have someone
+  digging into it right now, and the phone is on the cable so it can be tested for real.
+- **The speaker routing file is missing on the installed system.** It exists in the
+  project but this system was built before it was packaged, so the phone has no map of
+  which output is which. That lands with the next system build.
+- **Vibration does not exist yet.** The phone has no vibration device registered at all.
+- **Bluetooth turns on but lies about its name.** It reports `02:00:5D:5E:9C:D2`, which is
+  a made-up placeholder, not this phone's real factory address. Second person on it now.
+- **The CPU still ignores speed requests** (about 1324 MHz and 1344 MHz at idle no matter
+  what is asked), because that fix is in a newer kernel than the one on the phone.
+- **The modem is still off** — same as before, waiting for the newer kernel.
+
+None of this is a step backwards: before today the phone could not get this far, so this
+is the first time these answers are real measurements instead of guesses.
+
+---
+
 ## 26 December 2026 — why the phone stopped at a text screen, and what it will take to fix it
 
 - **What was happening:** the phone showed the postmarketOS "debug shell" — a black
