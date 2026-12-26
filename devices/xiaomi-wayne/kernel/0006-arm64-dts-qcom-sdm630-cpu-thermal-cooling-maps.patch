@@ -1,99 +1,273 @@
-From 0d1e6e3f6a8c7d1f0e3f1a2b3c4d5e6f7a8b9c0d Mon Sep 17 00:00:00 2001
+From 8c076d8acdd8bf93e17c5fd78c0cb3f3b0b2ac9f Mon Sep 17 00:00:00 2001
 From: Hermes dbg-kernel <shifu@hermes.local>
-Date: Wed, 17 Dec 2026 13:15:00 +0000
-Subject: [PATCH] arm64: dts: qcom: sdm630: give the CPU thermal zones a cooling
- map
+Date: Sat, 26 Dec 2026 12:00:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm630: add stepped CPU and GPU thermal
+ cooling maps
 
-The four little-core thermal zones (cpu0..cpu3-thermal) trip at 70 C
-"passive" but had no cooling-maps, so the thermal core had no actuator to
-drive. Harmless while the SoC had no cpufreq; with the OSM driver (0004 +
-0005) the cooling devices now exist on device
-(/sys/class/thermal/cooling_device*: cpufreq-cpu0 max_state=20,
-cpufreq-cpu1 max_state=27) but no zone binds them, so the trips were inert.
+Give the four little-cluster thermal zones (cpu0..cpu3) and pwr-cluster-thermal
+three passive cooling stages at 70, 80 and 90 C, and bind both cpufreq policies
+through their representative CPU nodes: cpu4 for cpufreq-cpu0 (max_state 20)
+and cpu0 for cpufreq-cpu1 (max_state 27). All four zones are separate sensors
+on the little cluster, so they share one cpufreq policy; pointing cpu1..cpu3 at
+&cpu1..&cpu3 would be wrong because those CPUs have no separate cooling device.
+Equal contributions with bounded, progressively stronger state windows keep
+both policies throttling in step. All 110 C critical trips are preserved.
 
-Each of the four zones is a separate temperature sensor on the same little
-cluster, and that cluster is one cpufreq policy. So all four maps point at
-&cpu0 - the CPU that owns the little-cluster cooling device. Pointing
-cpu1..cpu3-thermal at &cpu1..&cpu3 would be wrong: those CPUs share the
-cluster policy, there is no separate cooling device for them, and the
-binding would fail (verified against the device: only two cpufreq cooling
-devices exist, one per policy). The sc7180 DTS in mainline lists every CPU
-in the map, but there each CPU is its own policy.
+gpu-thermal gets a second cooling stage at the existing 90 C hot trip; the
+85 C passive step keeps states 1..2 and the hot step takes 3..5, within the
+observed devfreq max_state of 5.
 
-THERMAL_NO_LIMIT for both bounds lets the governor use the whole OPP range.
+This replaces the single 70 C map per zone that left pwr-cluster-thermal with
+an inert trip and bound only one policy. No cooling-device node is added:
+every passive trip in these zones now has a bound cooling device, and
+aoss/cpuss zones keep their notification-only hot trips with no maps.
 
-Only the cpu0..cpu3 zones get a map: their trips are "passive" at 70 C. The
-cpuss0/1 and pwr-cluster zones carry 125 C "hot" trips (notification only),
-so a cooling-map there would bind nothing until a passive trip is added.
+Mainline sdm630.dtsi has no cooling-maps on the CPU zones, so this is new work.
 
-Mainline sdm660.dtsi has zero cooling-maps today, so this is new work, not a
-backport.
-
-Tested: builds in GitHub Actions; the DTB decoded from the artifact carries
-the four cooling-maps. Not yet booted with this patch alone.
+Tested: not built locally; applies cleanly on top of the wayne series.
 
 Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
 ---
- arch/arm64/boot/dts/qcom/sdm630.dtsi | 28 ++++++++++++++++++++++++++++
- 1 file changed, 28 insertions(+)
+ arch/arm64/boot/dts/qcom/sdm630.dtsi | 155 ++++++++++++++++++++++++++-
+ 1 file changed, 153 insertions(+), 2 deletions(-)
 
+diff --git a/arch/arm64/boot/dts/qcom/sdm630.dtsi b/arch/arm64/boot/dts/qcom/sdm630.dtsi
+index 35e33e793..b7c83ecff 100644
 --- a/arch/arm64/boot/dts/qcom/sdm630.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sdm630.dtsi
-@@ -2633,6 +2633,13 @@
+@@ -2633,6 +2633,26 @@ cpu0-thermal {
  
  			thermal-sensors = <&tsens 3>;
  
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu0_alert0>;
-+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu4 1 5>, <&cpu0 1 7>;
++					contribution = <50>;
++				};
++
++				map1 {
++					trip = <&cpu0_alert1>;
++					cooling-device = <&cpu4 6 13>, <&cpu0 8 18>;
++					contribution = <50>;
++				};
++
++				map2 {
++					trip = <&cpu0_alert2>;
++					cooling-device = <&cpu4 14 20>, <&cpu0 19 27>;
++					contribution = <50>;
 +				};
 +			};
 +
  			trips {
  				cpu0_alert0: trip-point0 {
  					temperature = <70000>;
-@@ -2653,6 +2660,13 @@
+@@ -2640,6 +2660,18 @@ cpu0_alert0: trip-point0 {
+ 					type = "passive";
+ 				};
+ 
++				cpu0_alert1: trip-point1 {
++					temperature = <80000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++
++				cpu0_alert2: trip-point2 {
++					temperature = <90000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++
+ 				cpu0_crit: cpu-crit {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -2653,12 +2685,40 @@ cpu1-thermal {
  
  			thermal-sensors = <&tsens 4>;
  
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu1_alert0>;
-+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu4 1 5>, <&cpu0 1 7>;
++					contribution = <50>;
++				};
++				map1 {
++					trip = <&cpu1_alert1>;
++					cooling-device = <&cpu4 6 13>, <&cpu0 8 18>;
++					contribution = <50>;
++				};
++				map2 {
++					trip = <&cpu1_alert2>;
++					cooling-device = <&cpu4 14 20>, <&cpu0 19 27>;
++					contribution = <50>;
 +				};
 +			};
 +
  			trips {
  				cpu1_alert0: trip-point0 {
  					temperature = <70000>;
-@@ -2673,6 +2687,13 @@
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 				};
++				cpu1_alert1: trip-point1 {
++					temperature = <80000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++				cpu1_alert2: trip-point2 {
++					temperature = <90000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
+ 
+ 				cpu1_crit: cpu-crit {
+ 					temperature = <110000>;
+@@ -2673,12 +2733,40 @@ cpu2-thermal {
  
  			thermal-sensors = <&tsens 5>;
  
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu2_alert0>;
-+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu4 1 5>, <&cpu0 1 7>;
++					contribution = <50>;
++				};
++				map1 {
++					trip = <&cpu2_alert1>;
++					cooling-device = <&cpu4 6 13>, <&cpu0 8 18>;
++					contribution = <50>;
++				};
++				map2 {
++					trip = <&cpu2_alert2>;
++					cooling-device = <&cpu4 14 20>, <&cpu0 19 27>;
++					contribution = <50>;
 +				};
 +			};
 +
  			trips {
  				cpu2_alert0: trip-point0 {
  					temperature = <70000>;
-@@ -2692,6 +2713,13 @@
- 			polling-delay-passive = <250>;
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 				};
++				cpu2_alert1: trip-point1 {
++					temperature = <80000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++				cpu2_alert2: trip-point2 {
++					temperature = <90000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
+ 
+ 				cpu2_crit: cpu-crit {
+ 					temperature = <110000>;
+@@ -2693,12 +2781,40 @@ cpu3-thermal {
  
  			thermal-sensors = <&tsens 6>;
-+
+ 
 +			cooling-maps {
 +				map0 {
 +					trip = <&cpu3_alert0>;
-+					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&cpu4 1 5>, <&cpu0 1 7>;
++					contribution = <50>;
++				};
++				map1 {
++					trip = <&cpu3_alert1>;
++					cooling-device = <&cpu4 6 13>, <&cpu0 8 18>;
++					contribution = <50>;
++				};
++				map2 {
++					trip = <&cpu3_alert2>;
++					cooling-device = <&cpu4 14 20>, <&cpu0 19 27>;
++					contribution = <50>;
 +				};
 +			};
- 
++
  			trips {
  				cpu3_alert0: trip-point0 {
--- 
-2.43.0
+ 					temperature = <70000>;
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 				};
++				cpu3_alert1: trip-point1 {
++					temperature = <80000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++				cpu3_alert2: trip-point2 {
++					temperature = <90000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
+ 
+ 				cpu3_crit: cpu-crit {
+ 					temperature = <110000>;
+@@ -2719,6 +2835,24 @@ pwr-cluster-thermal {
+ 
+ 			thermal-sensors = <&tsens 7>;
+ 
++			cooling-maps {
++				map0 {
++					trip = <&pwr_cluster_alert0>;
++					cooling-device = <&cpu4 1 5>, <&cpu0 1 7>;
++					contribution = <50>;
++				};
++				map1 {
++					trip = <&pwr_cluster_alert1>;
++					cooling-device = <&cpu4 6 13>, <&cpu0 8 18>;
++					contribution = <50>;
++				};
++				map2 {
++					trip = <&pwr_cluster_alert2>;
++					cooling-device = <&cpu4 14 20>, <&cpu0 19 27>;
++					contribution = <50>;
++				};
++			};
++
+ 			trips {
+ 				pwr_cluster_alert0: trip-point0 {
+ 					temperature = <70000>;
+@@ -2726,6 +2860,18 @@ pwr_cluster_alert0: trip-point0 {
+ 					type = "passive";
+ 				};
+ 
++				pwr_cluster_alert1: trip-point1 {
++					temperature = <80000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++
++				pwr_cluster_alert2: trip-point2 {
++					temperature = <90000>;
++					hysteresis = <1000>;
++					type = "passive";
++				};
++
+ 				pwr_cluster_crit: cpu-crit {
+ 					temperature = <110000>;
+ 					hysteresis = <1000>;
+@@ -2742,7 +2888,12 @@ gpu-thermal {
+ 			cooling-maps {
+ 				map0 {
+ 					trip = <&gpu_alert0>;
+-					cooling-device = <&adreno_gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++					cooling-device = <&adreno_gpu 1 2>;
++				};
++
++				map1 {
++					trip = <&gpu_alert1>;
++					cooling-device = <&adreno_gpu 3 5>;
+ 				};
+ 			};
+ 
+@@ -2753,7 +2904,7 @@ gpu_alert0: trip-point0 {
+ 					type = "passive";
+ 				};
+ 
+-				trip-point1 {
++				gpu_alert1: trip-point1 {
+ 					temperature = <90000>;
+ 					hysteresis = <1000>;
+ 					type = "hot";
