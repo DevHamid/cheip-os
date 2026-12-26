@@ -4,6 +4,51 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — post-flash verification runbook: all eleven checks in one ordered pass — READY, NOT RUN ON THE PHONE
+
+New `tools/post-flash-verify.sh` + `research/POST-FLASH-VERIFY.md`. The next build
+carries nine independent changes (initramfs reroll #88, audio routes #79, BT
+address #80, mic bias analysis #82, Mesa/Skia #83, OSM cpufreq 0022, PM660 RTC
+`wakeup-source` 0023 #87, the suspend harness, the Venus probe). Eleven ad-hoc sessions is how a regression hides: every check
+can pass on its own while the boot markers say the image under test is not the
+image that was flashed. So the checks run in one fixed order, each one gating the
+next:
+
+1 boot (`/proc/cmdline`, `dmesg | grep -i -e 'pmOS-rd'` for the `stage_mark`
+lines, `mount_subpartitions` found/FAILED) → 2 mounts (`/` and `/boot` by `LABEL=pmOS_root`/`pmOS_boot`, and
+the cmdline UUIDs against the on-disk ones) → 3 audio (`cset name=` on
+`PRI_MI2S_RX`, `speaker-test`, and the #79 property: the `MultiMedia2` capture
+route must leave the playback route on) → 4 capture (`hw:0,1`, sample
+statistics) → 5 mic (peak vs the bias noise floor) → 6 modem (remoteproc,
+`qmicli --dms-get-operating-mode`, IPA, rmnet) → 7 BT (`btmgmt`/`hciconfig` vs
+`0A:84:40:2D:2B:75`) → 8 cpufreq (policy0/1 caps **and** whether the silicon
+clock follows them) → 9 suspend (`suspend-cycle.sh`, real only with `--suspend`)
+→ 10 Venus (`venus-decode-probe.sh`) → 11 touch (`/dev/input/event3` delivers
+events while the panel is touched).
+
+Four verdicts per check, and the exit code is the number of failures: `PASS`,
+`FAIL` (a regression, counted), `OPEN` (a known-unfixed item the build does not
+promise — mic bias, IPA data — counted only with `--strict`), `SKIP` (not
+runnable here). Report `/tmp/post-flash-verify-report.txt`, one log per run under
+`/var/log/post-flash-verify/`, a lock, and an exit trap that restores the cpufreq
+caps.
+
+Offline only — **no phone run in this session** (no device, no ssh/adb). What is
+verified here: `sh -n`/`dash -n` clean; `--self-test` passes 21 assertions (sample
+statistics on silence/tone/two-valued/missing data, the marker parser, the
+case-insensitive address compare, the status arithmetic, the report format); and
+every branch a fixture can reach was driven end to end against a fake sysfs and
+fake tools — including the #79 regression (a mixer that switches the playback
+route off makes check 3 FAIL) and the empty-touch-node case. Two false results
+were found this way and fixed: an unpinned timing loop that reported 20 000 000
+iter/s and a **false PASS** on cpufreq when `taskset` failed, and a `/boot`
+comparison that would have failed every image where `/boot` is a plain directory.
+
+Expected on this build: exit 1 with check 8 failing (0022 not merged), or exit 0
+with checks 5 and 6 OPEN. A clean run is `--suspend` at the phone's console; over
+SSH, check 9 skips by design. 0023 is the first RTC `wakeup-source`, so check 9 is
+also the first suspend attempt that can be expected to wake on its own.
+
 ## 2026-12-26 — initramfs patches rerolled against pmaports `main` (the CI base)
 
 Build `51984426811` failed: `0001-initramfs-bound-blocking-probes.patch` did not

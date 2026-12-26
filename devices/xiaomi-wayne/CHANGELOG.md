@@ -6,6 +6,48 @@ the phone.
 
 ---
 
+## 26 December 2026 - one check for everything the next flash has to prove
+
+The next build carries nine separate changes at once: the boot fixes, the sound
+routing, the Bluetooth name, the microphone analysis, the screen fix, the CPU
+speed work, the sleep test, the alarm that lets the sleep test wake itself, and
+the video check. Testing them one by one is how a
+problem hides — every piece can look fine on its own while the phone is actually
+running a different image from the one just flashed.
+
+So there is now a single command that checks all of it, in one fixed order, and
+prints one verdict per item:
+
+- **It starts with the boot itself.** Which kernel line the phone booted with,
+  and the little "stage" messages the boot system now stamps at every step — so a
+  phone that stops halfway says where it stopped instead of just showing a black
+  screen.
+- **Then sound out and sound in.** It switches the speaker on, plays a short
+  tone, then switches the recording lane on and confirms the speaker stayed on.
+  That last part is the fix from earlier today: before it, turning the microphone
+  on turned the speaker off.
+- **Then the microphone level.** It records two seconds and measures the numbers,
+  so "the recording lane works but the microphone itself is silent" is a
+  separate, visible result instead of a guess.
+- **Then the modem, the Bluetooth name, the CPU speed and the sleep test**, each
+  with the exact value it expects — the Bluetooth name is the one this phone
+  derives for itself, and the CPU check does not trust what the phone *says* its
+  speed is, it times a fixed piece of work to see whether the speed actually
+  changed.
+- **Then the video decoder and the touchscreen.** For the video it says plainly
+  whether the decoder chip did the work or the processor did. For the touchscreen
+  it asks you to touch the screen and confirms the events arrived.
+
+Each item is one of four things: fine, broken (which counts), "not fixed yet"
+(the microphone bias and mobile data, which this build does not promise), or
+"could not be tested here". The number the command returns is the number of
+broken items, so zero means everything this build promised is working.
+
+**Not tested on the phone yet** — the handset was not connected while this was
+written. What was tested is the checking itself: the measurement code, the
+parsing, and every path a fake phone can produce. That is how two false results
+were caught and fixed before they could ever be reported as real ones.
+
 ## 26 December 2026 - the boot settings now target the right system (and stay there)
 
 - **The boot-settings build failed again - this time for a clear reason.** The boot system on the build server is a *different* one than we fitted the changes to last time: there are two branches and the server uses the other one. The two small changes were re-fitted to the right branch.
