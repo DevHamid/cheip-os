@@ -52,21 +52,33 @@ I="$PMA_ABS/main/postmarketos-initramfs"
 apply() {
 	( cd "$PMA_ABS" && GIT_CEILING_DIRECTORIES="$(dirname "$PMA_ABS")" git apply -p1 "$@" )
 }
+# The workflow calls this script twice in one job (once in the Cheip OS
+# packages step and again via build.sh); a re-run or a reused pmaports cache
+# has the same effect. Skip any patch that is already applied instead of
+# failing with "no longer applies" on an already patched tree.
+applied=0
 for p in "$DEV"/initramfs/*.patch; do
 	pabs="$(cd "$(dirname "$p")" && pwd)/$(basename "$p")"
+	if apply --reverse --check "$pabs" 2>/dev/null; then
+		echo "already applied: $pabs"
+		continue
+	fi
 	apply --check "$pabs" || {
 		echo "::error::$pabs no longer applies to $I: re-roll it against current pmaports" >&2
 		exit 1
 	}
 	apply "$pabs"
+	applied=1
 done
 grep -q 'card t_dfff6a47' "$I/init_functions.sh" || { echo "init_functions.sh patch did not land" >&2; exit 1; }
 grep -q 'stage_mark "stage1: usb network up' "$I/init.sh" || { echo "init.sh patch did not land" >&2; exit 1; }
 # pkgrel up: pmbootstrap skips a package whose pkgver-pkgrel it has already
 # built, and the image would then carry the unpatched initramfs (the same
-# silent-cache trap documented in build.sh).
-r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
-sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
+# silent-cache trap documented in build.sh). Bump once, not on every call.
+if [ "$applied" -eq 1 ]; then
+	r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
+	sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
+fi
 pmbootstrap checksum postmarketos-initramfs
 # The patched code, exercised with a simulated block layer. Seconds, and it
 # catches a broken or half-applied patch before the 40 minute image build.
