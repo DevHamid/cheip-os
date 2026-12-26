@@ -194,9 +194,12 @@ need 'timed_run 10 losetup' 'losetup attach bounded (10 s)'
 need 'timed_run 5 losetup -d' 'losetup detach bounded (5 s)'
 need 'timed_run 4 blkid' 'blkid bounded (4 s)'
 need 'timed_run 450 e2fsck' 'e2fsck bounded (450 s)'
-need 'timed_run 15 mount' 'mount bounded (15 s)'
+need 'timed_run 60 mount' 'mount bounded (60 s)'
 need 'losetup_args="--show -Pf"' 'fallback attempt drops --direct-io=on'
 need 'stage_mark' 'stage markers present'
+need 'WARNING: e2fsck on' 'fsck timeout warns instead of halting'
+need 'WARNING: mounting boot partition' 'boot-mount timeout warns instead of halting'
+need 'WARNING: root mount on' 'root-mount timeout warns/retries instead of halting'
 need 'stage_mark "mount_subpartitions: FAILED' 'loud failure marker present'
 
 echo

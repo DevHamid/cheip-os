@@ -4,6 +4,41 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — initramfs: a probe deadline warns and boots on, it never halts
+
+**Source change, verified offline; no device write, no build, no phone.**
+Branch `fix/initramfs-bounded-probes-no-halt`.
+
+`0001-initramfs-bound-blocking-probes.patch` bounded every stage-1 block probe,
+but three timeout branches then called `fail_halt_boot()`: e2fsck/f2fs at 450 s
+and the `/boot` mount at 15 s (the root mount already had an upstream halt).
+A freshly flashed image reached the debug shell, so the bound itself became a
+new way to make a healthy device unbootable. The deadline is a bound, not a
+verdict.
+
+- fsck timeouts (ext, f2fs, vfat, xfs) now log
+  `WARNING: <probe> on <device> did not finish within <n>s, continuing without a
+  completed check` and leave `status` empty. No `fail_halt_boot()`, and no
+  `status="fail"` either - that would sit in the "press Volume-Up" key wait
+  forever on an unattended phone.
+- `/boot` mount timeout warns with partition and deadline and continues; the
+  next stage reports a real failure.
+- root mount: 60 s, then if `/sysroot` is mounted continue, else retry once;
+  only a second failure takes the upstream error path. The deadline alone never
+  halts.
+- `mount` deadline raised 15 s -> 60 s for boot/root/stowaway: a first mount
+  after a flash may replay a journal, and 60 s is still a hard bound. `blkid`
+  stays 4 s because it runs inside the 30x1 s partition poll (retried, not a
+  one-shot verdict); `fdisk` 15 s, `losetup` 10/5 s, fsck 450/200 s unchanged.
+  Worst case to the debug shell is now ~2 min.
+- Verification (offline, real output): `git apply --check`/`--stat` clean on a
+  pristine pmaports 3.12.9-r0 copy; `bash -n` clean; `dash -n` clean after
+  neutralising the pre-existing process-substitution line (it fails on pristine
+  too); changed-function snippet `dash -n` clean; `initramfs-wedge-sim.sh`
+  `RESULT: all checks passed`; a stub harness shows e2fsck and `/boot` mount
+  timeouts warn and return 0, and root mount retries exactly once before the
+  upstream failure path.
+
 ## 2026-12-25 — OSM DVFS: the real clock is flat, the sysfs numbers were software (t_0edfccea)
 
 **Measured on the phone, and it overturns the 2026-12-21 claim.** Kernel
