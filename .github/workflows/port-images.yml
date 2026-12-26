@@ -153,6 +153,18 @@ jobs:
           # the run dies in 'pmbootstrap checksum'. Let pmbootstrap zap the stale one
           # and rebuild, instead of failing the whole image build.
           pmbootstrap config auto_zap_misconfigured_chroots yes
+          # Pin pmaports to the commit the device initramfs patches were rerolled
+          # against. Without a pin, upstream main moving between runs invalidates
+          # the patch series and the build fails (the 2026-12-26 reroll). Bump
+          # APORTS_PIN together with devices/xiaomi-wayne/initramfs/*.patch.
+          APORTS_PIN=1c42a1c1de98
+          APORTS_DIR="$(pmbootstrap config aports)"
+          if [ -d "$APORTS_DIR/.git" ]; then
+            git -C "$APORTS_DIR" fetch --depth 1 origin "$APORTS_PIN" \
+              && git -C "$APORTS_DIR" checkout --detach "$APORTS_PIN" \
+              || { echo "::error::could not pin pmaports to $APORTS_PIN"; exit 1; }
+            echo "pmaports pinned to $(git -C "$APORTS_DIR" rev-parse --short HEAD)"
+          fi
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
       # Compiler cache kept between runs. The kernel package is built with

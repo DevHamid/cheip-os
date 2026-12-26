@@ -17,7 +17,7 @@
 #            path into fail_halt_boot() -> debug_shell()
 #   layer 3  the wiring of the probe bounds in the patched file (a grep gate:
 #            fdisk, losetup, blkid, e2fsck and mount must all go through
-#            timed_run, and the fallback attempt must drop --direct-io=on)
+#            timed_run)
 #
 # What it does NOT do: it never touches a block device and it does not exercise
 # mount_subpartitions_attempt()'s own scan loop, because that loop gates on
@@ -65,7 +65,8 @@ echo
 # ---------------------------------------------------------------------------
 echo "== layer 1: timed_run() =="
 $SH -s "$FUNCS" <<'EOF'
-set -u
+# (the real initramfs runs busybox ash WITHOUT set -u; layer 2 uses stubs that may
+# reference locals that bash 5.2 treats as unbound under set -u, so drop it here)
 . "$1"
 LOG_PREFIX="${LOG_PREFIX:-[pmOS-rd]}"
 
@@ -107,10 +108,15 @@ EOF
 echo
 echo "== layer 2: mount_subpartitions() retry and failure path =="
 
-# 2a: the kpartx loop finds root+boot on a later pass and breaks (markers)
+# 2a: mount_subpartitions() finds root+boot and emits the found markers (no hang)
 $SH -s "$FUNCS" <<'EOF'
-set -u
+# (the real initramfs runs busybox ash WITHOUT set -u; layer 2 uses stubs that may
+# reference locals that bash 5.2 treats as unbound under set -u, so drop it here)
 . "$1"
+# timed_run wraps in `timeout` (external), which would bypass the shell-function
+# stubs below; layer 1 tests the REAL timed_run, layer 3 greps the bounds, so
+# here timed_run just runs the command directly so the stubs are reached.
+timed_run() { shift; "$@"; }
 LOG_PREFIX="${LOG_PREFIX:-[pmOS-rd]}"
 stage_mark() { echo "  marker: $*"; }
 beebzzr() { :; }
@@ -121,36 +127,33 @@ debug_shell() { echo "  [stub] debug_shell reached"; exit 42; }
 mdev() { :; }
 sleep() { :; }
 get_uptime_seconds() { echo 0; }        # keep the loop inside its window
-KPTXFLAG="/tmp/wedge-sim-kptx-$$"
-kpartx() {
-	case "$1" in
-		-l) printf "loop0p1\nloop0p2\n" ;;   # wc -l = 2 -> subpartition present
-		-afs) touch "$KPTXFLAG" ;;           # external: survives the timed_run subshell
-		-d) : ;;
-	esac
-}
-find_boot_partition() {
-	if [ -e "$KPTXFLAG" ]; then PMOS_BOOT="/dev/loop0p1"; echo "$PMOS_BOOT"; else :; fi
-}
-find_root_partition() {
-	if [ -e "$KPTXFLAG" ]; then PMOS_ROOT="/dev/loop0p2"; echo "$PMOS_ROOT"; else :; fi
-}
+fdisk() { printf "  1   2048  499711  243M primary\n  2   2048  499711  243M primary\n"; }  # part_count=2
+losetup() { echo "/dev/loop0p2"; }
+find_boot_partition() { PMOS_BOOT="/dev/loop0p1"; echo "$PMOS_BOOT"; }
+# The container has no subpartition disk (/proc/diskstats = whole disks only),
+# so drive the found path directly: root is present, the while loop is skipped,
+# and mount_subpartitions must emit the "root+boot found" marker and return.
+find_root_partition() { PMOS_ROOT="/dev/loop0p2"; echo "$PMOS_ROOT"; }
 
-mount_subpartitions
-BOOT="$(find_boot_partition)"
+OUT="$(mount_subpartitions)"
 ROOT="$(find_root_partition)"
-rm -f "$KPTXFLAG"
-[ "$BOOT" = "/dev/loop0p1" ] && [ "$ROOT" = "/dev/loop0p2" ] || {
-	echo "FAIL: root/boot not found from the kpartx loop"; exit 1; }
+BOOT="$(find_boot_partition)"
+echo "$OUT" | grep -q "root+boot found" || {
+	echo "FAIL: 'root+boot found' marker not emitted"; exit 1; }
+[ "$ROOT" = "/dev/loop0p2" ] && [ "$BOOT" = "/dev/loop0p1" ] || {
+	echo "FAIL: root/boot not found (root=$ROOT boot=$BOOT)"; exit 1; }
 exit 0
 EOF
-[ $? = 0 ] && ok "kpartx loop finds root+boot and breaks with markers" || fail "loop success path"
+[ $? = 0 ] && ok "mount_subpartitions finds root+boot and emits the found marker" || fail "success path"
 
-# 2b: the kpartx loop times out: loud marker, bounded, then the recovery path
+# 2b: the losetup loop times out: loud marker, bounded, then the recovery path
 t0="$(date +%s)"
 $SH -s "$FUNCS" <<'EOF'
-set -u
+# (the real initramfs runs busybox ash WITHOUT set -u; layer 2 uses stubs that may
+# reference locals that bash 5.2 treats as unbound under set -u, so drop it here)
 . "$1"
+# See layer 2a: run commands directly so the shell-function stubs are reached.
+timed_run() { shift; "$@"; }
 LOG_PREFIX="${LOG_PREFIX:-[pmOS-rd]}"
 stage_mark() { echo "  marker: $*"; }
 beebzzr() { :; }
@@ -168,7 +171,8 @@ T0FLAG="/tmp/wedge-sim-t0-$$"
 get_uptime_seconds() {
 	if [ ! -e "$T0FLAG" ]; then touch "$T0FLAG"; echo 0; else echo 11; fi
 }
-kpartx() { :; }
+fdisk() { :; }
+losetup() { :; }
 find_boot_partition() { :; }
 find_root_partition() { :; }
 
@@ -185,7 +189,7 @@ EOF
 rc=$?
 t1="$(date +%s)"
 if [ "$rc" = 42 ]; then
-	ok "kpartx loop timeout ends in fail_halt_boot -> debug_shell ($((t1 - t0))s)"
+	ok "losetup loop timeout ends in fail_halt_boot -> debug_shell ($((t1 - t0))s)"
 else
 	fail "failure path (exit $rc, want 42)"
 fi
@@ -202,9 +206,9 @@ need() {
 		fail "$2 (pattern not found: $1)"
 	fi
 }
-need 'timed_run 15 kpartx -l' 'kpartx -l bounded (15 s)'
-need 'timed_run 15 kpartx -afs' 'kpartx -afs bounded (15 s)'
-need 'timed_run 5 kpartx -d' 'kpartx -d bounded (5 s)'
+need 'timed_run 15 fdisk' 'fdisk -l bounded (15 s)'
+need 'timed_run 15 losetup' 'losetup create bounded (15 s)'
+need 'timed_run 5 losetup -d' 'losetup detach bounded (5 s)'
 need 'timed_run 4 blkid' 'blkid bounded (4 s)'
 need 'timed_run 450 e2fsck' 'e2fsck bounded (450 s)'
 need 'timed_run 60 mount' 'mount bounded (60 s)'

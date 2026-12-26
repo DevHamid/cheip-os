@@ -4,6 +4,34 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — initramfs patches rerolled against pmaports `main` (the CI base)
+
+Build `51984426811` failed: `0001-initramfs-bound-blocking-probes.patch` did not
+apply, because it was rerolled against pmaports `master` (1167-line
+`init_functions.sh`) but the CI clones the default branch `main`
+(1442-line `init_functions.sh`, HEAD `1c42a1c1de98`). `main` also differs in
+structure: `mount_subpartitions()` uses the **losetup** loop (`fdisk -l` counts
+subpartitions, `losetup --show -Pf` creates the loop device), not the kpartx
+loop the old reroll targeted.
+
+Rerolled `0001` + `0002` against `main` (HEAD `1c42a1c1de98`):
+- `0001` — `timed_run()` helper (`timeout`-based); `fdisk -l`/`losetup`/
+  `losetup -d` (15/15/5 s), `blkid` (4 s), `fsck` (450 s), `mount` (60 s)
+  bounded; `mount_subpartitions()` entry/failure/found markers; `fsck`/boot/
+  root-mount timeouts warn instead of halting; `fail_halt_boot()` no longer
+  dumps logs over the wedged block layer before the debug shell.
+- `0002` — one `stage_mark` per stage in `/init` at `KERN_ERR` to `/dev/kmsg`.
+- `0003` stays dropped (upstream `main` already has the LABEL fallback).
+
+Verification: `git am` both onto a pristine `main` copy (clean), `bash -n`
+clean, `initramfs-wedge-sim.sh` **all checks pass** (timed_run, mount_subpartitions
+found-marker + timeout→fail_halt_boot→debug_shell, 12 probe-bound checks).
+`device_check` ok.
+
+CI is now pinned: `port-images.yml` checks out pmaports `APORTS_PIN`
+(`1c42a1c1de98`) after `pmbootstrap init`, so the patch series applies
+deterministically instead of racing upstream `main`.
+
 ## 2026-12-26 — suspend harness: one RTC-woken cycle with a verdict — READY, NOT RUN ON THE PHONE
 
 New `tools/suspend-cycle.sh` + `research/SUSPEND-HARNESS.md`. The phone has never

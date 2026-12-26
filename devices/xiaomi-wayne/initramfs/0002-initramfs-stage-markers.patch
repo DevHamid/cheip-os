@@ -1,25 +1,37 @@
-diff --git a/main/postmarketos-initramfs/init.sh b/main/postmarketos-initramfs/init.sh
-index d991106..926d073 100644
---- a/main/postmarketos-initramfs/init.sh
-+++ b/main/postmarketos-initramfs/init.sh
-@@ -30,10 +30,12 @@ mount_proc_sys_dev
+From eb62cb0427e14a6d49a7076eafbad73a5087aa16 Mon Sep 17 00:00:00 2001
+From: dev <dev@cheip>
+Date: Sat, 26 Dec 2026 19:00:31 +0000
+Subject: [PATCH] 0002: add stage markers to init.sh
+
+---
+ init.sh | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/init.sh b/init.sh
+index 882dda5..8a7cd3c 100644
+--- a/init.sh
++++ b/init.sh
+@@ -36,6 +36,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+ mount_proc_sys_dev
+ parse_cmdline < /proc/cmdline
  setup_log
++stage_mark "stage1: log up, cmdline parsed"
  echo "  ❬❬ PMOS STAGE 1 ❭❭"
  echo "initramfs version: $INITRAMFS_PKG_VERSION"
-+stage_mark "stage1: log up, cmdline parsed"
  setup_firmware_path
+@@ -53,6 +54,7 @@ load_modules /lib/modules/initramfs.load
  
  setup_usb_network
  start_unudhcpd
 +stage_mark "stage1: usb network up"
  
- # Jump straight to the 2nd stage init if available
- # (no separate -extra) or no-op otherwise
-@@ -54,13 +56,18 @@ load_modules /lib/modules/initramfs.load
+ if [ "$IN_CI" = "false" ]; then
+ 	setup_framebuffer
+@@ -61,13 +63,18 @@ fi
  # Discover the partitions if they're "subpartitions"
  # (where the whole disk image is flashed to a partition)
  mount_subpartitions
-+stage_mark "stage1: mount_subpartitions done (root=${PMOS_ROOT:-none})"
++stage_mark "stage1: mount_subpartitions done (root=$PMOS_ROOT boot=$PMOS_BOOT)"
  
  # Poll for the boot partition to become available or crash
  wait_boot_partition
@@ -34,3 +46,6 @@ index d991106..926d073 100644
  
  # Kill mdev, since it's replaced by udev in the
  # second stage init
+-- 
+2.47.3
+
