@@ -4649,3 +4649,25 @@ definition. This entry lands on its own because a pull request may only touch on
 Verified on #63: `Shell (test e screenshot)` passed (run 51865021369) - the vendored backend compiles and the
 shell renders in the harness - and `Device check` is green (run 51865021393). The `Shell dev build (armv7 and
 aarch64)` lane is still queued (run 51865026013) at the time of writing.
+
+## 2026-12-22 — hotfix: wayne stuck on SwiftShader (GPU retry gate)
+
+Root cause of the phone still rendering on the CPU: `cheip-helper android start`'s
+GPU-retry gate was gated entirely on `/sys/module/msm/parameters/vram_overflow`.
+That knob only exists on the legacy msm kernel. wayne mainline's DRM msm driver
+does not export it, so **once `/var/lib/cheip/android-soft` was set (a software
+fallback), it was never cleared** — every subsequent start re-wrote
+`ro.hardware.egl = swiftshader` into `waydroid.cfg`, undoing the gbm/mesa boot
+hook in `waydroid-wayne.start`.
+
+The GPU itself is proven good on this phone thegpu-proof` branch, 2026-12-20):
+`eglinfo -B` → freedreno, FD512, OpenGL ES 3.1, Mesa 26.3.2; `egl-frame-proof.py`
+glClear → glFinish → glReadPixels(8,8)=(51,128,204,255) PASS.
+
+Fix (`system/cheip-helper`, shared): the retry now fires if **either** the legacy
+`vram_overflow` knob **or** a `/dev/dri/renderD128` render node is present. Legacy
+msm devices (Lumia 735, Redmi 4A) behave exactly as before; wayne mainline now
+clears `android-soft` and retries the GPU.
+
+This is the offline half — the phone is offline (battery empty, offline charging).
+The on-device verify is an explicit open item (below).

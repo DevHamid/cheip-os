@@ -1422,3 +1422,11 @@ in it, the modem should stay on - and data, calls and SMS all become reachable.
 - **Where it is now.** The change is a pull request against the shell, the part every Cheip OS phone runs.
   Changes like that go in with a release after the owner tests them on the phones already out there, so it
   is not on our phone yet. It is recorded in `PROGRESS.md` for 25 December.
+
+Another reason the phone was using the processor instead of the graphics chip has
+been found and fixed. The helper that starts Android only retried the graphics chip
+if a kernel switch (that only exists on the older kernel) was present. On this
+phone's mainline kernel the switch is absent, so once the phone fell back to
+software drawing it stayed there forever. The fix uses the graphics render node to
+decide instead, so Android will try the GPU again. This is a code fix in the repo
+— the phone is offline charging, so the on-device proof is still open.
