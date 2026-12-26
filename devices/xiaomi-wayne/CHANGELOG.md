@@ -6,6 +6,30 @@ the phone.
 
 ---
 
+## 26 December 2026 — one command that says whether the modem and mobile data are really there
+
+The modem can look alive and still be unable to send anything: the phone lists
+it, the messages go out, and no data moves. Worse, the other way round is just as
+easy to miss — every tool says "fine" while the part that carries the packets is
+missing.
+
+There is now one command that checks the whole chain in a fixed order: the
+kernel was built with the modem driver, the phone's hardware description has the
+modem and the data block, the firmware is where the modem looks for it, the
+modem is running, the services it needs are up, the modem answers, the data
+driver loaded and made its network interface, and ModemManager accepted it.
+A second form of the command also opens a mobile-data connection, sends twenty
+packets and counts what left and what came back.
+
+It prints one verdict per step and a final code, so "it said OK" cannot be
+mistaken for "it works": there is a separate code for the silent case where a
+command succeeded and nothing actually moved. It refuses to load a driver built
+for a different kernel, and it writes nothing outside the phone's temporary
+directory.
+
+This has not been run on the phone yet. The plan that comes with it explains
+what every result means — including the results that look like nothing at all.
+
 ## 26 December 2026 - one check for everything the next flash has to prove
 
 The next build carries nine separate changes at once: the boot fixes, the sound
