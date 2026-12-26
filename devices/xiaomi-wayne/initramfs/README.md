@@ -1,7 +1,7 @@
 # wayne initramfs patches
 
 The Mi 6X boots the stock `postmarketos-initramfs`. Nothing in this folder is
-vendored code: the two patches are applied to the `main/postmarketos-initramfs`
+vendored code: the patches are applied to the `main/postmarketos-initramfs`
 package inside the pmaports clone at image-build time, by
 [`../build/prepare-aports.sh`](../build/prepare-aports.sh).
 
@@ -9,6 +9,7 @@ package inside the pmaports clone at image-build time, by
 |---|---|
 | `0001-initramfs-bound-blocking-probes.patch` | `timed_run()` helper; every stage-1 block probe (`fdisk`, `losetup`, `blkid`, `fsck`, `mount`) gets a hard deadline; `mount_subpartitions()` becomes two bounded attempts with a fallback (buffered loop I/O, mdev re-scan) and a loud failure marker; `fail_halt_boot()` no longer dumps logs over the wedged block layer before the debug shell |
 | `0002-initramfs-stage-markers.patch` | one `stage_mark` line per stage in `/init`, written to `/dev/kmsg` at `KERN_ERR` so it reaches `tty0` and the ramoops console zone (the upstream `logger` lines are level 6 and never left the ring buffer) |
+| `0003-initramfs-uuid-independent-root.patch` | last resort after the cmdline `pmos_root_uuid`/`pmos_boot_uuid` lookup failed: scan the candidate partitions and their loop subpartitions for `LABEL=pmOS_root`/`LABEL=pmOS_boot`, warn once with the cmdline UUID, the device and the UUID found, and boot on. A boot partition flashed without its matching rootfs no longer ends in the debug shell |
 
 Background, evidence and the bounds table: [notes/2026-12-25-initramfs-bounded-mount.md](../notes/2026-12-25-initramfs-bounded-mount.md).
 The failure that started this: [notes/2026-12-22-initramfs-wedge-analysis.md](../notes/2026-12-22-initramfs-wedge-analysis.md).
@@ -27,9 +28,15 @@ hand-editing:
     git diff -- main/postmarketos-initramfs/init_functions.sh > .../initramfs/0001-initramfs-bound-blocking-probes.patch
     git diff -- main/postmarketos-initramfs/init.sh             > .../initramfs/0002-initramfs-stage-markers.patch
 
-Then run the offline check the image build runs, before pushing:
+Then run the offline checks, before pushing:
 
     sh devices/xiaomi-wayne/tools/initramfs-wedge-sim.sh /tmp/ap/main/postmarketos-initramfs/init_functions.sh
+    sh devices/xiaomi-wayne/tools/initramfs-uuid-fallback-stub.sh /tmp/ap/main/postmarketos-initramfs/init_functions.sh
+
+The stub harness drives the real `find_root_partition()`/`find_boot_partition()`
+against fake `/dev` nodes and a stub `blkid`: a matching UUID must take the fast
+path with no message, a mismatched UUID must fall back to the label, and no
+match at all must warn nothing and return instead of halting.
 
 `prepare-aports.sh` runs the same script on the patched aports tree, so a
 half-applied patch fails the image build in seconds rather than producing a
