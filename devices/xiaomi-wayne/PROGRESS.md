@@ -4,6 +4,43 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — Bluetooth gets a real, stable, per-unit address
+
+**Measured on the phone, kernel `7.2.15-sdm660`. No build.** Analysis:
+`research/BT-BD-ADDRESS.md`.
+
+The wcn3990 booted with `BD Address: 02:00:5D:5E:9C:D2` - the model-wide
+locally-administered default. A worker proved there is **no factory address on this
+unit**: `/persist/bluetooth` (p53, ext4) exists but is empty, the `bluetooth` partition
+(p38) holds only generic QCA firmware/NV, the DT `bluetooth` node has neither
+`local-bd-address` nor `nvmem-cells`, and no Xiaomi OUI appears in
+`cust`/`devinfo`/`misc`/`frp`/`persistbak`.
+
+So the address is now **derived** from the eMMC serial (`0x0884402d`) plus the first two
+bytes of `/etc/machine-id`, with the locally-administered bit set and the multicast bit
+cleared, and applied with `btmgmt public-addr` (BlueZ 5.88; `public-address` is in the
+controller's supported options). `/etc/local.d/wayne-bt-addr.start` applies it at boot,
+because `/etc/init.d/local` is the init this image actually runs.
+
+Verified live:
+
+```
+hciconfig hci0  -> BD Address: 0A:84:40:2D:2B:75, UP RUNNING, errors:0
+btmgmt -i 0 info -> addr 0A:84:40:2D:2B:75, supported options: public-address
+btmgmt -i 0 find -> dev_found: B8:53:84:73:63:EA ... name Xiaomi Band 9 Active 63EA
+```
+
+Scanning works: it found the owner's Xiaomi Band 9 plus a second LE device.
+
+Deliberately not done: no NVM write (`EDL_WRITE_BD_ADDR_OPCODE`) - that path is unproven
+on wcn3990 and a failed write risks the BT firmware - and the address is never described
+as the factory one, in code or docs.
+
+A bug in the first cut was caught by the negative test: `hciconfig` prints the address in
+upper case, so the case-sensitive read-back reported failure on a successful apply. Now
+normalised; setting the controller to `...2B:99` and running the script restores
+`...2B:75` with rc=0.
+
 ## 2026-12-26 — the boot image and the rootfs were from different builds
 
 **Root cause confirmed on the phone, in the initramfs debug shell. No build, no write.**

@@ -24,6 +24,23 @@ analog side; that is the next audio task.
 
 ---
 
+## 26 December 2026 — Bluetooth stopped lying about its name, and found your band
+
+Every Mi 6X running this system used to introduce itself with the *same* made-up
+Bluetooth address (`02:00:5D:5E:9C:D2`), because this phone's real factory address isn't
+stored anywhere on it — I had it checked piece by piece, and the place it normally lives
+is empty.
+
+So the phone now builds its own permanent address from two things that never change on
+your handset: the serial number of its storage chip, and its system identity file. It is
+marked honestly as a locally-made address (never presented as a factory one), and it is
+re-applied on every boot.
+
+Result: the phone now reports `0A:84:40:2D:2B:75`, and a scan immediately found your
+**Xiaomi Band 9** and another device nearby. Bluetooth has something to pair with now.
+
+---
+
 ## 26 December 2026 — why the phone stopped at a text screen, and what it will take to fix it
 
 - **What was happening:** the phone showed the postmarketOS "debug shell" — a black
