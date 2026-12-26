@@ -77,15 +77,20 @@ connected with the shell unblanking fb, `cheip-shell` started, `/dev/dri/card1` 
 
 Broken, with the measurement that shows it:
 
-- **Audio: every PCM open fails `EINVAL`.** `speaker-test -D hw:0,0` ->
-  `Playback open error: -22`, `arecord -D hw:0,1` -> `audio open error: Invalid
-  argument`, and `aplay --dump-hw-params` fails at open so the constraints cannot even be
-  listed. The card registers as `0 [X6X] sdm660` with 1209 mixer controls and the ADSP is
-  up, so this is a DAI-link/card-level defect, not a missing driver.
-- `/usr/share/alsa/ucm2/Xiaomi/wayne/` is absent on this rootfs (it predates the
-  packaging fix), so `alsaucm` has nothing to load; the repo's `HiFi.conf` also routes
-  `Speaker` through `PRI_MI2S_RX` while the amp path is on SLIMBUS mixers - the device
-  routes need auditing against the controls the kernel actually registers.
+- **Audio: playback works; the installed route script was silently failing.** First
+  measurement was "every PCM open fails `EINVAL`" (`speaker-test -D hw:0,0` ->
+  `Playback open error: -22`). Root cause found: the installed
+  `/usr/libexec/wayne-audio-route.sh` (Dec 22) uses `amixer sset` by name, which for these
+  ASoC FE->BE routing switches returns **`amixer: Invalid command!`**; the script discards
+  that with `>/dev/null 2>&1 || true` and prints `enabled: ...` anyway, so the route never
+  turns on and no backend DAI is enabled. The current repo version of the same file uses
+  `amixer cset "name=..."`; run on the phone it reports `3 applied, 0 failed` and
+  `speaker-test -D hw:0,0` plays (`Time per period = 5.226846`) with the tone audible to
+  the owner. Card constraints are healthy (`S16_LE`/`S24_LE`, 1-8 ch, 8k-192k). **No kernel
+  change needed for playback; the fix is already on `main`, just not on this rootfs.**
+- Audio capture: untested. `/usr/share/alsa/ucm2/Xiaomi/wayne/` is also absent on this
+  rootfs (predates the packaging fix), and the UCM device routes still need auditing
+  against the controls the live card registers.
 - Haptics: `/sys/class/leds/` holds only `mmc1::`, no vibrator device.
 - Bluetooth identity: `BD Address: 02:00:5D:5E:9C:D2` - a locally-administered
   placeholder, not a Xiaomi OUI. The transport itself is healthy (`UP RUNNING`,

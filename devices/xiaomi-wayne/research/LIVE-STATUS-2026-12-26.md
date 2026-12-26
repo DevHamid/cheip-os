@@ -31,14 +31,51 @@ rc-service cheip-shell -> started   card1-DSI-1 status connected
 
 | Subsystem | Measured failure | Note |
 |---|---|---|
-| **Audio playback/capture** | **every** PCM open fails `EINVAL`: `speaker-test -D hw:0,0 ... -> Playback open error: -22`; `arecord -D hw:0,1 ... -> audio open error: Invalid argument`; `aplay --dump-hw-params` also fails, so constraints cannot even be listed | card 0 `[X6X] sdm660` registers, 1209 mixer controls, `Speaker` control present, ADSP up - so this is a card/DAI-link level bug, not a missing driver. Under investigation. |
-| Audio routing config | `/usr/share/alsa/ucm2/Xiaomi/wayne/` **does not exist** | the UCM2 files are in the repo; the installed rootfs predates their packaging fix, so `alsaucm` has nothing to load |
+| **Audio playback** | **works once the route is applied** - see below; the failure is the installed route script, not the driver | `speaker-test -D hw:0,0` -> `Time per period = 5.226846`, tone audible to the owner |
+| Audio routing config | `/usr/share/alsa/ucm2/Xiaomi/wayne/` **does not exist** | the UCM2 files are in the repo; the installed rootfs predates their packaging fix, so `alsaucm` has nothing to load. The `/etc/local.d/wayne-audio-route.start` route script is what covers this gap |
+| Audio capture | not yet tested | playback path proven; capture controls (`MultiMedia1 Mixer LPI_MI2S_TX_3`, `Digital CIC1 MUX`, `Digital DEC1 MUX`) still to be confirmed on the live card |
 | UCM route names | `HiFi.conf` routes `Speaker` through `PRI_MI2S_RX Audio Mixer MultiMedia1`, and 16 `PRI_MI2S` controls do exist, but the amp path is on SLIMBUS (`MultiMedia1 Mixer SLIMBUS_0_TX`..`_6_TX` present) | the UCM's device routes need auditing against the controls the kernel actually registers |
 | Haptics / vibration | `/sys/class/leds/` contains only `mmc1::` - no vibrator device | haptics not wired up yet |
 | Bluetooth address | `BD Address: 02:00:5D:5E:9C:D2` - first octet `0x02` is a locally-administered placeholder, not a Xiaomi OUI | controller works, identity is fake; factory address lives in `persist` |
 | CPU frequency control | `policy0 scaling_cur_freq = 1324800`, `policy1 = 1344000` at idle | the known cluster-ignores-request problem; the OPP-speed-bin kernel patch is not in this boot image |
 | RTC wakealarm | `cat /sys/class/rtc/rtc0/wakealarm` empty | no alarm armed; suspend/resume test not yet run |
 | Modem / mobile data / calls | `qmicli --dms-get-operating-mode -> 'shutting-down'`, `mmcli -L -> No modems were found` | unchanged; gated on IPA, needs the newer kernel |
+
+## Audio: the driver is fine, the installed route script is not
+
+First measurement said "every PCM open fails EINVAL". That was the symptom. The cause is
+one API mistake in the route script that ships in this rootfs (dated Dec 22):
+
+```
+/usr/libexec/wayne-audio-route.sh          # installed, Dec 22
+  if amixer -c 0 sget "PRI_MI2S_RX Audio Mixer MultiMedia1" >/dev/null 2>&1; then
+      amixer -c 0 sset "PRI_MI2S_RX Audio Mixer MultiMedia1" 1 >/dev/null 2>&1 || true
+      echo "enabled: ..."                  # printed regardless
+```
+
+`amixer sset` addresses ALSA *simple* controls. The FE->BE routing switches on this card
+are plain mixer controls, so the command returns **`amixer: Invalid command!`** - and the
+`>/dev/null 2>&1 || true` throws that away, so the script reports success while the route
+stays off. With no backend DAI enabled, opening MultiMedia1 fails with EINVAL, and because
+the failure happens at open, even `--dump-hw-params` could not list constraints.
+
+The current repo version of the same file already uses `amixer cset "name=..."`. Run on the
+phone:
+
+```
+wayne-audio-route: PRI_MI2S_RX Audio Mixer MultiMedia1 = 1
+wayne-audio-route: Speaker Playback Volume = 14
+wayne-audio-route: Digital RX1 Digital Volume = 84
+wayne-audio-route: card 0, mode playback, 3 applied, 0 failed
+speaker-test -D hw:0,0 -t sine -f 660 ...  ->  Time per period = 5.226846
+```
+
+The tone was audible. The card's own constraints are healthy: `FORMAT S16_LE S24_LE`,
+`CHANNELS [1 8]`, `RATE [8000 192000]`, `PERIOD_SIZE [480 32640]`.
+
+So: **no kernel or driver change is needed for playback**, and the fix is already in the
+repo - it simply is not on the phone yet, because the installed rootfs is older than it.
+The remaining audio work is capture (untested) and the UCM route audit.
 
 ## What this boot is, and what it is not
 
@@ -47,6 +84,6 @@ boot image's cmdline UUIDs (see `BOOT-ROOT-UUID-MISMATCH.md`). Everything merged
 Dec 22 - the IPA DT node, the bounded flip wait, the initramfs fixes, the ucm2 packaging -
 is therefore **not** on this phone. Conclusions above are valid for this kernel only.
 
-Next measurement to run once a build from current `main` is installed: re-check the audio
-PCM open (the UCM2 files will be present), `qmicli --dms-get-operating-mode` after IPA
-loads, and the cpufreq clusters under load.
+Next measurement to run once a build from current `main` is installed: confirm the route
+script applies at boot by itself (no hand-run needed), test capture, then
+`qmicli --dms-get-operating-mode` after IPA loads, and the cpufreq clusters under load.

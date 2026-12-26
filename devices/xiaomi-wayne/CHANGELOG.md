@@ -14,13 +14,16 @@ Now that it boots, I checked each part directly instead of assuming.
   running), the graphics chip, the camera's hardware (8 video channels appear), the
   motion, compass, proximity and light/voltage sensors, Bluetooth switching on cleanly,
   the clock chip, and the audio chip *inside* the phone.
-- **Sound does not play yet.** The audio chip is there and its processor is running, but
-  the moment anything tries to open a speaker or a microphone it is refused. That is a
-  wiring/config problem inside the audio setup, not a missing driver — I have someone
-  digging into it right now, and the phone is on the cable so it can be tested for real.
-- **The speaker routing file is missing on the installed system.** It exists in the
-  project but this system was built before it was packaged, so the phone has no map of
-  which output is which. That lands with the next system build.
+- **Sound works — and the reason it seemed broken is a one-line bug.** The speaker plays
+  (I played a tone on the phone and you heard it). What was actually wrong: the small
+  startup script that switches the speaker path on used the wrong command, the command
+  failed, and the script was written so that failure got thrown away — so it reported
+  "enabled" every time and never actually enabled anything. The corrected script is
+  already in the project; it just isn't on the phone yet, because the phone's system was
+  built before the correction. Nothing in the kernel needs to change.
+- **Microphone not tested yet**, and the phone is still missing its speaker/mic "map"
+  file for the general audio system (same build-age reason). Both come with the next
+  system build.
 - **Vibration does not exist yet.** The phone has no vibration device registered at all.
 - **Bluetooth turns on but lies about its name.** It reports `02:00:5D:5E:9C:D2`, which is
   a made-up placeholder, not this phone's real factory address. Second person on it now.
