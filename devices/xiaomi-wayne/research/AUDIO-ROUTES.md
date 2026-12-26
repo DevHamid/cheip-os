@@ -285,3 +285,34 @@ human hears a tone, earpiece, headset jack, call routing.
 | call routing | **not possible today** (G2) |
 
 Claim level: tile 9 stays **partial**. Speaker playback only.
+
+## 11. 2026-12-26 live audit on `X6X`: capture records silence, one UCM control does not exist
+
+Card `X6X` on 7.2.15-sdm660 #3, ADSP running, read over the cable on
+2026-12-26. The repo's current `wayne-audio-route.sh` (mode `all`) applied
+6/6 controls with `cset`, 0 failed: `PRI_MI2S_RX Audio Mixer MultiMedia1`,
+`Speaker Playback Volume`, `Digital RX1 Digital Volume`,
+`MultiMedia1 Mixer LPI_MI2S_TX_3`, `Digital CIC1 MUX = AMIC`,
+`Digital DEC1 MUX = ADC1`. **[H]**
+
+* **Capture records, but the data is silence.** `arecord -D hw:0,0 -f S16_LE
+  -r 48000 -c 1 -d 2` (96000 frames): peak 6/32768, RMS -89.7 dBFS. `hw:0,1`
+  after `MultiMedia2 Mixer LPI_MI2S_TX_3 1`: peak 7, RMS -90.3 dBFS. The
+  alternate wiring `Digital DEC1 MUX ADC2` + `ADC2 MUX INP2` + `ADC2 Volume 8`
+  on `hw:0,1`: peak 189, RMS -69.4 dBFS. All three are noise, not signal, so
+  the ADC path is not carrying audio yet and neither AMIC1/ADC1 nor AMIC2/ADC2
+  is confirmed as the wired source - G4 stays open. **[H]**
+* **A front-end mixer takes one backend at a time.** Turning on
+  `MultiMedia1 Mixer LPI_MI2S_TX_3` switched `PRI_MI2S_RX Audio Mixer
+  MultiMedia1` back to off in the same run (read back `off`), so the script's
+  default `all` mode leaves the card with a capture route and no playback
+  route, and `mode=playback` leaves the speaker route on and playback plays.
+  Whichever PCM is opened next needs the matching mode. **[H]**
+* **UCM control audit.** Every mixer control `HiFi.conf` sets exists, and every
+  enum value it uses is a real item name (`Digital DEC1 MUX` =
+  ZERO|ADC1|ADC2|ADC3|DMIC1|DMIC2, `ADC2 MUX` = ZERO|INP2|INP3,
+  `Digital CIC1 MUX` = AMIC|DMIC). The one control the profile references that
+  the card does not create is `Headset Jack` (`amixer: Cannot find the given
+  element`), used as `JackControl` in `Headphones` and `Headset Mic`: the jack
+  is never registered on the `LPI_MI2S_RX_0` link. No other UCM control is
+  missing, so nothing else in the profile is provably wrong. **[H]**
