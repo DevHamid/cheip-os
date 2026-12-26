@@ -6,6 +6,21 @@ the phone.
 
 ---
 
+## 26 December 2026 — the CPU now obeys the requested speed (it never did)
+
+The two processor clusters ignored the frequency the system asked for. A direct
+measurement showed both stuck on the speed they booted with: the little cluster at
+~1.38 GHz and the big cluster at ~0.6 GHz, whether the system asked for the floor
+or the top speed. Neither speed is a real frequency the hardware knows, so the
+frequency control was doing nothing.
+
+The reason is the sequencer that actually changes the CPU clock — a small state
+machine in the clock hardware — never got a clock to run on. On this phone the
+TrustZone normally sets that up, and this build deliberately has no TrustZone, so
+nothing did. A new kernel change maps the clock hardware and gives the sequencer its
+200 MHz clock before any processor is enabled. If the boot already set it up, the
+change does nothing, so the next boot's kernel log tells us the truth either way.
+
 ## 26 December 2026 — one command that says whether the modem and mobile data are really there
 
 The modem can look alive and still be unable to send anything: the phone lists

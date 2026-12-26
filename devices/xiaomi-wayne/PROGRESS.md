@@ -4,6 +4,30 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — cpufreq: the OSM FSM never got its clock (kernel 0022)
+
+**Root cause (rank-1, `research/CPUFREQ-OSM-ROOTCAUSE.md`).** Both clusters ignored
+cpufreq — a PMU cycle count put pwrcl at ~1379 MHz and perfcl at ~599 MHz at the
+300 MHz floor and the table top alike, and neither rate exists in any OPP. The OSM
+sequencer (the FSM that reprograms the cluster PLL, GFMUX and APCS RCG) runs on its
+own clock `osm_clk_src` in the APCS "common" window (0x179d1000), which nothing
+programs on the no-TZ path (wayne is the no-TZ board, patch 0005). So every
+`DCVS_PERF_STATE_DESIRED_REG` write landed but no transition was ever taken; it is
+symmetric across both clusters because the clock is shared.
+
+- Added `0022` (device-scoped): map `apcs_common` and set `osm_clk_src` to 200 MHz
+  (src_sel 1, divider 2 = GPLL0/3) before any cluster is enabled; the write is
+  skipped if the boot cfg already reads 200 MHz, so the next boot's dmesg decides
+  instead of a sysfs read. The window is ioremapped, not requested, so a shared
+  `apcs_common` node cannot fail probe.
+- `0021` (already on main) fixed the other two defects it listed: the
+  desired/current reporting and the two perfcl OPP rows with no LUT row.
+- **Not built or run on hardware** — this is the chain change; the next CI build
+  applies 0001-0022, and a dmesg read on the next boot confirms the FSM clock.
+
+**Chain state.** `devices/xiaomi-wayne/kernel/` now carries `0001`-`0022` plus `0023`
+(the RTC wakeup-source, #87). `0022` was the only gap; 0019-0021 were already on main.
+
 ## 2026-12-26 — modem + mobile-data bring-up kit: probe script and plan — READY, NOT RUN ON THE PHONE
 
 **Prepared offline, not run on a phone.** No modem state, counter or ping result
