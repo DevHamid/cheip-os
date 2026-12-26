@@ -24,10 +24,14 @@ the phone.
   system partition on this OS, so the tempting fix — re-flashing the operating system
   image — would roll your files back to December 22. There is a gentler fix that just
   corrects the serial numbers in place and keeps everything.
-- **What I need from you:** plug the phone back into the PC. The cable is currently
-  serving your other phone (the ImmortalWrt one, `192.168.1.x`), and I will not touch
-  that device. With our phone back on the cable I can fix it in about a minute, without
-  a re-flash.
+- **Fixed, and nothing was lost.** The repair corrected the serial numbers written in
+  the starter image to match the operating system already on the disk, instead of
+  rewriting anything on the system. Because both serial numbers are the same length, only
+  those 36 characters were replaced — everything else in the image stayed byte-identical,
+  and the whole boot partition was backed up first (`/sdcard/boot-p58-before-uuidfix.img`,
+  checksum equal to the live copy). The phone rebooted straight into your system:
+  kernel `7.2.15-sdm660`, `/` mounted normally, and `/home` still holding `cheip` and
+  `dev`. No format, no partition changes, and the userdata partition was never opened.
 - **So it cannot happen again:** the build is being hardened so that when the serial
   number does not match, it falls back to the volume's name (`pmOS_root`) and boots
   anyway, with a warning in the log. And the rule is now written down: the starter image

@@ -116,14 +116,42 @@ rollback is real and must be an explicit decision.
 
 ## Recovery options, cheapest first
 
-1. **In place, preserves everything (preferred).** From the initramfs debug shell, make
-   the on-disk UUIDs match the boot image's command line with `tune2fs -U` (it updates
-   the ext4 superblock checksum correctly; a raw 16-byte write at `0x68` would not), for
-   `loop1p2` (`pmOS_root`) and `loop1p1` (`pmOS_boot`), then `pmos_continue_boot`. Only
-   the filesystem UUIDs change; no data, no partition, no `/home` loss. Check
-   `/etc/fstab` for hard-coded old UUIDs before continuing.
-2. **Reflash the matching pair** (`boot` + `system`) from one build. Consistent by
+1. **Patch the boot image's cmdline in place (PROVEN, used to recover the phone).**
+   Both UUIDs are 36 characters, so the swap is length-preserving: the `ANDROID!` header,
+   the ramdisk and every other byte of the boot image stay identical. Nothing on the
+   rootfs changes, so `/home`, `/etc/fstab` and the filesystem UUIDs are untouched.
+   - `grep -abo <uuid> /dev/block/by-name/boot` must return **exactly one** hit each,
+     inside the 512-byte cmdline field (observed at offsets 139 and 191).
+   - Write with `printf %s <new-uuid> | dd of=/dev/block/by-name/boot bs=1 seek=<off>
+     conv=notrunc`, then `sync`.
+   - Verify with `grep -ao 'pmos_[a-z]*_uuid=[0-9a-f-]*'` (new pair present, old pair
+     gone) and `cmp -l <backup> /dev/block/by-name/boot | wc -l` (only bytes inside the
+     two UUID fields differ - 59 bytes over offsets 140-227 in the observed run).
+2. **Change the filesystem UUIDs instead — only if you also fix `/etc/fstab`.** This
+   layout hard-codes `UUID=70fc6b79… /` and `UUID=91f7a8f6… /boot`, so a bare
+   `tune2fs -U` trades the boot failure for two unmountable entries. `tune2fs` updates the
+   ext4 superblock checksum correctly; a raw 16-byte write at `0x68` does not, and ext4
+   will then refuse to mount.
+3. **Reflash the matching pair** (`boot` + `system`) from one build. Consistent by
    construction, but rolls `/home` back to that build.
+
+### Outcome (2026-12-26)
+
+Option 1 was executed from Android recovery over root adb (recovery has `losetup` and
+`tune2fs`; `blkid` is absent). `toybox losetup` has no `-P`, so the nested partitions
+were mapped by offset: `losetup -o 511705088` = `pmOS_root` (sector 999424),
+`losetup -o 1048576` = `pmOS_boot` (sector 2048). The boot partition was backed up to
+`/sdcard/boot-p58-before-uuidfix.img` (md5 equal to the live partition), the two UUIDs
+were swapped, and `adb reboot` brought the phone straight to userspace:
+
+```
+Linux 7.2.15-sdm660 aarch64        PRETTY_NAME="Nura edge"
+/            /dev/loop0p2 ext4
+/boot        /dev/loop0p1
+/home        cheip dev            (user data intact)
+```
+
+Nothing was reformatted, no partition table was written, `p64` was never opened.
 
 ## Prevention
 

@@ -35,11 +35,30 @@ a valid unit of installation** — writing only `p58` from a newer build guarant
 this stop. The earlier udevd theory is dead: the same `No such file or directory`
 lines appear on working boots.
 
-Not yet fixed on the device (the phone left the USB bus). Recovery that keeps
-`/home` intact is `tune2fs -U` on the loop subpartitions to match the cmdline,
-then `pmos_continue_boot`; reflashing `boot`+`system` also works but rolls
-`/home` back, because `/home` lives on `p61`. Hardening branch
-`fix/initramfs-root-uuid-fallback` adds a `LABEL=pmOS_root` fallback.
+**Fixed on the device, same day.** The recovery patches the *boot image's* cmdline
+instead of the filesystem UUIDs: both are 36 chars, so the swap is length-preserving
+and the header, ramdisk and every other byte stay identical. `/etc/fstab` hard-codes
+`UUID=70fc6b79… /` and `UUID=91f7a8f6… /boot`, so a `tune2fs -U` would have traded one
+boot failure for two unmountable entries.
+
+Executed from Android recovery over root adb (`losetup` + `tune2fs` present, `blkid`
+absent; toybox `losetup` has no `-P`, so the nested partitions were mapped by offset
+`511705088` = `pmOS_root` and `1048576` = `pmOS_boot`):
+
+- `grep -abo` found each UUID exactly once, at offsets 139 and 191 inside the 512-byte
+  cmdline field; `dd ... bs=1 seek=139/191 conv=notrunc` swapped them; `sync`.
+- Boot partition backed up first to `/sdcard/boot-p58-before-uuidfix.img`, md5 equal to
+  the live partition. After the write, `cmp -l` counted 59 differing bytes, all inside
+  the two UUID fields (offsets 140-227) — nothing else in the image moved.
+- `adb reboot` brought the phone to userspace on the first try:
+  `Linux 7.2.15-sdm660 aarch64`, `PRETTY_NAME="Nura edge"`, `/` = `/dev/loop0p2` ext4,
+  `/boot` = `/dev/loop0p1`, `/home` still holding `cheip` and `dev`. No reformat, no
+  partition-table write, `p64` never opened.
+
+Post-boot state is unchanged from before the incident: `qmicli --dms-get-operating-mode`
+still `shutting-down` and `mmcli -L` still finds no modem (the IPA gate), thermal zone0
+44 C, `cheip-shell` starting. Hardening: PR #77 adds a `LABEL=pmOS_root` fallback so a
+mismatched boot image warns and boots instead of dropping to the console.
 
 ## 2026-12-26 — initramfs: a probe deadline warns and boots on, it never halts
 
