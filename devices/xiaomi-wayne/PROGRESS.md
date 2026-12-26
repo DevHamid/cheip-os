@@ -4,6 +4,42 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-26 — the mic is silent because its bias path is never switched on
+
+**Measured on the phone, kernel `7.2.15-sdm660`. No build.** Full evidence chain:
+`research/MIC-SILENCE-ANALOG-PATH.md`.
+
+The capture path is healthy: with `MultiMedia2 Mixer LPI_MI2S_TX_3`=1, `Digital CIC1
+MUX`=AMIC, `Digital DEC1 MUX`=ADC1, `hw:0,1` records 144000 samples with 171 distinct
+values (min -108, max 84, mean 0.28) - a real noise floor, not a stuck-at-zero path. DAPM
+during capture shows `MIC_BIAS1` On, `ADC1` On, `AMIC1` On, `PDM_TX` On, `TXD_CLK` On,
+and the `vdd-micbias` regulator goes 0 -> 1.
+
+What is **off** is every widget that actually programs the bias resistor: `MIC BIAS
+Internal1/2/3` (`0xf143` bits 7/4/1) are all Off, on every input. The widgets that are On
+(`MIC BIAS External1/2`) are `SND_SOC_NOPM` and write no register. So the mic gets bias
+voltage but no bias current path - a polarized-but-open input, which is exactly what the
+samples show.
+
+All three analog inputs were driven: AMIC1/ADC1 peak 108, AMIC2/ADC2-INP2 peak 121,
+AMIC3/ADC2-INP3 peak 10 - all the same noise. The DMIC routes produce hard zeros (96000
+samples, zero noise), which rules out a digital mic on this board.
+
+The driver is not modified: `msm8916-wcd-analog.c` is byte-identical to upstream master in
+the routes, widgets, DAI table and `micbias1_cap_mode` handling, and the DT's
+`int3-mi2s-dai-link` pairs `LPI_MI2S_TX_3` with `pm660l_codec` DAI 1, which is the capture
+DAI. wayne inherits jasmine's `qcom,micbias1-ext-cap`, i.e. external bypass-capacitor
+mode (bit 6 of `0xf140`).
+
+Ranked next steps: decode the vendor DTB from the stock boot image (authoritative for the
+mic input and bias mode, and nothing in the repo holds it); expose the analog codec
+registers (the SPMI regmap has no debugfs node, so `0xf143` cannot be read); then test
+`/delete-property/ qcom,micbias1-ext-cap` and a candidate `AMIC1 -> MIC BIAS Internal1`
+route patch in the next build, judged by the same sample statistics - not by ear.
+
+Playback was re-asserted afterwards and verified (`speaker-test` 440 Hz, period
+2.967311 s), so the phone is left usable.
+
 ## 2026-12-26 — Bluetooth gets a real, stable, per-unit address
 
 **Measured on the phone, kernel `7.2.15-sdm660`. No build.** Analysis:
