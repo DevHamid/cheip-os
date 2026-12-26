@@ -107,7 +107,7 @@ EOF
 echo
 echo "== layer 2: mount_subpartitions() retry and failure path =="
 
-# 2a: attempt 1 fails, attempt 2 succeeds (the fallback path is taken)
+# 2a: the kpartx loop finds root+boot on a later pass and breaks (markers)
 $SH -s "$FUNCS" <<'EOF'
 set -u
 . "$1"
@@ -118,26 +118,35 @@ splash_set_message() { :; }
 splash_set_error() { :; }
 splash_hide() { :; }
 debug_shell() { echo "  [stub] debug_shell reached"; exit 42; }
-mdev() { echo "  [stub] mdev -s"; }
-sleep() { :; }        # do not sit out the 5 s settle in the test
-
-attempts=0
-mount_subpartitions_attempt() {
-	attempts=$((attempts + 1))
-	echo "  [stub] attempt $attempts, window $2s"
-	if [ "$1" -ge 2 ]; then
-		PMOS_ROOT="/dev/loop0p2"
-	fi
+mdev() { :; }
+sleep() { :; }
+get_uptime_seconds() { echo 0; }        # keep the loop inside its window
+KPTXFLAG="/tmp/wedge-sim-kptx-$$"
+kpartx() {
+	case "$1" in
+		-l) printf "loop0p1\nloop0p2\n" ;;   # wc -l = 2 -> subpartition present
+		-afs) touch "$KPTXFLAG" ;;           # external: survives the timed_run subshell
+		-d) : ;;
+	esac
+}
+find_boot_partition() {
+	if [ -e "$KPTXFLAG" ]; then PMOS_BOOT="/dev/loop0p1"; echo "$PMOS_BOOT"; else :; fi
+}
+find_root_partition() {
+	if [ -e "$KPTXFLAG" ]; then PMOS_ROOT="/dev/loop0p2"; echo "$PMOS_ROOT"; else :; fi
 }
 
 mount_subpartitions
-[ "$attempts" = 2 ] || { echo "FAIL: ran $attempts attempts, want 2"; exit 1; }
-[ "$PMOS_ROOT" = "/dev/loop0p2" ] || { echo "FAIL: root not kept from attempt 2"; exit 1; }
+BOOT="$(find_boot_partition)"
+ROOT="$(find_root_partition)"
+rm -f "$KPTXFLAG"
+[ "$BOOT" = "/dev/loop0p1" ] && [ "$ROOT" = "/dev/loop0p2" ] || {
+	echo "FAIL: root/boot not found from the kpartx loop"; exit 1; }
 exit 0
 EOF
-[ $? = 0 ] && ok "retry reaches the fallback attempt and keeps the result" || fail "retry/fallback"
+[ $? = 0 ] && ok "kpartx loop finds root+boot and breaks with markers" || fail "loop success path"
 
-# 2b: both attempts fail: loud marker, bounded, then the documented recovery
+# 2b: the kpartx loop times out: loud marker, bounded, then the recovery path
 t0="$(date +%s)"
 $SH -s "$FUNCS" <<'EOF'
 set -u
@@ -151,16 +160,20 @@ splash_hide() { :; }
 debug_shell() { echo "  [stub] debug_shell reached"; exit 42; }
 mdev() { :; }
 sleep() { :; }
+deviceinfo_no_framebuffer=true
 seq() { echo 1 2 3; }                    # 3 polls instead of 30, same code path
 iskey() { return 1; }                    # no key presses in the debug shell wait
-find_boot_partition() { partition=""; }  # nothing on the block layer
-
-mount_subpartitions_attempt() {
-	echo "  [stub] attempt $1, window $2s, failing"
-	return 0
+# block layer never yields a subpartition; window expires after the 1st pass
+T0FLAG="/tmp/wedge-sim-t0-$$"
+get_uptime_seconds() {
+	if [ ! -e "$T0FLAG" ]; then touch "$T0FLAG"; echo 0; else echo 11; fi
 }
+kpartx() { :; }
+find_boot_partition() { :; }
+find_root_partition() { :; }
 
 t0="$(date +%s)"
+rm -f "$T0FLAG"
 mount_subpartitions
 stage_mark "stage1: mount_subpartitions done (root=${PMOS_ROOT:-none})"
 wait_boot_partition                       # must end in fail_halt_boot -> debug_shell
@@ -172,7 +185,7 @@ EOF
 rc=$?
 t1="$(date +%s)"
 if [ "$rc" = 42 ]; then
-	ok "two failed attempts end in fail_halt_boot -> debug_shell ($((t1 - t0))s)"
+	ok "kpartx loop timeout ends in fail_halt_boot -> debug_shell ($((t1 - t0))s)"
 else
 	fail "failure path (exit $rc, want 42)"
 fi
@@ -189,13 +202,13 @@ need() {
 		fail "$2 (pattern not found: $1)"
 	fi
 }
-need 'timed_run 15 fdisk' 'fdisk -l bounded (15 s)'
-need 'timed_run 10 losetup' 'losetup attach bounded (10 s)'
-need 'timed_run 5 losetup -d' 'losetup detach bounded (5 s)'
+need 'timed_run 15 kpartx -l' 'kpartx -l bounded (15 s)'
+need 'timed_run 15 kpartx -afs' 'kpartx -afs bounded (15 s)'
+need 'timed_run 5 kpartx -d' 'kpartx -d bounded (5 s)'
 need 'timed_run 4 blkid' 'blkid bounded (4 s)'
 need 'timed_run 450 e2fsck' 'e2fsck bounded (450 s)'
 need 'timed_run 60 mount' 'mount bounded (60 s)'
-need 'losetup_args="--show -Pf"' 'fallback attempt drops --direct-io=on'
+need 'stage_mark "mount_subpartitions: start"' 'mount_subpartitions entry marker present'
 need 'stage_mark' 'stage markers present'
 need 'WARNING: e2fsck on' 'fsck timeout warns instead of halting'
 need 'WARNING: mounting boot partition' 'boot-mount timeout warns instead of halting'
