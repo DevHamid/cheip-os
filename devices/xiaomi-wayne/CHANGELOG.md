@@ -1675,3 +1675,12 @@ phone's mainline kernel the switch is absent, so once the phone fell back to
 software drawing it stayed there forever. The fix uses the graphics render node to
 decide instead, so Android will try the GPU again. This is a code fix in the repo
 — the phone is offline charging, so the on-device proof is still open.
+
+## 27 December 2026 — idle-state image booted from RAM, verified, phone restored
+
+The CI image that carries the interim idle-state fix and drops `cpuidle.off=1`
+from the kernel command line was booted from RAM only (nothing written to the
+flash). Its kernel command line has no `cpuidle.off=1`, and the CPU retention
+idle states are registered and actually entered, with the removed
+power-collapse states absent. The phone was rebooted straight back into the
+installed system afterwards, with the boot partition verified untouched.

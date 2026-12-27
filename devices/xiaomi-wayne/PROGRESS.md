@@ -5211,3 +5211,61 @@ logs to `/var/log/wayne-venus.log`; the platform device is registered before
 `/` exists, so udev's modalias autoload cannot cover it. `pkgrel` 15 → 16.
 
 Not measured: fps, frames, IRQ delta — the decoder has not probed yet.
+
+## 27 December 2026 — idle-DT + no-cpuidle.off image RAM-booted and verified (card t_10d3f216)
+
+**What ran.** CI artifact `image-xiaomi-wayne-51774557283` (boot.img 23,371,776 B,
+sha256 `10e15d92624430ded40ec529de9e58346fb3f9ad9cc86355c8aeb7048137ebc3`,
+run 51774557283, ref `t_2005545e-idle-cmdline`) was booted RAM-only via
+`fastboot boot` — no partition was written.
+
+**Identity gate, observed in fastboot before any write** (serial 884402d AND
+product wayne):
+```
+$ fastboot -s 884402d getvar product   -> product: wayne
+$ fastboot -s 884402d getvar serialno  -> serialno: 884402d
+$ fastboot devices -l                  -> 884402d  fastboot   usb:4-1.2.1
+```
+
+**RAM boot result.** `Sending 'boot.img' (22824 KB) OKAY [ 24.273s]`, `Booting
+OKAY`, total 24.967s. The artifact's cmdline carries
+`pmos_root_uuid=61aa5026-…` while the installed rootfs is `70fc6b79-…`, so the
+initramfs could not mount root and dropped to the pmOS debug shell
+(`postmarketOS debug shell`, Device `Xiaomi Mi 6X (xiaomi-wayne)`, Kernel
+`7.2.15-sdm660`, initrd `3.12.9-r0`), telnet `172.16.42.1:23` open — exactly
+the predicted path; a flashless boot of this artifact is a debug-shell boot.
+
+**`/proc/cmdline` under the RAM-booted kernel (quoted in full, cap.out):**
+```
+console=tty0 loglevel=4 clk_ignore_unused pd_ignore_unused  pmos_boot_uuid=b2e3d952-5ea1-4bdb-b16f-a40bdbe0d706 pmos_root_uuid=61aa5026-d0cf-4780-b3e4-63b544741394 pmos_rootfsopts=defaults … androidboot.serialno=884402d … androidboot.hwdevice=wayne
+```
+→ **no `cpuidle.off=1`** anywhere. The cmdline change is live.
+
+**DT idle states, quoted from the RAM-booted kernel (cap.out)** — the states
+the interim fix keeps are registered and entered; the states it removes are
+absent:
+```
+cpu0/state0 name=WFI  …  cpu0/state1 name=cpu-sleep-0-0 desc=pwr-retention  lat=761 res=200 usage=49749 time=118820698
+cpu1/state1 name=cpu-sleep-1-0 desc=perf-retention lat=241 res=200 usage=22123
+cpu4/state1 name=cpu-sleep-1-0 desc=perf-retention lat=241 res=200 usage=8618
+cpu5/state1 name=cpu-sleep-0-0 desc=pwr-retention  lat=761 res=200 usage=9290
+…  no power-collapse, no local-timer-stop anywhere under /sys/devices/system/cpu/cpu*/cpuidle/
+[    0.048321] cpuidle: using governor menu
+```
+State registration (one state per CPU beyond WFI) plus `usage`/`time` counters
+> 0 (e.g. cpu0 state1 time=118,820,698 ns) prove the retention states are
+**entered**, not merely declared. `dmesg | grep -i idle` adds `psci:
+PSCIv1.0 detected`, `psci: Using standard PSCI v0.2 function IDs`.
+
+**Post-check (phone restored, p58 untouched).** From the debug shell `reboot`
+returned the phone to the installed system: cmdline back to
+`pmos_root_uuid=70fc6b79-…`, `pmos_boot_uuid=91f7a8f6-…`,
+`androidboot.serialno=884402d`, `androidboot.hwdevice=wayne`, kernel
+`7.2.15-sdm660 #3-xiaomi-wayne` (Dec 20 07:20 UTC), uptime 2 min — proving the
+RAM boot wrote no flash. Idle states entered on the installed kernel too
+(cpu0 state1 pwr-retention usage=22888 time=130069233 ns).
+
+**Handoff.** Run 51774557283, `boot.img` sha256 `10e15d92…`, the quoted
+cmdline and cpuidle excerpt above go to the soak task `t_63e26d5d` (5 reboots
++ 30-min screen-off soak). Blocked items: none for the flash/verify half; the
+soak itself is a separate card.
