@@ -531,29 +531,62 @@ pub fn toast(ui: &AppWindow, text: &str) {
     TOAST.with(|x| *x.borrow_mut() = Some(t));
 }
 
+/// The panel, its light and the renderer on, whatever the shell believed the
+/// screen was. Idempotent on purpose: a wake that finds `screen_off` already
+/// false must still undo a panel the framebuffer console blanked and put the
+/// brightness back - on wayne a screenshot followed by a power press left the
+/// screen dark with fb0/blank=4, bl_power=4 and brightness=0 (2026-12-25).
+pub fn display_wake(ui: &AppWindow) {
+    if let Some(b) = sys::display_blank().filter(|b| *b != 0) {
+        eprintln!("cheip-shell: display: fb blank was {b}, unblanking");
+    }
+    sys::set_screen(true);
+    // the backlight reads 0 while the panel is powered down: set it again or
+    // the panel comes back with no light at all
+    let b = ui.global::<Sys>().get_brightness();
+    sys::set_brightness(b.max(0.02));
+    // the rest is Slint's (timers, the wayland app window): it belongs on the
+    // event loop thread, and the power key calls this from the evdev thread
+    let w = ui.as_weak();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = w.upgrade() {
+            crate::ctl_bright::screen_on();
+            #[cfg(feature = "native")]
+            crate::ctl_wl::screen(&ui, true);
+            #[cfg(not(feature = "native"))]
+            let _ = ui;
+        }
+    });
+}
+
 /// The screen on for something to see now (an alarm or a timer ringing),
-/// as the power key turns it on. Nothing to do when it is on already
+/// as the power key turns it on
 pub fn wake_screen() {
     let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
     let Ok(mut s) = st.try_borrow_mut() else { return };
-    if !s.screen_off {
-        return;
-    }
-    s.screen_off = false;
-    crate::keys::touch_activity();
-    ui.global::<Shell>().set_screen_off(false);
-    if s.live {
-        sys::set_screen(true);
-        std::thread::spawn(|| {
-            sys::helper(&["ui", "on"]);
-        });
+    let was_off = s.screen_off;
+    let live = s.live;
+    if was_off {
+        s.screen_off = false;
+        crate::keys::touch_activity();
+        ui.global::<Shell>().set_screen_off(false);
+        if live {
+            std::thread::spawn(|| {
+                sys::helper(&["ui", "on"]);
+            });
+        }
     }
     drop(s);
-    // out of standby: the app on screen draws again, none is closed
-    crate::ctl_bright::screen_on();
-    #[cfg(feature = "native")]
-    crate::ctl_wl::screen(&ui, true);
-    STANDBY.with(|x| *x.borrow_mut() = None);
+    // out of standby: the app on screen draws again, none is closed. Always
+    // with a panel, even with the screen already on: it may be dark all the same
+    if live {
+        display_wake(&ui);
+    } else {
+        crate::ctl_bright::screen_on();
+    }
+    if was_off {
+        STANDBY.with(|x| *x.borrow_mut() = None);
+    }
 }
 
 /// Squillo continuo per la chiamata in arrivo
@@ -753,9 +786,35 @@ fn media_active(ui: &AppWindow) -> bool {
 /// Power and volume down: the screen as it is, with the apps on it, saved
 /// in Pictures/Screenshots (Files > Images shows it at once)
 pub fn take_screenshot(ui: &AppWindow) {
+    // take_snapshot() draws the window again with the renderer's own context:
+    // it belongs on the event loop thread, not on the evdev thread that
+    // delivered the key. Called from there it fought the Skia/GBM renderer
+    // and no frame was ever presented again (wayne, 2026-12-25).
+    let w = ui.as_weak();
+    if slint::invoke_from_event_loop(move || {
+        if let Some(ui) = w.upgrade() {
+            snapshot(&ui);
+        }
+    })
+    .is_err()
+    {
+        eprintln!("cheip-shell: screenshot: no event loop to take it on");
+    }
+}
+
+/// The snapshot itself, on the event loop thread
+fn snapshot(ui: &AppWindow) {
+    if ui.global::<Shell>().get_screen_off() {
+        // nothing to see, and a full re-render of a dark window is exactly
+        // what held the event loop for seconds after the combo
+        eprintln!("cheip-shell: screenshot: the screen is off, nothing taken");
+        return;
+    }
+    let started = std::time::Instant::now();
     ui.global::<Shell>().set_capturing(true);
     let shot = ui.window().take_snapshot();
     ui.global::<Shell>().set_capturing(false);
+    eprintln!("cheip-shell: screenshot: snapshot in {} ms", started.elapsed().as_millis());
     let shot = match shot {
         Ok(b) => b,
         Err(e) => {
@@ -839,9 +898,9 @@ pub fn on_key(k: crate::keys::Key) {
             }
             if s.screen_off {
                 s.screen_off = false;
+                crate::keys::touch_activity();
                 ui.global::<Shell>().set_screen_off(false);
-                crate::ctl_bright::screen_on();
-                if s.live { sys::set_screen(true); }
+                if s.live { display_wake(&ui); }
             }
             ui.global::<Shell>().set_power_menu(true);
         }
@@ -878,10 +937,9 @@ pub fn on_key(k: crate::keys::Key) {
                 crate::keys::touch_activity();
                 let g = ui.global::<Shell>();
                 g.set_screen_off(false);
-                crate::ctl_bright::screen_on();
                 g.set_controls_open(false);
                 if s.live {
-                    sys::set_screen(true);
+                    display_wake(&ui);
                     std::thread::spawn(|| { sys::helper(&["ui", "on"]); });
                 }
                 drop(s);
@@ -926,7 +984,13 @@ pub fn on_key(k: crate::keys::Key) {
                 play_system(crate::feedback::Sound::Lock, 0.4);
             }
             if s.live {
-                sys::set_screen(!s.screen_off);
+                if s.screen_off {
+                    sys::set_screen(false);
+                } else {
+                    // wake: panel, light, framebuffer and renderer in one
+                    // idempotent step, as wake_screen() does
+                    display_wake(&ui);
+                }
             }
             // CPU floor: responsive while the screen is on, idle when it is off
             let on = !s.screen_off;
@@ -1639,6 +1703,7 @@ fn check_plug(ui: &AppWindow) {
 
 fn plug_changed(ui: &AppWindow, ch: bool) {
     let s = ui.global::<Sys>();
+    let live = shared().and_then(|st| st.try_borrow().ok().map(|st| st.live)).unwrap_or(false);
     {
         // Charger plugged in: short rising sound
         let prev = PREV_CHARGING.with(|p| p.get());
@@ -1659,6 +1724,10 @@ fn plug_changed(ui: &AppWindow, ch: bool) {
             let was_off = shell.get_screen_off();
             shell.set_screen_off(false);
             shell.set_charge_anim(true);
+            if was_off && live {
+                // the plug wakes the panel, not only the shell's idea of it
+                display_wake(ui);
+            }
             let t = slint::Timer::default();
             t.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(2600), move || {
                 if let Some(ui) = ui_handle() {
@@ -1667,6 +1736,10 @@ fn plug_changed(ui: &AppWindow, ch: bool) {
                     if was_off {
                         shell.set_screen_off(true);
                         shell.set_wl_kb(false);
+                        if live {
+                            // and the panel goes off with it
+                            sys::set_screen(false);
+                        }
                     }
                 }
             });
@@ -4582,8 +4655,22 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
     if live { start_hw_thread(); }
     if live { hw.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(5), move || {
         if let Some(ui) = w.upgrade() {
+            // the framebuffer console can blank the panel behind the shell's
+            // back (consoleblank on a quiet console=tty0, how wayne ships):
+            // with the screen on, put it back and say so in the log
+            let off = ui.global::<Shell>().get_screen_off();
+            thread_local! { static SAID: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+            if crate::screenoff::display_repair(off, sys::display_blank()) {
+                // one line per episode, not one every 5 s while it lasts
+                if !SAID.replace(true) {
+                    eprintln!("cheip-shell: display: the console blanked the panel, turning it back on");
+                }
+                display_wake(&ui);
+            } else {
+                SAID.set(false);
+            }
             thread_local! { static HW_OFF: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
-            if ui.global::<Shell>().get_screen_off() && HW_OFF.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 6 != 0 }) {
+            if off && HW_OFF.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 6 != 0 }) {
                 return;
             }
             push_hw(&ui);

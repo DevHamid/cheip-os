@@ -706,10 +706,44 @@ pub fn brightness() -> Option<f32> {
     Some(if max > 0.0 { cur / max } else { 1.0 })
 }
 
+/// The framebuffer devices (fb0, ...): on a phone with `console=tty0` the
+/// framebuffer console blanks one of them on its own after `consoleblank`
+/// seconds with nothing printed, and a quiet console (loglevel=4) means that
+/// timer always runs
+fn fb_devices() -> Vec<PathBuf> {
+    class_dirs("graphics").into_iter().filter(|d| d.file_name().is_some_and(|n| n.to_string_lossy().starts_with("fb"))).collect()
+}
+
+/// FB_BLANK_* state of the first framebuffer, for logs and the screen guard
+pub fn display_blank() -> Option<u32> {
+    fb_devices().iter().find_map(|d| read_trim(d.join("blank"))?.parse().ok())
+}
+
+/// Unblank every framebuffer (0 = FB_BLANK_UNBLANK). True when one was
+/// blanked: the caller can say so in its log
+pub fn unblank_display() -> bool {
+    let mut was = false;
+    for d in fb_devices() {
+        if let Some(b) = read_trim(d.join("blank")).and_then(|v| v.parse::<u32>().ok()) {
+            if b != 0 {
+                was = true;
+            }
+        }
+        let _ = fs::write(d.join("blank"), "0");
+    }
+    was
+}
+
 /// Spegne o riaccende il pannello (bl_power: 0 acceso, 4 spento)
+///
+/// Turning it back on also unblanks the framebuffer console: writing bl_power
+/// alone leaves a panel blanked by the console dark, which is how the screen
+/// stayed black after a screenshot on wayne (2026-12-25) - by hand, bl_power=0
+/// and brightness=2000 changed nothing while fb0/blank was still 4.
 pub fn set_screen(on: bool) {
     if on {
         notif_light(false);
+        unblank_display();
     }
     if let Some(d) = backlight_dir() {
         let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });

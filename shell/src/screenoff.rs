@@ -38,9 +38,42 @@ pub fn timeout_lock(idle_secs: u64, limit_secs: u64, busy: bool, starting: bool)
     limit_secs > 0 && !busy && !starting && idle_secs >= limit_secs
 }
 
+/// The panel is blank but the shell thinks the screen is on: the framebuffer
+/// console blanked it behind the shell's back (`consoleblank` on a quiet
+/// `console=tty0`, which is how wayne ships) and nothing turns it back on.
+/// The guard asks for a repair, the wake path does the same writes.
+pub fn display_repair(screen_off: bool, blank: Option<u32>) -> bool {
+    !screen_off && blank.is_some_and(|b| b != 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ---- the framebuffer console behind the shell's back ----
+
+    #[test]
+    fn a_blank_panel_with_the_screen_on_is_repaired() {
+        assert!(display_repair(false, Some(4)));
+        assert!(display_repair(false, Some(1)));
+    }
+
+    #[test]
+    fn a_lit_panel_is_left_alone() {
+        assert!(!display_repair(false, Some(0)));
+    }
+
+    #[test]
+    fn nothing_to_repair_without_a_framebuffer() {
+        // no /sys/class/graphics/fb* (a phone whose compositor has no fbdev)
+        assert!(!display_repair(false, None));
+    }
+
+    #[test]
+    fn a_screen_off_stays_off() {
+        // the power key put the screen off: blanking is expected, not a fault
+        assert!(!display_repair(true, Some(4)));
+    }
 
     // ---- the explicit control ----
 
