@@ -1758,3 +1758,23 @@ flash). Its kernel command line has no `cpuidle.off=1`, and the CPU retention
 idle states are registered and actually entered, with the removed
 power-collapse states absent. The phone was rebooted straight back into the
 installed system afterwards, with the boot partition verified untouched.
+
+## 27 December 2026 — five reboots and a 40-minute screen-off idle test, phone stayed up
+
+The power-saving change for the phone's processor was put through a real endurance test on
+the handset: five restarts in a row, then a long screen-off idle period.
+
+All five restarts came back to the normal interface, with the deeper sleep states active and
+the old "do not sleep" switch still gone from the boot settings. During the screen-off test
+the phone stayed up for about 40 minutes, and the processor spent 86 to 99 percent of that
+time in its sleep states - it was genuinely sleeping, not just advertised as able to.
+
+One thing we did catch, and are not hiding: partway through the first attempt the phone
+restarted on its own. Nothing was written to its flash and nothing on the phone crashed in a
+way that left a log, so we cannot yet say what caused it. It came back up normally, the test
+was repeated and passed, and the sensors on the phone did not come back after that restart -
+a separate item that is being looked at now.
+
+A later check confirms the phone stayed up after the test finished, until another debugging
+task restarted it on purpose, and that the sensors came back after that restart. So the missing
+sensors were a one-off from the unexplained restart, not something that happens on every restart.

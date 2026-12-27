@@ -5357,3 +5357,84 @@ RAM boot wrote no flash. Idle states entered on the installed kernel too
 cmdline and cpuidle excerpt above go to the soak task `t_63e26d5d` (5 reboots
 + 30-min screen-off soak). Blocked items: none for the flash/verify half; the
 soak itself is a separate card.
+
+## 2026-12-27 — 5 reboots + 30-min screen-off soak on the installed idle-fix image (card t_63e26d5d)
+
+Endurance half of the idle-state work: the image that drops `cpuidle.off=1` and carries
+the interim DT idle-state fix was put through five consecutive reboots and a screen-off
+idle soak on serial 884402d (`cheip@172.16.42.1`, PC hop 100.86.22.114).
+
+**Which image was actually exercised.** The parent card RAM-booted CI artifact run
+`51774557283` (`boot.img` sha256 `10e15d92...`, p58 untouched) and that artifact lands in the
+pmOS initramfs debug shell, because its header cmdline carries the build-time rootfs UUID
+`61aa5026...` while the installed rootfs is `70fc6b79...`; a RAM boot cannot survive a reboot.
+The endurance run therefore booted the installed p58 image, kernel
+`7.2.15-sdm660 #3-xiaomi-wayne` built `Sun Dec 20 07:20:10 UTC 2026`, which carries the same
+two changes: no `cpuidle.off=1` in `/proc/cmdline`, and DT idle states
+`cpu-sleep-0-0/pwr-retention` (cpu0,5,6,7) + `cpu-sleep-1-0/perf-retention` (cpu1..4) only -
+0 `power-collapse`, 0 `local-timer-stop`.
+
+**Five reboots, all clean** (`sync; sudo /sbin/reboot`, each verified after SSH returned):
+
+```
+#  boot_id                               uptime   cmdline cpuidle.off=1
+1  57cfa729-5aa7-4ed8-8cc8-a14895e915ea   80.3 s   absent
+2  505684dd-f0b5-4b1f-92a4-3f2af151b874  101.7 s   absent
+3  a30ad5ae-02d4-476a-90d4-c69ecfb3e38d   85.9 s   absent
+4  35a4aeda-197c-4e44-bec7-47e75725e28c  348.3 s   absent
+5  26adcd61-f366-474a-bf71-f0ed40287a39   82.2 s   absent
+```
+
+Every boot reached userspace with `cheip-shell` up and the same kernel/cmdline/idle-state set;
+the only warning in each boot is the pre-existing
+`WARNING: drivers/clk/qcom/clk-rcg2.c:136 at update_config+0xe4/0xf8, CPU#N: udevd/NN` at ~2.1 s
+(present before this test). No `hung_task`, `soft lockup`, `rcu stall`, `Oops`, `BUG:`.
+Boot-time idle lines: `psci: PSCIv1.0 detected in firmware.`, `psci: OSI mode supported.`,
+`cpuidle: using governor menu`.
+
+**Soak: 2362.9 s (39.4 min) on boot `b1f53b89-...`, panel off for 85/85 samples.**
+Panel held off by a 30 s re-assert loop (`brightness=0`, `bl_power=4`, `fb0/blank=4`);
+`cheip-shell` left running; probes every ~5 min with uptime growing, SSH answering and no
+D-state task. Deep-state entry counters (sysfs `usage`/`time`, only incremented on a real
+entry) over the window:
+
+```
+cpu0 cpu-sleep-0-0/pwr-retention +160198 entries  +2309.2 s residency  97.7 % of window
+cpu1 cpu-sleep-1-0/perf-retention +85854         +2183.6 s             92.4 %
+cpu2 cpu-sleep-1-0/perf-retention +53153         +2041.4 s             86.4 %
+cpu3 cpu-sleep-1-0/perf-retention +81177         +2259.5 s             95.6 %
+cpu4 cpu-sleep-1-0/perf-retention +63243         +2237.7 s             94.7 %
+cpu5 cpu-sleep-0-0/pwr-retention  +67653         +2339.5 s             99.0 %
+cpu6 cpu-sleep-0-0/pwr-retention  +73488         +2339.2 s             99.0 %
+cpu7 cpu-sleep-0-0/pwr-retention  +70208         +2335.5 s             98.8 %
+```
+
+Mean residency per entry 14.4-38.4 ms: each CPU sat in its retention state for 86-99 % of the
+soak, entered tens of times per second, and the board stayed up - the states are exercised
+continuously, not merely registered.
+
+**One reset, unattributed (recorded, not hidden).** The first soak attempt (boot 5,
+12:29:33-13:18:46) ended with a reset at 13:18:46 UTC, ~13 min into a screen-off window.
+`/sys/fs/pstore/` was empty; `/var/log/cheip-kmsg-prev.log` ends abruptly at ts 2953.36 s
+(`on_novatek_panel_prepared`) with no `panic`/`Oops`/`WARNING`/`hung_task`/`soft lockup`/
+`Restarting system`; no watchdog device (`/sys/class/watchdog` empty, no `/dev/watchdog*`),
+`panic=120`; `logbookd.db` holds no syslog rows after boot 4's shutdown (12:29:17). The shifu
+worker on t_ae2f4388 confirmed its session started 13:32 UTC with read-only probes, so the
+reset is not attributed to that card either. After the reset the boot came up without the ADSP
+sensor service (`qcom_smgr` not loaded, no `/dev/iio:device2..5`, no SNS_SMGR service
+100/3201 in `qrtr-lookup`) - a second symptom of the same event, tracked separately.
+No `cpuidle.off=1` restore was made: there is no kernel fault evidence tying the reset to an
+idle state, and the cmdline lives in the ABL-authenticated boot header (CI rebuild + p58 write),
+which this card forbids. The clean 39.4-min soak was repeated on the post-reset boot and passed.
+
+**After the soak (re-verified 18:00 UTC).** The soak boot `b1f53b89-...` did not die at the soak
+end: its kmsg (`/var/log/cheip-kmsg-prev.log`) runs to ts 4231.7 s (14:29:28 UTC, 70.5 min total
+uptime) and ends on ordinary `wlan0: associated` lines with no `panic`/`Oops`/`BUG:`/
+`soft lockup`/`hung_task`; it was ended by card t_c6d806a1 forcing a reboot at ~14:29 UTC
+(`sync; echo b > /proc/sysrq-trigger`) to try to recover the missing sensors. The current boot
+`c29acde6-fd4d-440e-8563-ba59b6e4c85d` (started 14:29:28 UTC; uptime 12565.5 s at 18:00:38 UTC)
+runs the same kernel `7.2.15-sdm660 #3-xiaomi-wayne` and the same cmdline (no `cpuidle.off=1`) and
+has the ADSP sensor service back (`qcom_smgr` + accel/gyro/mag/prox loaded,
+`/sys/bus/iio/devices/` device0..5) - so the sensor loss after the 13:18:46 reset is not a
+deterministic warm-vs-cold rule (the reboot that restored it was a `sysrq-b` forced reboot, not a
+power cycle). Tracked on t_c6d806a1.
