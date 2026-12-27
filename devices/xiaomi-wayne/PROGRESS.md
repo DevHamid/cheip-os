@@ -4,6 +4,35 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — GPS: cheip-helper's `modem gps-on` never started a LOC session (card t_9d67cb6a, offline prep)
+
+Read-only probe on the phone (`7.2.15-sdm660`, uptime 8:23, 2026-12-27 22:54 UTC) plus
+source reading of the shipped helper. Nothing was changed on the device.
+
+- **OBSERVED** live: `qrtr-lookup` lists `16 2 0 0 78 Location service (~ PDS v2)` on node 0;
+  `--loc-get-operation-mode` = `standalone`; `--loc-get-nmea-types` = **`debug`**;
+  `--loc-get-engine-lock` = `mt`; `--dms-get-operating-mode` = `shutting-down`;
+  `ls /run/cheip-gnss` -> no such directory; `command -v qmi-proxy` -> empty (not installed).
+- **OBSERVED** `qmicli -p -d qrtr://0 --loc-get-nmea-types` ->
+  `error: couldn't open the QmiDevice: Couldn't spawn the qmi-proxy`. The installed
+  `cheip-helper` `modem gps-on` path uses `qmicli -p` for every call, so the QRTR-only
+  modem path fails before `--loc-start`; the empty CID hits `[ -n "$CID" ] || exit 1`
+  silently (stderr dropped). The same `-p` is in the `modem reprobe` UIM check.
+- **OBSERVED (source)** the same block never calls `--loc-set-nmea-types`; with the engine
+  mask at `debug` only, `--loc-follow-nmea` cannot emit the `$GPGGA`/`$GPRMC` lines the
+  helper filters for, so `/run/cheip-gnss/nmea` would stay absent even after a fix.
+- **INFERENCE** the 5-minute `--loc-start` attempt on 2026-12-27 (no position, no SV info)
+  ran while DMS was in `shutting-down`; GNSS likely does not run in that mode. The new image
+  carries `wayne-modem-watch` setting `online` (#115) - verify with `--dms-get-operating-mode`
+  before testing LOC. `engine lock = mt` locks mobile-terminated sessions only (qmicli
+  accepts MI sessions), so it is a suspect to test with `--loc-set-engine-lock=none`, not
+  a proven blocker. No kernel/GNSS provider work is involved (mainline `drivers/gnss` has no
+  QCOM provider; `CONFIG_GNSS=y` core only).
+- **Fix prepared** (branch `orch/t_9d67cb6a-gps-nmea-loc`): in `system/cheip-helper` drop
+  `-p` when the device is `qrtr://0` (keep it for `/dev/wwan0qmi*`), and set
+  `--loc-set-nmea-types='gga|rmc|gsv|gsa|vtg'` before `--loc-start`.
+
+
 ## 2026-12-27 — PM660 Type-C follow-up: config is on, the driver has no PM660 match (card t_9132537b)
 
 Follow-up to the 25 December USB-C entry below, which said `CONFIG_TYPEC_TCPM`

@@ -1795,3 +1795,16 @@ and a near-zero still reading from the gyro.
 Because a plain restart restored them, the loss was a one-off from that unexplained restart and
 not something that happens on every restart - so no power-cycle or flash was needed. The
 screen-rotation switch is still off; a fresh tilt test is queued as a separate item.
+
+## 27 December 2026 — GPS: found why the phone's location helper never started, fix prepared
+
+The phone's location helper asks the modem for a position over the same channel it uses for
+everything else, but on this phone there is no helper program for that channel in the system,
+and the helper was written to go through it. So every time the phone asked for a position the
+request failed before it even started, and nothing was logged. A second gap: the modem was set
+to send only diagnostic text, not the position sentences the phone reads.
+
+The fix is prepared and ready to build: talk to the channel directly and turn on the position
+sentences. Nothing on the phone was changed today. The modem was also still in its
+shutting-down state during the earlier test; the next image sets it online at startup, and the
+GPS test will run after that.
