@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 27 December 2026 — the text fix would have been missing from update packages
+
+The reason letters garble on this phone (the Adreno 512 graphics driver quietly skipping a buffer copy, fixed by the Mesa package) is already in the system image, and the renderer that draws text correctly is already the default there. But the builds that make the downloadable update package for 64-bit phones were still compiling the shell without the Skia renderer, so a phone updated that way would quietly fall back to the second renderer (which misplaces letters on this phone) and still look garbled. The release build now includes both renderers, the same as the port image build. The next image is still the one to check: Settings > About phone and a note must be clean while scrolling, and the check script must print `VERDICT: PASS` with Mesa 26.3.3-r100, the FD512 driver and `backend linuxkms-skia-opengl`.
+
+---
+
 ## 27 December 2026 - the automatic image builder had a broken bookmark
 
 The cloud builder was told to use one exact copy of the Linux distro it builds on, and that copy has since been removed from the internet, so the build stopped before it started. I pointed it at the current copy and checked that the phone's two boot-time fixes still fit it before pushing.
