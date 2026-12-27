@@ -8,10 +8,10 @@ Subject: [PATCH] 0001: bound blocking probes in init_functions.sh (timed_run +
  init_functions.sh | 94 ++++++++++++++++++++++++++++++++++++-----------
  1 file changed, 72 insertions(+), 22 deletions(-)
 
-diff --git a/init_functions.sh b/init_functions.sh
+diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
 index 1516d61..28ebe10 100644
---- a/init_functions.sh
-+++ b/init_functions.sh
+--- a/main/postmarketos-initramfs/init_functions.sh
++++ b/main/postmarketos-initramfs/init_functions.sh
 @@ -335,6 +335,21 @@ get_uptime_seconds() {
  	awk -F '.' '{print $1}' /proc/uptime
  }
@@ -227,6 +227,3 @@ index 1516d61..28ebe10 100644
  	debug_shell
  	echo "Looping forever"
  	while true; do
--- 
-2.47.3
-

@@ -7,10 +7,10 @@ Subject: [PATCH] 0002: add stage markers to init.sh
  init.sh | 7 +++++++
  1 file changed, 7 insertions(+)
 
-diff --git a/init.sh b/init.sh
+diff --git a/main/postmarketos-initramfs/init.sh b/main/postmarketos-initramfs/init.sh
 index 882dda5..8a7cd3c 100644
---- a/init.sh
-+++ b/init.sh
+--- a/main/postmarketos-initramfs/init.sh
++++ b/main/postmarketos-initramfs/init.sh
 @@ -36,6 +36,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
  mount_proc_sys_dev
  parse_cmdline < /proc/cmdline
@@ -46,6 +46,3 @@ index 882dda5..8a7cd3c 100644
  
  # Kill mdev, since it's replaced by udev in the
  # second stage init
--- 
-2.47.3
-
