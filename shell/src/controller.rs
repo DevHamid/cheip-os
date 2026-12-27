@@ -841,6 +841,12 @@ pub fn on_key(k: crate::keys::Key) {
                 g.invoke_close_app();
             }
         }
+        crate::keys::Key::Wake => {
+            if s.screen_off {
+                drop(s);
+                on_key(crate::keys::Key::Power);
+            }
+        }
         // Touch keys beside Home (Galaxy S4): they do not wake the screen,
         // a brush in the pocket must not turn it on
         crate::keys::Key::Back | crate::keys::Key::Recents => {
