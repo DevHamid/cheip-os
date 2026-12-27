@@ -29,6 +29,14 @@ block below the new CPU clock block. I re-checked the whole numbered patch set
 from the unmodified base: all 18 patches in the 0001–0018 range apply in order
 without errors. Nothing was changed and nothing was flashed; the phone was not
 touched.
+## 27 December 2026 — a Wi-Fi address that stays the same
+
+The Wi-Fi chip was given a fresh random address on every boot, so the router
+saw the phone as a new device each time. The phone's real address is stored
+with the modem; it is now written into the kernel's hardware description for
+this phone (`94:87:e0:43:64:e3`), so `wlan0` comes up with the same address
+every time. The value is specific to this handset — a phone built from the
+same image would need its own. Waiting for the next image build to test.
 
 ## 27 December 2026 — what a full check of the phone found
 

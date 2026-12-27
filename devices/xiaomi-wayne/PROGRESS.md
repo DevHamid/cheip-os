@@ -58,6 +58,16 @@ RESULT: 18/18 patches applied in numeric order to v7.2.15-sdm660 (0001-0018)
 ```
 
 No patch content change was needed; this card's branch carries only this record.
+## 2026-12-27 — wifi: stable board MAC in DT (kernel 0025)
+
+- `ath10k_snoc` picked a random wlan0 MAC every boot (`invalid MAC address;
+  choosing random`). Real board MAC read from the modem:
+  `qmicli -d qrtr://0 --dms-get-mac-address=wlan` -> `94:87:E0:43:64:E3`.
+- Mechanism: `local-mac-address` in `&wifi` (kernel patch 0025) — works at
+  probe without the modem, unlike a QMI fetch script. Per-unit value for
+  serial `884402d`; a fleet needs per-unit DTBs.
+- Built/flashed: not yet — patch queued for CI, live check is two reboots
+  with `iw dev wlan0 link` / `addr_assign_type == 0`.
 
 ## 2026-12-27 — verified findings: video, renderer, touch, display, modem gates, GPS, suspend, vibration, IPA, Waydroid
 
