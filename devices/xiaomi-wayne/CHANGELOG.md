@@ -6,6 +6,17 @@ the phone.
 
 ---
 
+## 27 December 2026 — the flash-light patch was already fixed in the main line
+
+The camera flash (torch) patch was reported stale because a later change added
+a new CPU clock block where it expected the end of the phone's description
+file. That repair was already merged on the main line two days earlier (the
+commit that repaired the kernel patch chain, PR #62), which moved the flash
+block below the new CPU clock block. I re-checked the whole numbered patch set
+from the unmodified base: all 18 patches in the 0001–0018 range apply in order
+without errors. Nothing was changed and nothing was flashed; the phone was not
+touched.
+
 ## 27 December 2026 — what a full check of the phone found
 
 One pass over the handset, and each check came back with a definite answer.
