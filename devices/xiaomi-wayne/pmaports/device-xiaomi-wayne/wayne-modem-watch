@@ -9,6 +9,7 @@
 # (state "failed") or before its PIN ("locked").
 FLAG=/var/lib/cheip/airplane
 last=
+lastmode=
 while true; do
 	info=$(mmcli -m any -K 2>/dev/null)
 	state=$(printf '%s\n' "$info" | sed -n 's/^modem\.generic\.state  *: *//p')
@@ -16,6 +17,24 @@ while true; do
 	if [ "$state" != "$last" ]; then
 		echo "$(date '+%F %T') modem: ${state:-not found}"
 		last=$state
+	fi
+	# Nothing in userspace asks the modem to shut down, but it can still boot
+	# (or fall back) into DMS mode 'shutting-down': then it answers QRTR/QMI
+	# and reads the SIM, yet never registers. Put it back online over QRTR.
+	if command -v qmicli >/dev/null 2>&1; then
+		mode=$(timeout 15 qmicli -d qrtr://0 --dms-get-operating-mode 2>/dev/null |
+			sed -n "s/^ *Mode: '\(.*\)'/\1/p" | head -n 1)
+		if [ "$mode" != "$lastmode" ]; then
+			[ -n "$mode" ] && echo "$(date '+%F %T') modem: operating mode $mode"
+			lastmode=$mode
+		fi
+		if [ "$mode" = shutting-down ]; then
+			if timeout 15 qmicli -d qrtr://0 --dms-set-operating-mode=online >/dev/null 2>&1; then
+				echo "$(date '+%F %T') modem: operating mode was shutting-down, set online"
+			else
+				echo "$(date '+%F %T') modem: operating mode shutting-down, set online failed"
+			fi
+		fi
 	fi
 	if [ -e "$FLAG" ]; then
 		case "$state" in
