@@ -5120,3 +5120,8 @@ cleanly (`git apply -p1`), `bash -n` clean on both, `initramfs-wedge-sim.sh`
 all checks pass (timed_run, kpartx loop success + timeout→debug_shell, and the
 12 probe-bound checks). `device_check` ok. Consolidated build re-dispatched
 (run `51984426811`).
+
+## 2026-12-27 — touch-panel regression root-caused (slot 14) + delegation re-dispatch
+- **Run id**: touch-slot14-20261227.
+- **Touch regression**: the panel interrupts ~4/s but 0 bytes reach `/dev/input/event3` (root `dd` six minutes = 0 bytes). Input device correct (MT-B, PROP_DIRECT). Root cause found in `drivers/input/touchscreen/novatek-nvt-ts.c` `nvt_ts_irq()`: `slot = touch[0] >> 3`; when `slot > data->max_touches` the handler logs `slot %d out of range, ignoring` and `continue`s — never `input_mt_sync_frame()`/`input_sync()`. Current-boot dmesg shows `novatek-nvt-ts 0-0001: slot 14 out of range, ignoring` (55.4s). Not a format swap (nt36xxx driver uses the same `>>3` decode); open: why NT36672A `byte0` decodes to 14 + what `max_touches` reads from params (offset 0x09). Note: `research/TOUCH-REG-SLOT14-RC.md`.
+- **Delegation**: first batch of 20 stalled (transcripts frozen 01:12–01:21; no writes ~1h). 2/20 COMPLETED (FemtoVG prefs plan `t_2753c374` + BT verification-evidence plan `t_b3a212ce`). Stopped the 18 stalled (interrupt_requested) + re-dispatched fresh as **deleg_4fcfb39f** (18 subagents, sa-0..sa-17), touch finding folded into the touch + hotfix-report goals.

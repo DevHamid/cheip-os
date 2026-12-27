@@ -1636,3 +1636,6 @@ phone's mainline kernel the switch is absent, so once the phone fell back to
 software drawing it stayed there forever. The fix uses the graphics render node to
 decide instead, so Android will try the GPU again. This is a code fix in the repo
 — the phone is offline charging, so the on-device proof is still open.
+
+## 2026-12-27 — Touch tap dead: found the exact cause
+The touch panel was still firing its interrupts, but the phone ignored them — taps did nothing. I traced it to one line in the touch driver: when a finger is on the screen, the driver reads a "slot 14" value, decides that is out of range, and throws the event away. That is why the phone's screen never reacts, even though the panel is working. The fix is to teach the driver that slot 14 is a normal value for this screen (the driver was written for a smaller panel with fewer slots). A worker is turning that into the exact patch, and the next build will carry it.
