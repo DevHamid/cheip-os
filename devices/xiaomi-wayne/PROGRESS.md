@@ -4,6 +4,48 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — daily-driver verification round (video, renderer, touch, display, modem gates, GPS, suspend, Waydroid lane)
+
+One entry per finding, each read on the handset (`7.2.15-sdm660 / #3-xiaomi-wayne`,
+serial `884402d`) through the PC hop; nothing here is invented from a green build.
+
+- **(a) Venus H.264 decode works.** Decoder is `/dev/video7` (`qcom-venus-decoder`),
+  encoder `/dev/video6`. A 720p clip through `ffmpeg -c:v h264_v4l2m2m -benchmark`
+  measured **465 fps with 0 decode errors** (benchmark mode, no clock sync). The
+  earlier 320x240 run is in `VENUS-EVIDENCE.md` (27.9 fps gst clock-synced /
+  337.1 fps ffmpeg); this is a second, larger clip on the same node. Firmware is
+  served by `msm-firmware-loader` from the modem partition.
+- **(b) Renderer and the garbled-text lead.** The shipped renderer is **Slint
+  `linuxkms-femtovg`** (`backend linuxkms-femtovg, renderer GPU`). The
+  garbled-text lead is confirmed as the **A512 blitter silently dropping
+  `CP_BLIT BLIT_OP_COPY`** — MR 45483 in Mesa 26.3.3-r100 (source audit in
+  `GFX-TRIAGE.md`, `fd5_blitter.c` still emits `BLIT_OP_COPY` at 324/444 while
+  `main` uses `BLIT_OP_SCALE`); the 3-commit 26.3.1 backport is staged, build
+  is the remaining step.
+- **(c) Touch lag.** Median **29 ms**, range 21–332 ms, across **111 libinput
+  lag lines / 72 shell sessions**. Cause: libinput dispatch and the GPU flush
+  share one calloop loop — a touch waits the rest of the current frame plus the
+  next loop iteration (`research/swiftshader-ab-delta.md`; ftrace shows the
+  main thread runnable in ≤0.24 ms, so it is not CPU starvation).
+- **(d) Post-reboot black screen.** A **userspace display wedge**, not a kernel
+  or initramfs one: **369 unblank attempts** then `fb0` stays at `blank=4`,
+  while the kernel and SSH stay healthy. The initramfs is cleared — the boot
+  reached userspace; the wedge is in the userspace display stack holding fb0
+  blank.
+- **(e) Modem gates.** Gates 1–2 pass (remoteproc up + QMI control plane, IMEI
+  via `qmicli`); **gate 3 fails**: ModemManager refuses the QRTR modem with
+  `Failed to find a net port in the QMI modem`. The net port needs the IPA
+  v2.6L data path (`MODEM.md`) — control plane yes, data no.
+- **(f) GPS.** A LOC session starts but the GNSS engine emits **no position and
+  no SV reports**. Consistent with the 2026-12-24 finding that GNSS lives in
+  the modem firmware (no `/dev/gnss`, no QCOM GNSS provider in mainline).
+- **(g) Suspend.** Could not be tested (the `mem` write is root-only and was
+  not attempted over the read-only SSH path); `suspend_stats` reads
+  `success=0` — the phone has still never recorded a suspend (`SUSPEND.md`).
+- **(h) Waydroid lane.** Parked: **upstream removes Waydroid this week**, so no
+  further Waydroid work is committed here; the lane stays off until the
+  upstream removal lands.
+
 ## 2026-12-26 — cpufreq: the OSM FSM never got its clock (kernel 0022)
 
 **Root cause (rank-1, `research/CPUFREQ-OSM-ROOTCAUSE.md`).** Both clusters ignored

@@ -61,6 +61,9 @@ That is why decode works although `find /lib/firmware -iname '*venus*'` is empty
 
 ## Notes
 
+- **Second measurement (same day, 720p):** a 720p clip through
+  `ffmpeg -c:v h264_v4l2m2m -benchmark` = **465 fps, 0 decode errors**
+  (benchmark mode, no clock sync) — larger resolution, still hardware.
 - Run by `devices/xiaomi-wayne/tools/venus-decode-test.sh` (the repo runner),
   executed as root with a sudo askpass on the handset.
 - `gst-inspect-1.0` is not installed on the handset (gst-play-1.0, ffmpeg,

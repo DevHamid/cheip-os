@@ -6,6 +6,46 @@ the phone.
 
 ---
 
+## 27 December 2026 — one day of checks on the phone: video, touch, the black screen, the modem, GPS and sleep
+
+A single pass over the handset today, and each check came back with a definite
+answer.
+
+- **Video plays through the real decoder chip.** The video decoder is on
+  `/dev/video7` and the encoder on `/dev/video6`. A 720p clip ran through the
+  hardware decoder at 465 frames per second with zero decode errors — the chip
+  is doing the work, not the processor.
+- **The screen drawing is still the known problem, and the cause is named.**
+  The shell draws through the FemtoVG GPU renderer. The garbled text on screen
+  is traced to a graphics-library change (Mesa MR 45483) where the phone's
+  blitter silently ignores a copy operation on this GPU — a few letters go
+  missing from a freshly uploaded glyph image with no error. A backport is
+  ready; it just has not been built into an image yet.
+- **Touching is still laggy, and now the number is measured.** Across many
+  sessions the touch delay is typically 29 ms and can reach 332 ms. The reason
+  is a shared event loop: a touch has to wait for the current frame to finish
+  and the next loop turn before it is handled.
+- **The black screen after a reboot is not the kernel.** The phone tried to
+  unblank the display 369 times and then gave up with the framebuffer still
+  reported blank, while the system itself (kernel, login) stayed healthy. The
+  boot got all the way into the phone's software; the display stays dark for a
+  software reason, not a boot-early one.
+- **The modem talks but carries no data.** The modem's control side works (it
+  answers, and reports its identity), but the data side still fails: the
+  manager refuses it with "no network port". The missing piece is the mobile
+  data path, which this port does not have yet.
+- **GPS opens a session and then goes quiet.** The location session starts but
+  the satellite engine reports nothing — no position, no satellite list. That
+  matches the earlier finding that the GPS engine lives inside the modem
+  firmware and has no driver of its own here.
+- **Sleep is still untested.** The phone has never recorded a single sleep
+  attempt; the attempt itself needs root and was not made in this read-only
+  pass.
+- **Android apps are parked for now.** The upstream project is removing
+  Waydroid this week, so the Android-app lane is on hold until that lands.
+
+---
+
 ## 26 December 2026 — the CPU now obeys the requested speed (it never did)
 
 The two processor clusters ignored the frequency the system asked for. A direct
