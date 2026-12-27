@@ -30,6 +30,38 @@ module first, so "camera@0 = main" wires the wrong CSIPHY/CSID/mclk.
   the tree had neither a sensor driver nor sensor DT nodes — that was the gap,
   not the camera subsystem.
 
+## 2026-12-27: no DT/config patch is needed — the observed log is a pre-0009 DTB
+
+Checked against `origin/main` on 2026-12-27:
+
+- **Config** — `devices/xiaomi-wayne/kernel/config-additions` sets
+  `CONFIG_VIDEO_QCOM_CAMSS=y`, `CONFIG_I2C_QCOM_CCI=y`, `CONFIG_VIDEO_IMX376=y`,
+  `CONFIG_VIDEO_IMX486=y`, `CONFIG_V4L2_CCI_I2C=y` (selected by 0008). The
+  kernel's own `arch/arm64/configs/sdm660_defconfig` only has
+  `CONFIG_VIDEO_QCOM_CAMSS=m`; the pmOS build uses the appended additions.
+  No ov/s5k/imx586 symbol is enabled (nor needed: wayne has no such part).
+- **DT** — `0009` adds the three sensor nodes with `vana`/`vcore`/`vio`
+  rails, MCLK, reset, pinctrl and 4-lane endpoints to csiphy0/1/2, and adds
+  `vdda-supply` / `vdd_sec-supply` to `&camss`. Decoding the appended DTB of
+  the published `ports` boot image (`xiaomi-wayne-boot.img`, kernel
+  `7.2.15-sdm660 #3-xiaomi-wayne Sat Dec 26 09:46:16 UTC 2026`) shows
+  `camss@ca00020` with `vdda-supply`/`vdd_sec-supply` and the three
+  `camera@1a` / `camera@10` / `camera@1a` nodes on `cci@ca0c000`.
+- **Driver** — the kernel `Image` in that boot image embeds the
+  `sony,imx486` / `sony,imx376` match tables and IKCONFIG reports
+  `CONFIG_VIDEO_IMX376=y`, `CONFIG_VIDEO_IMX486=y`, `CONFIG_VIDEO_QCOM_CAMSS=y`,
+  `CONFIG_I2C_QCOM_CCI=y`.
+
+`qcom-camss ... supply vdda not found, using dummy regulator` (CSID resources in
+`csid_res_660` look up `vdda`/`vdd_sec` on `camss->dev`) therefore identifies a
+DTB predating `0009` (the installed boot partition, built before 0009); it is
+not a missing-supply bug in main. `fastboot boot` is RAM-only, so a reboot
+returns to the old installed image. The Dec 25 capture run already showed all
+three sensors bound (`imx486: 1-0010`, `imx376: 0-001a 1-001a`) and the
+pipeline streaming up to the VFE write-master overflow addressed by `0024`.
+Boot an image built from main at or after `0024` before reading the camera
+graph.
+
 ## State at 2026-12-24: driver + board DT are in the tree
 
 The gap above is closed on `main`, and the stack is built **into the kernel**
