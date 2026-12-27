@@ -24,6 +24,11 @@ cable. Nothing moves from "built" to "works" without a phone observation.
   four PASS criteria), BT BD-address fix plan (DT property `local-bd-address` +
   `qcom,local-bd-address-broken`, per-unit SHA-256-derived address).
 
+- **PR #95 (contd.)** — thermal verify plan (static binding proof + functional proof), camera-flash
+  verify plan (build/boot 0011 + LED sysfs + flash fire), modem order probe (the order is already
+  correct — qrtr autoloads at 19.5 s before rmtfs; the fix-if-ever-bad is
+  `/etc/modules-load.d/wayne-modem.conf`, never `/etc/local.d`).
+
 **Build readiness.** The build-blocked cluster is nearly complete: the camss fix (0024) is in
 chain (PR #94), the 0017 DTS repair is in PR #92, the test plans (IPA/RTC/BT) are ready (PR #95).
 Next build once PR #92 + #94 + #95 merge; the on-device tests ride the same boot.

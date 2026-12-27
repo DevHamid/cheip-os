@@ -14,7 +14,8 @@ arrives. A kernel change votes that path while the camera is open.
 
 Also landed: the video decoder (Venus) has a ready-to-run kit (firmware + probe), the audio plan
 is ranked (the microphone needs one build change), and the next flash has ready tests for the
-modem data, the sleep/wake alarm, and the Bluetooth address.
+modem data, the sleep/wake alarm, the Bluetooth address, the CPU cooling, the camera flash,
+and the modem load order (already correct).
 
 ## 26 December 2026 — the CPU now obeys the requested speed (it never did)
 
