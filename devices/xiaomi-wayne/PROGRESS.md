@@ -5531,3 +5531,13 @@ Both initramfs patches (`0001-initramfs-bound-blocking-probes.patch`,
 `0002-initramfs-stage-markers.patch`) `git apply --check` cleanly against
 upstream HEAD `86fd37f5fdd1892995514042d45a523c3bb11c00`, so APORTS_PIN is
 bumped to that commit.
+
+## 27 December 2026 - mesa package: rusticl off, r101 (CI build 52185797501)
+
+Run 52185797501 got past initramfs (sim fixed for busybox timeout 143) and
+died building our mesa-26.3.3-r100: meson `Unknown compiler(s): rustc`.
+`-Drust_std=2021` forces the rust language, but the arch branch adding
+`rust`/`clang`/`libclc-dev` to makedepends was not reflected in the buildroot
+install list, so rustc was absent. Wayne needs no OpenCL/rusticl, so the
+package disables rusticl unconditionally and drops the three rust meson
+options; pkgrel 101.

@@ -5,6 +5,10 @@ measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
 ---
+## 27 December 2026 - the graphics library build no longer asks for a compiler we do not need
+
+The image build stopped because the graphics package asked for Rust (needed only for an OpenCL feature the phone does not use). That feature is switched off for this phone's graphics package, so the build can proceed.
+
 
 ## 27 December 2026 — the text fix would have been missing from update packages
 
