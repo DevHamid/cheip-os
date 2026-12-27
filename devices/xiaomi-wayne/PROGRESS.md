@@ -5438,3 +5438,54 @@ has the ADSP sensor service back (`qcom_smgr` + accel/gyro/mag/prox loaded,
 `/sys/bus/iio/devices/` device0..5) - so the sensor loss after the 13:18:46 reset is not a
 deterministic warm-vs-cold rule (the reboot that restored it was a `sysrq-b` forced reboot, not a
 power cycle). Tracked on t_c6d806a1.
+
+## 2026-12-27 — ADSP sensor service missing on the 13:18:57 boot; back after one warm sysrq-b reset (card t_c6d806a1)
+
+**Symptom (boot 13:18:57–14:29:28 UTC).** The boot after the unattributed 13:18:46 reset had no
+ADSP sensor service: `qrtr-lookup` listed 15 node-5 services but no Sensor Manager service, so
+`/sys/bus/qrtr/devices/5-55` never appeared, udev never loaded `qcom_smgr`, and
+`/dev/iio:device2..5` did not exist (auto-rotate, light, gyro and compass dead). Already recorded
+by card t_63e26d5d; this card is the recovery + re-verification.
+
+**Recovery: warm reset, not a cold power-cycle.** Card t_c6d806a1 forced one reset with
+`SUDO_ASKPASS=... sudo -A sh -c 'sync; echo b > /proc/sysrq-trigger'` at ~14:29:28 UTC
+(`t_c6d806a1/reboot.sh`). The next boot (`boot_id c29acde6-fd4d-440e-8563-ba59b6e4c85d`,
+`/proc/stat btime 1798381872` = 14:31:12 UTC) came up with the whole sensor stack back, and stayed
+up: uptime 13096.38 s at 18:09:28 UTC (3.6 h, no reset in between).
+
+**Verified on that boot (18:00–18:09 UTC, via `wayne-connect.sh ssh`).**
+
+- qrtr: `qrtr-lookup` node 5 now has `256 1 50 5 55 Sensor Manager service`;
+  `/sys/bus/qrtr/devices/5-55/uevent` is `MODALIAS=qrtr:100:3201` == `modinfo qcom_smgr` alias
+  `qrtr:100:3201`, and `driver -> .../bus/qrtr/drivers/qcom_smgr`. So the alias is matched by the
+  node-5/port-55 QRTR device; the service the ADSP publishes is **256 instance 50**, not
+  "service 100 instance 3201" (that pair only appears inside the modalias). The check
+  `qrtr-lookup | grep ' 100 '` from the card is the wrong probe — it matches only the unrelated
+  node-0 port-100 line. Use `grep -i 'Sensor Manager'` or `ls /sys/bus/qrtr/devices/5-55`.
+- iio: `/sys/bus/iio/devices/iio:device2..5` = `qcom-smgr-mag`, `qcom-smgr-accel`,
+  `qcom-smgr-prox`, `qcom-smgr-gyro`; `/dev/iio:device2..5` are `crw-rw---- root wheel`.
+  `cheip` is in `wheel` (`groups=...10(wheel)...`). The udev rule lives at
+  `/usr/lib/udev/rules.d/80-wayne-iio.rules` (there is no `/etc/udev` on this image);
+  `/usr/libexec/cheip/cheip-iio` chgrps `scan_elements/*_en`, `buffer/enable` and
+  `in_*_sampling_frequency` to wheel too.
+- modules: `qcom_smgr`, `qcom_smgr_{accel,gyro,mag,prox}`, `sns_smgr`, `qrtr_smd` all loaded.
+- kmsg (current boot, ts 22.47 s): `qcom_smgr 5-55: 0x00,0: BOSCH BMI120 Accelerometer` …
+  `0x28,1: LiteOn LTR578 ALSPS` — same 6 entries as the pre-reset good boot. The only sensor
+  warning is the known `Direct firmware load for qcom/sensors/sns.reg-xiaomi,wayne failed with
+  error -2` followed by `firmware loaded, error above can be ignored` (calibration file gap,
+  t_983cf540).
+- raw buffer read **as `cheip`** (unprivileged; `python3 /tmp/iio-read-cheip.py qcom-smgr-accel
+  in_accel 5`): `n=5 scale=0.000015258 mean=9.630837 median=9.643841 min=9.533433 max=9.677103`,
+  first sample `x 0.0407 y -0.0503 z -9.5332`; gyro `n=3 mean=0.008476 min=0.007606 max=0.009167`.
+  `buffer/enable` and `scan_elements/in_accel_x_en` read back 0 after the run. One gap for the
+  stock reader: `buffer/length` is `root:root 0644`, so its `wr(buffer/length, 8)` raises
+  PermissionError for cheip; the read still works with the default length 2 (the test copy only
+  wraps that write in try/except — repo copy unchanged).
+- shell: installed build untouched (`/usr/bin/cheip-shell` d5e80490, 99,309,816 B; pid 3741 as
+  `cheip`, 3h34). `autorotate: 0` and `AUTO_ROTATE=off` are set, so this boot has no fresh
+  `rotate:` line (the 82 lines in `/var/log/cheip-shell.log` are from the pre-reset boot). The
+  live reading + tilt check is handed back to the shell owner as a child card.
+
+**Verdict.** One-off loss on the 13:18:57 boot, not a deterministic warm-boot sensor-PD
+regression: a warm sysrq-b reset restored the service, so no cold power-cycle was needed and
+none was performed.
