@@ -84,7 +84,7 @@ for p in "$DEV"/initramfs/*.patch; do
 	apply "$pabs"
 	applied=1
 done
-grep -q 'card t_dfff6a47' "$I/init_functions.sh" || { echo "init_functions.sh patch did not land" >&2; exit 1; }
+grep -q 'timed_run()' "$I/init_functions.sh" || { echo "init_functions.sh patch did not land" >&2; exit 1; }
 grep -q 'stage_mark "stage1: usb network up' "$I/init.sh" || { echo "init.sh patch did not land" >&2; exit 1; }
 # pkgrel up: pmbootstrap skips a package whose pkgver-pkgrel it has already
 # built, and the image would then carry the unpatched initramfs (the same
