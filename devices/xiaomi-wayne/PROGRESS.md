@@ -4,6 +4,42 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — PM660 Type-C follow-up: config is on, the driver has no PM660 match (card t_9132537b)
+
+Follow-up to the 25 December USB-C entry below, which said `CONFIG_TYPEC_TCPM`
+was off. That is wrong for the running build: **OBSERVED** on the phone
+(`7.2.15-sdm660`, `/proc/config.gz`) `CONFIG_TYPEC=y`, `CONFIG_TYPEC_TCPM=y`,
+`CONFIG_TYPEC_QCOM_PMIC=y`, `CONFIG_USB_ROLE_SWITCH=y`, and
+`/sys/bus/platform/drivers/qcom,pmic-typec` is registered. `/sys/class/typec`
+still has 0 entries, no node under `/proc/device-tree` contains the string
+`typec`, and the only charger node is
+`/proc/device-tree/soc@0/spmi@800f000/pmic@0/charger@1000` with compatible
+`qcom,pm660-charger` (bound by `qcom-smbx-charger`).
+
+- **Missing piece, with file:line**: the driver's OF match table,
+  `drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c:148-149`, lists only
+  `qcom,pm8150b-typec` and `qcom,pmi632-typec`. There is no `qcom,pm660-typec`
+  compatible and no `typec` node in `arch/arm64/boot/dts/qcom/pm660.dtsi`
+  (`pm660_charger` at `:77-96` is the SMB2 block) or in any PM660/PM660L/wayne
+  DTS. Adding config or a DT node alone therefore cannot bind anything.
+- **Why a DT-only patch is not enough**: PM660's CC comparators live in the SMB2
+  charger, at a different register layout from the PM8150B port resource
+  (`drivers/power/supply/qcom_smbx.c:139-190` defines `TYPE_C_STATUS_1..5` at
+  0x30B-0x30F, `TYPE_C_CFG` at 0x358, role control at 0x368; the PM8150B port
+  driver uses 0x06-0x73). `qcom_smbx` already owns that register block.
+- **Upstream status (2026-12-27)**: mainline 7.2.15 has no PM660 Type-C port
+  driver. David Heidelberg's RFC series "Qualcomm Type-C support for 1st
+  generation" (12 patches, 2026-09-26) adds a gen1 port driver for PM660/PMI8998
+  and is still under review (review replies 2026-12-19/20, tested on Mi 9 SE
+  with PM660). `sdm660-mainline/linux` draft PR #214
+  (`alexeymin/7.2-pm660-typec-usbpd`) carries a 13-commit WIP backport; not
+  merged into `qcom-sdm660-7.2.y`.
+- **Blocker**: no merged mainline driver to enable. No kernel patch staged;
+  config is already correct and DT cannot fix binding. When the gen1 series is
+  merged, wayne needs a `typec` node plus `connector` child and a role-switch
+  hookup; until then `/sys/class/typec` stays empty and
+  `pm660-charger/usb_type` remains the only CC signal.
+
 ## 2026-12-27 — kernel 0011 (PM660L flash LED) rebase check (card t_843c69b7)
 
 `devices/xiaomi-wayne/kernel/0011-arm64-dts-qcom-wayne-enable-pm660l-flash-led.patch`

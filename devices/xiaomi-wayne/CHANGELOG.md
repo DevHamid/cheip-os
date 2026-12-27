@@ -6,6 +6,19 @@ the phone.
 
 ---
 
+## 27 December 2026 — why the USB-C socket has no type information to read
+
+The phone's Type-C driver is compiled into the kernel and loaded, but it has no
+entry for the PM660 chip, so it never starts. The chip's cable detection is done
+inside the charger instead, which is why the socket charges and passes data but
+cannot report which way round the cable is, or how much current was negotiated
+beyond the charger's own `usb_type` field. A driver for this chip was sent
+upstream for review in September and is still being worked on, and there is a
+draft in the SDM660 kernel project too.
+
+Nothing on the phone was changed: the kernel configuration was already correct,
+and a device-tree entry alone cannot make an unmatched driver load.
+
 ## 27 December 2026 — the flash-light patch was already fixed in the main line
 
 The camera flash (torch) patch was reported stale because a later change added

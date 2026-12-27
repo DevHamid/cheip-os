@@ -39,15 +39,26 @@ so everything below applies to both boards.
 
 ## 2. Why `/sys/class/typec` is empty (and what to read instead)
 
-`CONFIG_TYPEC=y`, but `# CONFIG_TYPEC_TCPM is not set` and no TCPC/port driver
-matches PM660; the DT has no `typec` port node either. **OBSERVED**: parity run1
-records `charge.typec  WARN  no typec class`
-(`research/parity/run1/results.tsv`).
+**OBSERVED (phone, 2026-12-27, `7.2.15-sdm660`, `/proc/config.gz`)**: the config
+is not the gap — `CONFIG_TYPEC=y`, `CONFIG_TYPEC_TCPM=y` and
+`CONFIG_TYPEC_QCOM_PMIC=y` are all set, and the platform driver
+`/sys/bus/platform/drivers/qcom,pmic-typec` is registered. Its match table at
+`drivers/usb/typec/tcpm/qcom/qcom_pmic_typec.c:148-149` accepts only
+`qcom,pm8150b-typec` and `qcom,pmi632-typec`, so it never binds on PM660; the DT
+has no `typec` node either (`pm660.dtsi:77-96` is just `charger@1000`,
+`compatible = "qcom,pm660-charger"`, driven by `qcom_smbx`). `/sys/class/typec`
+stays empty (`charge.typec  WARN  no typec class`, parity run1
+`research/parity/run1/results.tsv`), and no node under `/proc/device-tree` has
+the string `typec`.
 
-Consequence: the runbook step that reads
-`/sys/class/typec/port*/{data_role,power_role}` has nothing to read on this port.
-That is not a defect to chase - the class node would need a PM660 TCPM-style
-driver (**INFERENCE**: kernel work, not a DT toggle).
+That is a kernel-driver blocker, not a config or DT toggle: mainline 7.2.15 has
+no PM660 port controller (the PM8150B port resource at
+`qcom_pmic_typec_port.c:787` uses a different register block than PM660's SMB2
+CC registers, `qcom_smbx.c:139-190`). Upstream work exists but is not merged: an
+RFC series ("Qualcomm Type-C support for 1st generation", David Heidelberg,
+2026-09-26, 12 patches adding a gen1 port driver) was still under review on
+2026-12-20, and `sdm660-mainline/linux` has a draft PR #214
+(`alexeymin/7.2-pm660-typec-usbpd`) porting PM660 support.
 
 Read these instead, all in one snapshot with
 `sh tools/probe-usb-port.sh <tag>`:
