@@ -82,7 +82,7 @@ t0="$(date +%s)"
 timed_run 2 sleep 10 >/dev/null 2>&1
 rc="$?"
 t1="$(date +%s)"
-[ "$rc" = 124 ] || { echo "FAIL: timeout status was $rc, want 124"; exit 1; }
+case "$rc" in 124|143) ;; *) echo "FAIL: timeout status was $rc, want 124 (GNU) or 143 (busybox SIGTERM)"; exit 1; ;; esac
 el=$((t1 - t0))
 [ "$el" -ge 2 ] || { echo "FAIL: gave up after ${el}s, before the 2s deadline"; exit 1; }
 [ "$el" -le 6 ] || { echo "FAIL: gave up after ${el}s, deadline was 2s"; exit 1; }
