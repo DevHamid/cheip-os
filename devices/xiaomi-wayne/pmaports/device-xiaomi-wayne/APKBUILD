@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=21
+pkgrel=22
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -73,6 +73,7 @@ install="$pkgname.post-install $pkgname.post-upgrade"
 makedepends="devicepkg-dev python3"
 source="deviceinfo
 	modules-initfs
+	30-gpu-a530-firmware.files
 	getty-tty1-busybox.conf
 	wpa_supplicant-wlan0.conf
 	wayne-audio-route.sh
@@ -103,7 +104,8 @@ source="deviceinfo
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b02
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b03
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b04"
-sha512sums="13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
+sha512sums="526953f4a2a58f1dcc217c821c43a3c7a46f0f2713e564d2e3dc3d694b7e23e3be282f9c632e79ae843cdb44013f1005e089fea9b8841dc9078dd43f158c26f2  30-gpu-a530-firmware.files
+13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
 063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
 0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
 c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad0492ff081365f558f43869ce3226f8180db7a29a177fab74  wpa_supplicant-wlan0.conf
@@ -271,5 +273,14 @@ package() {
 	done
 	install -Dm755 "$srcdir"/wayne-venus.start \
 		"$pkgdir"/etc/local.d/wayne-venus.start
+
+	# Adreno 512 pm4/pfp firmware must be in the initramfs: the display
+	# controller (drv msm, listed first in modules-initfs) probes at ~1.6 s
+	# inside the initramfs, before the rootfs with /lib/firmware exists,
+	# and request_firmware_direct() gets -ENOENT (a530_pm4.fw error -2).
+	# Same mechanism as device-pantech-ef65s: mkinitfs merges
+	# /usr/share/mkinitfs/files/*.files into the initramfs.
+	install -Dm644 "$srcdir"/30-gpu-a530-firmware.files \
+		"$pkgdir"/usr/share/mkinitfs/files/30-gpu-a530-firmware.files
 
 }
