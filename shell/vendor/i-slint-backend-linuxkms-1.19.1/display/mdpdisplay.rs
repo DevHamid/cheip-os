@@ -370,19 +370,14 @@ impl super::Presenter for MdpDisplay {
         }
         let mut held = self.held.borrow_mut();
         held.push_back((seq, bo));
-        // Give a buffer back once a newer frame is on screen. Keep at most
-        // three: if the GPU is behind, wait for it here (a light back-pressure)
-        let mut spins = 0;
-        loop {
-            let shown = self.shown.load(Ordering::Acquire);
-            while held.len() > 1 && held.get(1).map(|(s, _)| *s <= shown).unwrap_or(false) {
-                held.pop_front();
-            }
-            if held.len() <= 3 || spins > 300 {
-                break;
-            }
-            spins += 1;
-            std::thread::sleep(std::time::Duration::from_millis(1));
+        // Give a buffer back once a newer frame is on screen. The flip thread
+        // coalesces to the newest frame and waits on its fence off this thread,
+        // so there is nothing to wait for here: a long sleep would only keep
+        // libinput from being dispatched (touch lag) without freeing a buffer
+        // any sooner. The next lock_front_buffer() is the real back-pressure.
+        let shown = self.shown.load(Ordering::Acquire);
+        while held.len() > 1 && held.get(1).map(|(s, _)| *s <= shown).unwrap_or(false) {
+            held.pop_front();
         }
         Ok(())
     }
