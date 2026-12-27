@@ -154,10 +154,10 @@ jobs:
           # and rebuild, instead of failing the whole image build.
           pmbootstrap config auto_zap_misconfigured_chroots yes
           # Pin pmaports to the commit the device initramfs patches were rerolled
-          # against. Without a pin, upstream main moving between runs invalidates
+          # against (rerolled clean on 86fd37f5 2026-12-27). Without a pin, upstream main moving between runs invalidates
           # the patch series and the build fails (the 2026-12-26 reroll). Bump
           # APORTS_PIN together with devices/xiaomi-wayne/initramfs/*.patch.
-          APORTS_PIN=1c42a1c1de98
+          APORTS_PIN=86fd37f5fdd1892995514042d45a523c3bb11c00
           APORTS_DIR="$(pmbootstrap config aports)"
           if [ -d "$APORTS_DIR/.git" ]; then
             git -C "$APORTS_DIR" fetch --depth 1 origin "$APORTS_PIN" \
