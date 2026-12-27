@@ -4,6 +4,25 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — kernel 0011 (PM660L flash LED) rebase check (card t_843c69b7)
+
+`devices/xiaomi-wayne/kernel/0011-arm64-dts-qcom-wayne-enable-pm660l-flash-led.patch`
+is already in the post-`0005` form on `main`: its hunk is anchored at
+`@@ -26,3 +26,31 @@ &cpu_clock_osm {` and appends `&pm660l_flash` after the
+`&cpu_clock_osm { qcom,osm-no-tz; }` block. The rebase landed in commit
+`eb2b1d0c` (PR #62, "kernel: repair the patch chain"); the older snapshot
+`3cbc412c` still had the stale `&wifi`-EOF hunk.
+
+Verification on a clean worktree of `kernel-src` tag `v7.2.15-sdm660`
+(`1bb1c3071`), taking patches 0001–0018 from `origin/main` (`610f3080`) and
+running `git apply --whitespace=nowarn` in numeric order:
+
+```
+RESULT: 18/18 patches applied in numeric order to v7.2.15-sdm660 (0001-0018)
+```
+
+No patch content change was needed; this card's branch carries only this record.
+
 ## 2026-12-27 — verified findings: video, renderer, touch, display, modem gates, GPS, suspend, vibration, IPA, Waydroid
 
 - **Venus H.264 decode works.** Decoder `/dev/video7`, encoder `/dev/video6`.
