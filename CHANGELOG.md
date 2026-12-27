@@ -623,6 +623,12 @@ Short notes for people, shown on the phone before an update. Technical details l
 ## 0.4.81
 - The clock stays right after a restart
 - Faster start
+
+## 0.4.80
+- Wi-Fi no longer freezes the phone
+- Battery charges to 100%
+- Lighter updates
+- New Wi-Fi page
 ## 25 December 2026 - Thermal soak recipe staged, awaiting the phone
 
 The CPU thermal trips' control of cpufreq was verified step-by-step on the
