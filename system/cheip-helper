@@ -603,7 +603,9 @@ case "${1:-}" in
 				S=${WAYDROID_SESSION_DATA:-${H:-/home/cheip}/.local/share/waydroid/data}/app
 				if [ -d "$S" ] && [ -n "$(ls -A "$S" 2>/dev/null | grep -v '\.tmp$' | head -n 1)" ]; then
 					echo "cheip-helper: packages in $S, none in $A: the container's /data is the session tree (two-tree bug, card t_c479cb50)" >&2
+					exit 0
 				fi
+				# Nothing in either tree
 				exit 1 ;;
 			du)
 				# Settings > Storage: "kilobytes package" for each Android app on
