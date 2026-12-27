@@ -729,7 +729,9 @@ pub fn unblank_display() -> bool {
                 was = true;
             }
         }
-        let _ = fs::write(d.join("blank"), "0");
+        if let Err(e) = fs::write(d.join("blank"), "0") {
+            eprintln!("cheip-shell: display: unblank {}: {e}", d.display());
+        }
     }
     was
 }
