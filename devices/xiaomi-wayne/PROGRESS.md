@@ -4,6 +4,44 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — garbled text: single-variable experiment matrix + runner (t_8eb5e841) — prepared offline, not run
+
+**Nothing here was measured on the phone.** The PC hop was down for the whole
+session (`wayne-connect.sh status` -> `PC hop : DOWN (100.86.22.114)`, exit 124
+after 20 s). This entry records what the matrix is, what code reading proved
+about its variables, and the one branch prepared for it.
+
+- Added `research/GLYPH-EXPERIMENT-MATRIX.md`: the card's six runs (baseline,
+  `SLINT_SCALE_FACTOR` 2 / 3 / 2.625, `SLINT_DEFAULT_FONT`, femtovg stock vs
+  LRU) plus the three controls that actually separate the open mechanisms (P
+  present/scanout, A A512 atlas upload, F femtovg atlas), with an empty result
+  table and the prior on-device facts that constrain it.
+- Added `tools/glyph-variable-ab.sh` (`sh -n`/`dash -n` clean): runs ON the
+  phone as root, changes one variable in `/var/lib/cheip/shell.env` (or the
+  renderer marker / a md5-verified test binary via `CHEIP_SHELL_BIN`), restarts
+  the shell, proves the value through `/proc/<pid>/environ`, forces and records
+  `~/.config/cheip/display-size` = 1, backs up the pre-matrix state once and
+  restores it with `--revert`, appends one row to `/var/log/glyph-matrix.log`.
+- Design facts read out of this tree (so the runs are not wasted):
+  - `SLINT_SCALE_FACTOR` unset and `=3` are the same run: `cheip-session:127-136`
+    computes `1080/360 = 3.0000`, so "=3" is a control that must equal baseline.
+    The display-size preference rewrites it to base*0.875 = 2.625 or 3.24
+    (`controller.rs:3021-3027`) — a stale file would confound every scale run.
+  - `SLINT_DEFAULT_FONT` (a single `.ttf`, Slint 1.19) cannot change Settings /
+    Store text: all 683 `font-family` uses are `Theme.body`/`Theme.display`
+    (`theme.slint:59-60`) and the root window sets
+    `default-font-family: "Google Sans Flex"` (`main.slint:128`). It can only
+    supply a fallback: a cmap read of all seven `shell/fonts/*.ttf` (309 cps
+    each) shows `→ ⌫ ⏰ ● ♪` absent from every embedded face, and three of them
+    are drawn as `Text` (`apps.slint:757` `●`, `calculator.slint:67` `⌫`,
+    `detox.slint:500` `⏰`); the shell package installs no font package, so
+    those have no fallback face on the image today.
+  - the femtovg atlas LRU patch is not on main (`shell/vendor/` has only
+    linuxkms/skia/smithay; the work is unmerged on `ui-femtovg-atlas` `9ae785e8`)
+    -> branch `orch/t_8eb5e841-femtovg-atlas-lru` re-lands the vendored crate
+    with the LRU eviction on current `origin/main` for run 6 (no local build;
+    needs a shell CI build).
+
 ## 2026-12-26 — cpufreq: the OSM FSM never got its clock (kernel 0022)
 
 **Root cause (rank-1, `research/CPUFREQ-OSM-ROOTCAUSE.md`).** Both clusters ignored

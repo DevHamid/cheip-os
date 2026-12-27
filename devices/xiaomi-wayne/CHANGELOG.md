@@ -6,6 +6,27 @@ the phone.
 
 ---
 
+## 27 December 2026 — a checklist so each test of the garbled letters means something
+
+The letters on the phone still garble. Testing guesses one after another only
+helps if each test changes **one** thing, so there is now a fixed checklist of
+six runs (text size 2x, 3x, a fractional size, a single fallback font, the
+second renderer, and the patched version of it) plus the three control runs that
+tell the three remaining causes apart: a panel that scans a half-drawn frame, a
+graphics-driver upload bug, or a glyph cache that fills up over time.
+
+A helper script does the mechanical part on the phone: it changes the one
+setting, restarts the interface, proves the change actually reached the running
+program, notes which build and driver are installed, and writes one line per
+run to a log. It can put everything back the way it was. Two things came out of
+reading the code while preparing it: the phone's normal text size already is 3x
+(so "3x" is a control, not a variable), and a single fallback font cannot change
+the normal labels because the interface names its own font — it can only fill
+in the few symbols (the Calculator delete key, the alarm bell, the recording
+dot) that the included font does not contain.
+
+None of it has been run yet: the link to the phone's helper computer was down.
+
 ## 26 December 2026 — the CPU now obeys the requested speed (it never did)
 
 The two processor clusters ignored the frequency the system asked for. A direct
