@@ -32,6 +32,20 @@ while [ "$i" -lt 30 ] && ! nmcli -t general status >/dev/null 2>&1; do
 	sleep 1
 	i=$((i + 1))
 done
+# NetworkManager persists the wifi radio off (NetworkManager.state), and the
+# rfkill soft-block it applied at shutdown survives into the next boot, so the
+# radio came up blocked before any association and NM reported WIFI disabled.
+# Unblock it and turn the NM radio on before anything else (do not let set -e
+# abort the rest if NM is still starting).
+rfkill unblock wifi 2>/dev/null || rfkill unblock all 2>/dev/null || true
+nmcli radio wifi on >/dev/null 2>&1 || true
+# One owner first: remove the standalone supplicant from the default runlevel
+# even if there are no credentials to migrate (fresh boot), and do not rely on
+# rc-update alone (it is missing from the PATH of some scripts): drop the
+# runlevel link too.
+rc-update del wpa_supplicant default >/dev/null 2>&1 || true
+rm -f /etc/runlevels/default/wpa_supplicant
+rc-service wpa_supplicant stop >/dev/null 2>&1 || true
 ssid=$(sed -n 's/^[[:space:]]*ssid="\(.*\)"/\1/p' "$CONF" | head -1)
 psk=$(sed -n 's/^[[:space:]]*psk="\(.*\)"/\1/p' "$CONF" | head -1)
 if [ -z "$ssid" ] || [ -z "$psk" ]; then
@@ -45,7 +59,4 @@ else
 	nmcli connection modify "$ssid" connection.autoconnect yes >/dev/null
 	echo "wayne-wifi: NetworkManager now owns '$ssid'"
 fi
-# One owner: the standalone supplicant must not hold the device as well.
-rc-update del wpa_supplicant default >/dev/null 2>&1 || true
-rc-service wpa_supplicant stop >/dev/null 2>&1 || true
 echo "wayne-wifi: standalone supplicant stopped (NetworkManager starts its own)"

@@ -22,7 +22,10 @@
 		# offline enablement: this runs at package-install time, when systemd is
 		# not the running init, so use `--root=/` + enable, which only writes
 		# the .wants symlinks and does not talk to a (non-running) manager.
-		for svc in dbus polkit ModemManager wpa_supplicant@wlan0 wayne-audio-route; do
+		# NetworkManager is the single Wi-Fi owner: do not enable the standalone
+		# wpa_supplicant@wlan0 service, and disable it if a previous install did.
+		systemctl disable wpa_supplicant@wlan0 >/dev/null 2>&1 || true
+		for svc in dbus polkit ModemManager wayne-audio-route; do
 			if out=$(systemctl enable "$svc" 2>&1); then
 				printf '%s: systemctl enable ok\n' "$svc"
 			else
@@ -31,7 +34,11 @@
 		done
 	else
 		printf 'mode: openrc\n'
-		for svc in dbus polkit modemmanager wpa_supplicant; do
+		# NetworkManager is the single Wi-Fi owner: drop wpa_supplicant from the
+		# default runlevel instead of adding it.
+		rc-update del wpa_supplicant default >/dev/null 2>&1 || true
+		rm -f /etc/runlevels/default/wpa_supplicant
+		for svc in dbus polkit modemmanager; do
 			if out=$(rc-update add "$svc" default 2>&1); then
 				printf '%s: rc-update ok\n' "$svc"
 			else
