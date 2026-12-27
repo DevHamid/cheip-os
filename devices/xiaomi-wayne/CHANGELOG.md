@@ -6,6 +6,48 @@ the phone.
 
 ---
 
+## 27 December 2026 — what a full check of the phone found
+
+One pass over the handset, and each check came back with a definite answer.
+
+- **Video plays on the dedicated hardware.** The decoder is `/dev/video7` and
+  the encoder `/dev/video6`. A clip played at 27.9 frames per second in
+  clock-synced `gst-play` and decoded at 337 frames per second with
+  `ffmpeg h264_v4l2m2m`; 699 hardware interrupts were counted.
+
+- **The cause of the garbled letters is named.** The phone draws with the
+  `linuxkms-femtovg` renderer. The garbled text is linked to the A512 blitter
+  silently dropping a `CP_BLIT BLIT_OP_COPY` operation. The Mesa package on the
+  phone (26.3.3-r100) carries upstream fix MR 45483.
+
+- **Touch delay is 29 ms at the median.** Touch input and the GPU flush share
+  one calloop event loop, so a touch waits for the current frame to finish.
+
+- **The black screen after a reboot was a permissions bug.** The
+  `/sys/class/graphics/fb0/blank` file was `root:root 0644`; the udev rule fix
+  is in merged PR #104.
+
+- **The modem fails gate 3.** ModemManager reports
+  `Failed to find a net port in the QMI modem`. The SIM is readable on both
+  slots, and the modem was sitting in `shutting-down`.
+
+- **GPS opens a session but reports nothing.** The LOC session starts, with no
+  position and no satellite (SV) reports.
+
+- **Sleep is still untested.** Writing the suspend trigger needs root, and the
+  suspend counter still reads `success=0`.
+
+- **Vibration is proven working.** It appears as `event4` (`spmi_haptics`), and
+  the accelerometer recorded the swing.
+
+- **The IPA register write needs no change.** The `CNFG_BITS ~BIT(11)` write was
+  verified correct against upstream `ipa2` v4, and patch 0014 skips it for
+  2.6L.
+
+- **Android apps are parked.** Upstream is removing Waydroid.
+
+---
+
 ## 27 December 2026 — a checklist so each test of the garbled letters means something
 
 The letters on the phone still garble. Testing guesses one after another only

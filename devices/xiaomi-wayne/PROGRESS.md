@@ -4,6 +4,29 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — verified findings: video, renderer, touch, display, modem gates, GPS, suspend, vibration, IPA, Waydroid
+
+- **Venus H.264 decode works.** Decoder `/dev/video7`, encoder `/dev/video6`.
+  `gst-play` 27.9 fps clock-synced; `ffmpeg h264_v4l2m2m` 337 fps; 699 venus
+  IRQs counted.
+- **Renderer and garbled text.** The renderer on this phone is
+  `linuxkms-femtovg`. Garbled text is linked to the A512 blitter dropping
+  `CP_BLIT BLIT_OP_COPY`; Mesa 26.3.3-r100 carries MR 45483.
+- **Touch lag.** Median 29 ms, caused by libinput dispatch sharing one calloop
+  loop with the GPU flush.
+- **Post-reboot black screen.** The `fb0/blank` permission bug: the node was
+  `root:root 0644`; the udev rule is now fixed in merged PR #104.
+- **Modem gate 3.** Fails: ModemManager reports
+  `Failed to find a net port in the QMI modem`. The SIM is readable on both
+  slots, and the modem sat in `shutting-down`.
+- **GPS.** The LOC session starts, but there is no position and no SV reports.
+- **Suspend.** Untested (root-only); `success=0`.
+- **Vibration.** Proven working: `event4` `spmi_haptics`, with an accelerometer
+  swing.
+- **IPA `CNFG_BITS ~BIT(11)`.** The write was verified correct against upstream
+  `ipa2` v4, and patch 0014 skips it for 2.6L, so no change.
+- **Waydroid lane.** Parked because upstream removes Waydroid.
+
 ## 2026-12-27 — garbled text: single-variable experiment matrix + runner (t_8eb5e841) — prepared offline, not run
 
 **Nothing here was measured on the phone.** The PC hop was down for the whole
