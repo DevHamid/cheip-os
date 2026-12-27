@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=20
+pkgrel=22
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -87,6 +87,9 @@ source="deviceinfo
 	shell.env
 	wayne-modem-watch
 	wayne-modem-watch.start
+	wayne-modem-modules.conf
+	wayne-wifi-mac
+	wayne-wifi-mac.start
 	waydroid-wayne.sh
 	waydroid-wayne.start
 	80-wayne-iio.rules
@@ -118,6 +121,9 @@ bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9
 d114471bcfba0df7336b0b290600144e29d460eb563868aad9e9854143cf54f01068462aa6bc0d87d0235b7460e77ba6b3745a0c0191c7bee2e3d3cab7e354ee  shell.env
 89ef83f4db28053871497442b0952600ca78bacce1911245d676907f923136aaa7f2e8f87d28dfc18712e0216db9cb7086dd76c9f967fa4f32c67324f7127d23  wayne-modem-watch
 4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
+43a8069038fda4a727c89d286e9748f619770d6e3eebbe10ff12807d72b1060d6eabdbbd2cd2bd1451dd161cd583fd10d8c23db226767052d9b4baf201ec7cc8  wayne-modem-modules.conf
+c1a559d3c4d997201efb0cc044573f1af233bbea16ed9c29f2d70e29318edbd6502c51fa7cdb85d92c5592048e799775c34a49503070050d4b2ada1eb4d7e561  wayne-wifi-mac
+92b877a5461f61f2384897cc966e0871bb84ae2361fa618d7c042cfa8b040a6fbf33615e21d6acd58668e4a0c4117265e3c5a2cf4338eb4b0c9e30b821ca0bc3  wayne-wifi-mac.start
 e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
 4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
@@ -202,6 +208,11 @@ package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
 	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
+	install -Dm644 "$srcdir"/wayne-modem-modules.conf "$pkgdir"/etc/modules-load.d/wayne-modem-modules.conf
+	install -Dm755 "$srcdir"/wayne-wifi-mac \
+		"$pkgdir"/usr/libexec/wayne-wifi-mac
+	install -Dm755 "$srcdir"/wayne-wifi-mac.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-mac.start
 	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
 	# userdata partition (mounted outside /var/lib/waydroid/data), a
 	# sanitised /proc/cmdline for the bootloader's charger mode. Idempotent,

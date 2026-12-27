@@ -1,0 +1,7 @@
+#!/bin/sh
+# Program wlan0's provisioned MAC (from persist) before NetworkManager takes
+# the device. Sorts before wayne-wifi-nm.start alphabetically, so the MAC is
+# set while wlan0 is still down and NM brings it up already carrying it.
+# See wayne-wifi-mac for the evidence.
+[ -x /usr/libexec/wayne-wifi-mac ] && /usr/libexec/wayne-wifi-mac
+exit 0
