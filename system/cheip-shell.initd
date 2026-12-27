@@ -62,6 +62,12 @@ start_pre() {
 	for f in /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness; do
 		[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
 	done
+	# Allow the shell user to write framebuffer blank state (needed to unblank
+	# the panel after screenshot / standby; without this fb0/blank stays 4 and
+	# the panel never returns, even though the kernel and SSH remain healthy)
+	for f in /sys/class/graphics/fb0/blank; do
+		[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
+	done
 	chmod 666 /dev/dri/card* /dev/input/event* /dev/tty0 /dev/tty1 2>/dev/null
 	# Il login testuale su tty1 non deve contendere lo schermo alla shell
 	if grep -q '^tty1::' /etc/inittab 2>/dev/null; then
