@@ -430,6 +430,29 @@ route patch in the next build, judged by the same sample statistics - not by ear
 Playback was re-asserted afterwards and verified (`speaker-test` 440 Hz, period
 2.967311 s), so the phone is left usable.
 
+## 2026-12-27 — Bluetooth re-check on the running image: hci0 up, default BD address, scan sees nothing
+
+**Measured live on the phone, kernel `7.2.15-sdm660`, host `cheip-os` (serial
+`884402d`). No build, no write.** Newest verified numbers after the HCI-socket oops
+was fixed:
+
+```
+hciconfig hci0 -> Type: Primary Bus: UART, BD Address: 02:00:5D:5E:9C:D2,
+                  UP RUNNING, RX bytes:2641, TX bytes:385207, errors:0
+bluetoothctl show -> Controller 02:00:5D:5E:9C:D2 (public), BlueZ 5.88,
+                     Powered: yes; rfkill soft/hard blocked: no
+bluetoothctl --timeout 20 scan on -> discovery started, 0 devices discovered
+bluetoothctl devices -> (empty)
+```
+
+- **hci0 exists and is healthy**: sysfs link present, rfkill unblocked, clean QCA
+  wcn399x firmware load in `/var/log/cheip-kmsg.log`, no oops or modversion errors.
+  The 2026-12-25 HCI-socket oops is gone on this boot.
+- **BD address is the model-wide default again**: `02:00:5D:5E:9C:D2`, not the
+  derived per-unit value `0A:84:40:2D:2B:75` from 2026-12-26. The address applier
+  is absent on the running rootfs (`/etc/init.d/wayne*` not found).
+- **Scan result**: 20 s scan started discovery but discovered no devices.
+
 ## 2026-12-26 — Bluetooth gets a real, stable, per-unit address
 
 **Measured on the phone, kernel `7.2.15-sdm660`. No build.** Analysis:
