@@ -4,6 +4,24 @@
 #
 #   sudo sh venus-decode-probe.sh [clip.h264|clip.mp4]
 #
+# Refresh of the 56d7e9e9 probe for the post-bring-up-fix state (t_37d1163b
+# venus-bringup): the sdm660 venus firmware is now shipped by the device
+# package to /usr/lib/firmware/qcom/venus-4.4/ (ASUS X00QD vendor blob,
+# pinned by commit) and /etc/local.d/wayne-venus.start inserts the modules at
+# boot. This probe re-checks all of it, and adds two diagnosis the first run
+# could not reach:
+#
+#   * a kernel/module CONFIG_MEDIA_CONTROLLER mismatch - the rootfs modules
+#     (mc=m) cannot be inserted against a kernel built with mc=y; modprobe
+#     fails with "Exec format error" and dmesg says "mc: exports duplicate
+#     symbol __media_device_register (owned by kernel)". Nothing fixes this on
+#     the phone: kernel and /lib/modules must come from ONE CI run. The probe
+#     reports this as a distinct FAIL so it is not read as a venus bug.
+#   * the boot-time autoload - /etc/local.d/wayne-venus.start and its log
+#     /var/log/wayne-venus.log, which is the only record of whether the
+#     modules were inserted at boot (a udev autoload is impossible: the
+#     platform device registers before the rootfs exists).
+#
 # Runs ON THE PHONE. Root-safe: with no root it re-executes itself through
 # passwordless doas/sudo and otherwise exits 2 (it never prompts). Idempotent:
 # every run overwrites its report, modprobe is a no-op when the modules are
@@ -20,7 +38,8 @@
 # Report: /tmp/venus-probe-report.txt. Exit codes:
 #   0  decode ran and the venus interrupt count moved (hardware decode)
 #   2  not root and no non-interactive doas/sudo
-#   3  venus decoder node missing (driver not bound / firmware missing)
+#   3  venus decoder node missing (driver not bound / firmware missing /
+#      module/kernel mismatch - see the report)
 #   4  decode command failed (see the log tail in the report)
 #   5  decode returned 0 but no venus interrupt fired (software path or a
 #      silent failure - the interesting case, see VENUS-BRINGUP-PLAN.md)
@@ -107,6 +126,15 @@ else
 			fail "modprobe $m: $err"
 		fi
 	done
+	# A kernel/module CONFIG_MEDIA_CONTROLLER mismatch is the one failure the
+	# phone cannot self-fix, so name it explicitly instead of leaving the
+	# reader with a bare "Exec format error".
+	if dmesg 2>/dev/null | grep -q 'exports duplicate symbol __media_device_register'; then
+		fail "CONFIG_MEDIA_CONTROLLER mismatch: the running kernel has mc=y but the rootfs modules were built with mc=m (duplicate __media_device_register)"
+		note "kernel and /lib/modules must come from ONE CI run; nothing on the phone fixes this"
+	elif [ -r /var/log/wayne-venus.log ] && grep -q 'modprobe rc=' /var/log/wayne-venus.log; then
+		note "boot autoload result: $(grep 'modprobe rc=' /var/log/wayne-venus.log | tail -1)"
+	fi
 fi
 grep -E 'venus' /proc/modules 2>/dev/null | awk '{printf "%s %s bytes refs=%s by=%s\n", $1, $2, $3, $4}' | tee -a "$REPORT"
 for p in /sys/module/venus_core/parameters/*; do
@@ -157,8 +185,11 @@ ls -d /sys/bus/platform/devices/*venus* /sys/bus/platform/devices/cc00000.video-
 # ---------- 4. firmware -----------------------------------------------------
 say ""
 say "-- 4. firmware the driver asks for --"
-FW=/lib/firmware/qcom/venus-4.4
-if [ -d "$FW" ]; then
+FW=""
+for d in /lib/firmware/qcom/venus-4.4 /usr/lib/firmware/qcom/venus-4.4; do
+	if [ -d "$d" ]; then FW=$d; break; fi
+done
+if [ -n "$FW" ]; then
 	pass "$FW present: $(ls "$FW" | tr '\n' ' ')"
 	if [ -r "$FW/venus.mdt" ]; then
 		pass "venus.mdt readable ($(wc -c <"$FW/venus.mdt") bytes)"
@@ -168,13 +199,31 @@ if [ -d "$FW" ]; then
 	n=$(ls "$FW"/venus.b* 2>/dev/null | wc -l)
 	[ "$n" -ge 1 ] && pass "$n venus.b* segments" || fail "no venus.b* segments next to venus.mdt"
 else
-	fail "$FW absent - venus_core cannot load firmware"
+	fail "qcom/venus-4.4 absent (checked /lib and /usr/lib) - venus_core cannot load firmware"
+	note "the device package ships it to /usr/lib/firmware/qcom/venus-4.4/ (ASUS X00QD blob, pinned by commit)"
 fi
-for d in /lib/firmware/qcom/venus-4.2 /lib/firmware/qcom/vpu-1.0; do
+for d in /lib/firmware/qcom/venus-4.2 /usr/lib/firmware/qcom/venus-4.2 /lib/firmware/qcom/vpu-1.0 /usr/lib/firmware/qcom/vpu-1.0; do
 	[ -d "$d" ] && note "also present: $d ($(ls "$d" | tr '\n' ' '))"
 done
 say "dmesg firmware/probe lines (silence here is normal on a bound driver):"
 dmesg 2>/dev/null | grep -iE 'venus|cc00000.video-codec' | tail -20 | tee -a "$REPORT"
+
+# ---------- 4b. boot autoload (venus-bringup) ------------------------------
+say ""
+say "-- 4b. boot-time autoload --"
+if [ -e /etc/local.d/wayne-venus.start ]; then
+	pass "/etc/local.d/wayne-venus.start present"
+	if [ -r /var/log/wayne-venus.log ]; then
+		say "log tail (the only record of the boot-time modprobe):"
+		tail -15 /var/log/wayne-venus.log 2>/dev/null | tee -a "$REPORT"
+		grep -q 'modprobe rc=0' /var/log/wayne-venus.log 2>/dev/null && \
+			pass "boot modprobe returned 0" || note "boot modprobe did NOT return 0 (see the log tail)"
+	else
+		note "/var/log/wayne-venus.log missing - the boot-time load left no record (or never ran)"
+	fi
+else
+	note "/etc/local.d/wayne-venus.start absent - modules must be inserted by hand (modprobe above)"
+fi
 
 # ---------- 5. clocks, power domains, interconnect -------------------------
 say ""
