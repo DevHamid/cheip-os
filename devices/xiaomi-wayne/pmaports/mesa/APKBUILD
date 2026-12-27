@@ -20,7 +20,7 @@
 maintainer="team/alpine-desktop <achill@achill.org>"
 pkgname=mesa
 pkgver=26.3.3
-pkgrel=100
+pkgrel=101
 pkgdesc="Mesa DRI OpenGL library (wayne: MR 45483 CP_BLIT fix)"
 url="https://www.mesa3d.org"
 arch="all"
@@ -175,37 +175,7 @@ x86)
 	;;
 esac
 
-case "$CARCH" in
-armv7|aarch64|x86|x86_64|loongarch64)
-	_rusticl=true
-	makedepends="
-		$makedepends
-		clang$_llvmver-dev
-		libclc-dev~$_llvmver
-		rust
-		rust-bindgen
-		spirv-llvm-translator-dev
-		"
-	subpackages="
-		$subpackages
-		$pkgname-rusticl
-		"
-	;;
-armhf)
-	# still requires clc for panfrost (https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/32720)
-	makedepends="
-		$makedepends
-		clang$_llvmver-dev
-		libclc-dev~$_llvmver
-		rust
-		rust-bindgen
-		spirv-llvm-translator-dev
-		"
-	_rusticl=false
-	;;
-*)
-	_rusticl=false
-	;;
+_rusticl=false
 esac
 
 prepare() {
@@ -277,10 +247,7 @@ build() {
 		-Dgles2=enabled \
 		-Degl=enabled \
 		-Dgallium-extra-hud=true \
-		-Dgallium-rusticl=$_rusticl \
-		-Dgallium-rusticl-enable-drivers=auto,freedreno \
 		-Dgallium-va=enabled \
-		-Drust_std=2021 \
 		-Dvideo-codecs=all \
 		. output
 
