@@ -105,6 +105,7 @@ CONFIG_VIDEO_IMX486=y
 # build load in a test boot (RAM boot with the installed system).
 CONFIG_QCOM_IPA2_LITE=m
 CONFIG_MODULE_ALLOW_BTF_MISMATCH=y
+CONFIG_MODVERSIONS=y
 
 # pstore/ramoops: the crash channel that makes a wedged boot observable
 # (../notes/2026-12-25-pstore-ramoops.md). Every line below is already =y in
