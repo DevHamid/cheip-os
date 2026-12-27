@@ -33,9 +33,9 @@
 # yet (the phone currently boots ImmortalWrt, not this image).
 #
 # Usage: wayne-audio-route.sh [card] [all|playback|capture]
-# Always exits 0 when a card exists: a missing control must not fail boot.
-# A missing card exits 1, and /etc/local.d/wayne-audio-route.start already
-# guards on /proc/asound/card0.
+# Exits 1 when a control is missing or rejected, or when the card is absent,
+# so a route that did not apply is visible instead of silently "enabled".
+# /etc/local.d/wayne-audio-route.start guards on /proc/asound/card0.
 
 CARD="${1:-0}"
 MODE="${2:-all}"
@@ -62,8 +62,9 @@ setc() {
 case "$MODE" in
 all|playback)
 	# Speaker: FE mixer -> PRI_MI2S_RX -> TAS2557. Proven audible on
-	# 2026-12-20 with this one control.
-	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
+	# 2026-12-20 with this one control. This is a pswitch control: the value
+	# must be "on", not 1 (amixer rejects 1 on a pswitch and the route stays off).
+	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" on
 	# 0..15 maps to -28..+2 dB on the TAS2557 (2 dB steps); 14 is 0 dB.
 	# 9 is -10 dB and is the ceiling: at 14 a full-scale tone from the phone
 	# speaker is painful, and nothing upstream attenuates it (the shell's
@@ -90,7 +91,7 @@ all|capture)
 	# silently kills the speaker on every boot in the default `all` mode.
 	# MultiMedia1 is the playback front end (hw:0,0); capture is the second
 	# PCM, hw:0,1.
-	setc "MultiMedia2 Mixer LPI_MI2S_TX_3" 1
+	setc "MultiMedia2 Mixer LPI_MI2S_TX_3" on
 	setc "Digital CIC1 MUX" AMIC
 	setc "Digital DEC1 MUX" ADC1
 	;;
@@ -100,9 +101,10 @@ esac
 # idempotent and costs one mixer write when playback mode already did it.
 case "$MODE" in
 all|playback)
-	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" 1
+	setc "PRI_MI2S_RX Audio Mixer MultiMedia1" on
 	;;
 esac
 
 echo "wayne-audio-route: card $CARD, mode $MODE, $applied applied, $failed failed"
+[ "$failed" -eq 0 ] || exit 1
 exit 0
