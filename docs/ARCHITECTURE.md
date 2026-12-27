@@ -33,7 +33,11 @@ Rust + Slint. The UI is in `shell/ui/*.slint`, the logic in `shell/src/`.
 | `vendor/` | patched Slint backend: Skia and FemtoVG straight to the MDP display pipe, frame stats |
 
 Rendering: Skia (GPU) first, FemtoVG if Skia fails, CPU only after two
-crashes in a row (`system/cheip-session`).
+crashes in a row (`system/cheip-session`). `/var/lib/cheip/renderer` can
+force `skia`, `femtovg` or `software`; an unknown or unsupported value is
+ignored with one log line and the default above is used. To roll back a
+forced renderer, delete the file and restart the session:
+`rm -f /var/lib/cheip/renderer && rc-service cheip-shell restart`.
 
 ## Root actions
 

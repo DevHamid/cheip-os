@@ -50,17 +50,22 @@ done
 
 # /var/lib/cheip/renderer forces a renderer on any phone: "skia", "femtovg"
 # or "software" -> the SLINT_BACKEND value that asks for it. Honoured only
-# when SLINT_BACKEND is still empty (the environment wins), and only for
-# these three words: no file or any other text keeps the paths below as they
-# are. On a phone without MDP (no linuxkms-skia) the shell names the renderer
-# "unrecognized" and falls back to FemtoVG, the same as before.
-if [ -z "$SLINT_BACKEND" ]; then
+# when SLINT_BACKEND is still empty (the environment wins) and the installed
+# shell carries that renderer. No file keeps the paths below as they are; an
+# unknown or unsupported value writes one log line and the default paths run.
+if [ -z "$SLINT_BACKEND" ] && [ -e /var/lib/cheip/renderer ]; then
 	R=$(cat /var/lib/cheip/renderer 2>/dev/null)
+	S=
 	case "$R" in
-		skia) export SLINT_BACKEND=linuxkms-skia ;;
-		femtovg) export SLINT_BACKEND=linuxkms-femtovg ;;
-		software) export SLINT_BACKEND=linuxkms-software ;;
+		skia) grep -qa 'Using Skia OpenGL renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-skia-opengl ;;
+		femtovg) grep -qa 'Using FemtoVG OpenGL renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-femtovg ;;
+		software) grep -qa 'Using Software renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-software ;;
 	esac
+	if [ -n "$S" ]; then
+		export SLINT_BACKEND="$S"
+	else
+		echo "cheip-session: /var/lib/cheip/renderer says '$R': unknown or not in this shell, using the default renderer" >&2
+	fi
 fi
 
 # The GPU-to-MDP path below is the Lumia's (msm8226/msm8926 on simpledrm).
