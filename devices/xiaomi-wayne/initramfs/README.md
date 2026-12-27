@@ -28,13 +28,13 @@ The patches are context diffs against the pmaports `main` snapshot that
 `prepare-aports.sh` applies to (2026-12-26: `mount_subpartitions()` uses the
 losetup loop — `fdisk -l` counts subpartitions, `losetup --show -Pf` creates
 the loop device; `find_root_partition()`/`find_boot_partition()` carry the
-LABEL fallback). The CI pins pmaports to `1c42a1c1de98` (see
+LABEL fallback). The CI pins pmaports to `86fd37f5fdd1` (see
 `port-images.yml`, `APORTS_PIN`) so this snapshot is stable between runs.
 When upstream moves and `prepare-aports.sh` fails with
 `no longer applies`, regenerate them instead of hand-editing:
 
     # a scratch clone of the package, at the version pmaports now ships
-    mkdir -p /tmp/ap && cp -r "$(pmbootstrap config aports)/main/postmarketos-initramfs" /tmp/ap/
+    mkdir -p /tmp/ap/main && cp -r "$(pmbootstrap config aports)/main/postmarketos-initramfs" /tmp/ap/main/
     cd /tmp/ap && git init -q && git add -A && git commit -qm pristine
     # re-apply the two patches, resolve the conflicts by hand, then:
     git diff -- main/postmarketos-initramfs/init_functions.sh > .../initramfs/0001-initramfs-bound-blocking-probes.patch
