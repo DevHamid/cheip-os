@@ -1778,3 +1778,14 @@ a separate item that is being looked at now.
 A later check confirms the phone stayed up after the test finished, until another debugging
 task restarted it on purpose, and that the sensors came back after that restart. So the missing
 sensors were a one-off from the unexplained restart, not something that happens on every restart.
+
+## 27 December 2026 — the missing motion sensors came back, and the phone's own user can read them
+
+After the unexplained restart, the phone's motion and light sensors had stopped answering. One
+normal restart brought them back: the sensor stack loads again at boot, and a check as the
+phone's normal user account reads a real gravity value (about 9.6 m/s²) from the accelerometer
+and a near-zero still reading from the gyro.
+
+Because a plain restart restored them, the loss was a one-off from that unexplained restart and
+not something that happens on every restart - so no power-cycle or flash was needed. The
+screen-rotation switch is still off; a fresh tilt test is queued as a separate item.
