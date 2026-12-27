@@ -6,6 +6,16 @@ the phone.
 
 ---
 
+## 27 December 2026 — camera cause found, tests ready for the next flash
+
+The camera's video engine sometimes stops delivering frames. The cause is now found: the path
+that moves camera data to memory is never told how fast it can run, so it overflows and no frame
+arrives. A kernel change votes that path while the camera is open.
+
+Also landed: the video decoder (Venus) has a ready-to-run kit (firmware + probe), the audio plan
+is ranked (the microphone needs one build change), and the next flash has ready tests for the
+modem data, the sleep/wake alarm, and the Bluetooth address.
+
 ## 26 December 2026 — the CPU now obeys the requested speed (it never did)
 
 The two processor clusters ignored the frequency the system asked for. A direct

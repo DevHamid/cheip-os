@@ -4,6 +4,30 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — camss vfe-mem vote, next-flash test plans, Venus kit, audio matrix
+
+**From the completed delegation batches (`deleg_5166ec4a`, `deleg_f7a32e87`).** Four PRs landed (92-95):
+
+- **PR #92 (Venus kit)** — refreshed probe (477 lines) + plan (260 lines) + firmware/init-script
+  fix + 0017 DTS repair (ships sdm660 venus firmware, loads the decoder at boot, repairs the
+  corrupt 0017 hunk so the kernel package prepares).
+- **PR #93 (audio X6X matrix)** — ranked route matrix (`research/AUDIO-X6X-ROUTEMATRIX.md`,
+  R0-R5) with the 9 gaps; the mic-bias current path is the audio blocker and needs a build
+  (internal bias Off, no mixer control exists, DTS/codec route required).
+- **PR #94 (camss vfe-mem, kernel 0024)** — root-caused the VFE RDI write-master overflow: the
+  DRAM path (VFE VBIF -> MNOC -> BIMC) is never voted (`sdm660_resources` has no `icc_res`, so
+  `camss_icc_get()`/`icc_set_bw()` never run; the camera AXI clock `vfe_axi` is RPM-owned, so the
+  CCF cannot raise it). 0024 adds the `vfe-mem` interconnect vote (avg 1G, peak 2G KB/s). Same
+  failure class as the lg-mh2lm SM8150 port. Testable on the next build (no sensors in 7.2.15).
+- **PR #95 (next-flash test plans)** — IPA load-and-test runbook (the matching module is
+  `ipa2_lite.ko`, NOT `ipa.ko`), RTC wakealarm suspend test (the `suspend-cycle.sh` harness +
+  four PASS criteria), BT BD-address fix plan (DT property `local-bd-address` +
+  `qcom,local-bd-address-broken`, per-unit SHA-256-derived address).
+
+**Build readiness.** The build-blocked cluster is nearly complete: the camss fix (0024) is in
+chain (PR #94), the 0017 DTS repair is in PR #92, the test plans (IPA/RTC/BT) are ready (PR #95).
+Next build once PR #92 + #94 + #95 merge; the on-device tests ride the same boot.
+
 ## 2026-12-26 — cpufreq: the OSM FSM never got its clock (kernel 0022)
 
 **Root cause (rank-1, `research/CPUFREQ-OSM-ROOTCAUSE.md`).** Both clusters ignored
