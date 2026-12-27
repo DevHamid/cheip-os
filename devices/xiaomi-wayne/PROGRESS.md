@@ -4,6 +4,38 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-27 — garbled text follow-up: merged fixes and the release Shell Skia gap (cards t_aeb81065 / t_31ef8e2b / t_8eb5e841)
+
+Audit of what is already on `origin/main` for the Skia-glyph hotfix:
+
+- Mesa MR 45483 (`BLIT_OP_COPY` -> `BLIT_OP_SCALE` in `fd5_blitter.c:324,444`)
+  is in the image build: `devices/xiaomi-wayne/pmaports/mesa/` (26.3.3-r100,
+  patch sha256 `0ca50c44...`) wired by `build/prepare-aports.sh:39-49` and
+  `build.sh:34` — merged in #83 (`e041e525`).
+- Skia default in `pmaports/device-xiaomi-wayne/shell.env:34` with FemtoVG
+  fallback — #83. Present fence before swap (#67/#71, `opengl_surface.rs:155`)
+  — `4fa36a1e`, ancestor of main.
+- FemtoVG LRU atlas eviction (#100, `39e99b23`), MDP present fixes (#103
+  `2c9c8e79`, #109 `37f6ae5d`), root cause doc (#119 `d4f0a629`) — all
+  ancestors of `origin/main`.
+- **Still missing:** `.github/workflows/release.yml:125` built the aarch64
+  release/OTA shell with `CHEIP_FEATURES: device` (FemtoVG only). On wayne
+  `shell.env:34` greps `Using Skia OpenGL renderer` in `/usr/bin/cheip-shell`;
+  a release shell lacks that string, so it falls back to FemtoVG — the renderer
+  that misplaces glyphs on Adreno 512. The port image (`port-images.yml:65`) and
+  shell-dev (`shell-dev.yml:143`) already use `device-skia`.
+- Fixed in this branch: `release.yml` aarch64 shell builds `device-skia`, so
+  every 64-bit release/OTA shell carries both renderers (same contents as the
+  port image shell; runtime choice stays in shell.env).
+
+New-image verification (same as `tools/skia-glyph-check.sh`; expected strings):
+`apk info -v mesa` -> `mesa-26.3.3-r100` (or newer r100+); `eglinfo` ->
+`FD512` and `Mesa 26.3.3`; `python3 tools/a512-blit-probe.py` -> `RESULT: PASS`
+exit 0; `/var/log/cheip-shell.log` -> `Using Skia OpenGL renderer` then
+`cheip-shell: backend linuxkms-skia-opengl, renderer GPU`; `grep -qa 'Using
+Skia OpenGL renderer' /usr/bin/cheip-shell` exit 0; visual check Settings >
+About phone and a Notes note clean while scrolling.
+
 ## 2026-12-27 — PM660 Type-C follow-up: config is on, the driver has no PM660 match (card t_9132537b)
 
 Follow-up to the 25 December USB-C entry below, which said `CONFIG_TYPEC_TCPM`
