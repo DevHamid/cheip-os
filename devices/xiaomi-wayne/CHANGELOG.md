@@ -6,6 +6,12 @@ the phone.
 
 ---
 
+## 27 December 2026 - the automatic image builder had a broken bookmark
+
+The cloud builder was told to use one exact copy of the Linux distro it builds on, and that copy has since been removed from the internet, so the build stopped before it started. I pointed it at the current copy and checked that the phone's two boot-time fixes still fit it before pushing.
+
+
+
 ## 27 December 2026 — why the USB-C socket has no type information to read
 
 The phone's Type-C driver is compiled into the kernel and loaded, but it has no

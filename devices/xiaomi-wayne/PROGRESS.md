@@ -5489,3 +5489,13 @@ up: uptime 13096.38 s at 18:09:28 UTC (3.6 h, no reset in between).
 **Verdict.** One-off loss on the 13:18:57 boot, not a deterministic warm-boot sensor-PD
 regression: a warm sysrq-b reset restored the service, so no cold power-cycle was needed and
 none was performed.
+
+## 27 December 2026 - pmaports pin refreshed after upstream force-move
+
+`port-images.yml` pinned pmaports to `1c42a1c1de98`; the GitLab repo
+(now served from gitlab.nura.eco) no longer has that object
+(`fatal: couldn't find remote ref`). Run 52105990648 failed at the pin step.
+Both initramfs patches (`0001-initramfs-bound-blocking-probes.patch`,
+`0002-initramfs-stage-markers.patch`) `git apply --check` cleanly against
+upstream HEAD `86fd37f5fdd1892995514042d45a523c3bb11c00`, so APORTS_PIN is
+bumped to that commit.
