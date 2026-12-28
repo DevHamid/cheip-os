@@ -176,7 +176,6 @@ x86)
 esac
 
 _rusticl=false
-esac
 
 prepare() {
 	default_prepare
