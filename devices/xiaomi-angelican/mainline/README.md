@@ -21,16 +21,23 @@ here; the kernel package notes for them are in
     logs). There is no mainline driver for it yet. The node is
     `compatible = "chipone,icnl9911c"`, `status = "disabled"`;
     `panel-chipone-icna35xx.c` is for other Chipone parts (ICNA3512,
-    ICNA3520). The reset and backlight GPIOs are still dandelion's and not
-    checked on angelican;
+    ICNA3520). The stock overlay matches dandelion for this panel: reset
+    GPIO45, bias on i2c6 at 0x3e with enable GPIO168 and GPIO173, and
+    backlight enable GPIO154 (`fragment@2` and `fragment@41`). The stock
+    overlay also enables the 1.8 V LCM LDO on GPIO178; it is not modeled
+    in our DTS yet;
   - touch disabled: touch is the Chipone TDDI part of the same ICNL9911C
-    on SPI (stock driver `CTS-SPIDrv`, firmware `chipone-tddi-truly.bin`,
-    hwid `991110`, fwid `9954`, `Longcheer-M505-Xiaomi-C3L`, reset GPIO0;
-    seen in the stock dmesg and last_kmsg logs). There is no mainline
-    driver yet. The node is `compatible = "chipone,icnl9911c-touch"`,
-    `reset-gpios = <&pio 0 GPIO_ACTIVE_LOW>`,
-    `firmware-name = "chipone-tddi-truly.bin"`, `status = "disabled"`. The
-    SPI bus, timings and the IRQ GPIO are still to check on angelican;
+    on SPI3 (stock driver `CTS-SPIDrv`, firmware `chipone-tddi-truly.bin`,
+    hwid `991110`, fwid `9954`, `Longcheer-M505-Xiaomi-C3L`; seen in the
+    stock dmesg and last_kmsg logs). There is no mainline driver yet. The
+    stock angelican overlay (`dtbodts/01_dtbdump_fragment@0.dts` from
+    `redmi-mt6765-dev/redmi_angelican_dump`, `fragment@27`) puts it on
+    `spi3` at 9.6 MHz with `chipone,irq-gpio` GPIO0 (int polarity LOW in
+    the stock log), `chipone,rst-gpio` GPIO174 and 720x1600. The node is
+    `compatible = "chipone,icnl9911c-touch"`, IRQ GPIO0 falling edge,
+    `reset-gpios = <&pio 174 GPIO_ACTIVE_LOW>`,
+    `firmware-name = "chipone-tddi-truly.bin"`, `status = "disabled"`. Only
+    the chip select setup delay still comes from dandelion;
   - `simple-framebuffer` (736x1600) stays enabled as the only output;
   - `bootargs` without `panel_helitai.model=2`;
   - battery node notes the uncertain charger block.
@@ -83,22 +90,22 @@ nodes corrected to the Chipone ICNL9911C that the phone logs show.
 - `arch/arm64/boot/Image`: 29 042 696 B, sha256
   `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
-- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 686 B,
-  sha256 `9573e1dbad12a8b2bba296a9a8229bcbcc3bcac769e84aef20539b01e9f8712b`.
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 722 B,
+  sha256 `378f25ebea34c3d1eb1eb9cf23fe15b9b44afdc2863f6e9df896d93de2e94de6`.
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
   `chipone,icnl9911c`, `chipone,icnl9911c-touch` and
-  `chipone-tddi-truly.bin`.
+  `chipone-tddi-truly.bin`, with touch on GPIO0 (IRQ) and GPIO174 (reset).
 - Patch `0001` applies clean with `patch -p1` on `00bf501...` plus the 13
   dandelion patches.
 
 ## Not tested on hardware
 
-I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `f65ec98b87608f8346a4ed8f6305ce9b717ef7eea1a059416e99cbb40e9c30bf`,
+I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `04830ced1cbcd3599ff7412e2dc2ab5bc9a504eaea44c73c422ee1883c2b759e`,
 Android header v2, 2048 B pages, base `0x40000000`, kernel offset
 `0x00080000`, ramdisk offset `0x11b00000`, tags/dtb offset `0x07880000`.
 It holds the `7.4.0-rc7-mt6765+` Image (29 042 696 B), the Alpine test
 initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
-4 046 996 B) and this angelican DTB (47 686 B), with cmdline
+4 046 996 B) and this angelican DTB (47 722 B), with cmdline
 `bootopt=64S3,32N2,64N2 earlycon=mtk8250,0x11002000 console=ttyS0,921600n1
 console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused
 pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.

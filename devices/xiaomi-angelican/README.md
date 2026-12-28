@@ -38,18 +38,18 @@ is empty and every subsystem is in `missing`.
   The full `Image` builds on WSL with GCC 13.3.0 once the firmware blobs
   are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 042 696 B, sha256
   `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`, 0
-  modules; the angelican DTB is 47 686 B, sha256
-  `9573e1dbad12a8b2bba296a9a8229bcbcc3bcac769e84aef20539b01e9f8712b`.
+  modules; the angelican DTB is 47 722 B, sha256
+  `378f25ebea34c3d1eb1eb9cf23fe15b9b44afdc2863f6e9df896d93de2e94de6`.
   I packed a test `boot-mainline-7.4-gadget.img` (Image 7.4, Alpine test
   initramfs with USB ACM console and the angelican DTB; 67 108 864 B,
   sha256
-  `f65ec98b87608f8346a4ed8f6305ce9b717ef7eea1a059416e99cbb40e9c30bf`)
+  `04830ced1cbcd3599ff7412e2dc2ab5bc9a504eaea44c73c422ee1883c2b759e`)
   but I did not flash it and no mainline kernel has booted on the phone. The
   stock logs show the real panel is a Chipone ICNL9911C (driver
   `icnl9911c`, `ICNL_VDO_HDP_BOE_XINLI`) and touch is the Chipone TDDI on
-  SPI (`CTS-SPIDrv`, `chipone-tddi-truly.bin`); drivers for both, Wi-Fi/BT
-  (WMT), GPU and the charger nodes still need work. Details in
-  `mainline/README.md`.
+  SPI (`CTS-SPIDrv`, `chipone-tddi-truly.bin`, IRQ GPIO0, reset GPIO174 on
+  `spi3`); drivers for both, Wi-Fi/BT (WMT), GPU and the charger nodes
+  still need work. Details in `mainline/README.md`.
 - Root on stock MIUI: I patched the stock boot image with Magisk v31.1
   (`new-boot.img`, 67 108 864 B, sha256
   `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`; the
@@ -113,8 +113,9 @@ is empty and every subsystem is in `missing`.
   GE8320, so it cannot run the Cheip shell. It is kept for bring-up and logs.
 - The mainline DTS is based on dandelion's, with the panel and touch nodes
   disabled. Missing: a driver for the Chipone ICNL9911C panel (stock
-  driver `icnl9911c`); touch (Chipone TDDI on SPI, stock `CTS-SPIDrv`,
-  firmware `chipone-tddi-truly.bin`); Wi-Fi and Bluetooth through WMT; the
+  driver `icnl9911c`); touch (Chipone TDDI on SPI3, stock `CTS-SPIDrv`,
+  firmware `chipone-tddi-truly.bin`, IRQ GPIO0, reset GPIO174); Wi-Fi and
+  Bluetooth through WMT; the
   GE8320 GPU driver and Mesa; charger and PMIC nodes checked against the
   angelican stock DTB.
 - The fingerprint reader has no driver.
