@@ -5,24 +5,6 @@ measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
 ---
-## 28 December 2026 - one more build dependency put back for the graphics library
-
-Removing the Rust-only branch also removed three ordinary build packages that the remaining graphics drivers still need. They are listed again, so the image build can finish.
-
-## 28 December 2026 - the graphics library build is finally Rust-free
-
-The previous attempt still pulled Rust because the aarch64 driver list includes a Vulkan driver for NVIDIA GPUs (nouveau), and that driver is written in Rust. This phone has a Qualcomm Adreno GPU, so that NVIDIA driver is removed from the phone's graphics build list and the build needs no Rust at all.
-
-## 27 December 2026 - the graphics library build no longer asks for a compiler we do not need
-
-The image build stopped because the graphics package asked for Rust (needed only for an OpenCL feature the phone does not use). That feature is switched off for this phone's graphics package, so the build can proceed.
-
-
-## 27 December 2026 — the text fix would have been missing from update packages
-
-The reason letters garble on this phone (the Adreno 512 graphics driver quietly skipping a buffer copy, fixed by the Mesa package) is already in the system image, and the renderer that draws text correctly is already the default there. But the builds that make the downloadable update package for 64-bit phones were still compiling the shell without the Skia renderer, so a phone updated that way would quietly fall back to the second renderer (which misplaces letters on this phone) and still look garbled. The release build now includes both renderers, the same as the port image build. The next image is still the one to check: Settings > About phone and a note must be clean while scrolling, and the check script must print `VERDICT: PASS` with Mesa 26.3.3-r100, the FD512 driver and `backend linuxkms-skia-opengl`.
-
----
 
 ## 27 December 2026 - the automatic image builder had a broken bookmark
 
@@ -1813,3 +1795,16 @@ and a near-zero still reading from the gyro.
 Because a plain restart restored them, the loss was a one-off from that unexplained restart and
 not something that happens on every restart - so no power-cycle or flash was needed. The
 screen-rotation switch is still off; a fresh tilt test is queued as a separate item.
+
+## 27 December 2026 — GPS: found why the phone's location helper never started, fix prepared
+
+The phone's location helper asks the modem for a position over the same channel it uses for
+everything else, but on this phone there is no helper program for that channel in the system,
+and the helper was written to go through it. So every time the phone asked for a position the
+request failed before it even started, and nothing was logged. A second gap: the modem was set
+to send only diagnostic text, not the position sentences the phone reads.
+
+The fix is prepared and ready to build: talk to the channel directly and turn on the position
+sentences. Nothing on the phone was changed today. The modem was also still in its
+shutting-down state during the earlier test; the next image sets it online at startup, and the
+GPS test will run after that.

@@ -4,37 +4,34 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
-## 2026-12-27 — garbled text follow-up: merged fixes and the release Shell Skia gap (cards t_aeb81065 / t_31ef8e2b / t_8eb5e841)
+## 2026-12-27 — GPS: cheip-helper's `modem gps-on` never started a LOC session (card t_9d67cb6a, offline prep)
 
-Audit of what is already on `origin/main` for the Skia-glyph hotfix:
+Read-only probe on the phone (`7.2.15-sdm660`, uptime 8:23, 2026-12-27 22:54 UTC) plus
+source reading of the shipped helper. Nothing was changed on the device.
 
-- Mesa MR 45483 (`BLIT_OP_COPY` -> `BLIT_OP_SCALE` in `fd5_blitter.c:324,444`)
-  is in the image build: `devices/xiaomi-wayne/pmaports/mesa/` (26.3.3-r100,
-  patch sha256 `0ca50c44...`) wired by `build/prepare-aports.sh:39-49` and
-  `build.sh:34` — merged in #83 (`e041e525`).
-- Skia default in `pmaports/device-xiaomi-wayne/shell.env:34` with FemtoVG
-  fallback — #83. Present fence before swap (#67/#71, `opengl_surface.rs:155`)
-  — `4fa36a1e`, ancestor of main.
-- FemtoVG LRU atlas eviction (#100, `39e99b23`), MDP present fixes (#103
-  `2c9c8e79`, #109 `37f6ae5d`), root cause doc (#119 `d4f0a629`) — all
-  ancestors of `origin/main`.
-- **Still missing:** `.github/workflows/release.yml:125` built the aarch64
-  release/OTA shell with `CHEIP_FEATURES: device` (FemtoVG only). On wayne
-  `shell.env:34` greps `Using Skia OpenGL renderer` in `/usr/bin/cheip-shell`;
-  a release shell lacks that string, so it falls back to FemtoVG — the renderer
-  that misplaces glyphs on Adreno 512. The port image (`port-images.yml:65`) and
-  shell-dev (`shell-dev.yml:143`) already use `device-skia`.
-- Fixed in this branch: `release.yml` aarch64 shell builds `device-skia`, so
-  every 64-bit release/OTA shell carries both renderers (same contents as the
-  port image shell; runtime choice stays in shell.env).
+- **OBSERVED** live: `qrtr-lookup` lists `16 2 0 0 78 Location service (~ PDS v2)` on node 0;
+  `--loc-get-operation-mode` = `standalone`; `--loc-get-nmea-types` = **`debug`**;
+  `--loc-get-engine-lock` = `mt`; `--dms-get-operating-mode` = `shutting-down`;
+  `ls /run/cheip-gnss` -> no such directory; `command -v qmi-proxy` -> empty (not installed).
+- **OBSERVED** `qmicli -p -d qrtr://0 --loc-get-nmea-types` ->
+  `error: couldn't open the QmiDevice: Couldn't spawn the qmi-proxy`. The installed
+  `cheip-helper` `modem gps-on` path uses `qmicli -p` for every call, so the QRTR-only
+  modem path fails before `--loc-start`; the empty CID hits `[ -n "$CID" ] || exit 1`
+  silently (stderr dropped). The same `-p` is in the `modem reprobe` UIM check.
+- **OBSERVED (source)** the same block never calls `--loc-set-nmea-types`; with the engine
+  mask at `debug` only, `--loc-follow-nmea` cannot emit the `$GPGGA`/`$GPRMC` lines the
+  helper filters for, so `/run/cheip-gnss/nmea` would stay absent even after a fix.
+- **INFERENCE** the 5-minute `--loc-start` attempt on 2026-12-27 (no position, no SV info)
+  ran while DMS was in `shutting-down`; GNSS likely does not run in that mode. The new image
+  carries `wayne-modem-watch` setting `online` (#115) - verify with `--dms-get-operating-mode`
+  before testing LOC. `engine lock = mt` locks mobile-terminated sessions only (qmicli
+  accepts MI sessions), so it is a suspect to test with `--loc-set-engine-lock=none`, not
+  a proven blocker. No kernel/GNSS provider work is involved (mainline `drivers/gnss` has no
+  QCOM provider; `CONFIG_GNSS=y` core only).
+- **Fix prepared** (branch `orch/t_9d67cb6a-gps-nmea-loc`): in `system/cheip-helper` drop
+  `-p` when the device is `qrtr://0` (keep it for `/dev/wwan0qmi*`), and set
+  `--loc-set-nmea-types='gga|rmc|gsv|gsa|vtg'` before `--loc-start`.
 
-New-image verification (same as `tools/skia-glyph-check.sh`; expected strings):
-`apk info -v mesa` -> `mesa-26.3.3-r100` (or newer r100+); `eglinfo` ->
-`FD512` and `Mesa 26.3.3`; `python3 tools/a512-blit-probe.py` -> `RESULT: PASS`
-exit 0; `/var/log/cheip-shell.log` -> `Using Skia OpenGL renderer` then
-`cheip-shell: backend linuxkms-skia-opengl, renderer GPU`; `grep -qa 'Using
-Skia OpenGL renderer' /usr/bin/cheip-shell` exit 0; visual check Settings >
-About phone and a Notes note clean while scrolling.
 
 ## 2026-12-27 — PM660 Type-C follow-up: config is on, the driver has no PM660 match (card t_9132537b)
 
@@ -429,29 +426,6 @@ route patch in the next build, judged by the same sample statistics - not by ear
 
 Playback was re-asserted afterwards and verified (`speaker-test` 440 Hz, period
 2.967311 s), so the phone is left usable.
-
-## 2026-12-27 — Bluetooth re-check on the running image: hci0 up, default BD address, scan sees nothing
-
-**Measured live on the phone, kernel `7.2.15-sdm660`, host `cheip-os` (serial
-`884402d`). No build, no write.** Newest verified numbers after the HCI-socket oops
-was fixed:
-
-```
-hciconfig hci0 -> Type: Primary Bus: UART, BD Address: 02:00:5D:5E:9C:D2,
-                  UP RUNNING, RX bytes:2641, TX bytes:385207, errors:0
-bluetoothctl show -> Controller 02:00:5D:5E:9C:D2 (public), BlueZ 5.88,
-                     Powered: yes; rfkill soft/hard blocked: no
-bluetoothctl --timeout 20 scan on -> discovery started, 0 devices discovered
-bluetoothctl devices -> (empty)
-```
-
-- **hci0 exists and is healthy**: sysfs link present, rfkill unblocked, clean QCA
-  wcn399x firmware load in `/var/log/cheip-kmsg.log`, no oops or modversion errors.
-  The 2026-12-25 HCI-socket oops is gone on this boot.
-- **BD address is the model-wide default again**: `02:00:5D:5E:9C:D2`, not the
-  derived per-unit value `0A:84:40:2D:2B:75` from 2026-12-26. The address applier
-  is absent on the running rootfs (`/etc/init.d/wayne*` not found).
-- **Scan result**: 20 s scan started discovery but discovered no devices.
 
 ## 2026-12-26 — Bluetooth gets a real, stable, per-unit address
 
@@ -5554,30 +5528,3 @@ Both initramfs patches (`0001-initramfs-bound-blocking-probes.patch`,
 `0002-initramfs-stage-markers.patch`) `git apply --check` cleanly against
 upstream HEAD `86fd37f5fdd1892995514042d45a523c3bb11c00`, so APORTS_PIN is
 bumped to that commit.
-
-## 27 December 2026 - mesa package: rusticl off, r101 (CI build 52185797501)
-
-Run 52185797501 got past initramfs (sim fixed for busybox timeout 143) and
-died building our mesa-26.3.3-r100: meson `Unknown compiler(s): rustc`.
-`-Drust_std=2021` forces the rust language, but the arch branch adding
-`rust`/`clang`/`libclc-dev` to makedepends was not reflected in the buildroot
-install list, so rustc was absent. Wayne needs no OpenCL/rusticl, so the
-package disables rusticl unconditionally and drops the three rust meson
-options; pkgrel 101.
-
-## 28 December 2026 - mesa: drop vulkan nouveau from the aarch64 list (rust-free build)
-
-Run 52194144359 still failed at meson.build:960 `Unknown compiler(s): rustc` with
-rusticl already off. Cause is in Mesa 26.3: `with_any_rust` is true when any of
-gallium-rusticl, vulkan nouveau, panfrost-rust, etnaviv tools or virtgpu_kumquat
-is enabled — the aarch64 `_vulkan_drivers` list includes `nouveau`, whose new
-Vulkan driver is Rust. Wayne is Adreno 512 (freedreno); nouveau is removed from
-the aarch64 vulkan list (and its subpackage) so no Rust is needed. pkgrel 102.
-
-## 28 December 2026 - mesa: restore CLC makedepends lost with the rusticl branch
-
-Run 52197126631 passed the Rust gate (no rustc asked) and failed later at
-meson.build:2101 `Dependency LLVMSPIRVLib not found`: CLC is on (some enabled
-aarch64 drivers use it) and needs spirv-llvm-translator-dev + clang/libclc,
-which lived in the removed rusticl branch. Added unconditionally to
-makedepends; pkgrel 103.
