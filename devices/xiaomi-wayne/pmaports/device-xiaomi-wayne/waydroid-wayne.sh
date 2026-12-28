@@ -57,12 +57,21 @@ done
 if [ -b "$USERDATA" ]; then
 	mkdir -p "$DATA"
 	uuid=$(blkid -s UUID -o value "$USERDATA" 2>/dev/null)
+	# The filesystem type is not ours to assume: Android's first boot formats
+	# /data (f2fs on this phone) and a re-flash can recreate the partition. A
+	# hard-coded ext4 made localmount fail silently and put /data back on the
+	# 5.6 GB rootfs while the 48 GB partition sat unused (seen 2026-12-28:
+	# blkid TYPE=f2fs, fstab ext4, nothing mounted at /var/lib/waydroid/userdata).
+	fstype=$(blkid -s TYPE -o value "$USERDATA" 2>/dev/null)
+	[ -n "$fstype" ] || fstype=ext4
 	if [ -n "$uuid" ]; then
 		if grep -q " $OLD_DATA " /etc/fstab 2>/dev/null; then
 			sed -i "s# $OLD_DATA # $DATA #" /etc/fstab
 		fi
-		if ! grep -q "$uuid" /etc/fstab 2>/dev/null; then
-			echo "UUID=$uuid $DATA ext4 defaults,noatime 0 2" >> /etc/fstab
+		if grep -q " $DATA " /etc/fstab 2>/dev/null; then
+			sed -i "s#^UUID=[^ ]* $DATA .*#UUID=$uuid $DATA $fstype defaults,noatime 0 2#" /etc/fstab
+		else
+			echo "UUID=$uuid $DATA $fstype defaults,noatime 0 2" >> /etc/fstab
 		fi
 	fi
 	mountpoint -q "$DATA" || mount "$DATA" 2>/dev/null
