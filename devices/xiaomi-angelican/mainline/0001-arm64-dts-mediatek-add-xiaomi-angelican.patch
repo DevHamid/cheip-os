@@ -12,10 +12,10 @@ index 766556133..e713b6b77 100644
  dtb-$(CONFIG_ARCH_MEDIATEK) += mt6795-sony-xperia-m5.dtb
 diff --git a/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
 new file mode 100644
-index 000000000..5af3104bd
+index 000000000..59ad9e512
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
-@@ -0,0 +1,1602 @@
+@@ -0,0 +1,1604 @@
 +// SPDX-License-Identifier: GPL-2.0
 +//
 +// Device Tree Source for Xiaomi Redmi 9C NFC (angelican, M2006C3MNG)
@@ -86,7 +86,7 @@ index 000000000..5af3104bd
 +	};
 +
 +	chosen {
-+		bootargs = "slot=test earlycon=memcon,0x47d60000 memcon_size=0x10000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 fbcon=font:TER16x32 hung_task_panic=1 sysctl.kernel.hung_task_timeout_secs=120 panic=5 watchdog.handle_boot_enabled=0";
++		bootargs = "slot=test earlycon=memcon,0x47d1f000 memcon_size=0x40000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 panic=5 watchdog.handle_boot_enabled=0";
 +		#address-cells = <2>;
 +		#size-cells = <2>;
 +		ranges;
@@ -118,8 +118,10 @@ index 000000000..5af3104bd
 +		#size-cells = <2>;
 +		ranges;
 +
-+		pstore: memory@47c90000 {
++		ramoops: ramoops@47c90000 {
++			compatible = "ramoops";
 +			reg = <0x00 0x47c90000 0x00 0xe0000>;
++			console-size = <0x40000>;
 +			no-map;
 +		};
 +

@@ -37,13 +37,13 @@ is empty and every subsystem is in `missing`.
   OPP below 0.8 V, panel and touch nodes disabled, `simple-framebuffer` on.
   The full `Image` builds on WSL with GCC 13.3.0 once the firmware blobs
   are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 042 696 B, sha256
-  `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`, 0
-  modules; the angelican DTB is 47 722 B, sha256
-  `378f25ebea34c3d1eb1eb9cf23fe15b9b44afdc2863f6e9df896d93de2e94de6`.
+  `837aa52126a06ee9f89183562609ad6b1e846c8e91c9ab7cbb2cfcec100243e4`, 0
+  modules; the angelican DTB is 47 943 B, sha256
+  `462d51c30c1b7c547b0b42b421f26c4217fb97af25e79354b3e708366b978079`.
   I packed a test `boot-mainline-7.4-gadget.img` (Image 7.4, Alpine test
   initramfs with USB ACM console and the angelican DTB; 67 108 864 B,
   sha256
-  `04830ced1cbcd3599ff7412e2dc2ab5bc9a504eaea44c73c422ee1883c2b759e`)
+  `0cf33ba64c9b1a004ce1f33b4fa52f13f3e32fd79c3e2461a0230f07bc9218ca`)
   but I did not flash it and no mainline kernel has booted on the phone. The
   stock logs show the real panel is a Chipone ICNL9911C (driver
   `icnl9911c`, `ICNL_VDO_HDP_BOE_XINLI`) and touch is the Chipone TDDI on

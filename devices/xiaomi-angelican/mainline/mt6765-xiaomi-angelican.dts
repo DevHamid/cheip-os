@@ -68,7 +68,7 @@
 	};
 
 	chosen {
-		bootargs = "slot=test earlycon=memcon,0x47d60000 memcon_size=0x10000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 fbcon=font:TER16x32 hung_task_panic=1 sysctl.kernel.hung_task_timeout_secs=120 panic=5 watchdog.handle_boot_enabled=0";
+		bootargs = "slot=test earlycon=memcon,0x47d1f000 memcon_size=0x40000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 panic=5 watchdog.handle_boot_enabled=0";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
@@ -100,8 +100,10 @@
 		#size-cells = <2>;
 		ranges;
 
-		pstore: memory@47c90000 {
+		ramoops: ramoops@47c90000 {
+			compatible = "ramoops";
 			reg = <0x00 0x47c90000 0x00 0xe0000>;
+			console-size = <0x40000>;
 			no-map;
 		};
 

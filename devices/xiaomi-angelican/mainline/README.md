@@ -139,10 +139,10 @@ GE8320 `drm/imagination` fixes from patch 0002.
 - `arch/arm64/boot/Image`: 29 042 696 B, sha256
   `837aa52126a06ee9f89183562609ad6b1e846c8e91c9ab7cbb2cfcec100243e4`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
-- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 970 B,
-  sha256 `2a490fb2a27aa2e0ccba451426c1e893215f75d9edba8620cddb9efca91e6faf`
-  (after the live-DT corrections; the boot image below still holds the
-  earlier 47 722 B DTB).
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 943 B,
+  sha256 `462d51c30c1b7c547b0b42b421f26c4217fb97af25e79354b3e708366b978079`
+  (after the memcon/ramoops and bootargs corrections; the boot images below
+  use this DTB).
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
   `chipone,icnl9911c`, `chipone,icnl9911c-touch` and
   `chipone-tddi-truly.bin`, with touch on GPIO0 (IRQ) and GPIO174 (reset).
@@ -162,9 +162,16 @@ initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
 console=tty0 console=ttyGS0 clk_ignore_unused=1 regulator_ignore_unused=1
 pd_ignore_unused=1`. The image is padded to 64 MiB like the boot partition.
 
-Corrected variants (current, with the LK parser fix and updated DTB) are
-`boot-mainline-7.4-gpu-gadget-dtb2.img` (1f0fbfc0...),
-`...-dtb2-avb.img` (ea054c71...) and `...-dtb2-initrd-avb.img` (7149c00d...).
+Corrected variants (current, with the LK parser fix, the memcon/ramoops
+fix, the shorter bootargs and the new DTB) are
+`boot-mainline-7.4-gpu-gadget-dtb2.img` (67 108 864 B, sha256
+`0cf33ba64c9b1a004ce1f33b4fa52f13f3e32fd79c3e2461a0230f07bc9218ca`),
+`...-dtb2-avb.img` (67 108 864 B, sha256
+`65dae564b161135c98f1b26ba9edc73e790e3c0174a9cbeaf2fa75dec0f6647e`) and
+`...-dtb2-initrd-avb.img` (67 108 864 B, sha256
+`64f07edc502cdd5705649724dee1ca4a940e6f525e18442733ca6a61bd0b8cbd`).
+The initrd variant also carries `linux,initrd-start=0x51b00000` and
+`linux,initrd-end=0x51edc094` in `/chosen`.
 I checked the header, the payload offsets and the kernel hash in the image,
 and the Image strings contain `powervr.slc_bypass`,
 `powervr.mmu_slc_bypass`, `[drm] SLC bypass enabled` and
