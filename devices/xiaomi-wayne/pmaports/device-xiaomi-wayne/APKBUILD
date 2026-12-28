@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=25
+pkgrel=26
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -208,8 +208,14 @@ package() {
 	install -Dm644 "$startdir"/ucm2/Xiaomi/wayne/HiFi.conf \
 		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/HiFi.conf
 	install -d "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660
-	printf '%s\n' '../../Xiaomi/wayne/wayne.conf' \
-		> "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
+	# The mapping file must be a real symlink, exactly like the other
+	# conf.d/sdm660 entries. A regular file holding the path text makes
+	# alsa-lib's ucm parser read it as UCM2 syntax and fail ("failed to
+	# parse"), so alsaucm -c sdm660 could never enumerate the card. A
+	# symlink also survives a rebuild cleanly. Verified on device 2026-12-28:
+	# the shipped file was a 30-byte regular file, not a link.
+	ln -s ../../Xiaomi/wayne/wayne.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
 	# Renderer choice: Skia OpenGL (the shell's default renderer now that the
 	# image carries the MR 45483 mesa, which fixes the Adreno 512 glyph-atlas
 	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after one
