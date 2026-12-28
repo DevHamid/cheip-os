@@ -796,7 +796,7 @@ Co-authored-by: XerlB <XerlB@users.noreply.github.com>
 +		srcs &= ~BIT(id);
 +
 +		if (unlikely(val & P_ERR_EN))
-+			dev_warn_ratelimited(ipa->dev, "error on BAM pipe %d\n", id);
++			dev_warn_ratelimited(ipa->dev, "error on BAM pipe %d, BAM_P_IRQ_STTS %08x\n", id, val);
 +
 +		iowrite32(val, ipa->mmio + REG_BAM_P_IRQ_CLR(id));
 +
