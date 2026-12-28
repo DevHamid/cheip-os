@@ -1,0 +1,34 @@
+#!/bin/sh
+# Prepare DRM, input, tty, backlight, and LED permissions for cheip-shell (root pre-start)
+# Modeled on xiaomi-beryllium/oneplus-lemonade cheip-pre-*.
+mkdir -p /var/lib/cheip /var/log
+chown user:user /var/lib/cheip 2>/dev/null || true
+
+# XDG runtime dir for the shell user: cheip-shell.service (r4) no longer waits
+# for user@10000, so nothing else creates /run/user/<uid> and the session fails
+# to start (grey screen, restart loop). Created here as root every time.
+UID_USER=$(id -u user 2>/dev/null || true)
+if [ -n "$UID_USER" ]; then
+	mkdir -p "/run/user/$UID_USER"
+	chown user:user "/run/user/$UID_USER" 2>/dev/null || true
+	chmod 700 "/run/user/$UID_USER" 2>/dev/null || true
+fi
+touch /var/log/cheip-shell.log
+chown user:user /var/log/cheip-shell.log 2>/dev/null || true
+
+for g in video input audio tty; do
+	addgroup user "$g" >/dev/null 2>&1 || true
+done
+
+chmod 666 /dev/dri/card* /dev/dri/renderD* /dev/input/event* /dev/tty[0-7] 2>/dev/null || true
+# systemd-udev creates /dev/media/by-path; bwrap fails when cheip-shell masks
+# /dev/media* with /dev/null if /dev/media is a directory (oneplus-lemonade fix).
+[ -d /dev/media ] && rm -rf /dev/media 2>/dev/null || true
+
+chgrp video /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness 2>/dev/null || true
+chmod g+w /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness 2>/dev/null || true
+
+(sleep 6; nmcli radio wwan on >/dev/null 2>&1 || true; mmcli -m any -e >/dev/null 2>&1 || true) >/dev/null 2>&1 &
+
+printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null || true
+exit 0

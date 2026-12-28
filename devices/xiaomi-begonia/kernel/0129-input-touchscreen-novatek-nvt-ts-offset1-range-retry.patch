@@ -1,0 +1,89 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cheip begonia port <build@localhost>
+Date: Sat, 27 Dec 2026 14:20:00 +0400
+Subject: [PATCH 129/129] input: touchscreen: novatek-nvt-ts: parse begonia
+ frame from offset 1, discard out-of-range points and retry SPI read
+
+Stock nt36xxx_spi (A18/A19) reads POINT_DATA_LEN+1=66 bytes and parses
+points from byte 1 (a header/status byte sits at event-buffer offset 0,
+event buffer 0x21C00), retries the SPI read and discards out-of-range
+points. Mainline parsed from byte 0 with no retry: on begonia that
+shift explains the evcap5 Y<->Y~2340-Y alternation (mirror pairs summing
+2295-2350, X stable), the short ghost contacts of evcap2 and the dead
+bands Y<557 / Y>1820, while the centre read almost well. This patch
+copies the stock framing: read max_touches*6+1 bytes, parse from offset 1,
+retry regmap_raw_read 3 times, discard only the out-of-range point.
+The +1 byte needs buf enlarged by 1 in the header or it would overflow.
+No POINT_DATA_CHECKSUM exists in this stock variant (0 occurrences), so
+there is no checksum to add. Not yet tested on hardware.
+---
+ drivers/input/touchscreen/novatek-nvt-ts-core.c | 28 ++++----------------
+ drivers/input/touchscreen/novatek-nvt-ts.h     |  3 ++-
+ 2 files changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts-core.c b/drivers/input/touchscreen/novatek-nvt-ts-core.c
+--- a/drivers/input/touchscreen/novatek-nvt-ts-core.c
++++ b/drivers/input/touchscreen/novatek-nvt-ts-core.c
+@@ -22,21 +22,31 @@
+ 	IRQF_TRIGGER_HIGH
+ };
+ 
++/* Begonia: stock NT36672A places a header byte at event-buffer offset 0 and */
++/* reads max_touches*6+1 bytes (POINT_DATA_LEN+1=66), parsing points from */
++/* byte 1 (position = 1 + 6*i). Copy that framing here. */
+ static irqreturn_t nvt_ts_irq(int irq, void *dev_id)
+ {
+ 	struct nvt_ts_data *data = dev_id;
+ 	const struct device *dev = data->dev;
+-	int i, error, slot, x, y;
++	int i, error, slot, x, y, retries;
+ 	bool active;
+ 	u8 *touch;
+ 
+-	error = regmap_raw_read(data->regmap, NVT_TS_TOUCH_START, data->buf,
+-				data->max_touches * NVT_TS_TOUCH_SIZE);
++	/* Stock CTP_SPI_READ retries the SPI read up to 5 times under a mutex; */
++	/* mainline had no retry, so a short/partial read fed the parser. */
++	for (retries = 0; retries < 3; retries++) {
++		error = regmap_raw_read(data->regmap, NVT_TS_TOUCH_START, data->buf,
++				data->max_touches * NVT_TS_TOUCH_SIZE + 1);
++		if (!error)
++			break;
++	}
+ 	if (error)
+ 		return IRQ_HANDLED;
+ 
+ 	for (i = 0; i < data->max_touches; i++) {
+-		touch = &data->buf[i * NVT_TS_TOUCH_SIZE];
++		/* offset 1: skip the event-buffer header byte (stock framing) */
++		touch = &data->buf[1 + i * NVT_TS_TOUCH_SIZE];
+ 
+ 		if (touch[0] == NVT_TS_TOUCH_INVALID)
+ 			continue;
+@@ -64,6 +74,13 @@
+ 		x = (touch[1] << 4) | (touch[3] >> 4);
+ 		y = (touch[2] << 4) | (touch[3] & 0x0f);
+ 
++		/* Stock discards out-of-range points (x>abs_x_max || y>abs_y_max). */
++		/* Discard only the point, not the whole frame, so a valid finger in */
++		/* the same frame still reports. prop.max_x/max_y come from the */
++		/* controller parameter block read at probe (1079 x 2339 on begonia). */
++		if (x > data->prop.max_x || y > data->prop.max_y)
++			continue;
++
+ 		input_mt_slot(data->input, slot);
+ 		input_mt_report_slot_state(data->input, MT_TOOL_FINGER, active);
+ 		touchscreen_report_pos(data->input, &data->prop, x, y, true);
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts.h b/drivers/input/touchscreen/novatek-nvt-ts.h
+--- a/drivers/input/touchscreen/novatek-nvt-ts.h
++++ b/drivers/input/touchscreen/novatek-nvt-ts.h
+@@ -78,7 +78,8 @@
+ 	struct work_struct panel_follower_prepare_work;
+ 	bool prepare_work_finished;
+ 	const char *fw_name;
+-	u8 buf[NVT_TS_TOUCH_SIZE * NVT_TS_MAX_TOUCHES];
++	/* +1: stock frame carries a header byte at offset 0 (see nvt_ts_irq) */
++	u8 buf[NVT_TS_TOUCH_SIZE * NVT_TS_MAX_TOUCHES + 1];
+ };
+ 
+ struct nvt_ts_chip_data {

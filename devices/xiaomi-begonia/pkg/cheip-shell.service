@@ -1,0 +1,23 @@
+[Unit]
+Description=Cheip OS Shell (Xiaomi Redmi Note 8 Pro)
+After=systemd-user-sessions.service NetworkManager.service ModemManager.service bluetooth.service begonia-import-firmware.service
+Wants=begonia-import-firmware.service
+Conflicts=greetd.service phosh.service plasma-mobile.service getty@tty1.service
+
+[Service]
+Type=simple
+User=user
+Group=user
+SupplementaryGroups=video input audio tty
+Environment=XDG_RUNTIME_DIR=/run/user/10000
+WorkingDirectory=/home/user
+LimitMEMLOCK=infinity
+ExecStartPre=+/usr/libexec/cheip/cheip-pre-begonia
+ExecStart=/usr/libexec/cheip/cheip-session-begonia
+StandardOutput=append:/var/log/cheip-shell.log
+StandardError=append:/var/log/cheip-shell.log
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

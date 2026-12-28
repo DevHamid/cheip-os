@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cheip begonia port <build@localhost>
+Date: Sat, 27 Dec 2026 22:00:00 +0400
+Subject: [PATCH 131/131] input: touchscreen: novatek-nvt-ts: clamp right/bottom
+ edge coordinates so the compositor's logical transform stays inside the
+ window (Slint off_panel / window bounds dropped the extreme edge)
+
+---
+ drivers/input/touchscreen/novatek-nvt-ts-core.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts-core.c b/drivers/input/touchscreen/novatek-nvt-ts-core.c
+--- a/drivers/input/touchscreen/novatek-nvt-ts-core.c
++++ b/drivers/input/touchscreen/novatek-nvt-ts-core.c
+@@ -69,6 +69,12 @@ static irqreturn_t nvt_ts_irq(int irq, void *dev_id)
+ 		x = (touch[1] << 4) | (touch[3] >> 4);
+ 		y = (touch[2] << 4) | (touch[3] & 0x0f);
+
++		/* keep extreme edge inside the compositor window bounds */
++		if (x >= data->prop.max_x && data->prop.max_x > 0)
++			x = data->prop.max_x - 1;
++		if (y >= data->prop.max_y && data->prop.max_y > 0)
++			y = data->prop.max_y - 1;
++
+ 		/* discard out-of-range points */
+ 		if (x > data->prop.max_x || y > data->prop.max_y)
+ 			continue;
