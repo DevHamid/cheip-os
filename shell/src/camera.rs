@@ -300,7 +300,7 @@ pub fn torch_led() -> Option<(PathBuf, u32)> {
     for e in rd.flatten() {
         let n = e.file_name().to_string_lossy().to_lowercase();
         if n.contains("flash") || n.contains("torch") {
-            let Ok(max) = std::fs::read_to_string(e.path().join("max_brightness"))
+            let Some(max) = std::fs::read_to_string(e.path().join("max_brightness"))
                 .ok()
                 .and_then(|s| s.trim().parse().ok())
             else {
