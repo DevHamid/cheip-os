@@ -43,6 +43,7 @@ depends_dev="
 	libdrm-dev
 	libxdamage-dev
 	libxshmfence-dev
+	rust
 	"
 makedepends="
 	$depends_dev
