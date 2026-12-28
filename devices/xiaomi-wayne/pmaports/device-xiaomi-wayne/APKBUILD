@@ -53,6 +53,12 @@ depends="
 	wireless-regdb
 	wpa_supplicant
 	iw
+	# the Wi-Fi hotspot (NetworkManager AP): dnsmasq for the shared network's
+	# DHCP, hostapd for the AP, iptables/nftables for NAT
+	dnsmasq
+	hostapd
+	iptables
+	nftables
 	v4l-utils
 	libcamera
 	libcamera-tools
