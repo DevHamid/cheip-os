@@ -6,6 +6,22 @@ the phone.
 
 ---
 
+## 28 December 2026 - the graphics chip gets its missing start-up file
+
+The phone's graphics chip (the Adreno GPU) starts a tiny helper program
+called the "zap shader" before it can draw. The software image that came with
+the 0.6.46 build was missing that helper file, so the graphics chip refused to
+start and the screen was redrawn by a slower fallback - the interface ran at
+about 24 frames per second.
+
+The file existed in the wrong folder, where the phone never looks. This fix
+puts the correct file (taken from the phone maker's own vendor software, from
+a pinned, checksum-verified copy) into the folder the graphics driver reads,
+and also packs it into the early boot image so it is there when the chip asks
+for it. The same repair worked on an earlier build before it was lost during
+a history cleanup; this restores it, checked byte-for-byte against that
+working copy. Waiting on the next image build to confirm on the phone.
+
 ## 27 December 2026 - the automatic image builder had a broken bookmark
 
 The cloud builder was told to use one exact copy of the Linux distro it builds on, and that copy has since been removed from the internet, so the build stopped before it started. I pointed it at the current copy and checked that the phone's two boot-time fixes still fit it before pushing.
