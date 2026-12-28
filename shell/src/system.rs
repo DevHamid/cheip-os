@@ -891,6 +891,11 @@ pub struct SimSlot {
     /// "primary" when this slot holds the primary GW session, "secondary"
     /// for the other one, "" when the firmware did not say
     pub gw: String,
+    /// this slot's own signal 0..100 and access tech ("lte", "gsm", ...),
+    /// 0/"" when the helper does not report per-slot radio data (the device
+    /// firmware answers QMI error 94, so MM exposes only the primary slot)
+    pub signal: i32,
+    pub tech: String,
 }
 
 /// The parsed slot-helper output, cached by the background thread.
@@ -959,6 +964,22 @@ fn parse_sim_slots(s: &str) -> Vec<SimSlot> {
                 e.card = state.trim().to_string();
             }
             continue;
+        }
+        // per-slot radio data, when the helper reports it (the device firmware
+        // does not; the fields then stay 0/"" and the status bar stays single)
+        if let Some(slot) = cur {
+            if let Some(sig) = line.strip_prefix("  signal :") {
+                if let Some(e) = slots.get_mut(&slot) {
+                    e.signal = sig.trim().parse().unwrap_or(0);
+                }
+                continue;
+            }
+            if let Some(t) = line.strip_prefix("  tech :") {
+                if let Some(e) = slots.get_mut(&slot) {
+                    e.tech = t.trim().to_string();
+                }
+                continue;
+            }
         }
         let gw = line.strip_prefix("primary gw")
             .map(|_| "primary")
@@ -2130,8 +2151,8 @@ mod tests {
         let s = "provisioning applications:\nprimary gw   : slot 1\nsecondary gw : slot 2\nslot [1]\n  card state : present\n  app type   : usim\n  app state  : ready\nslot [2]\n  card state : present\n  app type   : usim\n  app state  : ready\nsummary: slot 1 present\nsummary: slot 2 present\nmodemmanager :\n  sim-slots     : 1\n  primary-sim-slot : 0\n  modem state   : registered\n";
         let v = parse_sim_slots(s);
         assert_eq!(v.len(), 2);
-        assert_eq!(v[0], SimSlot { slot: 1, card: "present".into(), gw: "primary".into() });
-        assert_eq!(v[1], SimSlot { slot: 2, card: "present".into(), gw: "secondary".into() });
+        assert_eq!(v[0], SimSlot { slot: 1, card: "present".into(), gw: "primary".into(), signal: 0, tech: String::new() });
+        assert_eq!(v[1], SimSlot { slot: 2, card: "present".into(), gw: "secondary".into(), signal: 0, tech: String::new() });
 
         // a single card (or the helper missing): still parses, one slot
         let one = parse_sim_slots("slot [1]\n  card state : present\n");

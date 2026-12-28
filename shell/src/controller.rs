@@ -1899,6 +1899,37 @@ fn push_hw(ui: &AppWindow) {
         s.set_cell_bars(0);
         s.set_cell_tech("".into());
     }
+    // second SIM slot (Dual SIM): the slot that is not the primary/MM one,
+    // from the sim-status cache. Its own signal/tech only exist when the
+    // helper reports them; a missing helper or a second slot with no signal
+    // leaves the status bar single-SIM (cell2-has false).
+    let second = sys::sim_slots().and_then(|slots| {
+        if slots.len() < 2 {
+            return None;
+        }
+        slots
+            .into_iter()
+            .find(|sl| sl.gw != "primary" && !(sl.gw.is_empty() && sl.slot == 1))
+    });
+    match second {
+        Some(slot) if slot.card == "present" && slot.signal > 0 => {
+            s.set_cell2_has(true);
+            s.set_cell2_bars(((slot.signal.clamp(0, 100) + 12) / 25).min(4));
+            let t = slot.tech.to_lowercase();
+            s.set_cell2_tech(
+                if t.contains("lte") || t.contains("5g") { "4G" }
+                else if t.contains("hspa") || t.contains("umts") || t.contains("evdo") { "3G" }
+                else if t.contains("edge") || t.contains("gprs") || t.contains("gsm") { "2G" }
+                else { "" }
+                .into(),
+            );
+        }
+        _ => {
+            s.set_cell2_has(false);
+            s.set_cell2_bars(0);
+            s.set_cell2_tech("".into());
+        }
+    }
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
     // wlan0 shows up after the shell starts (firmware loads late): the Wi-Fi
