@@ -31,4 +31,10 @@ chmod g+w /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys
 (sleep 6; nmcli radio wwan on >/dev/null 2>&1 || true; mmcli -m any -e >/dev/null 2>&1 || true) >/dev/null 2>&1 &
 
 printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null || true
+
+# Memory optimisation (r335): favour zram (now builtin, zstd) over disk swap. Best-effort.
+[ -w /proc/sys/vm/swappiness ] && echo 100 > /proc/sys/vm/swappiness 2>/dev/null || true
+[ -w /proc/sys/vm/page-cluster ] && echo 0 > /proc/sys/vm/page-cluster 2>/dev/null || true
+[ -w /proc/sys/vm/vfs_cache_pressure ] && echo 50 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true
+[ -w /sys/kernel/mm/transparent_hugepage/enabled ] && echo madvise > /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true
 exit 0

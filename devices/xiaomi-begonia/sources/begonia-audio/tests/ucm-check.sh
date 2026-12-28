@@ -1,0 +1,116 @@
+#!/bin/sh
+# Audio card and UCM2 check for begonia (read-only by default).
+# Usage on the phone: sudo sh /var/tmp/ucm-check.sh [--tone]
+#   --tone  enables HiFi/Speaker through UCM and plays 2 s of 1 kHz on hw:0,0
+#
+# Card names in mainline (mt6785-mt6359.c):
+#   CARD_NAME   "mt6785-mt6359"  -> longname "mt6785-mt6359"
+#   DRIVER_NAME "mt6785_mt6359"  -> ALSA driver "mt6785_mt6359"
+#   ALSA id is the shortname with non alnum chars dropped: "mt6785mt6359"
+# UCM2 lookup (ucm.conf): conf.d/<driver>/<longname>.conf, then
+# conf.d/<driver>/<driver>.conf  ->  conf.d/mt6785_mt6359/*.conf
+# All routes come from the begonia-support package (sources/begonia-audio/ucm2).
+CARD=0
+TONE=0
+[ "${1:-}" = "--tone" ] && TONE=1
+fail=0
+ok() { printf 'ok   %s\n' "$*"; }
+bad() { printf 'FAIL %s\n' "$*"; fail=1; }
+skip() { printf 'skip %s\n' "$*"; }
+
+echo '=== /proc/asound/cards ==='
+cat /proc/asound/cards 2>/dev/null || true
+echo '=== /proc/asound/pcm ==='
+cat /proc/asound/pcm 2>/dev/null | head -n 20
+ID=$(sed -n 's/^ *[0-9][0-9]* \[\([^ ]*\).*/\1/p' /proc/asound/cards 2>/dev/null | head -n 1)
+[ -n "$ID" ] || ID=mt6785mt6359
+echo "card id: $ID"
+if [ "$ID" = "mt6785mt6359" ]; then ok "card id"; else bad "card id is $ID, expected mt6785mt6359"; fi
+[ -r /sys/class/sound/card$CARD ] || bad "no /sys/class/sound/card$CARD"
+if [ -r /proc/asound/card$CARD/id ]; then
+	echo "card$CARD/id: $(cat /proc/asound/card$CARD/id)"
+fi
+
+echo '=== UCM2 files ==='
+for f in /usr/share/alsa/ucm2/MediaTek/mt6785/HiFi.conf \
+	/usr/share/alsa/ucm2/MediaTek/mt6785/init.conf \
+	/usr/share/alsa/ucm2/MediaTek/mt6785/mt6785-mt6359.conf \
+	/usr/share/alsa/ucm2/conf.d/mt6785_mt6359/mt6785-mt6359.conf \
+	/usr/share/alsa/ucm2/conf.d/mt6785_mt6359/mt6785_mt6359.conf; do
+	if [ -r "$f" ]; then ok "UCM $f"; else bad "UCM missing: $f (begonia-support not installed?)"; fi
+done
+
+UCM_OK=0
+if command -v alsaucm >/dev/null 2>&1; then
+	for C in "$ID" "hw:$CARD"; do
+		if [ "$UCM_OK" = 1 ]; then break; fi
+		out=$(alsaucm -c "$C" list _verbs 2>&1)
+		case "$out" in
+			*HiFi*) UCM_CARD=$C; UCM_OK=1; printf 'alsaucm -c %s list _verbs:\n%s\n' "$C" "$out" ;;
+		esac
+	done
+	[ "$UCM_OK" = 1 ] || bad "alsaucm could not open the UCM for $ID or hw:$CARD"
+else
+	skip 'alsaucm not installed (alsa-utils)'
+fi
+
+echo '=== mixer controls ==='
+SC=$(amixer -c$CARD scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',.*/\1/p")
+if [ -z "$SC" ]; then
+	bad "amixer -c$CARD scontrols returned no controls"
+else
+	LIST='ADDA_DL_CH1 DL1_CH1
+ADDA_DL_CH2 DL1_CH2
+DAC In Mux
+I2S3_CH1 DL1_CH1
+I2S3_CH1 DL1_CH2
+I2S3_CH1 Shift
+RCV Mux
+HP Mux
+MISO0_MUX
+MISO1_MUX
+UL_SRC_MUX
+UL1_CH1 ADDA_UL_CH1
+UL1_CH2 ADDA_UL_CH1
+UL1_CH1 ADDA_UL_CH2
+UL1_CH2 ADDA_UL_CH2
+ADC_L_Mux
+PGA_L_Mux
+Handset Volume
+Headset Volume
+PGA1 Volume
+Headphone Jack
+Headset Mic Jack'
+	OLDIFS=$IFS
+	IFS='
+'
+	for c in $LIST; do
+		if printf '%s\n' "$SC" | grep -Fxq "$c"; then ok "control $c"; else bad "control missing: $c"; fi
+	done
+	IFS=$OLDIFS
+fi
+
+echo '=== current values ==='
+for c in 'ADDA_DL_CH1 DL1_CH1' 'I2S3_CH1 DL1_CH1' 'I2S3_CH1 DL1_CH2' 'I2S3_CH1 Shift' 'RCV Mux' 'HP Mux' 'DAC In Mux' 'MISO0_MUX' 'ADC_L_Mux' 'PGA_L_Mux' 'Handset Volume' 'Headset Volume' 'PGA1 Volume'; do
+	printf '%s: ' "$c"
+	amixer -c$CARD sget name="$c" 2>&1 | tr '\n' ' ' | cut -c1-140
+	echo
+done
+
+if [ "$TONE" = 1 ]; then
+	echo '=== tone (HiFi/Speaker via UCM, 1 kHz, hw:'"$CARD"',0) ==='
+	if [ "$UCM_OK" = 1 ]; then
+		alsaucm -c "$UCM_CARD" set _verb HiFi set _enadev Speaker 2>&1
+		if [ -r /var/tmp/tone1k-m20.wav ]; then
+			aplay -q -D hw:$CARD,0 /var/tmp/tone1k-m20.wav || bad 'aplay failed'
+		else
+			speaker-test -D hw:$CARD,0 -c 2 -t sine -f 1000 -l 1 -p 2000000 >/dev/null 2>&1 || bad 'speaker-test failed'
+		fi
+		alsaucm -c "$UCM_CARD" reset >/dev/null 2>&1 || true
+	else
+		skip 'UCM not available, no tone'
+	fi
+fi
+
+if [ "$fail" = 0 ]; then echo 'RESULT: ok'; else echo 'RESULT: FAIL'; fi
+exit "$fail"

@@ -88,7 +88,7 @@ Everything else is marked pending. Dates are 2026.
   `cheip-shell` fixed it. The persistent fix is in `pkg/cheip-pre-begonia`
   (`/run/user/<uid>` created as root) plus `pkg/APKBUILD` pkgrel 5.
 
-## 6. Touchscreen root cause found (test still pending)
+## 6. Touchscreen root cause found, Tianma test done (capture pending)
 
 - Raw SPI/event captures showed well-formed contacts in up to 7 slots at
   once, with smooth paths and RELEASE+NEW pairs in the same slot. The
@@ -98,12 +98,44 @@ Everything else is marked pending. Dates are 2026.
   (`novatek/nt36672a_begonia_csot.bin`). The Tianma firmware exists in
   postmarketOS firmware commit `ea59e1c` and a pmaports MR !8852 splits the
   two panel variants.
-- Prepared the Tianma firmware in `begonia-dump/miui/tianma-fw-test/`.
-  The quick test on the phone (copy the Tianma `.zst` over the CSOT name,
-  unbind and bind `spi2.0`, restart `cheip-shell`) was not done yet when
-  this log was written.
-- If the firmware does not fix it, the next checks are the EMI test without
-  the USB cable, a lower SPI clock, or the stock init commands.
+- Tested the Tianma firmware on the phone: copied the Tianma `.zst` over the
+  CSOT name and rebuilt the initramfs with `mkinitfs` (the touch driver
+  probes in the initramfs, so copying the file in `/lib/firmware` alone is
+  not enough after a reboot; unbind and bind of `spi2.0` fails with
+  `missing irq` on 6.16.4). Backed up the CSOT initramfs and boot image
+  first. After the reboot the driver bound again and the touch improved a
+  lot. The raw capture of that boot still has to be analysed.
+- Prepared the packaged fix, not built or tested yet: patch `0132` asks for
+  `novatek/nt36672a_begonia_tianma.bin` in the DTS, and the
+  `firmware-xiaomi-begonia` overlay in `sources/packages/` (commit `ea59e1c`,
+  as in pmaports MR !8852) installs both blobs and lists both for mkinitfs.
+- Rebased `0131` on top of `0129` (the old `0131` failed to apply after
+  `0129`; that was the build failure of the `r112` attempt). Kernel `r112`
+  has the rebased patch and is pending build.
+- 2026-12-28 later: the packaged variant with `0132` (DTS asking for
+  `novatek/nt36672a_begonia_tianma.bin`) always left the touch dead on
+  flashed images (r115, r116 with `.ko.zst`, kernel r116 with `.ko`). The
+  kernel config diff against the working `r111` has nothing touch related,
+  and the packaged Tianma blob is identical to the one from the manual test.
+  `0132` is reverted: the DTS asks for `novatek/nt36672a_begonia_csot.bin`
+  again and the firmware overlay installs the Tianma blob under that CSOT
+  filename (the exact manual test that worked). Kernel `6.16.4-r117`.
+- 2026-12-28 evening: `r118` (kernel `r117` + firmware `r1`, DTB asks for
+  `csot.bin`, initramfs carries only the Tianma blob under that name) still
+  left the touch dead on the phone. SSH over USB (`172.16.42.1`) was
+  working, so I read `dmesg` on the phone: the driver probes, uploads the
+  firmware without errors, IRQ 28 fires, but the parser logs hundreds of
+  `slot N out of range` / `slot N unknown state` lines. Disassembling
+  `novatek-nvt-ts-core.ko` from `kernel-r111.apk` and from `r117` showed
+  the cause: `r111` reads `max_touches*6` bytes and parses from `buf[0]`
+  (the SPI helper reads the status byte in its own transfer); the patch
+  `0129` in the tree for `r115`-`r117` read `max_touches*6+1` and parsed
+  from `buf[1]` (the offset-1 variant the docs warned about). `nvt_ts_irq`
+  was the only function that differed. `0129` is fixed to offset 0 (renamed
+  `0129-input-touchscreen-novatek-nvt-ts-offset0-range-retry.patch`,
+  `novatek-nvt-ts.h` untouched) and `0131` regenerated on top of it; all
+  131 patches apply cleanly to the pristine 6.16.4 tarball. Kernel
+  `6.16.4-r118`.
 
 ## What works on the phone with Cheip OS
 
@@ -112,25 +144,37 @@ Everything else is marked pending. Dates are 2026.
 - Display and graphics session: the Cheip OS session starts and draws after
   the `/run/user/10000` fix. I saw the session stay up with `cheip-shell`
   active and DRM connected.
-- Touch: works very badly (ghost contacts, unreliable edges). Confirmed by
-  the user on the phone with kernel `#112`. The Tianma firmware test is still
-  pending.
+- Touch: works very badly with the CSOT firmware (ghost contacts, unreliable
+  edges; confirmed on the phone with kernel `#112`). With the Tianma blob in
+  the initramfs under the CSOT name (`mkinitfs` test) the touch improved a
+  lot and the user called it good. The packaged variant with `0132` never
+  worked on flashed images; `r117` packages the manual test (Tianma blob
+  under the CSOT filename). The dead touch on flashed images was caused by
+  the offset-1 `0129` in the tree for `r115`-`r117`; kernel `r118` restores
+  the offset-0 parser. Confirmed on the phone with image `r119` (kernel
+  `r118`): the user called the touch great and `touch` is in `works` in
+  `device.json`.
 - Wi-Fi, Bluetooth and flashlight: confirmed by the user on the phone.
 - USB networking and SSH over `172.16.42.1`.
 - Internal storage: the rootfs boots from the `userdata` partition.
-- Camera: does not work.
+- Camera: did not work. Fix written 2026-12-28 (Buffy): missing libcamera packages in pkg/APKBUILD and camera turn; needs a new image and a phone test (see the end).
 - Everything else is untested on Cheip OS: GPU acceleration, audio, modem,
   SMS, mobile data, calls, sensors, rotation, vibration, buttons, battery,
   charging, suspend, NFC, IR, FM radio, GPS, video decode, fingerprint.
 
 ## What is missing / next
 
-- Test the Tianma touch firmware on the phone and check if the ghost
-  contacts and edges improve.
+- Power off: image `r120` (kernel `6.16.4-r119`, full MT6359 sequence in
+  `0134`) is flashed. With the USB cable connected, `/sbin/poweroff` over
+  SSH took the phone off Linux and off USB. The unplugged test on `r120`
+  failed (user report, 2026-12-28: it still does not turn off). Next: ask
+  for a screen photo and the `mt6397-rtc:` dmesg lines (or console) to
+  see which step stops; power off stays in `missing`. Analyse the raw
+  touch capture of the Tianma boot if needed.
 - Run `scripts/first-boot-dump.sh` on the phone and check the units that
   were not verified yet (firmware import, modem chain, audio, battery,
   charging).
-- Rebuild the device package with `cheip-pre-begonia` pkgrel 5 in the image
+- Rebuild the device package with `cheip-pre-begonia` (pkg pkgrel 7) in the image
   (not via a manual fix).
 - Fingerprint: missing and not tested.
 - Restore to Android 11 stock + Magisk + USB debugging whenever a flash is
@@ -138,3 +182,66 @@ Everything else is marked pending. Dates are 2026.
 - The codename was confirmed earlier with `fastboot getvar product`
   (`product: begonia`). `adb shell getprop ro.product.device` could not be
   run again at the end because the phone was not connected.
+
+## Camera fix (2026-12-28, Buffy)
+
+- `pkg/APKBUILD`: `pkgrel` 6; `depends` adds `libcamera libcamera-gstreamer libcamera-ipa`.
+  The shell Camera app needs GStreamer `libcamerasrc` (from `libcamera-gstreamer`);
+  nothing else in the image pulled libcamera in. The sha512 of `shell.env` is updated.
+- `pkg/shell.env`: `CHEIP_CAMERA_TURN=180`. All five sensors have `rotation = <270>`
+  in the device tree (counter-clockwise); `camera.rs` reads it as clockwise.
+- Not tested on the phone yet: needs a new image with these packages.
+  Details in `D:\Documentos\CheipOS\camara-begonia\README.md`; patch in `camera-fix.patch`.
+
+## Performance optimisation (2026-12-28, r335)
+
+- Kernel r115 (was r113/r114, bumped because the build needs zstd in makedepends): CONFIG_DEBUG_INFO_NONE, no ftrace/function tracer, HZ=1000, THP madvise, CONFIG_LRU_GEN + CONFIG_LRU_GEN_ENABLED, CONFIG_ZRAM=y (zstd), CONFIG_MODULE_COMPRESS_ZSTD.
+- cheip-shell.service no longer waits on NetworkManager/ModemManager/bluetooth (now Wants=); deviceinfo_initfs_compression=zstd; cheip-pre-begonia sets vm.swappiness=100, vm.page-cluster=0, vm.vfs_cache_pressure=50, THP madvise (best-effort).
+- Prepared, not built/tested on phone. device.json unchanged.
+
+## Power off: MT6359 full sequence (2026-12-28, kernel r119, image r120)
+
+- History: `0022`/`0133` only cleared PWRHOLD; image `r119` (kernel r118)
+  still left the phone on the console (that test had the USB cable
+  connected). The first `0134` draft (kernel r119 APKBUILD, never built)
+  only unlocked the TMA with the MT6358 key `0x9ca7` and cleared
+  `SDN_DLY_ENB`.
+- Rewritten `0134` (full vendor sequence from LineageOS mt6785
+  `mt_power_off` -> `rtc_bbpu_power_down` -> `hal_rtc_bbpu_pwdn`,
+  addresses from `upmu_6785.h`): EOSC32 clock on and DCXO 32K manual off;
+  32K export off if no RTC GPIO user; alarm cleared (IRQ_EN, PDN2, read
+  IRQ_STA); `BBPU` `0x588` = KEY|CLR|PWREN, `AL_MASK` `0x590` = DOW,
+  trigger and wait for CLR; TMA `0x9ca6` (MT6359P) at `0x3a8`,
+  `SDN_DLY_ENB` (bit 8 of `PSEQ_ELR1` `0xa56`) cleared, TMA locked;
+  `BBPU` |= KEY|RELOAD; trigger; PWRHOLD (`0xa08` bit 0) cleared. A
+  `SYS_OFF_MODE_POWER_OFF_PREPARE` handler reads the charger (`CHR_CON0`
+  `0xa88` bit 0). After PWRHOLD: like `mt_power_off()`, with a charger it
+  resets through TOPRGU (vendor `wdt_arch_reset(0)`, `arch_reset(0,
+  "charger")`: `watchdog@10007000`, bypass-power-key bit of NONRST_REG2
+  cleared, pwrap disabled, SWRST); without a charger it waits up to 1.1 s
+  and resets anyway; if still alive, waits 5 s and returns `NOTIFY_STOP`.
+  Progress messages are `pr_emerg` because the cmdline has `quiet`.
+- Validation and build: 132 patches apply cleanly to the pristine 6.16.4
+  tarball (0 failures, result identical to the edited tree); APKBUILD
+  sha512 updated; kernel `6.16.4-r119` built (19:48) and contains the new
+  `rtc-mt6397.ko`; `pmbootstrap install` (19:49) produced image `r120`:
+  `boot-r120.img` and `xiaomi-begonia-r120.img` in the workspace root,
+  `pmos_root_uuid=bbf66c31-52d3-43e2-bd54-6eb824f20649`,
+  `pmos_boot_uuid=189a147d-0898-4037-a36e-dbc622ec25ac`.
+- Flashed pair r120 in fastboot (serial v8ivduha55lvx8cq, product begonia):
+  userdata 11/11 sparse OK (96.8 s), boot OK, reboot OK at 19:55:33.
+  Phone booted `6.16.4 #120-postmarketos-mediatek-mt6785`; dmesg:
+  `mt6397-rtc mt6359-rtc: MT6359 power-off handler registered (toprgu ok,
+  pwrap ok)`.
+- Phone test with the USB cable connected: `echo 123456 | sudo -S
+  /sbin/poweroff` over SSH printed `Call to PowerOff failed: The name is
+  not activatable` (there is no systemd-logind on the image; `/sbin/reboot
+  -> systemctl` still falls back to the direct syscall, as it did for
+  `reboot bootloader`, which put the phone in fastboot), then SSH port 22
+  closed, `fastboot devices` stayed empty and the phone's USB device
+  disappeared from Windows PnP and did not come back after 1-2 minutes.
+  So with a charger the phone now leaves Linux instead of staying on the
+  fbcon (LK charger mode from the TOPRGU "charger" reset, or power cut).
+  Visual state of the screen with the cable was not seen. The unplugged
+  test on `r120` failed (user report, 2026-12-28: the phone still does
+  not turn off); `poweroff` stays in `missing` in `device.json`.

@@ -10,8 +10,10 @@
 #
 # Verified paths (A9 scan, 2026-12-27, read-only scan of the EEA
 # V12.5.7.0.RGGEUXM vendor.img with scripts/scan-vendor-firmware.py):
-#   found=12, missing=0. All 11 Wi-Fi/BT/WMT/FM/speaker files live directly
-#   in /firmware/<name>; the fingerprint TA lives in /thh/ta/<name>.
+#   found=13, missing=0: the 12 Wi-Fi/BT/WMT/FM/speaker files listed below
+#   live directly in /firmware/<name>; the fingerprint TA lives in
+#   /thh/ta/<name> and this script does NOT import it (begonia-fp reads it
+#   on its own).
 #   /firmware/WMT_SOC.cfg (166), /firmware/soc1_0_patch_mcu_2a_1_hdr.bin (22366),
 #   /firmware/soc1_0_ram_mcu_2a_1_hdr.bin (122904),
 #   /firmware/soc1_0_ram_wifi_2a_1_hdr.bin (197756),
@@ -19,7 +21,8 @@
 #   /firmware/WIFI_RAM_CODE_soc1_0_2a_1.bin (631016), /firmware/wifi.cfg (244),
 #   /firmware/fm_cust.cfg (304), /firmware/mt6631_fm_v1_patch.bin (1028),
 #   /firmware/mt6631_fm_v1_coeff.bin (1092), /firmware/tfa98xx.cnt (646),
-#   /thh/ta/7778c03fc30c4dd0a319ea29643d4d4b.ta (1582965)
+#   /firmware/mono.cnt (12535),
+#   /thh/ta/7778c03fc30c4dd0a319ea29643d4d4b.ta (1582965, not imported)
 # Note: the fastboot-ROM vendor.img is an Android *sparse* image; debugfs
 # needs the raw ext4 image. On the phone this script reads the real
 # partition (already raw ext4), so no conversion is needed there. For
@@ -60,6 +63,7 @@ fm_cust.cfg
 mt6631_fm_v1_patch.bin
 mt6631_fm_v1_coeff.bin
 tfa98xx.cnt
+mono.cnt
 "
 
 FOUND=0

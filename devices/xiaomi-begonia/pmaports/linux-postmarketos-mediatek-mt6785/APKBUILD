@@ -5,7 +5,7 @@ _flavor="postmarketos-mediatek-mt6785"
 _commit=203a993f86cdd71d2936ee0f301f733f5a15afcd
 pkgname=linux-$_flavor
 pkgver=6.16.4
-pkgrel=111
+pkgrel=119
 pkgdesc="Mainline kernel fork for MT6785"
 arch="aarch64"
 _carch="arm64"
@@ -17,6 +17,7 @@ options="!strip !check !tracedeps
 	pmb:kconfigcheck-community
 "
 makedepends="
+	zstd
 	bash
 	bison
 	findutils
@@ -165,8 +166,10 @@ source="
 	0126-media-mediatek-camsv-cacheable-buffers-64-byte-strid.patch
 	0127-media-mediatek-camsv-4640x3472-frames-error-storm-gu.patch
 	0128-media-i2c-s5kgw1-4640x3472-mode-vendor-preview-2x2-b.patch
-	0129-input-touchscreen-novatek-nvt-ts-offset1-range-retry.patch
+	0129-input-touchscreen-novatek-nvt-ts-offset0-range-retry.patch
 	0131-input-touchscreen-novatek-nvt-ts-clamp-coords.patch
+	0133-rtc-mt6397-stop-sys-off-chain-after-PWRHOLD.patch
+	0134-rtc-mt6397-TMA-unlock-and-clear-SDN-DLY-before-PWRHOLD.patch
 	$_extmod.tar.xz
 "
 builddir="$srcdir/linux-$_commit"
@@ -207,7 +210,7 @@ package() {
 
 sha512sums="
 c54b865b4de21b44d056083f29b6023546a449ec26be84c085679d1a16f291a18a20e6bd483daa039e96cbe5e9faa78a30c777056b2df444da40a6c9d7d37f5b  linux-203a993f86cdd71d2936ee0f301f733f5a15afcd.tar.gz
-746366129c366256350a512af6a2ce5dacf700bb56b74bf3ae03328a36d6ad44bd8938522e9490f78db9fc9bd2b334feb20d9cd55c6558b724d9841afdaae691  config-postmarketos-mediatek-mt6785.aarch64
+39303e8dc1d61f14cc54803cda8240dab344eeac7b8b31502f14bcae5601314be31da6d5ae47f92f57153a95cf008e6288a54a89274703561ee0ebb4214b21e5  config-postmarketos-mediatek-mt6785.aarch64
 220ea9ce49e3ac063801fdad5733825bccc36c092993efbe07da4bbfd6ce74f54a94488b3718c1a0273e4ca677a6056f61759a419e9a5e0f6cd2db21ed2b2634  0001-iio-adc-mt6359-auxadc-Apply-realbits-mask-to-all.patch
 1cc17ea9303d2e7af54919976c54fe7147cfd9aac561560ce0d35ca19621c75365eef90e7dd558cb5d107016a4bf5450abc5c9fb7e78db2371ee0535e212ecaf  0002-iio-adc-mt6359-auxadc-Switch-to-IIO_CHAN_INFO_PROCES.patch
 ad24ddf829c3e5056e02e37be904a6d45c50720a2d2a796b9e7b093d8a525a9126c105edc8e2056929bcec09048a080aff7884483043ba1052f6090bb6fb86b7  0003-power-supply-mtk-battery-Import-from-downstream.patch
@@ -336,7 +339,9 @@ fbf131f4ab23b5951cacc5b40f80930edfbf8489ab26483de645a89f4c68532b7cfac3aef3817b32
 adbf4fb475af9a253f41b1bfb7b9993fb42edfa02c9ecdac5ec9c9f56d507b51feb61ee69b524144636fc5f8312567edc0a1dece31dc4e62b6bf8129141d4ead  0126-media-mediatek-camsv-cacheable-buffers-64-byte-strid.patch
 e3e6169bf42d8a46646f6578ed8e977a3c63a7ff6c8e569eddae6e85e198a74d33782d0abe719cd2172d939c62fb61de95e4e9544845b2cb9f3c6f35b95708b1  0127-media-mediatek-camsv-4640x3472-frames-error-storm-gu.patch
 f83c32625fa2d39d1f5daa6d64b153060101563cce1ab269806a38999625f501e53f2f12331a39330601d1398f3b8824ce8fc0f4dba9d481b318bb907ad7e605  0128-media-i2c-s5kgw1-4640x3472-mode-vendor-preview-2x2-b.patch
-8b308d8072ad4e6ab1ff5d3d9a59ec9ae4f2e4cbf9f61741b9d274faba0e574805e031e706903c1edc4b63328a1e9816c3988ae86d5a1862f8403c26e3c25d06  0129-input-touchscreen-novatek-nvt-ts-offset1-range-retry.patch
-	ee27961914c7865e662593ef444b10fb03ef05d3f4b56efa83715394157a12656ba122ad54aadd1a1daf5df3d7192c62d4265044c868eece249ee2854fe47420  0131-input-touchscreen-novatek-nvt-ts-clamp-coords.patch
+602a8de63d7287608e4ba08c1e20bd2a777d26ab74bf5bee2c96fe431fda88d33d60837dc419437fbf1e2f8e4d84bc10b858f5d6c8211cefd19a7e0b2b7d5294  0129-input-touchscreen-novatek-nvt-ts-offset0-range-retry.patch
+aaa6a55e7deedd51b65bdaecbf52a371dec05d1b006339ad2495b4729c5df78c0e914ece61129c72b52ded17ac2a91a001ae34b1d0c6302cdcec2fcbd2e8e11c  0131-input-touchscreen-novatek-nvt-ts-clamp-coords.patch
+332c85bf70b558a9607281e5e07734807332fdc70f77e157f2c8ec10e39143703f17a36ec94df84cf5699e4dd8f6836dd07a4aa593f79f47afc8920213d070a2  0133-rtc-mt6397-stop-sys-off-chain-after-PWRHOLD.patch
+26aee6173d1ca426725cffe80b4c4beac88672f52502a1daee96b982edf2fc86b6b9fa56cd7f79bb16ba98d5135b947fa1cbc5951407bba1fccac206da5c861d  0134-rtc-mt6397-TMA-unlock-and-clear-SDN-DLY-before-PWRHOLD.patch
 38c02a195bf49670a3e12c6e6c6bd80ea865e3d2d428ef878f68c8d682ef25c5eafa76e94532500ff32d5d7c9db798b89b6e2e8d242047e7e39f1a995c08492a  begonia-extmod-20261226.tar.xz
 "

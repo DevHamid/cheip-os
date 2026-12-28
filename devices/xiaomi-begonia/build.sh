@@ -23,6 +23,14 @@
 #                             (A13): mesa modemmanager libcamera iio-sensor-proxy.
 #                             Set =0 to skip. See README A10 notes.
 #   BEGONIA_BUILD_LIBFPRINT=1 Include libfprint (begonia_fpc) in patched builds.
+#   BEGONIA_BUILD_FIRMWARE=1  Copy firmware-xiaomi-begonia from sources/packages/
+#                             into $APORTS/device/testing by INJECTION. It pins
+#                             mt6785-mainline/firmware commit ea59e1c (pkgver
+#                             20260617) and installs the Tianma blob under the
+#                             CSOT filename the DTB asks for (the manual test
+#                             that worked on the phone; patch 0132 was reverted).
+#                             No blob is in this repo: abuild downloads it.
+#                             Default 1. Set =0 to skip.
 #   BEGONIA_FW_DIR=<dir>      Optional LOCAL folder (outside git!) with
 #                             extracted MIUI firmware/chroots (see firmware/).
 #                             Never set in public CI; CI images ship without
@@ -82,7 +90,7 @@ if [ -d "$D/device-xiaomi-begonia" ]; then
 	cp -r "$D/device-xiaomi-begonia" "$TESTING/"
 fi
 
-# 2. Kernel package (Linux 6.16.4 + 131 patches + out-of-tree extmod tarball)
+# 2. Kernel package (Linux 6.16.4 + 131 patch files (0001- to 0133-, no 0130, no 0132) + out-of-tree extmod tarball)
 rm -rf "$K"
 cp -r "$D/pmaports/linux-postmarketos-mediatek-mt6785" "$TESTING/"
 cp "$D/kernel/config-postmarketos-mediatek-mt6785.aarch64" "$K/"
@@ -170,6 +178,20 @@ if [ "${BEGONIA_BUILD_PATCHED:-1}" = "1" ]; then
 		cp -r "$D/sources/packages/libfprint" "$MAIN/"
 		BUILD_PKGS="$BUILD_PKGS libfprint"
 	fi
+fi
+
+# 4b. (default on) Tianma touch firmware overlay. Pins firmware-xiaomi-begonia to
+# mt6785-mainline/firmware commit ea59e1c (the one with
+# novatek/nt36672a_begonia_tianma.bin.zst) and installs the Tianma blob as
+# nt36672a_begonia_csot.bin.zst (the filename the DTS asks for): this is the
+# manual initramfs test that worked on the phone (touch went from ghosting /
+# dead edges to working well). Patch 0132 (DTS asking for the Tianma name) was
+# reverted because the packaged variant never made the touch work. The tarball
+# is fetched by abuild and checked by sha512; no proprietary blob is stored here.
+if [ "${BEGONIA_BUILD_FIRMWARE:-1}" = "1" ] && [ -d "$D/sources/packages/firmware-xiaomi-begonia" ]; then
+	rm -rf "$TESTING/firmware-xiaomi-begonia"
+	cp -r "$D/sources/packages/firmware-xiaomi-begonia" "$TESTING/firmware-xiaomi-begonia"
+	BUILD_PKGS="$BUILD_PKGS firmware-xiaomi-begonia"
 fi
 
 # 5. Verify the pinned kernel tarball, checksums and build

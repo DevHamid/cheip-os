@@ -8,7 +8,7 @@
 # Maintainer: vicentolabs <vicentolabs@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-begonia
 pkgver=0.1.0
-pkgrel=5
+pkgrel=8
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 8 Pro (begonia): shell environment and device settings"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -17,7 +17,11 @@ license="GPL-3.0-or-later"
 # PipeWire (not PulseAudio): begonia-support requires
 # postmarketos-base-ui-audio-backend-pipewire; session launcher follows
 # oneplus-lemonade (pipewire + pipewire-pulse + wireplumber user services).
-depends="cheip-shell postmarketos-ui-cheip e2fsprogs-extra postmarketos-base-ui-audio-backend-pipewire"
+# libcamera: the shell Camera app uses GStreamer libcamerasrc.
+# sources/packages/libcamera adds the CAMSV pipeline, the five sensors
+# and the software ISP tuning (libcamera-ipa: s5kgw1.yaml etc.).
+depends="cheip-shell postmarketos-ui-cheip e2fsprogs-extra postmarketos-base-ui-audio-backend-pipewire
+	libcamera libcamera-gstreamer libcamera-ipa"
 source="shell.env cheip-shell.service begonia-import-firmware.service cheip-session-begonia cheip-pre-begonia 90-cheip-begonia.rules begonia-import-firmware.sh"
 options="!check"
 
@@ -41,11 +45,11 @@ package() {
 
 
 sha512sums="
-1235ea6e9cba2ee8b490382f43d9122e07812530958f984bfe9b5f4b395d63ad37b0a6a09aff566b4bde46605682194467e316729e415ba9891c6a18da89f880  shell.env
-174de29d736ab5d95681de0c277a119bca7d81eb4abfe372c9ac637cde6e69e81505e37644cbbf3e54e8b9166c566d9ea38f4f524facebd593e94a2d7228c3ac  cheip-shell.service
+baaf1fbad9b43585c345d921511c847064428a42d65bf98fe33b2c7ff33acd205ab914474841b31a6b84a318fb688c56b54b137216483d88225fa5e85ca2e191  shell.env
+3f6d488aeb32e61bf698df8899c3f43a0a6878639613a0ed803b2b1d707f05da104681e8b775339058c872328e771759cc17eb72311ce9bffc13f4ac535f7ae0  cheip-shell.service
 12d2239de3987138a78284d432a068b2bf284f719998c5158154d899593f20a5d345851ed7722692f3431fcbcb76b8344f1cace9212e8069ccb4861cbf54e3e6  begonia-import-firmware.service
 5cc10f23da7ae66678e7cb5bb272829b8816941a81572c73609f06ebabc1a4f04785bba35c595cff8caa137315e384f4cfe4d4031f5797a8f06db9472a6d8213  cheip-session-begonia
-468b44645bc4708d32385ed403992c2114672d383ebe97d85fdfc8953a37c014697f4e550d1f51fed468b1c4af915fb6223cb3ff44994b3e26ece4c2601d7e2c  cheip-pre-begonia
+db594c12b9d3721d1212769c7d3988274aa70e107966da6c8fa7c2198ce7b5319f6ac9012d4aa3d3aad72b62b177fb6514a2be9b23367d42c98c0bee0815fa8a  cheip-pre-begonia
 0428ebf8dadc3f5a011d2fee350cf7026c980d5bc0435af3af7a86d257bfb2d05fafe2954dd25cdedc96e56271c7e1d666e1dc6422e3771e591dc2b79c7e8eb9  90-cheip-begonia.rules
-249fb96b3bb84ebd0acce81889965eb7c02752515c656f906770a813cc73cbe2153a02630caaaced11b84dd2afc83ecfa2750970d6df4f51c408f3f09e3f5c18  begonia-import-firmware.sh
+27211d9f6f25be6923c62d2c0e8f30c8a7ae71277915d8533204e38bbd170f0735453014738103592f2861dacee933d0201cd4b5c56af8416bbec2776464764f  begonia-import-firmware.sh
 "

@@ -1,7 +1,8 @@
 [Unit]
 Description=Cheip OS Shell (Xiaomi Redmi Note 8 Pro)
-After=systemd-user-sessions.service NetworkManager.service ModemManager.service bluetooth.service begonia-import-firmware.service
-Wants=begonia-import-firmware.service
+# Optimisation (r335): the shell must appear even if the modem/network stack is slow, NM/MM/bluetooth now only Wants.
+After=systemd-user-sessions.service begonia-import-firmware.service
+Wants=begonia-import-firmware.service NetworkManager.service ModemManager.service bluetooth.service
 Conflicts=greetd.service phosh.service plasma-mobile.service getty@tty1.service
 
 [Service]

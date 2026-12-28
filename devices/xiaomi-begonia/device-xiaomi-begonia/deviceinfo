@@ -32,3 +32,6 @@ deviceinfo_flash_sparse="true"
 
 # Required for devices using UFS as storage (instead of e.g. eMMC)
 deviceinfo_rootfs_image_sector_size="4096"
+
+# Faster boot: zstd initramfs (supported by pmbootstrap: zstd|lz4|lzma|gzip|none)
+deviceinfo_initfs_compression="zstd"

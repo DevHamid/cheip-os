@@ -14,7 +14,8 @@
     "bluetooth",
     "flashlight",
     "usb",
-    "storage"
+    "storage",
+    "touch"
   ],
   "missing": [
     "gpu",
@@ -39,9 +40,8 @@
     "camera-rear",
     "camera-front",
     "fingerprint",
-    "video-decode",
-    "touch"
+    "video-decode"
   ],
   "install": "fastboot",
-  "notes": "Port in progress on my own phone (begonia_eea, 6 GB RAM, unit with a Tianma panel, MIUI 12.5.7.0.RGGEUXM before install). Tested on Cheip OS 0.6.46 (prebuilt shell aarch64) with kernel 6.16.4-r109 / r111. Works on my phone: display and cheip-shell session, Wi-Fi, Bluetooth, flashlight, USB networking with SSH, and the rootfs boots from userdata. Touch stays in missing until it is usable: the Novatek IC reports ghost contacts and the edges are unreliable, and the Tianma touch firmware test is still pending. Camera does not work. Everything else is untested on Cheip OS and stays in missing; fingerprint is missing and not tested. Nothing here is copied from the Redmi 9C NFC or any other device. Base work: darkonline/nura-xiaomi-begonia beta 0.109.128 (mainline Linux 6.16.4 with patches, out-of-tree MediaTek modules, begonia-support, patched packages); repo code MIT, kernel and modules GPL-2.0-only. See PROGRESS.md for the full log."
+  "notes": "Port in progress on my own phone (begonia_eea, 6 GB RAM, unit with a Tianma panel, MIUI 12.5.7.0.RGGEUXM before install). Tested on Cheip OS 0.6.46 (prebuilt shell aarch64) with kernel 6.16.4-r109 / r111. Works on my phone: display and cheip-shell session, Wi-Fi, Bluetooth, flashlight, USB networking with SSH, the rootfs boots from userdata, and the touchscreen (confirmed on kernel 6.16.4-r118, image r119: Tianma blob installed under the CSOT filename the DTB asks for, with patch 0129 parsing the frame from offset 0, 0131 clamping edges and 0133 in the kernel). Power off: patch 0134 (kernel 6.16.4-r119, image r120) runs the full vendor MT6359 sequence and the TOPRGU charger reset; with the USB cable connected, poweroff takes the phone off Linux and off USB, but the unplugged test on r120 failed (the phone still does not turn off), so power off stays in missing. Camera does not work. Everything else is untested on Cheip OS and stays in missing; fingerprint is missing and not tested. Nothing here is copied from the Redmi 9C NFC or any other device. Base work: darkonline/nura-xiaomi-begonia beta 0.109.128 (mainline Linux 6.16.4 with patches, out-of-tree MediaTek modules, begonia-support, patched packages); repo code MIT, kernel and modules GPL-2.0-only. See PROGRESS.md for the full log."
 }
