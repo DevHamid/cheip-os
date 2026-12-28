@@ -20,7 +20,7 @@
 maintainer="team/alpine-desktop <achill@achill.org>"
 pkgname=mesa
 pkgver=26.3.3
-pkgrel=101
+pkgrel=102
 pkgdesc="Mesa DRI OpenGL library (wayne: MR 45483 CP_BLIT fix)"
 url="https://www.mesa3d.org"
 arch="all"
@@ -134,12 +134,11 @@ x86*|loongarch64)
 	subpackages="
 		$subpackages
 		$pkgname-vulkan-intel:_vulkan
-		$pkgname-vulkan-nouveau:_vulkan
 		$pkgname-vulkan-virtio:_vulkan
 		"
 	;;
 aarch64)
-	_vulkan_drivers="$_vulkan_drivers,asahi,broadcom,freedreno,imagination,intel,nouveau,panfrost,virtio"
+	_vulkan_drivers="$_vulkan_drivers,asahi,broadcom,freedreno,imagination,intel,panfrost,virtio"
 	subpackages="
 		$subpackages
 		$pkgname-vulkan-asahi:_vulkan
@@ -147,7 +146,6 @@ aarch64)
 		$pkgname-vulkan-freedreno:_vulkan
 		$pkgname-vulkan-imagination:_vulkan
 		$pkgname-vulkan-intel:_vulkan
-		$pkgname-vulkan-nouveau:_vulkan
 		$pkgname-vulkan-panfrost:_vulkan
 		$pkgname-vulkan-virtio:_vulkan
 		"
