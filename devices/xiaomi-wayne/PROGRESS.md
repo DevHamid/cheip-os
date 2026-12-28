@@ -5607,3 +5607,67 @@ files are byte-identical to the ones the old working commit 773c22f6 shipped.
 NOT verified on device (needs an image rebuild): the live check after the next
 flash is - dmesg has no `Unable to load a512_zap` and no `gpu hw init failed`,
 `eglinfo` reports Adreno (FD512), `/lib/firmware/a512_zap.mbn` exists.
+
+## 28 December 2026 - fast charge: root cause is a disabled HVDCP, fix in kernel patch 0027 (card fastchg)
+
+**What the phone reports on 0.6.46 (image built from the 26-patch kernel).**
+`/sys/class/power_supply/pm660-charger` binds `qcom-smbx-charger`
+(`drivers/power/supply/qcom_smbx.c`); `usb_type` = `Unknown SDP [DCP] CDP`
+(bracketed DCP = the active one), `current_max` = 975000, `current_now` ≈ 925000
+µA, `voltage_now` ≈ 4550000 µV → **~4.3 W**. The wall adapter is a QC source;
+the charger never asks it for 9 V.
+
+**OBSERVATION - the 5 V rail is the wall, not a software limit.** The input
+limit is the one writable knob (`smb_set_current_limit` → `USBIN_CURRENT_LIMIT_CFG`
+0x370, `qcom_smbx.c:567`), but AICL owns the real number: `ICL_STATUS` (0x607)
+read 0x27 = 39 × 25000 = **975 mA** while `USBIN_CURRENT_LIMIT_CFG` was written
+to 60 = 1.5 A (the DCP default `DCP_CURRENT_UA`). Live test on the phone
+(regmap via `/sys/kernel/debug/regmap/0-00/registers`):
+`echo 3000000 > current_max` changed nothing - 24 s of sampling held
+`current_max` 975000, `current_now` 925502 µA, `ICL_STATUS` 0x27. Restored to
+1.5 A afterwards. So raising the cap does not raise power at 5 V; the port sags
+at ~0.93 A. More power needs **voltage**, i.e. Quick Charge.
+
+**OBSERVATION - the PMIC's HVDCP is off.** `USBIN_OPTIONS_1_CFG` (0x362) = 0x19:
+`HVDCP_EN_BIT` (bit 2), `HVDCP_AUTONOMOUS_MODE_EN_CFG_BIT` (bit 5) and
+`HVDCP_AUTH_ALG_EN_CFG_BIT` (bit 6) all clear. `qcom_smbx.c` init sequence
+explicitly writes `{ USBIN_OPTIONS_1_CFG, HVDCP_EN_BIT, 0 }` (`:910`), and
+`APSD_STATUS` (0x307) = 0x01 (only DTC done; `QC_CHARGER_BIT` clear),
+`APSD_RESULT_STATUS` (0x308) = 0x02 (OCP bit → mapped to DCP; no QC bits).
+So the adapter is never offered a QC handshake and stays at 5 V. The driver also
+hardcodes the battery-side fast-charge current to 1.95 A
+(`FAST_CHARGE_CURRENT_CFG` 0x61 = 0x4e = 78 × 25000, `:1200`), which caps what
+a 9 V step could deliver, and the Type-C TCPM driver in the tree
+(`drivers/usb/typec/tcpm/qcom/`) matches only `qcom,pm8150b-typec` /
+`qcom,pmi632-typec` - **not** PM660 - so there is no PD path either
+(`CONFIG_TYPEC_QCOM_PMIC=y` but no DT node / compatible; `qcom,pmic-typec` is
+registered but binds nothing).
+
+**Root cause (INFERENCE, strong):** mainline `qcom_smbx.c` disables HVDCP, so a
+QC3.0 adapter stays at 5 V/1 A and AICL holds ~4.3 W instead of the ~18 W the
+stock Android firmware negotiated. The "charge loop" that writes `current_max`
+every pass (see `cheip-shell.initd`) can never fix this: it only moves the
+5 V cap.
+
+**Fix (patch 0027, device-only):** enable HVDCP in the driver init sequence
+(`HVDCP_EN_BIT | HVDCP_AUTONOMOUS_MODE_EN_CFG_BIT`, matching downstream
+`smb2_hvdcp_init`), treat the APSD QC bits as DCP so `usb_type` stays correct,
+and make the two current limits DT knobs so each board can tune them:
+`qcom,fastchg-current-ma` (battery side, default 1950, clamps to the 8-bit
+field) and `qcom,usb-icl-ua` (input cap, default = the battery's
+constant-charge current). `sdm660-xiaomi-wayne.dts` sets 3000 mA and 2000000 µA
+(9 V × 2 A = 18 W). A 5 V-only adapter is unaffected (HVDCP times out, AICL
+still backs the input down).
+
+**Verified offline:** patch applies cleanly with `git apply` on
+`v7.2.15-sdm660` + the chain that touches the same files (0001, 0005, 0011,
+0017, 0025) and reproduces the intended file bytes exactly. Kernel config needs
+no change: `CONFIG_CHARGER_QCOM_SMB2=m` (the `qcom-smbx-charger` driver) is
+already built in.
+
+**Still OPEN (needs the owner's hands):** rebuild an image from the 27-patch
+kernel, flash, then with a QC3.0 wall charger measure `voltage_now` (should step
+to ~9 V) and `current_now` (input ~2 A → ~18 W) on
+`/sys/class/power_supply/pm660-charger`. If `voltage_now` stays ~5 V the
+adapter is not QC-capable or the handshake needs `HVDCP_AUTH_ALG_EN_CFG_BIT`
+too - the patch deliberately leaves that bit alone.

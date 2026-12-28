@@ -1840,3 +1840,30 @@ MAC, IPA, camera and flash entries are all present inside the published file.
 The zip replaces the boot and system images only. The data partition is never
 written by a sideload, so nothing you have stored on the phone is touched. The
 owner flashes it by hand this time.
+
+## 28 December 2026 - the fast-charging fix is prepared (image 0.6.47 will carry it)
+
+The phone was charging at about **1 A and 4.3 W** - the same as a slow USB
+brick - even though your Quick Charge 3.0 wall charger is rated for ~18 W. I
+proved why on the phone itself: the new mainline kernel never asks the charger
+for the higher 9 V that Quick Charge uses. The PMIC's "high-voltage" mode
+(HVDCP) is switched off by the upstream driver, so the wall charger just sits at
+its default 5 V and the phone's safety limiter holds it at ~1 A. Raising the
+limit by hand did nothing - I wrote 3 A into the charger and it kept drawing the
+same 0.93 A, because at 5 V that is all the adapter will give. More power needs
+more voltage, and more voltage needs the QC handshake the kernel was not
+performing.
+
+The fix (kernel patch 0027) turns Quick Charge back on: the charger now
+negotiates 9 V with a QC adapter, and the current limits are raised to 3.0 A
+into the battery and 2.0 A from the wall (9 V x 2 A = 18 W). Both are small
+tuning knobs in the board file, so a later image can dial them down if the
+phone ever gets warm while charging - the kernel driver has no thermal
+throttling of its own yet. A plain 5 V charger is unaffected.
+
+What I could not do from here is see the watts on a real charger: that needs
+the new image flashed and the owner to plug in the QC charger. After the next
+update, check the charging screen or run
+`cat /sys/class/power_supply/pm660-charger/voltage_now` - it should read about
+**9000000** (9 V) with a QC 3.0 wall charger, and the battery should visibly
+fill several times faster.
