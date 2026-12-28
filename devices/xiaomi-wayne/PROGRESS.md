@@ -5551,3 +5551,89 @@ artifact (not just in the tree): `local-mac-address` x1 (0025 wifi MAC),
 (sideload writes boot + system only; userdata untouched).
 
 Flash not performed by CI: the owner downloads and flashes it by hand.
+
+## 28 December 2026 — PM660L flash LED front/rear audit: DT mapping is correct, no swap (flashled card)
+
+**Task.** Owner reports the rear flashlight request lights the FRONT LED. Audit
+patch `0011-arm64-dts-qcom-wayne-enable-pm660l-flash-led.patch` (led-0 = sources
+`<1 2>` label `flash_rear`, led-1 = source `<3>` label `flash_front`) against the
+driver, the vendor wayne board file, the live phone, and the physical LED count.
+
+**Vendor wayne board file (authoritative, `xiaomi/longcheer/wayne/wayne-camera-sensor-mtp.dtsi`).**
+- `led_flash0: qcom,camera-flash@0` -> `qcom,flash-source = <&pm660l_flash0 &pm660l_flash1>`,
+  `qcom,torch-source = <&pm660l_torch0 &pm660l_torch1>` (channels 0+1).
+- `led_flash1: qcom,camera-flash@1` -> `qcom,flash-source = <&pm660l_flash2>`,
+  `qcom,torch-source = <&pm660l_torch2>` (channel 2).
+- `qcom,camera@0` (cell-index 0, mount 90, sensor-position 0) -> `led_flash0`
+- `qcom,camera@1` (cell-index 1, mount 90, sensor-position 0) -> `led_flash0`
+- `qcom,camera@2` (cell-index 2, mount 270, sensor-position 1 = FRONT) -> `led_flash1`
+
+So the two rear cameras (position 0) use channels 0+1 and the front camera uses
+channel 2 — exactly what 0011 models (sources `<1 2>` = rear, `<3>` = front).
+
+**Vendor PM660L ids and switch masks (`pm660l.dtsi`, `leds-qpnp-flash-v2.c`).**
+`pm660l_flash0/1/2` carry `qcom,id = <0>/<1>/<2>`; the downstream driver uses
+`addr_offset = id` with `FLASH_LED_REG_SAFETY_TMR(base+0x40)` /
+`FLASH_LED_REG_TGR_CURRENT(base+0x43)`, so id 0/1/2 = registers 0x40/0x41/0x42.
+`pm660l_switch0 { qcom,led-mask = <3>; }` (bits 0+1 = the rear dual-tone pair,
+ganged) and `pm660l_switch1 { qcom,led-mask = <4>; }` (bit 2 = the front LED).
+The masks confirm rear = LED1+LED2 (two LEDs, dual-tone) and front = LED3 (one LED).
+
+**Mainline driver mapping (`leds-qcom-flash.c`).** `qcom_flash_register_led_device`
+reads `led-sources`, validates 1..max_channels, then `led->chan_id[i] = channels[i] - 1`;
+`mvflash_3ch_regs` uses `REG_FIELD_ID(0x40,0,7,3,1)` (CHAN_TIMER at 0x40+chan),
+`REG_FIELD_ID(0x43,0,6,3,1)` (ITARGET at 0x43+chan), `REG_FIELD(0x4c,0,2)` (CHAN_EN).
+So mainline source N == vendor id N-1 == register 0x40+N-1. **No inversion**:
+sources `<1 2>` = LED1+LED2 = rear pair, `<3>` = LED3 = front.
+
+**Mainline convention for sibling sdm660 devices.** `sdm660-bbry-common.dtsi` and
+`sdm670-google-common.dtsi` gang `<1>,<2>` for the rear dual-tone flash;
+`sdm636-xiaomi-whyred-common.dtsi` uses `<1>` and `<2>` as two single-channel
+flash LEDs; `sdm660-xiaomi-lavender-common.dtsi` gangs `<1>,<2>`. All agree the
+rear pair is channels 1+2. jasmine (Mi A2) has no flash node.
+
+**Live phone (0.6.46, kernel 7.2.15-sdm660, serial 884402d / wayne — identity gated).**
+```
+ls /sys/class/leds/  -> flash_front  flash_rear  mmc1::
+uevent flash_rear: OF_NAME=led-0 OF_FULLNAME=.../led-controller@d300/led-0
+uevent flash_front: OF_NAME=led-1 OF_FULLNAME=.../led-controller@d300/led-1
+/proc/device-tree .../led-controller@d300/led-0:
+  label=flash_rear  led-sources=00000001 00000002  (channels 1,2)
+  led-max-microamp=000927c0 (600000) flash-max-microamp=001e8480 (2000000) timeout=00138800 (1280000)
+.../led-controller@d300/led-1:
+  label=flash_front  led-sources=00000003  (channel 3)
+  led-max-microamp=000493e0 (300000) flash-max-microamp=0007a120 (500000) timeout=00138800
+flash_rear: max_brightness 255 max_flash_brightness 2000000 flash_timeout 1280000 brightness 0
+flash_front: max_brightness 255 max_flash_brightness 500000 flash_timeout 1280000 brightness 0
+```
+The live DT and sysfs match 0011 exactly: `flash_rear` = channels 1+2 (2 A flash,
+600 mA torch), `flash_front` = channel 3 (500 mA flash, 300 mA torch). Labels are
+derived from the DT `label`, so there is no sysfs-vs-DT naming inversion.
+
+**Conclusion (INFERENCE on the swap, OBSERVATION on the DT).** The DT mapping in
+0011 is correct: `flash_rear` already drives the rear dual-tone pair (LED1+LED2)
+and `flash_front` drives the front LED (LED3). There is no front/rear swap at the
+DT or driver level; the rear needs two channels (it is dual-tone) and the front
+one, so swapping the sources would make the rear a single-tone LED — impossible.
+The owner's symptom is instead consistent with the Cheip shell's single
+"Flashlight" toggle selecting `flash_front` (the front LED), which sorts first in
+`/sys/class/leds` (`flash_front` < `flash_rear`): the shell (`/usr/bin/cheip-shell`,
+system/) globs `/sys/class/leds` for a name containing "flash" (`strings` shows
+`/sys/class/leds`, `smbb-torch`, `flash`) and drives `brightness` on it. That is a
+system/ (shell) bug, not a device DT bug: the correct fix is to make the shell's
+torch pick `flash_rear`, which a device-only PR cannot carry. **No DT change is
+correct or needed; making one would mislabel the physical LEDs.**
+
+**Chain apply (offline, temp worktree of kernel-src at v7.2.15-sdm660, removed).**
+24 of 25 `devices/xiaomi-wayne/kernel/*.patch` applied in numeric order with
+`git apply --whitespace=nowarn`; 0011 applied cleanly (its `flash_rear`/`flash_front`
+nodes present in the resulting `sdm660-xiaomi-wayne.dts`). The single failure,
+`0024-media-qcom-camss-vote-vfe-mem-interconnect-on-sdm660.patch`, is a byte-identical
+duplicate of `0019-media-qcom-camss-vote-vfe-mem-interconnect-on-sdm660.patch`
+(verified: identical except `index` lines) and applies cleanly on a pristine base —
+a pre-existing repo hygiene issue, unrelated to 0011.
+
+**Blocked.** Physical front/rear LED confirmation is owner-only after the next
+flash (the owner must eyeball which LED lights when the Flashlight toggle is
+used). The actual code fix is in system/ (cheip-shell torch device selection),
+not devices/xiaomi-wayne/, so it is out of this card's device-only scope.

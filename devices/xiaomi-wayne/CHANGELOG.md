@@ -1824,3 +1824,21 @@ MAC, IPA, camera and flash entries are all present inside the published file.
 The zip replaces the boot and system images only. The data partition is never
 written by a sideload, so nothing you have stored on the phone is touched. The
 owner flashes it by hand this time.
+
+## 28 December 2026 — the flashlight lights the wrong LED, but not for the reason it seemed
+
+The owner reported that turning on the rear flashlight lights the front LED
+instead. The kernel part that enables the PM660L flash LEDs was checked against
+the phone maker's own board description, the LED driver, and the live phone.
+The kernel is wired correctly: the "rear" LED node drives the two rear LEDs (the
+rear flash has two bulbs, warm and white) and the "front" node drives the single
+front bulb. It cannot be the other way round, because the rear has two bulbs and
+the front has one, so any swap would give the rear a single bulb.
+
+The symptom instead points to the phone's own interface: its single "Flashlight"
+button picks the front LED (which sorts first among the flash lights in the
+system). That is an interface fix, not a kernel fix, so it is recorded here and
+the interface change will be a separate pull request. Nothing in this change
+touches the kernel; this is an audit note. The real proof is still a physical
+one: after the next flash, the owner should look at the phone to see which bulb
+the Flashlight button lights.
