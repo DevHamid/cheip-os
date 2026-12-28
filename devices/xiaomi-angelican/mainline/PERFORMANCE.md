@@ -144,9 +144,11 @@ Same commands before and after each phase. One change per build.
 
 ### Phase 5: GPU and UI path
 
-- Kernel: `drm/imagination` with `slc_bypass` and `mmu_slc_bypass`,
-  synchronous MMU flush, `wmb()` after firmware page-table writes; do
-  not enable `fw_dm_overlap_disable` or `active_pm_ms=1000`.
+- Kernel: the GE8320 fixes are applied in
+  `0002-powervr-ge8320-mt6765.patch` (automatic SLC bypass for
+  `mediatek,mt6765-gpu`, MMU page SLC bypass, synchronous MMU flush when
+  jobs are submitted, 500 ms autosuspend). They are not tested on this
+  phone. Do not enable `fw_dm_overlap_disable` or `active_pm_ms=1000`.
 - GPU DVFS: OPP table with VCORE vote (stock table starts at 400 MHz /
   650 mV, 500 MHz / 700 mV, 680 MHz / 800 mV; Simlalsy reports
   450 MHz / 900 mV stable on MT6762G). Test each step on this G35 phone
@@ -167,8 +169,9 @@ Same commands before and after each phase. One change per build.
 
 ## What I would do first with the phone in hand
 
-1. Boot the 7.4 gadget image and capture the baseline numbers.
-2. Apply the GE8320 `drm/imagination` workarounds and test at 400 MHz.
+1. Boot the 7.4 GPU gadget image and capture the baseline numbers.
+2. Test the GE8320 `drm/imagination` workarounds at 400 MHz against the
+   image without them.
 3. Bring up the ICNL9911C panel and touch driver.
 4. Only then run phases 2 to 4, one build per change.
 

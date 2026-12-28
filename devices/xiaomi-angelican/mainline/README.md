@@ -55,6 +55,19 @@ here; the kernel package notes for them are in
   and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It goes on top of
   the 13 dandelion patches. The defconfig is not in the patch; copy it to
   `.config`.
+- `0002-powervr-ge8320-mt6765.patch`: the GE8320 `drm/imagination`
+  workarounds from Simlalsy's dandelion 7.3.8 patch, adapted to 7.4. It
+  adds automatic SLC bypass and MMU page SLC bypass for
+  `mediatek,mt6765-gpu` (the GPU node in this DTS already uses that
+  compatible), a synchronous MMU flush when jobs are submitted, and a
+  500 ms runtime autosuspend delay. It also adds optional
+  `core_clk_mhz`, `core_mv`, `active_pm_ms`, `fw_disable_clkgating`,
+  `fw_dm_overlap_disable`, `slc_bypass`, `mmu_slc_bypass` and
+  `axi_ace_mode` parameters; I pass none of them, so the default is no
+  clock or voltage change. The patch does not repeat the 7.3.8
+  `pvr_hwrt.c` hunk (7.4 already has the single-macrotile v1 layout) or
+  the `pvr_vm_mips.c` `wmb()` hunks (dandelion patch 0011 already has
+  them).
 
 ## Build
 
@@ -76,6 +89,7 @@ so link or copy it there too.
 cd ~/CheipOS/angelican/mainline-kernel
 for p in /tmp/dand/devices/xiaomi-dandelion/kernel/00*.patch; do patch -p1 < $p; done
 patch -p1 < ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
+patch -p1 < ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/0002-powervr-ge8320-mt6765.patch
 cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 Image mediatek/mt6765-xiaomi-angelican.dtb
@@ -85,32 +99,37 @@ make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch
 
 Build of 2026-12-28 on WSL with `aarch64-linux-gnu-gcc` 13.3.0: RC=0
 after the firmware files were in place; this build has the panel and touch
-nodes corrected to the Chipone ICNL9911C that the phone logs show.
+nodes corrected to the Chipone ICNL9911C that the phone logs show, and the
+GE8320 `drm/imagination` fixes from patch 0002.
 
 - `arch/arm64/boot/Image`: 29 042 696 B, sha256
-  `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`,
+  `837aa52126a06ee9f89183562609ad6b1e846c8e91c9ab7cbb2cfcec100243e4`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
 - `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 722 B,
   sha256 `378f25ebea34c3d1eb1eb9cf23fe15b9b44afdc2863f6e9df896d93de2e94de6`.
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
   `chipone,icnl9911c`, `chipone,icnl9911c-touch` and
   `chipone-tddi-truly.bin`, with touch on GPIO0 (IRQ) and GPIO174 (reset).
-- Patch `0001` applies clean with `patch -p1` on `00bf501...` plus the 13
-  dandelion patches.
+- Patch `0001` and patch `0002` apply clean with `patch -p1` on
+  `00bf501...` plus the 13 dandelion patches.
 
 ## Not tested on hardware
 
-I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `04830ced1cbcd3599ff7412e2dc2ab5bc9a504eaea44c73c422ee1883c2b759e`,
+I packed a test boot image and I did not flash it: `boot-mainline-7.4-gpu-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `dd4cef3a38ee1b281a7fda9e05950d1412fd7a6b0b36e04ac129d5a4527ee179`,
 Android header v2, 2048 B pages, base `0x40000000`, kernel offset
 `0x00080000`, ramdisk offset `0x11b00000`, tags/dtb offset `0x07880000`.
-It holds the `7.4.0-rc7-mt6765+` Image (29 042 696 B), the Alpine test
+It holds the `7.4.0-rc7-mt6765+` Image with the GE8320 fixes (29 042 696 B),
+the Alpine test
 initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
 4 046 996 B) and this angelican DTB (47 722 B), with cmdline
 `bootopt=64S3,32N2,64N2 earlycon=mtk8250,0x11002000 console=ttyS0,921600n1
 console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused
 pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.
-I checked the header and the payload offsets, but no mainline kernel has
-booted on this phone yet.
+I checked the header, the payload offsets and the kernel hash in the image,
+and the Image strings contain `powervr.slc_bypass`,
+`powervr.mmu_slc_bypass`, `[drm] SLC bypass enabled` and
+`[drm] MMU page SLC bypass enabled`. No mainline kernel has booted on this
+phone yet.
 
 ## Resources and performance design
 
@@ -123,12 +142,12 @@ this phone yet.
 
 ## Open items
 
-- Test `boot-mainline-7.4-gadget.img` on the phone (`fastboot boot` if
+- Test `boot-mainline-7.4-gpu-gadget.img` on the phone (`fastboot boot` if
   supported, otherwise `fastboot flash boot`; to return to Android with
   root, flash the Magisk-patched boot image from `../magisk/README.md`).
 - Driver for the Chipone ICNL9911C panel (stock LCM driver `icnl9911c`).
 - Touch driver for the Chipone TDDI on SPI (`chipone-tddi-truly.bin`).
 - Wi-Fi and Bluetooth through the WMT driver; start `CONSYS_INIT_MT6765`
   with the angelican firmware.
-- GPU driver (PowerVR GE8320) and Mesa.
+- Test the GPU driver (PowerVR GE8320) with the GE8320 fixes, then Mesa.
 - Charger, PMIC and GPIO nodes from the stock angelican DTB.
