@@ -116,13 +116,17 @@ jobs:
 
   shell-aarch64:
     needs: deps
-    # The same shell for 64-bit phones. FemtoVG renderer: the one the 64-bit
-    # ports were tested with
+    # The same shell for 64-bit phones, with both renderers in it: a phone gets
+    # Skia when its shell.env asks for it (SLINT_BACKEND=linuxkms-skia-opengl).
+    # device (FemtoVG only) dropped Skia from every 64-bit release/OTA shell;
+    # wayne's shell.env selects Skia by default and falls back to FemtoVG when
+    # the binary has no Skia marker (the renderer that misplaces glyphs there).
+    # port-images.yml and shell-dev.yml already build device-skia.
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       CHEIP_ARCH: aarch64
-      CHEIP_FEATURES: device
+      CHEIP_FEATURES: device-skia
     steps:
       - uses: actions/checkout@v4
       - name: Version
