@@ -5528,3 +5528,26 @@ Both initramfs patches (`0001-initramfs-bound-blocking-probes.patch`,
 `0002-initramfs-stage-markers.patch`) `git apply --check` cleanly against
 upstream HEAD `86fd37f5fdd1892995514042d45a523c3bb11c00`, so APORTS_PIN is
 bumped to that commit.
+
+## 28 December 2026 - image 0.6.46 built with the 26-patch kernel and packed for sideload
+
+`Port images` run 52204385388 finished SUCCESS (03:53Z): step "Device kernel and
+image" passed and "Into the release" refreshed the `ports` assets.
+
+- `xiaomi-wayne-boot.img` 22609920 bytes, sha256
+  `acdb9f55f3084c16cfb1cc2ed0122671c5415884fc68691363bf0915b52b9031`
+- `xiaomi-wayne.img.xz` sha256
+  `4133066bbc21e16da7db799c0a4bea34d6c9babf74e57750f45bbc8857239f17`
+- `xiaomi-wayne.version` = `0.6.46`, rootfs size 2105540608 bytes (2.1 GB)
+
+DTB strings inside the published boot.img confirm the new patches are in the
+artifact (not just in the tree): `local-mac-address` x1 (0025 wifi MAC),
+`qcom,ipa-lite-v2.6` x1 (0017 IPA node), `imx376` x11 (0009 camera sensors),
+`pm660l-flash-led` x1 (0011 flash LED).
+
+`Recovery zip (rom.zip)` run 52220738258 SUCCESS -> `wayne-rom` release:
+`cheip-os-xiaomi-wayne-0.6.46.zip` 516127651 bytes, sha256
+`3d301b437927da9a684ebcac3b9a20667a140d798d3151de0c5a7c003f4fe4a6`
+(sideload writes boot + system only; userdata untouched).
+
+Flash not performed by CI: the owner downloads and flashes it by hand.
