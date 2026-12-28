@@ -1883,3 +1883,33 @@ face down), which the level line in the camera would have shown too.
 The fix is one matrix, in kernel patch 0028 (the one that describes the
 sensors). It is in the tree and will be in the next image; this image still
 has the old behavior, so the confirmation has to wait for the next flash.
+
+## 2026-12-28 — camera wiring, storage, sound, buttons, hotspot, charging limit
+
+Six more problems were traced to their cause and fixed in the tree. None of
+them are in the image on the phone yet; they arrive with the next build.
+
+- **Camera**: the three camera sensors were detected but never connected to
+  the camera pipeline. The cause was a small focus-motor chip the sensors
+  depend on, whose driver was switched off in the kernel config — so the
+  sensors could never finish connecting. This is the first time the camera
+  has a proven cause instead of a guess; whether the graph now completes
+  shows up on the next boot.
+- **Storage**: the phone reported only 5.2 GB. Two separate faults: the 48 GB
+  userdata partition is formatted f2fs, but the boot script told the system
+  it was ext4, so it was silently never mounted; and the file manager and the
+  storage figure read your home folder, which sat on the small system
+  partition. Both are fixed, so the big partition should finally appear and
+  be usable.
+- **Sound**: the audio setup file naming this phone's speaker was written as
+  a plain text file holding a path, instead of a link to the real
+  configuration, so the audio stack rejected it.
+- **Flashlight**: the torch lit the front flash because the code picked the
+  first LED it found. It now picks the rear one.
+- **Volume buttons**: they changed the notification volume instead of the
+  media volume. They now always change media volume.
+- **Hotspot**: the switch always said "needs mobile data" even with data on.
+  It now really turns the hotspot on and off, and the packages it needs are
+  added to the image.
+- **Charging limit**: the kernel now has the "Protect battery" limit, so
+  charging can stop at a chosen percentage.
