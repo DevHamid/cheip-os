@@ -1324,9 +1324,15 @@ fn disk_usage() -> (String, f32) { (String::new(), 0.0) }
 #[cfg(feature = "native")]
 fn disk_usage() -> (String, f32) {
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    let path = std::ffi::CString::new("/").unwrap();
+    // Report the userdata/home filesystem, not the rootfs: statvfs("/") on
+    // the phone returns the ~5 GB rootfs image, hiding the real storage.
+    let home = std::env::var("HOME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/home/cheip".into());
+    let mut path = std::ffi::CString::new(home.clone()).unwrap_or_default();
     if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
-        return (String::new(), 0.0);
+        path = std::ffi::CString::new("/").unwrap_or_default();
+        if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+            return (String::new(), 0.0);
+        }
     }
     let total = st.f_blocks as f64 * st.f_frsize as f64;
     let free = st.f_bavail as f64 * st.f_frsize as f64;

@@ -406,14 +406,27 @@ pub fn latest() -> Option<PathBuf> {
 /// The torch/flash LED (white:flash on the G8X), with its top brightness
 pub fn torch_led() -> Option<(PathBuf, u32)> {
     let rd = std::fs::read_dir("/sys/class/leds").ok()?;
+    let mut fallback: Option<(PathBuf, u32)> = None;
+    let mut rear: Option<(PathBuf, u32)> = None;
     for e in rd.flatten() {
         let n = e.file_name().to_string_lossy().to_lowercase();
         if n.contains("flash") || n.contains("torch") {
-            let max = std::fs::read_to_string(e.path().join("max_brightness")).ok()?.trim().parse().ok()?;
-            return Some((e.path(), max));
+            let Some(max) = std::fs::read_to_string(e.path().join("max_brightness"))
+                .ok()
+                .and_then(|s| s.trim().parse().ok())
+            else {
+                continue;
+            };
+            // Prefer the rear camera flash; front flash (flash_front) sorts
+            // first and used to win, lighting the wrong LED.
+            if n.contains("rear") {
+                rear = Some((e.path(), max));
+            } else if fallback.is_none() {
+                fallback = Some((e.path(), max));
+            }
         }
     }
-    None
+    rear.or(fallback)
 }
 
 pub fn set_torch(on: bool) {
