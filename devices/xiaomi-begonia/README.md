@@ -25,12 +25,6 @@ what I tried is in [PROGRESS.md](PROGRESS.md).
 - Display and session: `cheip-shell` starts under systemd and the screen
   draws after I fixed the missing `/run/user/10000` directory. It was a grey
   screen before that fix.
-- Touch: it works, but very badly. I get ghost contacts and the edges are
-  unreliable. The kernel delivers events across the full range, but raw
-  captures show the Novatek IC reporting up to 7 contacts at once. This unit
-  has a Tianma panel, and mainline 6.16.4 loads the CSOT touch firmware. The
-  Tianma firmware is in `begonia-dump/miui/tianma-fw-test/` outside git, and
-  the test on the phone is still pending.
 - Wi-Fi and Bluetooth work on the phone.
 - Flashlight works on the phone.
 - USB networking and SSH on `172.16.42.1`.
@@ -38,7 +32,15 @@ what I tried is in [PROGRESS.md](PROGRESS.md).
 
 ## What is missing
 
-Camera does not work.
+- Touch: it delivers events, but it is not usable yet. I get ghost contacts
+  and the edges are unreliable. The kernel delivers events across the full
+  range, but raw captures show the Novatek IC reporting up to 7 contacts at
+  once. This unit has a Tianma panel, and mainline 6.16.4 loads the CSOT
+  touch firmware. The Tianma firmware is in
+  `begonia-dump/miui/tianma-fw-test/` outside git, and the test on the phone
+  is still pending. Touch stays in `missing` in `device.json` until it works
+  properly.
+- Camera does not work.
 
 Everything else is untested on Cheip OS and stays in `missing` in
 `device.json`: GPU acceleration, audio, headphone jack, modem, SMS, mobile
@@ -109,7 +111,7 @@ image and `vbmeta` with verification disabled to read logs. Details are in
 | `device.json` | device data, maintainer, tested version, works and missing |
 | `install.json` | fastboot steps for the installer |
 | `PROGRESS.md` | log of what I tried, what passed, what failed |
-| `kernel/` | 131 numbered patches and config for Linux 6.16.4, plus `kernel/README.md` with the pinned commit and sha512 |
+| `kernel/` | 130 numbered patches and config for Linux 6.16.4, plus `kernel/README.md` with the pinned commit and sha512 |
 | `pmaports/linux-postmarketos-mediatek-mt6785/` | kernel APKBUILD and the out-of-tree module tarball (Wi-Fi/BT/FM/GPS, CCCI modem, TFA98xx, VCODEC, VPU) |
 | `pkg/` | `cheip-device-xiaomi-begonia`: `shell.env`, `cheip-shell.service`, `cheip-session-begonia`, `cheip-pre-begonia`, udev rules, firmware import service and script |
 | `device-xiaomi-begonia/` | pmaports device package and `deviceinfo` |

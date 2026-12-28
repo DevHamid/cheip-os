@@ -23,7 +23,8 @@ commit archive above, saved as `linux-203a993f...tar.gz`.
 
 ## Patches
 
-There are 131 numbered patches (`0001-` to `0131-`). Notes on the touchscreen
+There are 130 numbered patches (`0001-` to `0131-`; `0130` is not in this
+folder). Notes on the touchscreen
 patches, which changed during the first days on the phone:
 
 - `0129-input-touchscreen-novatek-nvt-ts-offset1-range-retry.patch` adds a
