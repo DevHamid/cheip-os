@@ -941,7 +941,7 @@ pub fn refresh_sim_slots() {
         .iter()
         .map(Path::new)
         .find(|p| p.exists())
-        .map(|p| {
+        .and_then(|p| {
             // bounded: the helper itself time-limits qmicli, this caps the
             // whole thing so a wedged modem cannot stall the reader
             Command::new("sh")
