@@ -20,8 +20,11 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
 /// The level where the kernel stops charging (100: no limit), 0 when the
 /// charger driver has no charge_control_end_threshold
 pub fn charge_limit() -> i32 {
-    class_dirs("power_supply")
-        .iter()
+    // The wayne charger is pm660-charger (kernel 0029); the list below is a
+    // fallback for the other devices that carry the same driver
+    let mut dirs = vec![PathBuf::from("/sys/class/power_supply/pm660-charger")];
+    dirs.extend(class_dirs("power_supply"));
+    dirs.into_iter()
         .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
         // qcom_battmgr reads 0 until a limit is set
         .map_or(0, |v| if v == 0 { 100 } else { v })
