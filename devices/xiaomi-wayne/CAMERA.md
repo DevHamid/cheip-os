@@ -138,3 +138,41 @@ silent or prevents streaming, and it looks exactly like a missing driver. Change
 one thing per build. The rails are `regulator-fixed` switched by GPIO; GPIO 51 is
 the rear-main VANA enable in the vendor DT and is also muxed as a "standby" pin
 by the rear-aux pinctrl state there — do not copy that inconsistency.
+
+## 2026-12-28 — why the graph had no links (async notifier root cause)
+
+OBSERVATION on the 0.6.46 image (`7.2.15-sdm660`), read-only plus dynamic
+debug, no flash:
+
+- `/dev/media0` showed `msm_csiphy0/1/2` pad0 with no incoming link, and
+  `imx486 1-0010` / `imx376 1-001a` / `imx376 0-001a` with 0 links; no
+  `/dev/v4l-subdev*` existed. All three sensors were bound to their drivers.
+- `file v4l2-async.c +p` and `file camss.c +p`, then unbind/bind each sensor:
+
+  ```
+  qcom-camss ca00020.camss: v4l2-async: 1-0010 bound (ret 0)
+  qcom-camss ca00020.camss: v4l2-async: 1-001a bound (ret 0)
+  qcom-camss ca00020.camss: v4l2-async: 0-001a bound (ret 0)
+  imx486 1-0010: v4l2-async: fwnode match: need .../camera@10,
+                  trying .../camera-lens@e
+  imx486 1-0010: v4l2-async: direct match not found
+  ```
+
+  The CAMSS notifier itself bound all three sensors, but never printed
+  `v4l2-async: complete`.
+
+Root cause: `v4l2_async_nf_parse_fwnode_sensor()` turns the sensors'
+`lens-focus = <&cam_rear_vcm>` / `<&cam_rear2_vcm>` properties into async
+connections on each sensor's **subdev notifier**, and
+`v4l2_async_nf_can_complete()` returns false for the CAMSS notifier while any
+bound sensor's subdev notifier still has a waiting connection. The VCM nodes
+are `dongwoon,dw9763` / `dongwoon,dw9768`; `drivers/media/i2c/dw9768.c`
+matches `dongwoon,dw9768`, but `CONFIG_VIDEO_DW9768` was not enabled in
+`kernel/config-additions`, so the lens never registered a subdev and the
+connection waited forever. Hence `camss_subdev_notifier_complete()` never ran:
+no sensor->csiphy links, no `/dev/v4l-subdev*`.
+
+Fix: `CONFIG_VIDEO_DW9768=y` in `kernel/config-additions` (the DT already
+supplies `vin-supply` and `vdd-supply`, which is what the driver asks for).
+Still unverified until a build is flashed: that the VCM probes and the
+notifier completes (expect `v4l2-async: complete` and `/dev/v4l-subdev0..N`).

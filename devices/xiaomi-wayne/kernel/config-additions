@@ -90,6 +90,16 @@ CONFIG_VIDEO_QCOM_CAMSS=y
 CONFIG_I2C_QCOM_CCI=y
 CONFIG_VIDEO_IMX376=y
 CONFIG_VIDEO_IMX486=y
+# The two rear sensors carry lens-focus = <&cam_rear_vcm/cam_rear2_vcm>
+# (dongwoon,dw9768 VCM on the CCI buses). v4l2_async_nf_parse_fwnode_sensor()
+# turns lens-focus into an async connection on the sensor's own subdev
+# notifier, and v4l2_async_nf_can_complete() refuses to complete the parent
+# CAMSS notifier while any child notifier still has a waiting connection.
+# Without the VCM driver the lens never registers a subdev, so CAMSS never
+# calls camss_subdev_notifier_complete(): no sensor->csiphy links and no
+# /dev/v4l-subdev* at all. Proven with dynamic debug on 0.6.46
+# (v4l2-async: 1-0010 bound (ret 0), then imx486 trying camera-lens@e).
+CONFIG_VIDEO_DW9768=y
 
 # IPA 2.6L driver (kernel patches 0012-0016): without an IPA driver the SDM660
 # modem firmware stops with an IPA assertion about two minutes after it
