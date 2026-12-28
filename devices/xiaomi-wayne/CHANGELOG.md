@@ -5,6 +5,10 @@ measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
 ---
+## 28 December 2026 - one more build dependency put back for the graphics library
+
+Removing the Rust-only branch also removed three ordinary build packages that the remaining graphics drivers still need. They are listed again, so the image build can finish.
+
 ## 28 December 2026 - the graphics library build is finally Rust-free
 
 The previous attempt still pulled Rust because the aarch64 driver list includes a Vulkan driver for NVIDIA GPUs (nouveau), and that driver is written in Rust. This phone has a Qualcomm Adreno GPU, so that NVIDIA driver is removed from the phone's graphics build list and the build needs no Rust at all.

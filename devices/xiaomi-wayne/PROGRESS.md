@@ -5573,3 +5573,11 @@ gallium-rusticl, vulkan nouveau, panfrost-rust, etnaviv tools or virtgpu_kumquat
 is enabled — the aarch64 `_vulkan_drivers` list includes `nouveau`, whose new
 Vulkan driver is Rust. Wayne is Adreno 512 (freedreno); nouveau is removed from
 the aarch64 vulkan list (and its subpackage) so no Rust is needed. pkgrel 102.
+
+## 28 December 2026 - mesa: restore CLC makedepends lost with the rusticl branch
+
+Run 52197126631 passed the Rust gate (no rustc asked) and failed later at
+meson.build:2101 `Dependency LLVMSPIRVLib not found`: CLC is on (some enabled
+aarch64 drivers use it) and needs spirv-llvm-translator-dev + clang/libclc,
+which lived in the removed rusticl branch. Added unconditionally to
+makedepends; pkgrel 103.
