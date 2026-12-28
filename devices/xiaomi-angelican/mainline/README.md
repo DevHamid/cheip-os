@@ -159,8 +159,12 @@ the Alpine test
 initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
 4 046 996 B) and this angelican DTB (47 722 B), with cmdline
 `bootopt=64S3,32N2,64N2 earlycon=mtk8250,0x11002000 console=ttyS0,921600n1
-console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused
-pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.
+console=tty0 console=ttyGS0 clk_ignore_unused=1 regulator_ignore_unused=1
+pd_ignore_unused=1`. The image is padded to 64 MiB like the boot partition.
+
+Corrected variants (current, with the LK parser fix and updated DTB) are
+`boot-mainline-7.4-gpu-gadget-dtb2.img` (1f0fbfc0...),
+`...-dtb2-avb.img` (ea054c71...) and `...-dtb2-initrd-avb.img` (7149c00d...).
 I checked the header, the payload offsets and the kernel hash in the image,
 and the Image strings contain `powervr.slc_bypass`,
 `powervr.mmu_slc_bypass`, `[drm] SLC bypass enabled` and
