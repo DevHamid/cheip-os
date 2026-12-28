@@ -5671,3 +5671,47 @@ to ~9 V) and `current_now` (input ~2 A → ~18 W) on
 `/sys/class/power_supply/pm660-charger`. If `voltage_now` stays ~5 V the
 adapter is not QC-capable or the handshake needs `HVDCP_AUTH_ALG_EN_CFG_BIT`
 too - the patch deliberately leaves that bit alone.
+## 2026-12-28 — auto-rotate direction reversed: the SMGR mount matrix was a mirror (card rotfix)
+
+Owner report: rotating the phone turns the UI the **wrong way** ("rotation
+sensor needs calibration - if I rotate the phone, they reverse direction").
+
+**Observation (live phone, serial 884402d, `uname -r` = 7.2.15-sdm660):**
+
+```
+/sys/bus/iio/devices/iio:device2  name=qcom-smgr-accel
+  in_mount_matrix: 0, -1, 0; -1, 0, 0; 0, 0, 1
+```
+
+The matrix is **not** from the device tree and not from a wayne patch: it is
+hardcoded in the base kernel's `drivers/iio/common/qcom_smgr/qcom_smgr.c`
+(`qcom_smgr_iio_mount_matrix`). No `mount-matrix` property exists anywhere in
+`sdm660-xiaomi-wayne.dts`.
+
+**Root cause (inference, verified arithmetically):** the matrix has
+determinant **−1**, i.e. it is an *improper* transform (a mirror), which is
+impossible for a rigid sensor mount — a mount matrix must be a proper rotation
+(det = +1). The shell (`shell/src/ctl_rotate.rs`) reads `in_mount_matrix`,
+applies it to the raw sample and picks 90 vs 270 from the sign of the result;
+the reflected frame flips that sign, so 90 and 270 swap and the UI rotates the
+opposite way. The same matrix also mapped z with the wrong sign (face-up read
+negative z). The driver's own comment says SMGR reports north-east-down, and
+the panel device frame (IIO mount-matrix doc) is x=right, y=up, z=out toward
+the viewer.
+
+**Fix (kernel 0028):** the proper rotation `[0 1 0; 1 0 0; 0 0 -1]` — the
+ADSP's 90° axis pair swap plus the z flip. det = +1. Check against the owner's
+log sample (raw x 0.1748 y 0.3902 z −9.5643, phone flat face-up):
+
+- before: device (−0.39, −0.175, −9.56) → z negative ("face down"), x mirrored
+- after:  device (+0.39, +0.175, +9.56) → z positive out of the screen, x sign
+  restored → the in-plane component that decides 90 vs 270 is correct.
+
+The shell's convention (`sides_follow_the_mount_matrix` test, x > 0 ⇒ 90)
+already assumes a proper device frame, so no shell change is needed — the fix
+belongs in the kernel matrix. Applies to accel, gyro and magnetometer alike
+(all three share the same `qcom_smgr_iio_mount_matrix`). Verified the patch
+applies cleanly to the pristine base tree (`git apply --check`).
+
+**Still blocked:** owner live confirmation (rotate left ⇒ UI rotates left)
+needs a rebuild + flash of the next image, which the owner does by hand.
