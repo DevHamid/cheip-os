@@ -245,3 +245,55 @@ Everything else is marked pending. Dates are 2026.
   Visual state of the screen with the cable was not seen. The unplugged
   test on `r120` failed (user report, 2026-12-28: the phone still does
   not turn off); `poweroff` stays in `missing` in `device.json`.
+
+## Merge of Artur's v0.120.136 and renumbering (2026-12-28)
+
+- Compared `darkonline/nura-xiaomi-begonia` tag `v0.120.136` (main `c0beb687`)
+  with our tree (base: his beta 0.109.128). His `sources/` is identical to
+  0.109.128 except: kernel patches `0129`-`0136`, extmod `20261228`, libcamera
+  `r66` (new yaml tuning for ov8856/gc2375/gc5035/s5k3t1, tap-to-focus, GPU
+  debayer NR/sharpening), SCO/BTCVSD tools in `begonia-wifi` (`sco_bridge.c/h`,
+  `cvsd.c/h`, `bt_bridge.c`, `fmapp/begonia-fm-radio`), `begonia-config`
+  (`deploy.sh` builds with `-pthread -lm`, PipeWire switch-on-connect
+  blocklist for the FM source, udev `wwan0at[2-5]` ignore), `begonia-gps/logdw.py`,
+  `begonia-fp` patch header, and changes to mesa/iio-sensor-proxy/discover/
+  plasma/cosmic-ext-camera that are his Nura/Plasma work or header only (not
+  taken).
+- Took: his patches `0129`-`0136` copied verbatim; our touch patches
+  `0129` and `0131` renamed to `0137` and `0138`, our power-off patches `0133`
+  and `0134` renamed to `0139` and `0140` (his `0129`, `0131`, `0133`, `0134`
+  are different patches). 140 patches `0001`-`0140` consecutive. Config: ours
+  (HZ=1000, THP madvise, LRU_GEN, ZRAM=y, no debug info) plus only his two
+  new options `CONFIG_MT6359_LBAT_THROTTLE=y` and `CONFIG_SND_SOC_MTK_BTCVSD=m`.
+  Kernel APKBUILD now `pkgrel=121` on his APKBUILD base with our pin (commit
+  `203a993f...`, URL by commit, `zstd` in makedepends), extmod `20261228`
+  (`begonia-extmod-20261226.tar.xz` removed) and all sha512sums regenerated.
+  Userland reference files and `sources/packages/libcamera` updated from his
+  tree; `scripts/stage-begonia-support.sh` builds `bt_bridge` with
+  `sco_bridge.c`/`cvsd.c` and `-pthread -lm` (as his `deploy.sh` does) and
+  stages `begonia-fm-radio` (app, desktop, icon) as his deploy does.
+  `build.sh` comment says 140 patches and mentions v0.120.136 as merged.
+- Validation: all 140 patches apply cleanly in order to a pristine 6.16.4
+  tarball (`203a993f...`); sha512sums of the kernel APKBUILD (140 patches +
+  config + extmod + tarball), device APKBUILD, pkg and libcamera match the
+  files; `tools/device_check.py devices/xiaomi-begonia` ok; `bash -n build.sh`
+  and `sh -n scripts/stage-begonia-support.sh` ok. Not built or flashed yet:
+  kernel `r121` / image `r121`. Not verified here: remote tarballs of the
+  APKBUILD sources (downloaded at build time).
+- Docs: README, `kernel/README.md`, `device.json` notes and this file updated
+  with the new numbering (old numbers kept in parentheses as history: image
+  `r120` on the phone was built with the old numbers). `works` and `missing`
+  in `device.json` unchanged: nothing new was tested on Cheip OS.
+- Published on `vicentolabs/cheip-os` branch `port/redmi-note-8-pro` and
+  PR #478 updated (credits: Artur `0001`-`0136` + base, vicentolabs
+  `0137`-`0140` + Cheip OS integration + this merge); commented on
+  cheip-os#220; opened a PR to `darkonline/nura-xiaomi-begonia` with our four
+  patches renumbered `0137`-`0140` (touch tested on a Tianma unit, power-off
+  with cable works, without cable still fails and is RFC/WIP).
+
+- Phone photos of the failed unplugged `poweroff` on `r120` (2026-12-28,
+  20:36): the screen shows `[bm_update_status] uisoc:100 100 soc:90 ubat:4270
+  ibat:... car:83/84` lines every 10 s and the kernel timestamps keep going
+  up (seen up to 2275 s), so the kernel is alive: no PMIC cut and no TOPRGU
+  reset happened. Next: read the dmesg lines of `mt6397-rtc` from that boot
+  to see which step of `0140` is skipped without a charger.

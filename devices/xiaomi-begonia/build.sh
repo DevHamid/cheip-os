@@ -36,8 +36,10 @@
 #                             Never set in public CI; CI images ship without
 #                             proprietary blobs.
 #
-# Sources come from darkonline/nura-xiaomi-begonia beta 0.109.128
-# (repo code MIT, kernel/modules GPL-2.0-only).
+# Sources come from darkonline/nura-xiaomi-begonia: beta 0.109.128 was the
+# base and 2026-12-28 merged tag v0.120.136 (kernel patches 0129-0136,
+# extmod 20261228, libcamera r66, SCO/BTCVSD tools). Repo code MIT,
+# kernel/modules GPL-2.0-only.
 set -e
 
 D=$(dirname "$(readlink -f "$0")")
@@ -90,7 +92,8 @@ if [ -d "$D/device-xiaomi-begonia" ]; then
 	cp -r "$D/device-xiaomi-begonia" "$TESTING/"
 fi
 
-# 2. Kernel package (Linux 6.16.4 + 132 patch files (0001- to 0134-, no 0130, no 0132) + out-of-tree extmod tarball)
+# 2. Kernel package (Linux 6.16.4 + 140 patch files (0001- to 0140-, consecutive;
+#    0129-0136 from darkonline v0.120.136, 0137-0140 ours) + out-of-tree extmod tarball)
 rm -rf "$K"
 cp -r "$D/pmaports/linux-postmarketos-mediatek-mt6785" "$TESTING/"
 cp "$D/kernel/config-postmarketos-mediatek-mt6785.aarch64" "$K/"

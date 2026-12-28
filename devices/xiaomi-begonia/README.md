@@ -16,15 +16,22 @@ was on the phone before I installed Cheip OS.
 Status: `port`, in progress. Tested on Cheip OS 0.6.46 with kernel
 `6.16.4-r109` (image version 3) and `6.16.4-r111` (`#112`). Later kernels
 `r114`-`r117` add a performance kernel config (no debug info, no ftrace,
-HZ=1000, THP madvise, multi-gen LRU, builtin zram zstd), the power-off fix
-`0133`, `r117` goes back to the CSOT firmware filename in the DTS with the
-Tianma blob installed under it (patch `0132` reverted), and `r118` restores
-the offset-0 frame parser in patch `0129` (an offset-1 variant had crept
-in for `r115`-`r117` and left the touch dead). Kernel `r118` is the one in
-image `r119`, where the touch was confirmed on the phone. The kernel
-APKBUILD is `r119` with patch `0134` rewritten to run the full vendor
-MT6359 power-off sequence; it is the kernel in image `r120`, flashed on
-the phone. The full log of what I tried is in [PROGRESS.md](PROGRESS.md).
+HZ=1000, THP madvise, multi-gen LRU, builtin zram zstd), the first power-off
+patch, `r117` goes back to the CSOT firmware filename in the DTS with the
+Tianma blob installed under it, and `r118` restores the offset-0 frame
+parser (an offset-1 variant had crept in for `r115`-`r117` and left the
+touch dead). Kernel `r118` is the one in image `r119`, where the touch was
+confirmed on the phone. Image `r120` carries kernel `6.16.4-r119` with the
+full vendor MT6359 power-off sequence.
+
+On 2026-12-28 I merged what Artur's `v0.120.136` adds and keeps: his
+patches `0129`-`0136`, the `20261228` out-of-tree modules, libcamera
+`r66`, the SCO/BTCVSD Bluetooth audio tools and the charger, PipeWire and
+udev fixes. His `0129`, `0131`, `0133` and `0134` are not the same
+patches as mine, so I moved my touch and power-off patches to `0137`-`0140`:
+the tree is now 140 consecutive patches (`0001`-`0140`) and the kernel
+APKBUILD is `r121`. Image `r120` on the phone still has the old numbers.
+The full log of what I tried is in [PROGRESS.md](PROGRESS.md).
 
 <p>
   <img src="photos/lock.png" width="24%" alt="Lock screen on the Redmi Note 8 Pro">
@@ -44,24 +51,28 @@ the phone. The full log of what I tried is in [PROGRESS.md](PROGRESS.md).
 - Storage: the rootfs boots from the `userdata` partition.
 - Touch: works well on the phone with kernel `r118` (image `r119`,
   confirmed by the user). The unit has a Tianma panel; the Tianma blob is
-  installed under the CSOT filename the DTB asks for, patch `0129` parses
-  the frame from offset 0 and `0131` clamps the edges.
+  installed under the CSOT filename the DTB asks for, patch `0137` parses
+  the frame from offset 0 and `0138` clamps the edges (in image `r119`
+  they were numbered `0129` and `0131`).
 
 ## What is missing
 
 - Power off: the phone did not turn off from the menu; the kernel console
-  stayed on screen. `0133` only cleared PWRHOLD. Patch `0134` (kernel
-  `6.16.4-r119`, image `r120`) runs the full vendor MT6359 sequence (RTC
-  shutdown, TMA `0x9ca6` + `SDN_DLY_ENB`, `BBPU` reload, PWRHOLD) and,
-  when a charger is present, the vendor TOPRGU "charger" reset like stock.
-  Tested on the phone with the USB cable connected (`/sbin/poweroff` over
-  SSH): the phone left Linux, SSH closed and the USB device disappeared
-  instead of staying on the console. The unplugged test on `r120` failed
-  (user report, 2026-12-28: the phone still does not turn off), so
-  `poweroff` stays in `missing`; a screen photo and the dmesg lines of
-  `mt6397-rtc` are pending to see how far the handler gets without a
-  charger.
-- Old touch notes (kept for history): it delivers events, but it is not usable yet with the CSOT touch
+  stayed on screen. `0139` only cleared PWRHOLD. Patch `0140` (kernel
+  `6.16.4-r119`, image `r120`; numbered `0133` and `0134` there) runs the
+  full vendor MT6359 sequence (RTC shutdown, TMA `0x9ca6` +
+  `SDN_DLY_ENB`, `BBPU` reload, PWRHOLD) and, when a charger is present,
+  the vendor TOPRGU "charger" reset like stock. Tested on the phone with the
+  USB cable connected (`/sbin/poweroff` over SSH): the phone left Linux,
+  SSH closed and the USB device disappeared instead of staying on the
+  console. The unplugged test on `r120` failed (user report and screen
+  photos, 2026-12-28): the console keeps printing a `bm_update_status` line
+  every 10 s and its timestamps keep going up, so the kernel stays alive and
+  neither the PMIC cut nor a reset happens. `poweroff` stays in `missing`;
+  the dmesg lines of `mt6397-rtc` of that attempt are still pending to see
+  which step is skipped without a charger.
+- Old touch notes (kept for history, with the numbers I used then: they are
+  `0137`/`0138` now): it delivers events, but it is not usable yet with the CSOT touch
   firmware. I get ghost contacts and the edges are unreliable. The kernel
   delivers events across the full range, but raw captures show the Novatek IC
   reporting up to 7 contacts at once. This unit has a Tianma panel, and
@@ -151,7 +162,7 @@ image and `vbmeta` with verification disabled to read logs. Details are in
 | `device.json` | device data, maintainer, tested version, works and missing |
 | `install.json` | fastboot steps for the installer |
 | `PROGRESS.md` | log of what I tried, what passed, what failed |
-| `kernel/` | 132 numbered patches (`0001` to `0134`, no `0130`, no `0132`) and config for Linux 6.16.4, plus `kernel/README.md` with the pinned commit and sha512 |
+| `kernel/` | 140 consecutive patches (`0001` to `0140`: `0129`-`0136` are Artur's, `0137`-`0140` are mine) and config for Linux 6.16.4, plus `kernel/README.md` with the pinned commit and sha512 |
 | `pmaports/linux-postmarketos-mediatek-mt6785/` | kernel APKBUILD and the out-of-tree module tarball (Wi-Fi/BT/FM/GPS, CCCI modem, TFA98xx, VCODEC, VPU) |
 | `pkg/` | `cheip-device-xiaomi-begonia`: `shell.env`, `cheip-shell.service`, `cheip-session-begonia`, `cheip-pre-begonia`, udev rules, firmware import service and script |
 | `device-xiaomi-begonia/` | pmaports device package and `deviceinfo` |
@@ -172,31 +183,40 @@ Linux 6.16.4 from `mt6785-mainline/linux`, pinned to commit
 sha512 is in `kernel/README.md`, in the kernel APKBUILD and checked in
 `build.sh` before the build. The boot image is `boot.img`.
 
-Touch patches after the first boot:
+The first 128 patches and `0129`-`0136` come from Artur's tree (his
+`v0.120.136`): BT SCO throttle, BTCVSD front end, the real SOC after
+charging, the low battery voltage throttle, the SPM suspend watchdog log,
+OV8856 at 16 MP and the active Bayer order, and LVTS re-initialisation on
+resume. The last four are mine, renumbered so that every patch stays
+consecutive (image `r120` still has them as `0129`, `0131`, `0133` and
+`0134`):
 
-- `0129` parses the frame from offset 0, retries the SPI read 3 times and
-  drops out-of-range points. The offset-1 version (read `*6+1`, parse from
-  `buf[1]`) broke all touch events on the phone; it was in the tree for
-  `r115`-`r117` and is removed in `r118`.
-- `0131` clamps the right and bottom edge to `max - 1` for the compositor
-  window, after the range check of `0129`. It is in the tested `r111` kernel.
-  It was regenerated for the offset-0 `0129` in `r118`.
-- `0132` made the device tree ask for `novatek/nt36672a_begonia_tianma.bin`
-  instead of the CSOT blob. Flashed images with it (kernel r115/r116) left
-  the touch dead on the phone, so it is reverted: the DTS asks for the CSOT
-  name again and the firmware overlay installs the Tianma blob under that
-  CSOT name, which is what worked in the manual initramfs test.
-- `0133` stops the sys-off chain after the `mt6397` PWRHOLD write (power off
-  did not finish the job before). It stays under `0134`.
-- `0134` (rewritten for image `r120`) runs the whole vendor MT6359
-  power-off sequence: EOSC32 clock, 32K export off unless an RTC GPIO user
-  exists, alarm cleared, `BBPU` = KEY|CLR|PWREN with `AL_MASK` = DOW and
-  CLR wait, TMA `0x9ca6` (MT6359P) with `SDN_DLY_ENB` cleared, `BBPU` |=
-  KEY|RELOAD, then PWRHOLD. With a charger (`CHR_CON0` bit 0, sampled in a
-  power-off prepare handler) it then does the vendor TOPRGU "charger"
-  reset (`wdt_arch_reset(0)`); without one it waits up to 1.1 s and resets
-  anyway; `NOTIFY_STOP` is still returned if it is somehow alive. Kernel
-  `6.16.4-r119` is built and flashed in image `r120`.
+- `0137` (was `0129`) parses the frame from offset 0, retries the SPI read
+  3 times and drops out-of-range points. The offset-1 version (read
+  `*6+1`, parse from `buf[1]`) broke all touch events on the phone; it was
+  in the tree for `r115`-`r117` and is removed in `r118`.
+- `0138` (was `0131`) clamps the right and bottom edge to `max - 1` for the
+  compositor window, after the range check of `0137`. It is in the tested
+  `r111` kernel. It was regenerated for the offset-0 parser in `r118`.
+- A patch that made the device tree ask for
+  `novatek/nt36672a_begonia_tianma.bin` instead of the CSOT blob (`0132`
+  then) was reverted in `r117` and is no longer in the set: flashed images
+  with it left the touch dead. The DTS asks for the CSOT name and the
+  firmware overlay installs the Tianma blob under that CSOT name, which is
+  what worked in the manual initramfs test.
+- `0139` (was `0133`) stops the sys-off chain after the `mt6397` PWRHOLD
+  write (power off did not finish the job before). It stays under `0140`.
+- `0140` (was `0134`, rewritten for image `r120`) runs the whole vendor
+  MT6359 power-off sequence: EOSC32 clock, 32K export off unless an RTC GPIO
+  user exists, alarm cleared, `BBPU` = KEY|CLR|PWREN with `AL_MASK` = DOW
+  and CLR wait, TMA `0x9ca6` (MT6359P) with `SDN_DLY_ENB` cleared,
+  `BBPU` |= KEY|RELOAD, then PWRHOLD. With a charger (`CHR_CON0` bit 0,
+  sampled in a power-off prepare handler) it then does the vendor TOPRGU
+  "charger" reset (`wdt_arch_reset(0)`); without one it waits up to 1.1 s
+  and resets anyway; `NOTIFY_STOP` is still returned if it is somehow
+  alive. Kernel `6.16.4-r119` is built and flashed in image `r120`; the
+  current tree is `r121` (140 patches, Artur's two new config options,
+  extmod `20261228`), not flashed yet.
 
 ## Build
 
@@ -226,9 +246,10 @@ device folder and needs its own pull request.
   ([darkonline](https://github.com/darkonline))** -
   [darkonline/nura-xiaomi-begonia](https://github.com/darkonline/nura-xiaomi-begonia):
   the Linux port, kernel patches, out-of-tree modules, services and packages.
-  Beta 0.109.128 was the base of this port (patches up to `0134`); he is now on
-  kernel `r120` with patches up to `0136`. Repo code MIT, kernel and modules
-  GPL-2.0-only.
+  Beta 0.109.128 was the base of this port. His tag `v0.120.136` is merged
+  here on 2026-12-28 (patches `0129`-`0136`, extmod `20261228`, libcamera
+  `r66`, SCO/BTCVSD tools, charger/PipeWire/udev fixes), so patches
+  `0001`-`0136` are his. Repo code MIT, kernel and modules GPL-2.0-only.
 - **Co-maintainer: [vicentolabs](https://github.com/vicentolabs)** -
   everything added or improved here on top of the base port:
   - Cheip OS integration: the `cheip-device-xiaomi-begonia` package,
@@ -238,12 +259,19 @@ device folder and needs its own pull request.
     grey before that fix).
   - Kernel config optimisation (no debug info, no ftrace, HZ=1000, THP
     madvise, multi-gen LRU, builtin zram zstd).
-  - Touch on a Tianma unit: `0129` parses the frame from offset 0, `0131`
-    clamps the edges, `0132` is removed and the `firmware-xiaomi-begonia`
-    overlay installs the Tianma blob under the CSOT filename the DTB asks for.
-  - Power-off patches `0133` and `0134` (full vendor MT6359 sequence and the
-    TOPRGU charger reset; with a cable the phone leaves Linux and USB, without
-    one it still does not turn off, so `poweroff` stays in `missing`).
+  - Touch on a Tianma unit: `0137` (`0129` in image `r120`) parses the
+    frame from offset 0, `0138` (`0131`) clamps the edges, an earlier
+    patch that asked for the Tianma filename is removed and the
+    `firmware-xiaomi-begonia` overlay installs the Tianma blob under the
+    CSOT filename the DTB asks for.
+  - Power-off patches `0139` and `0140` (`0133` and `0134` in image
+    `r120`; full vendor MT6359 sequence and the TOPRGU charger reset; with a
+    cable the phone leaves Linux and USB, without one it still does not turn
+    off, so `poweroff` stays in `missing`).
+  - Merging Artur's `v0.120.136` (2026-12-28): keeping every patch
+    consecutive with his `0129`-`0136` in place, the extmod `20261228`
+    swap, libcamera `r66`, the SCO/BTCVSD Bluetooth audio tools in
+    `stage-begonia-support.sh` and his charger, PipeWire and udev files.
   - Camera fix: libcamera packages in the device package and
     `CHEIP_CAMERA_TURN=180` in `shell.env` (not tested on the phone yet).
   - Documentation, progress log and the tests on the phone.

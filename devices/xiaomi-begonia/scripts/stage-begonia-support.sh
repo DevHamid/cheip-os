@@ -47,6 +47,7 @@ put() {
 
 build_aarch64() {
 	local src="$1" dst="$2"
+	shift 2
 	if [ "$SKIP_HELPERS" -eq 1 ]; then
 		echo "stage: skipping helper $(basename "$dst")"
 		return 0
@@ -56,7 +57,9 @@ build_aarch64() {
 		exit 1
 	fi
 	mkdir -p "$(dirname "$dst")"
-	aarch64-linux-gnu-gcc -static -O2 -Wall -o "$dst" "$src"
+	# Extra sources (bt_bridge pulls in sco_bridge.c and cvsd.c) and the
+	# upstream deploy.sh flags: SCO audio needs libm, the HCI mutex pthread.
+	aarch64-linux-gnu-gcc -static -O2 -Wall -pthread -o "$dst" "$src" "$@" -lm
 }
 
 cp -a "$HERE/rootfs/." "$R/"
@@ -96,14 +99,19 @@ put 755 "$W/dist/begonia-regdom.sh" /usr/lib/begonia-wifi
 put 755 "$W/dist/50-begonia-wifi-powersave" /etc/NetworkManager/dispatcher.d
 put 755 "$W/dist/52-begonia-wifi-prefer" /etc/NetworkManager/dispatcher.d
 put 755 "$W/dist/fm-radio" /usr/bin
+put 755 "$W/fmapp/begonia-fm-radio" /usr/bin
+put 644 "$W/fmapp/org.begonia.FmRadio.desktop" /usr/share/applications
+put 644 "$W/fmapp/org.begonia.FmRadio.svg" /usr/share/icons/hicolor/scalable/apps
 put 644 "$W/dist/70-begonia-fm.rules" /etc/udev/rules.d
 for u in begonia-wmt begonia-wifi begonia-bt begonia-regdom; do
 	put 644 "$W/dist/$u.service" /etc/systemd/system
 done
 put 644 "$W/dist/begonia-regdom.timer" /etc/systemd/system
-for t in wmt_tool bt_bridge fm_tool; do
-	build_aarch64 "$W/tools/$t.c" "$R/usr/lib/begonia-wifi/$t"
-done
+build_aarch64 "$W/tools/wmt_tool.c" "$R/usr/lib/begonia-wifi/wmt_tool"
+# bt_bridge now carries the SCO/BTCVSD bridge: link sco_bridge.c and cvsd.c
+build_aarch64 "$W/tools/bt_bridge.c" "$R/usr/lib/begonia-wifi/bt_bridge" \
+	"$W/tools/sco_bridge.c" "$W/tools/cvsd.c"
+build_aarch64 "$W/tools/fm_tool.c" "$R/usr/lib/begonia-wifi/fm_tool"
 
 # Modem (CCCI) - note: in this clone, sources are in begonia-modem/, not begonia-modem/tools/
 M="$S/begonia-modem"
