@@ -1,0 +1,5 @@
+#!/bin/sh
+# Activar el governor de CPU al arranque (equivalente OpenRC de un ajuste de
+# device-xiaomi-angelican). No hay más unidades systemd upstream que portar.
+rc-update -q add angelican-cpu-governor boot 2>/dev/null || true
+exit 0

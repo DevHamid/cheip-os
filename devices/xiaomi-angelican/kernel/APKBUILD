@@ -1,0 +1,71 @@
+# Contributor: vicentolabs
+# Reference: <https://postmarketos.org/vendorkernel>
+# Kernel config based on: arch/arm64/configs/angelican_defconfig
+#
+# Downstream 4.9.196 kernel de steftim/kernel_xiaomi_angelican, compilado con
+# GCC 13 (aarch64-linux-gnu-gcc 13.3.0). Verificado en WSL:
+#   Image.gz-dtb 11 359 268 B, Linux 4.9.196-shironeko+, sin módulos (todo built-in).
+# Los parches 0001-0003 aplican limpio sobre el commit y el config pasa
+# olddefconfig sin cambios. downstreamkernel_prepare ya quita -Werror de los
+# Makefiles y sustituye compiler-gcc.h, así que no hace falta parchear 96 Makefiles.
+
+maintainer="vicentolabs"
+pkgname=linux-xiaomi-angelican
+pkgver=4.9.196
+pkgrel=0
+pkgdesc="Xiaomi Redmi 9C NFC downstream kernel fork (MT6765G)"
+arch="aarch64"
+_carch="arm64"
+_flavor="xiaomi-angelican"
+url="https://github.com/steftim/kernel_xiaomi_angelican"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="
+	bash
+	bc
+	bison
+	devicepkg-dev
+	findutils
+	flex
+	openssl-dev
+	perl
+	python3
+"
+
+# Source
+_repository="kernel_xiaomi_angelican"
+_commit="7b1c75eac39a268307812e9f3aec3fe32dd87af1"
+_config="config-$_flavor.$arch"
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/steftim/$_repository/archive/$_commit.tar.gz
+	$_config
+	0001-gcc10-extern-YYLOC-global-declaration.patch
+	0002-Port-drvgen-scripts-to-Python3.patch
+	0003-gcc13-build-fixes.patch
+"
+builddir="$srcdir/$_repository-$_commit"
+_outdir="out"
+
+prepare() {
+	default_prepare
+	. downstreamkernel_prepare
+}
+
+build() {
+	unset LDFLAGS
+	make O="$_outdir" ARCH="$_carch" CC="${CC:-gcc}" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-postmarketOS" KBUILD_VERBOSE=0
+}
+
+package() {
+	downstreamkernel_package "$builddir" "$pkgdir" "$_carch" \
+		"$_flavor" "$_outdir"
+}
+
+sha512sums="
+ae1c4a05dcff18114b921e99267d4ac4af30fcdc414d0052acdbb1ed114bd72c94136a41b2c70906363bffebf7af04e27a39eadc19b7830bfaacd034a98a4a7f  linux-xiaomi-angelican-7b1c75eac39a268307812e9f3aec3fe32dd87af1.tar.gz
+39325427775efcadf6c0f0f6c9bf296194391958ffd8e71c5051cc06b523e5e334779a3a8c5cbd9f2b6fb222cafcb45d778de3d492f1cb04d9426e629417576e  config-xiaomi-angelican.aarch64
+d0ab27016c046fd13530180181a7e14a8e9790a9d82aedd63de88e2aec6a991ede63dc49b1535a016996a8b2f58eca9b2d922a077f2351157ecd7580524f0d90  0001-gcc10-extern-YYLOC-global-declaration.patch
+c2c98127554a3c4ee317821a5288c2bbbf65e745a91f2726e30674abef04f4539fc12eed41d0754da390fb7d35d6a441c8b2640953de2fc7a313d0ae4a423f30  0002-Port-drvgen-scripts-to-Python3.patch
+21bd01b097b9082fa2ae206b908be63839e5e13ce87586c76925df55f1a65480e936d9eb6cb627c25409b22e5d4e902baa058c0dc16b23c59fb3fd5a81ffd895  0003-gcc13-build-fixes.patch
+"
