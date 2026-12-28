@@ -5564,3 +5564,12 @@ died building our mesa-26.3.3-r100: meson `Unknown compiler(s): rustc`.
 install list, so rustc was absent. Wayne needs no OpenCL/rusticl, so the
 package disables rusticl unconditionally and drops the three rust meson
 options; pkgrel 101.
+
+## 28 December 2026 - mesa: drop vulkan nouveau from the aarch64 list (rust-free build)
+
+Run 52194144359 still failed at meson.build:960 `Unknown compiler(s): rustc` with
+rusticl already off. Cause is in Mesa 26.3: `with_any_rust` is true when any of
+gallium-rusticl, vulkan nouveau, panfrost-rust, etnaviv tools or virtgpu_kumquat
+is enabled — the aarch64 `_vulkan_drivers` list includes `nouveau`, whose new
+Vulkan driver is Rust. Wayne is Adreno 512 (freedreno); nouveau is removed from
+the aarch64 vulkan list (and its subpackage) so no Rust is needed. pkgrel 102.
