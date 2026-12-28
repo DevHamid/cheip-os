@@ -21,16 +21,33 @@ _KERNEL_TAR="kernel_xiaomi_angelican-$_KERNEL_COMMIT.tar.gz"
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cheip-xiaomi-angelican"
 mkdir -p "$CACHE"
-if [ ! -f "$CACHE/$_KERNEL_TAR" ]; then
+
+_check_kernel_tar() {
+	echo "$_KERNEL_SHA512  $1" | sha512sum -c -
+}
+
+# Download to a temporary file, check it, then move it into the cache. A
+# partial file from an interrupted download never stays in the cache.
+_download_kernel_tar() {
+	rm -f "$CACHE/$_KERNEL_TAR.tmp"
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL -o "$CACHE/$_KERNEL_TAR" \
+		curl -fsSL -o "$CACHE/$_KERNEL_TAR.tmp" \
 			"$_KERNEL_REPO/archive/$_KERNEL_COMMIT.tar.gz"
 	else
-		wget -qO "$CACHE/$_KERNEL_TAR" \
+		wget -qO "$CACHE/$_KERNEL_TAR.tmp" \
 			"$_KERNEL_REPO/archive/$_KERNEL_COMMIT.tar.gz"
 	fi
+	_check_kernel_tar "$CACHE/$_KERNEL_TAR.tmp"
+	mv "$CACHE/$_KERNEL_TAR.tmp" "$CACHE/$_KERNEL_TAR"
+}
+
+if [ -f "$CACHE/$_KERNEL_TAR" ] && _check_kernel_tar "$CACHE/$_KERNEL_TAR"; then
+	:
+else
+	echo "cached tarball missing or corrupt, downloading again" >&2
+	rm -f "$CACHE/$_KERNEL_TAR"
+	_download_kernel_tar
 fi
-echo "$_KERNEL_SHA512  $CACHE/$_KERNEL_TAR" | sha512sum -c -
 
 [ -d "$A" ] || { echo "pmaports dir not found: $A" >&2; exit 1; }
 [ -d "$PORT/kernel" ] || { echo "port files not found in $PORT/kernel" >&2; exit 1; }
@@ -60,8 +77,9 @@ pmbootstrap checksum cheip-device-xiaomi-angelican linux-xiaomi-angelican device
 
 pmbootstrap config device xiaomi-angelican
 
-# 5. Build the packages for aarch64
-pmbootstrap -y build --arch aarch64 \
+# 5. Build the packages for aarch64. --force rebuilds existing APK files when
+# an APKBUILD or a source file changed.
+pmbootstrap -y build --force --arch aarch64 \
 	linux-xiaomi-angelican \
 	device-xiaomi-angelican \
 	cheip-device-xiaomi-angelican

@@ -20,6 +20,12 @@ is empty and every subsystem is in `missing`.
   release `4.9.196-shironeko+`, no modules. The three patches in `kernel/`
   apply cleanly to that commit and the config passes `olddefconfig` without
   changes.
+- With `build.sh` I built the three packages for aarch64 in pmbootstrap on
+  WSL: `linux-xiaomi-angelican`, `device-xiaomi-angelican` and
+  `cheip-device-xiaomi-angelican`. The kernel package ships `/boot/vmlinuz`
+  (`Image.gz-dtb`) and `/boot/dtbs/mediatek/mt6765.dtb`, and `deviceinfo`
+  has `deviceinfo_dtb="mediatek/mt6765"`. I have not run the image step
+  (`build.sh ... image`) and I have not flashed anything.
 - The downstream 4.9 kernel has no modern DRM/KMS and no Mesa driver for the
   PowerVR GE8320. The Cheip shell (Slint KMS plus GPU) needs a mainline
   kernel, so I keep the downstream kernel for bring-up and logs.
@@ -82,8 +88,10 @@ is empty and every subsystem is in `missing`.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
   and how ADB shell gets root, for collecting logs. Not part of the install.
 - `logs/README.md`: summary of the logs collected on the stock system.
-- `build.sh`: checks the pinned kernel tarball, copies the three packages
-  into pmaports and builds them with pmbootstrap.
+- `build.sh`: downloads the pinned kernel tarball to a temporary file,
+  checks its SHA-512 before it uses it (a bad cached file is downloaded
+  again), copies the three packages into pmaports and builds them with
+  pmbootstrap. It builds with `--force`, so a changed APKBUILD is rebuilt.
 
 ## Known issues
 
@@ -148,7 +156,9 @@ commit and checks its SHA-512 before it copies anything into pmaports:
 ae1c4a05dcff18114b921e99267d4ac4af30fcdc414d0052acdbb1ed114bd72c94136a41b2c70906363bffebf7af04e27a39eadc19b7830bfaacd034a98a4a7f
 ```
 
-The same hash is in `kernel/APKBUILD` for the package source.
+The same hash is in `kernel/APKBUILD` for the package source. The script
+checks the hash on a temporary file and only then moves it into the cache,
+so a cut download never stays in the cache.
 
 ## Credits
 

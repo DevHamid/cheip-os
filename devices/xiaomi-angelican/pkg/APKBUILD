@@ -1,5 +1,5 @@
 # Device fixes for Cheip OS on the Xiaomi Redmi 9C NFC (M2006C3MNG / xiaomi-angelican)
-maintainer="vicentolabs"
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
 pkgname=cheip-device-xiaomi-angelican
 pkgver=0.1
 pkgrel=0

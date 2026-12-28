@@ -9,7 +9,7 @@
 # olddefconfig sin cambios. downstreamkernel_prepare ya quita -Werror de los
 # Makefiles y sustituye compiler-gcc.h, así que no hace falta parchear 96 Makefiles.
 
-maintainer="vicentolabs"
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
 pkgname=linux-xiaomi-angelican
 pkgver=4.9.196
 pkgrel=0
@@ -60,6 +60,9 @@ build() {
 package() {
 	downstreamkernel_package "$builddir" "$pkgdir" "$_carch" \
 		"$_flavor" "$_outdir"
+
+	make dtbs_install O="$_outdir" ARCH="$_carch" \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
 }
 
 sha512sums="
