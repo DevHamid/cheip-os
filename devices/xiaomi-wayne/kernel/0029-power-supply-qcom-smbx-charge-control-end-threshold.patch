@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes rotfix <hermes@lkgeek.local>
+Date: Sun, 28 Dec 2026 20:40:00 +0000
+Subject: [PATCH] power: supply: qcom-smbx: add charge_control_end_threshold
+
+Expose the standard charge_control_end_threshold attribute (0-100, 100 = no
+limit; Documentation/ABI/testing/sysfs-class-power) on the SMB2 charger so
+charging can be stopped at a target battery percentage. Reads capacity from
+the qcom-battery fuel gauge, stops charging (clears CHARGING_ENABLE_CMD_BIT,
+the same bit the charge_behaviour property drives) when capacity reaches the
+threshold, and resumes below it. Default is 100 (no limit) and the limit is
+unarmed at probe. Polls every 30 s while armed; absent gauge simply leaves
+the limit unenforced.
+---
+diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
+index d8e0a23..7f21be7 100644
+--- a/drivers/power/supply/qcom_smbx.c
++++ b/drivers/power/supply/qcom_smbx.c
+@@ -409,6 +409,15 @@ struct smb_chip {
+ 	/* USB input current limit for DCP/QC, from qcom,usb-icl-ua */
+ 	unsigned int usb_icl_ua;
+ 
++	/*
++	 * Battery charge limit: capacity (percent) above which charging is
++	 * stopped, and below which it resumes. 100 means no limit. Enforced
++	 * by toggling CHARGING_ENABLE_CMD_BIT, the same register the charge
++	 * behaviour property drives.
++	 */
++	int charge_control_end_threshold;
++	struct delayed_work charge_limit_work;
++
+ 	struct power_supply *chg_psy;
+ };
+ 
+@@ -423,6 +432,7 @@ static enum power_supply_property smb_properties[] = {
+ 	POWER_SUPPLY_PROP_ONLINE,
+ 	POWER_SUPPLY_PROP_USB_TYPE,
+ 	POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
++	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
+ };
+ 
+ static int smb_get_prop_usb_online(struct smb_chip *chip, int *val)
+@@ -715,6 +725,9 @@ static int smb_get_property(struct power_supply *psy,
+ 		return smb_apsd_get_charger_type(chip, &val->intval);
+ 	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
+ 		return smb_get_prop_charge_behaviour(chip, &val->intval);
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		val->intval = chip->charge_control_end_threshold;
++		return 0;
+ 	default:
+ 		dev_err(chip->dev, "invalid property: %d\n", psp);
+ 		return -EINVAL;
+@@ -767,6 +780,90 @@ static int smb_set_charge_behaviour(struct smb_chip *chip, int behaviour)
+ 				  USBIN_SUSPEND_BIT, usb_susp);
+ }
+ 
++/*
++ * Read the battery's state of charge from the fuel-gauge supply. The SMB2
++ * charger does not track capacity itself; the PM660 fuel gauge registers as
++ * "qcom-battery" (pmi8998_fg.c). If the gauge is absent the limit is simply
++ * not enforced.
++ */
++static int smb_get_batt_capacity(struct smb_chip *chip, int *capacity)
++{
++	struct power_supply *batt_psy;
++	union power_supply_propval val;
++	int rc;
++
++	batt_psy = power_supply_get_by_name("qcom-battery");
++	if (!batt_psy)
++		return -ENODEV;
++
++	rc = power_supply_get_property(batt_psy, POWER_SUPPLY_PROP_CAPACITY,
++				       &val);
++	power_supply_put(batt_psy);
++	if (rc)
++		return rc;
++
++	*capacity = val.intval;
++	return 0;
++}
++
++/*
++ * Enforce the charge limit: stop charging once the battery reaches the
++ * threshold and resume when it falls back below it. Uses the same
++ * CHARGING_ENABLE_CMD register as the charge behaviour property, so the two
++ * controls share one hardware bit. Polls every SMB_CHARGE_LIMIT_POLL_MS while
++ * a limit is armed; a threshold of 100 (the default) disarms it entirely.
++ */
++#define SMB_CHARGE_LIMIT_POLL_MS	30000
++
++static void smb_charge_limit_work(struct work_struct *work)
++{
++	struct smb_chip *chip = container_of(work, struct smb_chip,
++					    charge_limit_work.work);
++	unsigned int chg_en;
++	int capacity, rc;
++
++	if (chip->charge_control_end_threshold >= 100)
++		return;
++
++	rc = smb_get_batt_capacity(chip, &capacity);
++	if (rc) {
++		dev_dbg(chip->dev, "charge limit: no capacity (%d)\n", rc);
++		goto reschedule;
++	}
++
++	chg_en = (capacity < chip->charge_control_end_threshold) ?
++		CHARGING_ENABLE_CMD_BIT : 0;
++	rc = regmap_update_bits(chip->regmap, chip->base + CHARGING_ENABLE_CMD,
++				CHARGING_ENABLE_CMD_BIT, chg_en);
++	if (rc)
++		dev_warn(chip->dev, "charge limit: update failed (%d)\n", rc);
++	else
++		dev_info(chip->dev, "charge limit: %d%% -> charging %s\n",
++			 capacity, chg_en ? "on" : "off");
++
++reschedule:
++	schedule_delayed_work(&chip->charge_limit_work,
++			      msecs_to_jiffies(SMB_CHARGE_LIMIT_POLL_MS));
++}
++
++static int smb_set_charge_control_end_threshold(struct smb_chip *chip,
++						int threshold)
++{
++	chip->charge_control_end_threshold = clamp(threshold, 0, 100);
++
++	if (chip->charge_control_end_threshold >= 100) {
++		/* No limit: make sure charging is on and stop polling. */
++		cancel_delayed_work_sync(&chip->charge_limit_work);
++		return regmap_update_bits(chip->regmap,
++					  chip->base + CHARGING_ENABLE_CMD,
++					  CHARGING_ENABLE_CMD_BIT,
++					  CHARGING_ENABLE_CMD_BIT);
++	}
++
++	mod_delayed_work(system_wq, &chip->charge_limit_work, 0);
++	return 0;
++}
++
+ static int smb_set_property(struct power_supply *psy,
+ 			     enum power_supply_property psp,
+ 			     const union power_supply_propval *val)
+@@ -781,6 +878,8 @@ static int smb_set_property(struct power_supply *psy,
+ 		return smb_set_current_limit(chip, val->intval);
+ 	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
+ 		return smb_set_charge_behaviour(chip, val->intval);
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		return smb_set_charge_control_end_threshold(chip, val->intval);
+ 	default:
+ 		dev_err(chip->dev, "No setter for property: %d\n", psp);
+ 		return -EINVAL;
+@@ -794,6 +893,7 @@ static int smb_property_is_writable(struct power_supply *psy,
+ 	case POWER_SUPPLY_PROP_STATUS:
+ 	case POWER_SUPPLY_PROP_CURRENT_MAX:
+ 	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
+ 		return 1;
+ 	default:
+ 		return 0;
+@@ -1153,6 +1253,14 @@ static int smb_probe(struct platform_device *pdev)
+ 		return dev_err_probe(chip->dev, rc,
+ 				     "Failed to init status change work\n");
+ 
++	/* Charge limit disabled by default (100 = no limit). */
++	chip->charge_control_end_threshold = 100;
++	rc = devm_delayed_work_autocancel(chip->dev, &chip->charge_limit_work,
++					  smb_charge_limit_work);
++	if (rc)
++		return dev_err_probe(chip->dev, rc,
++				     "Failed to init charge limit work\n");
++
+ 	if (power_supply_battery_info_has_prop(chip->batt_info,
+ 					       POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX)) {
+ 		float_voltage_uv =
