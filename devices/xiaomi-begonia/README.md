@@ -3,6 +3,10 @@
 I am porting Cheip OS to my own Redmi Note 8 Pro. This is my working folder
 for the port, with the steps I ran and what failed on the phone.
 
+Maintained by Artur ([darkonline](https://github.com/darkonline)), author of
+the base port, with [vicentolabs](https://github.com/vicentolabs) as
+co-maintainer; see [Credits](#credits).
+
 Phone: MediaTek Helio G90T (MT6785V/CC), 2x Cortex-A76 + 6x Cortex-A55,
 Mali-G76 MC4 (Panfrost), 6 GB RAM, 6.53 inch 1080x2340 LCD (this unit is a
 Tianma panel), 128 GB UFS 2.1 + microSD, 4500 mAh, 64-bit (`aarch64`).
@@ -218,9 +222,31 @@ device folder and needs its own pull request.
 
 ## Credits
 
-- [darkonline/nura-xiaomi-begonia](https://github.com/darkonline/nura-xiaomi-begonia):
+- **Maintainer, author of the base port: Artur
+  ([darkonline](https://github.com/darkonline))** —
+  [darkonline/nura-xiaomi-begonia](https://github.com/darkonline/nura-xiaomi-begonia):
   the Linux port, kernel patches, out-of-tree modules, services and packages.
-  Repo code MIT, kernel and modules GPL-2.0-only.
+  Beta 0.109.128 was the base of this port (patches up to `0134`); he is now on
+  kernel `r120` with patches up to `0136`. Repo code MIT, kernel and modules
+  GPL-2.0-only.
+- **Co-maintainer: [vicentolabs](https://github.com/vicentolabs)** —
+  everything added or improved here on top of the base port:
+  - Cheip OS integration: the `cheip-device-xiaomi-begonia` package,
+    `cheip-session-begonia` session and service, `cheip-pre-begonia`, install
+    and build steps, and the firmware overlay step in `build.sh`.
+  - systemd and the missing `/run/user/10000` directory (the screen stayed
+    grey before that fix).
+  - Kernel config optimisation (no debug info, no ftrace, HZ=1000, THP
+    madvise, multi-gen LRU, builtin zram zstd).
+  - Touch on a Tianma unit: `0129` parses the frame from offset 0, `0131`
+    clamps the edges, `0132` is removed and the `firmware-xiaomi-begonia`
+    overlay installs the Tianma blob under the CSOT filename the DTB asks for.
+  - Power-off patches `0133` and `0134` (full vendor MT6359 sequence and the
+    TOPRGU charger reset; with a cable the phone leaves Linux and USB, without
+    one it still does not turn off, so `poweroff` stays in `missing`).
+  - Camera fix: libcamera packages in the device package and
+    `CHEIP_CAMERA_TURN=180` in `shell.env` (not tested on the phone yet).
+  - Documentation, progress log and the tests on the phone.
 - [Dinolek](https://github.com/Dinolek) and `mt6785-mainline`: upstream
   postmarketOS port and kernel tree.
 - [eyesblue/begonia-linux](https://github.com/eyesblue/begonia-linux): another

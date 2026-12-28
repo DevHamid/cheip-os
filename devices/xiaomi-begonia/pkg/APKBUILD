@@ -5,7 +5,8 @@
 # (cheip-session-begonia / cheip-pre-begonia) so they do not clash with the
 # generic /usr/libexec/cheip/cheip-session shipped by cheip-shell.
 # NOTE: no virtual/conflict/subpackage declarations here, on purpose.
-# Maintainer: vicentolabs <vicentolabs@users.noreply.github.com>
+# Maintainer: darkonline <1619372+darkonline@users.noreply.github.com>
+# Co-maintainer: vicentolabs <vicentolabs@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-begonia
 pkgver=0.1.0
 pkgrel=8
