@@ -20,11 +20,9 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
 /// The level where the kernel stops charging (100: no limit), 0 when the
 /// charger driver has no charge_control_end_threshold
 pub fn charge_limit() -> i32 {
-    // The wayne charger is pm660-charger (kernel 0029); the list below is a
-    // fallback for the other devices that carry the same driver
-    let mut dirs = vec![PathBuf::from("/sys/class/power_supply/pm660-charger")];
-    dirs.extend(class_dirs("power_supply"));
-    dirs.into_iter()
+    // every power supply that carries the attribute, whichever driver it is
+    class_dirs("power_supply")
+        .into_iter()
         .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
         // qcom_battmgr reads 0 until a limit is set
         .map_or(0, |v| if v == 0 { 100 } else { v })
@@ -864,6 +862,104 @@ pub fn helper_out(args: &[&str]) -> Option<String> {
     full.extend_from_slice(args);
     let o = Command::new("doas").args(&full).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// One SIM slot as the modem firmware reports it, from the device's own
+/// slot helper (e.g. /usr/libexec/cheip/sim-slots). Some firmware knows
+/// both slots but answers QMI error 94 (NotSupported) to the slot-status
+/// message ModemManager's multi-SIM path is built on, so MM exposes only
+/// one (the primary GW). The shell shows the firmware view anyway: one
+/// row per slot, like Android does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SimSlot {
+    /// 1-based slot number as the modem numbers them
+    pub slot: u8,
+    /// the card state the firmware reports: "present", "absent", ...
+    pub card: String,
+    /// "primary" when this slot holds the primary GW session, "secondary"
+    /// for the other one, "" when the firmware did not say
+    pub gw: String,
+}
+
+/// The parsed slot-helper output, cached by the background thread.
+/// None while the helper is not installed: the shell then keeps the
+/// single-SIM view.
+static SIM_SLOTS: std::sync::Mutex<Option<Vec<SimSlot>>> = std::sync::Mutex::new(None);
+
+/// The device helpers that report one line per SIM slot, tried in order:
+/// a neutral name for new ports, then the older device-specific one so a
+/// device already shipping it keeps working.
+const SIM_HELPERS: [&str; 2] = [
+    "/usr/libexec/cheip/sim-slots",
+    "/usr/libexec/cheip/wayne-sim-status",
+];
+
+/// True when the device ships a SIM slot helper (under either name).
+pub fn has_sim_helper() -> bool {
+    SIM_HELPERS.iter().any(|p| Path::new(p).exists())
+}
+
+/// The SIM slots as last read by the background thread. Cheap (reads the
+/// cache); None when the device helper is missing or has not answered.
+pub fn sim_slots() -> Option<Vec<SimSlot>> {
+    SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Re-reads the SIM slots from the device helper. A no-op when the helper
+/// is not installed, so devices without it keep the single-SIM view. Runs
+/// on its own background thread: qmicli can wait on D-Bus.
+pub fn refresh_sim_slots() {
+    let slots = SIM_HELPERS
+        .iter()
+        .map(Path::new)
+        .find(|p| p.exists())
+        .and_then(|p| {
+            // bounded: the helper itself time-limits qmicli, this caps the
+            // whole thing so a wedged modem cannot stall the reader
+            Command::new("sh")
+                .arg("-c")
+                .arg(format!("timeout 8 {}", p.display()))
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .map(|s| parse_sim_slots(&s))
+        });
+    *SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()) = slots;
+}
+
+/// Parses the slot-helper text into one SimSlot per card the firmware
+/// reported. The prose (notes, the ModemManager echo) is ignored. The
+/// primary/secondary GW lines come before the slot blocks, so the GW is
+/// filled into the matching slot whatever the order.
+fn parse_sim_slots(s: &str) -> Vec<SimSlot> {
+    let mut slots: std::collections::BTreeMap<u8, SimSlot> = std::collections::BTreeMap::new();
+    let mut cur: Option<u8> = None;
+    for line in s.lines() {
+        let line = line.trim();
+        if let Some(n) = line.strip_prefix("slot [") {
+            cur = n.split(']').next().and_then(|n| n.parse().ok());
+            continue;
+        }
+        if let Some(state) = line.strip_prefix("card state :") {
+            if let Some(slot) = cur {
+                let e = slots.entry(slot).or_default();
+                e.slot = slot;
+                e.card = state.trim().to_string();
+            }
+            continue;
+        }
+        let gw = line.strip_prefix("primary gw")
+            .map(|_| "primary")
+            .or_else(|| line.strip_prefix("secondary gw").map(|_| "secondary"));
+        if let Some(gw) = gw {
+            if let Some(n) = line.split("slot").nth(1).and_then(|n| n.trim().parse::<u8>().ok()) {
+                let e = slots.entry(n).or_default();
+                e.slot = n;
+                e.gw = gw.into();
+            }
+        }
+    }
+    slots.into_values().collect()
 }
 
 /// Android's keyboard on text fields: one setting inside Android, set once

@@ -648,6 +648,61 @@ fn pb(st: &State, k: &str, def: bool) -> bool {
     st.store.data.prefs.get(k).map(|v| v == "1").unwrap_or(def)
 }
 
+/// The hotspot switch: live reads NetworkManager, the demo the saved pref
+fn hotspot_on(st: &State) -> bool {
+    if st.live { sys::hotspot_on() } else { pb(st, "hotspot", false) }
+}
+
+/// The SIM section rows: one per slot when the device helper reports two
+/// (the Android-like view), the single-SIM rows otherwise. The slot
+/// ModemManager exposes gets the carrier, registration state and signal
+/// from mmcli; a second slot that the firmware sees but MM does not expose
+/// (some firmware answers QMI error 94 to the slot-status message) is
+/// shown as detected with no registration, which is the truth about it.
+fn sim_rows(carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
+    let mut v = vec![h("SIM")];
+    let slots = sys::sim_slots().unwrap_or_default();
+    if slots.len() >= 2 {
+        for s in &slots {
+            let title = format!("SIM {}", s.slot);
+            // the MM-exposed slot is the primary GW (or the first one when
+            // the firmware did not say); the other slots have no mmcli data
+            let exposed = s.gw == "primary" || (s.gw.is_empty() && s.slot == 1);
+            let sub = if exposed {
+                let reg = reg_words(state);
+                if carrier.is_empty() {
+                    "No SIM card found".to_string()
+                } else if signal.is_empty() {
+                    format!("{carrier} · {reg}")
+                } else {
+                    format!("{carrier} · {reg} · {signal}")
+                }
+            } else {
+                let card = if s.card == "present" { "Card present" } else if s.card.is_empty() { "Detected" } else { s.card.as_str() };
+                format!("{card}, no ModemManager registration")
+            };
+            v.push(val("", &title, &sub));
+        }
+    } else {
+        v.push(val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { carrier }));
+        v.push(val("", "Signal", if signal.is_empty() { "No signal" } else { signal }));
+    }
+    v
+}
+
+/// A short name for the modem registration state, as ModemManager words it
+fn reg_words(state: &str) -> String {
+    match state {
+        "connected" => "Connected".into(),
+        "registered" => "Registered".into(),
+        "searching" => "Searching for network".into(),
+        "disabled" => "Off".into(),
+        "failed" => "Failed".into(),
+        "" => "No signal".into(),
+        other => other.into(),
+    }
+}
+
 fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
     let i = ui.global::<Icons>();
     let t = |id: &str| st.toggle_on(id);
