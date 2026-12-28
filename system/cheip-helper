@@ -1012,13 +1012,10 @@ case "${1:-}" in
 		v=${2:-}
 		if [ "$v" = apply ]; then [ -s $F ] || exit 0; v=$(cat $F); fi
 		case "$v" in 80|85|90|95|100) ;; *) echo "uso: charge-limit 80|85|90|95|100|apply" >&2; exit 2 ;; esac
-		# The wayne charger is pm660-charger (kernel 0029); the glob is a
-		# fallback for the other devices that carry the same driver
+		# every power supply that carries the attribute, whichever driver it is
 		ok=1; found=0; seen=
-		for f in /sys/class/power_supply/pm660-charger/charge_control_end_threshold \
-		         /sys/class/power_supply/*/charge_control_end_threshold; do
+		for f in /sys/class/power_supply/*/charge_control_end_threshold; do
 			[ -e "$f" ] || continue
-			case " $seen " in *" $f "*) continue ;; esac
 			seen="$seen $f"; found=1
 			echo "$v" > "$f" || ok=0
 		done
