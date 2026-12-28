@@ -112,6 +112,15 @@ pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.
 I checked the header and the payload offsets, but no mainline kernel has
 booted on this phone yet.
 
+## Resources and performance design
+
+`PERFORMANCE.md` lists the resources I found (mainline MT6765 repos,
+dandelion 7.3.8 and 7.1 ports, the GE8320 GPU fixes and Mesa patch,
+the stock angelican dump) and the phased design for a fast and efficient
+kernel: baseline measurements first, then config trimming, memory,
+scheduler, GPU DVFS and UI path. Nothing in it is tuned or claimed on
+this phone yet.
+
 ## Open items
 
 - Test `boot-mainline-7.4-gadget.img` on the phone (`fastboot boot` if
