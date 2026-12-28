@@ -1541,6 +1541,15 @@ pub fn start_hw_thread() {
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
     });
+    // SIM slots on their own thread: wayne-sim-status runs qmicli, which
+    // can wait on D-Bus. Only on devices that have the helper (the others
+    // keep the single-SIM view and never pay for a reader).
+    if std::path::Path::new("/usr/libexec/cheip/wayne-sim-status").exists() {
+        let _ = std::thread::Builder::new().name("sim-slots".into()).spawn(|| loop {
+            let _ = std::panic::catch_unwind(crate::system::refresh_sim_slots);
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        });
+    }
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;

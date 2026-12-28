@@ -894,6 +894,89 @@ pub fn helper_out(args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+/// One SIM slot as the modem firmware reports it, from the device's
+/// wayne-sim-status helper (devices/xiaomi-wayne). The wayne firmware
+/// knows both slots but answers QMI error 94 (NotSupported) to the
+/// slot-status message ModemManager's multi-SIM path is built on, so MM
+/// exposes only one (the primary GW). The shell shows the firmware view
+/// anyway: one row per slot, like Android does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SimSlot {
+    /// 1-based slot number as the modem numbers them
+    pub slot: u8,
+    /// the card state the firmware reports: "present", "absent", ...
+    pub card: String,
+    /// "primary" when this slot holds the primary GW session, "secondary"
+    /// for the other one, "" when the firmware did not say
+    pub gw: String,
+}
+
+/// The parsed wayne-sim-status output, cached by the background thread.
+/// None while the helper is not installed: the shell then keeps the
+/// single-SIM view.
+static SIM_SLOTS: std::sync::Mutex<Option<Vec<SimSlot>>> = std::sync::Mutex::new(None);
+
+/// The SIM slots as last read by the background thread. Cheap (reads the
+/// cache); None when the device helper is missing or has not answered.
+pub fn sim_slots() -> Option<Vec<SimSlot>> {
+    SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Re-reads the SIM slots from the device helper. A no-op when the helper
+/// is not installed, so devices without it keep the single-SIM view. Runs
+/// on its own background thread: qmicli can wait on D-Bus.
+pub fn refresh_sim_slots() {
+    let p = Path::new("/usr/libexec/cheip/wayne-sim-status");
+    let slots = if p.exists() {
+        // bounded: the helper itself time-limits qmicli, this caps the
+        // whole thing so a wedged modem cannot stall the reader
+        Command::new("sh")
+            .args(["-c", "timeout 8 /usr/libexec/cheip/wayne-sim-status"])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .map(|s| parse_sim_slots(&s))
+    } else {
+        None
+    };
+    *SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()) = slots;
+}
+
+/// Parses the wayne-sim-status text into one SimSlot per card the firmware
+/// reported. The prose (notes, the ModemManager echo) is ignored. The
+/// primary/secondary GW lines come before the slot blocks, so the GW is
+/// filled into the matching slot whatever the order.
+fn parse_sim_slots(s: &str) -> Vec<SimSlot> {
+    let mut slots: std::collections::BTreeMap<u8, SimSlot> = std::collections::BTreeMap::new();
+    let mut cur: Option<u8> = None;
+    for line in s.lines() {
+        let line = line.trim();
+        if let Some(n) = line.strip_prefix("slot [") {
+            cur = n.split(']').next().and_then(|n| n.parse().ok());
+            continue;
+        }
+        if let Some(state) = line.strip_prefix("card state :") {
+            if let Some(slot) = cur {
+                let e = slots.entry(slot).or_default();
+                e.slot = slot;
+                e.card = state.trim().to_string();
+            }
+            continue;
+        }
+        let gw = line.strip_prefix("primary gw")
+            .map(|_| "primary")
+            .or_else(|| line.strip_prefix("secondary gw").map(|_| "secondary"));
+        if let Some(gw) = gw {
+            if let Some(n) = line.split("slot").nth(1).and_then(|n| n.trim().parse::<u8>().ok()) {
+                let e = slots.entry(n).or_default();
+                e.slot = n;
+                e.gw = gw.into();
+            }
+        }
+    }
+    slots.into_values().collect()
+}
+
 /// Android's keyboard on text fields: one setting inside Android, set once
 fn android_ime_once() {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1947,6 +2030,29 @@ mod tests {
         assert_eq!(v[0], WifiNet { ssid: "Casa Casale".into(), signal: 82, secure: true, active: true });
         assert_eq!(v[2].ssid, "Bar:Centro");
         assert!(!v[2].secure);
+    }
+
+    #[test]
+    fn sim_slots_parse() {
+        // the wayne-sim-status output: both slots present, MM exposes one
+        let s = "provisioning applications:\nprimary gw   : slot 1\nsecondary gw : slot 2\nslot [1]\n  card state : present\n  app type   : usim\n  app state  : ready\nslot [2]\n  card state : present\n  app type   : usim\n  app state  : ready\nsummary: slot 1 present\nsummary: slot 2 present\nmodemmanager :\n  sim-slots     : 1\n  primary-sim-slot : 0\n  modem state   : registered\n";
+        let v = parse_sim_slots(s);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0], SimSlot { slot: 1, card: "present".into(), gw: "primary".into() });
+        assert_eq!(v[1], SimSlot { slot: 2, card: "present".into(), gw: "secondary".into() });
+
+        // a single card (or the helper missing): still parses, one slot
+        let one = parse_sim_slots("slot [1]\n  card state : present\n");
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].slot, 1);
+        assert_eq!(one[0].card, "present");
+        assert!(one[0].gw.is_empty());
+
+        // an absent card and no answer: the caller falls back to single-SIM
+        let absent = parse_sim_slots("slot [1]\n  card state : absent\n");
+        assert_eq!(absent.len(), 1);
+        assert_eq!(absent[0].card, "absent");
+        assert!(parse_sim_slots("").is_empty());
     }
 
     #[test]
