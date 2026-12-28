@@ -1,0 +1,111 @@
+diff --git a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+index 10d9806f2..6f39ab405 100644
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -60,3 +60,17 @@ led-1 {
+ &ipa {
+ 	status = "okay";
+ };
++
++/*
++ * Fast charge (patch 0025). The PM660 SMB2 negotiates Quick Charge in hardware
++ * once HVDCP is enabled, so a QC3.0 adapter steps VBUS to 9 V and delivers
++ * ~18 W instead of the ~4 W a 5 V/1 A wall gives. The limits are set for that:
++ * 3.0 A into the pack (battery side) and a 2.0 A USB input cap (at 9 V that is
++ * 18 W). Both are DT knobs on the charger node; drop or lower them to be more
++ * conservative. A 5 V-only adapter is unaffected - AICL still backs the input
++ * down to what the source can hold.
++ */
++&pm660_charger {
++	qcom,fastchg-current-ma = <3000>;
++	qcom,usb-icl-ua = <2000000>;
++};
+diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
+index b5437a209..d8e0a2359 100644
+--- a/drivers/power/supply/qcom_smbx.c
++++ b/drivers/power/supply/qcom_smbx.c
+@@ -404,6 +404,11 @@ struct smb_chip {
+ 	struct iio_channel *usb_in_i_chan;
+ 	struct iio_channel *usb_in_v_chan;
+ 
++	/* Battery-side fast-charge current, from qcom,fastchg-current-ma */
++	unsigned int fastchg_ua;
++	/* USB input current limit for DCP/QC, from qcom,usb-icl-ua */
++	unsigned int usb_icl_ua;
++
+ 	struct power_supply *chg_psy;
+ };
+ 
+@@ -498,7 +503,8 @@ static int smb_apsd_get_charger_type(struct smb_chip *chip, int *val)
+ 
+ 	if (stat & CDP_CHARGER_BIT)
+ 		*val = POWER_SUPPLY_USB_TYPE_CDP;
+-	else if (stat & (DCP_CHARGER_BIT | OCP_CHARGER_BIT | FLOAT_CHARGER_BIT))
++	else if (stat & (DCP_CHARGER_BIT | OCP_CHARGER_BIT | FLOAT_CHARGER_BIT |
++			 QC_2P0_BIT | QC_3P0_BIT))
+ 		*val = POWER_SUPPLY_USB_TYPE_DCP;
+ 	else /* SDP_CHARGER_BIT (or others) */
+ 		*val = POWER_SUPPLY_USB_TYPE_SDP;
+@@ -619,7 +625,7 @@ static void smb_status_change_work(struct work_struct *work)
+ 		current_ua = CDP_CURRENT_UA;
+ 		break;
+ 	case POWER_SUPPLY_USB_TYPE_DCP:
+-		current_ua = chip->batt_info->constant_charge_current_max_ua;
++		current_ua = chip->usb_icl_ua;
+ 		break;
+ 	case POWER_SUPPLY_USB_TYPE_SDP:
+ 	default:
+@@ -907,7 +913,17 @@ static const struct smb_init_register smb_init_seq[] = {
+ 	  .mask = SOC_LT_CHG_RECHARGE_THRESH_SEL_BIT |
+ 		  VBT_LT_CHG_RECHARGE_THRESH_SEL_BIT,
+ 	  .val = VBT_LT_CHG_RECHARGE_THRESH_SEL_BIT },
+-	{ .addr = USBIN_OPTIONS_1_CFG, .mask = HVDCP_EN_BIT, .val = 0 },
++	/*
++	 * Enable HVDCP so a Quick Charge adapter steps VBUS up to 9 V/12 V
++	 * instead of staying at 5 V. The PMIC negotiates QC2/QC3 in hardware
++	 * (autonomous mode); the APSD result then carries QC_2P0/QC_3P0 and the
++	 * input current limit from smb_status_change_work() applies at the
++	 * higher voltage, giving ~18 W on a QC3.0 source. A plain 5 V charger
++	 * is unaffected (HVDCP times out and stays at 5 V).
++	 */
++	{ .addr = USBIN_OPTIONS_1_CFG,
++	  .mask = HVDCP_EN_BIT | HVDCP_AUTONOMOUS_MODE_EN_CFG_BIT,
++	  .val = HVDCP_EN_BIT | HVDCP_AUTONOMOUS_MODE_EN_CFG_BIT },
+ 	/*
+ 	 * Match downstream defaults
+ 	 * CHG_EN_SRC_BIT - charger enable is controlled by software
+@@ -1112,6 +1128,25 @@ static int smb_probe(struct platform_device *pdev)
+ 	if (chip->batt_info->constant_charge_current_max_ua == -EINVAL)
+ 		chip->batt_info->constant_charge_current_max_ua = DCP_CURRENT_UA;
+ 
++	/* DCP/QC input current limit: DT override, else the battery default */
++	chip->usb_icl_ua = chip->batt_info->constant_charge_current_max_ua;
++	device_property_read_u32(chip->dev, "qcom,usb-icl-ua",
++				 &chip->usb_icl_ua);
++
++	/* Battery-side fast-charge current: DT override, else a safe default */
++	chip->fastchg_ua = 1950000;
++	{
++		u32 fastchg_ma;
++
++		if (!device_property_read_u32(chip->dev, "qcom,fastchg-current-ma",
++					      &fastchg_ma)) {
++			chip->fastchg_ua = fastchg_ma * 1000;
++			/* FAST_CHARGE_CURRENT_SETTING_MASK is 0xff */
++			chip->fastchg_ua = min(chip->fastchg_ua,
++					       0xff * CURRENT_SCALE_FACTOR);
++		}
++	}
++
+ 	rc = devm_delayed_work_autocancel(chip->dev, &chip->status_change_work,
+ 					  smb_status_change_work);
+ 	if (rc)
+@@ -1198,7 +1233,7 @@ static int smb_probe(struct platform_device *pdev)
+ 	 * reporting.
+ 	 */
+ 	rc = regmap_write(chip->regmap, chip->base + FAST_CHARGE_CURRENT_CFG,
+-			  1950000 / CURRENT_SCALE_FACTOR);
++			  chip->fastchg_ua / CURRENT_SCALE_FACTOR);
+ 	if (rc < 0)
+ 		return dev_err_probe(chip->dev, rc,
+ 				     "Couldn't write fast charge current cfg");
