@@ -21,6 +21,23 @@
 // BQ25601 at i2c5 0x6b, flash LED, STK3335 light sensor, SC7A20
 // accelerometer, audio and vibration.
 //
+// Live DT comparison (2026-12-28): from device-tree.tar read on the phone
+// with root.  See mainline/README.md for the full list.
+// - Panel pins confirmed: reset 45, bias enable 168/173, backlight 154 and
+//   the 1.8 V LCM LDO on 178.  LK reports the lcmname
+//   "hx83012d_vdo_hdp_boe_tongxingda" (Himax HX83012D) but the stock kernel
+//   drives an icnl9911c panel: the glass and the TDDI naming are not
+//   confirmed.
+// - Touch: chipone,irq-gpio is GPIO0 (flags 0) and chipone,rst-gpio is
+//   GPIO174 (flags 0).  The live node also has interrupts = <13 2> for the
+//   Novatek candidate, so the IRQ pin is not confirmed.
+// - Charger: bq2560x at i2c5 0x6b; the stock log shows bq2560x traffic.  The
+//   live tree also lists an sgm41513 at 0x1a.  The stock i2c5 runs at
+//   400 kHz, open drain.
+// - Regulators: i2c6 0x3e is the panel bias and 0x55 an ext_buck_vgpu; i2c3
+//   0x50 and 0x57 are ext_buck_vddq and ext_buck_vdd2; MT6370 has its own
+//   dsv bias.
+//
 // Copyright (c) 2025 Ryo "evilMyQueen" Yamada <evilMyQueen@mainlining.org>
 
 /dts-v1/;
@@ -184,6 +201,18 @@
 	};
 
 	/*
+	 * 1.8 V LCM LDO, enable GPIO178 (stock lcd_ldo18_out1_gpio,
+	 * pinmux 0xb200).  Only used when the panel node is enabled.
+	 */
+	lcd_ldo18: regulator-lcd-ldo18 {
+		compatible = "regulator-fixed";
+		regulator-name = "lcm-ldo18";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		enable-gpios = <&pio 178 GPIO_ACTIVE_HIGH>;
+	};
+
+	/*
 	 * BTIF as 8250 UART + serdev STP bridge.
 	 * The 8250 node provides MMIO UART access; the child serdev node binds
 	 * the STP bridge driver which registers an stp_host for stp_bt/raw_wmt.
@@ -314,7 +343,11 @@
 
 	/*
 	 * Bit-bang the LCD bias bus on GPIO161/GPIO162 instead of i2c6
-	 * (0x1100d000), which times out on this board.
+	 * (0x1100d000), which times out on this board.  The live DT uses the
+	 * hardware i2c6 on the same pads (scl-gpio-id 161, sda-gpio-id 162,
+	 * 400 kHz, open drain) with only 0x3e (panel bias) and 0x55
+	 * (ext_buck_vgpu) as children.  Keep the bit-bang until i2c6 is
+	 * debugged.
 	 */
 	i2c_lcd_bias: i2c-lcd-bias {
 		compatible = "i2c-gpio";
@@ -466,9 +499,13 @@
 		compatible = "chipone,icnl9911c";
 		reg = <0>;
 
+		/* Pins confirmed in the live DT (pinmux 0x2d00, 0xa800,
+		 * 0xad00, 0x9a00, 0xb200).
+		 */
 		reset-gpios = <&pio 45 GPIO_ACTIVE_LOW>;
 		vsp-supply = <&lcd_bias_pos>;
 		vsn-supply = <&lcd_bias_neg>;
+		vddi-supply = <&lcd_ldo18>;
 		backlight-gpios = <&pio 154 GPIO_ACTIVE_HIGH>;
 
 		status = "disabled";
@@ -521,12 +558,18 @@
 &i2c5 {
 	status = "okay";
 
-	mediatek,use-push-pull;
+	/* Stock (live DT): 400 kHz, open drain. */
+	mediatek,use-open-drain;
 
 	pinctrl-0 = <&i2c5_pins>;
 	pinctrl-names = "default";
-	clock-frequency = <100000>;
+	clock-frequency = <400000>;
 
+	/*
+	 * The live tree has no MT6370 at 0x34 on i2c5.  It has a separate
+	 * mt6370_pmu_dts node (charger, bled, dsv, fled, ldo, type-C) and an
+	 * sgm41513 at 0x1a, so the sub-PMIC bus is not confirmed.  Keep off.
+	 */
 	pmic@34 {
 		status = "disabled";
 		compatible = "mediatek,mt6370";
@@ -596,14 +639,22 @@
 		};
 	};
 
+	/*
+	 * Stock compatible: "ti,bq2560x_charger" (with eta6963 and cx7601 as
+	 * fallbacks); the stock log shows bq2560x traffic at 0x6b, so the part
+	 * is BQ2560x family and ti,bq25601 is the mainline name.  Stock values:
+	 * VINDPM 4.6 V, USB input 500 mA, charge 500 mA, CV 4.37 V, precharge
+	 * 180 mA, termination 240 mA.  The live tree also has an sgm41513 at
+	 * 0x1a; it is not modeled.  ti,no-thermistor is not allowed for
+	 * bq25601, so it is not set.
+	 */
 	charger: charger@6b {
 		compatible = "ti,bq25601";
 		reg = <0x6b>;
 
-		input-voltage-limit-microvolt = <4500000>;
-		input-current-limit-microamp = <500000>;
+		input-voltage-limit-microvolt = <4600000>;
+		input-current-limit-microamp = <2000000>;
 		ti,watchdog-timeout-ms = <0>;
-		ti,no-thermistor;
 
 		status = "disabled";
 	};
@@ -935,11 +986,13 @@
 	/*
 	 * Stock touch is the Chipone TDDI part of the ICNL9911C on SPI3
 	 * (driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid 991110,
-	 * fwid 9954, Longcheer-M505-Xiaomi-C3L).  The stock angelican overlay
-	 * (dtbodts fragment@27) has this node on spi3 at 9.6 MHz with
-	 * chipone,irq-gpio = GPIO0 (int polarity LOW in the stock log) and
-	 * chipone,rst-gpio = GPIO174, 720x1600.  Mainline has no driver for
-	 * it yet; the chip select setup delay still comes from dandelion.
+	 * fwid 9954, Longcheer-M505-Xiaomi-C3L).  Live DT: touch@0 on spi3 at
+	 * 9.6 MHz, chipone,irq-gpio = GPIO0 (flags 0), chipone,rst-gpio =
+	 * GPIO174 (flags 0), x-res 720, y-res 1600.  The same node also has
+	 * interrupts = <13 2> for the Novatek driver, so GPIO0 is not fully
+	 * confirmed.  The touch reset is tp_rst (pinmux 0xae00).  Mainline has
+	 * no driver for it yet; the chip select setup delay comes from
+	 * dandelion.
 	 */
 	touchscreen@0 {
 		compatible = "chipone,icnl9911c-touch";
@@ -1364,19 +1417,23 @@
 };
 
 /*
- * Charger (2026-12-19): the charger at i2c5 0x6b is register-compatible with TI BQ25601
- * (REG0B=0x3c).  Stock limits: AC charge 1.5 A, CV 4.37 V (stock log cv:4370000), input up
- * to 3.2 A, USB host 500 mA.  Input limit 2 A here; VINDPM (4.5 V) backs off on weak sources.
+ * Charger (2026-12-28): BQ2560x at i2c5 0x6b, as in the live DT.  Stock
+ * limits: AC charge 1.5 A, CV 4.37 V (stock log cv:4370000), input up to
+ * 3.2 A, USB host 500 mA.  Input limit 2 A here; VINDPM (4.6 V) backs off
+ * on weak sources.  The node is on, but its limits were not tried on the
+ * phone yet.
  */
 &charger {
 	monitored-battery = <&bat_profile>;
-	input-current-limit-microamp = <2000000>;
 	status = "okay";
 };
 
 &bat_profile {
 	constant-charge-current-max-microamp = <1500000>;
 	constant-charge-voltage-max-microvolt = <4370000>;
+	/* Stock bq2560x usb-ichg and termination-current. */
+	precharge-current-microamp = <180000>;
+	charge-term-current-microamp = <240000>;
 };
 
 /* ---- Audio: MT6765 AFE + MT6357 PMIC codec (as on the Lenovo TB-X306X) ---- */

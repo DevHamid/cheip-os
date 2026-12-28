@@ -24,8 +24,8 @@ here; the kernel package notes for them are in
     ICNA3520). The stock overlay matches dandelion for this panel: reset
     GPIO45, bias on i2c6 at 0x3e with enable GPIO168 and GPIO173, and
     backlight enable GPIO154 (`fragment@2` and `fragment@41`). The stock
-    overlay also enables the 1.8 V LCM LDO on GPIO178; it is not modeled
-    in our DTS yet;
+    overlay also enables the 1.8 V LCM LDO on GPIO178; it is now the
+    `lcm-ldo18` fixed regulator and the panel node uses it;
   - touch disabled: touch is the Chipone TDDI part of the same ICNL9911C
     on SPI3 (stock driver `CTS-SPIDrv`, firmware `chipone-tddi-truly.bin`,
     hwid `991110`, fwid `9954`, `Longcheer-M505-Xiaomi-C3L`; seen in the
@@ -69,6 +69,40 @@ here; the kernel package notes for them are in
   the `pvr_vm_mips.c` `wmb()` hunks (dandelion patch 0011 already has
   them).
 
+## Live device tree comparison (2026-12-28)
+
+I read the live tree from the running Android with root (`/proc/device-tree`
+copied to `device-tree.tar`, then `dtc -I fs`). These are the differences
+for the four blocks and what I changed in the DTS.
+
+- Panel: reset GPIO45, bias enable GPIO168 and GPIO173, backlight GPIO154
+  and the 1.8 V LCM LDO on GPIO178 are confirmed (pinmux 0x2d00, 0xa800,
+  0xad00, 0x9a00, 0xb200). The LCM LDO is now a fixed regulator, and the
+  panel node refers to it. The tree has no panel node: LK passes the name
+  `hx83012d_vdo_hdp_boe_tongxingda` (Himax HX83012D), but the stock kernel
+  log shows the `icnl9911c` backlight driver. The glass and the TDDI part
+  are not confirmed, so the node stays disabled.
+- Touch: `touch@0` on SPI3 at 9.6 MHz, `chipone,irq-gpio` GPIO0 (flags 0),
+  `chipone,rst-gpio` GPIO174 (flags 0) and 720x1600 are confirmed. The same
+  node also has `interrupts = <13 2>` (GPIO13, for the Novatek driver), so
+  GPIO0 as the IRQ is not confirmed. I did not change the node.
+- Charger: `ti,bq2560x_charger` at i2c5 0x6b (the stock log shows bq2560x
+  traffic), plus an `sgm41513` at 0x1a that is not modeled. I added the
+  stock values: VINDPM 4.6 V, precharge 180 mA, termination 240 mA and
+  i2c5 at 400 kHz open drain. `ti,no-thermistor` is not allowed with
+  `ti,bq25601`, so I removed it. The charger node was already on; its
+  limits are still untested on the phone.
+- Regulators: i2c6 has the panel bias at 0x3e and an `ext_buck_vgpu` at
+  0x55; i2c3 has `ext_buck_vddq` at 0x50 and `ext_buck_vdd2` at 0x57;
+  MT6370 has its own dsv bias and appears as a separate `mt6370_pmu_dts`
+  node, not at 0x34 on i2c5. There are no mainline drivers for the ext
+  bucks, the GPU buck or the MT6370 block, and i2c6 still uses the
+  bit-bang bus.
+
+Still open: which panel glass and TDDI part, the touch IRQ pin, the
+charger part (bq2560x against sgm41513), the hardware i2c6 bus, the ext
+bucks and the GPU supply.
+
 ## Build
 
 The config embeds proprietary firmware in the kernel image, so these files
@@ -105,8 +139,10 @@ GE8320 `drm/imagination` fixes from patch 0002.
 - `arch/arm64/boot/Image`: 29 042 696 B, sha256
   `837aa52126a06ee9f89183562609ad6b1e846c8e91c9ab7cbb2cfcec100243e4`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
-- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 722 B,
-  sha256 `378f25ebea34c3d1eb1eb9cf23fe15b9b44afdc2863f6e9df896d93de2e94de6`.
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 962 B,
+  sha256 `b66cd266f6b0ee86d5e21e64855608de3c56540bd807f1a78987dba733011d7f`
+  (after the live-DT corrections; the boot image below still holds the
+  earlier 47 722 B DTB).
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
   `chipone,icnl9911c`, `chipone,icnl9911c-touch` and
   `chipone-tddi-truly.bin`, with touch on GPIO0 (IRQ) and GPIO174 (reset).
