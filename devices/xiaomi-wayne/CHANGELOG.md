@@ -1867,3 +1867,19 @@ update, check the charging screen or run
 `cat /sys/class/power_supply/pm660-charger/voltage_now` - it should read about
 **9000000** (9 V) with a QC 3.0 wall charger, and the battery should visibly
 fill several times faster.
+## 28 December 2026 - rotation now turns the right way (in the next image)
+
+Auto-rotate has been turning the screen the **opposite** way: tilt the phone
+left and the interface rotated right. The culprit was in the kernel's sensor
+code, not in the interface itself — the accelerometer's orientation matrix was
+written as a mirror image (the mathematical way to say it: its determinant is
+minus one), which is impossible for a sensor that is physically bolted to the
+board. That mirror flipped the sign that decides "turn left" vs "turn right",
+so every rotation came out backwards.
+
+It also had the phone's flat-on-the-table reading backwards (face up read as
+face down), which the level line in the camera would have shown too.
+
+The fix is one matrix, in kernel patch 0028 (the one that describes the
+sensors). It is in the tree and will be in the next image; this image still
+has the old behavior, so the confirmation has to wait for the next flash.
