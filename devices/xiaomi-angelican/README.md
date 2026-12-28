@@ -39,8 +39,12 @@ is empty and every subsystem is in `missing`.
   are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 110 280 B, sha256
   `9cd67f531f371d3ec7f5c31c516eef2864c9d2a0f76b88b0ab16274a5a62ad98`, 0
   modules; the angelican DTB is 47 640 B, sha256
-  `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`. I
-  did not flash it and no mainline kernel has booted on the phone. The real
+  `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`.
+  I packed a test `boot-mainline-7.4-gadget.img` (Image 7.4, Alpine test
+  initramfs with USB ACM console and the angelican DTB; 67 108 864 B,
+  sha256
+  `56b5d8067b53c9873344c8895d6b8473d2bc59171379816b406f9b8df28adb29`)
+  but I did not flash it and no mainline kernel has booted on the phone. The real
   panel (`hx83012d_vdo_hdp_boe_tongxingda`), touch on SPI3 (`fts_ts`),
   Wi-Fi/BT (WMT), GPU and the charger nodes still need work. Details in
   `mainline/README.md`.
@@ -111,7 +115,7 @@ is empty and every subsystem is in `missing`.
   Bluetooth through WMT; the GE8320 GPU driver and Mesa; charger and PMIC
   nodes checked against the angelican stock DTB.
 - The fingerprint reader has no driver.
-- The test `boot-mainline.img` was built but never flashed.
+- The test `boot-mainline-7.4-gadget.img` was built but never flashed.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails with
   `Unable to get max-fetch-size`), so the stock `boot.img` and the way back
   come only from the official MIUI fastboot ROM.

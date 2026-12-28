@@ -81,13 +81,23 @@ after the firmware files were in place.
 
 ## Not tested on hardware
 
-I did not pack a boot image and I did not flash anything. No mainline
-kernel has booted on this phone yet.
+I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `56b5d8067b53c9873344c8895d6b8473d2bc59171379816b406f9b8df28adb29`,
+Android header v2, 2048 B pages, base `0x40000000`, kernel offset
+`0x00080000`, ramdisk offset `0x11b00000`, tags/dtb offset `0x07880000`.
+It holds the `7.4.0-rc7-mt6765+` Image (29 110 280 B), the Alpine test
+initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
+4 046 996 B) and this angelican DTB (47 640 B), with cmdline
+`bootopt=64S3,32N2,64N2 earlycon=mtk8250,0x11002000 console=ttyS0,921600n1
+console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused
+pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.
+I checked the header and the payload offsets, but no mainline kernel has
+booted on this phone yet.
 
 ## Open items
 
-- Pack a boot image and test it on the phone without flashing first if
-  possible (the phone has no `fastboot fetch`).
+- Test `boot-mainline-7.4-gadget.img` on the phone (`fastboot boot` if
+  supported, otherwise `fastboot flash boot`; to return to Android with
+  root, flash the Magisk-patched boot image from `../magisk/README.md`).
 - Driver for the HX83012D panel.
 - Touch driver for the FocalTech SPI3 part.
 - Wi-Fi and Bluetooth through the WMT driver; start `CONSYS_INIT_MT6765`
