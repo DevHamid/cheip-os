@@ -5551,3 +5551,59 @@ artifact (not just in the tree): `local-mac-address` x1 (0025 wifi MAC),
 (sideload writes boot + system only; userdata untouched).
 
 Flash not performed by CI: the owner downloads and flashes it by hand.
+
+## 28 December 2026 - GPU: ship the a512 zap shader (root cause + fix, pkgrel 25)
+
+OBSERVATION (image 0.6.46, kernel 7.2.15-sdm660, build #3 Mon Dec 28 03:42:58 UTC
+2026; dmesg read over `phone.sh` with sudo askpass):
+
+```
+[    2.615337] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pm4.fw from new location
+[    2.616329] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] loaded qcom/a530_pfp.fw from new location
+[    2.621324] adreno 5000000.gpu: [drm:adreno_zap_shader_load [msm]] *ERROR* Unable to load a512_zap.mbn
+[    2.621912] msm_dpu c901000.display-controller: [drm:adreno_load_gpu [msm]] *ERROR* gpu hw init failed: -2
+```
+
+- The a530 pm4/pfp pair loads at 2.61 s "from new location" - inside the
+  initramfs, so the `/usr/share/mkinitfs/files/30-gpu-a530-firmware.files`
+  mechanism (64c2872b) is proven working on this image; the GPU probe window is
+  inside the initramfs.
+- The zap shader is the only missing piece: the jasmine DTS sets
+  `firmware-name = "a512_zap.mbn"` and `adreno_zap_shader_load()` uses
+  `request_firmware_direct()`, which searches `/lib/firmware` - the image only
+  has `/usr/lib/firmware/postmarketos/a512_zap.mbn` (17,204 B, the vendor ELF
+  shape, from firmware-xiaomi-jasmine_sprout), which that loader never sees.
+- History: main lost the zap shipping in the scrub. The old commits
+  773c22f6 (ship a512_zap.mbn + b00/b01/b02 from TheMuppets wayne-common) and
+  c6210485 (mkinitfs files-extra list) are not on main anymore. Their blobs
+  were compared against the pinned upstream:
+  `git show 773c22f6:...` sha256 of a512_zap.mbn = 3ee9e6ec51b20589..., and the
+  raw file downloaded from TheMuppets/proprietary_vendor_xiaomi_wayne-common @
+  c7757f14a4eea2276d3ee6f6055621deff0ed32e `proprietary/vendor/firmware/a512_zap.mdt`
+  has the identical sha256; b00/b01/b02 also byte-identical
+  (5302ecf8.../d96c8305.../668cbf86...).
+
+INFERENCE: the vendor .mdt installed as `a512_zap.mbn` is what
+`qcom_mdt_load` expects (it derives .b00/.b01/.b02 segment names from the
+stem), so installing the four files into `/usr/lib/firmware/` and adding them
+to the existing `30-gpu-a530-firmware.files` mkinitfs list should make the zap
+shader load inside the initramfs window and let `adreno_load_gpu` finish.
+
+FIX (device package only, pkgrel 24 -> 25):
+- `pmaports/device-xiaomi-wayne/APKBUILD`: four new pinned
+  raw.githubusercontent.com sources (a512_zap.mdt/b00/b01/b02 from
+  TheMuppets wayne-common @ c7757f14...), sha512 entries added
+  (mdt 845a2f42..., b00 9d231b62..., b01 d7e6a6e7..., b02 b1a758db...);
+  package() installs `a512_zap.mdt` as `/usr/lib/firmware/a512_zap.mbn` plus
+  the three segments.
+- `pmaports/device-xiaomi-wayne/30-gpu-a530-firmware.files`: four
+  `/usr/lib/firmware/a512_zap.*` lines appended (new sha512
+  2590b827acd21ced7c97539e705edbe5133a0bca1c54c6dc0b5588126d80703ac49cbf7e91c6efb03f61b508396d3f1fc5bcf08d3abffda3a497bccf5c16f239).
+
+VERIFIED (dev box): all four URLs reachable (curl 200, files downloaded);
+sha512 of every downloaded file matches the sha512sums entries; APKBUILD
+source list and sha512sums both have 38 entries with matching basenames; the
+files are byte-identical to the ones the old working commit 773c22f6 shipped.
+NOT verified on device (needs an image rebuild): the live check after the next
+flash is - dmesg has no `Unable to load a512_zap` and no `gpu hw init failed`,
+`eglinfo` reports Adreno (FD512), `/lib/firmware/a512_zap.mbn` exists.

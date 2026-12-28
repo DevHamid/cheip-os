@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=24
+pkgrel=25
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -104,8 +104,12 @@ source="deviceinfo
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b01
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b02
 	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b03
-	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b04"
-sha512sums="526953f4a2a58f1dcc217c821c43a3c7a46f0f2713e564d2e3dc3d694b7e23e3be282f9c632e79ae843cdb44013f1005e089fea9b8841dc9078dd43f158c26f2  30-gpu-a530-firmware.files
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b04
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.mdt
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b00
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b01
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b02"
+sha512sums="2590b827acd21ced7c97539e705edbe5133a0bca1c54c6dc0b5588126d80703ac49cbf7e91c6efb03f61b508396d3f1fc5bcf08d3abffda3a497bccf5c16f239  30-gpu-a530-firmware.files
 13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
 063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
 0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
@@ -138,7 +142,11 @@ a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af
 3322af8f26ad54c994e3855bee65ae18fb65751a593b2e03ed29ef1588e2256ff6910013ee3f197bf14139555129d14c53dca9d3880f2e6b50bf837054b61797  venus.b01
 da4156f031972ab9befdaf6291ed7951f43ff51895abb5a6e7a0581b4373725042a79247fe2124ce65182d9f94fe58c0ea981f1dbc8b88e4262a38b2a6649b7f  venus.b02
 e15b2d4509a587846ea5845dbb8eed19795e7bf1705dc319ccb26c0269a3e2d06cc3c3fc202f7a080c5733e65f53899e87a6eb0e5beb2827ffebb7e10ad086f4  venus.b03
-3c3544528b44d39b205ac38944db67adb1d4a6e393256fdfa6958e580d09aa8a01196190d6cf64bd0fd8cdbf0399a8e8e87b5a7a62c6cd6b4b32db6d5390df26  venus.b04"
+3c3544528b44d39b205ac38944db67adb1d4a6e393256fdfa6958e580d09aa8a01196190d6cf64bd0fd8cdbf0399a8e8e87b5a7a62c6cd6b4b32db6d5390df26  venus.b04
+845a2f4252cc3ccd0cd9119465bcf92ea2bf5113160129f7cb551cd7010049ca5a546e138df9dfbe7a41ccbb7440a9c8279b62edb68d771c9ba19612c3e32f83  a512_zap.mdt
+9d231b62edf2d44cfd0830736b92049c9bc9400e2506383b240d6374aa78cc0fa2db86363f4a9cd3d44d613baf0a152132be858b5d8853af957c5a20c81a4e07  a512_zap.b00
+d7e6a6e7a045cf619084cc2d74322673aababa066254c33b5ed4a425ad1cf460c7ed1a87908bb8132707c2979a3f2d95e653939cebd0cd93d4207267c39e10be  a512_zap.b01
+b1a758db20df89cb84a4de29f70388fc9e260c1093c988fe5c7c5784a864d2ee974d77b1ee20447113e44d5364723c0d743b45ce9d098aeeaaa3dc402c294fd1  a512_zap.b02"
 
 build() {
 	# pmbootstrap downloads standalone remote sources into $srcdir but never
@@ -286,7 +294,26 @@ package() {
 	# inside the initramfs, before the rootfs with /lib/firmware exists,
 	# and request_firmware_direct() gets -ENOENT (a530_pm4.fw error -2).
 	# Same mechanism as device-pantech-ef65s: mkinitfs merges
-	# /usr/share/mkinitfs/files/*.files into the initramfs.
+	# /usr/share/mkinitfs/files/*.files into the initramfs. The list also
+	# carries the four a512_zap files: the GPU probe lands inside the
+	# initramfs window, so the zap shader must load from there too (the
+	# a530 pair already does - loaded "from new location" at 2.61 s on 0.6.46).
+	# Adreno 512 zap shader. The jasmine GPU node (sdm660-xiaomi-jasmine.dts)
+	# sets firmware-name = "a512_zap.mbn" and adreno_zap_shader_load() uses
+	# request_firmware_direct(), which searches /lib/firmware - not
+	# /lib/firmware/postmarketos where the jasmine firmware package puts its
+	# (elf-shaped, 17 KB) copy. Live 0.6.46 proof: "adreno 5000000.gpu: Unable
+	# to load a512_zap.mbn" then "gpu hw init failed: -2" at ~2.6 s. The vendor
+	# ships a512_zap.mdt + segments; qcom_mdt_load derives the segment names
+	# from the stem, so the .mdt is installed under the .mbn name the DT asks
+	# for. Source: TheMuppets/proprietary_vendor_xiaomi_wayne-common pinned at
+	# c7757f14a4eea2276d3ee6f6055621deff0ed32e (sha512 in sha512sums; the
+	# byte-identical files shipped in the old 773c22f6 commit are recovered).
+	install -d "$pkgdir"/usr/lib/firmware
+	install -m644 "$srcdir"/a512_zap.mdt "$pkgdir"/usr/lib/firmware/a512_zap.mbn
+	for _f in a512_zap.b00 a512_zap.b01 a512_zap.b02; do
+		install -m644 "$srcdir"/$_f "$pkgdir"/usr/lib/firmware/$_f
+	done
 	install -Dm644 "$srcdir"/30-gpu-a530-firmware.files \
 		"$pkgdir"/usr/share/mkinitfs/files/30-gpu-a530-firmware.files
 
