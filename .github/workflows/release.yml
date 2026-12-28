@@ -22,6 +22,12 @@ env:
   OTA_PREFIX: cheip-os/stable
   R2_BUCKET: ${{ secrets.R2_BUCKET }}
   CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
+  # Cheip OS commits are human prose ('shell: ...', 'devices/xiaomi-rolex: ...'),
+  # not conventional. The release notes generator reads the leading token as a
+  # scope; the tokens below are release/CI bookkeeping, not product changes, so
+  # they land in 'chore' and are dropped from the release page. Everything else
+  # falls through to 'feat' (Enhancements).
+  LEGACY_MAP: "Release=chore,RELEASE=chore,CI=chore,ci=chore,Merge=chore"
 
 jobs:
   # a minute to know if Alpine can install everything, before the long builds
@@ -333,6 +339,12 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history + tags: the release notes generator diffs the new tag
+          # against the previous one (git describe / git log), which needs the
+          # whole chain, not a depth-1 snapshot.
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/download-artifact@v4
         with:
           name: boot
@@ -770,6 +782,25 @@ jobs:
           # The site serves the OTA repository (GitHub Pages): it takes this tar from the run artifact
           tar -C ota -cf dist-cheip-os-ota.tar .
 
+      - name: Release notes (auto-generated, CHANGELOG fallback)
+        run: |
+          GEN="$RUNNER_TEMP/notes.md"
+          BASE="$(git describe --tags --abbrev=0 "$REL^" 2>/dev/null || true)"
+          if [ -z "$BASE" ]; then
+            echo "::warning::no previous release tag found from $REL: keeping the CHANGELOG section"
+          elif python3 .github/scripts/changelog_local.py --git . \
+               ${BASE:+--from "$BASE"} --to "$REL" --version "$REL" \
+               --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY" \
+               --exclude chore,ci,test --fallback feat --legacy-map "$LEGACY_MAP" \
+               --out "$GEN" && [ -s "$GEN" ] && grep -q '^- ' "$GEN"; then
+            cp "$GEN" release-notes.md
+            echo "::notice::release notes generated from $BASE..$REL ($(grep -c '^- ' "$GEN") entries)"
+          else
+            echo "::warning::changelog generator produced no usable notes: keeping the CHANGELOG section"
+          fi
+          echo "--- release-notes.md (first 12 lines) ---"
+          head -n 12 release-notes.md
+
       - name: Upload su Cloudflare R2
         if: env.R2_BUCKET != ''
         env:
@@ -803,22 +834,17 @@ jobs:
         # GitHub refuses this token the release update lately; the site takes the
         # files from the run artifact above, so this step must not fail the build
         continue-on-error: true
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.REL }}
-          name: ${{ env.REL }}
-          target_commitish: ${{ github.sha }}
-          body_path: release-notes.md
-          files: |
-            dist-*
-            boot/BootShim.efi
-            boot/emmc_appsboot.mbn
-            ota/armv7/cheip-shell-*.apk
-            ota/armv7/postmarketos-ui-cheip-*.apk
-            ota/manifest.json
-            kernel-log.txt
-            kernel-APKBUILD.txt
-            kernel-parking.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Auto-generated notes (release-notes.md, written above) become the
+          # release body; on a re-run the tag already has a release, so edit it.
+          gh release create "$REL" --title "$REL" --target "$GITHUB_SHA" \
+            --notes-file release-notes.md \
+            dist-* boot/BootShim.efi boot/emmc_appsboot.mbn \
+            ota/armv7/cheip-shell-*.apk ota/armv7/postmarketos-ui-cheip-*.apk \
+            ota/manifest.json kernel-log.txt kernel-APKBUILD.txt kernel-parking.txt \
+            || gh release edit "$REL" --notes-file release-notes.md
 
       - name: Log pmbootstrap in caso di errore
         if: failure()
