@@ -84,6 +84,25 @@ if [ -b "$USERDATA" ]; then
 	add_lxc "lxc.mount.entry = $DATA data none bind,create=dir 0 0"
 fi
 
+# 3b. The phone user's home on the same partition, so the Files manager and the
+#     Settings storage figure show the real 48 GB instead of the 5.6 GB rootfs
+#     (owner report 2026-12-28: "storage still 5.2 GB, the rest userdata not
+#     show up"). A directory of its own (host-home), not /data/media/0, which
+#     is Android's emulated storage. What is already in /home/cheip is copied
+#     once, while host-home is still empty; the bind then replaces the mount
+#     point - nothing is moved or deleted, and if the bind fails the home is
+#     simply still the rootfs directory.
+HOMEDIR=/home/cheip
+if mountpoint -q "$DATA" && [ -d "$HOMEDIR" ] && ! mountpoint -q "$HOMEDIR"; then
+	HOSTHOME="$DATA/host-home"
+	mkdir -p "$HOSTHOME"
+	if [ -z "$(ls -A "$HOSTHOME" 2>/dev/null)" ] && [ -n "$(ls -A "$HOMEDIR" 2>/dev/null)" ]; then
+		cp -a "$HOMEDIR/." "$HOSTHOME/" 2>/dev/null
+	fi
+	chown 10000:10000 "$HOSTHOME" 2>/dev/null
+	mount --bind "$HOSTHOME" "$HOMEDIR" 2>/dev/null
+fi
+
 # 4. /data/media/0 - Android's internal storage root.
 #    Waydroid formats /data on first boot but never creates the emulated
 #    storage root, so the Files app shows nothing under internal storage and
