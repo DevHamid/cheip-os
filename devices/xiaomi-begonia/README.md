@@ -223,13 +223,13 @@ device folder and needs its own pull request.
 ## Credits
 
 - **Maintainer, author of the base port: Artur
-  ([darkonline](https://github.com/darkonline))** —
+  ([darkonline](https://github.com/darkonline))** -
   [darkonline/nura-xiaomi-begonia](https://github.com/darkonline/nura-xiaomi-begonia):
   the Linux port, kernel patches, out-of-tree modules, services and packages.
   Beta 0.109.128 was the base of this port (patches up to `0134`); he is now on
   kernel `r120` with patches up to `0136`. Repo code MIT, kernel and modules
   GPL-2.0-only.
-- **Co-maintainer: [vicentolabs](https://github.com/vicentolabs)** —
+- **Co-maintainer: [vicentolabs](https://github.com/vicentolabs)** -
   everything added or improved here on top of the base port:
   - Cheip OS integration: the `cheip-device-xiaomi-begonia` package,
     `cheip-session-begonia` session and service, `cheip-pre-begonia`, install

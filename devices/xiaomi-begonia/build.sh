@@ -90,7 +90,7 @@ if [ -d "$D/device-xiaomi-begonia" ]; then
 	cp -r "$D/device-xiaomi-begonia" "$TESTING/"
 fi
 
-# 2. Kernel package (Linux 6.16.4 + 131 patch files (0001- to 0133-, no 0130, no 0132) + out-of-tree extmod tarball)
+# 2. Kernel package (Linux 6.16.4 + 132 patch files (0001- to 0134-, no 0130, no 0132) + out-of-tree extmod tarball)
 rm -rf "$K"
 cp -r "$D/pmaports/linux-postmarketos-mediatek-mt6785" "$TESTING/"
 cp "$D/kernel/config-postmarketos-mediatek-mt6785.aarch64" "$K/"
