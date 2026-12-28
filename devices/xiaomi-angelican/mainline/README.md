@@ -139,8 +139,8 @@ GE8320 `drm/imagination` fixes from patch 0002.
 - `arch/arm64/boot/Image`: 29 042 696 B, sha256
   `837aa52126a06ee9f89183562609ad6b1e846c8e91c9ab7cbb2cfcec100243e4`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
-- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 962 B,
-  sha256 `b66cd266f6b0ee86d5e21e64855608de3c56540bd807f1a78987dba733011d7f`
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 970 B,
+  sha256 `2a490fb2a27aa2e0ccba451426c1e893215f75d9edba8620cddb9efca91e6faf`
   (after the live-DT corrections; the boot image below still holds the
   earlier 47 722 B DTB).
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
