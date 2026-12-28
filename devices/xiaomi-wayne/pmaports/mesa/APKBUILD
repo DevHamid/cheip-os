@@ -20,7 +20,7 @@
 maintainer="team/alpine-desktop <achill@achill.org>"
 pkgname=mesa
 pkgver=26.3.3
-pkgrel=102
+pkgrel=103
 pkgdesc="Mesa DRI OpenGL library (wayne: MR 45483 CP_BLIT fix)"
 url="https://www.mesa3d.org"
 arch="all"
@@ -55,7 +55,9 @@ makedepends="
 	findutils
 	flex
 	gettext
+	clang$_llvmver-dev
 	glslang-dev
+	libclc-dev~$_llvmver
 	libdisplay-info-dev
 	libtool
 	libva-dev
@@ -71,6 +73,7 @@ makedepends="
 	py3-packaging
 	py3-yaml
 	python3
+	spirv-llvm-translator-dev
 	venus-protocol
 	vulkan-loader-dev
 	wayland-dev
