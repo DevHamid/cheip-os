@@ -647,7 +647,7 @@ fn hotspot_on(st: &State) -> bool {
 /// (the Android-like view), the single-SIM rows otherwise. The slot
 /// ModemManager exposes gets the carrier, registration state and signal
 /// from mmcli; a second slot that the firmware sees but MM does not expose
-/// (the wayne firmware answers QMI error 94 to the slot-status message) is
+/// (some firmware answers QMI error 94 to the slot-status message) is
 /// shown as detected with no registration, which is the truth about it.
 fn sim_rows(carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
     let mut v = vec![h("SIM")];
