@@ -2125,6 +2125,29 @@ mod tests {
     }
 
     #[test]
+    fn sim_slots_parse() {
+        // the wayne-sim-status output: both slots present, MM exposes one
+        let s = "provisioning applications:\nprimary gw   : slot 1\nsecondary gw : slot 2\nslot [1]\n  card state : present\n  app type   : usim\n  app state  : ready\nslot [2]\n  card state : present\n  app type   : usim\n  app state  : ready\nsummary: slot 1 present\nsummary: slot 2 present\nmodemmanager :\n  sim-slots     : 1\n  primary-sim-slot : 0\n  modem state   : registered\n";
+        let v = parse_sim_slots(s);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0], SimSlot { slot: 1, card: "present".into(), gw: "primary".into() });
+        assert_eq!(v[1], SimSlot { slot: 2, card: "present".into(), gw: "secondary".into() });
+
+        // a single card (or the helper missing): still parses, one slot
+        let one = parse_sim_slots("slot [1]\n  card state : present\n");
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].slot, 1);
+        assert_eq!(one[0].card, "present");
+        assert!(one[0].gw.is_empty());
+
+        // an absent card and no answer: the caller falls back to single-SIM
+        let absent = parse_sim_slots("slot [1]\n  card state : absent\n");
+        assert_eq!(absent.len(), 1);
+        assert_eq!(absent[0].card, "absent");
+        assert!(parse_sim_slots("").is_empty());
+    }
+
+    #[test]
     fn volume_parse() {
         let s = "Simple mixer control 'Master',0\n  Mono: Playback 42 [65%] [on]";
         assert_eq!(parse_volume(s), Some(0.65));

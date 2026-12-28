@@ -714,16 +714,15 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             }
             let carrier = ui.global::<Settings>().get_modem_operator().to_string();
             let signal = ui.global::<Settings>().get_modem_signal().to_string();
+            let state = ui.global::<Settings>().get_modem_state().to_string();
             v.extend([
                 // no modem: the switch could only lie, so it is shown off with the reason
                 if st.modem_ok { sw("t:dati", "Mobile data", "Use data over the mobile network", t("dati")) } else { off("Mobile data", "Needs a modem driver") },
                 sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
                 // no modem (or no Wi-Fi chip): the switch could only lie, so it is shown off with the reason
                 if st.modem_ok && sys::has_wifi() { sw("x:hotspot", "Hotspot", "Share this phone's data over Wi-Fi", hotspot_on(st)) } else { off("Hotspot", "Needs mobile data and a Wi-Fi chip") },
-                h("SIM"),
-                val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { &carrier }),
-                val("", "Signal", if signal.is_empty() { "No signal" } else { &signal }),
             ]);
+            v.extend(sim_rows(&carrier, &signal, &state));
             ("Network & internet".into(), v)
         }
         "devices" => {
