@@ -5715,3 +5715,59 @@ applies cleanly to the pristine base tree (`git apply --check`).
 
 **Still blocked:** owner live confirmation (rotate left ⇒ UI rotates left)
 needs a rebuild + flash of the next image, which the owner does by hand.
+
+## 2026-12-28 — round 2: camera async notifier, userdata fstype, home, UCM, torch, volume, hotspot, charge limit
+
+Merged to main this round (none of it flashed yet):
+
+- **#146** `device-xiaomi-wayne`: the UCM conf.d entry was written with
+  `printf > file` (a 30-byte text file) instead of `ln -s`; alsa-lib parsed it
+  as UCM2 and failed with `expected 1 arguments`. pkgrel 25 -> 26.
+- **#147** shell: `torch_led()` returned the first `/sys/class/leds` entry
+  containing `flash` (`flash_front` sorts first, so the torch lit the front
+  LED). Now prefers a name containing `rear`. `disk_usage()` used
+  `statvfs("/")` (5.2 GB rootfs); now `$HOME`. Shell `test` run 52362326577
+  passed.
+- **#148** shell: `volume_step()` only moved media volume while
+  `media_active()` was true; with nothing playing it fell through to the ring
+  level. Run 52361925952 passed.
+- **#149** kernel config: `CONFIG_VIDEO_DW9768=y`. Root cause proven with
+  dynamic debug on the live 0.6.46 phone: all three sensors bind
+  (`qcom-camss ca00020.camss: v4l2-async: 1-0010 bound (ret 0)`, also
+  `1-001a`, `0-001a`) but `v4l2-async: complete` never prints; the sensor's
+  own subdev notifier waits on its `lens-focus` VCM
+  (`imx486 1-0010: v4l2-async: fwnode match: need .../camera@10, trying
+  .../camera-lens@e`) and `v4l2_async_nf_can_complete()` refuses to complete
+  the parent CAMSS notifier while a child notifier still waits. Details in
+  CAMERA.md.
+- **#150** `waydroid-wayne.sh`: hard-coded `ext4` in the fstab line while
+  `blkid /dev/mmcblk1p64` reports `TYPE=f2fs` (UUID 5a41d6ba-...), so
+  localmount failed silently and nothing was mounted at
+  `/var/lib/waydroid/userdata`. Reads the type with blkid, rewrites an
+  existing line for the mount point, and `f2fs-tools` is in the depends.
+  Verified on the phone: `mount -o ro /dev/mmcblk1p64 /tmp/udtest` succeeds
+  and lists `media`.
+- **#151** `waydroid-wayne.sh`: bind `$DATA/host-home` onto `/home/cheip` so
+  the shell's Files manager and storage figure (`$HOME`) see the 48 GB
+  partition; existing content is copied once while the directory is empty.
+- **#152** shell: real hotspot toggle in Settings > Network & internet
+  (`nmcli con add type wifi ifname wlan0 con-name cheip-hotspot autoconnect
+  no wifi.mode ap ipv4.method shared`, status from `nmcli -t -f NAME,TYPE,STATE
+  con show`). Shell `test` run 52380409510 passed (16m40s).
+- **#153** device depends: `dnsmasq`, `hostapd`, `iptables`, `nftables` (none
+  were in the image).
+- **#154** kernel patch 0029: `charge_control_end_threshold` on the SMB2
+  charger psy (0-100, 100 = no limit), 30 s poll of `qcom-battery` capacity,
+  clears/sets `CHARGING_ENABLE_CMD_BIT`. Sysfs path
+  `/sys/class/power_supply/pm660-charger/charge_control_end_threshold`.
+
+Operational: the two-hop `phone.sh` wrapper hung once for 3,585 s, holding the
+Hermes session turn lease and starving the running children; it is now
+time-bounded (`timeout 45`, ServerAliveInterval) and the lesson is recorded in
+the wayne-live-debug skill. Delegation lane: `sensenova-6.9-flash-lite` is a
+404; `sensenova-6.8-flash` works with at most 2 concurrent children (more ->
+`429 rpm exhausted`).
+
+Unverified until a build is flashed: camera graph completion, GPU zap firmware
+(the phone still has the pre-#141 `/lib/firmware/postmarketos/a512_zap.mbn`
+layout), the storage figure, and the charging limit behaviour.
