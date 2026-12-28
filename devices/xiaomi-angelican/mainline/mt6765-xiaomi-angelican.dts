@@ -68,7 +68,7 @@
 	};
 
 	chosen {
-		bootargs = "slot=test earlycon=memcon,0x47d1f000 memcon_size=0x40000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 panic=5 watchdog.handle_boot_enabled=0";
+		bootargs = "slot=test earlycon=memcon,0x47d60000 memcon_size=0x10000 keep_bootcon=1 loglevel=2 console=tty0 clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1 fbcon=map:0 fbcon=font:TER16x32 hung_task_panic=1 sysctl.kernel.hung_task_timeout_secs=120 panic=5 watchdog.handle_boot_enabled=0";
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
@@ -78,10 +78,9 @@
 		 * Legacy framebuffer left by the bootloader.  Kept on: angelican has
 		 * no mainline panel driver yet, so this is the only output.
 		 */
-		framebuffer0: framebuffer@7ec50000 {
+		framebuffer0: framebuffer@7ef50000 {
 			compatible = "simple-framebuffer";
-			memory-region = <&framebuffer_reserved>;
-			power-domains = <&spm MT6765_POWER_DOMAIN_DISP>;
+			reg = <0x00 0x7ef50000 0x00 0xfb0000>;
 			width = <736>;
 			height = <1600>;
 			stride = <((720 + 16) * 4)>;
@@ -96,95 +95,83 @@
 	};
 
 	reserved-memory {
-		#address-cells = <2>;
-		#size-cells = <2>;
+		#address-cells = <0x02>;
+		#size-cells = <0x02>;
 		ranges;
 
-		ramoops: ramoops@47c90000 {
-			compatible = "ramoops";
-			reg = <0x00 0x47c90000 0x00 0xe0000>;
-			console-size = <0x40000>;
+		/* Identico al DTB stock: 6 hijos sin reg.  LK salta en el
+		 * conflict_check los hijos sin reg y despues anade sus propios
+		 * mblock-N-* (con reg) mediante mblock_reserved_append. */
+
+		zmc-default {
+			compatible = "mediatek,zone_movable_cma";
+			size = <0x00 0xffc00000>;
+			alignment = <0x00 0x10000000>;
+			alloc-ranges = <0x00 0xc0000000 0x01 0x80000000>;
+		};
+
+		reserve-memory-sspm_share {
+			compatible = "mediatek,reserve-memory-sspm_share";
 			no-map;
+			status = "okay";
+			size = <0x00 0x510000>;
+			alignment = <0x00 0x10000>;
+			alloc-ranges = <0x00 0x40000000 0x00 0x60000000>;
 		};
 
-		consys_mem: memory@50000000 {
-			reg = <0x00 0x50000000 0x00 0x400000>;
+		reserve-memory-scp_share {
+			compatible = "mediatek,reserve-memory-scp_share";
 			no-map;
+			size = <0x00 0x300000>;
+			alignment = <0x00 0x1000000>;
+			alloc-ranges = <0x00 0x40000000 0x00 0x50000000>;
 		};
 
-		wifi_mem: memory@50800000 {
-			reg = <0x00 0x50800000 0x00 0x300000>;
+		consys_mem: consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
 			no-map;
+			size = <0x00 0x400000>;
+			alignment = <0x00 0x1000000>;
+			alloc-ranges = <0x00 0x40000000 0x00 0x80000000>;
 		};
 
-
-		ram_console: memory@47c80000 {
-			reg = <0x00 0x47c80000 0x00 0x10000>;
-		};
-
-		framebuffer_reserved: framebuffer@7ec50000 {
-			reg = <0x00 0x7ec50000 0x00 0xfb0000>;
+		wifi_mem: wifi-reserve-memory {
+			compatible = "mediatek,wifi-reserve-memory";
 			no-map;
+			size = <0x00 0x300000>;
+			alignment = <0x00 0x1000000>;
+			alloc-ranges = <0x00 0x40000000 0x00 0x80000000>;
 		};
 
-		minirdump: memory@47d70000 {
-			reg = <0x00 0x47d70000 0x00 0x10000>;
+		soter-shared-mem {
+			compatible = "microtrust,shared_mem";
 			no-map;
+			size = <0x00 0x600000>;
+			alloc-ranges = <0x00 0x40000000 0x00 0x50000000>;
 		};
+	};
+	consys_emi: consys-emi@bf000000 {
+		/* direccion que el kernel asigna a consys-reserve-memory
+		 * (nodo dinamico con size, sin reg).  Los drivers consys-init
+		 * y wifi-fwdl-fullmac piden of_address_to_resource() de la
+		 * region, que exige reg, asi que se les da este nodo. */
+		reg = <0x00 0xbf000000 0x00 0x400000>;
+	};
 
-		teei_reserved: memory@70000000 {
-			reg = <0x00 0x70000000 0x00 0x2a00000>;
-			no-map;
-		};
 
-		tee_log_reserved: memory@bfc00000 {
-			reg = <0x00 0xbfc00000 0x00 0x20000>;
-			no-map;
-		};
 
-		sspm_reserved: memory@7ff00000 {
-			reg = <0x00 0x7ff00000 0x00 0xc0000>;
-			no-map;
-		};
-
-		tee_secmem: memory@7fc00000 {
-			reg = <0x00 0x7fc00000 0x00 0x200000>;
-			no-map;
-		};
-
-		atf_log_reserved: memory@bfe00000 {
-			reg = <0x00 0xbfe00000 0x00 0x40000>;
-			no-map;
-		};
-
-		atf_ramdump_reserved: memory@bff70000 {
-			reg = <0x00 0xbff70000 0x00 0x80000>;
-			no-map;
-		};
-
-		atf_reserved: memory@47d80000 {
-			reg = <0x00 0x47d80000 0x00 0x50000>;
-			no-map;
-		};
-
-		log_store@7ffc0000 {
-			reg = <0x00 0x7ffc0000 0x00 0x40000>;
-		};
-
-		/*
-		 * LK loads the modem firmware here and starts it; it keeps running and
-		 * writing its RAM under Linux.  Without this the kernel handed those
-		 * pages out: random crashes and corrupted files.
-		 */
-		md1_reserved: memory@8e000000 {
-			reg = <0x00 0x8e000000 0x00 0x08000000>;
-			no-map;
-		};
-
-		dramc_rk0: memory@bffff000 {
-			reg = <0x00 0xbffff000 0x00 0x1000>;
-			no-map;
-		};
+	/* ramoops fuera de /reserved-memory: LK solo comprueba los hijos de
+	 * /reserved-memory, y el driver ramoops de mainline acepta el nodo bajo
+	 * la raiz si console-size/pmsg-size son explicitos. LK inyecta ademas
+	 * /reserved-memory/mblock-9-pstore (no-map) cubriendo la misma zona.
+	 */
+	ramoops: ramoops@47c90000 {
+		compatible = "ramoops";
+		reg = <0x00 0x47c90000 0x00 0xe0000>;
+		record-size = <0x1000>;
+		console-size = <0x40000>;
+		ftrace-size = <0x1000>;
+		pmsg-size = <0x10000>;
 	};
 
 	mt6357_vusb33_fixed_reg: ldo-vusb33 {
@@ -448,7 +435,7 @@
 
 &tb_consys {
 	status = "okay";
-	memory-region = <&consys_mem>;
+	memory-region = <&consys_emi>;
 	vcn18-supply = <&mt6357_vcn18_reg>;
 	vcn28-supply = <&mt6357_vcn28_reg>;
 	vcn33-wifi-supply = <&mt6357_vcn33_wifi_reg>;
@@ -996,18 +983,25 @@
 	 * no driver for it yet; the chip select setup delay comes from
 	 * dandelion.
 	 */
+	/*
+	 * v18: ChipOne TDDI driver (chipone_tddi, SPI + ICNL9911C) from
+	 * buffy's tree.  Node layout as in her DTS: chipone,irq-gpio GPIO0 and
+	 * chipone,rst-gpio GPIO174 (the driver uses gpio_to_irq on the DT
+	 * gpio, not the interrupts property).  firmware-name is informational
+	 * for this driver; its firmware file path is chipone_firmware.bin and
+	 * no update runs unless a newer one is provided.
+	 */
 	touchscreen@0 {
-		compatible = "chipone,icnl9911c-touch";
+		compatible = "chipone-tddi";
 		reg = <0>;
 		spi-max-frequency = <9600000>;
 		spi-cs-setup-delay-ns = <320>;
-		interrupt-parent = <&pio>;
-		interrupts = <0 IRQ_TYPE_EDGE_FALLING>;
-		reset-gpios = <&pio 174 GPIO_ACTIVE_LOW>;
+		chipone,irq-gpio = <&pio 0 GPIO_ACTIVE_HIGH>;
+		chipone,rst-gpio = <&pio 174 GPIO_ACTIVE_HIGH>;
+		chipone,x-res = <720>;
+		chipone,y-res = <1600>;
 		firmware-name = "chipone-tddi-truly.bin";
-		touchscreen-size-x = <720>;
-		touchscreen-size-y = <1600>;
-		status = "disabled";
+		status = "okay";
 	};
 };
 
@@ -1016,19 +1010,19 @@
 };
 
 /*
- * Reboot reason for MTK LK, as in the stock DT (toprgu NONRST2, offset 0x24):
- * "reboot recovery" boots the recovery partition, "reboot bootloader" enters fastboot.
+ * Reboot modes (v17, 2026-12-28): this LK does not look at the watchdog
+ * NONRST2 register (toprgu +0x24) used by the dandelion/Lenovo
+ * syscon-reboot-mode node.  expdb11 shows its fastboot entry is driven by
+ * RTC_PDN1 of the MT6357 PMIC (base 0x0588): bit 13 (0x2000) for fastboot
+ * (proven with rtcpoke + "reboot -f": LK "[FASTBOOT] reboot to boot loader",
+ * boot mode select 10 ms) and bits 4-5 (0x0010) for recovery, as the vendor
+ * kernel sets them.  rtc-mt6397 registers a reboot-mode driver for the
+ * MT6357 when the rtc node has mode-* properties, so "reboot bootloader"
+ * and "reboot recovery" (LINUX_REBOOT_CMD_RESTART2) reach LK directly.
  */
-&watchdog {
-	compatible = "mediatek,mt6765-wdt", "mediatek,mt6589-wdt", "syscon", "simple-mfd";
-
-	reboot-mode {
-		compatible = "syscon-reboot-mode";
-		offset = <0x24>;
-		mask = <0x0f>;
-		mode-recovery = <0x02>;
-		mode-bootloader = <0x03>;
-	};
+&{/soc/pwrap@1000d000/pmic/rtc} {
+	mode-recovery = <0x0010>;
+	mode-bootloader = <0x2000>;
 };
 
 /*
@@ -1600,5 +1594,63 @@
 				 <PINMUX_GPIO15__FUNC_SPI4_MO>,
 				 <PINMUX_GPIO16__FUNC_SPI4_CLK>;
 		};
+	};
+};
+
+/* agente2 v10: simbolos que exige __fixups__ del dtbo de LK y faltan en el DTS mainline */
+/ {
+	chosen: chosen { };
+	mtkfb: mtkfb { status = "disabled"; };
+	lcm_module_list: lcm-module-list { status = "disabled"; };
+	lcd_0: lcd-0 { status = "disabled"; };
+	lcd_1: lcd-1 { status = "disabled"; };
+	lcd_2: lcd-2 { status = "disabled"; };
+	lcd_3: lcd-3 { status = "disabled"; };
+	accdet: accdet { status = "disabled"; };
+	audgpio: audgpio { status = "disabled"; };
+	chr_stat: chr_stat { status = "disabled"; };
+	consys: consys { status = "disabled"; };
+	dsi_te: dsi_te { status = "disabled"; };
+	flashlights_sy7803: flashlights_sy7803 { status = "disabled"; };
+	fpsensor_finger: fpsensor_finger { status = "disabled"; };
+	fpsensor_fp_eint: fpsensor_fp_eint { status = "disabled"; };
+	gpio: gpio { status = "disabled"; };
+	gpio_usage_mapping: gpio_usage_mapping { status = "disabled"; };
+	i2c7: i2c7 { status = "disabled"; };
+	i2c8: i2c8 { status = "disabled"; };
+	i2c9: i2c9 { status = "disabled"; };
+	irq_nfc: irq_nfc { status = "disabled"; };
+	irtx_pwm: irtx_pwm { status = "disabled"; };
+	kd_camera_hw1: kd_camera_hw1 { status = "disabled"; };
+	main_pmic: main_pmic { status = "disabled"; };
+	md1_sim1_hot_plug_eint: md1_sim1_hot_plug_eint { status = "disabled"; };
+	md1_sim2_hot_plug_eint: md1_sim2_hot_plug_eint { status = "disabled"; };
+	msdc1_ins: msdc1_ins { status = "disabled"; };
+	mt6370_pmu: mt6370_pmu { status = "disabled"; };
+	mt6370_typec: mt6370_typec { status = "disabled"; };
+	mt_pmic_vcama_ldo_reg: mt_pmic_vcama_ldo_reg { status = "disabled"; };
+	mt_pmic_vcamd_ldo_reg: mt_pmic_vcamd_ldo_reg { status = "disabled"; };
+	mt_pmic_vcamio_ldo_reg: mt_pmic_vcamio_ldo_reg { status = "disabled"; };
+	mt_pmic_vldo28_ldo_reg: mt_pmic_vldo28_ldo_reg { status = "disabled"; };
+	mt_pmic_vsim1_ldo_reg: mt_pmic_vsim1_ldo_reg { status = "disabled"; };
+	mt_pmic_vsim2_ldo_reg: mt_pmic_vsim2_ldo_reg { status = "disabled"; };
+	odm: odm { status = "disabled"; };
+	otg_iddig: otg_iddig { status = "disabled"; };
+	pmic_clock_buffer_ctrl: pmic_clock_buffer_ctrl { status = "disabled"; };
+	swtp: swtp { status = "disabled"; };
+	swtp1: swtp1 { status = "disabled"; };
+	thermal_message: thermal_message { status = "disabled"; };
+	touch: touch { status = "disabled"; };
+};
+
+/* agente2 v11: LK busca el nodo SCP tras el overlay (platform_fdt_scp) */
+/ {
+	scp: scp@10500000 {
+		compatible = "mediatek,scp";
+		status = "okay";
+		reg = <0x0 0x10500000 0x0 0x40000 0x0 0x105c0000 0x0 0x3000 0x0 0x105c4000 0x0 0x1000 0x0 0x105d4000 0x0 0x6000>;
+		interrupts = <0x0 0xc0 0x4>;
+		core_1 = "enable";
+		scp_sramSize = <0x40000>;
 	};
 };

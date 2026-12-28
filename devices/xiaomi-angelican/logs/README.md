@@ -1,7 +1,7 @@
 # Logs collected on the phone (stock MIUI, with root)
 
 Summary of the logs I took on the stock system with root on 2026-12-28
-(00:31–00:38, phone time), before any Cheip OS image is flashed. The raw
+(00:31 to 00:38, phone time), before any Cheip OS image is flashed. The raw
 files are 194 files / 22 MB and stay outside this repository: they contain
 device data (Wi-Fi SSIDs, BSSIDs and similar). Ask the maintainer if you
 need them for review.

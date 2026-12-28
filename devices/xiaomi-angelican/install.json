@@ -1,5 +1,5 @@
 {
-  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The port has not been flashed or tested on a phone yet. File names match the release workflow output: boot.img and xiaomi-angelican.img.",
+  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The Cheip OS image has not been built or installed yet: only mainline test boot images have been flashed to boot and Android restored. These are the planned full-install steps and have not been run. File names match the release workflow output: boot.img and xiaomi-angelican.img.",
   "methods": {
     "fastboot": {
       "name": {
