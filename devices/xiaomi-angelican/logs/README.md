@@ -53,6 +53,13 @@ boot image; how to grant `su` to the ADB shell is in `../magisk/README.md`.
   `mdrt_thread`…). Memory: 2.8 GB total, ~1.3 GB available, 87 MB swap used.
 - During the dump ADB dropped for about 70 s (offline, then back) without
   a reboot.
+- Hardware seen in the logs: the LCM driver is `icnl9911c` (Chipone
+  ICNL9911C TDDI) and `sys.panel.display` is `ICNL_VDO_HDP_BOE_XINLI`;
+  touch is `mtk-tpd` with the Chipone driver `CTS-SPIDrv`, firmware
+  `chipone-tddi-truly.bin` (hwid `991110`, fwid `9954`,
+  `Longcheer-M505-Xiaomi-C3L`), reset GPIO0. `uinput-focaltech` is the
+  fingerprint module (`persist.vendor.sys.fp.vendor=focaltech`), not
+  touch.
 
 ## Limitations
 

@@ -36,17 +36,19 @@ is empty and every subsystem is in `missing`.
   angelican is adapted from the patched dandelion one: MT6765G CPU OPPs, no
   OPP below 0.8 V, panel and touch nodes disabled, `simple-framebuffer` on.
   The full `Image` builds on WSL with GCC 13.3.0 once the firmware blobs
-  are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 110 280 B, sha256
-  `9cd67f531f371d3ec7f5c31c516eef2864c9d2a0f76b88b0ab16274a5a62ad98`, 0
-  modules; the angelican DTB is 47 640 B, sha256
-  `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`.
+  are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 042 696 B, sha256
+  `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`, 0
+  modules; the angelican DTB is 47 686 B, sha256
+  `9573e1dbad12a8b2bba296a9a8229bcbcc3bcac769e84aef20539b01e9f8712b`.
   I packed a test `boot-mainline-7.4-gadget.img` (Image 7.4, Alpine test
   initramfs with USB ACM console and the angelican DTB; 67 108 864 B,
   sha256
-  `56b5d8067b53c9873344c8895d6b8473d2bc59171379816b406f9b8df28adb29`)
-  but I did not flash it and no mainline kernel has booted on the phone. The real
-  panel (`hx83012d_vdo_hdp_boe_tongxingda`), touch on SPI3 (`fts_ts`),
-  Wi-Fi/BT (WMT), GPU and the charger nodes still need work. Details in
+  `f65ec98b87608f8346a4ed8f6305ce9b717ef7eea1a059416e99cbb40e9c30bf`)
+  but I did not flash it and no mainline kernel has booted on the phone. The
+  stock logs show the real panel is a Chipone ICNL9911C (driver
+  `icnl9911c`, `ICNL_VDO_HDP_BOE_XINLI`) and touch is the Chipone TDDI on
+  SPI (`CTS-SPIDrv`, `chipone-tddi-truly.bin`); drivers for both, Wi-Fi/BT
+  (WMT), GPU and the charger nodes still need work. Details in
   `mainline/README.md`.
 - Root on stock MIUI: I patched the stock boot image with Magisk v31.1
   (`new-boot.img`, 67 108 864 B, sha256
@@ -110,10 +112,11 @@ is empty and every subsystem is in `missing`.
 - The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
   GE8320, so it cannot run the Cheip shell. It is kept for bring-up and logs.
 - The mainline DTS is based on dandelion's, with the panel and touch nodes
-  disabled. Missing: a driver for the `hx83012d_vdo_hdp_boe_tongxingda`
-  panel; touch on SPI3 (FocalTech `fts_ts` on this phone); Wi-Fi and
-  Bluetooth through WMT; the GE8320 GPU driver and Mesa; charger and PMIC
-  nodes checked against the angelican stock DTB.
+  disabled. Missing: a driver for the Chipone ICNL9911C panel (stock
+  driver `icnl9911c`); touch (Chipone TDDI on SPI, stock `CTS-SPIDrv`,
+  firmware `chipone-tddi-truly.bin`); Wi-Fi and Bluetooth through WMT; the
+  GE8320 GPU driver and Mesa; charger and PMIC nodes checked against the
+  angelican stock DTB.
 - The fingerprint reader has no driver.
 - The test `boot-mainline-7.4-gadget.img` was built but never flashed.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails with

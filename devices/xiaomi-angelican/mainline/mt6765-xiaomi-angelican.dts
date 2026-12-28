@@ -7,10 +7,12 @@
 // Changed for angelican:
 // - model and compatible strings, MT6765G CPU operating points (2.3/1.8 GHz,
 //   no OPP below 0.8 V, as tested on dandelion);
-// - panel disabled: stock LCM is hx83012d_vdo_hdp_boe_tongxingda (Himax
-//   HX83012D) and there is no mainline driver yet; simple-framebuffer stays on;
-// - touch disabled: stock driver is FocalTech (fts_ts) on SPI3; the mainline
-//   driver (novatek, or focaltech-ft8756) is not confirmed for this part.
+// - panel disabled: the panel on this phone is a Chipone ICNL9911C TDDI
+//   (stock LCM driver icnl9911c, sys.panel.display = ICNL_VDO_HDP_BOE_XINLI,
+//   720x1600) and there is no mainline driver yet; simple-framebuffer stays on;
+// - touch disabled: touch is the Chipone TDDI part of the same ICNL9911C on
+//   SPI (stock driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid
+//   991110, reset GPIO0) and there is no mainline driver yet.
 // Taken unchanged from dandelion and still to check on angelican: charger
 // BQ25601 at i2c5 0x6b, TPS65132 bias, backlight/reset GPIOs, flash LED,
 // STK3335 light sensor, SC7A20 accelerometer, audio and vibration.
@@ -447,12 +449,14 @@
 
 	panel: panel@0 {
 		/*
-		 * Stock LCM: hx83012d_vdo_hdp_boe_tongxingda (Himax HX83012D,
-		 * 720x1600).  No mainline driver for it yet.  The helitai driver
-		 * used on dandelion and panel-himax-hx83102 are the candidates.
-		 * Disabled until a driver is verified on this phone.
+		 * Stock LCM driver: icnl9911c (Chipone ICNL9911C TDDI, 720x1600,
+		 * backlight through the same chip; sys.panel.display =
+		 * ICNL_VDO_HDP_BOE_XINLI).  No mainline driver for it yet:
+		 * panel-chipone-icna35xx.c is for other Chipone parts (ICNA3512,
+		 * ICNA3520).  GPIOs are taken from dandelion and not checked on
+		 * angelican.  Disabled until a driver is verified on this phone.
 		 */
-		compatible = "boe,hx83012d";
+		compatible = "chipone,icnl9911c";
 		reg = <0>;
 
 		reset-gpios = <&pio 45 GPIO_ACTIVE_LOW>;
@@ -922,18 +926,20 @@
 	pinctrl-0 = <&spi3_pins>;
 
 	/*
-	 * Angelican units report a FocalTech touch part (stock driver fts_ts)
-	 * on SPI3, IRQ GPIO0; other batches ship Novatek.  Mainline has
-	 * focaltech-ft8756 and (from the dandelion patches) nt36xxx-spi, but
-	 * neither is verified on this phone yet, so the node stays disabled.
+	 * Stock touch is the Chipone TDDI part of the ICNL9911C on SPI
+	 * (driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid 991110,
+	 * fwid 9954, Longcheer-M505-Xiaomi-C3L; reset GPIO0 from the stock
+	 * log).  Mainline has no driver for it yet.  The SPI bus and the
+	 * other timings come from the dandelion DTS and are not confirmed
+	 * on this phone; the IRQ GPIO is not known yet.
 	 */
 	touchscreen@0 {
-		compatible = "focaltech,ft8006s";
+		compatible = "chipone,icnl9911c-touch";
 		reg = <0>;
 		spi-max-frequency = <9600000>;
 		spi-cs-setup-delay-ns = <320>;
-		interrupt-parent = <&pio>;
-		interrupts = <0 IRQ_TYPE_EDGE_RISING>;
+		reset-gpios = <&pio 0 GPIO_ACTIVE_LOW>;
+		firmware-name = "chipone-tddi-truly.bin";
 		touchscreen-size-x = <720>;
 		touchscreen-size-y = <1600>;
 		status = "disabled";

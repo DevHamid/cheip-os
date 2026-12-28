@@ -15,15 +15,22 @@ here; the kernel package notes for them are in
     `model = "Xiaomi Redmi 9C NFC"` and `model = "Redmi 9C NFC"` in `sound`;
   - MT6765G CPU operating points (big 900 to 2301 MHz, little 400 to
     1800 MHz) with no OPP below 0.8 V, as tested on dandelion;
-  - panel disabled: the stock LCM is `hx83012d_vdo_hdp_boe_tongxingda`
-    (Himax HX83012D) and there is no mainline driver for it yet. The node is
-    `compatible = "boe,hx83012d"`, `status = "disabled"`. Candidates to
-    check later: `panel-helitai.c` (used by dandelion) and
-    `panel-himax-hx83102.c` (has the `realme,rmx2180-hx83102d` panel);
-  - touch disabled: the stock driver is `fts_ts` (FocalTech on SPI3, IRQ
-    GPIO0), so the node is `compatible = "focaltech,ft8006s"`,
-    `status = "disabled"`. Candidates: `focaltech-ft8756.c` and
-    `nt36xxx-spi.c` (patch 0004 of dandelion);
+  - panel disabled: on this phone the panel is a Chipone ICNL9911C TDDI
+    (stock LCM driver `icnl9911c`, `sys.panel.display =
+    ICNL_VDO_HDP_BOE_XINLI`, 720x1600; seen in the stock dmesg and getprop
+    logs). There is no mainline driver for it yet. The node is
+    `compatible = "chipone,icnl9911c"`, `status = "disabled"`;
+    `panel-chipone-icna35xx.c` is for other Chipone parts (ICNA3512,
+    ICNA3520). The reset and backlight GPIOs are still dandelion's and not
+    checked on angelican;
+  - touch disabled: touch is the Chipone TDDI part of the same ICNL9911C
+    on SPI (stock driver `CTS-SPIDrv`, firmware `chipone-tddi-truly.bin`,
+    hwid `991110`, fwid `9954`, `Longcheer-M505-Xiaomi-C3L`, reset GPIO0;
+    seen in the stock dmesg and last_kmsg logs). There is no mainline
+    driver yet. The node is `compatible = "chipone,icnl9911c-touch"`,
+    `reset-gpios = <&pio 0 GPIO_ACTIVE_LOW>`,
+    `firmware-name = "chipone-tddi-truly.bin"`, `status = "disabled"`. The
+    SPI bus, timings and the IRQ GPIO are still to check on angelican;
   - `simple-framebuffer` (736x1600) stays enabled as the only output;
   - `bootargs` without `panel_helitai.model=2`;
   - battery node notes the uncertain charger block.
@@ -31,11 +38,12 @@ here; the kernel package notes for them are in
   BQ25601, TPS65132 bias, backlight/reset GPIOs, flash LED, STK3335 light
   sensor, SC7A20 accelerometer, audio and vibration.
 - `angelican_defconfig`: a copy of
-  `devices/xiaomi-dandelion/kernel/config-xiaomi-dandelion.aarch64` (saved
-  after `olddefconfig`) with two extra options:
-  `CONFIG_DRM_PANEL_HIMAX_HX83102=y` and
-  `CONFIG_TOUCHSCREEN_FOCALTECH_FT8756=y`. The rest of the difference is
-  only GCC 13.3 toolchain options from `olddefconfig`.
+  `devices/xiaomi-dandelion/kernel/config-xiaomi-dandelion.aarch64` saved
+  after `olddefconfig` on WSL with GCC 13.3. There are no
+  angelican-specific options: the panel and touch drivers are not built for
+  this phone (`ft8756` and `hx83102` are off; `nt36xxx-spi` from the
+  dandelion patches stays on). The difference to dandelion's file is only
+  GCC 13.3 toolchain options from `olddefconfig`.
 - `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
   and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It goes on top of
   the 13 dandelion patches. The defconfig is not in the patch; copy it to
@@ -69,24 +77,28 @@ make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch
 ## Verified
 
 Build of 2026-12-28 on WSL with `aarch64-linux-gnu-gcc` 13.3.0: RC=0
-after the firmware files were in place.
+after the firmware files were in place; this build has the panel and touch
+nodes corrected to the Chipone ICNL9911C that the phone logs show.
 
-- `arch/arm64/boot/Image`: 29 110 280 B, sha256
-  `9cd67f531f371d3ec7f5c31c516eef2864c9d2a0f76b88b0ab16274a5a62ad98`,
+- `arch/arm64/boot/Image`: 29 042 696 B, sha256
+  `0f1aeb6f4309d246ce095b6438ea99c0bc649581c94bbbf68758f004d7700239`,
   release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
-- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 640 B,
-  sha256 `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`.
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 686 B,
+  sha256 `9573e1dbad12a8b2bba296a9a8229bcbcc3bcac769e84aef20539b01e9f8712b`.
   The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
-  `boe,hx83012d` and `focaltech,ft8006s`.
+  `chipone,icnl9911c`, `chipone,icnl9911c-touch` and
+  `chipone-tddi-truly.bin`.
+- Patch `0001` applies clean with `patch -p1` on `00bf501...` plus the 13
+  dandelion patches.
 
 ## Not tested on hardware
 
-I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `56b5d8067b53c9873344c8895d6b8473d2bc59171379816b406f9b8df28adb29`,
+I packed a test boot image and I did not flash it: `boot-mainline-7.4-gadget.img` (not in this repository because it is built, not source): 67 108 864 B, sha256 `f65ec98b87608f8346a4ed8f6305ce9b717ef7eea1a059416e99cbb40e9c30bf`,
 Android header v2, 2048 B pages, base `0x40000000`, kernel offset
 `0x00080000`, ramdisk offset `0x11b00000`, tags/dtb offset `0x07880000`.
-It holds the `7.4.0-rc7-mt6765+` Image (29 110 280 B), the Alpine test
+It holds the `7.4.0-rc7-mt6765+` Image (29 042 696 B), the Alpine test
 initramfs with a USB ACM gadget console (`initramfs-gadget.cpio.gz`,
-4 046 996 B) and this angelican DTB (47 640 B), with cmdline
+4 046 996 B) and this angelican DTB (47 686 B), with cmdline
 `bootopt=64S3,32N2,64N2 earlycon=mtk8250,0x11002000 console=ttyS0,921600n1
 console=tty0 console=ttyGS0 clk_ignore_unused regulator_ignore_unused
 pd_ignore_unused`. The image is padded to 64 MiB like the boot partition.
@@ -98,8 +110,8 @@ booted on this phone yet.
 - Test `boot-mainline-7.4-gadget.img` on the phone (`fastboot boot` if
   supported, otherwise `fastboot flash boot`; to return to Android with
   root, flash the Magisk-patched boot image from `../magisk/README.md`).
-- Driver for the HX83012D panel.
-- Touch driver for the FocalTech SPI3 part.
+- Driver for the Chipone ICNL9911C panel (stock LCM driver `icnl9911c`).
+- Touch driver for the Chipone TDDI on SPI (`chipone-tddi-truly.bin`).
 - Wi-Fi and Bluetooth through the WMT driver; start `CONSYS_INIT_MT6765`
   with the angelican firmware.
 - GPU driver (PowerVR GE8320) and Mesa.
