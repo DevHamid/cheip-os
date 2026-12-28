@@ -1,0 +1,92 @@
+From 4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e50 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Mon, 28 Dec 2026 22:12:00 +0000
+Subject: [PATCH] power: supply: pmi8998_fg: expose charge_full and charge_now
+
+qcom-battery served charge_full_design (from the simple-battery node) but
+implemented neither POWER_SUPPLY_PROP_CHARGE_FULL nor
+POWER_SUPPLY_PROP_CHARGE_NOW, so userspace saw "only design 3000 mAh" and
+could not compute percent-from-mAh or battery health.
+
+Read the design capacity from the battery node in probe and serve
+CHARGE_FULL as that design capacity and CHARGE_NOW as the monotonic SoC
+scaled by it. The FG firmware tracks a learned full-charge capacity in
+its SDAM, but the mainline driver does not read it out; the design value
+is the best available estimate (an un-degraded pack reads exactly this,
+so health reports 100 %).
+
+---
+--- a/drivers/power/supply/pmi8998_fg.c
++++ b/drivers/power/supply/pmi8998_fg.c
+@@ -50,6 +50,7 @@
+ 	struct power_supply *batt_psy;
+ 	struct power_supply *chg_psy;
+ 	int status;
++	u32 charge_full_design_uah;
+ 	struct delayed_work status_changed_work;
+ };
+ 
+@@ -306,6 +307,8 @@
+ 	POWER_SUPPLY_PROP_STATUS,
+ 	POWER_SUPPLY_PROP_TECHNOLOGY,
+ 	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_CHARGE_FULL,
++	POWER_SUPPLY_PROP_CHARGE_NOW,
+ 	POWER_SUPPLY_PROP_CURRENT_NOW,
+ 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+ 	POWER_SUPPLY_PROP_PRESENT,
+@@ -366,6 +369,28 @@
+ 	case POWER_SUPPLY_PROP_CAPACITY:
+ 		ret = pmi8998_fg_get_capacity(chip, &val->intval);
+ 		break;
++	case POWER_SUPPLY_PROP_CHARGE_FULL:
++		/*
++		 * The FG firmware tracks a learned full-charge capacity in its
++		 * SDAM, but the driver does not read it out; expose the design
++		 * capacity from the simple-battery node so userspace (Android's
++		 * battery service) can compute percent and health. An
++		 * un-degraded pack reads exactly this, so health is 100 %.
++		 */
++		val->intval = chip->charge_full_design_uah;
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_NOW:
++		/*
++		 * Remaining charge in uAh: the monotonic SoC (which is what
++		 * POWER_SUPPLY_PROP_CAPACITY returns) scaled by the design
++		 * capacity. The FG reports a monotonic, not a raw, SoC, so
++		 * this tracks the same value as the capacity property.
++		 */
++		ret = pmi8998_fg_get_capacity(chip, &temp);
++		if (ret)
++			break;
++		val->intval = (chip->charge_full_design_uah * temp) / 100;
++		break;
+ 	case POWER_SUPPLY_PROP_CURRENT_NOW:
+ 		ret = pmi8998_fg_get_current(chip, &val->intval);
+ 		break;
+@@ -647,6 +672,25 @@
+ 		return PTR_ERR(chip->batt_psy);
+ 	}
+ 
++	/*
++	 * Design capacity from the simple-battery node referenced by
++	 * monitored-battery. Served here rather than by the core's DT fallback
++	 * so CHARGE_FULL / CHARGE_NOW can be computed from it in get_property.
++	 */
++	{
++		struct power_supply_battery_info *batt_info;
++
++		ret = power_supply_get_battery_info(chip->batt_psy, &batt_info);
++		if (ret) {
++			dev_warn(chip->dev,
++				 "Failed to read battery info, charge_full unavailable: %d\n",
++				 ret);
++		} else {
++			chip->charge_full_design_uah = batt_info->charge_full_design_uah;
++			power_supply_put_battery_info(chip->batt_psy, batt_info);
++		}
++	}
++
+ 	platform_set_drvdata(pdev, chip);
+ 
+ 	/* Get soc-delta IRQ */

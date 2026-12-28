@@ -21,7 +21,17 @@ while true; do
 	# Nothing in userspace asks the modem to shut down, but it can still boot
 	# (or fall back) into DMS mode 'shutting-down': then it answers QRTR/QMI
 	# and reads the SIM, yet never registers. Put it back online over QRTR.
-	if command -v qmicli >/dev/null 2>&1; then
+	#
+	# Every qmicli invocation opens and then drops a QMI client on the modem,
+	# and the QRTR name server logs "failed to send del client cmd" for the
+	# churn (net/qrtr/ns.c) - the 15 s loop turns that into thousands of
+	# dmesg lines per boot. The probe exists only for the never-registers
+	# case, so skip it while the modem is already up: ModemManager reports
+	# 'shutting-down' as enabled/searching (never registered), so a healthy
+	# registered/connecting/connected state cannot be the failure mode.
+	skip_qmi=0
+	case "$state" in registered|connecting|connected) skip_qmi=1 ;; esac
+	if command -v qmicli >/dev/null 2>&1 && [ "$skip_qmi" -eq 0 ]; then
 		mode=$(timeout 15 qmicli -d qrtr://0 --dms-get-operating-mode 2>/dev/null |
 			sed -n "s/^ *Mode: '\(.*\)'/\1/p" | head -n 1)
 		if [ "$mode" != "$lastmode" ]; then
