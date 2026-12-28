@@ -46,7 +46,7 @@ Fase 3 - Ingenieria inversa (Buffy vuelca; el otro agente analiza en estatico):
   - Sensores: ls /sys/bus/iio/devices, getevent, dumpsys sensorservice.
   - Modem/CONNSYS: dumpsys telephony, /proc/cmdline nv_wifi_mac, wmt logs.
   - Kernel stock: /proc/config.gz si existe, /proc/kallsyms (con root),
-    lsmod, /sys/module — para comparar con nuestro driver mainline.
+    lsmod, /sys/module - para comparar con nuestro driver mainline.
   - APKs del sistema relevantes (display/touch HAL): extraer .apk/.so de
     /system y /vendor SOLO a begonia-dump/ (fuera de git) para inspeccion
     con REA/JADX y binarios. Nunca dentro de cheip-os/.
