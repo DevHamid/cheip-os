@@ -626,34 +626,19 @@ fn show_hud(ui: &AppWindow, st: &mut State) {
 }
 
 fn volume_step(ui: &AppWindow, st: &mut State, dir: i32) {
+    // The volume keys always drive the media (default sink) volume, like a
+    // normal Linux phone; the ringer is set from the HUD or the settings
+    // panel. The hardware mixer follows media_volume (apply_volumes), so the
+    // keys reach the speaker no matter what is playing. The HUD shows the
+    // media bar and follows every step.
     let sys = ui.global::<Sys>();
-    let media = media_active(ui);
-    sys.set_media_active(media);
-    if media {
-        let v = (sys.get_media_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
-        sys.set_media_volume(v);
-        apply_volumes(ui);
-        show_hud(ui, st);
-        let _ = slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
-            remember("media_volume", format!("{:.3}", v));
-        });
-        return;
-    }
-    let v = (sys.get_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
-    sys.set_volume(v);
-    // Come su Android: a zero si passa in vibrazione, risalendo torna lo squillo
-    if v <= 0.001 && sys.get_ringer() == 0 {
-        sys.set_ringer(1);
-        crate::feedback::vibrate(120);
-    } else if v > 0.001 && dir > 0 && sys.get_ringer() != 0 {
-        sys.set_ringer(0);
-    }
-    let (r, vol) = (sys.get_ringer(), v);
+    sys.set_media_active(true);
+    let v = (sys.get_media_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
+    sys.set_media_volume(v);
     apply_volumes(ui);
     show_hud(ui, st);
     let _ = slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
-        remember("ringer", r.to_string());
-        remember("volume", format!("{:.3}", vol));
+        remember("media_volume", format!("{:.3}", v));
     });
 }
 
@@ -776,8 +761,10 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
     crate::feedback::play(sound, v / hw);
 }
 
-/// Music, radio, a video or an app with sound in front: the volume keys
-/// move the media volume and the panel shows its bar
+/// Something with sound is in front (music, radio, a video, an app with
+/// audio): while a lock/charge sound plays, the hardware is not lifted above
+/// the media level (see play_system). The volume keys themselves always drive
+/// the media volume (volume_step), regardless of this.
 fn media_active(ui: &AppWindow) -> bool {
     ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active() || ui.global::<Files>().get_viewer() == "video"
 }
