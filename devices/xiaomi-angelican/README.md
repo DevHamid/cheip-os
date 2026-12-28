@@ -6,7 +6,7 @@ GPU, 2 to 4 GB of RAM and a 720x1600 IPS LCD. The CPU is 64-bit, so the port
 is `aarch64`.
 
 Nothing here has booted Cheip OS on the phone yet. I compiled the downstream
-kernel and the first mainline device tree on WSL, booted the stock MIUI
+and mainline kernels on WSL, booted the stock MIUI
 system with Magisk v31.1 for root and collected logs, but I have not flashed
 a Cheip OS image or seen the shell start. `device.json` says the same: `works`
 is empty and every subsystem is in `missing`.
@@ -29,16 +29,21 @@ is empty and every subsystem is in `missing`.
 - The downstream 4.9 kernel has no modern DRM/KMS and no Mesa driver for the
   PowerVR GE8320. The Cheip shell (Slint KMS plus GPU) needs a mainline
   kernel, so I keep the downstream kernel for bring-up and logs.
-- Mainline: I work on the `mt6765-devel` branch of
-  [TheKnightSky/linux-mt6765](https://github.com/TheKnightSky/linux-mt6765).
-  My first DTS for angelican is a copy of the Redmi 9A (dandelion) one and
-  compiles. The full `Image` builds (`7.1.0-mt6765+`, 33 804 296 B, sha256
-  `dc5c85966f1478751fb77e83f4f2ed588368e5a4422618748eef6c89dd927906`, 0
-  modules) and I packed a test `boot-mainline.img` (Image, an Alpine test
-  initramfs and the angelican DTB; 67 108 864 B, sha256
-  `a90775ff8fdce7a633c8825df6a8724e6844047edb7233d4efdb4aa994a170da`). I
-  have not flashed it. The real panel (`hx83012d_vdo_hdp_boe_tongxingda`),
-  touch on SPI3, Wi-Fi/BT (WMT), GPU and the charger nodes still need work.
+- Mainline: I moved to
+  [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
+  commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`),
+  the base and the 13 patches of the Redmi 9A (dandelion) port. My DTS for
+  angelican is adapted from the patched dandelion one: MT6765G CPU OPPs, no
+  OPP below 0.8 V, panel and touch nodes disabled, `simple-framebuffer` on.
+  The full `Image` builds on WSL with GCC 13.3.0 once the firmware blobs
+  are in `firmware/`: `7.4.0-rc7-mt6765+`, 29 110 280 B, sha256
+  `9cd67f531f371d3ec7f5c31c516eef2864c9d2a0f76b88b0ab16274a5a62ad98`, 0
+  modules; the angelican DTB is 47 640 B, sha256
+  `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`. I
+  did not flash it and no mainline kernel has booted on the phone. The real
+  panel (`hx83012d_vdo_hdp_boe_tongxingda`), touch on SPI3 (`fts_ts`),
+  Wi-Fi/BT (WMT), GPU and the charger nodes still need work. Details in
+  `mainline/README.md`.
 - Root on stock MIUI: I patched the stock boot image with Magisk v31.1
   (`new-boot.img`, 67 108 864 B, sha256
   `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`; the
@@ -83,8 +88,9 @@ is empty and every subsystem is in `missing`.
   `kernel-cmdline.conf`).
 - `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`, `shell.env`,
   CPU governor init script and post-install).
-- `mainline/`: first DTS, defconfig and patch for `linux-mt6765`, not used by
-  `build.sh` yet; build notes in `README.md`.
+- `mainline/`: DTS, defconfig and patch for mainline 7.4 on MT6765 (based on
+  dandelion's 13 patches), not used by `build.sh` yet; build notes in
+  `README.md`.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
   and how ADB shell gets root, for collecting logs. Not part of the install.
 - `logs/README.md`: summary of the logs collected on the stock system.
@@ -99,11 +105,11 @@ is empty and every subsystem is in `missing`.
   flashed, `works` is empty and all subsystems are in `missing`.
 - The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
   GE8320, so it cannot run the Cheip shell. It is kept for bring-up and logs.
-- The mainline DTS is still a copy of dandelion's. Missing: a driver for the
-  `hx83012d_vdo_hdp_boe_tongxingda` panel; touch on SPI3 (ChipOne, FocalTech,
-  Novatek, Himax or Ilitek depending on the batch); Wi-Fi and Bluetooth
-  through WMT; the GE8320 GPU driver and Mesa; charger and PMIC nodes (stock
-  uses `bq2560x`, `eta6963`, `cx7601` or `sgm41513`, dandelion uses MT6370).
+- The mainline DTS is based on dandelion's, with the panel and touch nodes
+  disabled. Missing: a driver for the `hx83012d_vdo_hdp_boe_tongxingda`
+  panel; touch on SPI3 (FocalTech `fts_ts` on this phone); Wi-Fi and
+  Bluetooth through WMT; the GE8320 GPU driver and Mesa; charger and PMIC
+  nodes checked against the angelican stock DTB.
 - The fingerprint reader has no driver.
 - The test `boot-mainline.img` was built but never flashed.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails with
@@ -163,7 +169,8 @@ so a cut download never stays in the cache.
 ## Credits
 
 - Kernel source: steftim/kernel_xiaomi_angelican.
-- Mainline MT6765 work: TheKnightSky/linux-mt6765.
+- Mainline MT6765 work: Linux-Mainline-on-MT6765/linux-mt6765 and
+  the Redmi 9A (dandelion) port in this repository.
 - postmarketOS references: `linux-xiaomi-cereus` (same drvgen step) and
   `device-xiaomi-rosemary-downstream`.
 - Maintainer: [vicentolabs](https://github.com/vicentolabs).

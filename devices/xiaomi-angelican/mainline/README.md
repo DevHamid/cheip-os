@@ -1,61 +1,96 @@
-# Mainline MT6765 for xiaomi-angelican (first DTS)
+# Mainline MT6765 for xiaomi-angelican
 
-Base: `TheKnightSky/linux-mt6765`, branch `mt6765-devel` (commit `22b4320e4`,
-Linux 7.1). My working branch is `angelican-xiaomi`.
+Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765),
+commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`).
+This is the same base and the same 13 dandelion patches as the Redmi 9A
+port in `devices/xiaomi-dandelion/` (PR #426). I did not copy those patches
+here; the kernel package notes for them are in
+`devices/xiaomi-dandelion/kernel/`.
 
 ## Contents
 
-- `mt6765-xiaomi-angelican.dts`: a copy of `mt6762g-xiaomi-dandelion.dts`
-  (Redmi 9A) with `compatible = "xiaomi,angelican", "mediatek,mt6765"` and
-  `model = "Xiaomi Redmi 9C NFC"`. Clocks, pinctrl, UART, USB OTG, MMC,
-  MT6370, keys and the `simple-framebuffer` (736x1600) are unchanged from
-  dandelion. The header comment lists what still needs adjusting.
-- `angelican_defconfig`: a copy of `dandelion_defconfig` with the header
-  changed. It builds with the same drivers as dandelion.
-- `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: diff against
-  `mt6765-devel` (new DTS, entry in
-  `arch/arm64/boot/dts/mediatek/Makefile`, and `angelican_defconfig`).
+- `mt6765-xiaomi-angelican.dts`: adapted from the patched
+  `mt6762g-xiaomi-dandelion.dts` (1529 lines). Changes for angelican:
+  - `compatible = "xiaomi,angelican", "mediatek,mt6765"`,
+    `model = "Xiaomi Redmi 9C NFC"` and `model = "Redmi 9C NFC"` in `sound`;
+  - MT6765G CPU operating points (big 900 to 2301 MHz, little 400 to
+    1800 MHz) with no OPP below 0.8 V, as tested on dandelion;
+  - panel disabled: the stock LCM is `hx83012d_vdo_hdp_boe_tongxingda`
+    (Himax HX83012D) and there is no mainline driver for it yet. The node is
+    `compatible = "boe,hx83012d"`, `status = "disabled"`. Candidates to
+    check later: `panel-helitai.c` (used by dandelion) and
+    `panel-himax-hx83102.c` (has the `realme,rmx2180-hx83102d` panel);
+  - touch disabled: the stock driver is `fts_ts` (FocalTech on SPI3, IRQ
+    GPIO0), so the node is `compatible = "focaltech,ft8006s"`,
+    `status = "disabled"`. Candidates: `focaltech-ft8756.c` and
+    `nt36xxx-spi.c` (patch 0004 of dandelion);
+  - `simple-framebuffer` (736x1600) stays enabled as the only output;
+  - `bootargs` without `panel_helitai.model=2`;
+  - battery node notes the uncertain charger block.
+  Taken unchanged from dandelion and still to check on angelican: charger
+  BQ25601, TPS65132 bias, backlight/reset GPIOs, flash LED, STK3335 light
+  sensor, SC7A20 accelerometer, audio and vibration.
+- `angelican_defconfig`: a copy of
+  `devices/xiaomi-dandelion/kernel/config-xiaomi-dandelion.aarch64` (saved
+  after `olddefconfig`) with two extra options:
+  `CONFIG_DRM_PANEL_HIMAX_HX83102=y` and
+  `CONFIG_TOUCHSCREEN_FOCALTECH_FT8756=y`. The rest of the difference is
+  only GCC 13.3 toolchain options from `olddefconfig`.
+- `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
+  and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It goes on top of
+  the 13 dandelion patches. The defconfig is not in the patch; copy it to
+  `.config`.
+
+## Build
+
+The config embeds proprietary firmware in the kernel image, so these files
+must be in `firmware/` inside the kernel tree (they are not in this repo):
+
+- `firmware/soc1_0_ram_bt_1_1_hdr.bin`, `soc1_0_ram_wifi_1_1_hdr.bin`,
+  `soc1_0_ram_mcu_1_1_hdr.bin` (MT6765 CONNSYS, same files as dandelion
+  uses from the phone vendor partition);
+- `firmware/wifi/WIFI_RAM_CODE_soc1_0_1_1.bin`,
+  `firmware/wifi/soc1_0_patch_mcu_1_1_hdr.bin`;
+- `firmware/powervr/rogue_22.87.104.18_v1.fw` (PowerVR GE8320, from
+  Imagination's `linux-firmware`).
+
+With `O=...` the assembler looks for `firmware/` in the output directory,
+so link or copy it there too.
+
+```bash
+cd ~/CheipOS/angelican/mainline-kernel
+for p in /tmp/dand/devices/xiaomi-dandelion/kernel/00*.patch; do patch -p1 < $p; done
+patch -p1 < ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
+cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
+make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 Image mediatek/mt6765-xiaomi-angelican.dtb
+```
 
 ## Verified
 
-```bash
-make O=~/CheipOS/angelican/mainline-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- angelican_defconfig
-make O=~/CheipOS/angelican/mainline-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 dtbs
-# -> arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb (28 972 B), RC=0
-```
+Build of 2026-12-28 on WSL with `aarch64-linux-gnu-gcc` 13.3.0: RC=0
+after the firmware files were in place.
 
-Full `Image` build (2026-12-27): RC=0, 0 errors and 0 warnings, release
-`7.1.0-mt6765+`. `Image` is 33 804 296 B (sha256
-`dc5c85966f1478751fb77e83f4f2ed588368e5a4422618748eef6c89dd927906`),
-`vmlinux` is 405 016 136 B and there are 0 modules.
+- `arch/arm64/boot/Image`: 29 110 280 B, sha256
+  `9cd67f531f371d3ec7f5c31c516eef2864c9d2a0f76b88b0ab16274a5a62ad98`,
+  release `7.4.0-rc7-mt6765+` (SMP PREEMPT), 0 modules.
+- `arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb`: 47 640 B,
+  sha256 `e37de430bbac9c63c93eb66ec99e99d5d146a31d2340091b7172ff7ce08d003a`.
+  The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
+  `boe,hx83012d` and `focaltech,ft8006s`.
 
 ## Not tested on hardware
 
-I built a test `boot-mainline.img` and did not flash it. It is 67 108 864 B
-(sha256 `a90775ff8fdce7a633c8825df6a8724e6844047edb7233d4efdb4aa994a170da`)
-and packs the `7.1.0-mt6765+` Image (33 804 296 B, sha256
-`dc5c85966f1478751fb77e83f4f2ed588368e5a4422618748eef6c89dd927906`, 0
-modules; `vmlinux` is 405 016 136 B), an Alpine test initramfs and the
-angelican DTB (28 972 B). The image is not in this folder because it is
-built, not source.
-
-The DTS inherits from dandelion several parts that may not match angelican:
-
-- chargers: stock uses `bq2560x`, `eta6963`, `cx7601` or `sgm41513`, while
-  dandelion uses MT6370;
-- panel: the stock panel is `hx83012d_vdo_hdp_boe_tongxingda` and has no
-  driver;
-- touch: SPI3 with ChipOne, FocalTech, Novatek, Himax or Ilitek depending on
-  the batch. Mainline only has himax hx83112b/hx852x and ilitek_ts_i2c;
-- NFC and the exact GPIOs.
+I did not pack a boot image and I did not flash anything. No mainline
+kernel has booted on this phone yet.
 
 ## Open items
 
-- Test `boot-mainline.img` on the phone (`fastboot boot` if supported,
-  otherwise `fastboot flash boot`; to return to Android with root, flash the
-  Magisk-patched boot image from `../magisk/README.md`).
+- Pack a boot image and test it on the phone without flashing first if
+  possible (the phone has no `fastboot fetch`).
 - Driver for the HX83012D panel.
-- Touch driver for the SPI3 parts.
-- Wi-Fi and Bluetooth through the WMT driver.
-- GPU driver and Mesa for the PowerVR GE8320.
-- Charger and PMIC nodes from the stock DTB.
+- Touch driver for the FocalTech SPI3 part.
+- Wi-Fi and Bluetooth through the WMT driver; start `CONSYS_INIT_MT6765`
+  with the angelican firmware.
+- GPU driver (PowerVR GE8320) and Mesa.
+- Charger, PMIC and GPIO nodes from the stock angelican DTB.
