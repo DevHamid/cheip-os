@@ -31,9 +31,15 @@ Full `Image` build (2026-12-27): RC=0, 0 errors and 0 warnings, release
 
 ## Not tested on hardware
 
-I built a test `boot-mainline.img` (Image, an Alpine test initramfs and the
-angelican DTB) but did not flash it. The DTS inherits from dandelion several
-parts that may not match angelican:
+I built a test `boot-mainline.img` and did not flash it. It is 67 108 864 B
+(sha256 `a90775ff8fdce7a633c8825df6a8724e6844047edb7233d4efdb4aa994a170da`)
+and packs the `7.1.0-mt6765+` Image (33 804 296 B, sha256
+`dc5c85966f1478751fb77e83f4f2ed588368e5a4422618748eef6c89dd927906`, 0
+modules; `vmlinux` is 405 016 136 B), an Alpine test initramfs and the
+angelican DTB (28 972 B). The image is not in this folder because it is
+built, not source.
+
+The DTS inherits from dandelion several parts that may not match angelican:
 
 - chargers: stock uses `bq2560x`, `eta6963`, `cx7601` or `sgm41513`, while
   dandelion uses MT6370;
@@ -45,6 +51,9 @@ parts that may not match angelican:
 
 ## Open items
 
+- Test `boot-mainline.img` on the phone (`fastboot boot` if supported,
+  otherwise `fastboot flash boot`; to return to Android with root, flash the
+  Magisk-patched boot image from `../magisk/README.md`).
 - Driver for the HX83012D panel.
 - Touch driver for the SPI3 parts.
 - Wi-Fi and Bluetooth through the WMT driver.

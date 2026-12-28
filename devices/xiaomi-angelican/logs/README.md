@@ -1,0 +1,78 @@
+# Logs collected on the phone (stock MIUI, with root)
+
+Summary of the logs I took on the stock system with root on 2026-12-28
+(00:31–00:38, phone time), before any Cheip OS image is flashed. The raw
+files are 194 files / 22 MB and stay outside this repository: they contain
+device data (Wi-Fi SSIDs, BSSIDs and similar). Ask the maintainer if you
+need them for review.
+
+Phone state at the time: MIUI V12.0.14.0.QCSEUXM (Android 10, API 29),
+kernel `4.9.190-perf-g726745c074e7`, uptime ~1 h 05 (booted 23:33:36 on
+2026-12-27), battery 92 % on USB. Root came from the Magisk v31.1 patched
+boot image; how to grant `su` to the ADB shell is in `../magisk/README.md`.
+
+## What was collected
+
+| Folder | Size | Contents |
+|---|---|---|
+| `logcat/` | 3.1 MB | `logcat -b all -d -v threadtime`: 20 149 lines from 23:33:36.825 to 00:35:52.569 (all buffers). `logcat-crash.txt` is empty. |
+| `kernel/` | 2.4 MB | `dmesg` (18 924 lines), clean copy without ANSI codes, `last_kmsg` (= pstore `console-ramoops`, 257 KB). |
+| `dumpsys/` | 11 MB | Full `dumpsys` (204 services, 10.7 MB) and the service list. |
+| `system/` | 68 KB | `getprop`, `/proc` basics, `uname`/`df`/`mount`, top/load/memory snapshot. |
+| `magisk/` | 8 KB | Magisk version/modules, SQL dump of `magisk.db`, `/cache/magisk.log`. |
+| `device-dump/` | 3.7 MB | Root copies of `/data/tombstones` (empty), `/data/anr` (2 ANRs + binderinfo), `/data/system/dropbox` (66 entries), `/cache/recovery`, MIUI debug logs, `/data/adb`; second dropbox snapshot; the 4 gzipped `SYSTEM_LAST_KMSG` entries decompressed. |
+
+## Findings
+
+- **Current boot is clean**: 0 fatal/assert lines in logcat, 0 Oops / panic /
+  BUG / OOM in dmesg, empty crash buffer, empty `/data/tombstones`. The
+  1 193 errors in logcat are the usual MIUI/MTK noise (`LoadedApk` 235,
+  `PinnerService` 225, `ImsManager` 105, `UsbModeChooserActivity` 62,
+  `BatteryExternalStatsWorker` 62, `RILC` 59…).
+- **Previous boot ended in an ordered reboot**: `console-ramoops` ends with
+  `init: Received sys.powerctl='reboot,bootloader' from pid: 7395
+  (/system/bin/adbd)` at 23:30:10 (our `adb reboot bootloader` to flash
+  Magisk), then `reboot: Restarting system with command 'bootloader'`. The
+  `dump wdt reg` lines after it are part of MediaTek's normal reset path, not
+  a watchdog timeout.
+- **Dropbox (66 entries)**: 43 `keymaster` (26-byte signing failures),
+  8 `system_server_wtf` (`SettingsProvider: Requested user 10 does not
+  exist`), 6 `SYSTEM_LAST_KMSG` (2 small from 2026-09-07; 4 gzipped from
+  2026-12-27 22:19 and 22:34 UTC, `Last boot reason: reboot`, no panic),
+  4 `SYSTEM_BOOT`, 4 `SYSTEM_AUDIT`, 1 `system_app_wtf`.
+- **ANR**: 2, both from 2026-09-07 (Gboard and Google quicksearchbox). None
+  from this boot.
+- **Magisk**: `lsetxattr '/sbin/setlockstate' … Read-only file system` and
+  `post-fs-data: Magisk environment incomplete, abort`; 7 `su: request
+  rejected (2000)` before root was granted to Shell. No modules,
+  `bootloop=0`.
+- **System load**: load average ~24 with the CPU ~80 % idle is cosmetic: the
+  24 processes in state D are MediaTek kernel threads that always sit there
+  (`wdtk-0..7`, `charger_thread`, `battery_thread`, `ccci_*`,
+  `chre_kthread`, `scp_power_reset`, `hang_detect`, `gauge_*`,
+  `mdrt_thread`…). Memory: 2.8 GB total, ~1.3 GB available, 87 MB swap used.
+- During the dump ADB dropped for about 70 s (offline, then back) without
+  a reboot.
+
+## Limitations
+
+- `logcat -L` (last boot) fails on this phone (`logcat read failure`).
+  Last-boot kernel logs come from pstore `console-ramoops`,
+  `/proc/last_kmsg` and dropbox `SYSTEM_LAST_KMSG`; there is no user-space
+  logcat from earlier boots.
+- Of earlier boots only the kernel tail is kept (pstore ring overlaps).
+
+## How to repeat
+
+With root granted to Shell (see `../magisk/README.md`), from a computer
+with `adb`:
+
+```sh
+adb exec-out su -c "logcat -b all -d -v threadtime" > logcat-all-threadtime.txt
+adb exec-out su -c "dmesg"                         > dmesg.txt
+adb exec-out su -c "dumpsys"                       > dumpsys-all.txt
+adb exec-out su -c "cat /sys/fs/pstore/console-ramoops" > last_kmsg.txt
+adb exec-out su -c "cat /cache/magisk.log"         > magisk.log
+```
+
+Large dumps can make ADB drop for about a minute; wait and retry.

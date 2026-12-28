@@ -6,8 +6,9 @@ GPU, 2 to 4 GB of RAM and a 720x1600 IPS LCD. The CPU is 64-bit, so the port
 is `aarch64`.
 
 Nothing here has booted Cheip OS on the phone yet. I compiled the downstream
-kernel and the first mainline device tree on WSL, but I have not flashed a
-Cheip OS image or seen the shell start. `device.json` says the same: `works`
+kernel and the first mainline device tree on WSL, booted the stock MIUI
+system with Magisk v31.1 for root and collected logs, but I have not flashed
+a Cheip OS image or seen the shell start. `device.json` says the same: `works`
 is empty and every subsystem is in `missing`.
 
 ## Where the port stands
@@ -25,8 +26,35 @@ is empty and every subsystem is in `missing`.
 - Mainline: I work on the `mt6765-devel` branch of
   [TheKnightSky/linux-mt6765](https://github.com/TheKnightSky/linux-mt6765).
   My first DTS for angelican is a copy of the Redmi 9A (dandelion) one and
-  compiles. The real panel (`hx83012d_vdo_hdp_boe_tongxingda`), touch on
-  SPI3, Wi-Fi/BT (WMT), GPU and the charger nodes still need work.
+  compiles. The full `Image` builds (`7.1.0-mt6765+`, 33 804 296 B, sha256
+  `dc5c85966f1478751fb77e83f4f2ed588368e5a4422618748eef6c89dd927906`, 0
+  modules) and I packed a test `boot-mainline.img` (Image, an Alpine test
+  initramfs and the angelican DTB; 67 108 864 B, sha256
+  `a90775ff8fdce7a633c8825df6a8724e6844047edb7233d4efdb4aa994a170da`). I
+  have not flashed it. The real panel (`hx83012d_vdo_hdp_boe_tongxingda`),
+  touch on SPI3, Wi-Fi/BT (WMT), GPU and the charger nodes still need work.
+- Root on stock MIUI: I patched the stock boot image with Magisk v31.1
+  (`new-boot.img`, 67 108 864 B, sha256
+  `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`; the
+  kernel still reports `4.9.190-perf-g726745c074e7`) and gave root to the
+  ADB shell from the Magisk app (Superuser → Grant Superuser → Shell, uid
+  2000). Procedure in `magisk/README.md`. The patched image is not in this
+  folder because it is built from the stock `boot.img`.
+- Logs: I collected logcat, dmesg, dumpsys, pstore/`console-ramoops`,
+  tombstones, ANR, dropbox and Magisk state with root on the stock system
+  (summary in `logs/README.md`). The raw files (194 files, 22 MB) stay out
+  of this repository because they contain device data (Wi-Fi SSIDs, BSSIDs
+  and similar). Findings: the current boot is clean (0 fatal lines in
+  logcat, 0 Oops/panic/OOM in dmesg, empty crash buffer and tombstones); the
+  previous boot ended in an ordered reboot to the bootloader from `adbd`, not
+  a crash; the dropbox holds 43 `keymaster` entries (26-byte signing
+  failures), 8 `system_server_wtf` (`SettingsProvider: Requested user 10 does
+  not exist`), 6 `SYSTEM_LAST_KMSG` (clean reboots, no panic), and the 2 ANRs
+  are from 2026-09-07 (Gboard and Google). Magisk logs `lsetxattr
+  '/sbin/setlockstate' … Read-only file system` and `post-fs-data: Magisk
+  environment incomplete, abort` (no modules, Zygisk off; root works). The
+  load average of about 24 with the CPU mostly idle comes from 24 MediaTek
+  kernel threads that always sit in state D.
 - Stock firmware: MIUI V12.0.14.0.QCSEUXM (Android 10, `angelican_eea`).
   Fastboot on this phone cannot read partitions (`fastboot fetch` fails with
   `Unable to get max-fetch-size` in both bootloader and fastbootd), so
@@ -50,14 +78,46 @@ is empty and every subsystem is in `missing`.
 - `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`, `shell.env`,
   CPU governor init script and post-install).
 - `mainline/`: first DTS, defconfig and patch for `linux-mt6765`, not used by
-  `build.sh` yet.
+  `build.sh` yet; build notes in `README.md`.
+- `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
+  and how ADB shell gets root, for collecting logs. Not part of the install.
+- `logs/README.md`: summary of the logs collected on the stock system.
 - `build.sh`: checks the pinned kernel tarball, copies the three packages
   into pmaports and builds them with pmbootstrap.
+
+## Known issues
+
+- Nothing boots Cheip OS on the phone yet: no Cheip OS image has been
+  flashed, `works` is empty and all subsystems are in `missing`.
+- The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
+  GE8320, so it cannot run the Cheip shell. It is kept for bring-up and logs.
+- The mainline DTS is still a copy of dandelion's. Missing: a driver for the
+  `hx83012d_vdo_hdp_boe_tongxingda` panel; touch on SPI3 (ChipOne, FocalTech,
+  Novatek, Himax or Ilitek depending on the batch); Wi-Fi and Bluetooth
+  through WMT; the GE8320 GPU driver and Mesa; charger and PMIC nodes (stock
+  uses `bq2560x`, `eta6963`, `cx7601` or `sgm41513`, dandelion uses MT6370).
+- The fingerprint reader has no driver.
+- The test `boot-mainline.img` was built but never flashed.
+- Fastboot on this phone cannot read partitions (`fastboot fetch` fails with
+  `Unable to get max-fetch-size`), so the stock `boot.img` and the way back
+  come only from the official MIUI fastboot ROM.
+- Magisk on the stock boot logs `lsetxattr '/sbin/setlockstate' … Read-only
+  file system` and `post-fs-data: Magisk environment incomplete, abort`.
+  Root and `su` work; Zygisk and modules are not available.
+- `logcat -L` fails on this device (`logcat read failure`). Last-boot kernel
+  logs come from pstore (`console-ramoops`) and dropbox `SYSTEM_LAST_KMSG`;
+  there is no user-space logcat from earlier boots.
+- ADB drops for about 70 seconds under heavy dumps; the phone does not
+  reboot.
+- Stock MIUI blocks `adb install`, `input`, `settings put` and `pm grant`; the
+  Magisk app has to be installed by hand from the phone.
 
 ## Install
 
 I have not run these steps on a phone yet. The file names match what the
-release workflow exports: `boot.img` and `xiaomi-angelican.img`.
+release workflow exports: `boot.img` and `xiaomi-angelican.img`. The
+Magisk-patched boot image in `magisk/README.md` is only for collecting logs
+on stock MIUI and is not part of this install.
 
 1. Download the official MIUI fastboot ROM for `angelican_eea`
    (V12.0.14.0.QCSEUXM) and check its MD5. This ROM is the way back to
