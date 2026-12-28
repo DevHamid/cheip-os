@@ -1808,3 +1808,19 @@ The fix is prepared and ready to build: talk to the channel directly and turn on
 sentences. Nothing on the phone was changed today. The modem was also still in its
 shutting-down state during the earlier test; the next image sets it online at startup, and the
 GPS test will run after that.
+
+## 28 December 2026 - a fresh image with all of last night's fixes is ready
+
+The cloud builder finished a new image (0.6.46) and packed it into one
+sideloadable zip: `cheip-os-xiaomi-wayne-0.6.46.zip` on the `wayne-rom` release
+page. It is the first image built from the 26-patch kernel, so it carries the
+fixed Wi-Fi MAC address, the IPA node that lets ModemManager see the modem, the
+camera sensors, the flash LED, and the permission fix that lets the screen
+wake after a warm reboot.
+
+I checked the finished boot image itself, not just the source tree: the Wi-Fi
+MAC, IPA, camera and flash entries are all present inside the published file.
+
+The zip replaces the boot and system images only. The data partition is never
+written by a sideload, so nothing you have stored on the phone is touched. The
+owner flashes it by hand this time.
