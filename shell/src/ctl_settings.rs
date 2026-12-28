@@ -718,7 +718,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 // no modem: the switch could only lie, so it is shown off with the reason
                 if st.modem_ok { sw("t:dati", "Mobile data", "Use data over the mobile network", t("dati")) } else { off("Mobile data", "Needs a modem driver") },
                 sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
-                off("Hotspot", "Needs mobile data and tethering support"),
+                // no modem (or no Wi-Fi chip): the switch could only lie, so it is shown off with the reason
+                if st.modem_ok && sys::has_wifi() { sw("x:hotspot", "Hotspot", "Share this phone's data over Wi-Fi", hotspot_on(st)) } else { off("Hotspot", "Needs mobile data and a Wi-Fi chip") },
                 h("SIM"),
                 val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { &carrier }),
                 val("", "Signal", if signal.is_empty() { "No signal" } else { &signal }),
@@ -1838,6 +1839,29 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let mut s = st.borrow_mut();
                 s.store.data.prefs.insert("autosleep".into(), if on { "1" } else { "0" }.into());
                 s.store.save();
+            }
+        } else if key == "x:hotspot" {
+            // Hotspot: share this phone's data over Wi-Fi (NetworkManager AP)
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                s.store.data.prefs.insert("hotspot".into(), if on { "1" } else { "0" }.into());
+                s.store.save();
+                let live = s.live;
+                if !live {
+                    // demo: flip the switch now, nothing to ask NetworkManager
+                    show(&ui, &s);
+                }
+                drop(s);
+                if live {
+                    let on = on;
+                    busy_then("x:hotspot", move || {
+                        if sys::hotspot(on) {
+                            None
+                        } else {
+                            Some(crate::i18n::tr(if on { "Could not start the hotspot" } else { "Could not stop the hotspot" }))
+                        }
+                    });
+                }
             }
         } else if key == "x:gpuoc" {
             // Graphics overclock: in the device tree, used from the next

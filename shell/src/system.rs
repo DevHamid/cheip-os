@@ -1241,6 +1241,55 @@ pub fn wifi_on() -> bool {
         .unwrap_or(true)
 }
 
+/// The hotspot's last-known state, read from NetworkManager. Cached for a
+/// few seconds: nmcli is slow to start (D-Bus), like wifi_level. `hotspot`
+/// clears the cache when it runs so the very next read is the new state.
+static HOTSPOT_LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static HOTSPOT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Is the Wi-Fi hotspot up? The AP connection we create, from `nmcli con show`
+pub fn hotspot_on() -> bool {
+    use std::sync::atomic::Ordering;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if now.saturating_sub(HOTSPOT_LAST.load(Ordering::Relaxed)) < 3 {
+        return HOTSPOT_ON.load(Ordering::Relaxed);
+    }
+    HOTSPOT_LAST.store(now, Ordering::Relaxed);
+    let on = Command::new("nmcli")
+        .args(["-t", "-f", "NAME,TYPE,STATE", "con", "show"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout).lines()
+                .any(|l| l.starts_with("cheip-hotspot:") && l.contains(":activated"))
+        })
+        .unwrap_or(false);
+    HOTSPOT_ON.store(on, Ordering::Relaxed);
+    on
+}
+
+/// Turn the Wi-Fi hotspot on or off. On: NetworkManager creates an AP on
+/// wlan0 and serves DHCP + NAT from the shared connection (needs dnsmasq,
+/// hostapd and iptables in the image). Blocking: run it off the UI thread.
+pub fn hotspot(on: bool) -> bool {
+    use std::sync::atomic::Ordering;
+    // the next status read must query NetworkManager again, not this cache
+    HOTSPOT_LAST.store(0, Ordering::Relaxed);
+    if on {
+        // a clean AP: drop any previous one, then add and activate
+        let _ = run("nmcli", &["con", "delete", "cheip-hotspot"]);
+        let added = run("nmcli", &[
+            "con", "add", "type", "wifi", "ifname", "wlan0",
+            "con-name", "cheip-hotspot", "autoconnect", "no",
+            "wifi.mode", "ap", "wifi.ssid", "cheip-phone",
+            "ipv4.method", "shared",
+        ]);
+        added && run("nmcli", &["con", "up", "cheip-hotspot"])
+    } else {
+        let _ = run("nmcli", &["con", "down", "cheip-hotspot"]);
+        run("nmcli", &["con", "delete", "cheip-hotspot"])
+    }
+}
+
 pub fn waydroid_installed() -> bool {
     Path::new("/usr/bin/waydroid").exists()
 }
