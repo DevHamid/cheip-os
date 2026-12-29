@@ -5869,3 +5869,25 @@ is the first 0.6.46 build, not the 2-prerelease tip.
 Still to verify once an image is built and flashed: a shell photo at full
 resolution (the shell's `Still::grab` already retries smaller sizes on
 failure, but every one of its fallbacks was CMA-blocked before this change).
+
+## 29 December 2026 — dual-SIM: switch the active SIM via UIM Change Provisioning Session
+
+- **OBSERVED** `qmicli -d qrtr://0 --uim-get-slot-status` -> QMI error 94
+  `NotSupported` (the operation ModemManager's QMI multi-SIM path
+  `mm_shared_qmi_load_sim_slots` uses), while `--uim-get-card-status` shows both
+  slots present, both USIM ready (primary GW slot 1, secondary GW slot 2).
+  ModemManager 1.25.95 therefore falls back to single-SIM: `SimSlots=[]`,
+  `PrimarySimSlot=--`, one `/SIM/0`. `unlock-required: sim-pin2` is the card's
+  PIN2 `enabled-not-verified` (FIXED_DIALING), not a blocker.
+- **Fix:** `wayne-sim-switch` helper (device package, installed
+  `/usr/libexec/cheip/wayne-sim-switch`) calls
+  `qmicli --uim-change-provisioning-session
+  'session-type=primary-gw-provisioning,activate=yes,slot=N,aid=<AID>'`
+  (AID read from card status), reads card status back to confirm the move, and
+  bounces NetworkManager's `Mobile data` connection if it exists. Never falls
+  back to `mmcli --simple-connect` (crashes this modem). Shell
+  (`system.rs`/`ctl_settings.rs`) adds a `Use SIM N for calls & data` action
+  on the non-active slot in Settings > Network & internet > SIM. Recipe proven
+  on the same modem in DevHamid/wayne-openwrt (af0766e, 2026-12-07: slot 2->1->2,
+  data reconnected, reversible, no reboot). No kernel change. Device PR adds
+  the helper + research doc; shell PR adds the UI.

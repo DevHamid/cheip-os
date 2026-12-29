@@ -6,6 +6,20 @@ the phone.
 
 ---
 
+## 29 December 2026 - the second SIM can now be chosen for calls and data
+
+The phone's modem sees both SIM cards, but the system that manages mobile
+connections only ever exposes the first one, because this modem's firmware
+rejects the command it uses to list slots. We checked the alternative the
+firmware does accept - moving the "active SIM" to the other card - and the same
+modem already proved it works and is reversible.
+
+This fix adds a "Use SIM 1/2 for calls & data" button under Settings > Network
+& internet, so you can pick which SIM carries calls, messages and mobile data.
+The phone remembers the active SIM in the modem (no reboot). Both SIMs cannot
+be on two networks at the same time on this firmware; the second SIM's signal
+bars are only an indicator until you switch to it.
+
 ## 29 December 2026 - the camera gets its picture-taking element, and room for full-size photos
 
 The camera app uses a small helper ("element") from the GStreamer media
