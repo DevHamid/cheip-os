@@ -235,7 +235,9 @@ jobs:
           cp -r packaging/cheip-shell "$APORTS/cheip/"
           git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
           pmbootstrap checksum cheip-shell
-          pmbootstrap build --arch aarch64 cheip-shell || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          # --force: a restored package cache with the same pkgver-pkgrel would
+          # make pmbootstrap reuse an old cheip-shell binary (see port-images).
+          pmbootstrap build --force --arch aarch64 cheip-shell || { tail -n 120 "$WORK/log.txt"; exit 1; }
           if [ -f prebuilt/cheip-calc-aarch64 ]; then
             cp -r packaging/cheip-app-calculator "$APORTS/cheip/"
             sed -i "s/^_osver=.*/_osver=$VER/" "$APORTS/cheip/cheip-app-calculator/APKBUILD"

@@ -291,8 +291,14 @@ jobs:
           for pk in cheip-shell postmarketos-ui-cheip $EXTRA; do
             pmbootstrap checksum "$pk" || { echo "::error::checksum $pk"; tail -n 60 "$WORK/log.txt"; exit 1; }
           done
-          # a mirror that fails once is tried again
-          pmbootstrap build --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA || { sleep 60; pmbootstrap build --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA; } || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          # a mirror that fails once is tried again. --force is required for the
+          # same reason build.sh forces the device package: the restored
+          # $WORK/packages cache has this release's cheip-shell-<ver>-r0.apk
+          # from an earlier run (RELEASE did not change), pmbootstrap reports
+          # "up to date" and the image silently ships the OLD shell binary.
+          # Seen 2026-12-29: the 0.6.46 image carried a Dec 26 shell without
+          # the hotspot / torch / dual-SIM / Bluetooth fixes already in main.
+          pmbootstrap build --force --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA || { sleep 60; pmbootstrap build --force --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA; } || { tail -n 120 "$WORK/log.txt"; exit 1; }
       - name: Device kernel and image
         run: |
           set -x
