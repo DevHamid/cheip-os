@@ -12,10 +12,10 @@ index 7665561..e713b6b 100644
  dtb-$(CONFIG_ARCH_MEDIATEK) += mt6795-sony-xperia-m5.dtb
 diff --git a/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
 new file mode 100644
-index 0000000..d8c52e0
+index 0000000..84478c9
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
-@@ -0,0 +1,1672 @@
+@@ -0,0 +1,1684 @@
 +// SPDX-License-Identifier: GPL-2.0
 +//
 +// Device Tree Source for Xiaomi Redmi 9C NFC (angelican, M2006C3MNG)
@@ -364,11 +364,12 @@ index 0000000..d8c52e0
 +
 +	/*
 +	 * Bit-bang the LCD bias bus on GPIO161/GPIO162 instead of i2c6
-+	 * (0x1100d000), which times out on this board.  The live DT uses the
++	 * (0x1100d000), which timed out on this board.  The live DT uses the
 +	 * hardware i2c6 on the same pads (scl-gpio-id 161, sda-gpio-id 162,
 +	 * 400 kHz, open drain) with only 0x3e (panel bias) and 0x55
-+	 * (ext_buck_vgpu) as children.  Keep the bit-bang until i2c6 is
-+	 * debugged.
++	 * (ext_buck_vgpu) as children.  The stock DT sets ch_offset_default =
++	 * 0x100 on i2c6 (mediatek,ch-offset), which the driver now uses; the
++	 * hardware bus itself is still untested, so keep the bit-bang.
 +	 */
 +	i2c_lcd_bias: i2c-lcd-bias {
 +		compatible = "i2c-gpio";
@@ -570,11 +571,15 @@ index 0000000..d8c52e0
 +&i2c3 {
 +	status = "okay";
 +	clock-frequency = <100000>;
++	/* Stock DT: ch_offset_default = 0x100 (AP shadow register bank). */
++	mediatek,ch-offset = <0x100>;
 +};
 +
 +&i2c4 {
 +	status = "okay";
 +	clock-frequency = <100000>;
++	/* Stock DT: ch_offset_default = 0x100 (AP shadow register bank). */
++	mediatek,ch-offset = <0x100>;
 +};
 +
 +&i2c5 {
@@ -684,6 +689,13 @@ index 0000000..d8c52e0
 +
 +&i2c6 {
 +	status = "disabled";
++	/*
++	 * Stock DT: ch_offset_default = 0x100, ch_offset_ccu = 0x200.  The
++	 * channel offset explains the timeouts of the bank-0 transfers; without
++	 * it the hardware bus never completed a transfer.  Keep it disabled until
++	 * tested on hardware; the panel bias stays on the i2c-gpio bus above.
++	 */
++	mediatek,ch-offset = <0x100>;
 +};
 +
 +&mt6357_pmic {

@@ -477,6 +477,76 @@ version) to check what binds and what it reports.
   and was not compared with a lux meter; only dim ambient light was
   measured (no bright-light test).
 
+## v28: I2C channel offsets and CSI PHY lanes (2026-12-30)
+
+- Starting point: buffy's M-0128 camera test on v26/v27 showed the HI1337
+  camera powering up on i2c2 0x20 but every i2c2/i2c4 transfer ending in
+  `-110` (ETIMEDOUT), and `seninf@1a040000` deferred forever on
+  `11c14000.phy` (CSI PHY). i2c3 was fast NACK and i2c6 was already
+  bypassed with an i2c-gpio bit-bang for the panel bias.
+- Root cause 1 (i2c): the stock DT gives i2c2, i2c3, i2c4 and i2c6
+  `ch_offset_default = <0x100>` (i2c2/i2c6 also `ch_offset_ccu =
+  <0x200>`). The mainline `i2c-mt65xx.c` already implements
+  `mediatek,ch-offset`: with 0x100 it uses the AP shadow register bank
+  at offset 0x100 and enables the channel with
+  `arm_smccc_smc(MTK_SIP_I2C_CONTROL, ...)` (secure id 2/3/4/6 for
+  bases 0x11009000/0x1100f000/0x11011000/0x1100d000). Without the
+  property the driver stays on bank 0 and the transfers never complete.
+  With `mediatek,ch-offset = <0x100>` on i2c2 and i2c4 the HI1337
+  probe completed, read the chip id without `chip id mismatch` and
+  dmesg had no I2C/SMC errors.
+- Root cause 2 (CSI PHY): `phy-mtk-mipi-csi-0-5.c` requires
+  `num-lanes` in the PHY node (`of_property_read_u32(np,
+  "num-lanes", ...)`); without it the probe returns `-EINVAL`, the
+  supplier never registers and `seninf` stays deferred. `mt6765.dtsi`
+  lacked the property; as in the Lenovo DTS, `&mipi_csi0 { num-lanes =
+  <2>; }` and `&mipi_csi2 { num-lanes = <4>; }`. Both phys
+  (`phy-11c10000.phy.1` and `phy-11c14000.phy.2`), `seninf` and
+  `camsv1` then registered.
+- Test image `v28cam` (not the base v28): v27 sources plus buffy's two
+  camera patches (`hi1337-mainline.patch`,
+  `cameras-angelican-dts.patch`), the DTS lines above plus
+  `ch-offset` on i2c2/i2c4, and the media config enabled in
+  `.config` (`MEDIA_SUPPORT`, `MEDIA_CAMERA_SUPPORT`,
+  `MEDIA_PLATFORM_SUPPORT`, `MEDIA_CONTROLLER`, `VIDEO_DEV`,
+  `VIDEO_V4L2_I2C`, `VIDEO_V4L2_SUBDEV_API`, `V4L2_FWNODE`,
+  `V4L2_ASYNC`, `V4L2_CCI`, `MTK_SENINF30`, `MTK_CAMSV`,
+  `VIDEO_HI1337`, `PHY_MTK_MIPI_CSI_0_5`; the last is selected by
+  `MTK_SENINF30`). Boot image `boot-mainline-v28cam.img`
+  67 108 864 B, sha256 `18ed2ac2...`. On hardware: panel ESD check #3
+  `DCS 0x0A -> 9c ok`; hi1337 `power on: mclk 24000000 Hz, dovdd
+  1800000 uV, avdd 2800000 uV, dvdd 1100000 uV`; subdevs
+  `v4l-subdev0 1a040000.seninf`, `v4l-subdev1 hi1337 2-0020`,
+  `v4l-subdev2 1a050000.camsv`, `video0 1a050000.camsv video
+  stream`, `/dev/media0`, `/dev/i2c-2/4`. The `-16`
+  registration errors for the stock overlay's extra camera clients
+  (`camera_main@20` etc.) are noise. Android 10 with Magisk root was
+  restored after the test.
+- Base v28 change: patch 0001/DTS adds only `mediatek,ch-offset =
+  <0x100>` on `&i2c3`, `&i2c4` and `&i2c6` (i2c6 stays
+  disabled and the panel bias stays on the i2c-gpio bus; the hardware
+  i2c6 with ch-offset was not tested). No camera nodes in the base DTS;
+  buffy keeps those in `cameras-angelican-dts.patch` and rebases it on
+  this commit. `angelican_defconfig` is unchanged, so the v28 `Image`
+  29 175 816 B, sha256 `3bdc002b...`, differs from v27 only in the
+  uname build number, timestamp and build-id (30 bytes);
+  `Image-v28.gz` 11 666 907 B, sha256 `9b5f72ed...`;
+  `dtb-v28.dtb` 64 420 B, sha256 `8bea1e5d...`;
+  `boot-mainline-v28.img` 67 108 864 B, sha256 `2159943f...`.
+- v28 on hardware (flash 4.26 s, gadget at 11.06 s): ESD checks #1-#3
+  ok (`DCS 0x0A -> 9c`), gadget active on `musb-hdrc.0`, i2c
+  adapters 1/3/4/5/7 present (i2c3 and i2c4 are `i2c-mt65xx`), no i2c
+  timeout, failed channel enable or SMC error in dmesg; only the expected
+  overlay `-16` client noise. Android 10 with Magisk root restored
+  (`boot_completed=1`, `su -c id` = root).
+- Raw logs (outside the repository):
+  `logs/cam-test/test-20261229T234039Z-cam-v28-boot-agente2.txt`
+  (5061 B), `...-cam-v28-topology-agente2.txt` (6856 B),
+  `...-cam-v28-final-agente2.txt` (3055 B) and
+  `logs/i2c-v28/test-20261229T234641Z-i2c-v28-live-agente2.txt`
+  (5312 B). The C: and D: copies are identical (C: `logs` is a link to
+  D:).
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
@@ -503,6 +573,13 @@ version) to check what binds and what it reports.
   layout, the SCP node and the overlay symbol stubs, and be built with
   `DTC_FLAGS="-@"`. A clean mainline-style DTS without them hangs in LK
   with no USB (v21h, v21i).
+- Camera: the v28 base DTS adds the i2c channel offsets; in the
+  `v28cam` test image with buffy's hi1337 driver and camera DTS plus
+  the media config, hi1337 (2-0020), seninf and camsv1 registered
+  (`/dev/media0`, `/dev/video0`). Full RAW capture, lane routing,
+  ISP/demosaic, the front HI556/depth OV02B, EEPROM and AF are still
+  pending or not ported. i2c6 has `ch-offset` in the DTS but stays
+  disabled on the i2c-gpio bit-bang until tested.
 - GPU: the PowerVR firmware loads but there is no Mesa/PowerVR userspace
   stack for the Cheip shell yet.
 - Charger, PMIC, battery, sensors and audio: the v26 DTS nodes bind and
@@ -514,7 +591,8 @@ version) to check what binds and what it reports.
   against a lux meter and only dim ambient light was measured). Still
   unchecked or missing: a real charge/discharge cycle, audio
   playback/capture and microphone, modem, calls, SMS, mobile data,
-  camera, suspend, fingerprint and Waydroid. All of these stay in
+  suspend, fingerprint and Waydroid; camera capture is in the camera
+  bullet above. All of these stay in
   `missing` in `device.json` because none of it runs under a Cheip OS
   install yet.
 - Recovery: when mainline hangs the phone does not reboot to fastboot by

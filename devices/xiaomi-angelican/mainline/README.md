@@ -10,7 +10,7 @@ here; the kernel package notes for them are in
 ## Contents
 
 - `mt6765-xiaomi-angelican.dts`: adapted from the patched
-  `mt6762g-xiaomi-dandelion.dts` (1529 lines), 1672 lines. Changes for
+  `mt6762g-xiaomi-dandelion.dts` (1529 lines), 1684 lines. Changes for
   angelican:
   - `compatible = "xiaomi,angelican", "mediatek,mt6765"`,
     `model = "Xiaomi Redmi 9C NFC"` and `model = "Redmi 9C NFC"` in `sound`;
@@ -77,6 +77,14 @@ here; the kernel package notes for them are in
     `fdtoverlay -i mt6765-xiaomi-angelican.dtb -o merged.dtb dtbo-0.dtb`
     succeeds (76 root nodes, touch `okay`, 13 `regulator-always-on`
     properties).
+  - I2C channel offsets (v28): `mediatek,ch-offset = <0x100>` on
+    `&i2c3`, `&i2c4` and `&i2c6` (the stock DT's
+    `ch_offset_default`, which selects the AP shadow register bank and
+    enables the channel via SMC in `i2c-mt65xx`). `&i2c6` stays
+    `status = "disabled"` and the panel bias stays on the `i2c-gpio`
+    bus until the hardware i2c6 is tested. Camera nodes are not in this
+    DTS: buffy's separate camera patch adds hi1337, i2c2, the CSI PHY
+    `num-lanes` and seninf/camsv.
   Taken unchanged from dandelion: charger BQ25601, flash LED, STK3335
   light sensor, SC7A20 accelerometer, audio and vibration. On v26 the
   charger, fuel gauge, audio card and both sensors bind and report; the
@@ -93,7 +101,7 @@ here; the kernel package notes for them are in
   `DRM_PANEL_HELITAI` stay on. The touch driver is built in from the
   patched kernel tree (patch 0005).
 - `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
-  (1672 lines) and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It
+  (1684 lines) and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It
   goes on top of the 13 dandelion patches. The defconfig is not in the
   patch; copy it to `.config`.
 - `0002-powervr-ge8320-mt6765.patch`: the GE8320 `drm/imagination`
@@ -199,21 +207,24 @@ make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch
 
 ## Verified
 
-Kernel build of 2026-12-30 (v27) on WSL with `aarch64-linux-gnu-gcc`
+Kernel build of 2026-12-30 (v28) on WSL with `aarch64-linux-gnu-gcc`
 13.3.0 (local build tree `agente2-debug`, same sources as the mainline
 tree plus patches 0001 to 0006, the DTS in this folder and
 `angelican_defconfig`): release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0
 modules in the image.
 
-- `Image` (v27): 29 175 816 B, sha256
-  `bd21648eaff62f8c17cfd5dc8563caf054bc2ade8dafd1fe478418e980557931`;
-  compressed as `Image-v27.gz` 11 666 906 B, sha256
-  `86a7032f83ca4b7be590ef783f4d588123bf34fa2d50105580582e10596d869b`.
-- `mt6765-xiaomi-angelican.dtb` (v27, same bytes as v24, built from the
-  DTS in this folder with `DTC_FLAGS="-@"`): 64 353 B, sha256
-  `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`;
+- `Image` (v28): 29 175 816 B, sha256
+  `3bdc002bbbbdc3d77e853f60aacae8a0daaaf1b6acb1da2a8621b009ce0b1528`;
+  the config is unchanged from v27 and this Image differs from v27 only in
+  the uname build number, timestamp and build-id (30 bytes). Compressed as
+  `Image-v28.gz` 11 666 907 B, sha256
+  `9b5f72ed43e477a66b7aab47f017e3d4f00097b2797b601cf88a24c932567df2`.
+- `mt6765-xiaomi-angelican.dtb` (v28, built from the DTS in this folder
+  with `DTC_FLAGS="-@"`): 64 420 B, sha256
+  `8bea1e5d9616287980377fe23e4c6bcfb555e16bc834364f4870e9f31abdd6ff`;
   235 `__symbols__` entries covering all 49 overlay fixup symbols, 13
-  `regulator-always-on` properties.
+  `regulator-always-on` properties, and `mediatek,ch-offset = <0x100>`
+  on i2c3, i2c4 and i2c6.
 - `fdtoverlay -i mt6765-xiaomi-angelican.dtb -o merged.dtb dtbo-0.dtb`
   (stock overlay from the MIUI ROM) applies cleanly: 76 root nodes,
   touch node `compatible = "chipone-tddi"` `status = "okay"`.
@@ -230,16 +241,16 @@ modules in the image.
   `mtk_dsi.c`, `chipone_tddi/`, `stk3310.c`). Patch 0002 (unchanged from v21j) was
   checked by reversing it on the tested `drivers/gpu/drm/imagination/`
   files and applying it forward again, byte-identical.
-- Boot image `boot-mainline-v27.img` (built, not in this repository):
+- Boot image `boot-mainline-v28.img` (built, not in this repository):
   67 108 864 B, sha256
-  `204e0e21e3ea61902e60020bf6c026305e198d5619bb128dc6e30288dbc68240`,
-  with `Image-v27.gz`, `dtb-v27.dtb` (same as v24) and
-  `initramfs-gadget-v27.cpio.gz` 4 236 317 B, sha256
+  `2159943fc0325c9c6863d5d7db687469551b4ce77788fae6614c1bab9ef6ed91`,
+  with `Image-v28.gz`, `dtb-v28.dtb` and
+  `initramfs-gadget-v28.cpio.gz` 4 236 317 B, sha256
   `285177a44a7c9b5d1d87b679b7436fb4f6ea8ee28990fa2c4da7e390f494b33c`
   (same initramfs as v21j: rootfs-gadget + stock `chipone-tddi-truly.bin`
   as `/lib/firmware/chipone_firmware.bin` + `/bin/reboot2`).
 
-## Hardware results (2026-12-28/29/30, v15-v27)
+## Hardware results (2026-12-28/29/30, v15-v28)
 
 Test loop on the phone: Android 10 + Magisk root -> `adb reboot bootloader`
 -> WSL `fastboot flash boot` (usbipd attach) -> mainline boots with a USB
@@ -498,6 +509,29 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   Android 10 with Magisk root restored (`boot_completed=1`, `su -c id`
   = root). Raw logs in `logs/light-v27/` (outside the repository, C:
   and D: copies); summary in PROGRESS.md.
+- v28 (2026-12-30, patch 0001): I2C channel offsets. The stock DT sets
+  `ch_offset_default = <0x100>` on i2c2/i2c3/i2c4/i2c6; the mainline
+  `i2c-mt65xx` driver uses `mediatek,ch-offset` to select the AP
+  shadow register bank (0x100) and calls
+  `arm_smccc_smc(MTK_SIP_I2C_CONTROL, ...)` to enable the channel, which
+  explains the i2c2/i2c4 `-110` timeouts seen by buffy's camera test.
+  The CSI PHY driver also needs `num-lanes` in `mipi_csi0` (2) and
+  `mipi_csi2` (4), otherwise `seninf` defers forever on
+  `11c14000.phy`. A separate test image `v28cam` (v27 + buffy's
+  `hi1337-mainline.patch` and `cameras-angelican-dts.patch` + those
+  DTS lines + media config) registered `v4l-subdev0 1a040000.seninf`,
+  `v4l-subdev1 hi1337 2-0020`, `v4l-subdev2 1a050000.camsv`,
+  `video0 1a050000.camsv video stream`, `/dev/media0` and
+  `/dev/i2c-2/4`: the camera powers on (mclk 24 MHz, dovdd 1.8 V, avdd
+  2.8 V, dvdd 1.1 V), the chip id matches and there are no i2c/SMC errors.
+  The base v28 adds only `mediatek,ch-offset = <0x100>` on i2c3/i2c4/
+  i2c6 (i2c6 stays disabled, panel bias stays on the i2c-gpio bus; no
+  camera nodes). On hardware: flash 4.26 s, gadget at 11.06 s, ESD checks
+  #1-#3 `DCS 0x0A -> 9c`, gadget on `musb-hdrc.0`, i2c adapters
+  1/3/4/5/7 and no i2c timeout/SMC error. Android 10 with Magisk root
+  restored (`boot_completed=1`, `su -c id` = root). Raw logs outside
+  the repository: `logs/cam-test/` (v28cam) and `logs/i2c-v28/`
+  (v28); summary in PROGRESS.md.
 - Note: after an Oops in the gadget shell the tty echoes but no shell
   reads; to recover use Power ~15 s, then Vol- + Power for fastboot.
 - Boot image v19 (built, not in this repository): 67 108 864 B, sha256
@@ -539,6 +573,18 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   scale is the upstream driver table and was not calibrated against a
   lux meter). Still unchecked on hardware: a real charge/discharge, OTG
   vbus, audio playback/capture, microphone, flash LED and vibration.
+- Camera and I2C: since v28 the base DTS has `mediatek,ch-offset =
+  <0x100>` on i2c3/i2c4/i2c6 (stock `ch_offset_default`), which makes
+  `i2c-mt65xx` use the AP shadow register bank and enable the channel
+  through SMC. In the separate v28cam test (buffy's hi1337 driver and
+  camera DTS plus media config) i2c2/i2c4 transfers worked and hi1337
+  2-0020, seninf and camsv1 registered (`/dev/media0`, `/dev/video0`);
+  the CSI PHYs also need `num-lanes` (`mipi_csi0` 2,
+  `mipi_csi2` 4) from buffy's patch. Full RAW capture, lane routing,
+  ISP/demosaic, the front HI556/depth OV02B, EEPROM and AF are still
+  pending or not ported. i2c6 has `ch-offset` now but stays disabled;
+  the panel bias remains on the i2c-gpio bit-bang and the hardware bus was
+  not tested.
 - Display and touch work on the mainline test kernel, not in Cheip OS:
   there is no Cheip OS image, no Mesa/PowerVR userspace and no Cheip
   shell yet. `display` and `touch` stay in `missing` in `device.json`.

@@ -20,13 +20,13 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 
 ## Where the port stands
 
-- Mainline test images v15 to v26 reach a root shell on the phone. The base
+- Mainline test images v15 to v28 reach a root shell on the phone. The base
   is [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
   commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`)
-  with the 13 dandelion patches. The v26 `Image` is 29 175 816 B, sha256
-  `a69db9847510499094c3a3f0bb9f3dae5824d51f015dd7ec6df67b18b9262248`, and
-  the v26 DTB (same bytes as v24) is 64 353 B, sha256
-  `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`.
+  with the 13 dandelion patches. The v28 `Image` is 29 175 816 B, sha256
+  `3bdc002bbbbdc3d77e853f60aacae8a0daaaf1b6acb1da2a8621b009ce0b1528`, and
+  the v28 DTB is 64 420 B, sha256
+  `8bea1e5d9616287980377fe23e4c6bcfb555e16bc834364f4870e9f31abdd6ff`.
   Build details and the full hardware results are in `mainline/README.md`.
   The DTB only boots if it carries the stock-style reserved-memory layout,
   the `scp@10500000` node and disabled label stubs for the 49 symbols the
@@ -86,6 +86,16 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   responds (raw 24 at x64 gain and 800 ms in dim ambient light; the lux
   scale is not calibrated). Playback/capture and a real charge cycle
   were not checked yet.
+- Camera and I2C on v28: the base DTS sets `mediatek,ch-offset = <0x100>`
+  on i2c3/i2c4/i2c6 (the stock `ch_offset_default`), which makes
+  `i2c-mt65xx` use the AP shadow register bank and enable the channel via
+  SMC; i2c6 stays disabled (panel bias stays on the i2c-gpio bus). In a
+  separate v28cam test image with buffy's hi1337 driver and camera DTS
+  plus the media config, i2c2/i2c4 transfers worked and hi1337, seninf
+  and camsv1 registered (`/dev/media0`, `/dev/video0`); this needed
+  `num-lanes` on the CSI PHY nodes (`mipi_csi0` 2, `mipi_csi2` 4).
+  Full RAW capture, ISP/demosaic, front HI556/depth OV02B, EEPROM and AF
+  are still pending or not ported.
 - Downstream kernel: Linux 4.9.196 from
   [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
   commit `7b1c75eac39a268307812e9f3aec3fe32dd87af1`. It builds on WSL with
@@ -123,7 +133,7 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `device.json`: status and what is tested. Nothing is tested for Cheip OS
   yet, so `works` is empty and there is no `tested` field.
 - `install.json`: install steps for the web installer.
-- `PROGRESS.md`: record of v1 to v26: what I tried, what happened, what
+- `PROGRESS.md`: record of v1 to v28: what I tried, what happened, what
   failed and what is left.
 - `kernel/`: package `linux-xiaomi-angelican` (`APKBUILD`, config,
   patches 0001 to 0003, notes in `README.md`).
@@ -173,7 +183,9 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   integration-time tables and both ALS and proximity respond; the lux
   scale is not calibrated). Still unchecked or missing: a real
   charge/discharge, audio playback/capture, microphone, modem, calls, SMS,
-  mobile data, camera, suspend, fingerprint and Waydroid.
+  mobile data, camera capture (hi1337/seninf/camsv register in v28cam, see
+  above; i2c6 stays disabled on the bit-bang for now), suspend,
+  fingerprint and Waydroid.
 - The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
   GE8320, so it cannot run the Cheip shell.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails), so
@@ -222,10 +234,11 @@ back to Android.
    fastboot reboot
    ```
 
-   `boot.img` is the image to test. The mainline test images v15 to v26
+   `boot.img` is the image to test. The mainline test images v15 to v28
    boot to the USB console (v24 brought up the panel and fbcon text on the
    screen; v25 added DCS readback; v26 adds the periodic ESD check and
-   recovery). I have not flashed a Cheip OS `boot.img`.
+   recovery; v28 adds the i2c channel offsets to the base DTS). I have not
+   flashed a Cheip OS `boot.img`.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
    Redmi logo, hold Power for about 15 seconds, then Volume Down and Power)
    and flash the Magisk-patched stock boot image (`new-boot.img`, see
