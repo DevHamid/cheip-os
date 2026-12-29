@@ -34,8 +34,8 @@ APKBUILD is `r127`. Kernel `6.16.4-r127` was built and flashed on
 session is active; power off on r127 is confirmed without a cable (the menu
 Power off and a watchdog that runs `poweroff -f` after unplugging cut power
 and the next cold boot took 41-42 s, no Redmi logo loop; see PROGRESS.md);
-touch on r127 is still to be confirmed on the phone. Image `r122` had the
-old numbers (`0137`-`0141`). The full log
+touch on r127 is confirmed by the user (2026-12-29). Image `r122` had
+the old numbers (`0137`-`0141`). The full log
 of what I tried is in [PROGRESS.md](PROGRESS.md).
 
 <p>
@@ -60,7 +60,9 @@ of what I tried is in [PROGRESS.md](PROGRESS.md).
   DTS and pick the one of the panel the bootloader reports; my `0146` and
   `0147` keep the offset-0 parser retry and the edge clamp (in image `r119`
   the parser fix was `0129` and the clamp `0131`; in image `r122` they were
-  `0137` and `0138`).
+  `0137` and `0138`). Touch is confirmed on the phone with image `r127`
+  (2026-12-29, Tianma panel): the driver bound to `spi2.0` and `0137` picked
+  the Tianma firmware from `/chosen/atag,videolfb`.
 
 ## What is missing
 

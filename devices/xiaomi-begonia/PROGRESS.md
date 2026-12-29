@@ -544,10 +544,21 @@ Everything else is marked pending. Dates are 2026.
 - Repo (device package `pkgrel` 12): `pkg/cheip-shell.service` sets
   `KillMode=process` with a comment pointing to B10, `pkg/APKBUILD` has
   the new sha512, and `device.json`, `README.md` and
-  `kernel/README.md` describe the r127 result. Not tested yet: touch on
-  r127 (driver bound, user confirmation pending) and the charger reset to
-  charger mode on r127 (`TOPRGU` reset "charger" 100 ms after PWRHOLD
+  `kernel/README.md` describe the r127 result. Touch on r127 was confirmed
+  by the user on 2026-12-29 (see the next section). Not tested yet: the
+  charger reset to charger mode on r127 (`TOPRGU` reset "charger" 100 ms after PWRHOLD
   when the cable is connected). After `poweroff -f` the rootfs stays
   read-write and the next boot logs `Found left-over process ...
   cheip-pre-begon`; `echo 123456 | sudo -S busybox reboot -f` recovers
   a stuck console.
+
+## Touch confirmed on r127 (2026-12-29)
+
+- The user confirmed the touchscreen works on r127 (kernel
+  `6.16.4-r127`, image r127, v0.126.145 base) on the Tianma unit. In
+  this image `novatek-nvt-ts-spi` is bound to `spi2.0` (input2),
+  Artur's `0137`-`0139` pick the Tianma firmware using
+  `/chosen/atag,videolfb` (`tianma_fhd_nt36672a_dsi_vdo_lcm_drv`), and
+  my `0146`/`0147` (offset-0 parser retry and edge clamp) are applied on
+  top. No change in `works` (7) or `missing` (23): touch was already in
+  `works`, confirmed on r118/r119 and now also on r127.
