@@ -6,6 +6,20 @@ the phone.
 
 ---
 
+## 29 December 2026 - the next update (0.6.47) is being built with all the fixes
+
+The last update still showed old screens because the builder reused an old copy
+of the interface; that is fixed now, and this build really carries the new one.
+While building it I also fixed a build-only problem in the graphics library
+settings (it wanted Rust on the build machine); the image is rebuilding now.
+
+What 0.6.47 brings, on top of what you already have: rear flashlight from the
+quick button too, working hotspot switch, Bluetooth file send and receive,
+both SIM rows plus a "Use SIM 1/2 for calls & data" button (tested on the phone
+in both directions), the camera helper (`libcamera-gstreamer`) and more memory
+for full-size photos, and a quieter charger log. The smoothness/60 fps work is
+the next item after this update is verified.
+
 ## 29 December 2026 - the second SIM can now be chosen for calls and data
 
 The phone's modem sees both SIM cards, but the system that manages mobile

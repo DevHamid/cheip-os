@@ -5899,3 +5899,38 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   `qmicli --nas-get-serving-system` reported `Registration state:
   'registered'`. Parser fixed for the post-switch `Secondary GW: session
   doesn't exist` line (apostrophe confused the `'`-field awk).
+
+## 2026-12-29 — 0.6.47 build, second shell deploy, dual-SIM switch live, 24 fps baseline
+
+- **Shell-dev 52457705163** (branch `fix/shared-shell-ci` 232934f0): compiled
+  aarch64 with the dual-SIM switch UI (the earlier 52451657079 had only the
+  torch/CI fix). Deployed the binary to the phone via the PC hop
+  (`/usr/bin/cheip-shell`, sha256 0af2086668c4373e48d98c5556a8421715da6e87af8070bbec9407d1dac32f78,
+  md5 f292cd2518d962a9ef23b5ccfcb585ba; old Dec 26 binary kept as
+  `.bak-dec26`); installed `wayne-sim-switch` (9757 B) at
+  `/usr/libexec/cheip/wayne-sim-switch`. Strings now contain `simswitch` and
+  `Use SIM`; log shows `Using Skia OpenGL renderer` + `backend
+  linuxkms-skia-opengl, renderer GPU`.
+- **Dual-SIM switch verified live on cheip-os**: helper copied to /tmp run as
+  cheip: `status` -> active slot 1, secondary GW slot 2, `can-switch` 0;
+  `switch 2` -> primary GW slot 2 / active slot 2; `switch 1` -> back to slot
+  1; `qmicli --nas-get-serving-system` -> `Registration state: 'registered'`.
+- **Build 52468377755 failed** at "Cheip OS packages": with `--force` on
+  cheip-shell pmbootstrap resolves its `mesa-dev` makedep and builds the local
+  pmaports/main/mesa 26.3.3-r103 overlay from source; on x86_64 it hit
+  `meson.build:960 ERROR: Unknown compiler(s): [['rustc']]`. Cause: r102
+  removed the x86-vulkan nouveau *subpackage* but left `,nouveau,` in
+  `_vulkan_drivers`, so `with_nouveau_vk` stayed true and Mesa required Rust
+  (rusticl/panfrost-rust/tools/virtgpu are all off). Fixed by removing
+  `nouveau` from that string (adb83f37, pkgrel kept 103 so the aarch64 r103
+  cache with MR 45483 is reused). Rebuild: **run 52479722554** on ca1d97d7.
+- **Frame baseline after the new shell** (uinput gesture driver + quick
+  settings swipes, `perf-frames` style): `/run/user/10000/cheip-frames.txt`
+  = `skia frames: cpu 23.2 ms, interval 41.6 ms` -> ~24 fps, identical to the
+  owner's report. Root cause remains the full-window 1080x2160 redraw on the
+  Skia OpenGL surface (`use_partial_rendering()` is false); next step is
+  enabling/patching partial rendering or a cheaper full-screen path. Tooling
+  note: the perf-frames.sh bl_power=0 wake gate is wrong on this panel
+  (bl_power stays 4 while the panel works via fb0 blank); wake by sending a
+  'power' gesture and confirm with a screenshot ('snapshot in N ms' vs 'the
+  screen is off'); allow >12 s after shell restart before key events.
