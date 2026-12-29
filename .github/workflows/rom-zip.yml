@@ -68,8 +68,41 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view wayne-rom >/dev/null 2>&1 || gh release create wayne-rom \
-            --prerelease --target main --title "Recovery zips (testing)" \
-            --notes "Flash with 'adb sideload' from a recovery. These write the boot and system partitions only; userdata is never touched, and the installer backs up the boot partition first. Not for anyone's only phone."
+          SHA="$(cut -d' ' -f1 "cheip-os-$DEV-$VER.zip.sha256")"
+          # Release notes: newest section of the device CHANGELOG plus flash
+          # steps, asset hash and provenance. Written on every publish and
+          # applied with release edit too, so the live page never keeps a stale
+          # (once wrong: "overwrites userdata") body.
+          {
+            echo "## cheip-os $VER - $DEV recovery zip"
+            echo
+            echo "**$(date -u +%F)** · sideload zip for the Xiaomi Mi 6X (wayne). Writes boot + system only; **userdata is never touched**."
+            echo
+            if [ -f "devices/$DEV/CHANGELOG.md" ]; then
+              awk '/^## /{n++} n==1' "devices/$DEV/CHANGELOG.md" | sed '1s/^## /### /'
+            fi
+            echo
+            echo "### 📲 Flash"
+            echo
+            echo "1. Download \`cheip-os-$DEV-$VER.zip\` and its \`.sha256\` on a computer; \`sha256sum -c\` must pass."
+            echo "2. Phone in TWRP (recovery); \`adb devices\` shows serial \`884402d\`."
+            echo "3. \`adb sideload cheip-os-$DEV-$VER.zip\` — flash is streamed over USB."
+            echo "4. Reboot. First boot takes a minute; the boot partition is backed up to \`/sdcard/wayne-backup\` first."
+            echo
+            echo "### 📦 Assets"
+            echo
+            echo "- \`cheip-os-$DEV-$VER.zip\` — sha256 \`$SHA\`"
+            echo "- \`cheip-os-$DEV-$VER.zip.sha256\`"
+            echo
+            echo "#### Provenance"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- pack run: \`$GITHUB_RUN_ID\`"
+            echo "- built by: Port images workflow (kernel + device package + cheip-shell)"
+          } > release-notes.md
+          if gh release view wayne-rom >/dev/null 2>&1; then
+            gh release edit wayne-rom --notes-file release-notes.md
+          else
+            gh release create wayne-rom --prerelease --target main --title "Recovery zips (testing)" --notes-file release-notes.md
+          fi
           gh release upload wayne-rom "cheip-os-$DEV-$VER.zip" "cheip-os-$DEV-$VER.zip.sha256" --clobber
           echo "::notice::cheip-os-$DEV-$VER.zip in the release wayne-rom"
