@@ -77,9 +77,11 @@ here; the kernel package notes for them are in
     `fdtoverlay -i mt6765-xiaomi-angelican.dtb -o merged.dtb dtbo-0.dtb`
     succeeds (76 root nodes, touch `okay`, 13 `regulator-always-on`
     properties).
-  Taken unchanged from dandelion and still to check on angelican: charger
-  BQ25601, flash LED, STK3335 light sensor, SC7A20 accelerometer, audio and
-  vibration.
+  Taken unchanged from dandelion: charger BQ25601, flash LED, STK3335
+  light sensor, SC7A20 accelerometer, audio and vibration. On v26 the
+  charger, fuel gauge, audio card and both sensors bind and report; the
+  flash LED and vibration were not checked on hardware (see the
+  hardware results below and PROGRESS.md).
 - `angelican_defconfig`: a copy of
   `devices/xiaomi-dandelion/kernel/config-xiaomi-dandelion.aarch64` saved
   after `olddefconfig` on WSL with GCC 13.3, plus
@@ -435,6 +437,25 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   from the gadget shell nor swipe on the panel; the read-during-video
   path logged no errors. Android 10 with Magisk root was restored after
   the test (`boot_completed=1`, `su -c id` = root).
+- v26 extra checks (same image, no rebuild): power, audio and sensors
+  nodes already in the DTS. `bq256xx-charger` (bq25601, USB online,
+  status Full, health Good, ICHG_MAX 1500000 uA, CV 4368000 uV, input
+  limit 2000000 uA, VINDPM 4600000 uV), `bq256xx-battery` (profile CV
+  4370000 uV, precharge 180000 uA, termination 240000 uA) and
+  `mt6357-battery` (status Full, capacity 100 %, 4446000 uV, 628 uA,
+  28.5 C) via the fuel gauge on `5-006b`; thermal zones `soc-thermal`
+  33500, `battery-thermal` 28523, `mt6357-battery` 28500. The
+  `mt6357-battery: Failed to locate of_node` warning is expected (the
+  DTS uses `fuel-gauge`; the two MT6357 gauge drivers are mutually
+  exclusive). ALSA card 0 `NFC`, codec `mt6357-sound`, 16 DAIs, two
+  playback and two capture PCMs plus control and timer (playback and
+  capture not tested; the `early ioremap leak` warning near the probe
+  is not audio). `sc7a20` on `spi4.0` (`iio:device0`): x -180, y -4,
+  z 1067. `stk3310` on `i2c1` 0x47 (`iio:device3`): illum 0, prox 4;
+  driver logs `new unknown chip id: 0x5f` (not in its list, expects
+  0x51 for STK3335) and continues. Android 10 with Magisk root restored
+  (`boot_completed=1`, `su -c id` = root). Raw logs stay outside the
+  repository; summary in PROGRESS.md.
 - Note: after an Oops in the gadget shell the tty echoes but no shell
   reads; to recover use Power ~15 s, then Vol- + Power for fastboot.
 - Boot image v19 (built, not in this repository): 67 108 864 B, sha256
@@ -468,7 +489,12 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   panel.
 - External CONNSYS/wifi firmware and `regulatory.db` are optional so far
   (the built-in patch/RAM code works).
-- Charger, PMIC and GPIO nodes from the stock angelican DTB.
+- Charger, PMIC and GPIO nodes: the stock overlay merge and the v26
+  driver checks are done for the charger (BQ25601), fuel gauge
+  (MT6357), audio codec, light sensor (STK3335) and accelerometer
+  (SC7A20); still unchecked on hardware: a real charge/discharge, OTG
+  vbus, audio playback/capture, microphone, light sensor response,
+  flash LED and vibration.
 - Display and touch work on the mainline test kernel, not in Cheip OS:
   there is no Cheip OS image, no Mesa/PowerVR userspace and no Cheip
   shell yet. `display` and `touch` stay in `missing` in `device.json`.

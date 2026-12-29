@@ -345,6 +345,74 @@ stay outside the repository; build details are in `mainline/README.md`.
 - Android 10 with Magisk root was restored after the test
   (`boot_completed=1`, `su -c id` = root).
 
+## Power, audio and sensors checked on v26 (2026-12-29 and 30)
+
+These parts were already declared in the v26 DTS and config; I rebooted
+the same v26 image (no code, DTS or config change, so there is no new
+version) to check what binds and what it reports.
+
+- Charger and gauge: `/sys/class/power_supply/` has `bq256xx-charger`
+  (node `charger@6b` on i2c5, `ti,bq25601`: USB online=1, status Full,
+  health Good, charge type Trickle, `CONSTANT_CHARGE_CURRENT_MAX`
+  1500000 uA, `CONSTANT_CHARGE_VOLTAGE` 4368000 uV,
+  `INPUT_CURRENT_LIMIT` 2000000 uA, `INPUT_VOLTAGE_LIMIT` 4600000 uV)
+  and `bq256xx-battery` (profile: `VOLTAGE_MAX_DESIGN` 4400000 uV,
+  `VOLTAGE_MIN_DESIGN` 3400000 uV, `CHARGE_FULL_DESIGN` 5000000 uAh,
+  precharge 180000 uA, termination 240000 uA, `MODEL_NAME` bq25601),
+  plus `mt6357-battery` from the MT6357 fuel gauge
+  (`/soc/pwrap@1000d000/pmic/fuel-gauge`, `mediatek,mt6357-fuel-gauge`):
+  status Full, capacity 100 %, `voltage_now` 4446000 uV, `current_now`
+  628 uA, temp 285 (28.5 C); the `platform:mt6357-fuel-gauge` consumer
+  is on `5-006b`. `bq256xx-otg-vbus` is registered at 5000 mV,
+  disabled.
+- Thermal zones: `soc-thermal` 33500, `battery-thermal` 28523 (the
+  battery NTC table) and `mt6357-battery` 28500, with
+  `cooling_device0/1`.
+- The warning `mt6357-battery: Failed to locate of_node [id: -1]` is
+  expected: the MT6357 mfd core creates the `mt6357-battery` cell too,
+  but the DTS uses the `fuel-gauge` node; the fuel-gauge and battery
+  drivers are mutually exclusive ("multiple MT6357 gauges enabled"), so
+  only the gauge probes. The `bq2560x_charger` and `switching_charger`
+  clients at 0x6b failing with -16 come from the stock dtbo overlay and
+  are noise.
+- Audio: ALSA card 0 (`NFC`, `Redmi 9C NFC`), codec `mt6357-sound`
+  (`vaud28-supply` at `/soc/pwrap@1000d000/pmic/sound-codec`);
+  `mt6765-afe-pcm 11220000.afe: mtk_afe_combine_sub_dai(), num of dai
+  16`, `mt6765_mt6357 sound: audio-routing not found: using legacy
+  probe`, `ASoC: mux CM2_Mux_IO Input Mux has no paths`. `/proc/asound`
+  and `/dev/snd` have controlC0, two playback PCMs
+  (`MultiMedia1_PLayback` on 0-0 and 0-1) and two capture PCMs (0-2,
+  0-3) plus the timer; `Afe_ISR_Handle` IRQ 205 is registered (count
+  0). The `pstate` line near the sound probe (0.57 s) is the debug
+  warning `early ioremap leak of 1 areas detected`
+  (`mm/early_ioremap.c:102`), not audio.
+- Accelerometer: `sc7a20` on `spi4.0` (`silan,sc7a20`, `iio:device0`,
+  `/dev/iio:device0`) with `mount_matrix`, `sampling_frequency` and
+  `in_accel_x/y/z_raw`: x -180, y -4, z 1067 (about 1 g on Z with the
+  phone flat), plus `in_accel_scale_available`. The `SPI driver
+  st-accel-spi has no spi_device_id for ...` lines are normal OF-table
+  matches.
+- Light sensor: `stk3310` on `i2c1` 0x47 (`sensortek,stk3335`,
+  `iio:device3`, `/dev/iio:device3`) exposes `in_illuminance_raw` (0),
+  `in_proximity_raw` (4), the scale and integration-time attributes and
+  `in_proximity_nearlevel`. The driver logs `stk3310 1-0047: new
+  unknown chip id: 0x5f` because 0x5f (the PDT_ID seen on this phone)
+  is not in its chip ID list (STK3335 expects 0x51); `stk3310_init()`
+  only logs it and continues, enabling ALS, PS and the PS interrupt.
+  `iio:device1` is `MT6357`, `iio:device2` `11001000.auxadc` and
+  `iio:device4` `battery-thermal-sensor`.
+- Not checked yet: a real charge/discharge cycle, OTG vbus, audio
+  playback or capture (no player in the initramfs), microphone, the
+  light sensor response to real light (raw stayed 0); there is no
+  magnetometer node.
+- Raw logs (identical copies on C: and D:):
+  `logs/power-audio-v26/test-20261229T230631Z-poweraudio-agente2.txt`
+  (8876 B) and `...-poweraudio2-agente2.txt` (7193 B);
+  `logs/sensors-v26/test-20261229T231038Z-sensors-agente2.txt` (7566
+  B, sha256 `5473b03ea0f5b70f3a908e0416aa5211c501b981135ff9da7b49e93129ee49e3`).
+  Android 10 with Magisk root was restored after each test
+  (`boot_completed=1`, `su -c id` = root).
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
@@ -373,10 +441,16 @@ stay outside the repository; build details are in `mainline/README.md`.
   with no USB (v21h, v21i).
 - GPU: the PowerVR firmware loads but there is no Mesa/PowerVR userspace
   stack for the Cheip shell yet.
-- Charger, PMIC, battery, sensors, audio, modem, calls, SMS, mobile data,
-  camera, microphone, suspend, charging, fingerprint and Waydroid are not
-  done. Charger and PMIC nodes in the DTS still need checking against the
-  angelican stock DTB.
+- Charger, PMIC, battery, sensors and audio: the v26 DTS nodes bind and
+  report at the driver level (see "Power, audio and sensors checked on
+  v26"): BQ25601 charger, MT6357 fuel gauge, thermal zones, ALSA card 0
+  with the MT6357 codec, SC7A20 accelerometer and STK3335 light sensor
+  (the driver logs an unknown chip ID 0x5f and continues). Still
+  unchecked or missing: a real charge/discharge cycle, audio
+  playback/capture and microphone, the light sensor response to light,
+  modem, calls, SMS, mobile data, camera, suspend, fingerprint and
+  Waydroid. All of these stay in `missing` in `device.json` because
+  none of it runs under a Cheip OS install yet.
 - Recovery: when mainline hangs the phone does not reboot to fastboot by
   itself. I hold Power for about 15 seconds, then Volume Down and Power.
   The first Oops in a gadget shell left the tty echoing with no shell

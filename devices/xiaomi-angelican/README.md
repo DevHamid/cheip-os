@@ -77,6 +77,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   `esd_force_fail` (readable and writable at
   `/sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail`) makes
   the next check fail on purpose to test recovery.
+- Power, audio and sensors on the v26 DTS: the BQ25601 charger, the
+  MT6357 fuel gauge (`mt6357-battery`: Full, 100 %, 4.446 V, 28.5 C),
+  the thermal zones, ALSA card 0 (`NFC`) with the MT6357 codec, the
+  SC7A20 accelerometer on SPI4 (about 1 g on Z) and the STK3335 light
+  sensor on I2C1 all bind and report. Playback/capture, a real charge
+  cycle and the light sensor response to light were not checked yet.
 - Downstream kernel: Linux 4.9.196 from
   [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
   commit `7b1c75eac39a268307812e9f3aec3fe32dd87af1`. It builds on WSL with
@@ -157,9 +163,13 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   the physical panel and a recovery after a real panel fault were not
   checked yet.
 - Charger, PMIC and GPIO nodes are copied from dandelion's DTS or taken from
-  the live phone tree and are not checked against the angelican stock DTB.
-  Battery, charging, sensors, audio, modem, calls, SMS, mobile data, camera,
-  microphone, suspend, fingerprint and Waydroid are not done.
+  the live phone tree. On v26 they bind and report: BQ25601 charger, MT6357
+  fuel gauge (status Full, 100 %, 4.446 V, 28.5 C), thermal zones, ALSA
+  card 0 with the MT6357 codec, SC7A20 accelerometer and STK3335 light
+  sensor (driver logs an unknown chip ID 0x5f and continues). Still
+  unchecked or missing: a real charge/discharge, audio playback/capture,
+  microphone, light sensor response to light, modem, calls, SMS, mobile
+  data, camera, suspend, fingerprint and Waydroid.
 - The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
   GE8320, so it cannot run the Cheip shell.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails), so
