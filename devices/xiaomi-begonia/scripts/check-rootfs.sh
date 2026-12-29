@@ -135,6 +135,20 @@ check_contains() {
 	fi
 }
 
+# Negative version: fails when the file is missing or still contains <text>.
+check_not_contains() {
+	path=$1
+	text=$2
+	label=$3
+	if [ ! -e "$ROOT$path" ]; then
+		bad "$label (missing $path)"
+	elif grep -Fq -- "$text" "$ROOT$path"; then
+		bad "$label ($path contains '$text')"
+	else
+		ok "$label"
+	fi
+}
+
 # True when <unit> is enabled for <target>.wants in /etc or /usr/lib.
 check_enabled() {
 	unit=$1
@@ -210,6 +224,16 @@ section "Audio userspace"
 for b in alsaucm amixer aplay speaker-test parecord paplay pactl; do
 	check_file x "/usr/bin/$b" "audio tool"
 done
+for b in pipewire wireplumber pipewire-pulse setsid; do
+	check_file x "/usr/bin/$b" "PipeWire/session tool"
+done
+# pgrep is a busybox applet: an absolute symlink to /bin/busybox, so test it
+# through link_target_exists() instead of [ -x ] (which would look on the host).
+if [ -x "$ROOT/usr/bin/pgrep" ] || { [ -L "$ROOT/usr/bin/pgrep" ] && link_target_exists "$ROOT/usr/bin/pgrep"; }; then
+	ok "PipeWire/session tool: /usr/bin/pgrep"
+else
+	bad "missing or not executable: /usr/bin/pgrep"
+fi
 check_file f /usr/share/alsa/ucm2/lib/card-init.conf "UCM2 library"
 check_file f /usr/share/alsa/ucm2/lib/ctl-remap.conf "UCM2 library"
 for f in mt6785-mt6359.conf HiFi.conf init.conf; do
@@ -357,6 +381,11 @@ for f in \
 do
 	check_file x "$f" "cheip executable"
 done
+check_contains /usr/libexec/cheip/cheip-session-begonia 'pgrep -u "$UID_NUM" -x pipewire' "cheip-session-begonia checks whether pipewire is already running"
+check_contains /usr/libexec/cheip/cheip-session-begonia 'setsid pipewire ' "cheip-session-begonia starts pipewire with setsid without systemd --user (A25)"
+check_contains /usr/libexec/cheip/cheip-session-begonia 'setsid wireplumber ' "cheip-session-begonia starts wireplumber with setsid without systemd --user (A25)"
+check_contains /usr/libexec/cheip/cheip-session-begonia 'setsid pipewire-pulse ' "cheip-session-begonia starts pipewire-pulse with setsid without systemd --user (A25)"
+check_not_contains /usr/libexec/cheip/cheip-session-begonia ': > "$XDG_RUNTIME_DIR/pulse/native"' "cheip-session-begonia never creates pulse/native as a regular file (A25)"
 check_file f /var/lib/cheip/shell.env "cheip environment file"
 check_file f /usr/lib/udev/rules.d/90-cheip-begonia.rules "cheip udev rules"
 
