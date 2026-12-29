@@ -10,13 +10,16 @@
 // - panel disabled: the panel on this phone is a Chipone ICNL9911C TDDI
 //   (stock LCM driver icnl9911c, sys.panel.display = ICNL_VDO_HDP_BOE_XINLI,
 //   720x1600) and there is no mainline driver yet; simple-framebuffer stays on;
-// - touch disabled: touch is the Chipone TDDI part of the same ICNL9911C on
-//   SPI3 (stock driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid
-//   991110, IRQ GPIO0 falling, reset GPIO174, 9.6 MHz) and there is no
-//   mainline driver yet.
+// - touch: the Chipone TDDI part of the same ICNL9911C on SPI3 (stock
+//   driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid 991110, reset
+//   GPIO174, IRQ GPIO0, 9.6 MHz) uses the vendor chipone_tddi driver with
+//   gpiod_* GPIO descriptors and works since v21j (the driver needs a fixed
+//   500 us header-to-data SPI delay).
 // Panel reset GPIO45, bias (i2c6 0x3e, enable GPIO168 and GPIO173) and
-// backlight GPIO154 match the stock angelican overlay; the stock overlay
-// also enables the 1.8 V LCM LDO on GPIO178, which is not modeled here yet.
+// backlight GPIO154 match the stock angelican overlay; the 1.8 V LCM LDO on
+// GPIO178 is modeled as lcd_ldo18.  Since v21j lcd-bias-pos, lcd-bias-neg
+// and lcm-ldo18 carry regulator-always-on so they stay enabled while there
+// is no panel driver.
 // Taken unchanged from dandelion and still to check on angelican: charger
 // BQ25601 at i2c5 0x6b, flash LED, STK3335 light sensor, SC7A20
 // accelerometer, audio and vibration.
@@ -198,6 +201,8 @@
 		regulator-name = "lcm-ldo18";
 		regulator-min-microvolt = <1800000>;
 		regulator-max-microvolt = <1800000>;
+		regulator-boot-on;
+		regulator-always-on;
 		enable-gpios = <&pio 178 GPIO_ACTIVE_HIGH>;
 	};
 
@@ -359,6 +364,7 @@
 				regulator-min-microvolt = <5900000>;
 				regulator-max-microvolt = <5900000>;
 				regulator-boot-on;
+				regulator-always-on;
 				enable-gpios = <&pio 168 GPIO_ACTIVE_HIGH>;
 			};
 
@@ -367,6 +373,7 @@
 				regulator-min-microvolt = <5900000>;
 				regulator-max-microvolt = <5900000>;
 				regulator-boot-on;
+				regulator-always-on;
 				enable-gpios = <&pio 173 GPIO_ACTIVE_HIGH>;
 			};
 		};
@@ -979,17 +986,18 @@
 	 * 9.6 MHz, chipone,irq-gpio = GPIO0 (flags 0), chipone,rst-gpio =
 	 * GPIO174 (flags 0), x-res 720, y-res 1600.  The same node also has
 	 * interrupts = <13 2> for the Novatek driver, so GPIO0 is not fully
-	 * confirmed.  The touch reset is tp_rst (pinmux 0xae00).  Mainline has
-	 * no driver for it yet; the chip select setup delay comes from
-	 * dandelion.
+	 * confirmed by the stock DT; the ChipOne driver uses chipone,irq-gpio
+	 * instead.  The touch reset is tp_rst (pinmux 0xae00); the chip select
+	 * setup delay comes from dandelion.
 	 */
 	/*
-	 * v18: ChipOne TDDI driver (chipone_tddi, SPI + ICNL9911C) from
-	 * buffy's tree.  Node layout as in her DTS: chipone,irq-gpio GPIO0 and
-	 * chipone,rst-gpio GPIO174 (the driver uses gpio_to_irq on the DT
-	 * gpio, not the interrupts property).  firmware-name is informational
-	 * for this driver; its firmware file path is chipone_firmware.bin and
-	 * no update runs unless a newer one is provided.
+	 * ChipOne TDDI driver (chipone_tddi, SPI + ICNL9911C): chipone,irq-gpio
+	 * GPIO0 and chipone,rst-gpio GPIO174 are taken through GPIO descriptors
+	 * by the fixed driver (v18).  firmware-name is informational for this
+	 * driver; its firmware file path is chipone_firmware.bin and no update
+	 * runs unless a newer one is provided.  With the fixed 500 us
+	 * header-to-data SPI delay the driver reaches normal mode and reports
+	 * touch events (v21j).
 	 */
 	touchscreen@0 {
 		compatible = "chipone-tddi";
@@ -1597,7 +1605,7 @@
 	};
 };
 
-/* agente2 v10: simbolos que exige __fixups__ del dtbo de LK y faltan en el DTS mainline */
+/* Disabled label stubs for the symbols in LK's dtbo __fixups__ that the mainline DTS lacks */
 / {
 	chosen: chosen { };
 	mtkfb: mtkfb { status = "disabled"; };
@@ -1643,7 +1651,7 @@
 	touch: touch { status = "disabled"; };
 };
 
-/* agente2 v11: LK busca el nodo SCP tras el overlay (platform_fdt_scp) */
+/* SCP node that LK looks up after applying the overlay (platform_fdt_scp) */
 / {
 	scp: scp@10500000 {
 		compatible = "mediatek,scp";

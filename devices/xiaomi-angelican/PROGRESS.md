@@ -137,6 +137,63 @@ stay outside the repository; build details are in `mainline/README.md`.
   phone is not connected to USB when I write this, so the last state I
   could check is the restored Android.
 
+## v20 to v21j: touch works, DTB base lesson
+
+- v20: with the v3.4.3 TCS driver and the other stock firmware
+  `chipone-tddi-tianma.bin` (61 864 B) the chip still answered `ffff` on
+  the TCS path (CRC error `recv ffff != 8c01`). That layer was dropped
+  and the stock v1.3.17 `chipone_tddi` protocol (7-byte header, CRC16 in
+  normal mode) was ported.
+- v21: the v1.3.17 driver probes, but the firmware work fails to open
+  `/lib/firmware/chipone_firmware.bin` (-2 ENOENT) because in 7.4
+  `filp_open()` from a kworker runs with kthread/init_fs. v21b switched
+  `cts_firmware.c` to `request_firmware()` with the bare file name.
+- v21b to v21d: SRAM write (62 012 B) and CRC OK, normal mode/SRAM-BOOT
+  entered, `Init firmware data` reads X (719) but the Y read (0x8092)
+  returns `ff ff ff ff` on every attempt.
+- v21e/v21f: probes show the chip answers from 500 kHz to 4 MHz and
+  reads of 1, 2 and 4 bytes work; the failure depends on the gap between
+  the 7-byte header and the data phase. With logs in between, 0x8092
+  passes while 0x8007 still fails.
+- v21g: adaptive 100/300 us header-to-data delay. 100 us fails 0x8092;
+  300 us passes and all remaining `Init firmware data` reads pass;
+  `Start device successfully` at 6.5485 s, `input2` `chipone-tddi`
+  registered, IRQ 15 requested and fired. At 32.7 s the kernel disables
+  `lcd-bias-pos`, `lcd-bias-neg` and `lcm-ldo18` at
+  `regulator_init_complete` (the LK cmdline has no
+  `regulator_ignore_unused`), so the TDDI loses its rails and the touch
+  read returns zeros.
+- v21h/v21i: driver cleaned up to a fixed 500 us header-to-data delay
+  (`CTS_SPI_HDR2DATA_DELAY_US` = 500) and `regulator-always-on` added to
+  the two bias rails and `lcm-ldo18`. v21h built the DTB without
+  `DTC_FLAGS="-@"` (48 010 B, no `__symbols__`); v21i built it with `-@`
+  (60 742 B, 235 symbols) from the mainline-style DTS without the overlay
+  symbol stubs. Both flashed and rebooted, and neither showed up on USB:
+  LK could not apply the stock dtbo overlay (`fdtoverlay` fails with
+  `FDT_ERR_NOTFOUND` on the v21i DTB). The phone hung and needed the key
+  combo each time.
+- v21j: DTB base with the stock-style `/reserved-memory` layout, the
+  `scp@10500000` node and disabled label stubs for the 49 symbols the
+  overlay's `__fixups__` needs, built with `DTC_FLAGS="-@"`
+  (64 322 B, sha256
+  `9810a2c9213654ce0ee912cb39ca38a05422a8a79e99512aa5e98c4d68c1fc90`).
+  `fdtoverlay` with the stock `dtbo-0.dtb` applies cleanly offline
+  (76 root nodes, touch `okay`). Gadget at 10.5 s; the effective cmdline
+  is the DTS `/chosen/bootargs`. `dmesg`: hwid 991110, firmware 0231 to
+  SRAM, CRC OK, normal mode SRAM-BOOT, `Init firmware data` complete
+  (X 719, Y 1599), `Release firmware`, `Start device successfully` at
+  5.846 s; at 31.7 s `regulator: Not disabling unused regulators` and
+  `lcd-bias-pos`/`lcd-bias-neg` stay `enabled`. `/dev/input/event2` is
+  `chipone-tddi`, IRQ 15 fired 18 times at boot. A touch test with
+  `dd if=/dev/input/event2 bs=24 count=500` during finger swipes gave
+  real `EV_ABS` multitouch events (ABS_MT_SLOT, TOUCH_MAJOR,
+  ABS_MT_POSITION_X/Y around 0x2e8/0x30a, TRACKING_ID, PRESSURE,
+  BTN_TOUCH, SYN_REPORT) and IRQ 15 rose from 18 to 125. Touch input
+  works on the mainline test kernel; the screen stays dark because there
+  is still no panel driver.
+- Android 10 with Magisk root was restored after v21j; `boot_completed=1`
+  and `su -c id` returned root.
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
@@ -146,10 +203,15 @@ stay outside the repository; build details are in `mainline/README.md`.
   create a card. The init sequence is in the stock kernel and LK binaries
   (`icnl9911c_vdo_hdp_boe_xinli`, `icnl9911c_vdo_hdp_boe_tianma`, LK
   `[LK/LCM]icnl9911c----tps6132----cmd=...`) and has not been extracted.
-- Touch: why the firmware in SRAM (CRC ok) does not enter normal mode. Open
-  causes: program address, timing of `Enter normal mode`, reset or bias
-  GPIO levels, the panel not being powered or initialised, or the other
-  firmware variant `chipone-tddi-tianma.bin` (61 864 B).
+- Touch is no longer open on the mainline test kernel (v21j). Still to do:
+  the driver fixes (GPIO descriptors, 500 us header-to-data delay) are
+  not in the `mainline/` patches yet, and the IRQ GPIO should be checked
+  against the stock overlay. `touch` stays in `missing` in `device.json`
+  because Cheip OS itself has not been built or booted.
+- Mainline DTB: the boot DTB must keep the stock-style reserved-memory
+  layout, the SCP node and the overlay symbol stubs, and be built with
+  `DTC_FLAGS="-@"`. A clean mainline-style DTS without them hangs in LK
+  with no USB (v21h, v21i).
 - Display output: only `simplefb` on the LK framebuffer, no backlight and
   no DRM/KMS driver for the panel. The PowerVR firmware loads but there is
   no Mesa/GPU stack for Cheip OS.

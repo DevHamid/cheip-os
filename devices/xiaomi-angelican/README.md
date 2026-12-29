@@ -13,34 +13,46 @@ flashed one or seen the shell start. `device.json` has no `tested` version,
 
 The mainline test kernel does boot on the phone. Since v15 I can flash a test
 boot image and get a root shell over a USB ACM gadget console
-(`/dev/ttyGS0`). That is kernel bring-up, not a Cheip OS install. The
-Cheip shell, DRM/KMS and the apps are still missing.
+(`/dev/ttyGS0`); since v21j touch input also works on the mainline test
+kernel. That is kernel bring-up, not a Cheip OS install. The Cheip shell,
+DRM/KMS and the apps are still missing.
 
 ## Where the port stands
 
-- Mainline test images v15 to v19 reach a root shell on the phone. The base
+- Mainline test images v15 to v21j reach a root shell on the phone. The base
   is [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
   commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`)
-  with the 13 dandelion patches. The v19 `Image` is 29 177 864 B, sha256
-  `4994798e727598eba480727736d51e9550920cf09c2536c99ec5448d2c894f62`, and
-  the v19 DTB is 64 066 B, sha256
-  `a9d74992d4acf072fdbf65fccde31bd971551c3173acb42333fbe2122ceb6f7a`.
+  with the 13 dandelion patches. The v21j `Image` is 29 173 768 B, sha256
+  `0d5ea41a1ee3f8ed7c7e413608e706b89023c8d58bf8e4ae42a851f2b46072e7`, and
+  the v21j DTB is 64 322 B, sha256
+  `9810a2c9213654ce0ee912cb39ca38a05422a8a79e99512aa5e98c4d68c1fc90`.
   Build details and the full hardware results are in `mainline/README.md`.
+  The DTB only boots if it carries the stock-style reserved-memory layout,
+  the `scp@10500000` node and disabled label stubs for the 49 symbols the
+  stock dtbo overlay needs, and is built with `DTC_FLAGS="-@"`; otherwise
+  LK cannot apply the overlay and the phone hangs with no USB.
 - What works in those test images: the USB gadget console and root shell,
   `simple-framebuffer` `fb0` at 736x1600x32 with fbcon (no backlight),
   CONSYS and Wi-Fi with the built-in firmware (`phy0` and `wlan0`
-  registered), PowerVR firmware loaded, `rtc0` from `mt6397-rtc`, and
+  registered), PowerVR firmware loaded, `rtc0` from `mt6397-rtc`,
   `reboot2 bootloader` reaching fastboot in 2.1 s through the RTC
-  reboot-mode. DRM only has `card0` vgem and `card1` powervr; there is no
-  mediatek-drm card because no panel driver attaches to DSI.
-- Touch: the ChipOne TDDI part on SPI3 now probes with the vendor
-  `chipone_tddi` driver after I replaced the legacy GPIO calls with GPIO
-  descriptors. In v19 it reads `hwid 991110`, registers `input3`
-  `chipone-tddi` and writes the stock `chipone-tddi-truly.bin` (62 012 B,
-  version 0231) to SRAM with a matching CRC. Then `Enter normal mode` fails
-  (`recv ffff`, `-5`), the chip stays in `0(IDLE-BOOT)` with `fw id:
-  0x00`, and touch input does not work. The SPI path forces
-  `to_flash=false`, so the flash was not written.
+  reboot-mode, and since v21j touch input on the Chipone TDDI on SPI3
+  (multitouch events on `/dev/input/event2`, IRQ 15). DRM only has
+  `card0` vgem and `card1` powervr; there is no mediatek-drm card because
+  no panel driver attaches to DSI.
+- Touch: the ChipOne TDDI part on SPI3 works on the mainline test kernel
+  since v21j. The vendor `chipone_tddi` driver probes after the v18 GPIO
+  descriptor fix and reads `hwid 991110`; the stock
+  `chipone-tddi-truly.bin` (62 012 B, version 0231) is loaded to SRAM, the
+  chip enters normal mode and the driver registers `input2`
+  `chipone-tddi`. The key fix was a fixed 500 us delay between the SPI
+  header and data phase (`CTS_SPI_HDR2DATA_DELAY_US` = 500), plus
+  `regulator-always-on` on the two panel bias rails and the 1.8 V LCM LDO
+  so they are not turned off at `regulator_init_complete`. A touch test
+  during v21j produced real `EV_ABS` multitouch events and IRQ 15 rose
+  from 18 to 125. The driver fixes are in my local build tree and are not
+  in this repository yet. The SPI path forces `to_flash=false`, so the
+  flash was not written.
 - Panel: the node is `compatible = "chipone,icnl9911c"` and
   `status = "disabled"`. There is no mainline driver for this panel yet.
 - Downstream kernel: Linux 4.9.196 from
@@ -80,7 +92,7 @@ Cheip shell, DRM/KMS and the apps are still missing.
 - `device.json`: status and what is tested. Nothing is tested for Cheip OS
   yet, so `works` is empty and there is no `tested` field.
 - `install.json`: install steps for the web installer.
-- `PROGRESS.md`: record of v1 to v19: what I tried, what happened, what
+- `PROGRESS.md`: record of v1 to v21j: what I tried, what happened, what
   failed and what is left.
 - `kernel/`: package `linux-xiaomi-angelican` (`APKBUILD`, config,
   patches 0001 to 0003, notes in `README.md`).
@@ -107,9 +119,10 @@ Cheip shell, DRM/KMS and the apps are still missing.
   kernel has no mediatek-drm card because the Chipone ICNL9911C panel has no
   driver. The PowerVR firmware loads, but that is not a working display or
   GPU stack for Cheip OS.
-- Touch does not work. The driver probes and loads firmware to SRAM, but
-  the chip does not enter normal mode. The stock `chipone-tddi-tianma.bin`
-  variant (61 864 B) has not been tried yet.
+- Touch works on the mainline test kernel since v21j, but that is not a
+  Cheip OS install: there is still no Cheip OS image, and the driver fixes
+  are not yet in the `mainline/` patches. `touch` stays in `missing`
+  because Cheip OS itself does not run on the phone.
 - The panel driver `icnl9911c` is missing. Its init sequence is in the stock
   kernel and LK binaries (`icnl9911c_vdo_hdp_boe_xinli`,
   `icnl9911c_vdo_hdp_boe_tianma`, `[LK/LCM]icnl9911c----tps6132----cmd=...`)
@@ -166,7 +179,7 @@ back to Android.
    fastboot reboot
    ```
 
-   `boot.img` is the image to test. The mainline test images v15 to v19
+   `boot.img` is the image to test. The mainline test images v15 to v21j
    boot to the USB console. I have not flashed a Cheip OS `boot.img`.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
    Redmi logo, hold Power for about 15 seconds, then Volume Down and Power)

@@ -10,7 +10,8 @@ here; the kernel package notes for them are in
 ## Contents
 
 - `mt6765-xiaomi-angelican.dts`: adapted from the patched
-  `mt6762g-xiaomi-dandelion.dts` (1529 lines). Changes for angelican:
+  `mt6762g-xiaomi-dandelion.dts` (1529 lines), 1664 lines. Changes for
+  angelican:
   - `compatible = "xiaomi,angelican", "mediatek,mt6765"`,
     `model = "Xiaomi Redmi 9C NFC"` and `model = "Redmi 9C NFC"` in `sound`;
   - MT6765G CPU operating points (big 900 to 2301 MHz, little 400 to
@@ -23,38 +24,55 @@ here; the kernel package notes for them are in
     `panel-chipone-icna35xx.c` is for other Chipone parts (ICNA3512,
     ICNA3520). The stock overlay matches dandelion for this panel: reset
     GPIO45, bias on i2c6 at 0x3e with enable GPIO168 and GPIO173, and
-    backlight enable GPIO154 (`fragment@2` and `fragment@41`). The stock
-    overlay also enables the 1.8 V LCM LDO on GPIO178; it is not modeled
-    in our DTS yet;
+    backlight enable GPIO154 (`fragment@2` and `fragment@41`). The 1.8 V
+    LCM LDO on GPIO178 is modeled as `lcd_ldo18` (`lcm-ldo18`). Since v21j
+    that regulator and the two bias rails (`lcd-bias-pos`,
+    `lcd-bias-neg`) carry `regulator-always-on` so they stay enabled while
+    there is no panel driver (otherwise the kernel turns them off at
+    `regulator_init_complete`);
   - touch: touch is the Chipone TDDI part of the same ICNL9911C on SPI3
     (stock driver `CTS-SPIDrv`, firmware `chipone-tddi-truly.bin`, hwid
     `991110`, fwid `9954`, `Longcheer-M505-Xiaomi-C3L`; seen in the stock
-    dmesg and last_kmsg logs). The vendor `chipone_tddi` driver (built with
-    `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y`, fixed in v18 as described
-    below) now probes on hardware in SPI +
-    ICNL9911C mode (v18m2 module, v19 built-in): it takes
-    `chipone,irq-gpio` GPIO0 and `chipone,rst-gpio` GPIO174 through GPIO
-    descriptors, registers `input3` `chipone-tddi`, reads `hwid 991110`
-    over SPI and writes `chipone_firmware.bin` from `/lib/firmware` to
-    SRAM (CRC ok). The chip still does not enter normal mode after that
-    (see Open items), so touch stays in `missing`. The node is
-    `compatible = "chipone-tddi"`, on `spi3` at 9.6 MHz (stock overlay
-    `fragment@27`: `chipone,irq-gpio` GPIO0, `chipone,rst-gpio`
-    GPIO174, 720x1600), with `chipone,irq-gpio = <&pio 0
-    GPIO_ACTIVE_HIGH>`, `chipone,rst-gpio = <&pio 174
-    GPIO_ACTIVE_HIGH>`, `chipone,x-res = <720>`, `chipone,y-res =
-    <1600>`, `firmware-name = "chipone-tddi-truly.bin"` (informational;
-    the driver requests `chipone_firmware.bin`) and
-    `status = "okay"`. The ACTIVE_HIGH flags come from the working DTS
-    (the driver applies its own active levels through `gpiod_*`). The
-    v18 GPIO descriptor fix is not in this repository yet; it is in my
-    local driver copy.
+    dmesg and last_kmsg logs). The node is `compatible = "chipone-tddi"`
+    on `spi3` at 9.6 MHz (stock overlay `fragment@27`: `chipone,irq-gpio`
+    GPIO0, `chipone,rst-gpio` GPIO174, 720x1600), with `chipone,irq-gpio =
+    <&pio 0 GPIO_ACTIVE_HIGH>`, `chipone,rst-gpio = <&pio 174
+    GPIO_ACTIVE_HIGH>`, `chipone,x-res = <720>`, `chipone,y-res = <1600>`,
+    `firmware-name = "chipone-tddi-truly.bin"` (informational; the driver
+    requests `chipone_firmware.bin`) and `status = "okay"`. The vendor
+    `chipone_tddi` driver (part of the mainline MT6765 tree, built with
+    `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y`) works on hardware in v21j with
+    two fixes applied to the driver sources: GPIO descriptors instead of
+    the removed legacy `of_get_named_gpio()` (v18) and a fixed 500 us
+    delay between the SPI header and data phase
+    (`CTS_SPI_HDR2DATA_DELAY_US` = 500 in `cts_platform.c`, v21h). The
+    driver reads `hwid 991110`, loads `chipone_firmware.bin` version
+    `0231` to SRAM, enters normal mode, reads the firmware data,
+    registers `input2` `chipone-tddi` (`/dev/input/event2`) and reports
+    real multitouch events on IRQ 15 (`mt-eint`). The driver fixes are in
+    my local build tree and are not part of the patches in this folder;
   - `simple-framebuffer` (736x1600) stays enabled as the only output;
-  - `bootargs` without `panel_helitai.model=2`;
-  - battery node notes the uncertain charger block.
+  - `bootargs` without `panel_helitai.model=2`, with
+    `clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1`
+    (in v21j the effective cmdline is this `/chosen/bootargs` from the
+    DTS, not the cmdline passed by LK);
+  - battery node notes the uncertain charger block;
+  - LK overlay support: the boot DTB is loaded before LK applies the
+    stock `dtbo-0.dtb`, so the DTS keeps the stock-style
+    `/reserved-memory` layout (six children), the `scp@10500000` node and
+    disabled label stubs for the 49 symbols that the overlay's
+    `__fixups__` needs (`chosen`, `odm`, `touch`, `mtkfb`, `i2c7` to
+    `i2c9`, `gpio`, `lcm-module-list`, ...). The DTB must be built with
+    `DTC_FLAGS="-@"` so that `__symbols__` is present. Without the stubs,
+    or without `-@`, LK cannot apply the overlay: `fdtoverlay` fails with
+    `FDT_ERR_NOTFOUND` and the phone hangs after the flash with no USB
+    (v21h, v21i). With them,
+    `fdtoverlay -i mt6765-xiaomi-angelican.dtb -o merged.dtb dtbo-0.dtb`
+    succeeds (76 root nodes, touch `okay`, 13 `regulator-always-on`
+    properties).
   Taken unchanged from dandelion and still to check on angelican: charger
-  BQ25601, TPS65132 bias, backlight/reset GPIOs, flash LED, STK3335 light
-  sensor, SC7A20 accelerometer, audio and vibration.
+  BQ25601, flash LED, STK3335 light sensor, SC7A20 accelerometer, audio and
+  vibration.
 - `angelican_defconfig`: a copy of
   `devices/xiaomi-dandelion/kernel/config-xiaomi-dandelion.aarch64` saved
   after `olddefconfig` on WSL with GCC 13.3, plus
@@ -65,9 +83,9 @@ here; the kernel package notes for them are in
   kernel tree). The rest of the difference to dandelion's file is only
   GCC 13.3 toolchain options from `olddefconfig`.
 - `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
-  and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It goes on top of
-  the 13 dandelion patches. The defconfig is not in the patch; copy it to
-  `.config`.
+  (1664 lines) and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It
+  goes on top of the 13 dandelion patches. The defconfig is not in the
+  patch; copy it to `.config`.
 - `0002-powervr-ge8320-mt6765.patch`: the GE8320 `drm/imagination`
   workarounds from Simlalsy's dandelion 7.3.8 patch, adapted to 7.4. It
   adds automatic SLC bypass and MMU page SLC bypass for
@@ -96,7 +114,8 @@ must be in `firmware/` inside the kernel tree (they are not in this repo):
   Imagination's `linux-firmware`).
 
 With `O=...` the assembler looks for `firmware/` in the output directory,
-so link or copy it there too.
+so link or copy it there too. The DTB target needs `DTC_FLAGS="-@"`, or
+the DTB has no `__symbols__` and LK cannot apply the stock overlay.
 
 ```bash
 cd ~/CheipOS/angelican/mainline-kernel
@@ -105,25 +124,31 @@ patch -p1 < ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/0001-arm64-dts-
 patch -p1 < ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/0002-powervr-ge8320-mt6765.patch
 cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 Image mediatek/mt6765-xiaomi-angelican.dtb
+make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image mediatek/mt6765-xiaomi-angelican.dtb
 ```
 
 ## Verified
 
-Kernel build of 2026-12-29 (v19) on WSL with `aarch64-linux-gnu-gcc`
-13.3.0 (a local build tree, same sources as the mainline tree plus patch
-0002 and the fixed `chipone_tddi` driver):
-release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0 modules in the image.
+Kernel build of 2026-12-29 (v21h to v21j) on WSL with
+`aarch64-linux-gnu-gcc` 13.3.0 (local build tree `agente2-debug`, same
+sources as the mainline tree plus patches 0001 and 0002, the v18/v21h
+`chipone_tddi` fixes and `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y`): release
+`7.4.0-rc7-mt6765` (SMP PREEMPT), 0 modules in the image.
 
-- `Image`: 29 177 864 B, 307 `cts_` symbols (sha256
-  `4994798e727598eba480727736d51e9550920cf09c2536c99ec5448d2c894f62`),
-  compressed as `Image-v19.gz` 11 699 249 B for the v19 boot image.
-- `mt6765-xiaomi-angelican.dtb` (v19, built from the DTS in this folder
-  with `gcc -E` + `dtc -@`): 64 066 B, sha256
-  `a9d74992d4acf072fdbf65fccde31bd971551c3173acb42333fbe2122ceb6f7a`.
-  `/chosen/bootargs` is set with `fdtput` after dtc to
-  `earlycon=memcon,0x47d1f000 keep_bootcon=1 loglevel=7 console=ttyGS0
-  console=tty0` (v19; v17 used `console=tty0` only).
+- `Image`: 29 173 768 B, sha256
+  `0d5ea41a1ee3f8ed7c7e413608e706b89023c8d58bf8e4ae42a851f2b46072e7`;
+  compressed as `Image-v21j.gz` 11 664 445 B, sha256
+  `fe983952b7a762a644aa3071a204701d838632c8ace6feed7b4255e14143a7d5`
+  (same file as v21h and v21i) for the v21j boot image.
+- `mt6765-xiaomi-angelican.dtb` (v21j, built from the DTS in this folder
+  with `DTC_FLAGS="-@"`): 64 322 B, sha256
+  `9810a2c9213654ce0ee912cb39ca38a05422a8a79e99512aa5e98c4d68c1fc90`;
+  235 `__symbols__` entries covering all 49 overlay fixup symbols, 13
+  `regulator-always-on` properties. The DTB is byte-identical when only
+  DTS comments differ from the tested build.
+- `fdtoverlay -i mt6765-xiaomi-angelican.dtb -o merged.dtb dtbo-0.dtb`
+  (stock overlay from the MIUI ROM) applies cleanly: 76 root nodes,
+  touch node `compatible = "chipone-tddi"` `status = "okay"`.
 - The DTB contains `xiaomi,angelican`, `Xiaomi Redmi 9C NFC`,
   `chipone,icnl9911c` (panel), `chipone-tddi`,
   `chipone-tddi-truly.bin` and, on the MT6357 RTC node
@@ -132,7 +157,7 @@ release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0 modules in the image.
 - Patch `0001` and patch `0002` apply clean with `patch -p1` on
   `00bf501...` plus the 13 dandelion patches.
 
-## Hardware results (2026-12-28/29, v15-v19)
+## Hardware results (2026-12-28/29, v15-v21j)
 
 Test loop on the phone: Android 10 + Magisk root -> `adb reboot bootloader`
 -> WSL `fastboot flash boot` (usbipd attach) -> mainline boots with a USB
@@ -208,38 +233,95 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   `to_flash=false`, so only SRAM was written (no flash write). Android
   was restored after both v19 tests through `reboot2 bootloader` from
   the live gadget console.
+- v20 (stock `chipone-tddi-tianma.bin`, 61 864 B, with the v3.4.3 TCS
+  driver): the chip still answered `ffff` on the TCS path (CRC error
+  `recv ffff != 8c01`). That layer was dropped and the stock v1.3.17
+  `chipone_tddi` protocol (7-byte header, CRC16 in normal mode) was
+  ported instead.
+- v21 to v21g (v1.3.17 driver built-in): v21 probe OK, but the firmware
+  work failed to open `/lib/firmware/chipone_firmware.bin` (-2 ENOENT)
+  because in 7.4 `filp_open()` from a kworker runs with kthread/init_fs;
+  v21b switched `cts_firmware.c` to `request_firmware()` with the bare
+  file name. v21b to v21d: SRAM write (62 012 B) and CRC OK, normal
+  mode/SRAM-BOOT entered, `Init firmware data` read X (719) but the Y
+  read (0x8092) returned `ff ff ff ff` on every attempt. v21e/v21f
+  probes showed the chip answers fine from 500 kHz to 4 MHz, and reads
+  of 1, 2 and 4 bytes worked; the failure depended on the gap between
+  the 7-byte header and the data phase. With logs in between, 0x8092
+  passed while 0x8007 still failed. v21g (adaptive 100/300 us delay):
+  100 us failed 0x8092, 300 us passed and all remaining `Init firmware
+  data` reads passed; `Start device successfully` at 6.5485 s,
+  `input2` `chipone-tddi` registered, IRQ 15 requested and fired. At
+  32.7 s the kernel disabled `lcd-bias-pos`, `lcd-bias-neg` and
+  `lcm-ldo18` at `regulator_init_complete` (the LK cmdline has no
+  `regulator_ignore_unused`), the TDDI lost its rails and the touch read
+  returned zeros.
+- v21h/v21i (clean driver + always-on rails, first DTBs): the driver was
+  cleaned up to a fixed 500 us header-to-data delay
+  (`CTS_SPI_HDR2DATA_DELAY_US`), and `regulator-always-on` was added to
+  `lcd-bias-pos`, `lcd-bias-neg` and `lcm-ldo18`. v21h built the DTB
+  without `DTC_FLAGS="-@"` (48 010 B, no `__symbols__`); v21i built it
+  with `-@` (60 742 B, 235 symbols) from the mainline-style DTS without
+  the overlay symbol stubs. Both flashed and rebooted, and neither
+  appeared on USB (no gadget, no Android): LK could not apply the stock
+  dtbo overlay. `fdtoverlay dtb-v21i.dtb dtbo-0.dtb` fails with
+  `FDT_ERR_NOTFOUND`; the same command on the v21j base succeeds.
+- v21j (DTB base with the stock-style reserved-memory, the
+  `scp@10500000` node and the 49 overlay symbol stubs, built with
+  `DTC_FLAGS="-@"`): `dtb-v21j.dtb` 64 322 B, sha256
+  `9810a2c9213654ce0ee912cb39ca38a05422a8a79e99512aa5e98c4d68c1fc90`;
+  boot image `boot-mainline-v21j.img` 67 108 864 B, sha256
+  `a5d9a04b2200a161d781f79f4a454b1c23ee66457ef805d04a4bdfd01bee7492`,
+  with `Image-v21j.gz` (above) and `initramfs-gadget-v21j.cpio.gz`
+  4 236 317 B, sha256
+  `285177a44a7c9b5d1d87b679b7436fb4f6ea8ee28990fa2c4da7e390f494b33c`
+  (rootfs-gadget + stock `chipone-tddi-truly.bin` as
+  `/lib/firmware/chipone_firmware.bin` + `/bin/reboot2`). Gadget at
+  10.5 s. The effective cmdline is the DTS `/chosen/bootargs`
+  (`slot=test earlycon=memcon,0x47d60000 ... loglevel=2 ... 
+  clk_ignore_unused=1 regulator_ignore_unused=1 pd_ignore_unused=1`),
+  not the cmdline LK passes. `dmesg`: probe `hwid 991110`; firmware
+  `0231` written to SRAM; `Calc crc from sram` OK; `Enter normal mode`
+  SRAM-BOOT; `Init firmware data` complete (X 719, Y 1599, 32x18, Flip
+  X, Int LOW ...); `Release firmware`; `Start device successfully` at
+  5.846 s. At 31.7 s `regulator: Not disabling unused regulators`;
+  `lcd-bias-pos` and `lcd-bias-neg` stay `enabled`. `/dev/input/event2`
+  is `chipone-tddi`; IRQ 15 (`mt-eint`, Edge) had fired 18 times at
+  boot. Touch test: `dd if=/dev/input/event2 bs=24 count=500` during
+  finger swipes gave real `EV_ABS` events (ABS_MT_SLOT, TOUCH_MAJOR,
+  ABS_MT_POSITION_X around 0x2e8, ABS_MT_POSITION_Y around 0x30a,
+  TRACKING_ID, ABS_MT_PRESSURE, BTN_TOUCH 1/0, SYN_REPORT) and IRQ 15
+  rose from 18 to 125. Touch input works on the mainline test kernel;
+  the screen itself stays dark because there is still no panel driver.
+  Android 10 with Magisk root was restored after the test
+  (`boot_completed=1`, `su -c id` = root).
 - Note: after an Oops in the gadget shell the tty echoes but no shell
   reads; to recover use Power ~15 s, then Vol- + Power for fastboot.
 - Boot image v19 (built, not in this repository): 67 108 864 B, sha256
   `bf54c87e5a01278db19dd45e3101de3f1f24f669ca84321b72a8c8aae74465ef`:
   kernel `Image-v19.gz` 11 699 249 B, ramdisk
-  `initramfs-gadget-v19.cpio.gz` 4 236 376 B (rootfs-gadget +
-  `/bin/insmod`, `/lib/firmware/chipone_firmware.bin` = stock
-  `chipone-tddi-truly.bin`, `/bin/reboot2`), `dtb-v19.dtb`, header
+  `initramfs-gadget-v19.cpio.gz` 4 236 376 B, `dtb-v19.dtb`, header
   cmdline `bootopt=64S3,32N2,64N2 buildvariant=user`, os_version
   0x14000167, AVB footer copied from the stock boot image.
 
 ## Open items
 
 - Driver for the Chipone ICNL9911C panel (stock LCM driver `icnl9911c`):
-  the init sequence is not in the local stock extracts (it is in the
-  stock kernel/LK binaries as `icnl9911c_vdo_hdp_boe_{xinli,tianma}` and
-  LK `[LK/LCM]icnl9911c----tps6132----cmd=...`) and there is no
-  mainline driver yet; until then mediatek-drm cannot create a card and
-  the panel stays off. The stock panel binding (reset GPIO45, TPS65132/6132
-  bias on i2c6 at 0x3e with enables GPIO168 and GPIO173, backlight GPIO154,
-  1.8 V LCM LDO on GPIO178) is described above.
-- Touch: the ChipOne TDDI part of the same ICNL9911C on SPI3 now probes
-  with the patched vendor `chipone_tddi` driver (built-in in v19) and
-  writes the stock `chipone-tddi-truly.bin` to SRAM with a matching CRC,
-  but after `Enter normal mode` the chip answers `ffff`/-5 and stays in
-  `0(IDLE-BOOT)` with `fw id 0x00`; touch input does not work yet.
-  Open: why the SRAM download does not start (program address,
-  enter-normal timing, reset/bias GPIO levels, or the panel not being
-  powered/initialised, since the TDDI is the panel's own controller) and
-  whether the `chipone-tddi-tianma.bin` variant (61 864 B) behaves
-  differently. The DTS uses GPIO0 for the interrupt (parsed as
-  `int gpio 512`, `irq 15`).
+  the init sequence is in the stock kernel sources
+  (`icnl9911c_vdo_hdp_boe_{xinli,tianma}` and `tps65132.c` in the vendor
+  LCM folder) and in LK (`[LK/LCM]icnl9911c----tps6132----cmd=...`);
+  there is no mainline driver yet. Until then mediatek-drm cannot create
+  a card and the panel stays off. The stock panel binding (reset GPIO45,
+  TPS65132/6132 bias on i2c6 at 0x3e with enables GPIO168 and GPIO173,
+  backlight GPIO154, 1.8 V LCM LDO on GPIO178) is described above; the
+  bias rails and the LDO are already kept on with `regulator-always-on`.
+- Touch works on the mainline test images since v21j. Still to do: fold
+  the driver fixes (GPIO descriptors, 500 us header-to-data delay) into a
+  `NNNN-*.patch` for this folder so a clean build from these files gets
+  working touch; check the touch node's IRQ GPIO against the stock
+  overlay (the driver uses `chipone,irq-gpio` GPIO0, parsed as gpio 512,
+  irq 15); run a longer touch session to confirm multitouch coordinates
+  are oriented as expected on the 720x1600 panel.
 - External CONNSYS/wifi firmware and `regulatory.db` are optional so far
   (the built-in patch/RAM code works).
 - Charger, PMIC and GPIO nodes from the stock angelican DTB; GPU/Mesa use.
