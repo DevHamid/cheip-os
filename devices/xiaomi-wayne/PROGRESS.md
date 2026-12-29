@@ -5934,3 +5934,29 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   (bl_power stays 4 while the panel works via fb0 blank); wake by sending a
   'power' gesture and confirm with a screenshot ('snapshot in N ms' vs 'the
   screen is off'); allow >12 s after shell restart before key events.
+
+## 2026-12-29 — 0.6.47 image and recovery zip built
+
+- **Port images 52479722554** (branch build/wayne-next ca1d97d7 incl. adb83f37
+  mesa x86 fix): success. shell-aarch64 + image both green; `ports` release
+  updated with `xiaomi-wayne.version` = **0.6.47**, `xiaomi-wayne.img.xz`
+  360,291,852 B, boot img + sha256 + chunks.
+- **Recovery zip 52495335935** (rom-zip on build/wayne-next 4b378919): success.
+  `cheip-os-xiaomi-wayne-0.6.47.zip` = 517,321,775 B, sha256
+  `394ed12cfbcc9323b98049914aff3d679bccb426e07ba7bbf1737ca0a1b5040c`, in
+  the `wayne-rom` release with regenerated notes (newest CHANGELOG section,
+  `userdata is never touched`, flash steps, assets + provenance).
+- **Download to PC in progress / interrupted**: PC tailscale went unreachable
+  at 10:23 UTC while the 517 MB asset was at ~255 MB (curl resumed needed).
+  Flash waits for the PC to be back and the phone in TWRP (owner).
+- Graphics perf experiments on the phone (shell-dev try/skia-partial
+  `use_partial_rendering=true`, all 512-fluid): partial via dirty region gave
+  the same cpu 24.2 ms / interval 46.0 ms (trace ~28 fps) as baseline cpu
+  21.9 / interval 48.0 (~27 fps); the likely reason is the quick-settings
+  full-screen sheet dirties nearly the whole window. With
+  `CHEIP_SKIA_NO_GLFINISH=1` the trace p50 dropped to 16.7 ms (60 Hz cadence
+  on over half the frames) and mean 23.4 ms (~42.8 fps) while cpu stayed
+  27 ms - the fence client-wait costs frame pacing; but it was added for the
+  glyph corruption that MR 45483 now fixes at the source. Next hard item:
+  combine/verify no-fence with MR 45483 for glyph correctness and reduce
+  per-frame CPU (22-27 ms) below 16.7 ms.

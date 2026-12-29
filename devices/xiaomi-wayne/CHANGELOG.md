@@ -6,12 +6,13 @@ the phone.
 
 ---
 
-## 29 December 2026 - the next update (0.6.47) is being built with all the fixes
+## 29 December 2026 - the next update (0.6.47) is built with all the fixes
 
 The last update still showed old screens because the builder reused an old copy
 of the interface; that is fixed now, and this build really carries the new one.
 While building it I also fixed a build-only problem in the graphics library
-settings (it wanted Rust on the build machine); the image is rebuilding now.
+settings (it wanted Rust on the build machine); the image built successfully
+and the recovery zip is in the wayne-rom release.
 
 What 0.6.47 brings, on top of what you already have: rear flashlight from the
 quick button too, working hotspot switch, Bluetooth file send and receive,
