@@ -297,3 +297,195 @@ Everything else is marked pending. Dates are 2026.
   up (seen up to 2275 s), so the kernel is alive: no PMIC cut and no TOPRGU
   reset happened. Next: read the dmesg lines of `mt6397-rtc` from that boot
   to see which step of `0140` is skipped without a charger.
+
+## Power off in the prepare handler, r121 and r122 (2026-12-29)
+
+- Kernel `r121` (merge of Artur's `v0.120.136`, 140 patches, extmod
+  `20261228`) flashed on the phone and SSH working. First `poweroff` tests:
+  - With the USB cable connected: the phone leaves Linux and USB (as on
+    `r120`).
+  - Without a cable: the kernel stayed alive on the console. The
+    `console-ramoops` archived on the phone (`/var/lib/pstore-archive`)
+    showed the cause: the atomic `SYS_OFF_MODE_POWER_OFF` handler ran inside
+    an RCU read-side critical section and called regmap -> `pwrap_read16()` ->
+    `usleep_range_state()` -> `schedule()` ("Voluntary context switch within
+    RCU read-side critical section!"), so `RTC_BBPU 0x3 stuck, mask 0x2`, the
+    PWRHOLD write never reached the PMIC (`PMIC interface CRC error`), the
+    kernel hung and the watchdog only reset after 31 s.
+- Fix (`0150`, then numbered `0141`; kernel `r122`, image `r122`): the
+  whole EOSC/F32KOB/alarm/RTC_BBPU/SDN_DLY/PWRHOLD sequence runs in the
+  `SYS_OFF_MODE_POWER_OFF_PREPARE` handler (process context, sleeping
+  allowed) with the sleeping `regmap_read_poll_timeout()`; the atomic
+  handler only logs: with a charger it waits 100 ms and resets through
+  TOPRGU to charger mode; without one it returns `NOTIFY_STOP` without a
+  TOPRGU reset (no charger-mode loop).
+- Built `r122`, `pmbootstrap install`, `check-rootfs.sh --strict-firmware`
+  and flashed the boot+userdata pair; kernel `#123-postmarketos-mediatek-mt6785`,
+  SSH on `user@172.16.42.1`.
+- `poweroff` on `r122`:
+  - With the cable: the phone leaves Linux and USB.
+  - Without a cable: the PMIC cuts power. The console ends right after
+    `PWRHOLD write ret=0, PPCCTL0=0x0 RTC_BBPU=0x3` (earlier lines in that
+    log: `sdn_ret=0 PSEQ_ELR1=0x3400 PPCCTL0=0x1 RTC_BBPU=0x3`,
+    `dropping PWRHOLD`); the "still powered 1.1 s" wait, "power-off
+    handler" and "Power down" lines never arrive. There are also
+    `rejecting I/O to offline device` errors from the PMIC regmap as it
+    goes.
+  - But the next boot without a cable, as reported by the user, stays at the
+    Redmi logo and turns off again in a loop ("se queda en redmi, y se apaga
+    asi en bucle"). The phone ended in fastboot; with a cable and
+    `fastboot reboot` it boots Linux `r122` again with
+    `androidboot.bootreason=PMIC_cold_reboot` and an empty wakealarm.
+  - The `cheip-a23` watchdog script lives in tmpfs and does not persist.
+- PMIC registers read live on `r122` with a cable through
+  `/sys/kernel/debug/regmap/1000d000.pwrap/registers` (format `0588: 0001`):
+  `RTC_BBPU` (0x0588) = 0x0001, `PSEQ_ELR1` (0x0a56) = 0x3400 (bit 8
+  `SDN_DLY_ENB` = 0), `PPCCTL0` (0x0a08) = 0x0001 (PWRHOLD = 1), `CHR_CON0`
+  (0x0a88) = 0x0001, `RTC_AL_*` 0x0590 = 0x0010, 0x05b6 = 0x0201, 0x05c4 =
+  0x0486, 0x0790 = 0xa00e, 0x0518 = 0. Mainline does not write PWRHOLD or
+  PPCCTL0 (only the power-off patch does), so PWRHOLD = 1 at boot comes from
+  the bootloader.
+- Open theories for the loop at the logo: (a) PWRHOLD is not asserted on a
+  cold boot and the PMIC cuts power at the logo; (b) something before the
+  kernel (LK / bootreason); (c) `console-ramoops` survives the cut, so a
+  failed boot that reaches the kernel leaves a trace in
+  `/var/lib/pstore-archive`. Pending experiment: arm `cheip-a23` (wait for
+  `online=0`, sleep 2, sync, `/sbin/poweroff -f`), recover with Vol Down +
+  Power to fastboot, cable and `fastboot reboot`, then read
+  `/var/lib/pstore-archive`. Questions to the user about the loop (does it
+  turn off by itself or when a key is pressed, how long it stays at the logo,
+  does it reach the charge screen, does it power on by itself) are still to
+  be asked. `poweroff` stays in `missing` in `device.json`.
+
+## Review of PedrinSEP's PR #481 and merge of Artur's v0.126.145 (2026-12-29)
+
+- Reviewed `PedrinSEP` PR #481 to `vicentolabs/cheip-os` (OPEN, not draft,
+  2026-12-28T08:39Z, branch `PedrinSEP:feat/xiaomi-begonia`, 3 commits
+  `8e17dc7c`, `3d590c55`, `1a9e2c5f`, 21 files, +1544/-0, only
+  `devices/xiaomi-begonia/`: README, build.sh, deploy.sh, device.json,
+  install.json and 16 files in `files/`; no kernel, no pmOS device package,
+  no firmware, no `device-xiaomi-begonia/`). Declared license is
+  GPL-3.0-or-later (Cheip repo code is MIT). Method is different:
+  `install.json` `method: ssh-rootfs`; `build.sh`/`deploy.sh` build
+  `cheip-shell` and copy by SSH into an existing pmOS install made with
+  `PedrinSEP/begonia-pmos-wifi` (its drivers/DT: patches 0019/0020/0022).
+  It announces "Verified live" (60 FPS, 117.8 MB, Waydroid Android 13 in
+  21 s, audio 4/4, IR, battery, LVTS). Own contributions: `cheip-ir`
+  (398 L), `cheip-usb-begonia` (348 L), `ir-codes.json`,
+  `cheip-helper-begonia` (370 L; OTA newest `response[0]`, lxc 7.0 patches
+  `nodev,create=dir,optional` in mnt_extra/tmp/var/run,
+  `multi_windows=false`), `52_waydroid.nft`, `50-cheip-network.rules`,
+  `50-cheip-sensors.rules`, `90-cheip-begonia.rules`;
+  `cheip-pre-begonia`/`cheip-session-begonia`/`cheip-shell.service`/portal
+  units reuse the public template `devices/xiaomi-beryllium/files/*` with
+  their own changes (begonia-mic-init/begonia-jackd,
+  `ExecStart=/usr/libexec/cheip/cheip-session`, `user@10000.service`); no
+  proof of literal copy from #478 was found, and the README of
+  `begonia-pmos-wifi` says "0 lines of #478". Credits in #481: only
+  cheipstudio-cmyk/cheip-os and `sabbirbbs` (beryllium), without Artur or
+  vicentolabs; his repo `begonia-pmos-wifi` (created 2026-12-27T18:14Z,
+  only author PedrinSEP) does credit Artur now in its README ("nura-port/"
+  patches for deep sleep, cameras/libcamera, fpcd/libfprint FPC1511, fuel
+  gauge) and mentions vicentolabs/#478. Its `device.json` declares
+  maintainer PedrinSEP, `works` display/touch/gpu/wifi/bluetooth/audio/mic/
+  headset/charging/battery/thermal/ir/usb and `missing` camera/fingerprint/
+  modem/calls/sms/suspend; `install: emmc`. vicentolabs' review comment on
+  #481 was posted (2026-12-28T22:55:54Z); no reviews or more comments yet.
+- Artur `darkonline/nura-xiaomi-begonia` tag `v0.126.145` (HEAD
+  `fd0c19ca`, 2026-12-29T17:10Z, base `v0.120.136`): kernel APKBUILD
+  `pkgrel=126`, `_extmod="begonia-extmod-20261229"`, `_tag="$pkgver-r0"`,
+  tarball `linux-6.16.4-r0.tar.gz` (sha512 `d65e1b9f...`), 145 patches. New
+  patches `0137`-`0145` (touch firmware by panel, DTS both firmwares +
+  `mediatek,lcm-names`, Tianma panel init, UI SOC at charge rate, S5KGW1
+  9280x6944, CAMSV x2, AK09918, tcpm USB PD). `firmware-xiaomi-begonia`
+  installs both blobs (`nt36672a_begonia_csot.bin.zst` and
+  `nt36672a_begonia_tianma.bin.zst`), `10-touch-firmware.files` lists both.
+  New/updated packages: `begonia-fm-radio` (Kirigami app), `cosmic-ext-camera`,
+  `iio-sensor-proxy` r54, `firmware-xiaomi-begonia`, `plasma-mobile` r51,
+  `mesa`, `discover`, `begonia-wifi/fmapp` (old binary removed, now
+  CMake/qml/src), `begonia-config/deploy.sh` (+npu/portrait only when not
+  staging), `begonia-support` APKBUILD adds `begonia-fm-radio`;
+  `sources/README.md` documents using it as a base; new
+  `sources/begonia-camera` and `sources/begonia-vpu/npu`. `0016`, `0022`,
+  `0024` are identical to `v0.120.136`. His kernel config differs from ours
+  only in our performance options (HZ=1000, LRU_GEN, ZRAM=y, THP madvise,
+  no DEBUG_INFO/FTRACE against HZ_250/ZRAM=m/etc.), all other active options
+  are the same.
+- Applied in the port tree:
+  - `kernel/0001-0145` replaced with his `v0.126.145` set; our five
+    patches renumbered to `0146`-`0150` (touch retry `0146`, clamp `0147`,
+    power-off `0148`-`0150`); kept the touch patches on purpose: they
+    apply cleanly on top of his `0137` and are tested improvements.
+  - Extmod `begonia-extmod-20261229.tar.xz` (sha512 `aad090f0...`) in
+    `pmaports/linux-postmarketos-mediatek-mt6785/`, `20261228` removed.
+  - Kernel APKBUILD = his base with `pkgrel=127`, `0146`-`0150` in
+    `source`, all sha512sums regenerated (150 patches + config + extmod +
+    tarball). `build.sh`: `KERNEL_TAG=6.16.4-r0`, `KERNEL_TARBALL`,
+    `KERNEL_SHA512`, 150 patches, comments updated.
+  - Config stays ours, unchanged.
+  - `sources/` replaced with his `v0.126.145` `sources/` (`begonia-audio`,
+    `begonia-camera`, `begonia-config`, `begonia-fp`, `begonia-gps`,
+    `begonia-modem`, `begonia-support`, `begonia-vcodec`, `begonia-vpu`,
+    `begonia-wifi`, `packages`, `README.md`); kept
+    `sources/begonia-audio/tests/ucm-check.sh`; removed
+    `README-darkonline.md`.
+  - `sources/packages/firmware-xiaomi-begonia/APKBUILD` `pkgrel 0 -> 2` (with
+    a comment) so it supersedes the old local `r1` that installed the Tianma
+    blob under the CSOT name; the old `r0`/`r1` apks and the old
+    `begonia-support` apk were removed from the package cache.
+  - `scripts/stage-begonia-support.sh`: dropped the three `put ... fmapp/...`
+    lines (the package installs the app now). `scripts/check-rootfs.sh`:
+    checks both blobs (CSOT and Tianma).
+  - `build.sh`: in the support staging step it deletes the
+    `begonia-fm-radio` dependency from the staged `begonia-support`
+    APKBUILD; Cheip OS has no Plasma/Kirigami desktop, so `begonia-fm-radio`
+    is not built; `fm_tool` and the `fm-radio` CLI stay.
+  - README, `device.json` notes, `kernel/README.md` and this file updated
+    (numbering `0001`-`0150`, base `v0.126.145`, tag tarball, no overlay,
+    both blobs). `works` and `missing` in `device.json` unchanged: nothing
+    new tested on the phone yet.
+- Validation before the build: all 150 patches apply in order to the pristine
+  `linux-6.16.4-r0` tarball (applied 150, failed 0; `nvt_ts_firmware_for_panel`
+  and `POWER_OFF_PREPARE` present, retry and clamp present); sha512sums of
+  the kernel APKBUILD 152/152 ok (tarball checked separately against
+  `d65e1b...`); `sh -n`/`bash -n` of `build.sh`, stage and check-rootfs ok;
+  `tools/device_check.py devices/xiaomi-begonia` ok.
+- Build of kernel `r127` (image `r127`), 2026-12-29 20:23: OK
+  (`firmware-xiaomi-begonia` `r2`, `iio-sensor-proxy` `r54`, kernel `r127`).
+  `begonia-support` had to be rebuilt: after removing the old apks from the
+  package cache, `pmbootstrap build begonia-support` stopped with
+  `cyclical build dependency: can't build begonia-support, no binary package
+  for begonia-support` (its `depends` pins its own subpackage
+  `begonia-support-firmware=$pkgver-r$pkgrel`). Workaround: build once from
+  the staged APKBUILD with that one line removed, restore the APKBUILD and
+  build again; the final `begonia-support-0.109.128-r0.apk` has
+  `depend = begonia-support-firmware=0.109.128-r0` and no
+  `begonia-fm-radio`.
+- `pmbootstrap -y install --password 123456 --add cheip-device-xiaomi-begonia`
+  (20:26) OK; rootfs check `scripts/check-rootfs.sh --strict-firmware`:
+  PASS=107 FAIL=0 WARN=0, both touch blobs present
+  (`nt36672a_begonia_csot.bin.zst` and `nt36672a_begonia_tianma.bin.zst`,
+  `10-touch-firmware.files` lists both). Installed: kernel `6.16.4-r127`,
+  `device-xiaomi-begonia` `6-r4`, `cheip-device-xiaomi-begonia` `0.1.0-r10`,
+  `begonia-support` `0.109.128-r0`, `firmware-xiaomi-begonia` `20260617-r2`,
+  `libcamera` `r66`, `iio-sensor-proxy` `r54`, `modemmanager` `r50`; mesa
+  came from the binary repo as `26.3.3-r1` (newer than the local `r54`
+  build, as the install warning says).
+- Copied `boot-r127.img` and `xiaomi-begonia-r127.img` to the workspace root
+  and flashed the pair in fastboot (serial v8ivduha55lvx8cq): boot OK,
+  userdata 15/15 sparse OK (113 s), reboot OK.
+- Phone booted `6.16.4 #128-postmarketos-mediatek-mt6785` (r127); SSH on
+  `user@172.16.42.1`; `cheip-shell` and `graphical.target` active,
+  `card0-DSI-1` connected. `cmdline` has `LCM_name=NONE` and
+  `androidboot.bootreason=PMIC_cold_reboot`; `/proc/device-tree/chosen/atag,videolfb`
+  carries `tianma_fhd_nt36672a_dsi_vdo_lcm_drv`. The driver
+  `novatek-nvt-ts-spi` is bound to `spi2.0` and input2 is `spi2.0`. Touch
+  on r127 is not confirmed by the user yet.
+- pstore: on the first r127 boot `/var/lib/pstore-archive/20861224-211544`
+  (phone RTC reads 2086-12-24) held the console of the boot before flashing;
+  it ends with `systemd-shutdown` and `reboot: Restarting system` at 370 s
+  (no power-off lines, nothing about the loop). `/sys/fs/pstore` was empty
+  after archiving. To reproduce the unplugged power off on r127 the script
+  `/tmp/arm23b.sh` was left running on the phone (waits for
+  `mt6360-chg.1.auto/online` = 0, sleeps 2 s, `sync`, `/sbin/poweroff -f`);
+  user test pending.

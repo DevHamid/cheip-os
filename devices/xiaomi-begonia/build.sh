@@ -26,9 +26,9 @@
 #   BEGONIA_BUILD_FIRMWARE=1  Copy firmware-xiaomi-begonia from sources/packages/
 #                             into $APORTS/device/testing by INJECTION. It pins
 #                             mt6785-mainline/firmware commit ea59e1c (pkgver
-#                             20260617) and installs the Tianma blob under the
-#                             CSOT filename the DTB asks for (the manual test
-#                             that worked on the phone; patch 0132 was reverted).
+#                             20260617) and installs both touch firmwares,
+#                             CSOT and Tianma; kernel 0137-0139 pick the one of
+#                             the panel the bootloader reports.
 #                             No blob is in this repo: abuild downloads it.
 #                             Default 1. Set =0 to skip.
 #   BEGONIA_FW_DIR=<dir>      Optional LOCAL folder (outside git!) with
@@ -37,27 +37,28 @@
 #                             proprietary blobs.
 #
 # Sources come from darkonline/nura-xiaomi-begonia: beta 0.109.128 was the
-# base and 2026-12-28 merged tag v0.120.136 (kernel patches 0129-0136,
-# extmod 20261228, libcamera r66, SCO/BTCVSD tools). Repo code MIT,
-# kernel/modules GPL-2.0-only.
+# base, 2026-12-28 merged tag v0.120.136 and 2026-12-29 merged tag v0.126.145
+# (kernel patches 0137-0145: touch firmware per panel, Tianma panel, 64 MP
+# camera, CAMSV, AK09918, USB PD; extmod 20261229; packages synced). Repo
+# code MIT, kernel/modules GPL-2.0-only.
 set -e
 
 D=$(dirname "$(readlink -f "$0")")
 APORTS=${1:-$(pmbootstrap config aports)}
 
-# Kernel source pinned to tag 6.16.4-r0, commit 203a993f86cdd71d2936ee0f301f733f5a15afcd.
+# Kernel source pinned to tag 6.16.4-r0 (same archive as darkonline v0.126.145).
 # The sha512 below must match pmaports/linux-postmarketos-mediatek-mt6785/APKBUILD.
-KERNEL_COMMIT=203a993f86cdd71d2936ee0f301f733f5a15afcd
-KERNEL_TARBALL="linux-$KERNEL_COMMIT.tar.gz"
-KERNEL_SHA512=c54b865b4de21b44d056083f29b6023546a449ec26be84c085679d1a16f291a18a20e6bd483daa039e96cbe5e9faa78a30c777056b2df444da40a6c9d7d37f5b
-KERNEL_URL="https://gitlab.postmarketos.org/mt6785-mainline/linux/-/archive/$KERNEL_COMMIT/$KERNEL_TARBALL"
+KERNEL_TAG=6.16.4-r0
+KERNEL_TARBALL="linux-$KERNEL_TAG.tar.gz"
+KERNEL_SHA512=d65e1b9fb3950b6535bbe8b901809f2ff790f52adadb3f0a6e1bb48c0b39949ef49e08bd9e5ba9f5f632a0ad1cd18abba5d8316d33ad1ebc887fce59a0a94489
+KERNEL_URL="https://gitlab.postmarketos.org/mt6785-mainline/linux/-/archive/$KERNEL_TAG/$KERNEL_TARBALL"
 
 verify_kernel_tarball() {
 	cache="${WORK:-$HOME/.local/var/pmbootstrap}/cache_distfiles"
 	mkdir -p "$cache"
 	tb="$cache/$KERNEL_TARBALL"
 	if [ ! -f "$tb" ]; then
-		echo "Fetching kernel tarball $KERNEL_COMMIT" >&2
+		echo "Fetching kernel tarball $KERNEL_TAG" >&2
 		part="$tb.part"
 		rm -f "$part"
 		if command -v curl >/dev/null 2>&1; then
@@ -78,7 +79,7 @@ verify_kernel_tarball() {
 		rm -f "$tb"
 		exit 1
 	fi
-	echo "Kernel tarball sha512 OK ($KERNEL_COMMIT)" >&2
+	echo "Kernel tarball sha512 OK ($KERNEL_TAG)" >&2
 }
 TESTING="$APORTS/device/testing"
 MAIN="$APORTS/main"
@@ -92,8 +93,9 @@ if [ -d "$D/device-xiaomi-begonia" ]; then
 	cp -r "$D/device-xiaomi-begonia" "$TESTING/"
 fi
 
-# 2. Kernel package (Linux 6.16.4 + 140 patch files (0001- to 0140-, consecutive;
-#    0129-0136 from darkonline v0.120.136, 0137-0140 ours) + out-of-tree extmod tarball)
+# 2. Kernel package (Linux 6.16.4 + 150 patch files (0001- to 0150-, consecutive;
+#    0001-0145 from darkonline v0.126.145, 0146-0150 ours: touch retry/clamp and
+#    the MT6359 power-off series) + out-of-tree extmod tarball 20261229)
 rm -rf "$K"
 cp -r "$D/pmaports/linux-postmarketos-mediatek-mt6785" "$TESTING/"
 cp "$D/kernel/config-postmarketos-mediatek-mt6785.aarch64" "$K/"
@@ -110,6 +112,10 @@ if [ "${BEGONIA_BUILD_SUPPORT:-1}" = "1" ]; then
 
 	rm -rf "$BS_PKG"
 	cp -r "$D/sources/begonia-support" "$BS_PKG"
+	# Cheip OS has no Plasma/Kirigami desktop: do not pull Artur's
+	# begonia-fm-radio app package (Kirigami/Qt) into the image. fm_tool and
+	# the fm-radio CLI from begonia-wifi are still staged.
+	sed -i '/^[[:space:]]*begonia-fm-radio$/d' "$BS_PKG/APKBUILD"
 
 	# Helpers need aarch64-linux-gnu-gcc on the host (not installed by the
 	# workflow runner by default). Never fail silently: stage without
@@ -183,14 +189,13 @@ if [ "${BEGONIA_BUILD_PATCHED:-1}" = "1" ]; then
 	fi
 fi
 
-# 4b. (default on) Tianma touch firmware overlay. Pins firmware-xiaomi-begonia to
-# mt6785-mainline/firmware commit ea59e1c (the one with
-# novatek/nt36672a_begonia_tianma.bin.zst) and installs the Tianma blob as
-# nt36672a_begonia_csot.bin.zst (the filename the DTS asks for): this is the
-# manual initramfs test that worked on the phone (touch went from ghosting /
-# dead edges to working well). Patch 0132 (DTS asking for the Tianma name) was
-# reverted because the packaged variant never made the touch work. The tarball
-# is fetched by abuild and checked by sha512; no proprietary blob is stored here.
+# 4b. (default on) Touch firmware package. Artur's firmware-xiaomi-begonia pins
+# mt6785-mainline/firmware commit ea59e1c and installs both blobs (CSOT and
+# Tianma); kernel 0137-0139 ask for both in the DTS and pick the firmware of
+# the panel the bootloader reports in /chosen/atag,videolfb (the old Cheip
+# overlay that installed the Tianma blob under the CSOT name is gone). The
+# tarball is fetched by abuild and checked by sha512; no proprietary blob is
+# stored here.
 if [ "${BEGONIA_BUILD_FIRMWARE:-1}" = "1" ] && [ -d "$D/sources/packages/firmware-xiaomi-begonia" ]; then
 	rm -rf "$TESTING/firmware-xiaomi-begonia"
 	cp -r "$D/sources/packages/firmware-xiaomi-begonia" "$TESTING/firmware-xiaomi-begonia"

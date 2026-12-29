@@ -340,7 +340,8 @@ else
 	bad "kernel module missing: snd-soc-mt6359.ko"
 fi
 check_firmware /lib/firmware/tfa98xx.cnt
-check_file f /lib/firmware/novatek/nt36672a_begonia_csot.bin.zst "touch firmware (Tianma under CSOT name)"
+check_file f /lib/firmware/novatek/nt36672a_begonia_csot.bin.zst "touch firmware (CSOT panel)"
+check_file f /lib/firmware/novatek/nt36672a_begonia_tianma.bin.zst "touch firmware (Tianma panel)"
 check_file f /usr/share/mkinitfs/files/10-touch-firmware.files "mkinitfs touch firmware list"
 
 section "cheip units and files"

@@ -1,14 +1,9 @@
-# begonia: same package as pmaports device/testing/firmware-xiaomi-begonia,
-# pinned to mt6785-mainline/firmware commit ea59e1c1 (pkgver 20260617) which has
-# the Tianma blob. The touch firmware file is installed at the CSOT name that
-# the device tree asks for (nt36672a_begonia_csot.bin), with the Tianma
-# binary inside: this is exactly the manual test that worked on the phone
-# (touch went from ghosting/dead edges to working well). Patch 0132 (which
-# pointed the DTS at the Tianma name) was reverted; the DTS asks for CSOT.
 maintainer="Dinolek <git@dinolek.me>"
 pkgname=firmware-xiaomi-begonia
 pkgver=20260617
-pkgrel=1
+# pkgrel 2: supersedes the local r1 overlay that installed the Tianma blob
+# under the CSOT name (replaced by Artur's package with both blobs).
+pkgrel=2
 pkgdesc="Firmware for Xiaomi Redmi Note 8 Pro"
 subpackages="
 	$pkgname-touchscreen
@@ -32,15 +27,16 @@ package() {
 touchscreen() {
 	pkgdesc="Xiaomi Redmi Note 8 Pro touchscreen firmware"
 
-	# Tianma blob under the CSOT filename the DTB requests (proven on the phone;
-	# the 0132 DTS rename was never confirmed and the touch stopped working).
-	install -Dm644 "$builddir/novatek/nt36672a_begonia_tianma.bin.zst" \
-		"$subpkgdir/usr/lib/firmware/novatek/nt36672a_begonia_csot.bin.zst"
+	# one firmware per display panel; the kernel picks the one of the
+	# panel the bootloader reports
+	install -Dm644 "$builddir/novatek/nt36672a_begonia_csot.bin.zst" \
+		"$builddir/novatek/nt36672a_begonia_tianma.bin.zst" -t \
+		"$subpkgdir/usr/lib/firmware/novatek/"
 	install -Dm644 "$srcdir/10-touch-firmware.files" -t \
 		"$subpkgdir/usr/share/mkinitfs/files/"
 }
 
 sha512sums="
 04f292b5e0ead2aea94a40e49816f9b7185e5edf9267a692787f6d91de2c59ff66054af839dc77ea0982a3309610076c8950393a3a29602d543821638da30c89  firmware-ea59e1c147b9d3af81590d599eefe8f988e15f11.tar.gz
-66916979325c0fd382564dcfefc30491dfd416a258da5a04bb8aacf4b8ca9a1a3bfefad6c2d0279f979ca9ef6ce5eb2fe47447a7762d0fcadbf85a7af5198298  10-touch-firmware.files
+a6eed45f75f67a504dcfd7157ab68353a92e883dc7dafe8e2f2a33fd7bd6e92e13360436151eca1bccc989b912f63b84539219465ce7cc09937f9a900f2bd389  10-touch-firmware.files
 "

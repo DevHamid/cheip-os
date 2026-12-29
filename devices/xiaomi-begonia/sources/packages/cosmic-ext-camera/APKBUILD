@@ -2,7 +2,7 @@
 # libcamera 0.8 (temp/libcamera with the begonia patches).
 pkgname=cosmic-ext-camera
 pkgver=1.12.0
-pkgrel=7
+pkgrel=15
 pkgdesc="Modern camera app for Linux desktops and phones"
 url="https://github.com/cosmic-utils/cosmic-ext-camera"
 arch="aarch64"
@@ -81,13 +81,17 @@ build() {
 		local cxx="$(echo /usr/include/c++/* | cut -d" " -f1)"
 		export BINDGEN_EXTRA_CLANG_ARGS="--target=$CHOST -resource-dir $(echo "$llvm"/clang/* | cut -d" " -f1) -isystem $cxx -isystem $cxx/$CHOST"
 	fi
-	cargo build --release --frozen
+	# An explicit --target: without it the crossdirect cargo wrapper copies
+	# the whole target/$CTARGET/release tree (4.4 GB, 18k files) to
+	# target/release after the build, under QEMU, on every build (26.12.2026:
+	# 15 minutes of the PC's disk seeking hard).
+	cargo build --release --frozen --target="$CTARGET"
 }
 
 package() {
-	just rootdir="$pkgdir" install
+	just rootdir="$pkgdir" bin-src="$CARGO_TARGET_DIR/$CTARGET/release/camera" install
 }
 sha512sums="
 683eb23188a54b7e4eecdc7e27fb76e5445421d2590ec4989628783182eb3a85bb4520bd917ef7781d691270971164461ea778af9b67576c650afe2569b266fd  cosmic-ext-camera-1.12.0.tar.gz
-ec2a88677b07947c8ccd28d468d0a56e2211742ac4d18e4ae23bc64a82c0005a8553dabae87508332486a5f386a604a2a1cc7274f1a3ee85bf1b5d880909c236  0001-lens-group.patch
+31d1a168b0c8e28a6de34f3db9a158c6107273a544ded75a9ed09cabc9328ef33a30d713843a5bd41289ccddf4a5f221c349fdb6a0d13ffced167b3d2b31c92d  0001-lens-group.patch
 "

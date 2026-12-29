@@ -15,6 +15,11 @@
 # fw_name, default "tfa98xx.cnt"; mono.cnt is not loaded by anyone), the
 # snd_soc_tfa98xx module and its fw_name / speaker_att parameters (module
 # default 10, stock Android container 4) and a bounded dmesg excerpt.
+# Controls are checked with "amixer controls" (ctl API, full kcontrol names),
+# not with "amixer scontrols": the simple mixer strips the " Volume"/" Switch"
+# suffix ("Headset Volume" would show up as "Headset") and only lists
+# iface=MIXER controls, while the snd_jack kctls are iface=CARD read-only
+# booleans (Headphone Jack, Headset Mic Jack). Values are read with "cget".
 CARD=0
 TONE=0
 [ "${1:-}" = "--tone" ] && TONE=1
@@ -115,9 +120,9 @@ else
 fi
 
 echo '=== mixer controls ==='
-SC=$(amixer -c$CARD scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\(.*\)',.*/\1/p")
-if [ -z "$SC" ]; then
-	bad "amixer -c$CARD scontrols returned no controls"
+CTL=$(amixer -c$CARD controls 2>/dev/null)
+if [ -z "$CTL" ]; then
+	bad "amixer -c$CARD controls returned no controls"
 else
 	LIST='ADDA_DL_CH1 DL1_CH1
 ADDA_DL_CH2 DL1_CH2
@@ -145,16 +150,25 @@ Headset Mic Jack'
 	IFS='
 '
 	for c in $LIST; do
-		if printf '%s\n' "$SC" | grep -Fxq "$c"; then ok "control $c"; else bad "control missing: $c"; fi
+		if printf '%s\n' "$CTL" | grep -Fq ",name='$c'"; then ok "control $c"; else bad "control missing: $c"; fi
 	done
 	IFS=$OLDIFS
 fi
 
 echo '=== current values ==='
+show_val() {
+	label=$1
+	shift
+	out=$(amixer -c$CARD cget "$@" 2>&1)
+	v=$(printf '%s\n' "$out" | sed -n 's/^ *: values=/values=/p' | head -n 1)
+	[ -n "$v" ] || v=$(printf '%s\n' "$out" | tr '\n' ' ' | cut -c1-140)
+	printf '%s: %s\n' "$label" "$v"
+}
 for c in 'ADDA_DL_CH1 DL1_CH1' 'I2S3_CH1 DL1_CH1' 'I2S3_CH1 DL1_CH2' 'I2S3_CH1 Shift' 'RCV Mux' 'HP Mux' 'DAC In Mux' 'MISO0_MUX' 'ADC_L_Mux' 'PGA_L_Mux' 'Handset Volume' 'Headset Volume' 'PGA1 Volume'; do
-	printf '%s: ' "$c"
-	amixer -c$CARD sget name="$c" 2>&1 | tr '\n' ' ' | cut -c1-140
-	echo
+	show_val "$c" "name='$c'"
+done
+for c in 'Headphone Jack' 'Headset Mic Jack'; do
+	show_val "$c" "iface=CARD,name='$c'"
 done
 
 if [ "$TONE" = 1 ]; then

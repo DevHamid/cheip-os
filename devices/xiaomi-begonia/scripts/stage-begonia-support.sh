@@ -99,9 +99,6 @@ put 755 "$W/dist/begonia-regdom.sh" /usr/lib/begonia-wifi
 put 755 "$W/dist/50-begonia-wifi-powersave" /etc/NetworkManager/dispatcher.d
 put 755 "$W/dist/52-begonia-wifi-prefer" /etc/NetworkManager/dispatcher.d
 put 755 "$W/dist/fm-radio" /usr/bin
-put 755 "$W/fmapp/begonia-fm-radio" /usr/bin
-put 644 "$W/fmapp/org.begonia.FmRadio.desktop" /usr/share/applications
-put 644 "$W/fmapp/org.begonia.FmRadio.svg" /usr/share/icons/hicolor/scalable/apps
 put 644 "$W/dist/70-begonia-fm.rules" /etc/udev/rules.d
 for u in begonia-wmt begonia-wifi begonia-bt begonia-regdom; do
 	put 644 "$W/dist/$u.service" /etc/systemd/system
