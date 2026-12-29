@@ -76,6 +76,7 @@ impl KeyBook {
     }
 
     /// One EV_KEY event from device `dev`. `now_ms` is [`mono_ms`].
+    #[cfg(feature = "native")]
     pub fn feed(&mut self, dev: usize, code: u16, value: i32, now_ms: u64) -> Step {
         use crate::evdev_lite::{KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
         let mut step = Step::default();
@@ -153,6 +154,13 @@ impl KeyBook {
             _ => {}
         }
         step
+    }
+
+    /// Web demo: the hardware keys live on /dev/input, so there is nothing to
+    /// feed and no press is ever reported.
+    #[cfg(not(feature = "native"))]
+    pub fn feed(&mut self, _dev: usize, _code: u16, _value: i32, _now_ms: u64) -> Step {
+        Step::default()
     }
 
     /// The long-press timer for press `id` came due: still held and unused?
