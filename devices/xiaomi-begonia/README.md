@@ -31,8 +31,11 @@ and the updated packages and services. My touch and power-off patches are
 now `0146`-`0150`: 150 consecutive patches (`0001`-`0150`) and the kernel
 APKBUILD is `r127`. Kernel `6.16.4-r127` was built and flashed on
 2026-12-29 (image `r127`): the phone boots it, SSH works and the Cheip
-session is active; touch and power off on r127 are still to be confirmed
-on the phone. Image `r122` had the old numbers (`0137`-`0141`). The full log
+session is active; power off on r127 is confirmed without a cable (the menu
+Power off and a watchdog that runs `poweroff -f` after unplugging cut power
+and the next cold boot took 41-42 s, no Redmi logo loop; see PROGRESS.md);
+touch on r127 is still to be confirmed on the phone. Image `r122` had the
+old numbers (`0137`-`0141`). The full log
 of what I tried is in [PROGRESS.md](PROGRESS.md).
 
 <p>
@@ -73,8 +76,16 @@ of what I tried is in [PROGRESS.md](PROGRESS.md).
   `poweroff` takes the phone off Linux and off USB. On `r122` without a
   cable the PMIC cut power right after the PWRHOLD log, but the next boot
   stayed in a loop at the Redmi logo (user report); the phone went to
-  fastboot and came back to Linux with a cable. Cause not found yet, so
-  `poweroff` stays in `missing`.
+  fastboot and came back to Linux with a cable. On `r127` (2026-12-29)
+  the loop did not reproduce: three unplugged power offs cut power and the
+  next cold boots reached the Cheip session in 41-42 s. The menu Power off
+  failed for a different reason: `cheip-helper` (part of Cheip OS, not the
+  device; reported to Buffy as B10) runs `killall5` from a detached worker
+  inside the cgroup of `cheip-shell.service`, so systemd killed the worker
+  when the shell died, before it remounted and called `poweroff -f`.
+  `cheip-shell.service` in this package now sets `KillMode=process` so the
+  worker survives; the user confirmed the menu Power off without a cable
+  on `r127`. Remove that workaround when `cheip-helper` is fixed.
 - Old touch notes (kept for history, with the numbers I used then: they
   were `0137`/`0138` in image `r122` and are `0146`/`0147` now): it delivers
   events, but it is not usable yet with the CSOT touch
@@ -244,8 +255,10 @@ stays consecutive (image `r122` has them as `0137`-`0141`, image `r120` as
   charger the prepare handler waits up to 1.1 s for the PMIC to cut power.
   Built as `r122` and flashed: with a charger it takes the phone off Linux
   and USB; without one the PMIC cut power right after the PWRHOLD log, but
-  the next boot stayed in a loop at the Redmi logo (user report). Cause not
-  found yet; `poweroff` stays in `missing`.
+  the next boot stayed in a loop at the Redmi logo (user report). On `r127`
+  (2026-12-29) the loop did not reproduce (three cold boots of 41-42 s) and
+  the menu Power off works without a cable with `KillMode=process` in
+  `cheip-shell.service` (workaround for `cheip-helper` B10; see PROGRESS.md).
 
 ## Build
 
@@ -302,10 +315,10 @@ device folder and needs its own pull request.
     `r120`) clamps the edges.
   - Power-off patches `0148`-`0150` (`0139`-`0141` in image `r122`,
     `0133`/`0134` in image `r120`; full vendor MT6359 sequence in the
-    sys-off prepare handler and the TOPRGU charger reset; with a cable the
-    phone leaves Linux and USB, without one the next boot looped at the
-    Redmi logo and the cause is not found yet, so `poweroff` stays in
-    `missing`).
+    sys-off prepare handler and the TOPRGU charger reset) and the
+    `KillMode=process` workaround in `cheip-shell.service` for the menu
+    Power off until `cheip-helper` (B10) is fixed; confirmed on the phone
+    with image `r127` without a cable (2026-12-29).
   - Merging Artur's `v0.120.136` (2026-12-28) and `v0.126.145`
     (2026-12-29): keeping every patch consecutive (`0001`-`0150`), the
     extmod `20261228` and `20261229` swaps, the updated packages and

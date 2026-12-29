@@ -19,6 +19,16 @@ StandardOutput=append:/var/log/cheip-shell.log
 StandardError=append:/var/log/cheip-shell.log
 Restart=on-failure
 RestartSec=2
+# Workaround for the "power off" case of cheip-helper (B10, reported to
+# Buffy, not fixed yet): cheip-helper runs its killall5 / umount / remount /
+# poweroff -f script in a setsid worker inside this service's cgroup. With
+# the default KillMode=control-group systemd killed that worker when
+# cheip-shell died in the killall5, before it remounted and called
+# poweroff -f, and the phone stayed on a console with the shell dead. With
+# KillMode=process the worker survives and the menu Power off works (tested
+# on r127 on 2026-12-29 without a cable). Remove this once cheip-helper
+# starts its worker in its own transient unit.
+KillMode=process
 
 [Install]
 WantedBy=graphical.target

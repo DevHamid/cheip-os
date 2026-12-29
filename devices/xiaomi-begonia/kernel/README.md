@@ -120,8 +120,12 @@ them as `0137`-`0141`, image `r120` as `0129`, `0131`, `0133` and
   (`PWRHOLD write ret=0, PPCCTL0=0x0 RTC_BBPU=0x3` is the last line of the
   console), but the next boot stayed in a loop at the Redmi logo (user
   report). The phone went to fastboot and came back to Linux with a cable
-  (`androidboot.bootreason=PMIC_cold_reboot`). Cause not found yet; power off
-  stays in `missing`.
+  (`androidboot.bootreason=PMIC_cold_reboot`). On `r127` (2026-12-29) the
+  same patch cut power three times without a cable and the next cold boots
+  (`androidboot.bootreason=PowerKey`) reached the session in 41-42 s, no
+  loop. The menu Power off needed `KillMode=process` in
+  `cheip-shell.service` (workaround for `cheip-helper` B10); see
+  `../PROGRESS.md`.
 
 ## Touch history (Tianma unit)
 

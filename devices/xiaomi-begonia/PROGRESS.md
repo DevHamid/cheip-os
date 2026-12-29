@@ -489,3 +489,65 @@ Everything else is marked pending. Dates are 2026.
   `/tmp/arm23b.sh` was left running on the phone (waits for
   `mt6360-chg.1.auto/online` = 0, sleeps 2 s, `sync`, `/sbin/poweroff -f`);
   user test pending.
+
+## Power off confirmed on r127 and menu workaround (2026-12-29)
+
+- Tested unplugged power off on r127 (kernel `6.16.4-r127`, image r127)
+  with a watchdog script on the phone (`/tmp/arm24.sh`, log to
+  `/var/log/pw-watchdog.log` and `/dev/kmsg`): it waits for
+  `mt6360-chg.1.auto/online` = 0, sleeps 2 s, `sync`, then runs
+  `/sbin/poweroff -f`. Three runs (phone clock 2086-12-24):
+  - 21:33:14 unplug, cut around 21:33:18. `console-ramoops-0` (archived
+    as `/var/lib/pstore-archive/20861224-213335`) shows the MT6359
+    sequence (RTC_BBPU 0x3, sdn_ret=0, `dropping PWRHOLD`,
+    `PWRHOLD write ret=0, PPCCTL0=0x0 RTC_BBPU=0x3`) and nothing after;
+    the still-powered message did not print, so the PMIC cut power.
+  - 21:42:56 unplug, cut around 21:43:00; no pstore dump survived that
+    cold boot.
+  - 21:54:49 unplug; `/var/log/pw-watchdog.log` ends at
+    `21:54:51 lanzando /sbin/poweroff -f` and nothing was written after
+    it, so the cut came right there.
+- The following cold boots all had `androidboot.bootreason=PowerKey`
+  (the user pressed Power). `Startup finished` was 5.2-5.7 s kernel +
+  36.1-36.3 s userspace = 41-42 s, and they reached the Cheip session
+  with no loop at the Redmi logo; the loop seen on r122 (user report) did
+  not reproduce on r127. The phone RTC is behind after power off (it
+  reads 2086-12-24 and the journal clock is off at the start of each
+  boot).
+- Menu Power off (Cheip OS shell): the kernel is not the problem there.
+  `cheip-helper` (part of Cheip OS, B10, reported to Buffy) runs
+  `setsid sh -c "... killall5 -15; sleep 1; killall5 -9; sync; umount -a -r;
+  mount -o remount,ro /; sync; $how -f"` from the `cheip-shell.service`
+  cgroup, which by default has `KillMode=control-group`. When
+  `cheip-shell` died in the `killall5`, systemd stopped the unit and
+  killed the rest of the cgroup, worker included, before `umount` /
+  `remount ro` / `poweroff -f`; the phone stayed on a console with the
+  shell dead. Evidence: `journalctl -b -1` of the 21:16:27 attempt
+  (`cheip-helper power off`, journald SIGTERM from killall5 PID 34725,
+  `cheip-shell.service: Deactivated successfully` 1 s later, no shutdown
+  lines), a root repro outside the cgroup (`/tmp/cheip_apagado_test.sh`:
+  the setsid worker survives `killall5`, `umount -a -r` rc 32,
+  `mount -o remount,ro /` rc 0), and `systemd-run --unit=killtest` with
+  `systemctl kill`: the `setsid sleep 300` died; with
+  `--property=KillMode=process` it survived.
+- Workaround on the phone: drop-in
+  `/etc/systemd/system/cheip-shell.service.d/10-killmode.conf` with
+  `[Service] KillMode=process` and `daemon-reload`. The cgroup of
+  `cheip-shell.service` holds only `cheip-shell`, the session
+  `dbus-daemon` and `xdg-permission-store` (the compositor is
+  outside), so the risk is low. The user tried the menu Power off without
+  a cable and confirmed it works ("si, ya va"). Afterwards the phone was
+  off or unplugged and SSH did not answer, so the journal of that attempt
+  was not read. The real fix belongs in `cheip-helper` (start the worker
+  in its own transient unit, or use `systemctl --no-block poweroff -f` /
+  `busybox poweroff -f` instead of killall5); remove the workaround then.
+- Repo (device package `pkgrel` 12): `pkg/cheip-shell.service` sets
+  `KillMode=process` with a comment pointing to B10, `pkg/APKBUILD` has
+  the new sha512, and `device.json`, `README.md` and
+  `kernel/README.md` describe the r127 result. Not tested yet: touch on
+  r127 (driver bound, user confirmation pending) and the charger reset to
+  charger mode on r127 (`TOPRGU` reset "charger" 100 ms after PWRHOLD
+  when the cable is connected). After `poweroff -f` the rootfs stays
+  read-write and the next boot logs `Found left-over process ...
+  cheip-pre-begon`; `echo 123456 | sudo -S busybox reboot -f` recovers
+  a stuck console.
