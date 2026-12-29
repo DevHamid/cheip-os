@@ -649,8 +649,11 @@ fn hotspot_on(st: &State) -> bool {
 /// from mmcli; a second slot that the firmware sees but MM does not expose
 /// (some firmware answers QMI error 94 to the slot-status message) is
 /// shown as detected with no registration, which is the truth about it.
-fn sim_rows(carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
+/// A present non-active slot offers the active-SIM switch: the UIM
+/// Change Provisioning Session operation the firmware honours.
+fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
     let mut v = vec![h("SIM")];
+    let i = ui.global::<Icons>();
     let slots = sys::sim_slots().unwrap_or_default();
     if slots.len() >= 2 {
         for s in &slots {
@@ -672,6 +675,19 @@ fn sim_rows(carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
                 format!("{card}, no ModemManager registration")
             };
             v.push(val("", &title, &sub));
+            // the active-SIM switch: offered on the non-active slot that has a
+            // card, when the switch helper is installed. This is the one write
+            // this firmware honours (it rejects the physical-slot operation MM
+            // needs); the helper drops data, moves the primary-GW provisioning
+            // session, reads it back and reconnects.
+            if !exposed && s.card == "present" && sys::has_sim_switch() {
+                v.push(act(
+                    &format!("act:simswitch:{}", s.slot),
+                    &format!("Use SIM {} for calls & data", s.slot),
+                    "Switch the active SIM to this card",
+                    i.get_sim_f(),
+                ));
+            }
         }
     } else {
         v.push(val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { carrier }));
@@ -712,7 +728,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 // no modem (or no Wi-Fi chip): the switch could only lie, so it is shown off with the reason
                 if st.modem_ok && sys::has_wifi() { sw("x:hotspot", "Hotspot", "Share this phone's data over Wi-Fi", hotspot_on(st)) } else { off("Hotspot", "Needs mobile data and a Wi-Fi chip") },
             ]);
-            v.extend(sim_rows(&carrier, &signal, &state));
+            v.extend(sim_rows(ui, &carrier, &signal, &state));
             ("Network & internet".into(), v)
         }
         "devices" => {
@@ -1583,6 +1599,21 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             if s.live && !busy_now() {
                 busy_then("act:wifirestart", || {
                     Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { crate::system::dev_str("Wi-Fi did not come back: restart the phone") }.to_string())
+                });
+            }
+        } else if let Some(n) = key.strip_prefix("act:simswitch:") {
+            // switch the active data/voice SIM to the tapped slot. The helper
+            // drops the data bearer, moves the UIM primary-GW provisioning
+            // session (the one operation the firmware honours), reads it back,
+            // and re-establishes data. Toast the summary; the status bar and
+            // the SIM rows refresh through the sim-slots background loop.
+            if s.live && !busy_now() {
+                let n: u8 = n.parse().unwrap_or(0);
+                busy_then(key.as_str(), move || {
+                    Some(match sys::sim_switch_slot(n) {
+                        Ok(r) => r.lines().next().unwrap_or("SIM switched").to_string(),
+                        Err(e) => e,
+                    })
                 });
             }
         } else if let Some(v) = key.strip_prefix("navbtn:") {

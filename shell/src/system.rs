@@ -972,6 +972,53 @@ pub fn refresh_sim_slots() {
     *SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()) = slots;
 }
 
+/// The active-SIM switch helper, shipped by the wayne device package. The
+/// shell uses it to move the UIM primary-GW provisioning session (the data +
+/// voice subscription) to the other populated USIM slot — the one operation
+/// this firmware honours (it answers QMI error 94 to the physical-slot
+/// messages ModemManager's multi-SIM path is built on).
+const SIM_SWITCH_HELPER: &str = "/usr/libexec/cheip/wayne-sim-switch";
+
+/// True when the active-SIM switch helper is installed on this device.
+pub fn has_sim_switch() -> bool {
+    Path::new(SIM_SWITCH_HELPER).exists()
+}
+
+/// True when a switch is currently possible (at least two present USIMs with
+/// a readable application). Read-only; runs the helper's can-switch mode.
+pub fn can_switch_sim() -> bool {
+    if !has_sim_switch() {
+        return false;
+    }
+    Command::new("sh")
+        .arg("-c")
+        .arg(format!("timeout 8 {SIM_SWITCH_HELPER} can-switch"))
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+/// Switch the active data/voice SIM to the given slot (1-based). Returns the
+/// helper's report on success (the new SIM status) or the failure message.
+/// This is the single modem write; it drops the data bearer, moves the UIM
+/// primary-GW provisioning session, reads it back, and re-establishes data.
+pub fn sim_switch_slot(slot: u8) -> Result<String, String> {
+    if !has_sim_switch() {
+        return Err("SIM switching is not available on this device".into());
+    }
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(format!("timeout 45 {SIM_SWITCH_HELPER} switch {slot} 2>&1"))
+        .output()
+        .map_err(|e| format!("could not run the SIM switch helper: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(text)
+    }
+}
+
 /// Parses the slot-helper text into one SimSlot per card the firmware
 /// reported. The prose (notes, the ModemManager echo) is ignored. The
 /// primary/secondary GW lines come before the slot blocks, so the GW is
