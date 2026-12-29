@@ -236,9 +236,54 @@ stay outside the repository; build details are in `mainline/README.md`.
   `su -c id` = root).
 - The DTS, defconfig, panel driver, `mtk_dsi` log line and the v1.3.17
   `chipone_tddi` driver now live in `mainline/` as patches 0001 to 0005
-  (0003 panel, 0004 raw RX log, 0005 touch driver). They apply clean on
-  `00bf501...` plus the 13 dandelion patches and reproduce the tested
-  build tree.
+  (0003 panel, 0004 DSI readback fix since v25, 0005 touch driver).
+  They apply clean on `00bf501...` plus the 13 dandelion patches and
+  reproduce the tested tree.
+
+## v25: DCS readback on MT6765 (2026-12-29)
+
+- With the display working in v24 the DCS reads still returned 0 bytes.
+  I read the stock `DSI_dcs_read_lcm_reg_v2()` (MT6765 dispsys
+  `ddp_dsi.c`) again: for every read it queues two command-queue
+  entries, first a set-maximum-return-size entry (DCS 0x37, Data0 =
+  min(rx_len, 10), Data1 = 0) and then the read instruction, with queue
+  size 2. It reads the RX registers as four 32-bit words with `readl()`
+  and takes the long-response payload at `read_data + 4` (short
+  responses at `read_data + 1`). The stock panel driver also sends a raw
+  `0x00033700` before reading 0x04 in `lcm_compare_id()`.
+- v25: patch 0004 adds the 0x37 entry before the read on MT6765
+  (`mtk_dsi_cmdq()`, `cmdq_size = 2`) and reads the RX buffer as four
+  words with `readl()` (logged as `mt6765 RX words: ...`). Result on the
+  phone: DCS 0x04 returns a long response, RX words `1600031c ab5d8180
+  00000029 00000000`: DI 0x1c, word count 3, payload `80 81 5d` (the
+  driver logs `after reset: DCS 0x04 #0 -> 3 bytes: 80 81 5d`). DCS 0x0A
+  returns a short response, RX word `1e009c21`: DI 0x21, data `9c` (the
+  driver logs `DCS 0x0A -> 9c (expected 9c)`), the value the stock ESD
+  check expects.
+- The display stays healthy with the new reads: DRM mode 720x1600
+  connected, `/dev/dri/card0` to `card2`, `renderD128/129`, backlight
+  `panel-icnl9911c` 1024 of 2047, `lcm-ldo18` 1 800 000 uV, bias rails
+  5 900 000 uV, GPIO 45/154/161/162/168/173/178 out hi, touch `Start
+  device successfully` at 5.85 s, `fbcon: Taking over console` at 15.23 s,
+  gadget at 11.0 s.
+- The stock `compare_id()` for both the xinli and tianma drivers expects
+  `00 80 00` from 0x04; this panel answers `80 81 5d` as a valid long
+  response (DI 0x1c, WC 3). I did not find the cause and could not check
+  what stock returns on this phone (no compare_id log). The panel driver
+  only logs the ID and does not fail on it.
+- The v25 Image is 29 110 280 B (sha256
+  `d9c092250840cfd34e10de347858584a6c1e3fdf621186605ed176989103272d`),
+  `Image-v25.gz` 11 664 040 B, the DTB is the v24 one (64 353 B, sha256
+  `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`),
+  the initramfs is the v21j one, and `boot-mainline-v25.img` is
+  67 108 864 B (sha256
+  `d4215a248d03bcba15fac84e90b4ae61d5ebfa2164428833395d9ba4a12ad4a6`).
+- Patch 0004 is now
+  `0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch` (2 752 B);
+  the five patches still apply clean on `00bf501...` plus the 13
+  dandelion patches and reproduce the tested tree.
+- Android 10 with Magisk root was restored after the test
+  (`boot_completed=1`, `su -c id` = root).
 
 ## What failed or is unresolved
 
@@ -246,10 +291,12 @@ stay outside the repository; build details are in `mainline/README.md`.
   `device.json` has no `tested` version, `works` is empty and all 21
   subsystems are in `missing`.
 - Display: resolved on the mainline test kernel in v24 (panel, fbcon and
-  backlight work). Open: DCS readback on MT6765 is not decoded into MIPI
-  responses, so ESD monitoring is not implemented; the display is not
-  part of a Cheip OS install because no Cheip OS image or Mesa/PowerVR
-  userspace exists yet.
+  backlight work), and since v25 DCS readback works too (0x04 payload
+  `80 81 5d`, 0x0A status `0x9c`). Open: the panel driver only logs the
+  ID (the stock driver expects `00 80 00`); ESD readback is available
+  but there is no periodic ESD check or panel recovery yet; the display
+  is not part of a Cheip OS install because no Cheip OS image or
+  Mesa/PowerVR userspace exists yet.
 - Touch is no longer open on the mainline test kernel (v21j) and the
   driver is patch 0005 in `mainline/`. Still to do: check the IRQ GPIO
   against the stock overlay and run a longer touch session to confirm

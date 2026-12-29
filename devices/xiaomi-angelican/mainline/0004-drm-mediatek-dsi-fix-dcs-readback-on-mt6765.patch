@@ -1,0 +1,70 @@
+diff --git a/drivers/gpu/drm/mediatek/mtk_dsi.c b/drivers/gpu/drm/mediatek/mtk_dsi.c
+index 2866266..47df6e0 100644
+--- a/drivers/gpu/drm/mediatek/mtk_dsi.c
++++ b/drivers/gpu/drm/mediatek/mtk_dsi.c
+@@ -1636,6 +1636,9 @@ static void mtk_dsi_cmdq(struct mtk_dsi *dsi, const struct mipi_dsi_msg *msg)
+ 	u8 config, cmdq_size, cmdq_off, type = msg->type;
+ 	u32 reg_val, cmdq_mask, i;
+ 	u32 reg_cmdq_off = dsi->driver_data->reg_cmdq_off;
++	u32 cmdq_entry = reg_cmdq_off;
++	bool mt6765_read = dsi->driver_data->mt6765_regs &&
++			   MTK_DSI_HOST_IS_READ(type);
+ 
+ 	if (MTK_DSI_HOST_IS_READ(type))
+ 		config = BTA;
+@@ -1661,12 +1664,27 @@ static void mtk_dsi_cmdq(struct mtk_dsi *dsi, const struct mipi_dsi_msg *msg)
+ 		reg_val = (type << 8) | config;
+ 	}
+ 
++	if (mt6765_read) {
++		u32 max_rtn = msg->rx_len > 10 ? 10 : (u32)msg->rx_len;
++
++		/*
++		 * MT6765 stock DSI queues a set-maximum-return-size entry
++		 * (DCS 0x37) before every read, then the read itself, and
++		 * runs both as one command queue.  Without it the panel
++		 * answers with bytes that do not start with a DSI data type.
++		 */
++		mtk_dsi_mask(dsi, reg_cmdq_off, 0xffffffffU,
++			     (0x37 << 8) | (max_rtn << 16));
++		cmdq_entry += 4;
++		cmdq_size = 2;
++	}
++
+ 	for (i = 0; i < msg->tx_len; i++)
+-		mtk_dsi_mask(dsi, (reg_cmdq_off + cmdq_off + i) & (~0x3U),
++		mtk_dsi_mask(dsi, (cmdq_entry + cmdq_off + i) & (~0x3U),
+ 			     (0xffUL << (((i + cmdq_off) & 3U) * 8U)),
+ 			     tx_buf[i] << (((i + cmdq_off) & 3U) * 8U));
+ 
+-	mtk_dsi_mask(dsi, reg_cmdq_off, cmdq_mask, reg_val);
++	mtk_dsi_mask(dsi, cmdq_entry, cmdq_mask, reg_val);
+ 	mtk_dsi_mask(dsi, DSI_CMDQ_SIZE, CMDQ_SIZE, cmdq_size);
+ 	if (dsi->driver_data->cmdq_long_packet_ctl) {
+ 		/* Disable setting cmdq_size automatically for long packets */
+@@ -1704,6 +1722,7 @@ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
+ 	struct mtk_dsi *dsi = host_to_dsi(host);
+ 	struct drm_device *drm = dsi->bridge.dev;
+ 	ssize_t recv_cnt = 0;
++	u32 read_words[4];
+ 	u8 read_data[16];
+ 	void *src_addr;
+ 	u8 irq_flag = CMD_DONE_INT_FLAG;
+@@ -1770,8 +1789,15 @@ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
+ 		goto restore_dsi_mode;
+ 	}
+ 
+-	for (i = 0; i < 16; i++)
+-		*(read_data + i) = readb(dsi->regs + DSI_RX_DATA0 + i);
++	/* Like the stock driver, read the four RX words with readl(). */
++	for (i = 0; i < 4; i++)
++		read_words[i] = readl(dsi->regs + DSI_RX_DATA0 + i * 4);
++	memcpy(read_data, read_words, sizeof(read_words));
++
++	if (dsi->driver_data->mt6765_regs)
++		drm_info(drm, "mt6765 RX words: %08x %08x %08x %08x (%*phN)\n",
++			 read_words[0], read_words[1], read_words[2],
++			 read_words[3], 16, read_data);
+ 
+ 	if (dsi->driver_data->mt6765_regs) {
+ 		mtk_dsi_mask(dsi, DSI_RACK, RACK, RACK);

@@ -20,12 +20,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 
 ## Where the port stands
 
-- Mainline test images v15 to v24 reach a root shell on the phone. The base
+- Mainline test images v15 to v25 reach a root shell on the phone. The base
   is [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
   commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`)
-  with the 13 dandelion patches. The v24 `Image` is 29 110 280 B, sha256
-  `5842df7a3014e1d8aed42ec3b3b5690412fea086057b8495e4298c0757e11151`, and
-  the v24 DTB is 64 353 B, sha256
+  with the 13 dandelion patches. The v25 `Image` is 29 110 280 B, sha256
+  `d9c092250840cfd34e10de347858584a6c1e3fdf621186605ed176989103272d`, and
+  the v25 DTB (same bytes as v24) is 64 353 B, sha256
   `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`.
   Build details and the full hardware results are in `mainline/README.md`.
   The DTB only boots if it carries the stock-style reserved-memory layout,
@@ -40,7 +40,9 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   (multitouch events on `/dev/input/event2`, IRQ 15), and since v24 the
   Chipone ICNL9911C panel: `mediatek-drm` card, `mediatekdrmfb` fb0 at
   720x1600, fbcon text on the screen and backlight control
-  (`panel-icnl9911c`, 0 to 2047).
+  (`panel-icnl9911c`, 0 to 2047). Since v25 DCS readback works too:
+  0x04 (ID) returns the 3-byte payload `80 81 5d` and 0x0A (status)
+  returns `0x9c`.
 - Touch: the ChipOne TDDI part on SPI3 works on the mainline test kernel
   since v21j. The stock v1.3.17 vendor `chipone_tddi` driver (in
   `mainline/` as patch 0005) probes after the v18 GPIO descriptor fix and
@@ -63,7 +65,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   v22/v23 stayed black: v22 used `enable-gpios` on `regulator-fixed`
   (ignored), and v23 used `gpios` without `enable-active-high`, so
   gpiolib-of kept GPIO178 active-low and physically low (LDO off). v24
-  adds `enable-active-high`.
+  adds `enable-active-high`. Since v25 patch 0004 fixes DCS readback on
+  MT6765 (DCS 0x37 set-maximum-return-size entry before each read,
+  four `readl()` RX words): 0x04 returns the long-response payload
+  `80 81 5d` and 0x0A returns `9c` (the stock ESD check value). The
+  stock `compare_id` expects `00 80 00` for 0x04; the driver only logs
+  the ID.
 - Downstream kernel: Linux 4.9.196 from
   [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
   commit `7b1c75eac39a268307812e9f3aec3fe32dd87af1`. It builds on WSL with
@@ -101,7 +108,7 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `device.json`: status and what is tested. Nothing is tested for Cheip OS
   yet, so `works` is empty and there is no `tested` field.
 - `install.json`: install steps for the web installer.
-- `PROGRESS.md`: record of v1 to v24: what I tried, what happened, what
+- `PROGRESS.md`: record of v1 to v25: what I tried, what happened, what
   failed and what is left.
 - `kernel/`: package `linux-xiaomi-angelican` (`APKBUILD`, config,
   patches 0001 to 0003, notes in `README.md`).
@@ -110,9 +117,9 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`,
   `shell.env`, CPU governor init script and post-install).
 - `mainline/`: DTS, defconfig, five patches (DTS, PowerVR, ICNL9911C
-  panel, DSI RX log, chipone_tddi v1.3.17 touch driver), checksums and
-  notes for mainline 7.4 on MT6765 (based on dandelion's 13 patches), not
-  used by `build.sh` yet.
+  panel, MT6765 DSI DCS readback fix, chipone_tddi v1.3.17 touch driver),
+  checksums and notes for mainline 7.4 on MT6765 (based on dandelion's
+  13 patches), not used by `build.sh` yet.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
   and how ADB shell gets root, for collecting logs. Not part of the install.
 - `logs/README.md`: summary of the logs collected on the stock system.
@@ -134,11 +141,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   `mainline/` as patch 0005, but that is not a Cheip OS install: there is
   still no Cheip OS image. `touch` stays in `missing` because Cheip OS
   itself does not run on the phone.
-- DCS readback in the panel driver is not decoded yet: the MT6765 DSI
-  receive buffer returns raw bytes that `mtk_dsi` does not parse as MIPI
-  responses (`0x04` ID and `0x0A` ESD status read back as 0 bytes; the raw
-  dump is in patch 0004). The panel works without it (v24); ESD monitoring
-  is not implemented.
+- DCS readback works on the mainline test kernel since v25 (patch 0004):
+  0x04 returns the long-response payload `80 81 5d` and 0x0A returns
+  `0x9c`. The stock `compare_id` expects `00 80 00` for 0x04 and I could
+  not confirm why this panel answers `80 81 5d`; the driver only logs the
+  ID and does not fail on it. ESD readback is available but there is no
+  periodic ESD check or panel recovery yet.
 - Charger, PMIC and GPIO nodes are copied from dandelion's DTS or taken from
   the live phone tree and are not checked against the angelican stock DTB.
   Battery, charging, sensors, audio, modem, calls, SMS, mobile data, camera,
@@ -191,9 +199,10 @@ back to Android.
    fastboot reboot
    ```
 
-   `boot.img` is the image to test. The mainline test images v15 to v24
-   boot to the USB console (v24 also brings up the panel and fbcon text on
-   the screen). I have not flashed a Cheip OS `boot.img`.
+   `boot.img` is the image to test. The mainline test images v15 to v25
+   boot to the USB console (v24 brought up the panel and fbcon text on the
+   screen; v25 adds DCS readback). I have not flashed a Cheip OS
+   `boot.img`.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
    Redmi logo, hold Power for about 15 seconds, then Volume Down and Power)
    and flash the Magisk-patched stock boot image (`new-boot.img`, see
