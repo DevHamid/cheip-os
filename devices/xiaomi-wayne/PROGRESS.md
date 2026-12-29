@@ -5891,3 +5891,11 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   on the same modem in DevHamid/wayne-openwrt (af0766e, 2026-12-07: slot 2->1->2,
   data reconnected, reversible, no reboot). No kernel change. Device PR adds
   the helper + research doc; shell PR adds the UI.
+
+- **Verified live 2026-12-29** on the cheip-os phone with the helper copied to
+  /tmp (`wayne-sim-switch status` -> active slot 1, secondary GW slot 2,
+  `can-switch` exit 0): `switch 2` returned success, readback showed
+  `primary gw : slot 2` / active slot 2; `switch 1` restored slot 1 and
+  `qmicli --nas-get-serving-system` reported `Registration state:
+  'registered'`. Parser fixed for the post-switch `Secondary GW: session
+  doesn't exist` line (apostrophe confused the `'`-field awk).

@@ -16,7 +16,7 @@ modem already proved it works and is reversible.
 
 This fix adds a "Use SIM 1/2 for calls & data" button under Settings > Network
 & internet, so you can pick which SIM carries calls, messages and mobile data.
-The phone remembers the active SIM in the modem (no reboot). Both SIMs cannot
+The switch was tested on the phone in both directions (SIM 1 to SIM 2 and back) and the modem re-registered on the network each time; no reboot needed. Both SIMs cannot
 be on two networks at the same time on this firmware; the second SIM's signal
 bars are only an indicator until you switch to it.
 
