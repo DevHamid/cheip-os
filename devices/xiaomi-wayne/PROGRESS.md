@@ -5771,3 +5771,131 @@ the wayne-live-debug skill. Delegation lane: `sensenova-6.9-flash-lite` is a
 Unverified until a build is flashed: camera graph completion, GPU zap firmware
 (the phone still has the pre-#141 `/lib/firmware/postmarketos/a512_zap.mbn`
 layout), the storage figure, and the charging limit behaviour.
+
+
+## 2026-12-29 — the 0.6.46 image shipped a stale cheip-shell (CI cache), torch tile, charger, data-reset explanation
+
+Live phone: serial 884402d, `uname -r` = 7.2.15-sdm660 (build #3), uptime ~1 h,
+2026-12-29 ~19:00 WITA. Device scripts/DT updates from this build are present
+(waydroid-wayne.sh 6625 B dated Dec 29, shell.env dated Dec 29, storage 48 GB
+userdata mounted), but `/usr/bin/cheip-shell` is 68,593,280 B dated **Dec 26**
+and its strings lack the Dec 29 shell work: `Could not start the hotspot`
+(#152) = 0 hits, `wayne-sim-status` (#159) = 0 hits, `Needs mobile data and a
+Wi-Fi chip` = 0. It DOES contain the Dec 26 fence fix (`glFenceSync`) and the
+Dec 25 OBEX share (`Send with Bluetooth`, `Take a file from`) — so the vintage
+is the first 0.6.46 build, not the 2-prerelease tip.
+
+- **Root cause:** `.github/workflows/port-images.yml:295` built `cheip-shell`
+  WITHOUT `--force`. `RELEASE` stayed `0.6.46` and `packaging/cheip-shell` has
+  `pkgver=0.0.0`/`pkgrel=0` (version is written at build time as `0.6.46-r0`),
+  so the restored `$WORK/packages` cache made pmbootstrap print "up to date"
+  and reuse `cheip-shell-0.6.46-r0.apk` from the Dec 26 run. Everything in the
+  shell merged Dec 27-29 (hotspot #152, rear torch #147, volume keys #148,
+  Protect battery #156, dual-SIM rows #159/#161/#162, storage #147) never
+  reached the image, even though the kernel/device package did. Same defect
+  in `release.yml:238` (fixed there too).
+  Fix: `pmbootstrap build --force --arch aarch64 cheip-shell
+  postmarketos-ui-cheip $EXTRA` in both retry attempts (shared PR
+  `fix/shared-shell-ci`, commit 1b146408). Device/kernel already used
+  `--force` via `build.sh`.
+- **Torch quick tile still front, second path:** #147 fixed
+  `camera::torch_led()` only; the Settings/quick tile calls
+  `system::set_torch()` → `system.rs:796 torch_dir()`, which still returned
+  the first `flash`/`torch` LED = `flash_front`. Fixed in the same PR to
+  prefer an entry containing `rear` (fallback first), matching camera.rs.
+- **Hotspot works at the nmcli level:** `nmcli con add type wifi ifname wlan0
+  con-name t-hot autoconnect no wifi.mode ap wifi.ssid cheip-phone
+  ipv4.method shared` + `nmcli con up t-hot` succeeded (activated), then
+  deleted. Image already has hostapd/dnsmasq/iptables/nftables + NetworkManager
+  `WIFI-PROPERTIES.AP: yes`. The disabled tile / old message was the stale
+  shell only.
+- **Charging observation (phone on the PC USB port, 0.6.46 #3):**
+  `pm660-charger`: `usb_type=Unknown [SDP] DCP CDP` (active SDP), `online=1`,
+  `current_max=375000`, `current_now=317709 µA`, `voltage_now=4355468 µV`;
+  `qcom-battery`: `capacity=32`, `current_now=71777`, `temp=445` (44.5 °C,
+  alert max 45 °C). Regmap 0-00 (base 0x1000): APSD_STATUS 0x307=0x11 (DTC
+  done), APSD_RESULT 0x308=0x01 (SDP), USBIN_OPTIONS_1 0x362=0x3d (HVDCP_EN +
+  HVDCP_AUTONOMOUS set), USBIN_CURRENT_LIMIT_CFG 0x370=0x3c, ICL_STATUS
+  0x607=0x0d (13 × 25000 = 325 mA), FAST_CHARGE_CURRENT_CFG 0x61=0x78 (120 ×
+  25000 = 3.0 A). So 0027 is live; on a PC USB port SDP + AICL 375 mA is the
+  port talking, not a regression. Wall QC3.0 verification still needs the
+  owner to unplug from the PC and measure `voltage_now` (~9 V) /
+  `current_now`. NOT a driver fault proven on the wall yet.
+- **Charger log spam:** kernel 0029's 30 s poll printed `charge limit: 32% ->
+  charging on` at dev_info every 30.7 s (92 lines in the boot log). Downgraded
+  to dev_dbg (same line count in the patch, no hunk edit needed).
+- **'Dirty flash reset to factory' explained:** the previous image kept
+  `/home/cheip` on the rootfs (p61/system), which the recovery zip replaces.
+  This image moved home to the 48 GB userdata partition: `findmnt /home/cheip`
+  -> `/dev/mmcblk1p64[/host-home] f2fs`. So this one flash lost old rootfs
+  data (including `~/.ssh/authorized_keys`, hence password askpass); the bind
+  is active now, so the next image flash keeps files, prefs and SSH keys.
+- **Camera:** media graph complete (imx486 1-0010, imx376 1-001a, imx376
+  0-001a, dw9768); `cam --list` enumerates 3 cameras on pipeline handler
+  `simple` (libcamera 99990.8.0-r1). Shell fails on missing GStreamer element
+  `libcamerasrc`: Alpine `gst-plugins-bad` 1.28.9-r2 ships no
+  `libgstlibcamera.so` (`apk info -L` list confirmed) and there is no Alpine
+  `gst-plugin-libcamera` package. Packaging fix delegated (child camera).
+- **Dual SIM:** QMI card status still shows both USIMs ready (primary GW slot
+  1, secondary GW slot 2), MM exposes one SIM and `unlock-required=sim-pin2`.
+  Previous wayne-openwrt work (commit af0766e) proved the working UIM Change
+  Provisioning Session (0x0038) switch; port plan delegated (child duosim).
+
+## 29 December 2026 — camera: libcamerasrc element + CMA size for full-res stills
+
+- `device-xiaomi-wayne` depends gained `libcamera-gstreamer` (the
+  `libgstlibcamera.so` plugin / `libcamerasrc` element). The shell's
+  `shell/src/camera.rs` needs the `libcamerasrc` GStreamer element, and the
+  device package shipped `libcamera` + `libcamera-tools` but not the
+  gstreamer subpackage — hence the shell log `camera: GStreamer element
+  libcamerasrc missing`. Every sibling port that uses the camera
+  (xiaomi-lavender, xiaomi-rolex, google-bonito, lg-mh2lm, samsung-gtaxllte)
+  already depends on `libcamera-gstreamer`; the image's libcamera is
+  pmaports' `temp/libcamera` at `99990.8.0-r1` (verified in
+  `/lib/apk/db/installed`), whose APKBUILD builds with `-Dgstreamer=enabled`.
+- `kernel/config-additions` gains `CONFIG_CMA_SIZE_MBYTES=256`. The libcamera
+  software-ISP pipeline allocates frame buffers from the default CMA dma-heap
+  (`/dev/dma_heap/reserved`), which the pmOS sdm660 base config leaves at
+  32 MiB. A full-res still (4024x3016 ABGR8888) is a single 48.5 MiB buffer —
+  it does not fit, so `cam -c 1` dies with
+  `DmaBufAllocator: dma-heap allocation failure for frame-0` and the kernel
+  logs `cma: __cma_alloc_frozen: reserved: alloc failed, req-size: 11876
+  pages`. Measured sweep on device 2026-12-29: 1280x960 stills capture (a
+  real 4,915,200-byte frame, md5 dfd84085cf84d25f4edc365c6bc2d58d), every
+  size ≥ 2012x1508 fails. 256 MiB (on 4 GiB) covers ~3 output buffers plus the
+  full-sensor 15 MiB raw input, with headroom for the record path's second
+  branch.
+
+Still to verify once an image is built and flashed: a shell photo at full
+resolution (the shell's `Still::grab` already retries smaller sizes on
+failure, but every one of its fallbacks was CMA-blocked before this change).
+
+## 29 December 2026 — dual-SIM: switch the active SIM via UIM Change Provisioning Session
+
+- **OBSERVED** `qmicli -d qrtr://0 --uim-get-slot-status` -> QMI error 94
+  `NotSupported` (the operation ModemManager's QMI multi-SIM path
+  `mm_shared_qmi_load_sim_slots` uses), while `--uim-get-card-status` shows both
+  slots present, both USIM ready (primary GW slot 1, secondary GW slot 2).
+  ModemManager 1.25.95 therefore falls back to single-SIM: `SimSlots=[]`,
+  `PrimarySimSlot=--`, one `/SIM/0`. `unlock-required: sim-pin2` is the card's
+  PIN2 `enabled-not-verified` (FIXED_DIALING), not a blocker.
+- **Fix:** `wayne-sim-switch` helper (device package, installed
+  `/usr/libexec/cheip/wayne-sim-switch`) calls
+  `qmicli --uim-change-provisioning-session
+  'session-type=primary-gw-provisioning,activate=yes,slot=N,aid=<AID>'`
+  (AID read from card status), reads card status back to confirm the move, and
+  bounces NetworkManager's `Mobile data` connection if it exists. Never falls
+  back to `mmcli --simple-connect` (crashes this modem). Shell
+  (`system.rs`/`ctl_settings.rs`) adds a `Use SIM N for calls & data` action
+  on the non-active slot in Settings > Network & internet > SIM. Recipe proven
+  on the same modem in DevHamid/wayne-openwrt (af0766e, 2026-12-07: slot 2->1->2,
+  data reconnected, reversible, no reboot). No kernel change. Device PR adds
+  the helper + research doc; shell PR adds the UI.
+
+- **Verified live 2026-12-29** on the cheip-os phone with the helper copied to
+  /tmp (`wayne-sim-switch status` -> active slot 1, secondary GW slot 2,
+  `can-switch` exit 0): `switch 2` returned success, readback showed
+  `primary gw : slot 2` / active slot 2; `switch 1` restored slot 1 and
+  `qmicli --nas-get-serving-system` reported `Registration state:
+  'registered'`. Parser fixed for the post-switch `Secondary GW: session
+  doesn't exist` line (apostrophe confused the `'`-field awk).

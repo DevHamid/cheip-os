@@ -6,6 +6,69 @@ the phone.
 
 ---
 
+## 29 December 2026 - the second SIM can now be chosen for calls and data
+
+The phone's modem sees both SIM cards, but the system that manages mobile
+connections only ever exposes the first one, because this modem's firmware
+rejects the command it uses to list slots. We checked the alternative the
+firmware does accept - moving the "active SIM" to the other card - and the same
+modem already proved it works and is reversible.
+
+This fix adds a "Use SIM 1/2 for calls & data" button under Settings > Network
+& internet, so you can pick which SIM carries calls, messages and mobile data.
+The switch was tested on the phone in both directions (SIM 1 to SIM 2 and back) and the modem re-registered on the network each time; no reboot needed. Both SIMs cannot
+be on two networks at the same time on this firmware; the second SIM's signal
+bars are only an indicator until you switch to it.
+
+## 29 December 2026 - the camera gets its picture-taking element, and room for full-size photos
+
+The camera app uses a small helper ("element") from the GStreamer media
+framework to talk to the phone's three cameras. That helper was never put
+into this phone's software image, so the camera app reported "element
+libcamerasrc missing" and could not open a camera at all. This fix adds the
+helper package (`libcamera-gstreamer`) to the phone's package list — the same
+thing the other Cheip OS phones already have.
+
+The camera itself was tested live on the phone: it lists all three sensors
+(the rear main 12 MP IMX486 and the two IMX376), and a real picture was taken
+through it at 1280x960. Full-size (12 MP) pictures need a bigger chunk of
+contiguous memory than the phone was reserving — the image reserved 32 MB and
+a full-size photo needs about 50 MB just for one frame. This fix raises that
+reservation to 256 MB (the phone has 4 GB), so full-size photos and videos
+have room.
+
+Waiting on the next image build to confirm on the phone.
+
+## 29 December 2026 - why the update still felt old, and the phone data question
+
+I found the reason several of the new features did not appear after the last
+flash: the build reused an old copy of the on-screen app (the shell) from
+26 December, because its version number had not changed between builds. The
+kernel and device files were new, but the interface was the old one. That is
+why the hotspot switch still showed the old message, the flashlight still lit
+the front light, Bluetooth file sending was missing, and the second SIM row
+did not show. The build has been fixed so the next update really carries all of
+those. I also fixed the quick flashlight button, which had its own separate
+copy of the "front LED first" bug.
+
+About the phone data being reset: the previous version stored your home folder
+on the system partition, and a recovery flash replaces that partition - like
+flashing a new ROM over the old one. This version moves home to the 48 GB
+userdata partition (that is why storage now reads 49 GB). From the next flash
+on, your files, settings and SSH key will stay. You will need to add the SSH
+key once more for this build.
+
+Charging: while the phone is plugged into the computer's USB port it is limited
+to slow USB charging on purpose (the port is too weak); the fast-charge settings
+are in this build, and we still need one test on the wall charger to confirm the
+phone steps up to the fast voltage. I also removed a charging log message that
+was being written every 30 seconds.
+
+Camera: the phone sees all three cameras now; the missing piece is a software
+camera plugin that the distribution does not ship yet, and that fix is being
+worked on. Dual SIM: the modem can switch the active SIM, and that switch is
+being added to the phone interface.
+
 ## 28 December 2026 - the graphics chip gets its missing start-up file
 
 The phone's graphics chip (the Adreno GPU) starts a tiny helper program

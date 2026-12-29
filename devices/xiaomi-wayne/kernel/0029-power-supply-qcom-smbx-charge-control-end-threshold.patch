@@ -112,8 +112,8 @@ index d8e0a23..7f21be7 100644
 +	if (rc)
 +		dev_warn(chip->dev, "charge limit: update failed (%d)\n", rc);
 +	else
-+		dev_info(chip->dev, "charge limit: %d%% -> charging %s\n",
-+			 capacity, chg_en ? "on" : "off");
++		dev_dbg(chip->dev, "charge limit: %d%% -> charging %s\n",
++			capacity, chg_en ? "on" : "off");
 +
 +reschedule:
 +	schedule_delayed_work(&chip->charge_limit_work,

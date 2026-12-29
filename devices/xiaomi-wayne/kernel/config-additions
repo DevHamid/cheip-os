@@ -101,6 +101,20 @@ CONFIG_VIDEO_IMX486=y
 # (v4l2-async: 1-0010 bound (ret 0), then imx486 trying camera-lens@e).
 CONFIG_VIDEO_DW9768=y
 
+# The libcamera software-ISP pipeline allocates its frame buffers from the
+# default CMA dma-heap (/dev/dma_heap/reserved). The pmOS sdm660 base config
+# leaves CONFIG_CMA_SIZE_MBYTES=32, and a full-resolution still (4024x3016
+# ABGR8888) is a single 48.5 MiB buffer - it does not fit, so the capture
+# dies with "dma-heap allocation failure" (FramebufferAllocator -> DmaBufAllocator,
+# dma_buf_allocator.cpp). Measured on device 2026-12-29: 1280x960 stills
+# capture fine, every size >= 2012x1508 fails, and the kernel log shows
+# "cma: __cma_alloc_frozen: reserved: alloc failed". The simple pipeline needs
+# ~3 output buffers plus the full-sensor raw input (4032x3016 RGGB-10, 15 MiB),
+# so ~190 MiB for a full-res still; 256 MiB leaves headroom for video (the
+# record path adds a second branch) on a 4 GiB phone. The last line wins in a
+# merged defconfig, so this overrides the base 32.
+CONFIG_CMA_SIZE_MBYTES=256
+
 # IPA 2.6L driver (kernel patches 0012-0016): without an IPA driver the SDM660
 # modem firmware stops with an IPA assertion about two minutes after it
 # registers (ipa_util.c:1089, "init_done"); this driver answers the QMI
