@@ -152,6 +152,24 @@ here; the kernel package notes for them are in
   `input_unregister_device(NULL)`. The touchscreen Kconfig/Makefile are
   unchanged (`CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y` builds this directory).
 
+- `0006-iio-light-stk3310-add-stk3335x.patch`: the mainline
+  `stk3310` driver writes its own integration-time table index into
+  `IT_ALS[3:0]`/`IT_PS[3:0]`. That 16-entry table (185 us to 6.06 s)
+  belongs to the STK3310/STK3311; the STK3335-X populated on angelican
+  (compatible `sensortek,stk3335`, PDT_ID 0x5f at register 0x3E) only
+  accepts indices 0..6 per its datasheet v1.2: `IT_ALS` 0..6 select
+  25 ms, 50 ms, 100 ms, 200 ms, 400 ms, 800 ms and 1600 ms, `IT_PS`
+  0..6 select 96 us, 192 us, 384 us, 768 us, 1.54 ms, 3.07 ms and
+  6.14 ms, and the other values are reserved (observed: ALS data stays
+  0). Gains are x1/x4/x16/x64 on the STK3335-X too, so the scale table
+  is unchanged. The patch adds a `stk3335_chip_info` selected by the
+  `sensortek,stk3335` compatible (and the `stk3335` i2c id) with its
+  own ALS and PS integration-time tables, its own
+  `*_integration_time_available` strings and `iio_info`, and makes
+  read_raw/write_raw/read_avail use the per-chip tables. It also adds
+  PDT_ID 0x5f to the known chip ID list so the `new unknown chip id:
+  0x5f` message goes away. The other chips keep the original table.
+
 ## Build
 
 The config embeds proprietary firmware in the kernel image, so these files
@@ -173,7 +191,7 @@ the DTB has no `__symbols__` and LK cannot apply the stock overlay.
 cd ~/CheipOS/angelican/mainline-kernel
 for p in /tmp/dand/devices/xiaomi-dandelion/kernel/00*.patch; do patch -p1 < $p; done
 M=~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline
-for p in 0001 0002 0003 0004 0005; do patch -p1 < $M/$p-*.patch; done
+for p in 0001 0002 0003 0004 0005 0006; do patch -p1 < $M/$p-*.patch; done
 cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image mediatek/mt6765-xiaomi-angelican.dtb
@@ -181,17 +199,17 @@ make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch
 
 ## Verified
 
-Kernel build of 2026-12-29 (v26) on WSL with `aarch64-linux-gnu-gcc`
+Kernel build of 2026-12-30 (v27) on WSL with `aarch64-linux-gnu-gcc`
 13.3.0 (local build tree `agente2-debug`, same sources as the mainline
-tree plus patches 0001 to 0005, the DTS in this folder and
+tree plus patches 0001 to 0006, the DTS in this folder and
 `angelican_defconfig`): release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0
 modules in the image.
 
-- `Image`: 29 175 816 B, sha256
-  `a69db9847510499094c3a3f0bb9f3dae5824d51f015dd7ec6df67b18b9262248`;
-  compressed as `Image-v26.gz` 11 666 398 B, sha256
-  `bb09d42533e12d8e2e60351529a89173ad30db1ac10d19b6ce5ed5d017d9b153`.
-- `mt6765-xiaomi-angelican.dtb` (v26, same bytes as v24, built from the
+- `Image` (v27): 29 175 816 B, sha256
+  `bd21648eaff62f8c17cfd5dc8563caf054bc2ade8dafd1fe478418e980557931`;
+  compressed as `Image-v27.gz` 11 666 906 B, sha256
+  `86a7032f83ca4b7be590ef783f4d588123bf34fa2d50105580582e10596d869b`.
+- `mt6765-xiaomi-angelican.dtb` (v27, same bytes as v24, built from the
   DTS in this folder with `DTC_FLAGS="-@"`): 64 353 B, sha256
   `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`;
   235 `__symbols__` entries covering all 49 overlay fixup symbols, 13
@@ -206,22 +224,22 @@ modules in the image.
   `enable-active-high`, and, on the MT6357 RTC node
   (`/soc/pwrap@1000d000/pmic/rtc`), `mode-recovery = <0x10>` and
   `mode-bootloader = <0x2000>`.
-- Patches `0001` to `0005` apply clean with `patch -p1` on `00bf501...`
+- Patches `0001` to `0006` apply clean with `patch -p1` on `00bf501...`
   plus the 13 dandelion patches and reproduce the tested tree
   byte-identical (DTS, Makefile, panel Kconfig/Makefile and driver,
-  `mtk_dsi.c`, `chipone_tddi/`). Patch 0002 (unchanged from v21j) was
+  `mtk_dsi.c`, `chipone_tddi/`, `stk3310.c`). Patch 0002 (unchanged from v21j) was
   checked by reversing it on the tested `drivers/gpu/drm/imagination/`
   files and applying it forward again, byte-identical.
-- Boot image `boot-mainline-v26.img` (built, not in this repository):
+- Boot image `boot-mainline-v27.img` (built, not in this repository):
   67 108 864 B, sha256
-  `76498e1109f0708cade1f081f92b28cf8347fbce91ff464828151412f9018457`,
-  with `Image-v26.gz`, `dtb-v26.dtb` (same as v24) and
-  `initramfs-gadget-v26.cpio.gz` 4 236 317 B, sha256
+  `204e0e21e3ea61902e60020bf6c026305e198d5619bb128dc6e30288dbc68240`,
+  with `Image-v27.gz`, `dtb-v27.dtb` (same as v24) and
+  `initramfs-gadget-v27.cpio.gz` 4 236 317 B, sha256
   `285177a44a7c9b5d1d87b679b7436fb4f6ea8ee28990fa2c4da7e390f494b33c`
   (same initramfs as v21j: rootfs-gadget + stock `chipone-tddi-truly.bin`
   as `/lib/firmware/chipone_firmware.bin` + `/bin/reboot2`).
 
-## Hardware results (2026-12-28/29, v15-v26)
+## Hardware results (2026-12-28/29/30, v15-v27)
 
 Test loop on the phone: Android 10 + Magisk root -> `adb reboot bootloader`
 -> WSL `fastboot flash boot` (usbipd attach) -> mainline boots with a USB
@@ -456,6 +474,30 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   0x51 for STK3335) and continues. Android 10 with Magisk root restored
   (`boot_completed=1`, `su -c id` = root). Raw logs stay outside the
   repository; summary in PROGRESS.md.
+- v27 (2026-12-30, patch 0006): STK3335-X light sensor fix. On v26 the
+  proximity side answered (`in_proximity_raw` 4 -> 291/320 when
+  `in_proximity_integration_time` was raised to 0.094720/0.378880 s)
+  while `in_illuminance_raw` stayed 0 at every integration time: the
+  driver writes its own table index into `IT_ALS[3:0]`, and the values
+  tried (indices 9 and 13) are reserved on the STK3335-X (datasheet v1.2
+  allows only 0..6 = 25 ms..1600 ms for ALS and 96 us..6.14 ms for PS).
+  With the old driver the ALS answers once a valid index is written:
+  `0.011840` (index 6, chip 1600 ms) at gain x1 gave raw 1 and
+  `0.005920` (index 5, chip 800 ms) with scale 0.1 (index 3, chip x64)
+  gave raw 34; debugfs regmap dump showed STATE 0x03, ALSCTRL1 0x02,
+  PS data 0x0143, ALS data 0x0000, FLAG 0x10 = 0x01. v27 adds patch 0006
+  (per-chip STK3335 tables, PDT_ID 0x5f in the known list): on hardware
+  `in_illuminance_integration_time` reads the hardware default 0.100000
+  and `in_proximity_integration_time` 0.000096; the available lists are
+  `0.025000 0.050000 0.100000 0.200000 0.400000 0.800000 1.600000`
+  (ALS) and `0.000096 0.000192 0.000384 0.000768 0.001540 0.003070
+  0.006140` (PS); writing 0.1 (x64) and 0.8 gives `in_illuminance_raw`
+  24 in dim ambient light (0 at the x1/100 ms default), back to
+  6.4/0.05 reads 0, `0.001` is rejected, `in_proximity_raw` 4, and
+  dmesg has no `unknown chip id` line. Flash 4.3 s, gadget at 11.05 s.
+  Android 10 with Magisk root restored (`boot_completed=1`, `su -c id`
+  = root). Raw logs in `logs/light-v27/` (outside the repository, C:
+  and D: copies); summary in PROGRESS.md.
 - Note: after an Oops in the gadget shell the tty echoes but no shell
   reads; to recover use Power ~15 s, then Vol- + Power for fastboot.
 - Boot image v19 (built, not in this repository): 67 108 864 B, sha256
@@ -492,9 +534,11 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
 - Charger, PMIC and GPIO nodes: the stock overlay merge and the v26
   driver checks are done for the charger (BQ25601), fuel gauge
   (MT6357), audio codec, light sensor (STK3335) and accelerometer
-  (SC7A20); still unchecked on hardware: a real charge/discharge, OTG
-  vbus, audio playback/capture, microphone, light sensor response,
-  flash LED and vibration.
+  (SC7A20); since v27 (patch 0006) the light sensor ALS responds too
+  (raw 24 at x64 and 800 ms in dim ambient light; the absolute lux
+  scale is the upstream driver table and was not calibrated against a
+  lux meter). Still unchecked on hardware: a real charge/discharge, OTG
+  vbus, audio playback/capture, microphone, flash LED and vibration.
 - Display and touch work on the mainline test kernel, not in Cheip OS:
   there is no Cheip OS image, no Mesa/PowerVR userspace and no Cheip
   shell yet. `display` and `touch` stay in `missing` in `device.json`.

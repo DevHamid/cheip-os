@@ -5,3 +5,4 @@ cc1558f18bc6f7e702529d7e2e267b17c794fe2abc3008e9a8feef535fc1b492  0001-arm64-dts
 728acf42e056be6d23182ba5c53e03107313381b975bc4ae7ce0732f51ecf279  0003-drm-panel-add-chipone-icnl9911c.patch
 27269499cf6839514ef2fd67f8832abef8282f6fa60dee048d46743536bcc9a0  0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch
 659321eef108af8c9cc2d71e3bd67577d19a7794a077ce93f7cae76f65d229be  0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch
+21326e478dfdf1e07cf5101fa00f3895d45ff76893ec169a1dbb3aa424e9da5a  0006-iio-light-stk3310-add-stk3335x.patch

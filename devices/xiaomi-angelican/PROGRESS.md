@@ -413,6 +413,70 @@ version) to check what binds and what it reports.
   Android 10 with Magisk root was restored after each test
   (`boot_completed=1`, `su -c id` = root).
 
+## v27: STK3335-X light sensor fix (2026-12-30)
+
+- Starting point (v26): the light sensor `stk3310` on `i2c1` 0x47
+  (`iio:device3`) bound and answered on the proximity side
+  (`in_proximity_raw` 4 -> 291/320 when `in_proximity_integration_time`
+  was raised from 0.000185 to 0.094720/0.378880 s) but
+  `in_illuminance_raw` stayed 0 at every integration time tried. A
+  regmap dump through debugfs
+  (`/sys/kernel/debug/regmap/1-0047-stk3310_regmap/registers`, debugfs
+  mounted by hand) showed STATE 0x03, PSCTRL 0x01, ALSCTRL1 0x02,
+  FLAG 0x10 = 0x01 (FLG_ALS_DR clear), PS data 0x11/0x12 = 0x0143
+  (323), ALS data 0x13/0x14 = 0. The driver message `new unknown chip
+  id: 0x5f` was only informational: `stk3310_check_chip_id()` logs it
+  and continues, and the channels come from the compatible.
+- Cause: the mainline `stk3310` driver's integration-time table (16
+  entries, 0.000185 s to 6.062080 s) belongs to the STK3310/STK3311 and
+  the driver writes the table index into `IT_ALS[3:0]`/`IT_PS[3:0]`.
+  On the STK3335-X (datasheet v1.2; register map and PDT_ID 0x5f at
+  0x3E match this phone) only indices 0..6 are valid: `IT_ALS` 0..6 =
+  25 ms, 50 ms, 100 ms, 200 ms, 400 ms, 800 ms, 1600 ms; `IT_PS` 0..6
+  = 96 us, 192 us, 384 us, 768 us, 1.54 ms, 3.07 ms, 6.14 ms; the
+  remaining values are reserved. The values tried in the live test
+  (0.094720, 0.378880 and 1.515520 s) wrote indices 9, 11 and 13
+  (reserved), so the ALS produced no data. Gains are x1/x4/x16/x64 in
+  the STK3335-X datasheet too, matching the driver scale table
+  (6.4/1.6/0.4/0.1), so the scale table did not change.
+- Proof on v26 (same image, wrote the driver's own table indices 0..6):
+  `0.011840` (index 6, chip 1600 ms) at gain x1 gave raw 1;
+  `0.005920` (index 5, chip 800 ms) with `in_illuminance_scale` 0.1
+  (index 3, chip x64) gave raw 34; the shorter times at x1 (indices
+  0, 4 and 5) gave 0 in the dim ambient light.
+- Patch 0006 (`mainline/0006-iio-light-stk3310-add-stk3335x.patch`,
+  `drivers/iio/light/stk3310.c`): adds a `stk3335_chip_info` selected
+  by the `sensortek,stk3335` compatible (and the `stk3335` i2c id)
+  with the STK3335-X ALS and PS integration-time tables, its own
+  `*_integration_time_available` strings and `iio_info`; adds PDT_ID
+  0x5f to the known chip ID list (silences `new unknown chip id:
+  0x5f`); read_raw/write_raw/read_avail use the per-chip tables. The
+  other chips (STK3013, STK3310, STK3311, STK36C61) keep the original
+  16-entry table. `Image` 29 175 816 B, sha256 `bd21648e...`;
+  `Image-v27.gz` 11 666 906 B, sha256 `86a7032f...`; `dtb-v27.dtb`
+  same as v24; `boot-mainline-v27.img` 67 108 864 B, sha256
+  `204e0e21...`.
+- v27 on hardware (flash 4.3 s, gadget at 11.05 s): the hardware
+  defaults read `in_illuminance_integration_time` 0.100000 and
+  `in_proximity_integration_time` 0.000096; the available lists are
+  `0.025000 0.050000 0.100000 0.200000 0.400000 0.800000 1.600000`
+  (ALS) and `0.000096 0.000192 0.000384 0.000768 0.001540 0.003070
+  0.006140` (PS); `in_illuminance_scale_available` is still
+  `6.4 1.6 0.4 0.1`. Writing `0.1` (x64) and `0.8` gave
+  `in_illuminance_raw` 24 in dim ambient light; back to `6.4` and
+  `0.05` gave 0 (the x1/100 ms default also reads 0 there); the
+  invalid value `0.001` was rejected (unchanged); `in_proximity_raw`
+  4; dmesg has no `unknown chip id` line. Android 10 with Magisk root
+  restored (`boot_completed=1`, `su -c id` = root).
+- Raw logs (identical copies on C: and D:):
+  `logs/light-v27/test-20261229T231651Z-light-v26-it-agente2.txt`
+  (2411 B), `...-light-v26-regmap-agente2.txt` (2274 B),
+  `...-light-v26-indices-agente2.txt` (3612 B) and
+  `test-20261229T232944Z-light-v27-verify-agente2.txt` (2337 B).
+- Not calibrated: the absolute lux scale is the upstream driver table
+  and was not compared with a lux meter; only dim ambient light was
+  measured (no bright-light test).
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
@@ -444,13 +508,15 @@ version) to check what binds and what it reports.
 - Charger, PMIC, battery, sensors and audio: the v26 DTS nodes bind and
   report at the driver level (see "Power, audio and sensors checked on
   v26"): BQ25601 charger, MT6357 fuel gauge, thermal zones, ALSA card 0
-  with the MT6357 codec, SC7A20 accelerometer and STK3335 light sensor
-  (the driver logs an unknown chip ID 0x5f and continues). Still
+  with the MT6357 codec, SC7A20 accelerometer and the STK3335-X light
+  sensor (ALS and PS respond since v27 with patch 0006, see "v27:
+  STK3335-X light sensor fix"; the raw lux scale was not calibrated
+  against a lux meter and only dim ambient light was measured). Still
   unchecked or missing: a real charge/discharge cycle, audio
-  playback/capture and microphone, the light sensor response to light,
-  modem, calls, SMS, mobile data, camera, suspend, fingerprint and
-  Waydroid. All of these stay in `missing` in `device.json` because
-  none of it runs under a Cheip OS install yet.
+  playback/capture and microphone, modem, calls, SMS, mobile data,
+  camera, suspend, fingerprint and Waydroid. All of these stay in
+  `missing` in `device.json` because none of it runs under a Cheip OS
+  install yet.
 - Recovery: when mainline hangs the phone does not reboot to fastboot by
   itself. I hold Power for about 15 seconds, then Volume Down and Power.
   The first Oops in a gadget shell left the tty echoing with no shell
