@@ -194,27 +194,73 @@ stay outside the repository; build details are in `mainline/README.md`.
 - Android 10 with Magisk root was restored after v21j; `boot_completed=1`
   and `su -c id` returned root.
 
+## v22 to v24: display bring-up (2026-12-29)
+
+- Panel: the real panel is a Chipone ICNL9911C TDDI (stock LCM driver
+  `icnl9911c_vdo_hdp_boe_xinli`, stock dmesg `[Vendor]XINLI
+  [IC]icnl9911c`, 720x1600). I wrote `panel-chipone-icnl9911c.c` from the
+  vendor driver `icnl9911c_vdo_hdp_boe_xinli.c`: reset GPIO45, TPS65132
+  bias on i2c6 at 0x3e with enables GPIO168/173, 1.8 V LCM LDO on
+  GPIO178, backlight GPIO154 plus DCS 0x51, 4 lanes, sync-pulse video
+  mode, `hs_rate = 553998000`, 884x1654 totals at 60 Hz for the visible
+  720x1600 area.
+- v22: enabled the panel node (`compatible = "chipone,icnl9911c"`,
+  `status = "okay"`), added the driver (Kconfig/Makefile) and
+  `CONFIG_DRM_PANEL_CHIPONE_ICNL9911C=y`, and disabled
+  `simple-framebuffer`. `mediatek-drm` created a card and attached the
+  panel, but the screen stayed black. Cause: `lcd_ldo18` used
+  `enable-gpios`, which `regulator-fixed` ignores, so GPIO178 was never
+  requested.
+- v23: changed `lcd_ldo18` to the unnamed `gpios` property. The screen
+  was still black: gpiolib-of forces the regulator-fixed GPIO to
+  active-low unless `enable-active-high` is present, so GPIO178 came out
+  as "out lo ACTIVE LOW", physically low, and the LDO stayed off even
+  though the regulator framework reported 1.8 V. DCS readback was probed:
+  `mtk_dsi_recv_cnt()` expects DI-type packets and returns 0 bytes.
+- v24: added `enable-active-high` to `lcd_ldo18` (with `gpios = <&pio
+  178 GPIO_ACTIVE_HIGH>`), a raw RX dump in `mtk_dsi.c`, and DCS 0x04
+  read retries in the panel driver. Result: `gpio-178
+  (regulator-lcd-ldo18) out hi`; `vsp`/`vsn` 5.9 V and `vddi` 1.8 V;
+  `regulator.3 lcm-ldo18 1800000 uV`, bias rails 5 900 000 uV; DRM
+  connected with mode 720x1600; fb0 `mediatekdrmfb`; backlight
+  `panel-icnl9911c` 1024 of 2047; fbcon colour framebuffer 45x50 at
+  6.13 s. The raw RX buffer showed the panel does answer (0x04:
+  `5d5d5d92ce815d5d5d5d5d5d5d5d5d5d`, 0x0A:
+  `9c9c9c47069c9c9c9c9c9c9c9c9c9c9c`), but `mtk_dsi` still does not
+  parse it to bytes; the panel works without readback. In a visual test
+  I set brightness 2047 and wrote `ICNL9911C PRUEBA VISUAL v24 FILA
+  1/2/3`, `BRILLO AL MAXIMO 2047` and `BL_POWER CICLO OK` to `/dev/kmsg`
+  and cycled `bl_power`. On the phone the console text is visible on the
+  screen: the ICNL9911C panel works on the mainline test kernel. Android
+  10 with Magisk root was restored after the test (`boot_completed=1`,
+  `su -c id` = root).
+- The DTS, defconfig, panel driver, `mtk_dsi` log line and the v1.3.17
+  `chipone_tddi` driver now live in `mainline/` as patches 0001 to 0005
+  (0003 panel, 0004 raw RX log, 0005 touch driver). They apply clean on
+  `00bf501...` plus the 13 dandelion patches and reproduce the tested
+  build tree.
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
   `device.json` has no `tested` version, `works` is empty and all 21
   subsystems are in `missing`.
-- Panel: no driver for the Chipone ICNL9911C. `mediatek-drm` does not
-  create a card. The init sequence is in the stock kernel and LK binaries
-  (`icnl9911c_vdo_hdp_boe_xinli`, `icnl9911c_vdo_hdp_boe_tianma`, LK
-  `[LK/LCM]icnl9911c----tps6132----cmd=...`) and has not been extracted.
-- Touch is no longer open on the mainline test kernel (v21j). Still to do:
-  the driver fixes (GPIO descriptors, 500 us header-to-data delay) are
-  not in the `mainline/` patches yet, and the IRQ GPIO should be checked
-  against the stock overlay. `touch` stays in `missing` in `device.json`
-  because Cheip OS itself has not been built or booted.
+- Display: resolved on the mainline test kernel in v24 (panel, fbcon and
+  backlight work). Open: DCS readback on MT6765 is not decoded into MIPI
+  responses, so ESD monitoring is not implemented; the display is not
+  part of a Cheip OS install because no Cheip OS image or Mesa/PowerVR
+  userspace exists yet.
+- Touch is no longer open on the mainline test kernel (v21j) and the
+  driver is patch 0005 in `mainline/`. Still to do: check the IRQ GPIO
+  against the stock overlay and run a longer touch session to confirm
+  orientation on the 720x1600 panel. `touch` stays in `missing` in
+  `device.json` because Cheip OS itself has not been built or booted.
 - Mainline DTB: the boot DTB must keep the stock-style reserved-memory
   layout, the SCP node and the overlay symbol stubs, and be built with
   `DTC_FLAGS="-@"`. A clean mainline-style DTS without them hangs in LK
   with no USB (v21h, v21i).
-- Display output: only `simplefb` on the LK framebuffer, no backlight and
-  no DRM/KMS driver for the panel. The PowerVR firmware loads but there is
-  no Mesa/GPU stack for Cheip OS.
+- GPU: the PowerVR firmware loads but there is no Mesa/PowerVR userspace
+  stack for the Cheip shell yet.
 - Charger, PMIC, battery, sensors, audio, modem, calls, SMS, mobile data,
   camera, microphone, suspend, charging, fingerprint and Waydroid are not
   done. Charger and PMIC nodes in the DTS still need checking against the

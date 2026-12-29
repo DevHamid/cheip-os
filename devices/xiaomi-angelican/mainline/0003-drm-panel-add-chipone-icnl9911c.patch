@@ -1,0 +1,513 @@
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 7e080c2..a16ede2 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -128,6 +128,16 @@ config DRM_PANEL_CHIPONE_ICNA35XX
+ 	  around the Chipone ICNA3512 and ICNA3520 display controllers,
+ 	  such as some Tianma panels used in AYN Odin2 Portal and Thor.
+ 
++config DRM_PANEL_CHIPONE_ICNL9911C
++	tristate "Chipone ICNL9911C panel driver"
++	depends on OF
++	depends on DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++	help
++	  Say Y here if you want to enable support for the 4-lane 720x1600
++	  video mode panel built around the Chipone ICNL9911C TDDI, found
++	  on MediaTek MT6765 phones such as the Xiaomi Redmi 9C NFC.
++
+ config DRM_PANEL_CHIPWEALTH_CH13726A
+ 	tristate "CHIPWEALTH CH13726A-based DSI panel"
+ 	depends on OF
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+index 087594a..c6be9d3 100644
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -11,6 +11,7 @@ obj-$(CONFIG_DRM_PANEL_BOE_TH101MB31UIG002_28A) += panel-boe-th101mb31ig002-28a.
+ obj-$(CONFIG_DRM_PANEL_BOE_TV101WUM_LL2) += panel-boe-tv101wum-ll2.o
+ obj-$(CONFIG_DRM_PANEL_BOE_TV101WUM_NL6) += panel-boe-tv101wum-nl6.o
+ obj-$(CONFIG_DRM_PANEL_CHIPONE_ICNA35XX) += panel-chipone-icna35xx.o
++obj-$(CONFIG_DRM_PANEL_CHIPONE_ICNL9911C) += panel-chipone-icnl9911c.o
+ obj-$(CONFIG_DRM_PANEL_CHIPWEALTH_CH13726A) += panel-chipwealth-ch13726a.o
+ obj-$(CONFIG_DRM_PANEL_BOE_TV101WXM_LL0) += panel-boe-tv101wxm-ll0.o
+ obj-$(CONFIG_DRM_PANEL_DSI_CM) += panel-dsi-cm.o
+diff --git a/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c b/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c
+new file mode 100644
+index 0000000..870accb
+--- /dev/null
++++ b/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c
+@@ -0,0 +1,474 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Chipone ICNL9911C 720x1600 MIPI-DSI video mode panel driver.
++ *
++ * Found on MediaTek MT6765 phones such as the Xiaomi Redmi 9C NFC
++ * (angelican); the vendor LCM driver is icnl9911c_vdo_hdp_boe_xinli.
++ * The chip is a TDDI: the display and touch parts share the same die,
++ * the same 1.8 V LCM LDO and the same TPS65132 +/-5.9 V bias rails, so
++ * this driver never drops the rails once they are up.
++ *
++ * Display side only: reset sequencing, the vendor init and suspend
++ * tables and the backlight.  The LCM-owned backlight enable GPIO is
++ * switched together with DCS 0x51, using the same 11-bit packing as the
++ * vendor driver (byte 0 = level[10:3], byte 1 = level[2:0] << 1, 72 %
++ * scaling, minimum 14).
++ *
++ * 4 lanes, RGB888, sync-pulse video mode, continuous clock
++ * (clk_lp_per_line_enable = 0), vendor PLL_CLOCK 277 MHz.
++ *
++ * Timings and sequences are taken from the vendor driver
++ * icnl9911c_vdo_hdp_boe_xinli.c.
++ */
++
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/of_device.h>
++#include <linux/regulator/consumer.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++#include <video/mipi_display.h>
++
++#define ICNL9911C_BL_MAX	2047
++
++struct icnl9911c_panel {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct gpio_desc *reset_gpio;
++	struct gpio_desc *bl_gpio;
++	struct backlight_device *backlight;
++	struct regulator_bulk_data *supplies;
++	bool enabled;
++	bool prepared_once;
++};
++
++/* len == ICNL9911C_DELAY marks a pure msleep() entry. */
++#define ICNL9911C_DELAY		0xFF
++
++struct icnl9911c_cmd {
++	u8 cmd;
++	u8 len;
++	u16 delay_ms;
++	u8 data[32];
++};
++
++/* Vendor init_setting[]. */
++static const struct icnl9911c_cmd icnl9911c_init_cmds[] = {
++	{ .cmd = 0xF0, .len = 2, .delay_ms = 0, .data = { 0x5A, 0x59 } },
++	{ .cmd = 0xF1, .len = 2, .delay_ms = 0, .data = { 0xA5, 0xA6 } },
++	{ .cmd = 0xB0, .len = 32, .delay_ms = 0, .data = { 0x84, 0x83, 0x84, 0x85, 0x00, 0x00, 0x00, 0x00, 0x22, 0x22, 0x22, 0x22, 0x00, 0x05, 0x05, 0x7E, 0x05, 0x00, 0x3F, 0x05, 0x04, 0x03, 0x02, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00 } },
++	{ .cmd = 0xB1, .len = 32, .delay_ms = 0, .data = { 0x13, 0xC2, 0x91, 0x00, 0x7E, 0x05, 0x00, 0x78, 0x05, 0x00, 0x04, 0x08, 0x54, 0x00, 0x00, 0x00, 0x44, 0x40, 0x02, 0x01, 0x40, 0x02, 0x01, 0x40, 0x02, 0x01, 0x40, 0x02, 0x01, 0x00, 0x00, 0x00 } },
++	{ .cmd = 0xB2, .len = 17, .delay_ms = 0, .data = { 0x97, 0xC3, 0x91, 0x00, 0x00, 0x05, 0x05, 0x82, 0x05, 0x00, 0x05, 0x05, 0x54, 0x0C, 0x0C, 0x0D, 0x0B } },
++	{ .cmd = 0xB4, .len = 28, .delay_ms = 0, .data = { 0x07, 0xDC, 0x00, 0x00, 0xDD, 0x00, 0x00, 0x1B, 0x13, 0x19, 0x11, 0x17, 0x0F, 0x15, 0x0D, 0x05, 0x05, 0x03, 0x03, 0x03, 0x03, 0x03, 0xFF, 0xFF, 0xFC, 0x00, 0x00, 0x00 } },
++	{ .cmd = 0xB5, .len = 28, .delay_ms = 0, .data = { 0x06, 0xDC, 0x00, 0x00, 0xDD, 0x00, 0x00, 0x1A, 0x12, 0x18, 0x10, 0x16, 0x0E, 0x14, 0x0C, 0x04, 0x04, 0x03, 0x03, 0x03, 0x03, 0x03, 0xFF, 0xFF, 0xFC, 0x00, 0x00, 0x00 } },
++	{ .cmd = 0xB8, .len = 24, .delay_ms = 0, .data = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 } },
++	{ .cmd = 0xBB, .len = 13, .delay_ms = 0, .data = { 0x01, 0x05, 0x09, 0x11, 0x0D, 0x19, 0x1D, 0x55, 0x25, 0x69, 0x00, 0x21, 0x25 } },
++	{ .cmd = 0xBC, .len = 14, .delay_ms = 0, .data = { 0x00, 0x00, 0x00, 0x00, 0x02, 0x20, 0xFF, 0x00, 0x03, 0x13, 0x01, 0x73, 0x44, 0x00 } },
++	{ .cmd = 0xBD, .len = 10, .delay_ms = 0, .data = { 0xE9, 0x02, 0x4F, 0xCF, 0x72, 0xA7, 0x0C, 0x44, 0xAE, 0x15 } },
++	{ .cmd = 0xBE, .len = 10, .delay_ms = 0, .data = { 0x7D, 0x7D, 0x50, 0x3C, 0x0C, 0x77, 0x43, 0x07, 0x0E, 0x0E } },
++	{ .cmd = 0xBF, .len = 8, .delay_ms = 0, .data = { 0x07, 0x25, 0x07, 0x25, 0x7F, 0x00, 0x11, 0x04 } },
++	{ .cmd = 0xC0, .len = 9, .delay_ms = 0, .data = { 0x10, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0x00 } },
++	{ .cmd = 0xC1, .len = 19, .delay_ms = 0, .data = { 0xC0, 0x12, 0x20, 0x7C, 0x04, 0x50, 0x50, 0x04, 0x2A, 0x40, 0x36, 0x00, 0x07, 0xCF, 0xFF, 0xFF, 0x9E, 0x01, 0xC0 } },
++	{ .cmd = 0xC2, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .cmd = 0xC3, .len = 9, .delay_ms = 0, .data = { 0x03, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x81, 0x01 } },
++	{ .cmd = 0xC4, .len = 10, .delay_ms = 0, .data = { 0x84, 0x03, 0x2B, 0x41, 0x00, 0x3C, 0x00, 0xA3, 0x03, 0x2E } },
++	{ .cmd = 0xC5, .len = 11, .delay_ms = 0, .data = { 0x02, 0x1C, 0x96, 0xC8, 0x32, 0x10, 0x42, 0xBF, 0x13, 0x14, 0x26 } },
++	{ .cmd = 0xC6, .len = 10, .delay_ms = 0, .data = { 0x88, 0x16, 0x1E, 0x29, 0x28, 0x71, 0x00, 0x13, 0x08, 0x04 } },
++	{ .cmd = 0xC9, .len = 6, .delay_ms = 0, .data = { 0x45, 0x00, 0x1F, 0xFF, 0x3F, 0x03 } },
++	{ .cmd = 0xCB, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .cmd = 0xD0, .len = 5, .delay_ms = 0, .data = { 0x80, 0x0D, 0xFF, 0x0F, 0x63 } },
++	{ .cmd = 0xD2, .len = 15, .delay_ms = 0, .data = { 0x42, 0x0C, 0x30, 0x01, 0x80, 0x26, 0x04, 0x00, 0x00, 0xC3, 0x00, 0x00, 0x00, 0x28, 0x00 } },
++	{ .cmd = 0xE1, .len = 23, .delay_ms = 0, .data = { 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xEE, 0xF0, 0x80, 0xD0, 0x00, 0x00, 0x00, 0xC0, 0x00, 0xC0, 0x00, 0xF0, 0xF0, 0x00, 0x80, 0x00, 0x04, 0x20 } },
++	{ .cmd = 0xE0, .len = 13, .delay_ms = 0, .data = { 0x30, 0x00, 0xA0, 0x98, 0x01, 0x1F, 0x23, 0x62, 0xDF, 0xA0, 0x04, 0xCC, 0x01 } },
++	{ .cmd = 0xFE, .len = 1, .delay_ms = 0, .data = { 0xEF } },
++	{ .cmd = 0xF0, .len = 2, .delay_ms = 0, .data = { 0xA5, 0xA6 } },
++	{ .cmd = 0xF1, .len = 2, .delay_ms = 0, .data = { 0x5A, 0x59 } },
++	{ .cmd = 0x35, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .cmd = 0x51, .len = 2, .delay_ms = 0, .data = { 0x0F, 0xFF } },
++	{ .cmd = 0x53, .len = 1, .delay_ms = 0, .data = { 0x2C } },
++	{ .cmd = 0x55, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .cmd = 0x11, .len = 0, .delay_ms = 0 },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 100 },
++	{ .cmd = 0x29, .len = 0, .delay_ms = 0 },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 100 },
++	{ .cmd = 0x26, .len = 1, .delay_ms = 0, .data = { 0x01 } },
++};
++
++/* Vendor lcm_suspend_setting[]. */
++static const struct icnl9911c_cmd icnl9911c_suspend_cmds[] = {
++	{ .cmd = 0xF0, .len = 2, .delay_ms = 0, .data = { 0x5A, 0x59 } },
++	{ .cmd = 0xF1, .len = 2, .delay_ms = 0, .data = { 0xA5, 0xA6 } },
++	{ .cmd = 0x26, .len = 1, .delay_ms = 0, .data = { 0x08 } },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 1 },
++	{ .cmd = 0x28, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 20 },
++	{ .cmd = 0x10, .len = 1, .delay_ms = 0, .data = { 0x00 } },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 110 },
++	{ .cmd = 0xCC, .len = 1, .delay_ms = 0, .data = { 0x01 } },
++	{ .len = ICNL9911C_DELAY, .delay_ms = 10 },
++};
++
++static const struct regulator_bulk_data icnl9911c_supplies[] = {
++	{ .supply = "vsp" },	/* TPS65132 positive rail, 5.9 V */
++	{ .supply = "vsn" },	/* TPS65132 negative rail, -5.9 V */
++	{ .supply = "vddi" },	/* 1.8 V LCM LDO */
++};
++
++static inline struct icnl9911c_panel *to_icnl9911c_panel(struct drm_panel *panel)
++{
++	return container_of(panel, struct icnl9911c_panel, panel);
++}
++
++static int icnl9911c_write(struct icnl9911c_panel *ctx, u8 cmd,
++			   const u8 *data, size_t len)
++{
++	ssize_t err;
++
++	err = mipi_dsi_dcs_write(ctx->dsi, cmd, data, len);
++	if (err < 0)
++		return err;
++
++	return 0;
++}
++
++static int icnl9911c_send_table(struct icnl9911c_panel *ctx,
++				const struct icnl9911c_cmd *table, size_t n)
++{
++	size_t i;
++	int err;
++
++	for (i = 0; i < n; i++) {
++		if (table[i].len != ICNL9911C_DELAY) {
++			err = icnl9911c_write(ctx, table[i].cmd, table[i].data,
++					      table[i].len);
++			if (err)
++				return err;
++		}
++		if (table[i].delay_ms)
++			msleep(table[i].delay_ms);
++	}
++
++	return 0;
++}
++
++/*
++ * reset-gpios is GPIO_ACTIVE_LOW: logical 1 drives the line low (reset
++ * asserted), logical 0 releases it.  Vendor lcm_init(): low 10 ms, high
++ * 10 ms, low 10 ms, high 10 ms, then the init table.
++ */
++static void icnl9911c_reset(struct icnl9911c_panel *ctx)
++{
++	if (!ctx->reset_gpio) {
++		msleep(40);
++		return;
++	}
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	msleep(10);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	msleep(10);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	msleep(10);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	msleep(10);
++}
++
++/* Diagnostics: the vendor identifies the panel by DCS 0x04 (00 80 00). */
++static void icnl9911c_read_id(struct icnl9911c_panel *ctx, const char *tag)
++{
++	struct device *dev = &ctx->dsi->dev;
++	u8 id[3] = { 0 };
++	ssize_t ret = -EIO;
++	int i;
++
++	for (i = 0; i < 3; i++) {
++		memset(id, 0, sizeof(id));
++		ret = mipi_dsi_dcs_read(ctx->dsi, 0x04, id, sizeof(id));
++		dev_info(dev, "%s: DCS 0x04 #%d -> %zd bytes: %02x %02x %02x\n",
++			 tag, i, ret, id[0], id[1], id[2]);
++		if (ret == (ssize_t)sizeof(id))
++			break;
++		msleep(20);
++	}
++}
++
++/* Vendor ESD check reads DCS 0x0A and expects 0x9c. */
++static void icnl9911c_read_status(struct icnl9911c_panel *ctx)
++{
++	struct device *dev = &ctx->dsi->dev;
++	u8 val = 0;
++	ssize_t ret;
++
++	ret = mipi_dsi_dcs_read(ctx->dsi, 0x0A, &val, 1);
++	if (ret < 0)
++		dev_info(dev, "DCS 0x0A read failed: %zd\n", ret);
++	else
++		dev_info(dev, "DCS 0x0A -> %02x (expected 9c)\n", val);
++}
++
++static void icnl9911c_log_supplies(struct icnl9911c_panel *ctx)
++{
++	struct device *dev = &ctx->dsi->dev;
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(icnl9911c_supplies); i++) {
++		int uv = regulator_get_voltage(ctx->supplies[i].consumer);
++
++		dev_info(dev, "supply %s: %d uV\n",
++			 ctx->supplies[i].supply, uv);
++	}
++}
++
++static int icnl9911c_prepare(struct drm_panel *panel)
++{
++	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int err;
++
++	icnl9911c_log_supplies(ctx);
++
++	if (!ctx->prepared_once) {
++		/*
++		 * The DDIC is still awake with the picture and line timing
++		 * LK left on it.  Put it to sleep first so that the
++		 * sleep-out (0x11) of the init table latches our video
++		 * timing, as the helitai driver does on MT6765.
++		 */
++		mipi_dsi_dcs_set_display_off(ctx->dsi);
++		msleep(2);
++		mipi_dsi_dcs_enter_sleep_mode(ctx->dsi);
++		msleep(120);
++		ctx->prepared_once = true;
++	}
++
++	icnl9911c_reset(ctx);
++	icnl9911c_read_id(ctx, "after reset");
++
++	err = icnl9911c_send_table(ctx, icnl9911c_init_cmds,
++				   ARRAY_SIZE(icnl9911c_init_cmds));
++	if (err) {
++		dev_err(dev, "failed to initialize panel: %d\n", err);
++		if (ctx->reset_gpio)
++			gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		return err;
++	}
++
++	icnl9911c_read_status(ctx);
++	dev_info(dev, "panel prepared\n");
++
++	return 0;
++}
++
++/* 0..2047 -> 0x51 payload, packed and scaled as the vendor driver does. */
++static int icnl9911c_set_brightness(struct icnl9911c_panel *ctx, int level)
++{
++	u8 buf[2];
++
++	if (level > 0 && level <= 14)
++		level = 14;
++	level = level * 72 / 100;
++	buf[0] = level >> 3;
++	buf[1] = (level & 7) << 1;
++
++	return icnl9911c_write(ctx, MIPI_DCS_SET_DISPLAY_BRIGHTNESS, buf, 2);
++}
++
++static int icnl9911c_enable(struct drm_panel *panel)
++{
++	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
++	int brightness = ctx->backlight ?
++		backlight_get_brightness(ctx->backlight) : 1024;
++	int err;
++
++	ctx->enabled = true;
++
++	if (ctx->bl_gpio)
++		gpiod_set_value_cansleep(ctx->bl_gpio, brightness > 0);
++
++	err = icnl9911c_set_brightness(ctx, brightness);
++	if (err)
++		dev_err(&ctx->dsi->dev, "failed to set brightness: %d\n", err);
++
++	return err;
++}
++
++static int icnl9911c_disable(struct drm_panel *panel)
++{
++	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
++	int err;
++
++	ctx->enabled = false;
++	if (ctx->bl_gpio)
++		gpiod_set_value_cansleep(ctx->bl_gpio, 0);
++
++	err = icnl9911c_send_table(ctx, icnl9911c_suspend_cmds,
++				   ARRAY_SIZE(icnl9911c_suspend_cmds));
++	if (err)
++		dev_err(&ctx->dsi->dev, "failed to send suspend sequence: %d\n",
++			err);
++
++	return err;
++}
++
++static int icnl9911c_unprepare(struct drm_panel *panel)
++{
++	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
++
++	/* The rails stay on: the TDDI touch controller shares them. */
++	if (ctx->reset_gpio)
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++
++	return 0;
++}
++
++/*
++ * Vendor timing: hsync 4, hbp 80, hfp 80, hactive 720; vsync 4, vbp 18,
++ * vfp 32, vactive 1600 (884 x 1654 at 60 Hz).  The host takes the lane
++ * rate from hs_rate (vendor PLL_CLOCK 277 MHz, DDR -> 554 Mbit/s), as
++ * the vendor packet layout stretches the line beyond htotal/pixelclock.
++ */
++static const struct drm_display_mode icnl9911c_mode = {
++	.clock = 884 * 1654 * 60 / 1000,
++	.hdisplay = 720,
++	.hsync_start = 720 + 80,
++	.hsync_end = 720 + 80 + 4,
++	.htotal = 720 + 80 + 4 + 80,
++	.vdisplay = 1600,
++	.vsync_start = 1600 + 32,
++	.vsync_end = 1600 + 32 + 4,
++	.vtotal = 1600 + 32 + 4 + 18,
++	.width_mm = 68,
++	.height_mm = 151,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int icnl9911c_get_modes(struct drm_panel *panel,
++			       struct drm_connector *connector)
++{
++	return drm_connector_helper_get_modes_fixed(connector, &icnl9911c_mode);
++}
++
++static int icnl9911c_backlight_update(struct backlight_device *bl)
++{
++	struct icnl9911c_panel *ctx = bl_get_data(bl);
++	int brightness = backlight_get_brightness(bl);
++
++	if (!ctx->enabled)
++		return 0;
++
++	if (ctx->bl_gpio)
++		gpiod_set_value_cansleep(ctx->bl_gpio, brightness > 0);
++
++	return icnl9911c_set_brightness(ctx, brightness);
++}
++
++static const struct backlight_ops icnl9911c_backlight_ops = {
++	.update_status = icnl9911c_backlight_update,
++};
++
++static const struct drm_panel_funcs icnl9911c_panel_funcs = {
++	.prepare = icnl9911c_prepare,
++	.enable = icnl9911c_enable,
++	.disable = icnl9911c_disable,
++	.unprepare = icnl9911c_unprepare,
++	.get_modes = icnl9911c_get_modes,
++};
++
++static int icnl9911c_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct icnl9911c_panel *ctx;
++	struct backlight_properties props = {
++		.type = BACKLIGHT_RAW,
++		.brightness = 1024,
++		.max_brightness = ICNL9911C_BL_MAX,
++	};
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct icnl9911c_panel, panel,
++				   &icnl9911c_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	/*
++	 * All three rails are already on since LK and regulator-always-on
++	 * in the DTS; keep them enabled (they also feed the touch side of
++	 * the TDDI).
++	 */
++	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(icnl9911c_supplies),
++					    icnl9911c_supplies, &ctx->supplies);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to get regulators\n");
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(icnl9911c_supplies),
++				    ctx->supplies);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to enable regulators\n");
++
++	ctx->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "failed to get reset-gpios\n");
++
++	ctx->bl_gpio = devm_gpiod_get_optional(dev, "backlight", GPIOD_OUT_LOW);
++	if (IS_ERR(ctx->bl_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->bl_gpio),
++				     "failed to get backlight-gpios\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	ctx->backlight = devm_backlight_device_register(dev, "panel-icnl9911c",
++						       dev, ctx,
++						       &icnl9911c_backlight_ops,
++						       &props);
++	if (IS_ERR(ctx->backlight))
++		return dev_err_probe(dev, PTR_ERR(ctx->backlight),
++				     "failed to register backlight\n");
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	/*
++	 * Sync-pulse video mode with a continuous clock, like the vendor
++	 * driver (ssc_disable, clk_lp_per_line_enable = 0).  Commands go in
++	 * LP mode.
++	 */
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE |
++			  MIPI_DSI_MODE_LPM;
++	dsi->hs_rate = 553998000;	/* vendor PLL_CLOCK 277 MHz, DDR */
++
++	ctx->panel.prepare_prev_first = true;
++
++	ret = devm_drm_panel_add(dev, &ctx->panel);
++	if (ret)
++		return ret;
++
++	return devm_mipi_dsi_attach(dev, dsi);
++}
++
++static const struct of_device_id icnl9911c_of_match[] = {
++	{ .compatible = "chipone,icnl9911c" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, icnl9911c_of_match);
++
++static struct mipi_dsi_driver icnl9911c_driver = {
++	.probe = icnl9911c_probe,
++	.driver = {
++		.name = "panel-chipone-icnl9911c",
++		.of_match_table = icnl9911c_of_match,
++	},
++};
++module_mipi_dsi_driver(icnl9911c_driver);
++
++MODULE_DESCRIPTION("DRM driver for the Chipone ICNL9911C 720x1600 DSI panel");
++MODULE_LICENSE("GPL");

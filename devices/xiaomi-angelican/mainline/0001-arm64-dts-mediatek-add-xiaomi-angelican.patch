@@ -1,5 +1,5 @@
 diff --git a/arch/arm64/boot/dts/mediatek/Makefile b/arch/arm64/boot/dts/mediatek/Makefile
-index 766556133..e713b6b77 100644
+index 7665561..e713b6b 100644
 --- a/arch/arm64/boot/dts/mediatek/Makefile
 +++ b/arch/arm64/boot/dts/mediatek/Makefile
 @@ -5,6 +5,7 @@ dtb-$(CONFIG_ARCH_MEDIATEK) += mt2712-evb.dtb
@@ -12,10 +12,10 @@ index 766556133..e713b6b77 100644
  dtb-$(CONFIG_ARCH_MEDIATEK) += mt6795-sony-xperia-m5.dtb
 diff --git a/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
 new file mode 100644
-index 0000000..0ec60a3
+index 0000000..d8c52e0
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dts
-@@ -0,0 +1,1664 @@
+@@ -0,0 +1,1672 @@
 +// SPDX-License-Identifier: GPL-2.0
 +//
 +// Device Tree Source for Xiaomi Redmi 9C NFC (angelican, M2006C3MNG)
@@ -25,9 +25,9 @@ index 0000000..0ec60a3
 +// Changed for angelican:
 +// - model and compatible strings, MT6765G CPU operating points (2.3/1.8 GHz,
 +//   no OPP below 0.8 V, as tested on dandelion);
-+// - panel disabled: the panel on this phone is a Chipone ICNL9911C TDDI
-+//   (stock LCM driver icnl9911c, sys.panel.display = ICNL_VDO_HDP_BOE_XINLI,
-+//   720x1600) and there is no mainline driver yet; simple-framebuffer stays on;
++// - panel: the panel on this phone is a Chipone ICNL9911C TDDI (stock LCM
++//   driver icnl9911c, sys.panel.display = ICNL_VDO_HDP_BOE_XINLI, 720x1600),
++//   driven by panel-chipone-icnl9911c.c since v22; simple-framebuffer is off;
 +// - touch: the Chipone TDDI part of the same ICNL9911C on SPI3 (stock
 +//   driver CTS-SPIDrv, firmware chipone-tddi-truly.bin, hwid 991110, reset
 +//   GPIO174, IRQ GPIO0, 9.6 MHz) uses the vendor chipone_tddi driver with
@@ -36,8 +36,8 @@ index 0000000..0ec60a3
 +// Panel reset GPIO45, bias (i2c6 0x3e, enable GPIO168 and GPIO173) and
 +// backlight GPIO154 match the stock angelican overlay; the 1.8 V LCM LDO on
 +// GPIO178 is modeled as lcd_ldo18.  Since v21j lcd-bias-pos, lcd-bias-neg
-+// and lcm-ldo18 carry regulator-always-on so they stay enabled while there
-+// is no panel driver.
++// and lcm-ldo18 carry regulator-always-on: the TDDI touch controller shares
++// them and keeps working after the panel is suspended.
 +// Taken unchanged from dandelion and still to check on angelican: charger
 +// BQ25601 at i2c5 0x6b, flash LED, STK3335 light sensor, SC7A20
 +// accelerometer, audio and vibration.
@@ -96,8 +96,9 @@ index 0000000..0ec60a3
 +		stdout-path = "serial0:921600n8";
 +
 +		/*
-+		 * Legacy framebuffer left by the bootloader.  Kept on: angelican has
-+		 * no mainline panel driver yet, so this is the only output.
++		 * Legacy framebuffer left by the bootloader.  Disabled since
++		 * v22: the DSI panel (mediatek-drm + panel-chipone-icnl9911c)
++		 * is the output now.
 +		 */
 +		framebuffer0: framebuffer@7ef50000 {
 +			compatible = "simple-framebuffer";
@@ -106,7 +107,7 @@ index 0000000..0ec60a3
 +			height = <1600>;
 +			stride = <((720 + 16) * 4)>;
 +			format = "a8r8g8b8";
-+			status = "okay";
++			status = "disabled";
 +		};
 +	};
 +
@@ -213,6 +214,9 @@ index 0000000..0ec60a3
 +	/*
 +	 * 1.8 V LCM LDO, enable GPIO178 (stock lcd_ldo18_out1_gpio,
 +	 * pinmux 0xb200).  Only used when the panel node is enabled.
++	 * regulator-fixed does not parse enable-gpios: its GPIO is the
++	 * unnamed "gpios" property.  v22 used enable-gpios here, so
++	 * GPIO178 was never requested and the VDDI rail was left to LK.
 +	 */
 +	lcd_ldo18: regulator-lcd-ldo18 {
 +		compatible = "regulator-fixed";
@@ -221,7 +225,12 @@ index 0000000..0ec60a3
 +		regulator-max-microvolt = <1800000>;
 +		regulator-boot-on;
 +		regulator-always-on;
-+		enable-gpios = <&pio 178 GPIO_ACTIVE_HIGH>;
++		gpios = <&pio 178 GPIO_ACTIVE_HIGH>;
++		/*
++		 * gpiolib-of forces the regulator-fixed GPIO to active-low
++		 * unless enable-active-high is present (v23 left GPIO178 low).
++		 */
++		enable-active-high;
 +	};
 +
 +	/*
@@ -500,15 +509,14 @@ index 0000000..0ec60a3
 +
 +	panel: panel@0 {
 +		/*
-+		 * Stock LCM driver: icnl9911c (Chipone ICNL9911C TDDI, 720x1600,
-+		 * backlight through the same chip; sys.panel.display =
-+		 * ICNL_VDO_HDP_BOE_XINLI).  No mainline driver for it yet:
-+		 * panel-chipone-icna35xx.c is for other Chipone parts (ICNA3512,
-+		 * ICNA3520).  Reset GPIO45, bias (i2c6 0x3e, enable GPIO168 and
-+		 * GPIO173) and backlight GPIO154 are the same in the stock
-+		 * angelican overlay (dtbodts fragment@27 and fragment@2), which
-+		 * also enables the 1.8 V LCM LDO on GPIO178.  Disabled until a
-+		 * driver is verified on this phone.
++		 * Chipone ICNL9911C TDDI, 720x1600, driven by
++		 * panel-chipone-icnl9911c.c; stock LCM driver
++		 * icnl9911c_vdo_hdp_boe_xinli (sys.panel.display =
++		 * ICNL_VDO_HDP_BOE_XINLI).  Reset GPIO45, bias (i2c6 0x3e,
++		 * enable GPIO168 and GPIO173) and backlight GPIO154 are the
++		 * same in the stock overlay (dtbo fragments 27 and 2), which
++		 * also enables the 1.8 V LCM LDO on GPIO178.  The backlight
++		 * is on the same chip (DCS 0x51).
 +		 */
 +		compatible = "chipone,icnl9911c";
 +		reg = <0>;
@@ -522,7 +530,7 @@ index 0000000..0ec60a3
 +		vddi-supply = <&lcd_ldo18>;
 +		backlight-gpios = <&pio 154 GPIO_ACTIVE_HIGH>;
 +
-+		status = "disabled";
++		status = "okay";
 +
 +		port {
 +			panel_in: endpoint {
