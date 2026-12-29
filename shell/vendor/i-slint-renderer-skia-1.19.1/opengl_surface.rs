@@ -282,6 +282,15 @@ impl super::Surface for OpenGLSurface {
         }
     }
 
+    fn use_partial_rendering(&self) -> bool {
+        // Cheip OS: let Slint's partial renderer clip to the dirty region and
+        // reuse the previous frame's pixels from the GBM back buffer (the
+        // buffer age comes from glutin/EGL). Without this every frame redraws
+        // the whole 1080x2160 window: measured cpu 23.2 ms / interval 41.6 ms
+        // (~24 fps) on Adreno 512. Buffer age 0 falls back to full redraw.
+        std::env::var_os("CHEIP_SKIA_NO_PARTIAL").is_none()
+    }
+
     fn free_gpu_resources(&self) {
         if self.ensure_context_current().is_ok() {
             self.gr_context.borrow_mut().free_gpu_resources();
