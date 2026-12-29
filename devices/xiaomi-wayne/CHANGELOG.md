@@ -1913,3 +1913,34 @@ them are in the image on the phone yet; they arrive with the next build.
   added to the image.
 - **Charging limit**: the kernel now has the "Protect battery" limit, so
   charging can stop at a chosen percentage.
+
+
+## 29 December 2026 - why the update still felt old, and the phone data question
+
+I found the reason several of the new features did not appear after the last
+flash: the build reused an old copy of the on-screen app (the shell) from
+26 December, because its version number had not changed between builds. The
+kernel and device files were new, but the interface was the old one. That is
+why the hotspot switch still showed the old message, the flashlight still lit
+the front light, Bluetooth file sending was missing, and the second SIM row
+did not show. The build has been fixed so the next update really carries all of
+those. I also fixed the quick flashlight button, which had its own separate
+copy of the "front LED first" bug.
+
+About the phone data being reset: the previous version stored your home folder
+on the system partition, and a recovery flash replaces that partition - like
+flashing a new ROM over the old one. This version moves home to the 48 GB
+userdata partition (that is why storage now reads 49 GB). From the next flash
+on, your files, settings and SSH key will stay. You will need to add the SSH
+key once more for this build.
+
+Charging: while the phone is plugged into the computer's USB port it is limited
+to slow USB charging on purpose (the port is too weak); the fast-charge settings
+are in this build, and we still need one test on the wall charger to confirm the
+phone steps up to the fast voltage. I also removed a charging log message that
+was being written every 30 seconds.
+
+Camera: the phone sees all three cameras now; the missing piece is a software
+camera plugin that the distribution does not ship yet, and that fix is being
+worked on. Dual SIM: the modem can switch the active SIM, and that switch is
+being added to the phone interface.

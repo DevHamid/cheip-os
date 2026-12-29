@@ -5771,3 +5771,72 @@ the wayne-live-debug skill. Delegation lane: `sensenova-6.9-flash-lite` is a
 Unverified until a build is flashed: camera graph completion, GPU zap firmware
 (the phone still has the pre-#141 `/lib/firmware/postmarketos/a512_zap.mbn`
 layout), the storage figure, and the charging limit behaviour.
+
+
+## 2026-12-29 — the 0.6.46 image shipped a stale cheip-shell (CI cache), torch tile, charger, data-reset explanation
+
+Live phone: serial 884402d, `uname -r` = 7.2.15-sdm660 (build #3), uptime ~1 h,
+2026-12-29 ~19:00 WITA. Device scripts/DT updates from this build are present
+(waydroid-wayne.sh 6625 B dated Dec 29, shell.env dated Dec 29, storage 48 GB
+userdata mounted), but `/usr/bin/cheip-shell` is 68,593,280 B dated **Dec 26**
+and its strings lack the Dec 29 shell work: `Could not start the hotspot`
+(#152) = 0 hits, `wayne-sim-status` (#159) = 0 hits, `Needs mobile data and a
+Wi-Fi chip` = 0. It DOES contain the Dec 26 fence fix (`glFenceSync`) and the
+Dec 25 OBEX share (`Send with Bluetooth`, `Take a file from`) — so the vintage
+is the first 0.6.46 build, not the 2-prerelease tip.
+
+- **Root cause:** `.github/workflows/port-images.yml:295` built `cheip-shell`
+  WITHOUT `--force`. `RELEASE` stayed `0.6.46` and `packaging/cheip-shell` has
+  `pkgver=0.0.0`/`pkgrel=0` (version is written at build time as `0.6.46-r0`),
+  so the restored `$WORK/packages` cache made pmbootstrap print "up to date"
+  and reuse `cheip-shell-0.6.46-r0.apk` from the Dec 26 run. Everything in the
+  shell merged Dec 27-29 (hotspot #152, rear torch #147, volume keys #148,
+  Protect battery #156, dual-SIM rows #159/#161/#162, storage #147) never
+  reached the image, even though the kernel/device package did. Same defect
+  in `release.yml:238` (fixed there too).
+  Fix: `pmbootstrap build --force --arch aarch64 cheip-shell
+  postmarketos-ui-cheip $EXTRA` in both retry attempts (shared PR
+  `fix/shared-shell-ci`, commit 1b146408). Device/kernel already used
+  `--force` via `build.sh`.
+- **Torch quick tile still front, second path:** #147 fixed
+  `camera::torch_led()` only; the Settings/quick tile calls
+  `system::set_torch()` → `system.rs:796 torch_dir()`, which still returned
+  the first `flash`/`torch` LED = `flash_front`. Fixed in the same PR to
+  prefer an entry containing `rear` (fallback first), matching camera.rs.
+- **Hotspot works at the nmcli level:** `nmcli con add type wifi ifname wlan0
+  con-name t-hot autoconnect no wifi.mode ap wifi.ssid cheip-phone
+  ipv4.method shared` + `nmcli con up t-hot` succeeded (activated), then
+  deleted. Image already has hostapd/dnsmasq/iptables/nftables + NetworkManager
+  `WIFI-PROPERTIES.AP: yes`. The disabled tile / old message was the stale
+  shell only.
+- **Charging observation (phone on the PC USB port, 0.6.46 #3):**
+  `pm660-charger`: `usb_type=Unknown [SDP] DCP CDP` (active SDP), `online=1`,
+  `current_max=375000`, `current_now=317709 µA`, `voltage_now=4355468 µV`;
+  `qcom-battery`: `capacity=32`, `current_now=71777`, `temp=445` (44.5 °C,
+  alert max 45 °C). Regmap 0-00 (base 0x1000): APSD_STATUS 0x307=0x11 (DTC
+  done), APSD_RESULT 0x308=0x01 (SDP), USBIN_OPTIONS_1 0x362=0x3d (HVDCP_EN +
+  HVDCP_AUTONOMOUS set), USBIN_CURRENT_LIMIT_CFG 0x370=0x3c, ICL_STATUS
+  0x607=0x0d (13 × 25000 = 325 mA), FAST_CHARGE_CURRENT_CFG 0x61=0x78 (120 ×
+  25000 = 3.0 A). So 0027 is live; on a PC USB port SDP + AICL 375 mA is the
+  port talking, not a regression. Wall QC3.0 verification still needs the
+  owner to unplug from the PC and measure `voltage_now` (~9 V) /
+  `current_now`. NOT a driver fault proven on the wall yet.
+- **Charger log spam:** kernel 0029's 30 s poll printed `charge limit: 32% ->
+  charging on` at dev_info every 30.7 s (92 lines in the boot log). Downgraded
+  to dev_dbg (same line count in the patch, no hunk edit needed).
+- **'Dirty flash reset to factory' explained:** the previous image kept
+  `/home/cheip` on the rootfs (p61/system), which the recovery zip replaces.
+  This image moved home to the 48 GB userdata partition: `findmnt /home/cheip`
+  -> `/dev/mmcblk1p64[/host-home] f2fs`. So this one flash lost old rootfs
+  data (including `~/.ssh/authorized_keys`, hence password askpass); the bind
+  is active now, so the next image flash keeps files, prefs and SSH keys.
+- **Camera:** media graph complete (imx486 1-0010, imx376 1-001a, imx376
+  0-001a, dw9768); `cam --list` enumerates 3 cameras on pipeline handler
+  `simple` (libcamera 99990.8.0-r1). Shell fails on missing GStreamer element
+  `libcamerasrc`: Alpine `gst-plugins-bad` 1.28.9-r2 ships no
+  `libgstlibcamera.so` (`apk info -L` list confirmed) and there is no Alpine
+  `gst-plugin-libcamera` package. Packaging fix delegated (child camera).
+- **Dual SIM:** QMI card status still shows both USIMs ready (primary GW slot
+  1, secondary GW slot 2), MM exposes one SIM and `unlock-required=sim-pin2`.
+  Previous wayne-openwrt work (commit af0766e) proved the working UIM Change
+  Provisioning Session (0x0038) switch; port plan delegated (child duosim).
