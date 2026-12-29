@@ -5960,3 +5960,37 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   glyph corruption that MR 45483 now fixes at the source. Next hard item:
   combine/verify no-fence with MR 45483 for glyph correctness and reduce
   per-frame CPU (22-27 ms) below 16.7 ms.
+
+## 2026-12-29 — 0.6.47 flashed and first verification round
+
+- Sideload from PC (identity gate: `adb devices` = `884402d recovery`,
+  `ro.product.device=wayne`, zip sha256 OK) -> rc=0, rebooted. New boot:
+  `uname -r` 7.2.15-sdm660, rootfs 0.6.47.
+- **Shell**: /usr/bin/cheip-shell 68,670,960 B md5 0108e1b873adcf73a67617c23b15e079;
+  strings: "Could not start the hotspot" 1, "wayne-sim-status" 1, "simswitch"
+  1; log `Using Skia OpenGL renderer` / `backend linuxkms-skia-opengl,
+  renderer GPU`. `/var/lib/cheip/shell.env` exports CHEIP_RENDERER=gpu.
+- **Camera**: `apk info -e libcamera-gstreamer` OK, `/usr/lib/gstreamer-1.0/
+  libgstlibcamera.so` 198,952 B, `CONFIG_CMA_SIZE_MBYTES=256`,
+  `CONFIG_VIDEO_DW9768=y`. Shell log enumerates imx486 + 2× imx376 and while
+  the owner opened the camera app `SimplePipeline` ran (stride logs) — no
+  `GStreamer element libcamerasrc missing`.
+- **Torch**: direct write test as cheip: `/sys/class/leds/flash_rear/brightness`
+  255 while `flash_front` stays 0 (rear LED path works; new shell prefers rear).
+- **Hotspot**: same nmcli add/up sequence activated (`t-hot:activated`) and
+  deleted cleanly.
+- **Home/storage/charge**: `/home/cheip` on `/dev/mmcblk1p64[/host-home] f2fs`
+  49.2 GB; `charge_control_end_threshold=100`; `charge limit` log lines in
+  `/var/log/cheip-kmsg.log` = 0 since boot.
+- **Bug found + fixed**: the awk parse fix in wayne-sim-switch used `/slot '/`
+  inside a single-quoted awk program -> shell quote closed and the helper
+  failed on device (`awk: {: No such file`). Changed to `/slot /` (08c0fb2b,
+  APKBUILD sha updated), copied the fixed helper to the phone; `status` parses
+  both slots and `can-switch` works. 0.6.47 zip still carries the broken
+  helper; the fixed file is in the repo for the next build.
+- **Modem note**: ~4 min after fresh boot `mmcli` showed state `failed`
+  (`sim-missing`) power-state off while qmicli card status showed both slots
+  present; not yet rechecked (previous 0.6.46 boot reached registered).
+- **Phone vanished from the PC USB**: no 172.16.42.x interface, no `adb`
+  `884402d`, no CDC gadget in `lsusb` right after the camera test — verification
+  paused pending owner physical check (unplugged? reboot/hang?).

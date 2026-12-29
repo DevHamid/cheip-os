@@ -21,6 +21,13 @@ in both directions), the camera helper (`libcamera-gstreamer`) and more memory
 for full-size photos, and a quieter charger log. The smoothness/60 fps work is
 the next item after this update is verified.
 
+**After the 0.6.47 flash:** the camera app now opens and uses the three sensors
+(libcamerasrc found), the rear flashlight button lights the back LED, the
+hotspot switch starts a real Wi-Fi access point, and the new interface is in
+place (0.6.47 shell). The SIM-switch helper had a small script typo that was
+found and fixed on the phone. The phone then stopped answering on the PC's USB
+port, so the rest of the verification is waiting for it to be reconnected.
+
 ## 29 December 2026 - the second SIM can now be chosen for calls and data
 
 The phone's modem sees both SIM cards, but the system that manages mobile
