@@ -108,7 +108,7 @@ here; the kernel package notes for them are in
   the `pvr_vm_mips.c` `wmb()` hunks (dandelion patch 0011 already has
   them).
 - `0003-drm-panel-add-chipone-icnl9911c.patch`: adds
-  `drivers/gpu/drm/panel/panel-chipone-icnl9911c.c` (474 lines) and its
+  `drivers/gpu/drm/panel/panel-chipone-icnl9911c.c` (644 lines) and its
   `CONFIG_DRM_PANEL_CHIPONE_ICNL9911C` Kconfig and Makefile entries. It is
   the display side of the Chipone ICNL9911C TDDI: a DRM MIPI-DSI panel
   driver, 4 lanes, RGB888, sync-pulse video mode with continuous clock,
@@ -120,17 +120,25 @@ here; the kernel package notes for them are in
   reads DCS 0x04 (ID) three times with a 20 ms gap and DCS 0x0A (status)
   and logs the bytes. Since v25 (patch 0004) the MT6765 DSI host decodes
   the responses: 0x04 returns the 3-byte payload and 0x0A returns 0x9c
-  (the value the stock ESD check expects). The panel also works without
-  the reads.
+  (the value the stock ESD check expects). Since v26 the driver also
+  polls the panel every 2 s while it is enabled (delayed work, like the
+  vendor kworker): it reads DCS 0x0A and expects 0x9c, and on a mismatch
+  or read error it recovers by reset, re-sending the vendor init table
+  and restoring the backlight level before checking 0x0A again. A mutex
+  serialises prepare/enable/disable/unprepare, backlight updates and the
+  ESD work. The boolean module parameter `esd_force_fail` (0644,
+  `/sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail`) makes
+  the next check fail on purpose for testing recovery.
 - `0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch`: makes DCS
   reads work on MT6765. In `mtk_dsi_cmdq()` a read with `mt6765_regs`
   first queues a set-maximum-return-size entry (DCS 0x37, max return
   `min(rx_len, 10)`) and then the read instruction in the same command
   queue (`cmdq_size = 2`), as the stock `DSI_dcs_read_lcm_reg_v2()` does.
   In `mtk_dsi_host_transfer()` the RX buffer is read as four 32-bit words
-  with `readl()` like the stock driver and logged (`mt6765 RX words:
-  ...`). Without the 0x37 entry the panel answers bytes that do not form
-  a valid DSI response (v23/v24). Used in v25.
+  with `readl()` like the stock driver; the four raw words are logged
+  with `drm_dbg()` (`mt6765 RX words: ...`, `drm_info()` during v25
+  bring-up). Without the 0x37 entry the panel answers bytes that do not
+  form a valid DSI response (v23/v24). Used since v25.
 - `0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch`: replaces
   the dandelion base `drivers/input/touchscreen/chipone_tddi/` (v3.4.3,
   26 508 lines) with the stock vendor v1.3.17 driver from the phone
@@ -171,17 +179,17 @@ make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch
 
 ## Verified
 
-Kernel build of 2026-12-29 (v25) on WSL with `aarch64-linux-gnu-gcc`
+Kernel build of 2026-12-29 (v26) on WSL with `aarch64-linux-gnu-gcc`
 13.3.0 (local build tree `agente2-debug`, same sources as the mainline
 tree plus patches 0001 to 0005, the DTS in this folder and
 `angelican_defconfig`): release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0
 modules in the image.
 
-- `Image`: 29 110 280 B, sha256
-  `d9c092250840cfd34e10de347858584a6c1e3fdf621186605ed176989103272d`;
-  compressed as `Image-v25.gz` 11 664 040 B, sha256
-  `dbe90b88977cbf6b68915e8204fdd1bf29af48b36ba296f2fe80b01554f350ba`.
-- `mt6765-xiaomi-angelican.dtb` (v25, same bytes as v24, built from the
+- `Image`: 29 175 816 B, sha256
+  `a69db9847510499094c3a3f0bb9f3dae5824d51f015dd7ec6df67b18b9262248`;
+  compressed as `Image-v26.gz` 11 666 398 B, sha256
+  `bb09d42533e12d8e2e60351529a89173ad30db1ac10d19b6ce5ed5d017d9b153`.
+- `mt6765-xiaomi-angelican.dtb` (v26, same bytes as v24, built from the
   DTS in this folder with `DTC_FLAGS="-@"`): 64 353 B, sha256
   `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`;
   235 `__symbols__` entries covering all 49 overlay fixup symbols, 13
@@ -202,16 +210,16 @@ modules in the image.
   `mtk_dsi.c`, `chipone_tddi/`). Patch 0002 (unchanged from v21j) was
   checked by reversing it on the tested `drivers/gpu/drm/imagination/`
   files and applying it forward again, byte-identical.
-- Boot image `boot-mainline-v25.img` (built, not in this repository):
+- Boot image `boot-mainline-v26.img` (built, not in this repository):
   67 108 864 B, sha256
-  `d4215a248d03bcba15fac84e90b4ae61d5ebfa2164428833395d9ba4a12ad4a6`,
-  with `Image-v25.gz`, `dtb-v25.dtb` (same as v24) and
-  `initramfs-gadget-v25.cpio.gz` 4 236 317 B, sha256
+  `76498e1109f0708cade1f081f92b28cf8347fbce91ff464828151412f9018457`,
+  with `Image-v26.gz`, `dtb-v26.dtb` (same as v24) and
+  `initramfs-gadget-v26.cpio.gz` 4 236 317 B, sha256
   `285177a44a7c9b5d1d87b679b7436fb4f6ea8ee28990fa2c4da7e390f494b33c`
   (same initramfs as v21j: rootfs-gadget + stock `chipone-tddi-truly.bin`
   as `/lib/firmware/chipone_firmware.bin` + `/bin/reboot2`).
 
-## Hardware results (2026-12-28/29, v15-v25)
+## Hardware results (2026-12-28/29, v15-v26)
 
 Test loop on the phone: Android 10 + Magisk root -> `adb reboot bootloader`
 -> WSL `fastboot flash boot` (usbipd attach) -> mainline boots with a USB
@@ -404,6 +412,29 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   for 0x04 (both the xinli and tianma drivers); the panel driver only
   logs the ID and does not fail on it. Android 10 with Magisk root was
   restored after the test (`boot_completed=1`, `su -c id` = root).
+- v26 (periodic ESD check and recovery): the panel driver runs a delayed
+  work every 2 s once the panel is enabled; it reads DCS 0x0A and expects
+  0x9c (as the vendor `lcm_esd_check()` does). Result on the phone:
+  checks #1/#2/#3 at 3.05/5.10/7.15 s log `ESD check #1: DCS 0x0A -> 9c
+  ok` (about 2.05 s apart, as the vendor kworker), and `dsi get 1 byte
+  data from the panel address(0xa)` appears every ~2 s with no `failed
+  to switch cmd mode` and no timeouts (the host stops video, switches to
+  command mode for the read and restarts video). Test hook: after `echo 1
+  > /sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail` (the
+  parameter exists, default `N`), check #10 at 21.49 s logs `ESD
+  force-fail hook set, check #10 treated as failed`, `ESD check #10
+  failed: status read error -5, recovering` and `ESD recovery #1 ok` at
+  22.36 s (reset, init table, backlight, 0x0A read). A second `echo 1`
+  failed check #12 at 26.47 s and recovered in 0.87 s (`ESD recovery #2
+  ok`); check #11 in between was normal, so polling continues after a
+  recovery. Other state: DRM connected, `/dev/dri/card0` to `card2`,
+  `renderD128/129`, `/dev/fb0` `mediatekdrmfb`, backlight
+  `panel-icnl9911c` 1024 of 2047, supplies vsp/vsn 5 900 000 uV and vddi
+  1 800 000 uV, IRQ 15 `chipone-tddi` (`mt-eint` 0, Edge) registered and
+  SPI3 147 interrupts, gadget at 11.1 s. I could not look at the screen
+  from the gadget shell nor swipe on the panel; the read-during-video
+  path logged no errors. Android 10 with Magisk root was restored after
+  the test (`boot_completed=1`, `su -c id` = root).
 - Note: after an Oops in the gadget shell the tty echoes but no shell
   reads; to recover use Power ~15 s, then Vol- + Power for fastboot.
 - Boot image v19 (built, not in this repository): 67 108 864 B, sha256
@@ -419,14 +450,22 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   long response payload `80 81 5d` and 0x0A returns `0x9c`. The stock
   `compare_id` for the xinli and tianma drivers expects `00 80 00` for
   0x04; I could not confirm why this panel answers `80 81 5d`, so the
-  panel driver only logs the ID and does not fail on it. ESD readback
-  (0x0A == 0x9c) is available but not used yet: there is no periodic
-  ESD check or panel recovery.
+  panel driver only logs the ID and does not fail on it. Periodic ESD
+  check and recovery work since v26 (patch 0003): DCS 0x0A every 2 s,
+  reset + init table + brightness on failure, tested with the
+  `esd_force_fail` hook. Not checked yet: how the short video stop for
+  each read looks on the physical panel (possible brief flicker every
+  2 s) and a recovery after a real panel fault (only the forced path was
+  tested).
 - Touch works on the mainline test images since v21j and the driver is
-  in patch 0005. Still to do: check the touch node's IRQ GPIO against
-  the stock overlay (the driver uses `chipone,irq-gpio` GPIO0, parsed
-  as gpio 512, irq 15) and run a longer touch session to confirm the
-  multitouch coordinates are oriented as expected on the 720x1600 panel.
+  in patch 0005. The touch node was checked against the stock
+  `dtbo-0.dtb` overlay (decompiled): `chipone,irq-gpio` = GPIO0 flags 0,
+  `chipone,rst-gpio` = GPIO174, x-res 720, y-res 1600, SPI max frequency
+  9.6 MHz and reg 0, identical to the touch node in
+  `mt6765-xiaomi-angelican.dts` (IRQ stamped as GPIO0 / gpio 512, irq
+  15). Still to do: a longer touch session with finger swipes to confirm
+  the multitouch coordinates are oriented as expected on the 720x1600
+  panel.
 - External CONNSYS/wifi firmware and `regulatory.db` are optional so far
   (the built-in patch/RAM code works).
 - Charger, PMIC and GPIO nodes from the stock angelican DTB.

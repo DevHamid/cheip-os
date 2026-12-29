@@ -33,10 +33,10 @@ index 087594a..c6be9d3 100644
  obj-$(CONFIG_DRM_PANEL_DSI_CM) += panel-dsi-cm.o
 diff --git a/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c b/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c
 new file mode 100644
-index 0000000..870accb
+index 0000000..e30d90d
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-chipone-icnl9911c.c
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,644 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Chipone ICNL9911C 720x1600 MIPI-DSI video mode panel driver.
@@ -65,9 +65,12 @@ index 0000000..870accb
 +#include <linux/gpio/consumer.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
++#include <linux/moduleparam.h>
++#include <linux/mutex.h>
 +#include <linux/of.h>
 +#include <linux/of_device.h>
 +#include <linux/regulator/consumer.h>
++#include <linux/workqueue.h>
 +
 +#include <drm/drm_mipi_dsi.h>
 +#include <drm/drm_modes.h>
@@ -78,6 +81,18 @@ index 0000000..870accb
 +
 +#define ICNL9911C_BL_MAX	2047
 +
++/* Vendor kworker polls the panel status every ~2 s. */
++#define ICNL9911C_ESD_INTERVAL_MS	2000
++
++/*
++ * Test hook: when set, the next ESD check is treated as failed so that the
++ * recovery path can be exercised from sysfs
++ * (/sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail).
++ */
++static bool esd_force_fail;
++module_param(esd_force_fail, bool, 0644);
++MODULE_PARM_DESC(esd_force_fail, "Force the next ESD check to fail (test hook)");
++
 +struct icnl9911c_panel {
 +	struct drm_panel panel;
 +	struct mipi_dsi_device *dsi;
@@ -87,6 +102,11 @@ index 0000000..870accb
 +	struct regulator_bulk_data *supplies;
 +	bool enabled;
 +	bool prepared_once;
++	struct mutex lock;
++	struct delayed_work esd_work;
++	unsigned int esd_checks;
++	unsigned int esd_failures;
++	unsigned int esd_recoveries;
 +};
 +
 +/* len == ICNL9911C_DELAY marks a pure msleep() entry. */
@@ -272,6 +292,7 @@ index 0000000..870accb
 +	struct device *dev = &ctx->dsi->dev;
 +	int err;
 +
++	mutex_lock(&ctx->lock);
 +	icnl9911c_log_supplies(ctx);
 +
 +	if (!ctx->prepared_once) {
@@ -297,11 +318,13 @@ index 0000000..870accb
 +		dev_err(dev, "failed to initialize panel: %d\n", err);
 +		if (ctx->reset_gpio)
 +			gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		mutex_unlock(&ctx->lock);
 +		return err;
 +	}
 +
 +	icnl9911c_read_status(ctx);
 +	dev_info(dev, "panel prepared\n");
++	mutex_unlock(&ctx->lock);
 +
 +	return 0;
 +}
@@ -320,6 +343,123 @@ index 0000000..870accb
 +	return icnl9911c_write(ctx, MIPI_DCS_SET_DISPLAY_BRIGHTNESS, buf, 2);
 +}
 +
++/* ESD status read: vendor lcm_esd_check() reads DCS 0x0A and wants 0x9c. */
++static int icnl9911c_esd_read(struct icnl9911c_panel *ctx, u8 *val)
++{
++	ssize_t ret;
++
++	ret = mipi_dsi_dcs_read(ctx->dsi, 0x0A, val, 1);
++	if (ret < 0)
++		return ret;
++	if (ret != 1)
++		return -EIO;
++
++	return 0;
++}
++
++/*
++ * Recovery after a failed ESD check: hardware reset, the vendor init table
++ * (sleep out and display on) and the current backlight level.  The rails
++ * stay on because the TDDI touch side shares them.  Called with ctx->lock
++ * held and the panel enabled.
++ */
++static int icnl9911c_esd_recover(struct icnl9911c_panel *ctx)
++{
++	struct device *dev = &ctx->dsi->dev;
++	int brightness = ctx->backlight ?
++		backlight_get_brightness(ctx->backlight) : 1024;
++	u8 val = 0;
++	int err;
++
++	icnl9911c_reset(ctx);
++
++	err = icnl9911c_send_table(ctx, icnl9911c_init_cmds,
++				   ARRAY_SIZE(icnl9911c_init_cmds));
++	if (err) {
++		dev_err(dev, "ESD recovery: init table failed: %d\n", err);
++		return err;
++	}
++
++	if (ctx->bl_gpio)
++		gpiod_set_value_cansleep(ctx->bl_gpio, brightness > 0);
++
++	err = icnl9911c_set_brightness(ctx, brightness);
++	if (err) {
++		dev_err(dev, "ESD recovery: brightness failed: %d\n", err);
++		return err;
++	}
++
++	err = icnl9911c_esd_read(ctx, &val);
++	if (err) {
++		dev_err(dev, "ESD recovery: status read failed: %d\n", err);
++		return err;
++	}
++	if (val != 0x9c) {
++		dev_err(dev, "ESD recovery: status %02x (expected 9c)\n", val);
++		return -EIO;
++	}
++
++	return 0;
++}
++
++static void icnl9911c_esd_work(struct work_struct *work)
++{
++	struct icnl9911c_panel *ctx = container_of(to_delayed_work(work),
++						   struct icnl9911c_panel,
++						   esd_work);
++	struct device *dev = &ctx->dsi->dev;
++	u8 val = 0;
++	int err;
++
++	mutex_lock(&ctx->lock);
++	if (!ctx->enabled)
++		goto out;
++
++	ctx->esd_checks++;
++	err = icnl9911c_esd_read(ctx, &val);
++	if (!err && esd_force_fail) {
++		esd_force_fail = false;
++		dev_info(dev, "ESD force-fail hook set, check #%d treated as failed\n",
++			 ctx->esd_checks);
++		err = -EIO;
++	}
++
++	if (!err && val == 0x9c) {
++		if (ctx->esd_checks <= 3)
++			dev_info(dev, "ESD check #%d: DCS 0x0A -> %02x ok\n",
++				 ctx->esd_checks, val);
++	} else {
++		ctx->esd_failures++;
++		if (err)
++			dev_warn(dev, "ESD check #%d failed: status read error %d, recovering\n",
++				 ctx->esd_checks, err);
++		else
++			dev_warn(dev, "ESD check #%d failed: DCS 0x0A -> %02x (expected 9c), recovering\n",
++				 ctx->esd_checks, val);
++		ctx->esd_recoveries++;
++		err = icnl9911c_esd_recover(ctx);
++		if (err)
++			dev_err(dev, "ESD recovery #%d failed: %d\n",
++				ctx->esd_recoveries, err);
++		else
++			dev_info(dev, "ESD recovery #%d ok\n",
++				 ctx->esd_recoveries);
++	}
++
++out:
++	if (ctx->enabled)
++		schedule_delayed_work(&ctx->esd_work,
++				      msecs_to_jiffies(ICNL9911C_ESD_INTERVAL_MS));
++	mutex_unlock(&ctx->lock);
++}
++
++static void icnl9911c_esd_cancel(void *data)
++{
++	struct icnl9911c_panel *ctx = data;
++
++	cancel_delayed_work_sync(&ctx->esd_work);
++}
++
 +static int icnl9911c_enable(struct drm_panel *panel)
 +{
 +	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
@@ -327,6 +467,7 @@ index 0000000..870accb
 +		backlight_get_brightness(ctx->backlight) : 1024;
 +	int err;
 +
++	mutex_lock(&ctx->lock);
 +	ctx->enabled = true;
 +
 +	if (ctx->bl_gpio)
@@ -336,6 +477,10 @@ index 0000000..870accb
 +	if (err)
 +		dev_err(&ctx->dsi->dev, "failed to set brightness: %d\n", err);
 +
++	schedule_delayed_work(&ctx->esd_work,
++			      msecs_to_jiffies(ICNL9911C_ESD_INTERVAL_MS));
++	mutex_unlock(&ctx->lock);
++
 +	return err;
 +}
 +
@@ -344,12 +489,21 @@ index 0000000..870accb
 +	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
 +	int err;
 +
++	/*
++	 * Clear enabled first so that a running ESD check does not reschedule
++	 * itself, then cancel outside the lock to avoid waiting for a worker
++	 * that is blocked on ctx->lock.
++	 */
++	mutex_lock(&ctx->lock);
 +	ctx->enabled = false;
 +	if (ctx->bl_gpio)
 +		gpiod_set_value_cansleep(ctx->bl_gpio, 0);
 +
 +	err = icnl9911c_send_table(ctx, icnl9911c_suspend_cmds,
 +				   ARRAY_SIZE(icnl9911c_suspend_cmds));
++	mutex_unlock(&ctx->lock);
++	cancel_delayed_work_sync(&ctx->esd_work);
++
 +	if (err)
 +		dev_err(&ctx->dsi->dev, "failed to send suspend sequence: %d\n",
 +			err);
@@ -362,8 +516,10 @@ index 0000000..870accb
 +	struct icnl9911c_panel *ctx = to_icnl9911c_panel(panel);
 +
 +	/* The rails stay on: the TDDI touch controller shares them. */
++	mutex_lock(&ctx->lock);
 +	if (ctx->reset_gpio)
 +		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	mutex_unlock(&ctx->lock);
 +
 +	return 0;
 +}
@@ -399,14 +555,21 @@ index 0000000..870accb
 +{
 +	struct icnl9911c_panel *ctx = bl_get_data(bl);
 +	int brightness = backlight_get_brightness(bl);
++	int err;
 +
-+	if (!ctx->enabled)
++	mutex_lock(&ctx->lock);
++	if (!ctx->enabled) {
++		mutex_unlock(&ctx->lock);
 +		return 0;
++	}
 +
 +	if (ctx->bl_gpio)
 +		gpiod_set_value_cansleep(ctx->bl_gpio, brightness > 0);
 +
-+	return icnl9911c_set_brightness(ctx, brightness);
++	err = icnl9911c_set_brightness(ctx, brightness);
++	mutex_unlock(&ctx->lock);
++
++	return err;
 +}
 +
 +static const struct backlight_ops icnl9911c_backlight_ops = {
@@ -464,6 +627,8 @@ index 0000000..870accb
 +				     "failed to get backlight-gpios\n");
 +
 +	ctx->dsi = dsi;
++	mutex_init(&ctx->lock);
++	INIT_DELAYED_WORK(&ctx->esd_work, icnl9911c_esd_work);
 +	mipi_dsi_set_drvdata(dsi, ctx);
 +
 +	ctx->backlight = devm_backlight_device_register(dev, "panel-icnl9911c",
@@ -491,7 +656,12 @@ index 0000000..870accb
 +	if (ret)
 +		return ret;
 +
-+	return devm_mipi_dsi_attach(dev, dsi);
++	ret = devm_mipi_dsi_attach(dev, dsi);
++	if (ret)
++		return ret;
++
++	/* Runs first on teardown, before the backlight and panel are removed. */
++	return devm_add_action_or_reset(dev, icnl9911c_esd_cancel, ctx);
 +}
 +
 +static const struct of_device_id icnl9911c_of_match[] = {

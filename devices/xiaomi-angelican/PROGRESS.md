@@ -285,23 +285,88 @@ stay outside the repository; build details are in `mainline/README.md`.
 - Android 10 with Magisk root was restored after the test
   (`boot_completed=1`, `su -c id` = root).
 
+## v26: periodic ESD check and recovery (2026-12-29)
+
+- The vendor LCM driver polls the panel from a kworker every ~2 s
+  (`lcm_esd_check()` reads DCS 0x0A and expects 0x9c). With DCS readback
+  working since v25 the same check can run in the mainline panel driver.
+- v26 (patch 0003): the panel driver adds a mutex, a 2 s delayed work
+  and counters. Once the panel is enabled the work reads DCS 0x0A; if
+  the value is not 0x9c or the read fails, it recovers: hardware reset
+  (GPIO45), the vendor init table (sleep out + display on), the current
+  backlight level and a new 0x0A read. The first three good checks are
+  logged, failures and recoveries always are. The work is cancelled in
+  `disable` (outside the lock, so a worker blocked on the mutex cannot
+  deadlock) and through a devm action. A test hook, the boolean module
+  parameter `esd_force_fail` (0644), makes the next check fail on purpose.
+  The raw RX words log in `mtk_dsi.c` (patch 0004) is now `drm_dbg()`
+  so that a read every 2 s does not fill dmesg; the upstream `dsi get
+  %zd byte` `drm_info()` line is left as it came.
+- Result on the phone: checks #1/#2/#3 at 3.05, 5.10 and 7.15 s log
+  `ESD check #1: DCS 0x0A -> 9c ok` (2.05 s apart), and `dsi get 1 byte
+  data from the panel address(0xa)` appears every ~2 s (7 reads at
+  12.8 s uptime) with no `failed to switch cmd mode` and no DSI
+  timeouts: reading while video is active (stop, command mode, read,
+  restart video) works.
+- Forced recovery: `/sys/module/panel_chipone_icnl9911c/parameters/`
+  contains `esd_force_fail` (default `N`). `echo 1` before check #10
+  (21.49 s) logs `check #10 treated as failed`, `ESD check #10 failed:
+  status read error -5, recovering` and `ESD recovery #1 ok` at 22.36 s
+  (0.87 s: reset, 200 ms of init delays, init writes, brightness, 0x0A).
+  A second `echo 1` hit check #12 (26.47 s) and recovered in 0.87 s
+  (`ESD recovery #2 ok`); check #11 in between was good, so the poll
+  keeps running after a recovery.
+- Other state: DRM connected, `/dev/dri/card0` to `card2`,
+  `renderD128/129`, `/dev/fb0` `mediatekdrmfb`, backlight
+  `panel-icnl9911c` 1024 of 2047, supplies vsp/vsn 5 900 000 uV and
+  vddi 1 800 000 uV, IRQ 15 `chipone-tddi` (`mt-eint` 0, Edge)
+  registered, SPI3 147 interrupts, gadget at 11.1 s. Not checked: the
+  physical screen during the reads/recovery (no eyes on the panel from
+  the gadget shell; no DSI errors logged) and touch with finger swipes.
+- Touch node checked against the stock `dtbo-0.dtb` overlay (decompiled):
+  `chipone,irq-gpio` GPIO0 flags 0, `chipone,rst-gpio` GPIO174, x-res
+  720, y-res 1600, SPI max frequency 9.6 MHz, reg 0; our DTS touch node
+  is identical, so the IRQ GPIO open item is closed.
+- Artifacts: v26 `Image` 29 175 816 B (sha256
+  `a69db9847510499094c3a3f0bb9f3dae5824d51f015dd7ec6df67b18b9262248`),
+  `Image-v26.gz` 11 666 398 B (sha256
+  `bb09d42533e12d8e2e60351529a89173ad30db1ac10d19b6ce5ed5d017d9b153`),
+  DTB same as v24 (64 353 B, sha256
+  `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`),
+  initramfs same as v21j (4 236 317 B, sha256
+  `285177a44a7c9b5d1d87b679b7436fb4f6ea8ee28990fa2c4da7e390f494b33c`),
+  `boot-mainline-v26.img` 67 108 864 B (sha256
+  `76498e1109f0708cade1f081f92b28cf8347fbce91ff464828151412f9018457`).
+- Patches: 0003 is now 683 lines (panel driver 644 lines, Kconfig and
+  Makefile), 0004 is 70 lines with the `drm_dbg()` RX words line. All
+  five apply clean with `patch -p1` on `00bf501...` plus the 13
+  dandelion patches and reproduce the tested tree byte-identical
+  (0002 unchanged, checked reverse then forward). SHA256SUMS updated.
+- Android 10 with Magisk root was restored after the test
+  (`boot_completed=1`, `su -c id` = root).
+
 ## What failed or is unresolved
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
   `device.json` has no `tested` version, `works` is empty and all 21
   subsystems are in `missing`.
 - Display: resolved on the mainline test kernel in v24 (panel, fbcon and
-  backlight work), and since v25 DCS readback works too (0x04 payload
-  `80 81 5d`, 0x0A status `0x9c`). Open: the panel driver only logs the
-  ID (the stock driver expects `00 80 00`); ESD readback is available
-  but there is no periodic ESD check or panel recovery yet; the display
-  is not part of a Cheip OS install because no Cheip OS image or
-  Mesa/PowerVR userspace exists yet.
+  backlight work), since v25 DCS readback works too (0x04 payload
+  `80 81 5d`, 0x0A status `0x9c`) and since v26 the driver polls 0x0A
+  every 2 s and recovers the panel on failure (tested with the
+  `esd_force_fail` hook). Open: the panel driver only logs the ID (the
+  stock driver expects `00 80 00`); the read-during-video stop and a
+  recovery were not checked on the physical screen (only through logs)
+  and no real panel fault triggered a recovery; the display is not part
+  of a Cheip OS install because no Cheip OS image or Mesa/PowerVR
+  userspace exists yet.
 - Touch is no longer open on the mainline test kernel (v21j) and the
-  driver is patch 0005 in `mainline/`. Still to do: check the IRQ GPIO
-  against the stock overlay and run a longer touch session to confirm
-  orientation on the 720x1600 panel. `touch` stays in `missing` in
-  `device.json` because Cheip OS itself has not been built or booted.
+  driver is patch 0005 in `mainline/`. The touch node was checked
+  against the stock `dtbo-0.dtb` overlay and matches it (IRQ GPIO0,
+  reset GPIO174, 720x1600, 9.6 MHz SPI). Still to do: a longer touch
+  session with finger swipes to confirm orientation on the 720x1600
+  panel. `touch` stays in `missing` in `device.json` because Cheip OS
+  itself has not been built or booted.
 - Mainline DTB: the boot DTB must keep the stock-style reserved-memory
   layout, the SCP node and the overlay symbol stubs, and be built with
   `DTC_FLAGS="-@"`. A clean mainline-style DTS without them hangs in LK

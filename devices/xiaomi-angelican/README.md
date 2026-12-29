@@ -20,12 +20,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 
 ## Where the port stands
 
-- Mainline test images v15 to v25 reach a root shell on the phone. The base
+- Mainline test images v15 to v26 reach a root shell on the phone. The base
   is [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
   commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`)
-  with the 13 dandelion patches. The v25 `Image` is 29 110 280 B, sha256
-  `d9c092250840cfd34e10de347858584a6c1e3fdf621186605ed176989103272d`, and
-  the v25 DTB (same bytes as v24) is 64 353 B, sha256
+  with the 13 dandelion patches. The v26 `Image` is 29 175 816 B, sha256
+  `a69db9847510499094c3a3f0bb9f3dae5824d51f015dd7ec6df67b18b9262248`, and
+  the v26 DTB (same bytes as v24) is 64 353 B, sha256
   `fc1ed8d318abf49aa5ba6104273de192fdb4a07512eff3afd5bf0cdd717b19cf`.
   Build details and the full hardware results are in `mainline/README.md`.
   The DTB only boots if it carries the stock-style reserved-memory layout,
@@ -42,7 +42,8 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   720x1600, fbcon text on the screen and backlight control
   (`panel-icnl9911c`, 0 to 2047). Since v25 DCS readback works too:
   0x04 (ID) returns the 3-byte payload `80 81 5d` and 0x0A (status)
-  returns `0x9c`.
+  returns `0x9c`. Since v26 the panel driver checks 0x0A every 2 s and
+  recovers the panel (reset, init table, brightness) when the check fails.
 - Touch: the ChipOne TDDI part on SPI3 works on the mainline test kernel
   since v21j. The stock v1.3.17 vendor `chipone_tddi` driver (in
   `mainline/` as patch 0005) probes after the v18 GPIO descriptor fix and
@@ -70,7 +71,12 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   four `readl()` RX words): 0x04 returns the long-response payload
   `80 81 5d` and 0x0A returns `9c` (the stock ESD check value). The
   stock `compare_id` expects `00 80 00` for 0x04; the driver only logs
-  the ID.
+  the ID. Since v26 the driver polls 0x0A every 2 s while enabled and,
+  on a failed check or read error, resets the panel, re-sends the init
+  table and restores the backlight; the boolean parameter
+  `esd_force_fail` (readable and writable at
+  `/sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail`) makes
+  the next check fail on purpose to test recovery.
 - Downstream kernel: Linux 4.9.196 from
   [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
   commit `7b1c75eac39a268307812e9f3aec3fe32dd87af1`. It builds on WSL with
@@ -108,7 +114,7 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `device.json`: status and what is tested. Nothing is tested for Cheip OS
   yet, so `works` is empty and there is no `tested` field.
 - `install.json`: install steps for the web installer.
-- `PROGRESS.md`: record of v1 to v25: what I tried, what happened, what
+- `PROGRESS.md`: record of v1 to v26: what I tried, what happened, what
   failed and what is left.
 - `kernel/`: package `linux-xiaomi-angelican` (`APKBUILD`, config,
   patches 0001 to 0003, notes in `README.md`).
@@ -145,8 +151,11 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   0x04 returns the long-response payload `80 81 5d` and 0x0A returns
   `0x9c`. The stock `compare_id` expects `00 80 00` for 0x04 and I could
   not confirm why this panel answers `80 81 5d`; the driver only logs the
-  ID and does not fail on it. ESD readback is available but there is no
-  periodic ESD check or panel recovery yet.
+  ID and does not fail on it. Periodic ESD check (0x0A every 2 s) and
+  panel recovery work since v26 (patch 0003), tested with the
+  `esd_force_fail` hook; how the short video stop for each read looks on
+  the physical panel and a recovery after a real panel fault were not
+  checked yet.
 - Charger, PMIC and GPIO nodes are copied from dandelion's DTS or taken from
   the live phone tree and are not checked against the angelican stock DTB.
   Battery, charging, sensors, audio, modem, calls, SMS, mobile data, camera,
@@ -199,10 +208,10 @@ back to Android.
    fastboot reboot
    ```
 
-   `boot.img` is the image to test. The mainline test images v15 to v25
+   `boot.img` is the image to test. The mainline test images v15 to v26
    boot to the USB console (v24 brought up the panel and fbcon text on the
-   screen; v25 adds DCS readback). I have not flashed a Cheip OS
-   `boot.img`.
+   screen; v25 added DCS readback; v26 adds the periodic ESD check and
+   recovery). I have not flashed a Cheip OS `boot.img`.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
    Redmi logo, hold Power for about 15 seconds, then Volume Down and Power)
    and flash the Magisk-patched stock boot image (`new-boot.img`, see
