@@ -132,7 +132,7 @@ esac
 # extra vulkan per arch
 case "$CARCH" in
 x86*|loongarch64)
-	_vulkan_drivers="$_vulkan_drivers,intel,intel_hasvk,nouveau,virtio"
+	_vulkan_drivers="$_vulkan_drivers,intel,intel_hasvk,virtio"
 	_vulkan_layers="$_vulkan_layers,intel-nullhw"
 	subpackages="
 		$subpackages
