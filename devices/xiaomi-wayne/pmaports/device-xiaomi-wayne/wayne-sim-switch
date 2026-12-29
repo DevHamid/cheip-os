@@ -54,8 +54,8 @@ card_status() { timeout "$T" qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1; }
 # application type) without any quote-escaping in the awk program.
 parse_facts() {
   awk -F "'" '
-    /^[[:space:]]*Primary GW:/ && /slot '/   { print "primary=" $2 }
-    /^[[:space:]]*Secondary GW:/ && /slot '/ { print "secondary=" $2 }
+    /^[[:space:]]*Primary GW:/ && /slot /   { print "primary=" $2 }
+    /^[[:space:]]*Secondary GW:/ && /slot / { print "secondary=" $2 }
     /^Slot \[[0-9]+\]:/ {
         sub(/^.*\[/,"",$0); sub(/\].*/,"",$0)
         slot=$0; aid=""; apptype=""; want=0
