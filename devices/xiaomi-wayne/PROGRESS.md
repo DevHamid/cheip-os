@@ -5840,3 +5840,32 @@ is the first 0.6.46 build, not the 2-prerelease tip.
   1, secondary GW slot 2), MM exposes one SIM and `unlock-required=sim-pin2`.
   Previous wayne-openwrt work (commit af0766e) proved the working UIM Change
   Provisioning Session (0x0038) switch; port plan delegated (child duosim).
+
+## 29 December 2026 — camera: libcamerasrc element + CMA size for full-res stills
+
+- `device-xiaomi-wayne` depends gained `libcamera-gstreamer` (the
+  `libgstlibcamera.so` plugin / `libcamerasrc` element). The shell's
+  `shell/src/camera.rs` needs the `libcamerasrc` GStreamer element, and the
+  device package shipped `libcamera` + `libcamera-tools` but not the
+  gstreamer subpackage — hence the shell log `camera: GStreamer element
+  libcamerasrc missing`. Every sibling port that uses the camera
+  (xiaomi-lavender, xiaomi-rolex, google-bonito, lg-mh2lm, samsung-gtaxllte)
+  already depends on `libcamera-gstreamer`; the image's libcamera is
+  pmaports' `temp/libcamera` at `99990.8.0-r1` (verified in
+  `/lib/apk/db/installed`), whose APKBUILD builds with `-Dgstreamer=enabled`.
+- `kernel/config-additions` gains `CONFIG_CMA_SIZE_MBYTES=256`. The libcamera
+  software-ISP pipeline allocates frame buffers from the default CMA dma-heap
+  (`/dev/dma_heap/reserved`), which the pmOS sdm660 base config leaves at
+  32 MiB. A full-res still (4024x3016 ABGR8888) is a single 48.5 MiB buffer —
+  it does not fit, so `cam -c 1` dies with
+  `DmaBufAllocator: dma-heap allocation failure for frame-0` and the kernel
+  logs `cma: __cma_alloc_frozen: reserved: alloc failed, req-size: 11876
+  pages`. Measured sweep on device 2026-12-29: 1280x960 stills capture (a
+  real 4,915,200-byte frame, md5 dfd84085cf84d25f4edc365c6bc2d58d), every
+  size ≥ 2012x1508 fails. 256 MiB (on 4 GiB) covers ~3 output buffers plus the
+  full-sensor 15 MiB raw input, with headroom for the record path's second
+  branch.
+
+Still to verify once an image is built and flashed: a shell photo at full
+resolution (the shell's `Still::grab` already retries smaller sizes on
+failure, but every one of its fallbacks was CMA-blocked before this change).
