@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=27
+pkgrel=28
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -34,6 +34,8 @@ arch="aarch64"
 # is a command on the device and not an ad-hoc apk add.
 #
 # (No comments inside depends="" - abuild reads every word as a package name.)
+# dnsmasq/hostapd/iptables/nftables are the Wi-Fi hotspot: NetworkManager AP
+# needs DHCP, hostapd for the AP itself and NAT.
 depends="
 	dbus-openrc
 	firmware-xiaomi-jasmine_sprout
@@ -53,8 +55,6 @@ depends="
 	wireless-regdb
 	wpa_supplicant
 	iw
-	# the Wi-Fi hotspot (NetworkManager AP): dnsmasq for the shared network's
-	# DHCP, hostapd for the AP, iptables/nftables for NAT
 	dnsmasq
 	hostapd
 	iptables
