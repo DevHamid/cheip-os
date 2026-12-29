@@ -951,6 +951,7 @@ pub fn on_key(k: crate::keys::Key) {
                 return;
             }
             // an impatient second press still means "wake up"
+            #[cfg(feature = "native")]
             if !s.screen_off && crate::ctl_sleep::waking() {
                 return;
             }

@@ -18,7 +18,8 @@ static SCREEN_ON: AtomicBool = AtomicBool::new(true);
 
 /// O_NONBLOCK, spelled out: libc is an optional dependency of this crate (pulled
 /// in for the native desktop build only), and the flag is the same value on
-/// every Linux architecture.
+/// every Linux architecture. Linux-only (the wasm32 demo has no /dev/iio).
+#[cfg(unix)]
 const O_NONBLOCK: i32 = 0o4000;
 
 thread_local! {
@@ -86,6 +87,10 @@ fn decode_record(record: &[u8], layout: [ChannelLayout; 3]) -> Option<(f32, f32,
     Some((values[0], values[1], values[2]))
 }
 
+/// The buffered IIO read: `/dev/iio:device*` with O_NONBLOCK. Linux-only
+/// (std::os::unix does not exist on the wasm32 demo), so it is the same
+/// `#[cfg(unix)]` gate the sensor-proxy path in this file already uses.
+#[cfg(unix)]
 fn buffered_read(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
     use std::io::Read;
     let scan = dir.join("scan_elements");
@@ -137,6 +142,14 @@ fn buffered_read(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
     })();
     // A failed open/read must not leave the SSC buffer sampling.
     if std::fs::write(enable, "0").is_ok() { result } else { None }
+}
+
+/// Web demo: no `/dev/iio`, no libc, no accelerometer. The sensor thread is
+/// not started there either ([`start_sensor`] returns at once), so `sample`
+/// is never reached: this only keeps the build compiling.
+#[cfg(not(unix))]
+fn buffered_read(_dir: &std::path::Path) -> Option<(f32, f32, f32)> {
+    None
 }
 
 fn sample(dir: &std::path::Path) -> Option<(f32, f32, f32)> {
