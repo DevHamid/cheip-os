@@ -751,3 +751,56 @@ version) to check what binds and what it reports.
   (58 301 B) and
   `logs/v30-mainline/test-20261230T2117Z-v30-runtime-agente2.txt`
   (3 164 B).
+## v31: dandelion patches on top of the fork package (2026-12-30)
+
+- Built from the v30 tree (copy at `/home/cheip/agente2-v31`) plus ten
+  dandelion patches from `devices/xiaomi-dandelion/kernel/` (PR #426),
+  applied on top of `0000` to `0006` and the two v30 build-tree
+  workarounds (T-022), in this order: `0002-wifi-fwdl-fullmac-fixes`,
+  `0005-stp-bt-le-commands`, `0006-asoc-mt6765-speaker-on-lineout`,
+  `0007-iio-st-accel-spi-sc7a20`, `0008-mmc-mtk-sd-mt6765-hs400`,
+  `0009-drm-mediatek-dsi-panel-lane-rate`, `0010-power-mt6357-fuel-gauge-soc`,
+  `0011-drm-imagination-flush-mips-page-tables`, `0012-stp-firmware-assert-text`
+  and `0013-debug-earlycon-memcon`. `0001` (dandelion DTS), `0003`
+  (helitai panel) and `0004` (Novatek touch) are specific to dandelion
+  and were not applied. All applied cleanly (`0011` with one hunk
+  offset). Incremental build with GCC 13.3.0, 17 s.
+- Artifacts: `Image-v31.gz` 11 661 390 B, sha256 `139faa5a...`; raw DTB
+  identical to v30 (`8bea1e5d...`); wrapped DTB identical to v30
+  (`f9c9afb7...`); `boot-mainline-v31.img` 67 108 864 B, sha256
+  `caa99e47...` (v28 template with kernel and wrapped DTB replaced,
+  gadget initramfs unchanged).
+- Flashed with WSL fastboot (4.0 s) and rebooted; gadget COM11 root shell
+  on `7.4.0-rc7-mt6765 #2 SMP PREEMPT`.
+- New compared with v30, in the boot log and live shell:
+  - accelerometer: `iio:device0` named `sc7a20`; raw x/y/z change
+    between reads (34/-110/1033, then 41/-134/1099; about 1 g on Z). The
+    missing piece of v30 is back.
+  - earlycon `memcon0` at 0x47d60000 active
+    (`printk: legacy bootconsole [memcon0] enabled`).
+  - Bluetooth: `hci0` fills the hidden LE commands and fakes the
+    0x0c77 command complete.
+  - wifi-fwdl fullmac: firmware start succeeds, `wlan0` registered on
+    `phy0` (address 42:4b:45:e1:ce:6e), `native80211=1`; the
+    `stp-wifi` control-plane client gives up (`CONSYS not ready after 150
+    retries, aborting`) and leaves the device to the fullmac driver
+    (v30 had the control plane up and no netdev from fwdl).
+  - panel with the lane rate taken from `hs_rate`: prepared, ESD #1-#3
+    ok, `fb0` 720x1600, `card2-DSI-1` mode 720x1600, fbcon 45x50.
+  - touch firmware 0231 loads to SRAM and starts.
+  - battery: `mt6357-battery` capacity 100, status Charging at capture;
+    `bq256xx-charger` Full. `power_supply` list unchanged.
+  - PVR firmware v1.1 loaded, card1 powervr, card2 mediatek.
+- Still not checked: sound through the speaker, real finger swipes and
+  panel appearance, any GPU workload.
+- Raw logs (outside the repository):
+  `logs/v31-mainline/test-20261230T2121Z-v31-dmesg-agente2.txt` (59 764 B)
+  and `logs/v31-mainline/test-20261230T2122Z-v31-runtime-agente2.txt`
+  (2 678 B).
+- Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
+  (sha256 `409930a4...`); verified `sys.boot_completed=1`,
+  `ro.bootmode=normal` and `su -c id` root (`u:r:magisk:s0`). The phone
+  stayed on Android afterwards.
+- Evidence for T-021: these ten patches are the dandelion set that
+  angelican needs; the T-022 workarounds are still needed for a clean
+  build from the fork.
