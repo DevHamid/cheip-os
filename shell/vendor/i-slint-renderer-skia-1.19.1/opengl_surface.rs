@@ -287,6 +287,24 @@ impl super::Surface for OpenGLSurface {
             self.gr_context.borrow_mut().free_gpu_resources();
         }
     }
+
+    fn use_partial_rendering(&self) -> bool {
+        // Cheip OS: let Slint's partial renderer clip the frame to the dirty
+        // region and reuse the previous frame's pixels from the EGL/GBM back
+        // buffer (the age comes from glutin's buffer_age()). Without this the
+        // Skia Ganesh path repaints the whole 1080x2160 window on every frame:
+        // measured cpu 23.2 ms / interval 41.6 ms (~24 fps) on wayne
+        // (Adreno 512), while the panel is 60 Hz. The clip keeps the GPU work
+        // proportional to what actually changed, and Slint's layer cache keeps
+        // static layers (status bar, background, buttons) from being
+        // re-rasterized at all.
+        //
+        // When the driver reports no buffer age (0), Slint falls back to a full
+        // redraw by itself, so this is safe on EGL stacks without
+        // EGL_EXT_buffer_age (it is a no-op there). CHEIP_SKIA_NO_PARTIAL=1
+        // restores the old full-window path for A/B measurement.
+        std::env::var_os("CHEIP_SKIA_NO_PARTIAL").is_none()
+    }
 }
 
 impl OpenGLSurface {
