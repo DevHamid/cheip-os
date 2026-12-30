@@ -406,9 +406,9 @@ version) to check what binds and what it reports.
   light sensor response to real light (raw stayed 0); there is no
   magnetometer node.
 - Raw logs (identical copies on C: and D:):
-  `logs/power-audio-v26/test-20261229T230631Z-poweraudio-agente2.txt`
-  (8876 B) and `...-poweraudio2-agente2.txt` (7193 B);
-  `logs/sensors-v26/test-20261229T231038Z-sensors-agente2.txt` (7566
+  `logs/power-audio-v26/test-20261229T230631Z-poweraudio.txt`
+  (8876 B) and `...-poweraudio2.txt` (7193 B);
+  `logs/sensors-v26/test-20261229T231038Z-sensors.txt` (7566
   B, sha256 `5473b03ea0f5b70f3a908e0416aa5211c501b981135ff9da7b49e93129ee49e3`).
   Android 10 with Magisk root was restored after each test
   (`boot_completed=1`, `su -c id` = root).
@@ -469,10 +469,10 @@ version) to check what binds and what it reports.
   4; dmesg has no `unknown chip id` line. Android 10 with Magisk root
   restored (`boot_completed=1`, `su -c id` = root).
 - Raw logs (identical copies on C: and D:):
-  `logs/light-v27/test-20261229T231651Z-light-v26-it-agente2.txt`
-  (2411 B), `...-light-v26-regmap-agente2.txt` (2274 B),
-  `...-light-v26-indices-agente2.txt` (3612 B) and
-  `test-20261229T232944Z-light-v27-verify-agente2.txt` (2337 B).
+  `logs/light-v27/test-20261229T231651Z-light-v26-it.txt`
+  (2411 B), `...-light-v26-regmap.txt` (2274 B),
+  `...-light-v26-indices.txt` (3612 B) and
+  `test-20261229T232944Z-light-v27-verify.txt` (2337 B).
 - Not calibrated: the absolute lux scale is the upstream driver table
   and was not compared with a lux meter; only dim ambient light was
   measured (no bright-light test).
@@ -541,10 +541,10 @@ version) to check what binds and what it reports.
   overlay `-16` client noise. Android 10 with Magisk root restored
   (`boot_completed=1`, `su -c id` = root).
 - Raw logs (outside the repository):
-  `logs/cam-test/test-20261229T234039Z-cam-v28-boot-agente2.txt`
-  (5061 B), `...-cam-v28-topology-agente2.txt` (6856 B),
-  `...-cam-v28-final-agente2.txt` (3055 B) and
-  `logs/i2c-v28/test-20261229T234641Z-i2c-v28-live-agente2.txt`
+  `logs/cam-test/test-20261229T234039Z-cam-v28-boot.txt`
+  (5061 B), `...-cam-v28-topology.txt` (6856 B),
+  `...-cam-v28-final.txt` (3055 B) and
+  `logs/i2c-v28/test-20261229T234641Z-i2c-v28-live.txt`
   (5312 B). The C: and D: copies are identical (C: `logs` is a link to
   D:).
 
@@ -596,7 +596,6 @@ version) to check what binds and what it reports.
   `magisk/patch/new-boot.img`. Verified `sys.boot_completed=1` and
   `su -c id` returns `uid=0(root)` with context `u:r:magisk:s0`.
   `ro.product.device=angelican`, `ro.build.version.release=10`.
-- `telefono-angelican` resource and task T-015 released.
 
 
 
@@ -694,13 +693,12 @@ version) to check what binds and what it reports.
 
 - First hardware test of the kernel as packaged by this port (upstream
   tarball `00bf501d`, `mainline/0000` to `0006`, config alias, PowerVR
-  firmware), built by the captain in its own tree
-  `/home/cheip/agente2-v30` (not in the repository and not from
-  `mainline-kernel`). `olddefconfig` after patches, then
+  firmware), built in a local build tree outside the repository
+  (not in the repository and not from `mainline-kernel`). `olddefconfig` after patches, then
   `make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image.gz dtbs`
   with GCC 13.3.0.
 - Two gaps in the packaged sources had to be worked around in the build
-  tree only (not in the repository yet, tracked as T-022):
+  tree only (not in the repository yet):
   - `0000` does not wire the touch driver into the parent Kconfig and
     Makefile (`source "drivers/input/touchscreen/chipone_tddi/Kconfig"` and
     `obj-$(CONFIG_TOUCHSCREEN_CHIPONE_TDDI) += chipone_tddi/`). Without those
@@ -739,7 +737,7 @@ version) to check what binds and what it reports.
 - Not there compared with the v28/v29 tree: the accelerometer (IIO has
   only MT6357, auxadc, stk3310 and battery-thermal-sensor). The angelican
   DTS declares `silan,sc7a20` and its support is dandelion patch 0007
-  (`iio-st-accel-spi-sc7a20`), not in this port yet (T-021).
+  (`iio-st-accel-spi-sc7a20`), not in this port yet.
   `regulatory.db` is still missing (expected).
 - Not checked while booted: real finger swipes on the panel (touch
   orientation) and the physical screen appearance; only logs were read.
@@ -748,16 +746,16 @@ version) to check what binds and what it reports.
   `ro.bootmode=normal` and `su -c id` root (`u:r:magisk:s0`). The phone
   stayed on Android afterwards.
 - Raw logs (outside the repository):
-  `logs/v30-mainline/test-20261230T2114Z-v30-dmesg-agente2.txt`
+  `logs/v30-mainline/test-20261230T2114Z-v30-dmesg.txt`
   (58 301 B) and
-  `logs/v30-mainline/test-20261230T2117Z-v30-runtime-agente2.txt`
+  `logs/v30-mainline/test-20261230T2117Z-v30-runtime.txt`
   (3 164 B).
 ## v31: dandelion patches on top of the fork package (2026-12-30)
 
-- Built from the v30 tree (copy at `/home/cheip/agente2-v31`) plus ten
+- Built from a copy of the v30 tree plus ten
   dandelion patches from `devices/xiaomi-dandelion/kernel/` (PR #426),
   applied on top of `0000` to `0006` and the two v30 build-tree
-  workarounds (T-022), in this order: `0002-wifi-fwdl-fullmac-fixes`,
+  workarounds, in this order: `0002-wifi-fwdl-fullmac-fixes`,
   `0005-stp-bt-le-commands`, `0006-asoc-mt6765-speaker-on-lineout`,
   `0007-iio-st-accel-spi-sc7a20`, `0008-mmc-mtk-sd-mt6765-hs400`,
   `0009-drm-mediatek-dsi-panel-lane-rate`, `0010-power-mt6357-fuel-gauge-soc`,
@@ -795,26 +793,26 @@ version) to check what binds and what it reports.
 - Still not checked: sound through the speaker, real finger swipes and
   panel appearance, any GPU workload.
 - Raw logs (outside the repository):
-  `logs/v31-mainline/test-20261230T2121Z-v31-dmesg-agente2.txt` (59 764 B)
-  and `logs/v31-mainline/test-20261230T2122Z-v31-runtime-agente2.txt`
+  `logs/v31-mainline/test-20261230T2121Z-v31-dmesg.txt` (59 764 B)
+  and `logs/v31-mainline/test-20261230T2122Z-v31-runtime.txt`
   (2 678 B).
 - Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
   (sha256 `409930a4...`); verified `sys.boot_completed=1`,
   `ro.bootmode=normal` and `su -c id` root (`u:r:magisk:s0`). The phone
   stayed on Android afterwards.
-- Evidence for T-021: these ten patches are the dandelion set that
-  angelican needs; the T-022 workarounds are still needed for a clean
-  build from the fork.
+- Evidence: these ten patches are the dandelion set that angelican
+  needs; the workarounds are still needed for a clean build from the
+  fork.
 ## v32: clean build from the fork (2026-12-30)
 
 - First build made from the fork alone (commit `2196caf`: `mainline/`
   as committed, patches `0000` to `0007`, `APKBUILD`, the config, the
   DTS and the six firmware blobs that `build.sh` copies), without
-  local workarounds or dandelion patches outside the package. Harness
-  at `/home/cheip/agente2-v32` runs `prepare`, `build` and `package`
+  local workarounds or dandelion patches outside the package. The build
+  harness runs `prepare`, `build` and `package`
   from the `APKBUILD` with GCC 13.3.0, `-j8`, from 21:50:00Z to
   22:02:49Z; no errors, 18 warnings.
-- `0000` fix before the build: the `0000` regenerated in T-022 had
+- `0000` fix before the build: the first regenerated `0000` had
   `cts_builtin_firmware.h` with LF, but the deletion hunk of `0005`
   expects CRLF (the file as it is in ROCKNIX and in the old `0000`), so
   `prepare` failed at `0005` (`cts_builtin_firmware.h.rej`). Commit
@@ -875,8 +873,8 @@ version) to check what binds and what it reports.
 - Not checked: real finger swipes, panel appearance, speaker/mic
   playback, charging, OTG, camera, modem, suspend, GPU workload.
 - Raw logs (outside the repository):
-  `logs/v32-mainline/test-20261230T2204Z-v32-dmesg-agente2.txt` (57 737 B)
-  and `logs/v32-mainline/test-20261230T2205Z-v32-runtime-agente2.txt`
+  `logs/v32-mainline/test-20261230T2204Z-v32-dmesg.txt` (57 737 B)
+  and `logs/v32-mainline/test-20261230T2205Z-v32-runtime.txt`
   (8 728 B).
 - Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
   (sha256 `409930a4...`); verified `sys.boot_completed=1`,
