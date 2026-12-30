@@ -1900,3 +1900,45 @@ estan en `datos/`, fuera de git). Resumen:
   reportes/2026-12-30-camaras-probe-e119.md; datos en
   datos/2026-12-30-e119-camaras-probe/. Boot E119e sha256 b4b10f05...,
   flasheado; tablet en Cheip OS E119e.
+
+- E120a: primer tramo de E120, PHY CSI-2 de MT6768. Parche 0010 anade el
+  compatible "mediatek,mt6768-csi-rx" a phy-mtk-mipi-csi-0-5; el parche
+  0007 anade tres nodos PHY en mt6768.dtsi (0x11c10000, 0x11c12000 y
+  0x11c14000, reg 0x2000, 4 lanes, phy-type DPHY) y la config activa
+  CONFIG_PHY_MTK_MIPI_CSI_0_5=y. Kernel E120 (boot work-e120/
+  boot-rmp2103-e120.img, sha256 b124ecd2...): /sys/class/phy tiene
+  phy-11c10000.phy.0, phy-11c12000.phy.1 y phy-11c14000.phy.2, los tres
+  enlazados al driver mtk-mipi-csi-0-5; los syscon 11c10000..11c15000
+  siguen en clk-mt6768-mipi. dmesg sin errores de PHY/CSI (solo el aviso
+  de clock 24/25 MHz de hi846 y los errores previos de ext4). Sin
+  /dev/v4l-subdev todavia: faltan seninf, CAMSV y libcamera. Reporte
+  reportes/2026-12-30-camaras-phy-e120a.md; datos en
+  datos/2026-12-30-e120a-phy-probe/. Tablet en Cheip OS E120.
+
+- E120b: segundo tramo de E120, seninf de MT6768. Parche 0011 con el
+  driver mtk-seninf adaptado (compatible mediatek,mt6768-seninf, 4
+  entradas SENINF1..4, 4 MUX, 8 CAM mux, mapa de puertos CSI0->SENINF1,
+  CSI1->SENINF3, CSI2->SENINF4, CSI0B->SENINF2; CSI2 en reg 0x24; API
+  7.4: v4l2_get_link_freq(pad,...) y set_fmt(client_info)) y parche 0007
+  con seninf@1a040000 en mt6768.dtsi y endpoints cam0->CSI0, cam1->CSI1
+  (lado seninf clock-lanes=2, data-lanes=<1 3 0 4>). Config
+  CONFIG_MTK_SENINF30=y. Kernel E120b (boot work-e120b/
+  boot-rmp2103-e120b.img, sha256 7b7a88c5..., Image 01ef4dae..., dtb
+  72ef91d0...): 1a040000.seninf enlazado a mtk-seninf; /dev/media0 y
+  /dev/v4l-subdev0..2 = 1a040000.seninf, hi846 2-0020, gc08a3 4-0031;
+  dmesg sin errores de probe (solo ciclos de dependencia resueltos y el
+  aviso de clock 24/25 MHz de hi846). Sin /dev/video* ni media-ctl/
+  v4l2-ctl/yavta: faltan CAMSV y libcamera. Reporte
+  reportes/2026-12-30-camaras-seninf-e120b.md; datos en
+  datos/2026-12-30-e120b-seninf-probe/. Tablet en Cheip OS E120b.
+
+- E120c: tercer tramo de E120, CAMSV de MT6768. Parche 0012 con el
+  driver mtk-camsv (mtk_camsv.h, mtk_camsv_hw.c/.h, mtk_camsv_reg.h,
+  mtk_camsv_video.c; compatible "mediatek,mt6768-camsv"; CONFIG_MTK_CAMSV
+  en isp/Kconfig y mtk-camsv en isp/Makefile) y parche 0007 con camsv0
+  (0x1a050000, IRQ 258) y camsv1 (0x1a051000, IRQ 259) en mt6768.dtsi y
+  los enlaces seninf port 4/5 (MUX0/MUX1) -> camsv0/camsv1 en el DTS de
+  la placa. Config CONFIG_MTK_CAMSV=y (VIDEOBUF2_*=y). Kernel E120c
+  compilado: boot work-e120c/boot-rmp2103-e120c.img (sha256 93403a70...,
+  Image a749e271..., dtb 9977a664...). Sin flashear: la tablet no estaba
+  conectada. Reporte reportes/2026-12-30-camaras-camsv-e120c.md.

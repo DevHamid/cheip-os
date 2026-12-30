@@ -25,6 +25,8 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 | Pantalla negra | E114..E116 | Aislar la pantalla negra con cache/boot E112 exactos, SSH y backlight forzado; revisar el kernel y el patch del panel | E114 (cache y boot E112 exactos) y E115 (SSH, IPv4 y backlight forzado) siguen negros; Android E72 se ve. E116: patch 0004 sin has_backlight/secuencia stock/LUT; el kernel E112 solo tenia sgm37604a (sin ACK en I2C). Kernel E116 desde ~/mt6768 con tactil E112 registra 14014000.dsi.0 (4095/3840) y el usuario confirma "Si, se ve la interfaz". Patch 0004 y APKBUILD actualizados | hecho |
 | Camaras: sensores | E118 | Identificar en Android vivo los sensores, buses, MCLK, GPIO y reguladores | Trasera hi846a_mipi_raw (id 0x4608) en i2c2, 4 lanes, 24 MHz, reset GPIO97; frontal gc08a3b_mipi_raw (id 0x8a3) en i2c4, 4 lanes, 26 MHz, reset GPIO102; MCLK GPIO99/100; vcama1/vcama2, vcamd y vcamio. Mainline tiene drivers hi846/gc08a3 pero desactivados; falta host MTK de camara y libcamera | datos tomados |
 | Camaras: probe | E119 | Activar media/sensores y anadir cam0/cam1 al DTS; diagnosticar el timeout de i2c2/i2c4 y el endpoint de gc08a3 | Causa del timeout: i2c2/i2c3/i2c4 tienen la ventana del AP en base+0x100 (ch_offset_default en el dtbo); parche 0008 anade mediatek,ch-offset y 0007 lo pone en el dtsi. Parche 0009 relaja el endpoint de gc08a3. Kernel E119e: hi846 lee chip id 08 46 (4 lanes) y gc08a3 queda enlazado; IRQ 107/109 cuentan. Sin /dev/v4l-subdev, falta seninf/CAMSV y libcamera | sensores probados; captura pendiente |
+| Camaras: PHY CSI-2 | E120a | Compatible MT6768 en phy-mtk-mipi-csi-0-5 (parche 0010), tres nodos PHY en mt6768.dtsi (0007) y CONFIG_PHY_MTK_MIPI_CSI_0_5=y | Kernel E120: phy-11c10000/11c12000/11c14000 enlazados al driver mtk-mipi-csi-0-5; syscon 11c1x000 siguen en clk-mt6768-mipi; dmesg sin errores de PHY/CSI. Sin /dev/v4l-subdev todavia; faltan seninf, CAMSV y libcamera | PHY probados |
+| Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Kernel compilado: boot work-e120c/boot-rmp2103-e120c.img (sha256 93403a70..., dtb 9977a664...). Sin flashear: la tablet no estaba conectada | preparado |
 
 ## Que fallo y por que
 
@@ -117,15 +119,21 @@ experimento desde E71). Las fotos estan en `evidencias/`.
   actualizado muestra la interfaz (usuario: "Si, se ve la interfaz"). El
   parche vendor de E113 sigue en work-e113/e113-page-flip-async.patch y no
   se commitea.
+- E120b: seninf de MT6768 portado (parche 0011) con nodo seninf@1a040000
+  y endpoints cam0->CSI0 y cam1->CSI1 en el parche 0007. En la tablet:
+  mtk-seninf enlazado, /dev/media0 y subdevs seninf, hi846 y gc08a3, sin
+  errores de probe. Faltan CAMSV y libcamera para capturar (sin
+  /dev/video*). Boot actual work-e120b/boot-rmp2103-e120b.img
+  (sha256 7b7a88c5...). Audio: investigacion iniciada (amplificadores
+  aw881xx/aw883xx en i2c6, codec mt6358 desactivado en el DTS, bloque
+  afe/audiosys en mt6768.dtsi y sound/soc/mediatek/mt6768 en mainline).
 
 ## Que queda
 
-0. Camaras (E118): sensores identificados en Android vivo: trasera
-   hi846a_mipi_raw (id 0x4608) en i2c2 con MCLK 24 MHz y reset GPIO97;
-   frontal gc08a3b_mipi_raw (id 0x8a3) en i2c4 con MCLK 26 MHz y reset
-   GPIO102. Siguiente (E119): probar el probe de los sensores en
-   mainline con nodos DT, pinctrl, reguladores y drivers hi846/gc08a3;
-   despues portar PHY CSI-2, seninf, CAMSV y libcamera.
+0. Camaras (E118-E120c): probe de hi846 (i2c2) y gc08a3 (i2c4) en E119,
+   PHY CSI-2 en E120a, seninf en E120b y CAMSV en E120c (compilado, sin
+   flashear). Siguiente: flashear E120c y comprobar el probe de CAMSV y
+   /dev/video*, y anadir libcamera/libcamerasrc para la captura real.
 1. Page flip asincrono (E113, sin confirmar): repetirlo sobre E116 sin
    sonda ni LD_PRELOAD y medir el lag de libinput (29-54 ms en E110/E111).
 2. Wi-Fi/BT: el usuario los da por buenos, pero falta log de una conexion
@@ -136,16 +144,19 @@ experimento desde E71). Las fotos estan en `evidencias/`.
    gadget como parte de la instalacion estandar.
 4. Autorotacion automatica: sin driver SCP no hay; E109 deja horizontal por
    defecto con interruptor manual, ya confirmado por el usuario.
-5. Carga (SGM41510 y WT6670F), audio, suspend y camara (E119 ya hace
-   probe de hi846 y gc08a3; falta portar PHY CSI-2, seninf, CAMSV y
-   anadir libcamera/libcamerasrc).
+5. Carga (SGM41510 y WT6670F), audio (iniciado: ver E120b), suspend y
+   camara (sensores, PHY y seninf probados; falta CAMSV y
+   libcamera/libcamerasrc).
 6. Instalacion estandar de `install.json` con la imagen de sistema, que no se
    ha probado de principio a fin. El build aarch64 en la nube todavia no esta
    verde; las pruebas usan un rootfs local en `cache`.
 
 ## Estado de la tablet
 
-La tablet esta en Cheip OS E119e: boot `work-e119e/boot-rmp2103-e119e.img`
-(sha256 b4b10f05...) y cache E115 (`work-e115/cache-e115.img`, modificada en
+La tablet esta en Cheip OS E120b: boot `work-e120b/boot-rmp2103-e120b.img`
+(sha256 7b7a88c5...) y cache E115 (`work-e115/cache-e115.img`, modificada en
 runtime con screen_timeout=5 y prefs de usuario). Para volver desde fastboot:
-flashear ese boot y esa cache. Android E72 se probo visible en E114/E115.
+flashear ese boot y esa cache; el boot E120c preparado esta en
+`work-e120c/boot-rmp2103-e120c.img` (sha256 93403a70..., sin flashear), el
+E120 en `work-e120/boot-rmp2103-e120.img` y el E119e en
+`work-e119e/boot-rmp2103-e119e.img`. Android E72 se probo visible en E114/E115.
