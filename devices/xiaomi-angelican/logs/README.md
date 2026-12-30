@@ -107,3 +107,18 @@ Large dumps can make ADB drop for about a minute; wait and retry.
   checks (IIO list with sc7a20 and raw x/y/z, power supplies, DSI mode,
   ip link).
 - The phone was restored to Android 10 plus Magisk after the test.
+
+## v32-mainline (2026-12-30)
+
+- `v32-mainline/test-20261230T2204Z-v32-dmesg-agente2.txt`: full dmesg
+  of v32, the first clean build from the fork (`2196caf`, patches 0000
+  to 0007 only). Shows CONNSYS init with the embedded ROM patches,
+  wifi-fwdl fullmac falling back to its built-in patch/RAM code and
+  registering wlan0 on phy0, STP BT with hci0, the SC7A20 accelerometer,
+  the stock chipone_tddi driver starting firmware 0231 from SRAM, the
+  panel ESD checks and the PowerVR firmware load. Captured over the USB
+  gadget console (COM11, 115200).
+- `v32-mainline/test-20261230T2205Z-v32-runtime-agente2.txt`: live
+  checks (IIO list with sc7a20 and raw x/y/z, wlan0/hci0, power
+  supplies, DSI mode, touch firmware start, WFWD regions).
+- The phone was restored to Android 10 plus Magisk after the test.

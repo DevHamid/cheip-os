@@ -804,3 +804,80 @@ version) to check what binds and what it reports.
 - Evidence for T-021: these ten patches are the dandelion set that
   angelican needs; the T-022 workarounds are still needed for a clean
   build from the fork.
+## v32: clean build from the fork (2026-12-30)
+
+- First build made from the fork alone (commit `2196caf`: `mainline/`
+  as committed, patches `0000` to `0007`, `APKBUILD`, the config, the
+  DTS and the six firmware blobs that `build.sh` copies), without
+  local workarounds or dandelion patches outside the package. Harness
+  at `/home/cheip/agente2-v32` runs `prepare`, `build` and `package`
+  from the `APKBUILD` with GCC 13.3.0, `-j8`, from 21:50:00Z to
+  22:02:49Z; no errors, 18 warnings.
+- `0000` fix before the build: the `0000` regenerated in T-022 had
+  `cts_builtin_firmware.h` with LF, but the deletion hunk of `0005`
+  expects CRLF (the file as it is in ROCKNIX and in the old `0000`), so
+  `prepare` failed at `0005` (`cts_builtin_firmware.h.rej`). Commit
+  `2196caf` rebuilds `0000` from the old `0000` (CRLF kept) plus the
+  two `Kconfig`/`Makefile` hunks; `0000` sha256 `d0c5dc50...`, sha512
+  `fe0f9da1...`; `APKBUILD` and `SHA256SUMS` updated. The series `0000`
+  to `0007` then applies clean (83 files patched, exit 0) and the
+  config ends with `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y`,
+  `CONFIG_DRM_PANEL_CHIPONE_ICNL9911C=y`, `CONFIG_CONSYS_INIT_MT6765=y`
+  and `CONFIG_IIO_ST_ACCEL_SPI_3AXIS=y`.
+- Artifacts: `Image-v32.gz` 11 658 227 B, sha256 `670bb132...`; `Image`
+  sha256 `28cdda71...`; raw DTB 64 420 B, sha256 `8bea1e5d...` (same as
+  v30/v31); wrapped DTB 64 484 B, sha256 `f9c9afb7...` (same as
+  v30/v31); `boot-mainline-v32.img` 67 108 864 B, sha256
+  `4aa192e1...`.
+- Flashed with WSL fastboot (4.5 s) and rebooted at 22:03:56Z; gadget
+  COM11 root shell on `7.4.0-rc7-mt6765 #1-postmarketOS SMP PREEMPT`.
+- Boot and live checks:
+  - CONNSYS init with the five `.incbin` blobs: EMI 0xbf000000 size
+    0x400000; ROM patches bt (0x8b51d at 0x80000), wifi (0x2f980 at
+    0x140000) and mcu (0x19604 at 0x0); "CONSYS hardware startup
+    complete (ROM patch loaded)", sync0=0x1d1e. `request_firmware` for
+    the external patch/RAM code fails (-2, no firmware files in the
+    initramfs) and wifi-fwdl falls back to the built-in copies (patch
+    26 654 B, ram 606 224 B): regions 0-4 downloaded, WIFI_START done,
+    `phy0` and `wlan0` (ae:91:0a:34:bf:d2) registered, WPDMA IRQ 207.
+  - Bluetooth: `stp-bt` registers `hci0` on channel 0 and fakes the
+    0x0c77 command complete.
+  - Accelerometer: `iio:device0` = `sc7a20`, raw x/y/z 50/-132/1102
+    (about 1 g on Z; per-axis `in_accel_{x,y,z}_scale` files exist,
+    there is no shared `in_accel_scale`). Other IIO devices: MT6357,
+    11001000.auxadc, stk3310, battery-thermal-sensor.
+  - Touch: the stock chipone_tddi v1.3.17 driver probes spi3.0 (hwid
+    991110, boot mode 5 SPI_PROGRAM-BOOT), reads firmware 0231
+    (62 012 B) from its built-in image, writes it to SRAM (CRC check,
+    SRAM-BOOT, version 0231, lib v2.10, 719x1599, 32x18, flip X, ESD
+    method 3) and reports "Start device successfully"; the optional
+    flash probe fails with JEDEC ID ffffff and falls back to SRAM. An
+    extra SPI registration named `touch@0` (cs 0) is rejected with
+    -EBUSY before the real `touchscreen@0` node probes; harmless. The
+    vendor driver logs `input_set_capability: unknown type 0 (code 0)`
+    with a call trace during probe and continues.
+  - Panel: prepared, DCS 0x0A -> 9c (expected 9c); after reset DCS 0x04
+    #0 -> 80 81 5d (still not 00 80 00); fb0 mediatekdrmfb,
+    card2-DSI-1 mode 720x1600; fbcon takes over the console at 17.38 s
+    (45x50 colour framebuffer); ESD checks every ~2 s, all ok.
+  - Power: `mt6357-battery` capacity 100, status Full at the runtime
+    capture (Charging in the boot log); `bq256xx-charger` Full;
+    `bq256xx-battery` present without capacity/status values.
+  - PowerVR: loads `powervr/rogue_22.87.104.18_v1.fw` (FW v1.1 build
+    6976702, SLC bypass enabled, `powervr 1.0.0` on minor 1) with a
+    `_opp_set_regulators: no regulator (gpu) found` warning (-ENODEV).
+  - Other benign messages: `usb-conn-gpio` connector defers waiting for
+    a role switch, `power-controller sync_state() pending due to
+    1400000.wdma`, `mtk-socinfo` -ENOENT, duplicate i2c clients
+    (camera_sub_backup, bq2560x_charger, switching_charger) and missing
+    `regulatory.db`.
+- Not checked: real finger swipes, panel appearance, speaker/mic
+  playback, charging, OTG, camera, modem, suspend, GPU workload.
+- Raw logs (outside the repository):
+  `logs/v32-mainline/test-20261230T2204Z-v32-dmesg-agente2.txt` (57 737 B)
+  and `logs/v32-mainline/test-20261230T2205Z-v32-runtime-agente2.txt`
+  (8 728 B).
+- Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
+  (sha256 `409930a4...`); verified `sys.boot_completed=1`,
+  `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
+  root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
