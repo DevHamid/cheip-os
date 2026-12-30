@@ -246,59 +246,63 @@ msgstr " отмеченных пунктов"
 msgid "Starting camera…"
 msgstr "Запускаю камеру…"
 
-#: shell/ui/audio.slint:42 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
+#: shell/ui/audio.slint:32 shell/ui/phone.slint:405
+msgid "Favorite"
+msgstr "Избранное"
+
+#: shell/ui/audio.slint:53 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
 msgid "Connecting…"
 msgstr "Подключаюсь…"
 
-#: shell/ui/audio.slint:100
+#: shell/ui/audio.slint:111
 msgid "LIVE"
 msgstr "ЭФИР"
 
-#: shell/ui/audio.slint:123 shell/ui/screens.slint:754 shell/src/calendar.rs
+#: shell/ui/audio.slint:134 shell/ui/screens.slint:754 shell/src/calendar.rs
 msgid "Music"
 msgstr "Музыка"
 
-#: shell/ui/audio.slint:125
+#: shell/ui/audio.slint:136
 msgid "Looking for your songs…"
 msgstr "Ищу ваши песни…"
 
-#: shell/ui/audio.slint:131
+#: shell/ui/audio.slint:142
 msgid "Shuffle"
 msgstr "Вперемешку"
 
-#: shell/ui/audio.slint:157
+#: shell/ui/audio.slint:168
 msgid "Your music lives here"
 msgstr "Здесь живёт ваша музыка"
 
-#: shell/ui/audio.slint:158
+#: shell/ui/audio.slint:169
 msgid "Put songs in the Music folder: from a computer over the cable, or download them."
 msgstr "Положите песни в папку «Музыка»: с компьютера по кабелю или скачайте их."
 
-#: shell/ui/audio.slint:165
+#: shell/ui/audio.slint:176
 msgid "Look again"
 msgstr "Поискать ещё раз"
 
-#: shell/ui/audio.slint:199 shell/ui/audio.slint:203
+#: shell/ui/audio.slint:210 shell/ui/audio.slint:214
 msgid "Radio"
 msgstr "Радио"
 
-#: shell/ui/audio.slint:199 shell/src/controller.rs:154
+#: shell/ui/audio.slint:210 shell/src/controller.rs:154
 msgid "Radio & Podcasts"
 msgstr "Радио и подкасты"
 
-#: shell/ui/audio.slint:204 shell/ui/audio.slint:207
+#: shell/ui/audio.slint:215 shell/ui/audio.slint:218
 msgid "Podcasts"
 msgstr "Подкасты"
 
-#: shell/ui/audio.slint:206
+#: shell/ui/audio.slint:217
 msgid "Radio stations"
 msgstr "Радиостанции"
 
-#: shell/ui/audio.slint:210
+#: shell/ui/audio.slint:221
 msgid "Search stations"
 msgstr "Поиск станций"
 
-#: shell/ui/audio.slint:210
+#: shell/ui/audio.slint:221
 msgid "Search podcasts"
 msgstr "Поиск подкастов"
 
@@ -382,27 +386,27 @@ msgstr "Стоп"
 msgid "Snooze"
 msgstr "Отложить"
 
-#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1043
+#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1047
 msgid "Home"
 msgstr ""
 
-#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1044
+#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1048
 msgid "Work"
 msgstr ""
 
-#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1045
+#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1049
 msgid "Other"
 msgstr ""
 
-#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1046
+#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1050
 msgid "Mobile"
 msgstr ""
 
-#: shell/ui/data.slint:1027 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+#: shell/ui/data.slint:1030 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
 msgstr "Файлы"
 
-#: shell/ui/data.slint:1191 shell/ui/settings.slint:474 shell/ui/webchrome.slint:277
+#: shell/ui/data.slint:1194 shell/ui/settings.slint:474 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Настройки"
 
@@ -590,7 +594,7 @@ msgstr "Открыть"
 msgid "Updating…"
 msgstr "Обновляю…"
 
-#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2809
+#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2810
 msgid "Installing…"
 msgstr "Устанавливаю…"
 
@@ -1041,10 +1045,6 @@ msgstr "Набор"
 #: shell/ui/phone.slint:395
 msgid "Not in your contacts"
 msgstr "Нет в контактах"
-
-#: shell/ui/phone.slint:405
-msgid "Favorite"
-msgstr "Избранное"
 
 #: shell/ui/phone.slint:408
 msgid "Edit"
@@ -4134,43 +4134,43 @@ msgstr ""
 msgid "On this phone"
 msgstr ""
 
-#: shell/src/controller.rs:1390
+#: shell/src/controller.rs:1391
 msgid "%1 of %2 MB"
 msgstr ""
 
-#: shell/src/controller.rs:2441
+#: shell/src/controller.rs:2442
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2699 shell/src/controller.rs:2718 shell/src/controller.rs:2757
+#: shell/src/controller.rs:2700 shell/src/controller.rs:2719 shell/src/controller.rs:2758
 msgid "You're up to date"
 msgstr "Всё обновлено"
 
-#: shell/src/controller.rs:2759
+#: shell/src/controller.rs:2760
 msgid "Server unreachable"
 msgstr "Сервер недоступен"
 
-#: shell/src/controller.rs:2783 shell/src/controller.rs:2850
+#: shell/src/controller.rs:2784 shell/src/controller.rs:2851
 msgid "Installed, restart to finish"
 msgstr "Установлено, перезагрузите для завершения"
 
-#: shell/src/controller.rs:2786 shell/src/ctl_store.rs:881
+#: shell/src/controller.rs:2787 shell/src/ctl_store.rs:881
 msgid "Downloading…"
 msgstr "Скачиваю…"
 
-#: shell/src/controller.rs:2852
+#: shell/src/controller.rs:2853
 msgid "Install failed, try again"
 msgstr "Не удалось установить, попробуйте ещё раз"
 
-#: shell/src/controller.rs:3290
+#: shell/src/controller.rs:3291
 msgid "Tap Check to look for updates"
 msgstr "Нажмите «Проверить», чтобы найти обновления"
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr ""
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr ""
 
@@ -4182,51 +4182,51 @@ msgstr "Снимок экрана не вышел"
 msgid "Couldn't save the screenshot"
 msgstr "Снимок экрана не сохранился"
 
-#: shell/src/controller.rs:1829
+#: shell/src/controller.rs:1830
 msgid "Charging: Battery Saver off"
 msgstr "Зарядка: экономия выключена"
 
-#: shell/src/controller.rs:2837
+#: shell/src/controller.rs:2838
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Приложения обновлены. Экран вернётся через миг"
 
-#: shell/src/controller.rs:2970
+#: shell/src/controller.rs:2971
 msgid "The screen comes back in a moment with the new size"
 msgstr "Экран вернётся через миг с новым размером"
 
-#: shell/src/controller.rs:3466
+#: shell/src/controller.rs:3467
 msgid "Could not change it"
 msgstr "Изменить не вышло"
 
-#: shell/src/controller.rs:3510
+#: shell/src/controller.rs:3511
 msgid "Android is not part of this system image"
 msgstr "Android нет в этой сборке системы"
 
-#: shell/src/controller.rs:3515
+#: shell/src/controller.rs:3516
 msgid "Android is busy, wait a moment"
 msgstr "Android занят, подождите"
 
-#: shell/src/controller.rs:3521
+#: shell/src/controller.rs:3522
 msgid "Downloading Android, about 1.1 GB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3523
+#: shell/src/controller.rs:3524
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3534
+#: shell/src/controller.rs:3535
 msgid "Starting Android"
 msgstr "Запускаю Android"
 
-#: shell/src/controller.rs:3830
+#: shell/src/controller.rs:3831
 msgid "Three at most: take one off first"
 msgstr "Больше трёх нельзя: сначала уберите один"
 
-#: shell/src/controller.rs:3885
+#: shell/src/controller.rs:3886
 msgid "Add the app from the Store first"
 msgstr "Сначала поставьте приложение из магазина"
 
-#: shell/src/controller.rs:4216
+#: shell/src/controller.rs:4217
 msgid "Give the event a title"
 msgstr "Дайте событию название"
 
@@ -4410,19 +4410,19 @@ msgstr "Проверяю обновления"
 msgid "Updating with Cheip OS"
 msgstr "Обновляю вместе с Cheip OS"
 
-#: shell/src/ctl_audio.rs:436
+#: shell/src/ctl_audio.rs:481
 msgid "No stations found. Check the connection"
 msgstr "Станций не нашлось. Проверьте связь"
 
-#: shell/src/ctl_audio.rs:501
+#: shell/src/ctl_audio.rs:553
 msgid "No podcasts found. Check the connection"
 msgstr "Подкастов не нашлось. Проверьте связь"
 
-#: shell/src/ctl_audio.rs:546
+#: shell/src/ctl_audio.rs:598
 msgid "This podcast has no episodes to play"
 msgstr "У этого подкаста нет выпусков"
 
-#: shell/src/ctl_audio.rs:137
+#: shell/src/ctl_audio.rs:177
 msgid "Can't play this. The sound system is not ready"
 msgstr "Не играет: звуковая система не готова"
 
@@ -4602,63 +4602,67 @@ msgstr ""
 msgid "Number moved from %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:569
+#: shell/src/ctl_comm.rs:573
 msgid "Import contacts"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:583
+#: shell/src/ctl_comm.rs:587
 msgid "Saved in Documents: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:584 shell/src/ctl_mail.rs:679
+#: shell/src/ctl_comm.rs:588 shell/src/ctl_mail.rs:679
 msgid "Could not save the file"
 msgstr "Файл сохранить не вышло"
 
-#: shell/src/ctl_comm.rs:742
+#: shell/src/ctl_comm.rs:746
 msgid "Modem not available, message not sent"
 msgstr "Модем недоступен, сообщение не отправлено"
 
-#: shell/src/ctl_comm.rs:764
+#: shell/src/ctl_comm.rs:768
 msgid "Sending failed"
 msgstr "Отправить не вышло"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Message copied"
 msgstr "Сообщение скопировано"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Messages copied"
 msgstr "Сообщения скопированы"
 
-#: shell/src/ctl_comm.rs:1035 shell/src/ctl_comm.rs:1058
+#: shell/src/ctl_comm.rs:1039 shell/src/ctl_comm.rs:1062
 msgid "No contacts in this file"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1037
+#: shell/src/ctl_comm.rs:1041
 msgid "Contacts in this file: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1067
+#: shell/src/ctl_comm.rs:1071
 msgid "Contacts added: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1069
+#: shell/src/ctl_comm.rs:1073
 msgid "Contacts added: %1, already there: %2"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:578
+#: shell/src/ctl_comm.rs:571
+msgid "Not in the demo"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:582
 msgid "No contacts to export"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:611
+#: shell/src/ctl_comm.rs:615
 msgid "Number blocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:613
+#: shell/src/ctl_comm.rs:617
 msgid "Number unblocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:884
+#: shell/src/ctl_comm.rs:888
 msgid "SIM unlocked"
 msgstr "SIM-карта разблокирована"
 

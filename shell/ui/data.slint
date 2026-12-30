@@ -940,6 +940,9 @@ export global Music {
 export global Radio {
     in-out property <int> tab: 0;
     in property <[MediaRow]> stations;
+    // which of them are starred, row by row
+    in property <[bool]> favorites;
+    callback toggle-favorite(int);
     in property <[MediaRow]> pods;
     in property <[MediaRow]> episodes;
     in property <string> pod-title: "";

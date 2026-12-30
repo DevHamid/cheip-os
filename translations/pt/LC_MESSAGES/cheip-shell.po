@@ -246,59 +246,63 @@ msgstr " itens marcados"
 msgid "Starting camera…"
 msgstr "Iniciando a câmera…"
 
-#: shell/ui/audio.slint:42 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
+#: shell/ui/audio.slint:32 shell/ui/phone.slint:405
+msgid "Favorite"
+msgstr "Favorito"
+
+#: shell/ui/audio.slint:53 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
 msgid "Connecting…"
 msgstr "Conectando…"
 
-#: shell/ui/audio.slint:100
+#: shell/ui/audio.slint:111
 msgid "LIVE"
 msgstr "AO VIVO"
 
-#: shell/ui/audio.slint:123 shell/ui/screens.slint:754 shell/src/calendar.rs
+#: shell/ui/audio.slint:134 shell/ui/screens.slint:754 shell/src/calendar.rs
 msgid "Music"
 msgstr "Música"
 
-#: shell/ui/audio.slint:125
+#: shell/ui/audio.slint:136
 msgid "Looking for your songs…"
 msgstr "Procurando suas músicas…"
 
-#: shell/ui/audio.slint:131
+#: shell/ui/audio.slint:142
 msgid "Shuffle"
 msgstr "Aleatório"
 
-#: shell/ui/audio.slint:157
+#: shell/ui/audio.slint:168
 msgid "Your music lives here"
 msgstr "Suas músicas ficam aqui"
 
-#: shell/ui/audio.slint:158
+#: shell/ui/audio.slint:169
 msgid "Put songs in the Music folder: from a computer over the cable, or download them."
 msgstr "Coloque músicas na pasta Music: do computador pelo cabo, ou baixe-as."
 
-#: shell/ui/audio.slint:165
+#: shell/ui/audio.slint:176
 msgid "Look again"
 msgstr "Procurar de novo"
 
-#: shell/ui/audio.slint:199 shell/ui/audio.slint:203
+#: shell/ui/audio.slint:210 shell/ui/audio.slint:214
 msgid "Radio"
 msgstr "Rádio"
 
-#: shell/ui/audio.slint:199 shell/src/controller.rs:154
+#: shell/ui/audio.slint:210 shell/src/controller.rs:154
 msgid "Radio & Podcasts"
 msgstr "Rádio e podcasts"
 
-#: shell/ui/audio.slint:204 shell/ui/audio.slint:207
+#: shell/ui/audio.slint:215 shell/ui/audio.slint:218
 msgid "Podcasts"
 msgstr "Podcasts"
 
-#: shell/ui/audio.slint:206
+#: shell/ui/audio.slint:217
 msgid "Radio stations"
 msgstr "Rádios"
 
-#: shell/ui/audio.slint:210
+#: shell/ui/audio.slint:221
 msgid "Search stations"
 msgstr "Buscar rádios"
 
-#: shell/ui/audio.slint:210
+#: shell/ui/audio.slint:221
 msgid "Search podcasts"
 msgstr "Buscar podcasts"
 
@@ -382,27 +386,27 @@ msgstr "Parar"
 msgid "Snooze"
 msgstr "Soneca"
 
-#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1043
+#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1047
 msgid "Home"
 msgstr ""
 
-#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1044
+#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1048
 msgid "Work"
 msgstr ""
 
-#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1045
+#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1049
 msgid "Other"
 msgstr ""
 
-#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1046
+#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1050
 msgid "Mobile"
 msgstr ""
 
-#: shell/ui/data.slint:1027 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+#: shell/ui/data.slint:1030 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
 msgstr "Arquivos"
 
-#: shell/ui/data.slint:1191 shell/ui/settings.slint:474 shell/ui/webchrome.slint:277
+#: shell/ui/data.slint:1194 shell/ui/settings.slint:474 shell/ui/webchrome.slint:277
 msgid "Settings"
 msgstr "Configurações"
 
@@ -590,7 +594,7 @@ msgstr "Abrir"
 msgid "Updating…"
 msgstr "Atualizando…"
 
-#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2809
+#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2810
 msgid "Installing…"
 msgstr "Instalando…"
 
@@ -1041,10 +1045,6 @@ msgstr "Teclado"
 #: shell/ui/phone.slint:395
 msgid "Not in your contacts"
 msgstr "Não está nos seus contatos"
-
-#: shell/ui/phone.slint:405
-msgid "Favorite"
-msgstr "Favorito"
 
 #: shell/ui/phone.slint:408
 msgid "Edit"
@@ -4134,43 +4134,43 @@ msgstr ""
 msgid "On this phone"
 msgstr ""
 
-#: shell/src/controller.rs:1390
+#: shell/src/controller.rs:1391
 msgid "%1 of %2 MB"
 msgstr ""
 
-#: shell/src/controller.rs:2441
+#: shell/src/controller.rs:2442
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2699 shell/src/controller.rs:2718 shell/src/controller.rs:2757
+#: shell/src/controller.rs:2700 shell/src/controller.rs:2719 shell/src/controller.rs:2758
 msgid "You're up to date"
 msgstr "Tudo atualizado"
 
-#: shell/src/controller.rs:2759
+#: shell/src/controller.rs:2760
 msgid "Server unreachable"
 msgstr "Servidor inacessível"
 
-#: shell/src/controller.rs:2783 shell/src/controller.rs:2850
+#: shell/src/controller.rs:2784 shell/src/controller.rs:2851
 msgid "Installed, restart to finish"
 msgstr "Instalado, reinicie para concluir"
 
-#: shell/src/controller.rs:2786 shell/src/ctl_store.rs:881
+#: shell/src/controller.rs:2787 shell/src/ctl_store.rs:881
 msgid "Downloading…"
 msgstr "Baixando…"
 
-#: shell/src/controller.rs:2852
+#: shell/src/controller.rs:2853
 msgid "Install failed, try again"
 msgstr "A instalação falhou, tente de novo"
 
-#: shell/src/controller.rs:3290
+#: shell/src/controller.rs:3291
 msgid "Tap Check to look for updates"
 msgstr "Toque em Verificar para buscar atualizações"
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr ""
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr ""
 
@@ -4182,51 +4182,51 @@ msgstr "Não foi possível fazer a captura de tela"
 msgid "Couldn't save the screenshot"
 msgstr "Não foi possível salvar a captura de tela"
 
-#: shell/src/controller.rs:1829
+#: shell/src/controller.rs:1830
 msgid "Charging: Battery Saver off"
 msgstr "Carregando: Economia de bateria desativada"
 
-#: shell/src/controller.rs:2837
+#: shell/src/controller.rs:2838
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Apps atualizados. A tela volta em um instante"
 
-#: shell/src/controller.rs:2970
+#: shell/src/controller.rs:2971
 msgid "The screen comes back in a moment with the new size"
 msgstr "A tela volta em um instante com o novo tamanho"
 
-#: shell/src/controller.rs:3466
+#: shell/src/controller.rs:3467
 msgid "Could not change it"
 msgstr "Não foi possível alterar"
 
-#: shell/src/controller.rs:3510
+#: shell/src/controller.rs:3511
 msgid "Android is not part of this system image"
 msgstr "O Android não faz parte desta imagem do sistema"
 
-#: shell/src/controller.rs:3515
+#: shell/src/controller.rs:3516
 msgid "Android is busy, wait a moment"
 msgstr "O Android está ocupado, aguarde um instante"
 
-#: shell/src/controller.rs:3521
+#: shell/src/controller.rs:3522
 msgid "Downloading Android, about 1.1 GB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3523
+#: shell/src/controller.rs:3524
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3534
+#: shell/src/controller.rs:3535
 msgid "Starting Android"
 msgstr "Iniciando o Android"
 
-#: shell/src/controller.rs:3830
+#: shell/src/controller.rs:3831
 msgid "Three at most: take one off first"
 msgstr "No máximo três: tire um primeiro"
 
-#: shell/src/controller.rs:3885
+#: shell/src/controller.rs:3886
 msgid "Add the app from the Store first"
 msgstr "Adicione o app pela Loja primeiro"
 
-#: shell/src/controller.rs:4216
+#: shell/src/controller.rs:4217
 msgid "Give the event a title"
 msgstr "Dê um título ao evento"
 
@@ -4410,19 +4410,19 @@ msgstr "Verificando atualizações"
 msgid "Updating with Cheip OS"
 msgstr "Atualiza junto com o Cheip OS"
 
-#: shell/src/ctl_audio.rs:436
+#: shell/src/ctl_audio.rs:481
 msgid "No stations found. Check the connection"
 msgstr "Nenhuma rádio encontrada. Verifique a conexão"
 
-#: shell/src/ctl_audio.rs:501
+#: shell/src/ctl_audio.rs:553
 msgid "No podcasts found. Check the connection"
 msgstr "Nenhum podcast encontrado. Verifique a conexão"
 
-#: shell/src/ctl_audio.rs:546
+#: shell/src/ctl_audio.rs:598
 msgid "This podcast has no episodes to play"
 msgstr "Este podcast não tem episódios para tocar"
 
-#: shell/src/ctl_audio.rs:137
+#: shell/src/ctl_audio.rs:177
 msgid "Can't play this. The sound system is not ready"
 msgstr "Não é possível tocar. O sistema de som não está pronto"
 
@@ -4602,63 +4602,67 @@ msgstr ""
 msgid "Number moved from %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:569
+#: shell/src/ctl_comm.rs:573
 msgid "Import contacts"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:583
+#: shell/src/ctl_comm.rs:587
 msgid "Saved in Documents: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:584 shell/src/ctl_mail.rs:679
+#: shell/src/ctl_comm.rs:588 shell/src/ctl_mail.rs:679
 msgid "Could not save the file"
 msgstr "Não foi possível salvar o arquivo"
 
-#: shell/src/ctl_comm.rs:742
+#: shell/src/ctl_comm.rs:746
 msgid "Modem not available, message not sent"
 msgstr "Modem indisponível, mensagem não enviada"
 
-#: shell/src/ctl_comm.rs:764
+#: shell/src/ctl_comm.rs:768
 msgid "Sending failed"
 msgstr "Falha no envio"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Message copied"
 msgstr "Mensagem copiada"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Messages copied"
 msgstr "Mensagens copiadas"
 
-#: shell/src/ctl_comm.rs:1035 shell/src/ctl_comm.rs:1058
+#: shell/src/ctl_comm.rs:1039 shell/src/ctl_comm.rs:1062
 msgid "No contacts in this file"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1037
+#: shell/src/ctl_comm.rs:1041
 msgid "Contacts in this file: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1067
+#: shell/src/ctl_comm.rs:1071
 msgid "Contacts added: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1069
+#: shell/src/ctl_comm.rs:1073
 msgid "Contacts added: %1, already there: %2"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:578
+#: shell/src/ctl_comm.rs:571
+msgid "Not in the demo"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:582
 msgid "No contacts to export"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:611
+#: shell/src/ctl_comm.rs:615
 msgid "Number blocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:613
+#: shell/src/ctl_comm.rs:617
 msgid "Number unblocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:884
+#: shell/src/ctl_comm.rs:888
 msgid "SIM unlocked"
 msgstr "SIM desbloqueado"
 
