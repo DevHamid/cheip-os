@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=30
+pkgrel=31
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -89,6 +89,8 @@ source="deviceinfo
 	wayne-audio-route.start
 	wayne-bt-addr.sh
 	wayne-bt-addr.start
+	wayne-bt-profile.sh
+	wayne-bt-profile.start
 	ucm2/Xiaomi/wayne/wayne.conf
 	ucm2/Xiaomi/wayne/HiFi.conf
 	wayne-wifi-nm.sh
@@ -131,6 +133,8 @@ a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468
 2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
 fe27681f889e022abbbd533ac72536fc43d2a7a8a28a972ad06e98d984e55adc185969f727c379b02980112c020774d68f27df434ae2d0f12ec6e32cc2cde2e9  wayne-bt-addr.sh
 bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9cd969eedaa25a94950eaedc4b4400460ea0ada47ff645473  wayne-bt-addr.start
+51560ee91a1f69bf0e0b74d254ac07b89310d8efe252d09af1f649dac0455ae8308a885625935851b63dfba5e390b063c11da0b17e5268e7457cbbb7633f45bd  wayne-bt-profile.sh
+012e7a3d2d2d4c971f5fabc1059bd0deba99b43864107c35280c24f9e22ed2dff2df012e30b297eac495cd0a448b484ffb785f5876b29440c7acff7bed1fc72f  wayne-bt-profile.start
 9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 1a40c99d6e0c7268ef53eb2773e445cadf55a80c6c9d9b08f0b3a75ee5e7df25320a858f2407e407152bbd6b8aa9fc86bcf9a6a02b062e8ba29b601629ca82a4  shell.env
@@ -258,6 +262,15 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-bt-addr.sh
 	install -Dm755 "$srcdir"/wayne-bt-addr.start \
 		"$pkgdir"/etc/local.d/wayne-bt-addr.start
+	# Bluetooth is an A2DP SOURCE (phone -> headphones), not a Sink: Alpine's
+	# bluez-alsa-openrc starts bluealsa with "-p a2dp-source -p a2dp-sink",
+	# which makes another phone see this one as a headset/TWS (owner report,
+	# 0.6.47). The boot hook drops the sink profile in /etc/conf.d/bluealsa
+	# (owned by that package, so edited in place) and restarts bluealsa.
+	install -Dm755 "$srcdir"/wayne-bt-profile.sh \
+		"$pkgdir"/usr/libexec/wayne-bt-profile.sh
+	install -Dm755 "$srcdir"/wayne-bt-profile.start \
+		"$pkgdir"/etc/local.d/wayne-bt-profile.start
 	# One owner for wlan0: NetworkManager gets the credentials the standalone
 	# supplicant was using, and the supplicant stops holding the device.
 	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
