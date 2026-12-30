@@ -688,3 +688,66 @@ version) to check what binds and what it reports.
 - Verified the full sequence 0000 to 0006 applies cleanly on a fresh tree
   (`00bf501d`); no image was built or flashed.
 - `device.json` left unchanged: `works` empty, all subsystems in `missing`.
+
+## v30: fork mainline sources booted on hardware (2026-12-30)
+
+- First hardware test of the kernel as packaged by this port (upstream
+  tarball `00bf501d`, `mainline/0000` to `0006`, config alias, PowerVR
+  firmware), built by the captain in its own tree
+  `/home/cheip/agente2-v30` (not in the repository and not from
+  `mainline-kernel`). `olddefconfig` after patches, then
+  `make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image.gz dtbs`
+  with GCC 13.3.0.
+- Two gaps in the packaged sources had to be worked around in the build
+  tree only (not in the repository yet, tracked as T-022):
+  - `0000` does not wire the touch driver into the parent Kconfig and
+    Makefile (`source "drivers/input/touchscreen/chipone_tddi/Kconfig"` and
+    `obj-$(CONFIG_TOUCHSCREEN_CHIPONE_TDDI) += chipone_tddi/`). Without those
+    two lines `olddefconfig` silently drops
+    `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y` from the config alias and the touch
+    driver is not built.
+  - `CONFIG_CONSYS_INIT_MT6765=y` and the wifi-fwdl `.incbin` sources
+    need five MediaTek vendor blobs that the upstream tarball does not
+    ship: `firmware/soc1_0_ram_bt_1_1_hdr.bin`,
+    `firmware/soc1_0_ram_wifi_1_1_hdr.bin`,
+    `firmware/soc1_0_ram_mcu_1_1_hdr.bin`,
+    `firmware/soc1_0_patch_mcu_1_1_hdr.bin`,
+    `firmware/WIFI_RAM_CODE_soc1_0_1_1.bin` (plus the same two under
+    `firmware/wifi/`). They were copied from `mainline-kernel/firmware` for
+    this build; `mainline/APKBUILD` and `build.sh` only handle the PowerVR
+    firmware, so a clean build from the port fails on them.
+- Artifacts: `Image-v30.gz` 11 658 302 B, sha256 `750843ad...`; raw DTB
+  64 420 B, sha256 `8bea1e5d...` (identical to the port reference);
+  wrapped DTB 64 484 B, sha256 `f9c9afb7...` (identical to v28);
+  `boot-mainline-v30.img` 67 108 864 B, sha256 `b1873505...` (v28 template
+  with kernel and DTB replaced, cmdline
+  `bootopt=64S3,32N2,64N2 buildvariant=user`, gadget initramfs unchanged).
+- Flashed with WSL fastboot (3.8 s) and rebooted; the gadget `1d6b:0104`
+  (COM11) appeared and gave a root shell on
+  `7.4.0-rc7-mt6765 #1 SMP PREEMPT`.
+- Works in the boot log and live shell (raw logs in `logs/v30-mainline/`):
+  panel `chipone,icnl9911c` prepared (DCS `0x04` -> `80 81 5d`, DCS
+  `0x0A` -> `9c`), ESD checks ok; `fb0` 720x1600, fbcon 45x50;
+  backlight `panel-icnl9911c` (1024/2047); DRM card1 `powervr` (firmware
+  loaded, v1.1), card2 `mediatek` with `DSI-1`; `chipone-tddi` as
+  input2/event2, touch firmware 0231 loaded to SRAM and started; ALSA card
+  0 "Redmi 9C NFC"; STK3310 light sensor in IIO; `bq256xx-charger`,
+  `bq256xx-battery`, `mt6357-battery`; CONNSYS init and wifi-fwdl
+  downloaded the built-in patch and RAM code, `wlan0` registered (down,
+  no userspace); `stp-bt` registered `hci0`; MMC HS400.
+- Not there compared with the v28/v29 tree: the accelerometer (IIO has
+  only MT6357, auxadc, stk3310 and battery-thermal-sensor). The angelican
+  DTS declares `silan,sc7a20` and its support is dandelion patch 0007
+  (`iio-st-accel-spi-sc7a20`), not in this port yet (T-021).
+  `regulatory.db` is still missing (expected).
+- Not checked while booted: real finger swipes on the panel (touch
+  orientation) and the physical screen appearance; only logs were read.
+- Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
+  (sha256 `409930a4...`); verified `sys.boot_completed=1`,
+  `ro.bootmode=normal` and `su -c id` root (`u:r:magisk:s0`). The phone
+  stayed on Android afterwards.
+- Raw logs (outside the repository):
+  `logs/v30-mainline/test-20261230T2114Z-v30-dmesg-agente2.txt`
+  (58 301 B) and
+  `logs/v30-mainline/test-20261230T2117Z-v30-runtime-agente2.txt`
+  (3 164 B).
