@@ -1,0 +1,254 @@
+Media controller API version 7.2.15
+
+Media device information
+------------------------
+driver          qcom-camss
+model           Qualcomm Camera Subsystem
+serial          
+bus info        platform:ca00020.camss
+hw revision     0x0
+driver version  7.2.15
+
+Device topology
+- entity 1: msm_csiphy0 (2 pads, 4 links, 0 routes)
+            type V4L2 subdev subtype Unknown flags 0
+            device node name /dev/v4l-subdev0
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_csid0":0 []
+		-> "msm_csid1":0 []
+		-> "msm_csid2":0 []
+		-> "msm_csid3":0 []
+
+- entity 4: msm_csiphy1 (2 pads, 4 links, 0 routes)
+            type V4L2 subdev subtype Unknown flags 0
+            device node name /dev/v4l-subdev1
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_csid0":0 []
+		-> "msm_csid1":0 []
+		-> "msm_csid2":0 []
+		-> "msm_csid3":0 []
+
+- entity 7: msm_csiphy2 (2 pads, 4 links, 0 routes)
+            type V4L2 subdev subtype Unknown flags 0
+            device node name /dev/v4l-subdev2
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_csid0":0 []
+		-> "msm_csid1":0 []
+		-> "msm_csid2":0 []
+		-> "msm_csid3":0 []
+
+- entity 10: msm_csid0 (5 pads, 9 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev3
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csiphy0":1 []
+		<- "msm_csiphy1":1 []
+		<- "msm_csiphy2":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi0":0 []
+		-> "msm_vfe1_rdi0":0 []
+	pad2: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi1":0 []
+		-> "msm_vfe1_rdi1":0 []
+	pad3: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi2":0 []
+		-> "msm_vfe1_rdi2":0 []
+	pad4: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+
+- entity 16: msm_csid1 (5 pads, 9 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev4
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csiphy0":1 []
+		<- "msm_csiphy1":1 []
+		<- "msm_csiphy2":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi0":0 []
+		-> "msm_vfe1_rdi0":0 []
+	pad2: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi1":0 []
+		-> "msm_vfe1_rdi1":0 []
+	pad3: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi2":0 []
+		-> "msm_vfe1_rdi2":0 []
+	pad4: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+
+- entity 22: msm_csid2 (5 pads, 9 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev5
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csiphy0":1 []
+		<- "msm_csiphy1":1 []
+		<- "msm_csiphy2":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi0":0 []
+		-> "msm_vfe1_rdi0":0 []
+	pad2: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi1":0 []
+		-> "msm_vfe1_rdi1":0 []
+	pad3: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi2":0 []
+		-> "msm_vfe1_rdi2":0 []
+	pad4: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+
+- entity 28: msm_csid3 (5 pads, 9 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev6
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csiphy0":1 []
+		<- "msm_csiphy1":1 []
+		<- "msm_csiphy2":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi0":0 []
+		-> "msm_vfe1_rdi0":0 []
+	pad2: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi1":0 []
+		-> "msm_vfe1_rdi1":0 []
+	pad3: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_rdi2":0 []
+		-> "msm_vfe1_rdi2":0 []
+	pad4: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+
+- entity 34: msm_vfe0_rdi0 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev7
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":1 []
+		<- "msm_csid1":1 []
+		<- "msm_csid2":1 []
+		<- "msm_csid3":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_video0":0 [ENABLED,IMMUTABLE]
+
+- entity 37: msm_vfe0_video0 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video0
+	pad0: SINK
+		<- "msm_vfe0_rdi0":1 [ENABLED,IMMUTABLE]
+
+- entity 43: msm_vfe0_rdi1 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev8
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":2 []
+		<- "msm_csid1":2 []
+		<- "msm_csid2":2 []
+		<- "msm_csid3":2 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_video1":0 [ENABLED,IMMUTABLE]
+
+- entity 46: msm_vfe0_video1 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video1
+	pad0: SINK
+		<- "msm_vfe0_rdi1":1 [ENABLED,IMMUTABLE]
+
+- entity 52: msm_vfe0_rdi2 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev9
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":3 []
+		<- "msm_csid1":3 []
+		<- "msm_csid2":3 []
+		<- "msm_csid3":3 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe0_video2":0 [ENABLED,IMMUTABLE]
+
+- entity 55: msm_vfe0_video2 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video2
+	pad0: SINK
+		<- "msm_vfe0_rdi2":1 [ENABLED,IMMUTABLE]
+
+- entity 61: msm_vfe1_rdi0 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev10
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":1 []
+		<- "msm_csid1":1 []
+		<- "msm_csid2":1 []
+		<- "msm_csid3":1 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe1_video0":0 [ENABLED,IMMUTABLE]
+
+- entity 64: msm_vfe1_video0 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video3
+	pad0: SINK
+		<- "msm_vfe1_rdi0":1 [ENABLED,IMMUTABLE]
+
+- entity 70: msm_vfe1_rdi1 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev11
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":2 []
+		<- "msm_csid1":2 []
+		<- "msm_csid2":2 []
+		<- "msm_csid3":2 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe1_video1":0 [ENABLED,IMMUTABLE]
+
+- entity 73: msm_vfe1_video1 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video4
+	pad0: SINK
+		<- "msm_vfe1_rdi1":1 [ENABLED,IMMUTABLE]
+
+- entity 79: msm_vfe1_rdi2 (2 pads, 5 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev12
+	pad0: SINK
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		<- "msm_csid0":3 []
+		<- "msm_csid1":3 []
+		<- "msm_csid2":3 []
+		<- "msm_csid3":3 []
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+		-> "msm_vfe1_video2":0 [ENABLED,IMMUTABLE]
+
+- entity 82: msm_vfe1_video2 (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video5
+	pad0: SINK
+		<- "msm_vfe1_rdi2":1 [ENABLED,IMMUTABLE]
+

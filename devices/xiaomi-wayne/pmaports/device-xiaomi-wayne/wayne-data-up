@@ -1,0 +1,213 @@
+#!/bin/sh
+# wayne-data-up — bring the IPv4 data path up on the Xiaomi Mi 6X (wayne)
+# with the ipa2_lite driver, without asking ModemManager to start a new call.
+#
+# WHAT THE LIVE PHONE SHOWED (2026-12-30, kernel 7.2.15-sdm660):
+#   ModemManager's bearer connect sends QMI WDS Start Network with IP Family
+#   Preference = IPv6 (0x06; from the profile's ipv4v6 setting) and the modem
+#   answers Result=CallFailed, Call End Reason generic-no-service, verbose
+#   (cm, 2001) no-service. `qmicli --wds-get-current-settings` answers QMI
+#   error 15 'OutOfCall' — the modem has NO active WDS call to apply, so an
+#   earlier "the modem already holds a call, just read it" theory is NOT
+#   supported by the live readback. The SIM's initial bearer
+#   (modem.3gpp.eps.initial-bearer.settings.apn = www.xlgprs.net, ip-type
+#   ipv4) only describes the default EPS bearer the firmware attaches with.
+#   This helper therefore only applies a call that really exists: `up` reads
+#   the current WDS settings and, when the modem reports an IPv4 address,
+#   puts it on the netdev + default route (a no-op while OutOfCall). `start`
+#   does a bare qmicli --wds-start-network (Bind Mux Data Port first is done
+#   by ModemManager, not by this script).
+#
+#   It NEVER runs `mmcli --simple-connect`: on this modem the WDS start of
+#   ModemManager's simple-connect asserts the firmware (wayne-live-debug,
+#   "mmcli --simple-connect dies"). A bare `qmicli --wds-start-network` is
+#   offered only as the explicit `start` mode (see below), after a warning.
+#
+# USAGE (run as root, or passwordless doas/sudo):
+#   wayne-data-up                status (read-only probe, exit 0/1)
+#   wayne-data-up status         same
+#   wayne-data-up up             apply the modem's current IPv4 config to the
+#                                netdev (address + default route), idempotent
+#   wayne-data-up down           remove the address/route this script adds
+#   wayne-data-up start          WDS start-network with the SIM's APN, then up
+#
+# Env: IFACE=rmnet_ipa0 QMI_DEV=qrtr://0 APN=<apn> TIMEOUT=30
+#
+# Exit codes:
+#   0  status: the modem reports an active IPv4 data call (or a route exists);
+#      up/start: the address is on the netdev and the default route is set
+#   1  status: no active call / no address to apply; up: nothing to apply
+#   2  not root (no passwordless doas/sudo), or usage error
+#   3  the modem did not answer QMI (or the netdev is missing)
+#   4  qmicli/WDS reported no current call and start mode refused/not asked
+
+IFACE="${IFACE:-rmnet_ipa0}"
+QMI_DEV="${QMI_DEV:-qrtr://0}"
+T="${TIMEOUT:-30}"
+APN="${APN:-}"
+# the netdev class dir; overridable only so the offline self-test can point
+# it at a fixture tree (the phone uses the real /sys/class/net)
+SYS_NET="${SYS_NET:-/sys/class/net}"
+
+# ---------- root ------------------------------------------------------------
+if [ "$(id -u)" != 0 ]; then
+	SUDO=""
+	for c in doas sudo; do
+		if command -v "$c" >/dev/null 2>&1 && $c -n true 2>/dev/null; then
+			SUDO=$c
+			break
+		fi
+	done
+	if [ -z "$SUDO" ]; then
+		echo "wayne-data-up: not root and no passwordless doas/sudo; rerun as root" >&2
+		exit 2
+	fi
+	exec $SUDO sh "$0" "$@"
+fi
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# The SIM's own APN, from ModemManager (the initial/default EPS bearer the
+# modem attached with). Used only by `start`.
+sim_apn() {
+	if have mmcli; then
+		timeout "$T" mmcli -m any -K 2>/dev/null |
+			sed -n 's/^modem\.3gpp\.eps\.initial-bearer\.settings\.apn  *: *//p' |
+			head -n1 | tr -d ' '
+	fi
+}
+
+# The modem's current data call, as WDS sees it. Prints four lines when the
+# modem answers (addr, mask, gw, mtu; empty values when the field is unset).
+wds_current() {
+	timeout "$T" qmicli -d "$QMI_DEV" --wds-get-current-settings 2>&1 |
+		sed -n \
+			-e 's/.*[Ii][Pp][Vv]4 address: *//p' \
+			-e 's/.*[Ii][Pp][Vv]4 subnet mask: *//p' \
+			-e 's/.*[Ii][Pp][Vv]4 gateway: *//p' \
+			-e 's/.*[Mm][Tt][Uu]: *//p'
+}
+
+# The address (with /mask) the modem reports for its current call, or "".
+modem_cidr() {
+	# wds_current prints addr, mask, gw, mtu — addr on line 1, mask on line 2
+	cur=$(wds_current) || return 1
+	addr=$(printf '%s\n' "$cur" | sed -n 1p)
+	mask=$(printf '%s\n' "$cur" | sed -n 2p)
+	[ -n "$addr" ] && [ "$addr" != "0.0.0.0" ] || return 1
+	printf '%s%s' "$addr" "$mask"
+}
+
+# ---------- status (read-only) ---------------------------------------------
+do_status() {
+	if [ ! -e "$SYS_NET/$IFACE" ]; then
+		echo "ERROR: netdev $IFACE does not exist (is ipa2_lite bound?)" >&2
+		return 3
+	fi
+	drv=$(readlink "$SYS_NET/$IFACE/device/driver" 2>/dev/null | sed 's/.*\///')
+	echo "== wayne data status =="
+	echo "netdev  : $IFACE (driver ${drv:-none})"
+	echo "state   : $(cat "$SYS_NET/$IFACE/operstate" 2>/dev/null || echo unknown)"
+	echo "mtu     : $(cat "$SYS_NET/$IFACE/mtu" 2>/dev/null || echo unknown)"
+	echo "addr    : $(ip -4 -o addr show dev "$IFACE" 2>/dev/null | awk '{print $4}' | head -n1 || echo none)"
+	echo "route   : $(ip -4 route show default dev "$IFACE" 2>/dev/null | head -n1 || echo none)"
+	echo "tx_packets: $(cat "$SYS_NET/$IFACE/statistics/tx_packets" 2>/dev/null || echo 0)"
+	echo "rx_packets: $(cat "$SYS_NET/$IFACE/statistics/rx_packets" 2>/dev/null || echo 0)"
+	echo "modem   :"
+	cur=$(wds_current) || { echo "  WDS: no answer ($QMI_DEV)"; return 3; }
+	addr=$(printf '%s\n' "$cur" | sed -n 1p)
+	mask=$(printf '%s\n' "$cur" | sed -n 2p)
+	gw=$(printf '%s\n' "$cur" | sed -n 3p)
+	echo "  ip     : ${addr:-none}${mask}"
+	echo "  gw     : ${gw:-none}"
+	echo "  apn    : ${APN:-$(sim_apn)}"
+	if [ -n "$addr" ] && [ "$addr" != "0.0.0.0" ]; then
+		echo "  note   : the modem has an ACTIVE data call; run 'wayne-data-up up'"
+		echo "           to put its address on $IFACE (the modem refused a new"
+		echo "           WDS start with 'cm error: no-service' while attached)."
+		return 0
+	fi
+	echo "  note   : no active IPv4 call reported; run 'wayne-data-up start' to"
+	echo "           start one with the SIM's APN, or 'up' if the modem attaches"
+	echo "           by itself a moment later."
+	return 1
+}
+
+# ---------- up (apply the modem's current call) -----------------------------
+do_up() {
+	if [ ! -e "$SYS_NET/$IFACE" ]; then
+		echo "ERROR: netdev $IFACE does not exist (is ipa2_lite bound?)" >&2
+		return 3
+	fi
+	cidr=$(modem_cidr) || {
+		echo "ERROR: the modem reports no active IPv4 call to apply." >&2
+		echo "  (qmicli --wds-get-current-settings gave nothing usable; the" >&2
+		echo "  packet service may not be attached yet, or the call must be" >&2
+		echo "  started with 'wayne-data-up start'.)" >&2
+		return 1
+	}
+	# idempotent: skip the address when it is already on the netdev
+	if ip -4 -o addr show dev "$IFACE" 2>/dev/null | grep -q "inet $cidr "; then
+		echo "address $cidr already on $IFACE"
+	else
+		ip addr add "$cidr" dev "$IFACE" || { echo "ERROR: could not add $cidr to $IFACE" >&2; return 4; }
+		echo "added $cidr to $IFACE"
+		ip link set "$IFACE" up 2>/dev/null
+	fi
+	gw=$(wds_current | sed -n 3p)
+	if [ -n "$gw" ] && [ "$gw" != "0.0.0.0" ]; then
+		if ip -4 route show default dev "$IFACE" 2>/dev/null | grep -q "$gw"; then
+			echo "default route via $gw already set"
+		else
+			ip route replace default via "$gw" dev "$IFACE" 2>/dev/null ||
+				ip route add default via "$gw" dev "$IFACE" 2>/dev/null ||
+				{ echo "ERROR: could not set the default route via $gw" >&2; return 4; }
+			echo "default route via $gw on $IFACE"
+		fi
+	fi
+	echo "status: $(ip -4 -o addr show dev "$IFACE" 2>/dev/null | awk '{print $4}' | head -n1) on $IFACE"
+	return 0
+}
+
+# ---------- down (remove what up/start added) -------------------------------
+do_down() {
+	cidr=$(ip -4 -o addr show dev "$IFACE" 2>/dev/null | awk '{print $4}' | head -n1)
+	[ -n "$cidr" ] && ip addr del "$cidr" dev "$IFACE" 2>/dev/null
+	gw=$(ip -4 route show default dev "$IFACE" 2>/dev/null | awk '{print $3}' | head -n1)
+	[ -n "$gw" ] && ip route del default via "$gw" dev "$IFACE" 2>/dev/null
+	echo "data config removed from $IFACE"
+	return 0
+}
+
+# ---------- start (WDS start-network, then up) ------------------------------
+do_start() {
+	[ -n "$APN" ] || APN=$(sim_apn)
+	if [ -z "$APN" ]; then
+		echo "ERROR: no APN (set APN=..., or the SIM's initial bearer is not read)" >&2
+		return 4
+	fi
+	echo "WARNING: starting a WDS call with qmicli; on this modem a WDS start has"
+	echo "         been known to assert the firmware (see wayne-live-debug)."
+	echo "         Continue only if 'wayne-data-up status' showed NO active call."
+	if have qmicli; then
+		timeout "$T" qmicli -d "$QMI_DEV" --wds-start-network \
+			"apn=$APN,ip-family=ipv4" || { echo "ERROR: WDS start refused" >&2; return 4; }
+	fi
+	sleep 3
+	do_up
+}
+
+case "${1:-status}" in
+	""|status) do_status ;;
+	up)        do_up ;;
+	down)      do_down ;;
+	start)     do_start ;;
+	*)
+		echo "usage: $0 [status|up|down|start]" >&2
+		echo "  status  read-only: the modem's current data call and the netdev" >&2
+		echo "  up      apply the modem's current IPv4 config to $IFACE" >&2
+		echo "  down    remove the address/route added by up/start" >&2
+		echo "  start   WDS start-network with the SIM's APN, then up (risky)" >&2
+		exit 2
+		;;
+esac

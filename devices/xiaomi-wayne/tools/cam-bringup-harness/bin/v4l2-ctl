@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Fake v4l2-ctl for exercising cam-bringup.sh without hardware."""
+import json
+import os
+import re
+import sys
+
+STATE = os.environ.get("HARNESS_STATE", "/tmp/harness-state.json")
+FOURCC = {
+    "SBGGR10_1X10": ("pBAA", 10),
+    "SGBRG10_1X10": ("pGAA", 10),
+    "SGRBG10_1X10": ("pBAA", 10),
+    "SRGGB10_1X10": ("pRAA", 10),
+    "SBGGR8_1X8": ("BA81", 8),
+    "SBGGR12_1X12": ("pBCC", 12),
+}
+
+
+def load():
+    with open(STATE) as f:
+        return json.load(f)
+
+
+def main(argv):
+    st = load()
+    if "--list-devices" in argv:
+        for e in st["ents"]:
+            if e["name"].startswith("msm_vfe") and "video" in e["name"]:
+                print("%s (platform:qcom-camss):" % e["name"])
+                print("\t%s" % e["dev"])
+                print()
+        return 0
+    dev = None
+    if "-d" in argv:
+        dev = argv[argv.index("-d") + 1]
+    ent = next((e for e in st["ents"] if e["dev"] == dev), None)
+    if ent is None:
+        sys.stderr.write("no device %s\n" % dev)
+        return 1
+    # the vfe line whose immutable link points at this video node
+    src = next((l["src"] for l in st["links"]
+                if l["dst"] == ent["name"] and l["flags"] & 2), None)
+    fmt = ""
+    if src:
+        s = next(e for e in st["ents"] if e["name"] == src)
+        fmt = s["fmt"][1] or s["fmt"][0]
+    code, size = (fmt.split("/") + ["0x0"])[:2] if fmt else ("", "0x0")
+    w, h = (size.split("x") + ["0", "0"])[:2]
+
+    if "--get-fmt-video" in argv:
+        fourcc, _ = FOURCC.get(code, ("????", 8))
+        print("Format Video Capture:")
+        print("\tWidth/Height      : %s/%s" % (w, h))
+        print("\tPixel Format      : '%s' (%s)" % (fourcc, code))
+        print("\tField             : None")
+        print("\tBytes per Line    : %d" % ((int(w) * 10 + 7) // 8))
+        print("\tSize Image        : %d" % (((int(w) * 10 + 7) // 8) * int(h)))
+        return 0
+    if any(a.startswith("--stream-") for a in argv):
+        # camss validates every enabled link (v4l2_subdev_link_validate):
+        # both ends of each enabled edge must carry the same mbus format.
+        start = next((l for l in st["links"]
+                      if l["src"] in ("imx486 3-0010", "imx376 2-001a",
+                                      "imx376 3-001a") and l["flags"] & 1), None)
+        cur = None
+        if start:
+            cur = (start["dst"], start["dp"])
+            chain = [(start["src"], 0, start["dst"], start["dp"])]
+            while True:
+                nxt = next((l for l in st["links"]
+                            if l["src"] == cur[0] and l["sp"] == 1
+                            and l["flags"] & 1), None)
+                if not nxt:
+                    break
+                chain.append((nxt["src"], nxt["sp"], nxt["dst"], nxt["dp"]))
+                cur = (nxt["dst"], nxt["dp"])
+            bad = []
+            for (s, sp, d, dp) in chain:
+                fs = next(e for e in st["ents"] if e["name"] == s)["fmt"][sp]
+                fd = next(e for e in st["ents"] if e["name"] == d)["fmt"][dp]
+                if fs != fd or not fs:
+                    bad.append("%s:%d(%s) vs %s:%d(%s)" %
+                               (s, sp, fs or "-", d, dp, fd or "-"))
+            if bad:
+                sys.stderr.write("VIDIOC_STREAMON: invalid argument\n")
+                for b in bad:
+                    sys.stderr.write("  link format mismatch: %s\n" % b)
+                return 1
+            code, size = chain and (
+                next(e for e in st["ents"]
+                     if e["name"] == cur[0])["fmt"][cur[1]]).split("/")
+            w, h = size.split("x")
+        if not code:
+            sys.stderr.write("VIDIOC_STREAMON: link formats disagree\n")
+            return 1
+        path = next((a.split("=", 1)[1] for a in argv
+                     if a.startswith("--stream-to")), None)
+        if path:
+            bpp = FOURCC.get(code, ("", 8))[1]
+            n = ((int(w) * bpp + 7) // 8) * int(h)
+            # deterministic, non-flat content (a ramp plus a moving block)
+            blob = bytearray(n)
+            if os.environ.get("HARNESS_FLAT"):
+                pass  # all zeroes: models a dead CSI line
+            else:
+                for i in range(n):
+                    blob[i] = (i * 7 + (i >> 10)) & 0xFF
+            with open(path, "wb") as f:
+                f.write(bytes(blob))
+        print("<<< frame %sx%s %s >>>" % (w, h, code))
+        return 0
+    sys.stderr.write("unsupported: %s\n" % " ".join(argv))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

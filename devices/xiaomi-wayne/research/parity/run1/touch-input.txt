@@ -1,0 +1,10 @@
+I: Bus=0018 Vendor=0000 Product=0000 Version=0000
+N: Name="nt36672a-ts"
+P: Phys=
+S: Sysfs=/devices/platform/soc@0/c175000.i2c/i2c-0/0-0001/input/input3
+U: Uniq=
+H: Handlers=event3 
+B: PROP=2
+B: EV=b
+B: KEY=400 0 0 0 0 0
+B: ABS=260800000000003

@@ -1,0 +1,20 @@
+[Unit]
+Description=Enable the Mi 6X speaker route (PRI_MI2S_RX on MultiMedia FE DAIs)
+# The ALSA card only exists once the ASoC machine driver has probed, which
+# happens after sound.target. Ordered after it and after udev settles so the
+# mixer controls are present.
+After=sound.target systemd-udev-settle.service
+Wants=sound.target
+ConditionPathExists=/proc/asound/card0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wayne-audio-route.sh 0
+RemainAfterExit=yes
+# A card that has not come up yet is not a failure worth retrying forever;
+# the next boot will try again.
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
