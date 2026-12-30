@@ -6,6 +6,23 @@ the phone.
 
 ---
 
+## 30 December 2026 (2) - mobile data: the real cause found; sleep made reachable
+
+- **Mobile data**: the modem was not refusing data - the system that manages
+  the modem (ModemManager) was asking for a kind of data channel
+  ("multiplexed") that this phone's modem firmware does not accept. On the old
+  setup the same modem worked because the channel was requested the plain way.
+  A device-scoped ModemManager patch now asks for the plain channel. There is
+  a one-line test on the phone (`mmcli ... multiplex=disabled`) that can
+  confirm it before the next image is built.
+- **Sleep**: the phone never even tried to sleep because the interface was
+  waiting for a sleep helper this device did not ship. That helper is added
+  now and it asks for the light sleep state the kernel offers (s2idle), with
+  an alarm to wake up again; a diagnostic tool reports whether a cycle really
+  happened. Real deep sleep is a separate kernel task.
+
+---
+
 ## 30 December 2026 - the next update: Bluetooth fix, camera turn, smoother interface, mobile-data groundwork
 
 This round is five fixes for what you reported on 0.6.47. They are in the

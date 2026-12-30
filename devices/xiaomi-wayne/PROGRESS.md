@@ -6042,3 +6042,52 @@ Live phone 884402d, kernel 7.2.15-sdm660 #3, uptime 3.5 h, before any build:
 giving ~16.7 ms frames (needs EGL_EXT_buffer_age), the camera turn + still
 sizes, the BT profile at boot, the SIM-row wording, and whether mobile data
 can be started at all (IPv4-only experiment).
+
+
+## 2026-12-30 (evening) — mobile-data root cause found (MM forces QMAP mux on the "ipa" driver); s2idle made reachable
+
+**Mobile data: ModemManager was asking for the wrong call type.** MM >= 1.24
+forces QMAP multiplexing for a QMI data port whose kernel net driver is "ipa"
+(`mm-bearer-qmi.c load_settings_from_bearer()`: `else if (!g_strcmp0
+(data_port_driver, "ipa")) ctx->multiplex =
+MM_BEARER_MULTIPLEX_SUPPORT_REQUIRED;` and `mm-port-qmi.c` maps "ipa" to
+`MM_PORT_QMI_KERNEL_DATA_MODE_MUX_RMNET`). wayne's data port is `rmnet_ipa0`
+from ipa2_lite, driver literally "ipa", so MM connected with `WDS_BIND_MUX_DATA_PORT`
+(mux id 1) + `WDS_START_NETWORK` — and the SDM660 modem (MPSS.AT.3.1) refuses
+the muxed call in its Call Manager with `(cm,2001) no-service` while NAS is
+registered and PS attached. The same modem+SIM+network works on the vendor
+4.19 install because its data netdev driver is named `rmnet_ipa`: MM maps any
+non-"ipa" driver to the generic RAW_IP mode with multiplex NONE, i.e.
+`WDS_BIND_DATA_PORT` + `WDS_START_NETWORK` non-muxed. The endpoint info is not
+the blocker (the mux bind itself returns SUCCESS). Verified live today: even
+IP-family=ipv4, the SIM's own APN, and profile 4 with auth cleared + default
+profile 4 all still returned CallFailed/cm-no-service (reverted to the
+original profile afterwards: auth pap,chap, xlgprs/proxl, default 1).
+Fix: device-scoped ModemManager overlay `devices/xiaomi-wayne/pmaports/
+modemmanager/` (pkgrel 100, Alpine's 1.25.95_git20261117 source commit
+2c0ecd73) with `wayne-mm-ipa-nonmux.patch`: drop the "ipa"->REQUIRED special
+case and map "ipa" to RAW_IP in both data-mode functions. Wired into
+`build/prepare-aports.sh` (-> $APORTS/main/modemmanager) and `build.sh`
+(checksum + `--force` build of modemmanager, like mesa).
+Live pre-build check (no build needed):
+`mmcli -m 0 --simple-connect="apn=www.xlgprs.net,ip-type=ipv4,multiplex=disabled"`
+must bring up an address on rmnet_ipa0, while the no-key control still fails.
+Commit 5b03f748 (+ wiring in orch/next).
+
+**Suspend: the kernel was never the blocker; the shell waited for a helper
+wayne did not ship.** `/sys/power/mem_sleep=[s2idle]`, `state=freeze mem disk`,
+CONFIG_SUSPEND/PM_SLEEP/GENPD/PSCI_CPUIDLE/RPMH all on, `suspend_stats` all
+zero because nobody ever wrote `/sys/power/state`. `shell/src/ctl_sleep.rs`
+gates autosleep on `/usr/libexec/cheip/cheip-sleep` existing; wayne shipped
+none (lavender/bonito/rolex do). The Settings "Deep sleep" toggle is a
+Lumia-only `oc_dtb()` patch, a no-op on wayne, and not system suspend at all.
+Fix: `devices/xiaomi-wayne/pmaports/device-xiaomi-wayne/cheip-sleep` (writes
+`freeze`, arms the PM660 RTC alarm, uses `/sys/power/wakeup_count`, refuses on
+no-sleep/screen-on/charger/sound/apk/crashed remoteproc), installed by the
+device package (pkgrel 32), plus `tools/wayne-suspend-probe.sh` (read-only
+snapshot; `--freeze N` single cycle with suspend_stats/dmesg before-after and
+a verdict; refuses over SSH unless `--allow-remote`) and
+`research/suspend-reachable-analysis.md`. Note: pm660 RTC wakeup-source
+(patch 0023) postdates the 7.2.15 #3 flash, so a timed RTC wake may only
+work after the next flash. Deep sleep (PSCI power domains) remains separate.
+Commit f63ce7ef.

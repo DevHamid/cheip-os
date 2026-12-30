@@ -50,6 +50,21 @@ grep -q 'CP_BLIT_0_OP(BLIT_OP_SCALE)' "$MESA/mesa-mr45483.patch" \
 rm -rf "$PMA/main/mesa"
 cp -r "$MESA" "$PMA/main/mesa"
 
+# --- modemmanager: wayne IPA non-mux data path -------------------------------
+# Alpine's ModemManager (>= 1.24) forces QMAP multiplexing for a QMI data port
+# whose kernel net driver is "ipa" (mm-bearer-qmi.c load_settings_from_bearer);
+# wayne's rmnet_ipa0 from ipa2_lite has exactly that driver name, so MM
+# connected with WDS_BIND_MUX_DATA_PORT and the SDM660 modem refused the muxed
+# call with (cm,2001) no-service. The vendor 4.19 kernel install worked because
+# its driver is named rmnet_ipa (-> generic RAW_IP, non-mux). The fork here
+# (pkgrel 100, same Alpine source) drops the "ipa" special case.
+# See pmaports/modemmanager/README.md.
+MM="$DEV/pmaports/modemmanager"
+if [ -f "$MM/APKBUILD" ]; then
+	rm -rf "$PMA/main/modemmanager"
+	cp -r "$MM" "$PMA/main/modemmanager"
+fi
+
 # --- the initramfs: bounded stage-1 block probes and stage markers ----------
 # wayne runs the stock postmarketos-initramfs. Two patches in ../initramfs add
 # the wedge fix (a warm reboot could leave a block probe stuck in D state and
