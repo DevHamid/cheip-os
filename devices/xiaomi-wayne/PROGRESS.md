@@ -6114,3 +6114,34 @@ a verdict; refuses over SSH unless `--allow-remote`) and
 (patch 0023) postdates the 7.2.15 #3 flash, so a timed RTC wake may only
 work after the next flash. Deep sleep (PSCI power domains) remains separate.
 Commit f63ce7ef.
+
+## 2026-12-30 — level-0 dual-SIM firmware probe (read-only) + per-slot SIM inventory helper
+
+- **Probe (live phone, qmicli 1.39.1 / mmcli 1.25.95, kernel 7.2.15-sdm660)**: both
+  slots present and both USIMs reported by `--uim-get-card-status` (slot 1 USIM
+  `ready` + primary-GW active; slot 2 USIM+ISIM `detected`, not provisioned).
+  `--uim-get-slot-status` → **QMI error 94 NotSupported** (reproduced).
+  **Message enumeration impossible**: UIM/NAS `--*-get-supported-messages` →
+  error 71 InvalidQmiCommand, DMS → error 94 NotSupported.
+  Active PDC software config = **ROW_Commercial** (v0x801080C, 46988 B, generic
+  region/feature profile — not a SIM-count switch). Modem registered LTE home
+  (XL Axiata 51011). MM still exposes ONE SIM: `sim-slots --`,
+  `primary-sim-slot --`; `--dms-get-multisim-capability` not in qmicli 1.39.1.
+- **Interpretation (full evidence: `research/dualsim-probe-2026-12-30.md`)**: the
+  modem is single-active (one GW session, switchable via 0x0038); the second
+  card is present but unprovisioned. PDC is not the lever; the single-SIM MM
+  fallback is caused by Get Slot Status being refused, not by config. Firmware
+  is dual-SIM-capable (same blob stock Android uses), but simultaneous dual
+  standby is a write-side (level-1) question, not proven here.
+- **New read-only helper** `tools/wayne-sim-status.sh`: enumerates both slots
+  from UIM Get Card Status (the message the firmware answers), reports per-slot
+  card/app state and which GW session points where; `--json` for the shell UI.
+  **Verified live** (human + JSON, exit codes, masks 15-20-digit runs). Used by
+  the "one subscription per SIM" backend; `wayne-sim-switch` (0x0038) unchanged.
+- **Recommendation**: host-side backend enumerating from Get Card Status, one
+  subscription per present USIM; active = primary-GW session; switching = the
+  live switch helper. No ModemManager patch (upstream-hostile), no kernel
+  change. Not achievable: simultaneous dual standby (write-side, unproven),
+  per-slot signal bars (firmware reports none).
+- **Artifacts**: `research/dualsim-probe-2026-12-30.md`,
+  `research/DUAL-SIM-ROOTCAUSE.md` (updated), `tools/wayne-sim-status.sh` (new).
