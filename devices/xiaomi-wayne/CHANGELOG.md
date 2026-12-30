@@ -18,6 +18,53 @@ for the Wi-Fi password once — nothing else changes.
 
 ---
 
+## 30 December 2026 (2) - mobile data: the real cause found; sleep made reachable
+
+- **Mobile data**: the modem was not refusing data - the system that manages
+  the modem (ModemManager) was asking for a kind of data channel
+  ("multiplexed") that this phone's modem firmware does not accept. On the old
+  setup the same modem worked because the channel was requested the plain way.
+  A device-scoped ModemManager patch now asks for the plain channel. There is
+  a one-line test on the phone (`mmcli ... multiplex=disabled`) that can
+  confirm it before the next image is built.
+- **Sleep**: the phone never even tried to sleep because the interface was
+  waiting for a sleep helper this device did not ship. That helper is added
+  now and it asks for the light sleep state the kernel offers (s2idle), with
+  an alarm to wake up again; a diagnostic tool reports whether a cycle really
+  happened. Real deep sleep is a separate kernel task.
+
+---
+
+## 30 December 2026 - the next update: Bluetooth fix, camera turn, smoother interface, mobile-data groundwork
+
+This round is five fixes for what you reported on 0.6.47. They are in the
+tree now and get built together as the next image.
+
+- **Bluetooth**: the phone was announcing itself as an audio device (a TWS /
+  headset) because the audio daemon was started with a "be a speaker" profile.
+  It now only sends audio to your headphones and keeps file transfer, so
+  other phones see a phone.
+- **Camera**: pictures came out upside down; the phone now turns them the
+  right way, and a photo uses the full size the camera actually delivers
+  instead of silently dropping to half. Colours and corners are still limited
+  by the software camera processor (no colour calibration yet).
+- **Smoothness**: the interface was repainting the whole 1080x2160 screen
+  every frame at about 24-30 fps. It now repaints only what changed, which is
+  the route to the panel's 60 fps. Also, one accidental restart no longer
+  drops the interface to the slow FemtoVG renderer for the rest of the boot.
+- **Protect battery** was tested for real: at limit 95 the phone stopped
+  charging (current went negative); setting the limit to 100 made it charge
+  again; back to 95 works.
+- **Mobile data**: the connection profile had a placeholder APN ("internet")
+  instead of your SIM's own APN, and it never got fixed once created. That is
+  corrected now. Starting the data call is still refused by the modem (it
+  answers "no service" to the request the system sends), so mobile data is
+  not working yet; the next step is to ask the modem for IPv4 only and read
+  its answer. The SIM screen also no longer says "No SIM card found" while
+  the modem is simply searching for the network.
+
+---
+
 ## 29 December 2026 - the next update (0.6.47) is being built with all the fixes
 
 The last update still showed old screens because the builder reused an old copy
