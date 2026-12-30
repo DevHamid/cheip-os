@@ -282,6 +282,7 @@ fn refresh(ui: &Win, anchor: bool) {
     let k = scale_px(s.z);
     let mut want: Vec<(f64, Key)> = Vec::new();
     let dark = s.dark;
+    let lang: [u8; 2] = lang().as_bytes().get(..2).and_then(|b| b.try_into().ok()).unwrap_or(*b"en");
     for ty in ((cy - hy).floor() as i64)..=((cy + hy).floor() as i64) {
         if ty < 0 || ty >= n as i64 {
             continue;
@@ -289,7 +290,7 @@ fn refresh(ui: &Win, anchor: bool) {
         for tx in ((cx - hx).floor() as i64)..=((cx + hx).floor() as i64) {
             let x = tx.rem_euclid(n as i64) as u32;
             let d = (tx as f64 + 0.5 - cx).powi(2) + (ty as f64 + 0.5 - cy).powi(2);
-            want.push((d, Key { z: level, x, y: ty as u32, dark }));
+            want.push((d, Key { z: level, x, y: ty as u32, dark, lang }));
         }
     }
     // the farthest first: the queue does the last asked first
@@ -317,7 +318,7 @@ fn refresh(ui: &Win, anchor: bool) {
             if up > key.z {
                 break;
             }
-            let pk = Key { z: key.z - up, x: key.x >> up, y: key.y >> up, dark };
+            let pk = Key { z: key.z - up, x: key.x >> up, y: key.y >> up, dark, lang: key.lang };
             if let Some((img, _, _)) = s.cache.get(&pk) {
                 let wrap = tile_wrap(cx, key.x, n) as f64;
                 let (ax, ay, size) = place(pk.z, pk.x, pk.y, wrap);
@@ -1231,7 +1232,7 @@ fn fill_now(ui: &Win) {
         let sz = key.z.min(max);
         let sh = key.z - sz;
         let Some(data) = net::tile(&url, sz, key.x >> sh, key.y >> sh) else { continue };
-        if let Some((rgba, labels)) = super::render::draw(&data, key.z, key.x, key.y, sz, key.dark) {
+        if let Some((rgba, labels)) = super::render::draw(&data, key.z, key.x, key.y, sz, key.dark, key.lang_str()) {
             let img = slint::Image::from_rgba8_premultiplied(slint::SharedPixelBuffer::clone_from_slice(&rgba, super::render::PX, super::render::PX));
             let sw = st();
             let mut s = sw.borrow_mut();
