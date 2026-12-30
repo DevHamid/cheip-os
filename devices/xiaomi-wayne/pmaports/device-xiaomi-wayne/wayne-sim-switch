@@ -145,13 +145,50 @@ disconnect_data() {
   if command -v nmcli >/dev/null 2>&1 && nmcli connection show "$NM_CONN" >/dev/null 2>&1; then
     nmcli connection down "$NM_CONN" >/dev/null 2>&1
   fi
+  # the address/route the data helper put on the netdev go too
+  if [ -x /usr/libexec/cheip/wayne-data-up ]; then
+    /usr/libexec/cheip/wayne-data-up down >/dev/null 2>&1
+  fi
 }
 
-# Bring the data bearer back up on the (new) active SIM.
+# Bring the data bearer back up on the (new) active SIM. NetworkManager
+# activates the gsm connection; this modem refuses a new WDS start with
+# "cm error: no-service" while it is attached, so if NM gets nothing, the
+# device data helper applies the modem's already-attached default bearer to
+# the netdev (read+apply over QMI, never simple-connect).
 connect_data() {
   if command -v nmcli >/dev/null 2>&1 && nmcli connection show "$NM_CONN" >/dev/null 2>&1; then
     nmcli connection up "$NM_CONN" >/dev/null 2>&1
   fi
+  if [ -x /usr/libexec/cheip/wayne-data-up ]; then
+    /usr/libexec/cheip/wayne-data-up up >/dev/null 2>&1
+  fi
+}
+
+# Force ModemManager to re-read the primary SIM after the provisioning
+# change. The firmware exposes ONE SIM to MM (single-SIM path, UIM Get Slot
+# Status is NotSupported), so MM still holds the OLD card behind its SIM
+# object after the switch. Disable/enable makes MM re-probe the modem and
+# pick up the new primary-GW card. The bearer is already dropped by the
+# switch, so this is not extra downtime. Waits up to TIMEOUT s for the modem
+# to register on the new card.
+mm_reprobe_sim() {
+  command -v mmcli >/dev/null 2>&1 || return 0
+  # only when MM actually has the modem (and it is not already off)
+  mmcli -m any -K >/dev/null 2>&1 || return 0
+  timeout "$T" mmcli -m any --disable >/dev/null 2>&1
+  timeout "$T" mmcli -m any --enable >/dev/null 2>&1
+  i=0
+  while [ "$i" -lt "$T" ]; do
+    st=$(timeout "$T" mmcli -m any -K 2>/dev/null | sed -n 's/^modem\.generic\.state  *: *//p')
+    case "$st" in
+      registered|connecting|connected) return 0 ;;
+    esac
+    sleep 3
+    i=$((i+3))
+  done
+  echo "modem did not re-register within ${T}s after the SIM switch" >&2
+  return 1
 }
 
 do_status() {
@@ -218,6 +255,12 @@ do_switch() {
     connect_data
     return 3
   fi
+
+  # ModemManager still holds the old card behind its single SIM object:
+  # force a re-probe so the new primary card (and its operator, APN) is read.
+  # The bearer is already down, so this is not extra downtime; data comes
+  # back on the new card in connect_data.
+  mm_reprobe_sim
 
   connect_data
   echo "SIM switched: slot $act -> slot $target (primary-GW provisioning read back)."
