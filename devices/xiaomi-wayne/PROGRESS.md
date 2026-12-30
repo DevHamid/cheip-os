@@ -4,6 +4,40 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-30 — CameraSensorHelper for imx486/imx376 (device-scoped libcamera overlay; the dark/grainy/B&W root cause)
+
+- **Root cause (offline, live-log + exact libcamera v0.8.0 source)**: the
+  image's `temp/libcamera 99990.8.0-r1` has no `CameraSensorHelper` entry (and
+  no `CameraSensorProperties` entry) for wayne's `imx486` (12 MP rear main) and
+  `imx376` (20 MP rear-aux + front). Live log: "Failed to create camera sensor
+  helper for imx486/imx376" (softisp.cpp:108) and "No static properties
+  available for 'imx486'/'imx376'" (camera_sensor_properties.cpp:615).
+- **Mechanism**: with a null helper, `agc::extractControls`/
+  `agc::prepareControls` (src/ipa/libipa/agc.h:95-117) treat the
+  `V4L2_CID_ANALOGUE_GAIN` code as the gain and vice versa. The wayne drivers
+  (kernel/0008-media-i2c-add-imx376-and-imx486-drivers.patch) encode gain in
+  register 0x0204 as 512/(512-code) (imx486, 0..480) and 1024/(1024-code)
+  (imx376, 0..960). A requested 2x gain is written as code 2 -> ~1.004x, so the
+  AGC never actually raises the gain and the frame stays dark and noise-
+  dominated; the same wrong gain feeds back into the EV estimate, and no Ccm
+  (the imx486.yaml gap) leaves it effectively monochrome. Saved JPEG evidence:
+  mean RGB ~30/255, channels within noise.
+- **Fix**: `pmaports/libcamera/` overlay (full pmaports temp/libcamera copy,
+  pkgrel 100, `wayne-sensor-helper.patch`) adds the imx486 (`{ 0, 512, -1, 512 }`,
+  black 4096 — imx258 model) and imx376 (`{ 0, 1024, -1, 1024 }`, black 4096 —
+  imx355 model) gain models and the static-properties entries (unit cell 1250 /
+  1000 nm, the driver test-pattern map, empty sensorDelays). The patch applies
+  cleanly with `git apply --check` on the pristine v0.8.0 tree and in build
+  order (0001, 0002, wayne-sensor-helper) — sha512 of every source matches.
+- **Shell still path checked, no change**: `Still::grab/try_size` is
+  `libcamerasrc ! capsfilter(RGBA,WxH) ! appsink`; the soft ISP debayers to
+  `ABGR8888` (debayer_cpu.cpp:436-441) which gst-libcamera maps to
+  `GST_VIDEO_FORMAT_RGBA` (gstlibcamera-utils.cpp:67), so no videoconvert is
+  needed and the monochrome is not a caps artifact. Device PR touches only
+  `devices/xiaomi-wayne/`.
+- **Evidence**: `research/camera-sensor-helper-2026-12-30.md`.
+
+
 ## 2026-12-30 — Dirty flash keeps Wi-Fi and Bluetooth settings (state read on the phone; fix in `waydroid-wayne.sh`)
 
 - **Root cause, already established 2026-12-30**: a sideload replaces the whole

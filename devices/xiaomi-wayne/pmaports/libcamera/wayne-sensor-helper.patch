@@ -1,0 +1,88 @@
+--- a/src/libcamera/sensor/camera_sensor_properties.cpp
++++ b/src/libcamera/sensor/camera_sensor_properties.cpp
+@@ -281,6 +281,17 @@
+ 				.hblankDelay = 2
+ 			},
+ 		} },
++		{ "imx376", {
++			.unitCellSize = { 1000, 1000 },
++			.testPatternModes = {
++				{ controls::draft::TestPatternModeOff, 0 },
++				{ controls::draft::TestPatternModeSolidColor, 1 },
++				{ controls::draft::TestPatternModeColorBars, 2 },
++				{ controls::draft::TestPatternModeColorBarsFadeToGray, 3 },
++				{ controls::draft::TestPatternModePn9, 4 },
++			},
++			.sensorDelays = { },
++		} },
+ 		{ "imx415", {
+ 			.unitCellSize = { 1450, 1450 },
+ 			.testPatternModes = {},
+@@ -322,6 +333,17 @@
+ 				.hblankDelay = 3
+ 			},
+ 		} },
++		{ "imx486", {
++			.unitCellSize = { 1250, 1250 },
++			.testPatternModes = {
++				{ controls::draft::TestPatternModeOff, 0 },
++				{ controls::draft::TestPatternModeSolidColor, 1 },
++				{ controls::draft::TestPatternModeColorBars, 2 },
++				{ controls::draft::TestPatternModeColorBarsFadeToGray, 3 },
++				{ controls::draft::TestPatternModePn9, 4 },
++			},
++			.sensorDelays = { },
++		} },
+ 		{ "imx519", {
+ 			.unitCellSize = { 1220, 1220 },
+ 			.testPatternModes = {
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -628,6 +628,23 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("imx355", CameraSensorHelperImx355)
+ 
++class CameraSensorHelperImx376 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperImx376()
++	{
++		/*
++		 * Sony IMX376 (wayne 20 MP rear-aux / front). From the sensor
++		 * datasheet: 64 at 10 bits, and the analog gain register 0x0204
++		 * encodes gain = 1024 / (1024 - code), code 0..960 (16x max).
++		 * Same model as imx355/imx471/imx477/imx708.
++		 */
++		blackLevel_ = 4096;
++		gain_ = AnalogueGainLinear{ 0, 1024, -1, 1024 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("imx376", CameraSensorHelperImx376)
++
+ class CameraSensorHelperImx415 : public CameraSensorHelper
+ {
+ public:
+@@ -666,6 +683,23 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("imx477", CameraSensorHelperImx477)
+ 
++class CameraSensorHelperImx486 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperImx486()
++	{
++		/*
++		 * Sony IMX486 (wayne 12 MP rear-main). From the sensor
++		 * datasheet: 64 at 10 bits, and the analog gain register 0x0204
++		 * encodes gain = 512 / (512 - code), code 0..480 (16x max).
++		 * Same model as imx258.
++		 */
++		blackLevel_ = 4096;
++		gain_ = AnalogueGainLinear{ 0, 512, -1, 512 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("imx486", CameraSensorHelperImx486)
++
+ class CameraSensorHelperImx662 : public CameraSensorHelper
+ {
+ public:
