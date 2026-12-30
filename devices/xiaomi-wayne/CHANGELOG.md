@@ -4,6 +4,30 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 30 December 2026 (3) - camera: the flip is fixed, and the main lens gets its colors
+
+The camera preview and photos used to come out upside down: the phone's
+device tree says every sensor is mounted turned 270°, and the camera app was
+turning them the wrong way around. The device now tells the camera app to add
+180° to the turn, which puts every picture upright — both rear lenses and the
+front one (the front view stays mirrored in the preview like a normal selfie
+camera, and the photo itself is not mirrored). This was already in the image
+you have; it needed the log to prove the phone really was running the
+unflipped code.
+
+The "quality is bad" part has one concrete cause: the **rear main lens** (the
+12 MP one, the default when you open the camera) had no color correction at
+all. The camera's software image processor applies a color-correction matrix
+per sensor, but there was no tuning file for this sensor, so it fell back to
+a blank profile — colors came out washed out with a cast. The two 20 MP
+sensors already had their tuning files. The device now ships the missing
+tuning file for the main sensor too, so all three lenses are treated the
+same way. Heads-up: the color matrix in it is a good starting point, not a
+measurement — if the main lens looks off-color after the next flash, say so
+and it gets measured on a color checker next.
+
+---
+
 ## 30 December 2026 - Wi-Fi and Bluetooth survive an update flash
 
 A "dirty" flash (sideloading the new system image over the old one) used to wipe the
