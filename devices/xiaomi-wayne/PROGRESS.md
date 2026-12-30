@@ -5934,3 +5934,111 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   (bl_power stays 4 while the panel works via fb0 blank); wake by sending a
   'power' gesture and confirm with a screenshot ('snapshot in N ms' vs 'the
   screen is off'); allow >12 s after shell restart before key events.
+
+
+## 2026-12-30 — live checks on 0.6.47, and the batch for the next image (BT, camera, 60 fps, mobile data)
+
+Live phone 884402d, kernel 7.2.15-sdm660 #3, uptime 3.5 h, before any build:
+
+- **Protect battery verified live** (was "shown but not tested"): with
+  `/sys/class/power_supply/pm660-charger/charge_control_end_threshold` at 95
+  and the cell at 94 %, status Charging. `cheip-helper charge-limit 100` ->
+  `Charging, current_now +26855 uA`; `charge-limit 90` -> `Not charging,
+  current_now -21972 uA`; restored 95. The write path (helper -> sysfs) and
+  the stop-at-threshold behaviour both work.
+- **Renderer**: the log shows `Using Skia OpenGL renderer` for all 7 shell
+  starts in this boot (`grep -c` = 7 Skia, 0 FemtoVG, 0 software) and
+  `gpu-ui-fails` = 0. The owner's "still Femtovg" is not what the image is
+  running; the visible problem is rate: `/run/user/10000/cheip-frames.txt` =
+  `skia frames: cpu 17.2 ms, interval 32.5 ms` (~31 fps; earlier baseline
+  23.2/41.6).
+- **Bluetooth seen as audio gear**: `/etc/conf.d/bluealsa` (owned by
+  bluez-alsa-openrc) ships `BLUEALSA_CONF="-S -p a2dp-source -p a2dp-sink
+  --all-codecs"`, so bluealsad registers an A2DP Sink media endpoint and
+  bluez advertises the Audio Sink SDP record (0x110b) -> other phones draw a
+  headset/TWS icon. CoD is already Phone/Smartphone (0x5a020c) and OBEX file
+  transfer works through obexd. Fix (device package pkgrel 31):
+  `wayne-bt-profile.sh` + `/etc/local.d/wayne-bt-profile.start` edit the conf
+  in place at boot to keep only `-p a2dp-source` and restart bluealsa when
+  the daemon still runs with the sink profile. Logic tested on a copy
+  (idempotent, rewrites the line once); live application needs root (doas
+  from the SSH session refuses non-helper commands: "a tty is required"), so
+  the boot hook is the first real run.
+- **Camera 180 deg**: DT `rotation = <270>` on all three sensors; libcamera
+  v0.8.0 documents Rotation as degrees counter-clockwise and the simple
+  pipeline does no rotation itself, while `camera.rs` turns clockwise — 180
+  deg the wrong way. Device-only fix: `CHEIP_CAMERA_TURN=180` in the wayne
+  `shell.env` (270 + 180 = 90). `Still::grab` sizes now follow the software
+  ISP's real rule: DebayerCpu keeps a 2x2 border, max = (input - 4) x input,
+  even (`debayer_cpu.cpp DebayerCpu::sizes`), so the old -8/-16 and exact
+  half-width requests only worked by the pipeline's silent clamp; new
+  candidates are ((w-4)&~1, h&~1) at full, half and quarter. Quality: the
+  soft ISP default tuning (uncalibrated.yaml) enables only BlackLevel, Awb,
+  Adjust, Agc; Ccm is commented out and there is no Lsc, so an identity
+  colour matrix + no lens-shading correction are upstream limits, not the
+  shell's. 33f484a6.
+- **60 fps**: Slint's SkiaRenderer already implements dirty-region partial
+  rendering but `Surface::use_partial_rendering()` defaulted to false and
+  only the software surface overrode it, so the GL path repainted the whole
+  1080x2160 window every frame. `OpenGLSurface::use_partial_rendering() ->
+  true` (vendored crate, `shell/vendor/i-slint-renderer-skia-1.19.1/
+  opengl_surface.rs`); Slint full-redraws by itself when buffer age is 0, and
+  `CHEIP_SKIA_NO_PARTIAL=1` restores the old path for A/B. 988e3d2c.
+- **FemtoVG downgrade trap**: `shell.env` fell to femtovg at gpu-ui-fails >= 1
+  (one restart within 120 s is counted as a crash by cheip-session), so a
+  single quick restart left the shell on FemtoVG for the rest of the boot.
+  Ladder now Skia for _n 0..1, FemtoVG at _n >= 2, software at _n >= 3
+  (matches lavender). e6b3ef4d.
+- **Mobile data, what the live modem actually says** (ModemManager debug log
+  on the phone, `mmcli --set-logging=debug`; reset to info afterwards):
+  NM profile "Mobile data" had `gsm.apn "internet"` (operator-list fallback);
+  the SIM's initial bearer is `modem.3gpp.eps.initial-bearer.settings.apn =
+  www.xlgprs.net` (user xlgprs, password proxl, ip-type ipv4); the shell's
+  `ensure_data_connection()` returned early when the profile existed, so the
+  wrong APN was never replaced. Fixed in `shell/src/modem.rs` (initial bearer
+  read first, accepted both `settings.user` and `.username` — mmcli -K prints
+  `.user`; profile corrected in place with `nmcli connection modify`), plus
+  `bring_data_up()` for the Mobile data toggle. Then: MM binds the mux data
+  port (Bind Mux Data Port 0x00a2, mux id 1: SUCCESS), sets IP family, and
+  sends **Start Network (0x0020) with IP Family Preference = IPv6 (0x06)**;
+  the modem answers Result=CallFailed, **Call End Reason generic-no-service,
+  verbose (cm, 2001) no-service**. `qmicli -d qrtr://0
+  --wds-get-current-settings` -> **QMI error 15 'OutOfCall'** (there is no
+  active WDS call to read), `--wds-get-packet-service-status` ->
+  disconnected, while NAS says PS attached / LTE registered. A bare `qmicli
+  --wds-start-network="apn=www.xlgprs.net,ip-type=ipv4"` (no Bind Mux Data
+  Port) -> QMI error 70 'InvalidOperation'. So the earlier "the modem already
+  holds a call, just apply it" theory is NOT supported: `wayne-data-up up`
+  only applies a call that exists and is a no-op while OutOfCall; `start`
+  exists as the explicit experiment. Next experiment: with the modem
+  registered, force the connection IPv4-only (`ipv6.method disabled`) and
+  read MM's Start Network result — that attempt could not be judged because
+  the modem lost registration right after the WDS attempts (see below).
+  During/after the WDS probes the modem went searching <-> enabled in 15 s
+  steps (wayne-modem-watch.log) and `--nas-get-serving-system` reported
+  `registration-denied`; the same flap happened during the owner's 0.6.47
+  session (14:09-14:21, before any of today's probes) and on the previous
+  day's session. This flap is the "modem totally broken / SIM 1 No SIM card
+  found" the owner saw: while the modem is searching, mmcli's operator-name
+  is empty and the old `sim_rows()` printed "No SIM card found" over a card
+  that was present. `ctl_settings.rs` now shows the registration word
+  (Searching for network) instead of a false missing-SIM, and
+  `act:simswitch` re-reads the slot table at once. 037d9259 + 86b03b8c.
+- **Dual-SIM switch helper**: after the primary-GW move it now forces
+  ModemManager to re-probe (disable/enable + wait for registered) and
+  reconnects data through `wayne-data-up` (the helper's state changed the
+  card, MM's single SIM object still held the old one). NOT yet exercised on
+  the phone after this change.
+- **Workers**: the delegation lane's primary (sensenova-6.8-flash) answered
+  "engine is not available temporarily" (HTTP 400) and the first batch sat
+  47 min waiting, so delegation now runs on 9router (openrouter/z-ai/glm-5.3-flash);
+  the three workers finished in ~25 min with commits fix/perf (988e3d2c,
+  e6b3ef4d), fix/camqual (33f484a6), fix/modemdata (037d9259), all merged
+  into orch/next with the Bluetooth commit (75b92781) and 86b03b8c.
+  None of the shell/C++ changes were compiled on the dev box (no Rust
+  toolchain/sysroot); the first build of this batch is the compile check.
+
+**Not verified until the image is flashed**: Skia partial rendering actually
+giving ~16.7 ms frames (needs EGL_EXT_buffer_age), the camera turn + still
+sizes, the BT profile at boot, the SIM-row wording, and whether mobile data
+can be started at all (IPv4-only experiment).
