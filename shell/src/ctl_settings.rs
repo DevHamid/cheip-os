@@ -663,8 +663,16 @@ fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRo
             let exposed = s.gw == "primary" || (s.gw.is_empty() && s.slot == 1);
             let sub = if exposed {
                 let reg = reg_words(state);
-                if carrier.is_empty() {
+                // "No SIM card found" is only true when the modem has no
+                // state at all (or is failed). During cell search the modem
+                // is registered-less and the operator name is not read yet:
+                // that is "Searching for network", not a missing SIM — the
+                // old code printed "No SIM card found" over a card that was
+                // perfectly present (owner report 2026-12-30).
+                if carrier.is_empty() && (state.is_empty() || state == "failed") {
                     "No SIM card found".to_string()
+                } else if carrier.is_empty() {
+                    reg
                 } else if signal.is_empty() {
                     format!("{carrier} · {reg}")
                 } else {
@@ -1610,7 +1618,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             if s.live && !busy_now() {
                 let n: u8 = n.parse().unwrap_or(0);
                 busy_then(key.as_str(), move || {
-                    Some(match sys::sim_switch_slot(n) {
+                    let r = sys::sim_switch_slot(n);
+                    // the switch moved the primary-GW session to the other
+                    // card: re-read the slot table now so the SIM rows and the
+                    // status bar show the new active SIM immediately, not when
+                    // the 6 s background loop happens to run again. MM itself
+                    // is re-probed by the helper's reconnect step.
+                    sys::refresh_sim_slots();
+                    Some(match r {
                         Ok(r) => r.lines().next().unwrap_or("SIM switched").to_string(),
                         Err(e) => e,
                     })
