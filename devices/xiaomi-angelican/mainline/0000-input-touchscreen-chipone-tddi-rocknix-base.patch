@@ -26705,7 +26705,6 @@ index 000000000..430c01f00
 +}
 +#endif /* CONFIG_CTS_LEGACY_TOOL */
 
-
 diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
 --- a/drivers/input/touchscreen/Kconfig
 +++ b/drivers/input/touchscreen/Kconfig
