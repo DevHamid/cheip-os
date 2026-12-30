@@ -18,8 +18,9 @@ missed() {
 	local d m
 	for d in /sys/bus/platform/devices/* /sys/bus/pci/devices/* /sys/bus/i2c/devices/*-*; do
 		[ -e "$d/driver" ] && continue
-		# these two are not needed, the signal processors start later on
-		case "$d" in */efivars.*|*/rtc-efi.*|*.remoteproc) continue ;; esac
+		# not needed (the memory of the reboot reason works without a driver
+		# of its own), the signal processors start later on
+		case "$d" in */efivars.*|*/rtc-efi.*|*.remoteproc|*.imem) continue ;; esac
 		m=$(cat "$d/modalias" 2>/dev/null)
 		[ -n "$m" ] && m=$(modprobe -R "$m" 2>/dev/null | head -n 1 | tr - _)
 		# with its driver loaded the device waits for something else
