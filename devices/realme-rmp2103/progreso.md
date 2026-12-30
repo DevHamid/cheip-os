@@ -1,7 +1,7 @@
 # Progreso del port: realme Pad RMP2103
 
 Que he intentado en cada fase, que paso, que fallo y que queda. El detalle
-esta en `experimentos.md` (E1..E116) y en `reportes/` (un informe por
+esta en `experimentos.md` (E1..E121) y en `reportes/` (un informe por
 experimento desde E71). Las fotos estan en `evidencias/`.
 
 ## Fases
@@ -27,6 +27,7 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 | Camaras: probe | E119 | Activar media/sensores y anadir cam0/cam1 al DTS; diagnosticar el timeout de i2c2/i2c4 y el endpoint de gc08a3 | Causa del timeout: i2c2/i2c3/i2c4 tienen la ventana del AP en base+0x100 (ch_offset_default en el dtbo); parche 0008 anade mediatek,ch-offset y 0007 lo pone en el dtsi. Parche 0009 relaja el endpoint de gc08a3. Kernel E119e: hi846 lee chip id 08 46 (4 lanes) y gc08a3 queda enlazado; IRQ 107/109 cuentan. Sin /dev/v4l-subdev, falta seninf/CAMSV y libcamera | sensores probados; captura pendiente |
 | Camaras: PHY CSI-2 | E120a | Compatible MT6768 en phy-mtk-mipi-csi-0-5 (parche 0010), tres nodos PHY en mt6768.dtsi (0007) y CONFIG_PHY_MTK_MIPI_CSI_0_5=y | Kernel E120: phy-11c10000/11c12000/11c14000 enlazados al driver mtk-mipi-csi-0-5; syscon 11c1x000 siguen en clk-mt6768-mipi; dmesg sin errores de PHY/CSI. Sin /dev/v4l-subdev todavia; faltan seninf, CAMSV y libcamera | PHY probados |
 | Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Boot E120c flasheado (work-e120c/boot-rmp2103-e120c.img, sha256 93403a70...): 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp; /dev/video0 y /dev/video1 (streams de camsv0/camsv1), /dev/media0 y /dev/v4l-subdev0..4 (seninf, hi846 2-0020, gc08a3 4-0031, camsv0, camsv1); dmesg sin errores de probe de camara. Sin captura: falta libcamera (la tablet no tiene media-ctl/v4l2-ctl/yavta) | hecho |
+| Audio | E121 | AFE de MT6768 + codec mt6358 + soundcard mt6768-mt6358; parche 0013 (ruta Speaker->SPK solo con speaker-codec); nodos aw88166 en i2c6 0x34..0x37 con reset GPIO13 | Boot E121d (work-e121/boot-rmp2103-e121d.img, sha256 aadb71d2...): soundcard 0 [mt6768sound] con 3 PCM de playback y 4 de captura; codec y AFE prueban. Amps aw881xx responden con reset activo en bajo, chip ID 0x1806 en los 4; aw88166 espera 0x2066 y no enlaza. Sin enlace I2S y sin aplay: reproduccion sin probar. Tactil recuperado con TOUCH_FW (en E121a/b faltaba) | parcial: tarjeta y codec OK; amps pendientes |
 
 ## Que fallo y por que
 
@@ -128,6 +129,21 @@ experimento desde E71). Las fotos estan en `evidencias/`.
   aw881xx/aw883xx en i2c6, codec mt6358 desactivado en el DTS, bloque
   afe/audiosys en mt6768.dtsi y sound/soc/mediatek/mt6768 en mainline).
 
+- E121: la tarjeta no registraba con el machine driver mt6768-mt6358 porque
+  la ruta DAPM Speaker -> SPK apunta al widget SPK del cs35l41, que no
+  existe con solo el codec mt6358 ("Failed to add route SPK(*) ->
+  Speaker"). El parche 0013 anade esa ruta solo si hay
+  mediatek,speaker-codec. dmesg tambien muestra un WARN de regcache_sync en
+  mt6768_afe_runtime_resume durante el probe del AFE y el aviso de que falta
+  aud_pinctrl; el probe sigue y la tarjeta registra.
+- E121: los 4 amps aw881xx de i2c6 leen 0x0000 con el reset configurado
+  GPIO_ACTIVE_HIGH; con GPIO_ACTIVE_LOW leen chip ID 0x1806. El driver
+  mainline aw88166 exige 0x2066 y no enlaza. Los nodos aw88166 necesitan
+  firmware (se probo con aw881xx_acf.bin local via AMP_FW, no se commitea).
+- E121: E121a y E121b se empaquetaron sin TOUCH_FW y el tactil no cargo
+  (FW_HX83102E_TXD.bin no encontrado); desde E121c se pasa TOUCH_FW y
+  build-boot.sh admite AMP_FW para el firmware del amp.
+
 ## Que queda
 
 0. Camaras (E118-E120c): probe de hi846 (i2c2) y gc08a3 (i2c4) en E119,
@@ -144,19 +160,21 @@ experimento desde E71). Las fotos estan en `evidencias/`.
    gadget como parte de la instalacion estandar.
 4. Autorotacion automatica: sin driver SCP no hay; E109 deja horizontal por
    defecto con interruptor manual, ya confirmado por el usuario.
-5. Carga (SGM41510 y WT6670F), audio (iniciado: ver E120b), suspend y
-   camara (sensores, PHY y seninf probados; falta CAMSV y
-   libcamera/libcamerasrc).
+5. Carga (SGM41510 y WT6670F), audio (E121: soundcard mt6768-sound con
+   codec mt6358 ya registra; faltan los amplificadores aw881xx ID 0x1806,
+   enlazar los I2S y probar reproduccion), suspend y camara (sensores, PHY,
+   seninf y CAMSV probados; falta libcamera/libcamerasrc).
 6. Instalacion estandar de `install.json` con la imagen de sistema, que no se
    ha probado de principio a fin. El build aarch64 en la nube todavia no esta
    verde; las pruebas usan un rootfs local en `cache`.
 
 ## Estado de la tablet
 
-La tablet esta en Cheip OS E120c: boot
-`work-e120c/boot-rmp2103-e120c.img` (sha256 93403a70...) y cache E115
+La tablet esta en Cheip OS E121d: boot
+`work-e121/boot-rmp2103-e121d.img` (sha256 aadb71d2...) y cache E115
 (`work-e115/cache-e115.img`, modificada en runtime con screen_timeout=5 y
-prefs de usuario). Para volver desde fastboot: flashear ese boot y esa cache;
-el boot E120b anterior esta en `work-e120b/boot-rmp2103-e120b.img`, el E120 en
-`work-e120/boot-rmp2103-e120.img` y el E119e en
-`work-e119e/boot-rmp2103-e119e.img`. Android E72 se probo visible en E114/E115.
+prefs de usuario). Ese boot lleva soundcard mt6768-sound y el tactil con su
+firmware. Para volver desde fastboot: flashear ese boot y esa cache; el boot
+E120c anterior esta en `work-e120c/boot-rmp2103-e120c.img` (sha256 93403a70...),
+el E121b en `work-e121/boot-rmp2103-e121b.img` y el E120b en
+`work-e120b/boot-rmp2103-e120b.img`. Android E72 se probo visible en E114/E115.

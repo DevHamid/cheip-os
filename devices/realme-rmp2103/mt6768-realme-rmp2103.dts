@@ -235,15 +235,48 @@
 	};
 };
 
-/* Speaker amplifiers: four addresses each for the aw881xx and aw883xx families.
- * Only one pair is fitted on any given unit. TODO: find out which. */
+/* E121c: amplificadores de altavoz. Android enlaza aw881xx_smartpa en
+ * i2c6 0x34..0x37 (4 amps, TDM de 4 canales, reset compartido GPIO13).
+ * Se prueban con el driver mainline aw88166; el probe lee el chip ID y
+ * dice si el chip real es aw88166 (0x2066) u otro. */
 &i2c6 {
 	status = "okay";
 
 	speaker-amp@34 {
-		compatible = "awinic,aw881xx";		/* TODO: map to aw88261/aw88399 */
+		compatible = "awinic,aw88166";
 		reg = <0x34>;
-		status = "disabled";
+		status = "okay";
+		reset-gpios = <&pio 13 GPIO_ACTIVE_LOW>;
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <0>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	speaker-amp@35 {
+		compatible = "awinic,aw88166";
+		reg = <0x35>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <1>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	speaker-amp@36 {
+		compatible = "awinic,aw88166";
+		reg = <0x36>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <2>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	speaker-amp@37 {
+		compatible = "awinic,aw88166";
+		reg = <0x37>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <3>;
+		firmware-name = "aw881xx_acf.bin";
 	};
 };
 
@@ -666,9 +699,24 @@
 	interrupts-extended = <&pio 144 IRQ_TYPE_LEVEL_HIGH>;
 };
 
-/* Codec de audio mt6358: no se usa aun, desactivado. */
+/* E121a: audio basico. AFE de MT6768 + codec mt6358, soundcard del
+ * machine driver mt6768-mt6358. Los amplificadores aw881xx de i2c6
+ * todavia no estan enlazados (I2S0/I2S3 van con codec dummy). */
+&afe {
+	status = "okay";
+};
+
 &mt6358codec {
-	status = "disabled";
+	Avdd-supply = <&mt6358_vaud28_reg>;
+	status = "okay";
+};
+
+/ {
+	sound {
+		compatible = "mediatek,mt6768-sound";
+		mediatek,platform = <&afe>;
+		mediatek,audio-codec = <&mt6358codec>;
+	};
 };
 
 

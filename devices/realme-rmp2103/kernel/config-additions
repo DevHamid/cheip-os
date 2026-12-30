@@ -93,3 +93,10 @@ CONFIG_MTK_SENINF30=y
 ## CAMSV (E120c): motor de captura pass-through (seninf -> memoria),
 ## driver en el parche 0012.
 CONFIG_MTK_CAMSV=y
+
+## Audio (E121): ASoC de MT6768 (AFE) y machine driver con codec mt6358.
+CONFIG_SND_SOC_MEDIATEK=y
+CONFIG_SND_SOC_MT6768=y
+CONFIG_SND_SOC_MT6768_MT6358=y
+## E121c: prueba del amplificador de altavoz aw88166 en i2c6 (chip ID + firmware).
+CONFIG_SND_SOC_AW88166=y

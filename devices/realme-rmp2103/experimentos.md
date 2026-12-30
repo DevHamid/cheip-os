@@ -1950,3 +1950,22 @@ estan en `datos/`, fuera de git). Resumen:
   yavta y falta libcamera. Reporte
   reportes/2026-12-30-camaras-camsv-e120c.md; datos en
   datos/2026-12-30-e120c-camsv-probe/. Tablet en Cheip OS E120c.
+
+- E121: audio (AFE de MT6768, codec mt6358 y amplificadores aw881xx).
+  Config SND_SOC_MEDIATEK=y, SND_SOC_MT6768=y, SND_SOC_MT6768_MT6358=y,
+  SND_SOC_AW88166=y. Parche 0013: el machine driver mt6768-mt6358 solo
+  anade la ruta Speaker -> SPK si el DTS tiene mediatek,speaker-codec;
+  sin ella la tarjeta fallaba con "Failed to add route SPK(*) ->
+  Speaker". Parche 0007: &afe en okay, &mt6358codec en okay con
+  Avdd-supply = mt6358_vaud28_reg, nodo sound (mediatek,mt6768-sound) y
+  4 nodos speaker-amp@34..37 en i2c6 con awinic,aw88166, reset GPIO13
+  y canal 0..3. E121a (sha256 e2ae5c02...) fallo la ruta; E121b
+  (sha256 5a3c25ff...) registro card 0 [mt6768sound]: mt6768-sound con
+  3 playback y 4 capture, sin firmware de tactil; E121c (sha256 1e04fb1f...)
+  recupero el tactil y leyo chip ID 0x0000 en los 4 amps (reset en alto);
+  E121d (sha256 aadb71d2..., actual en la tablet) con reset GPIO_ACTIVE_LOW
+  lee chip ID 0x1806 en los 4. El driver aw88166 espera 0x2066, asi que
+  no enlaza ningun amp; los I2S siguen con dummy y sin aplay no se probo
+  reproduccion. WARN de regcache_sync en mt6768_afe_runtime_resume y aviso
+  de falta de aud_pinctrl en dmesg, sin bloquear el probe. Reporte
+  reportes/2026-12-30-audio-e121.md; datos en datos/2026-12-30-e121-audio/.

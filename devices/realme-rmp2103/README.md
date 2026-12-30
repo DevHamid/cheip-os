@@ -137,12 +137,18 @@ I read these values from the tablet with root and adb.
   test (4.9 s, up to three fingers at once) the raw log has 4 down and 4 up,
   tracking ids 0 to 3 without gaps and no phantom pairs; no libinput lag
   warning appeared in that short session. The user confirmed E112: "mucho
-  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. E120a added the MTK MIPI CSI-2 D-PHY node support for MT6768 (patch 0010, three PHY nodes in mt6768.dtsi): phy-11c10000/11c12000/11c14000 bind to mtk-mipi-csi-0-5 and the MIPI syscons stay on clk-mt6768-mipi, without errors in dmesg. E120b adds the MT6768 seninf driver (patch 0011) and wires cam0 (hi846) to CSI0/port 0 and cam1 (gc08a3) to CSI1/port 1: mtk-seninf probes, /dev/media0 and /dev/v4l-subdev0..2 (seninf, hi846, gc08a3) exist and dmesg shows no probe errors. E120c adds the MT6768 CAMSV driver (patch 0012) with camsv0/camsv1 in mt6768.dtsi and links seninf outputs port 4/5 to them: the E120c boot is flashed, both camsv bind to `mtk-camsv-isp`, `/dev/video0` and `/dev/video1` exist as their streams and `/dev/v4l-subdev0..4` are seninf, hi846, gc08a3, camsv0 and camsv1. libcamera is still pending, so capture does not work yet.
+  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. E120a added the MTK MIPI CSI-2 D-PHY node support for MT6768 (patch 0010, three PHY nodes in mt6768.dtsi): phy-11c10000/11c12000/11c14000 bind to mtk-mipi-csi-0-5 and the MIPI syscons stay on clk-mt6768-mipi, without errors in dmesg. E120b adds the MT6768 seninf driver (patch 0011) and wires cam0 (hi846) to CSI0/port 0 and cam1 (gc08a3) to CSI1/port 1: mtk-seninf probes, /dev/media0 and /dev/v4l-subdev0..2 (seninf, hi846, gc08a3) exist and dmesg shows no probe errors. E120c adds the MT6768 CAMSV driver (patch 0012) with camsv0/camsv1 in mt6768.dtsi and links seninf outputs port 4/5 to them: the E120c boot is flashed, both camsv bind to `mtk-camsv-isp`, `/dev/video0` and `/dev/video1` exist as their streams and `/dev/v4l-subdev0..4` are seninf, hi846, gc08a3, camsv0 and camsv1. libcamera is still pending, so capture does not work yet. E121 adds the MT6768 AFE
+and mt6358 codec soundcard: card 0 `mt6768-sound` registers with 3 playback and
+4 capture PCM devices (patch 0013 lets the machine driver work without a
+cs35l41 speaker codec). It also probes the four Awinic aw881xx speaker amps on
+i2c6 0x34..0x37 (reset GPIO13 active low): all four return chip ID 0x1806, but
+the mainline aw88166 driver expects 0x2066, so the amps do not bind yet. No
+speaker output and no playback test yet (the tablet has no aplay/alsa-utils).
 
 ## What I tried
 
-`experimentos.md` has the full log (E1 to E120c), `reportes/` has the reports
-for E71 to E120c, and `progreso.md` summarizes each phase, what failed and what
+`experimentos.md` has the full log (E1 to E121), `reportes/` has the reports
+for E71 to E121, and `progreso.md` summarizes each phase, what failed and what
 is left.
 
 - Boot bring-up (E1 to E36): lk checks the boot header and applies the dtbo
@@ -210,10 +216,19 @@ is left.
 - USB networking (E110): the configfs gadget with ACM and ECM comes up as
   `usb0`; the host pings the tablet over IPv6 link-local and SSH reaches
   Dropbear. There is no DHCP server on the tablet yet.
+- Audio (E121): I enabled the MT6768 AFE, the mt6358 codec and the
+  mt6768-mt6358 machine driver. The first boot failed to register the card
+  with `Failed to add route SPK(*) -> Speaker`; patch 0013 adds that route
+  only when a `mediatek,speaker-codec` exists. With that the card
+  `mt6768-sound` registers (3 playback and 4 capture PCM devices). The four
+  aw881xx amps on i2c6 answer with chip ID 0x1806 once the reset GPIO13 is
+  active low; mainline aw88166 expects 0x2066 and does not bind, so the amps
+  are not linked and sound output is not tested yet.
 - Next: retest the asynchronous page flip on the working E116 kernel and
   measure the libinput lag, get a logged WPA connection and Bluetooth
-  pairing, finish USB networking (DHCP, ACM console), then charging, audio,
-  suspend, camera and the standard install.
+  pairing, finish USB networking (DHCP, ACM console), then charging, finish
+  audio (amps aw881xx and playback), suspend, camera capture and the standard
+  install.
 
 ## Install
 
@@ -283,7 +298,12 @@ and in the APKBUILD.
   layers come up, and the user reported both OK in E110, but a real WPA
   connection and Bluetooth pairing are still missing from the logs.
 - The SGM41510 charger and the WT6670F PD controller have no mainline driver.
-- Audio, suspend, automatic rotation and camera are not done. Landscape by
+- Audio (E121): the soundcard `mt6768-sound` registers with the mt6358
+  codec (3 playback, 4 capture PCM devices), but there is no sound output
+  yet. The four aw881xx speaker amps on i2c6 read chip ID 0x1806 and the
+  mainline aw88166 driver expects 0x2066, so they do not bind; the I2S links
+  are still dummy and the tablet has no aplay to test playback.
+- Suspend, automatic rotation and camera capture are not done. Landscape by
   default (E109) and the Auto-rotate switch are confirmed (E110). Camera was
   opened in E111 ("recents: picture of camera 2000x1200") but there is no
   mainline camera driver yet; the user reported it does not work. E118 to
