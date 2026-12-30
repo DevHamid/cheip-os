@@ -6,6 +6,36 @@ the phone.
 
 ---
 
+## 30 December 2026 - the next update: Bluetooth fix, camera turn, smoother interface, mobile-data groundwork
+
+This round is five fixes for what you reported on 0.6.47. They are in the
+tree now and get built together as the next image.
+
+- **Bluetooth**: the phone was announcing itself as an audio device (a TWS /
+  headset) because the audio daemon was started with a "be a speaker" profile.
+  It now only sends audio to your headphones and keeps file transfer, so
+  other phones see a phone.
+- **Camera**: pictures came out upside down; the phone now turns them the
+  right way, and a photo uses the full size the camera actually delivers
+  instead of silently dropping to half. Colours and corners are still limited
+  by the software camera processor (no colour calibration yet).
+- **Smoothness**: the interface was repainting the whole 1080x2160 screen
+  every frame at about 24-30 fps. It now repaints only what changed, which is
+  the route to the panel's 60 fps. Also, one accidental restart no longer
+  drops the interface to the slow FemtoVG renderer for the rest of the boot.
+- **Protect battery** was tested for real: at limit 95 the phone stopped
+  charging (current went negative); setting the limit to 100 made it charge
+  again; back to 95 works.
+- **Mobile data**: the connection profile had a placeholder APN ("internet")
+  instead of your SIM's own APN, and it never got fixed once created. That is
+  corrected now. Starting the data call is still refused by the modem (it
+  answers "no service" to the request the system sends), so mobile data is
+  not working yet; the next step is to ask the modem for IPv4 only and read
+  its answer. The SIM screen also no longer says "No SIM card found" while
+  the modem is simply searching for the network.
+
+---
+
 ## 29 December 2026 - the next update (0.6.47) is being built with all the fixes
 
 The last update still showed old screens because the builder reused an old copy

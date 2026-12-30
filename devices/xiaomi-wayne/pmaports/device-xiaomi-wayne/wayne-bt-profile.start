@@ -1,0 +1,9 @@
+#!/bin/sh
+# Apply the Bluetooth profile choice at boot (see /usr/libexec/wayne-bt-profile.sh):
+# drop bluez-alsa's A2DP Sink so the phone is not advertised as a speaker/TWS.
+# /etc/local.d/*.start runs as root at the end of the default runlevel, after
+# bluetooth and bluealsa have started, which is exactly when the running
+# daemon can be restarted with the corrected profile.
+if [ -x /usr/libexec/wayne-bt-profile.sh ]; then
+	/usr/libexec/wayne-bt-profile.sh
+fi
