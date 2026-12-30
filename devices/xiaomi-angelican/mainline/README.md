@@ -3,11 +3,13 @@
 Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765),
 commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`).
 This is the same base as the Redmi 9A port in `devices/xiaomi-dandelion/`
-(PR #426), which carries 13 dandelion patches. Only the SC7A20
-accelerometer change of that series is packaged here so far (as patch
-`0007`); the rest are still in `devices/xiaomi-dandelion/kernel/`. The
-v31 test build applied the whole series on top of the packaged tree and
-booted (see `PROGRESS.md`, v31).
+(PR #426), which carries 13 dandelion patches. Ten changes of that
+series are packaged here unchanged: the SC7A20 accelerometer as patch
+`0007` and the other nine as patches `0008` to `0016` (listed below).
+The remaining three dandelion patches (DTS, Helitai panel and Novatek
+touch) are dandelion-specific and not used here. The v31 test build
+applied the same ten changes on top of the packaged tree and booted
+(see `PROGRESS.md`, v31).
 
 ## Contents
 
@@ -187,6 +189,29 @@ booted (see `PROGRESS.md`, v31).
   the Redmi 9A. On hardware (v31) it registers `iio:device0` = `sc7a20`
   and reports about 1 g on Z. Taken from
   `devices/xiaomi-dandelion/kernel/0007-iio-st-accel-spi-sc7a20.patch`.
+- `0008-wifi-fwdl-fullmac-fixes.patch`: Wi-Fi fwdl fullmac fixes (
+  `devices/xiaomi-dandelion/kernel/0002-wifi-fwdl-fullmac-fixes.patch`,
+  unchanged): lets wifi-fwdl fall back to the built-in patch/RAM code when
+  `request_firmware()` fails and register `phy0`/`wlan0`.
+- `0009-stp-bt-le-commands.patch`: STP/BT LE fill-in commands (dandelion
+  `0005-stp-bt-le-commands.patch`, unchanged).
+- `0010-asoc-mt6765-speaker-on-lineout.patch`: MT6765 speaker on lineout
+  (dandelion `0006-asoc-mt6765-speaker-on-lineout.patch`, unchanged).
+- `0011-mmc-mtk-sd-mt6765-hs400.patch`: mtk-sd HS400 on MT6765
+  (dandelion `0008-mmc-mtk-sd-mt6765-hs400.patch`, unchanged).
+- `0012-drm-mediatek-dsi-panel-lane-rate.patch`: MediaTek DSI panel lane
+  rate (dandelion `0009-drm-mediatek-dsi-panel-lane-rate.patch`,
+  unchanged).
+- `0013-power-mt6357-fuel-gauge-soc.patch`: MT6357 fuel gauge state of
+  charge (dandelion `0010-power-mt6357-fuel-gauge-soc.patch`, unchanged).
+- `0014-drm-imagination-flush-mips-page-tables.patch`: PowerVR
+  `drm/imagination` flush of the MIPS page tables (dandelion
+  `0011-drm-imagination-flush-mips-page-tables.patch`, unchanged).
+- `0015-stp-firmware-assert-text.patch`: STP firmware assert text
+  (dandelion `0012-stp-firmware-assert-text.patch`, unchanged).
+- `0016-debug-earlycon-memcon.patch`: memcon earlycon (dandelion
+  `0013-debug-earlycon-memcon.patch`, unchanged); the boot command line
+  uses `earlycon=memcon,0x47d60000 memcon_size=0x10000`.
 - `APKBUILD`: pmaports package `linux-xiaomi-angelican-mainline` (source
   URL, checksums, firmware copy and packaging steps are in Build below).
 - `config-xiaomi-angelican-mainline.aarch64`: the same file as
@@ -204,7 +229,7 @@ booted (see `PROGRESS.md`, v31).
   `f9c9afb7aabe35ac4a29237b7122792206f0220a64d96bdc0dc90ce1702c5134`,
   byte-identical to the DTB in `boot-mainline-v28.img`.
 - `SHA256SUMS`: sha256 of the sources in this folder (patches 0000 to
-  0007, `APKBUILD`, `angelican_defconfig`, the config alias, the DTS and
+  0016, `APKBUILD`, `angelican_defconfig`, the config alias, the DTS and
   `wrap-mtk-dtb.py`). The compiled DTB is not committed.
 
 ## Build
@@ -238,9 +263,13 @@ device packages with pmbootstrap.
   checks their SHA-512 and copies them next to the APKBUILD; `prepare()`
   checks the same hashes, copies them to `firmware/` and `firmware/wifi/`
   in the kernel tree and stops if any is missing or wrong.
-- Patches: `prepare()` applies `0000` to `0007` in order (`0000` is the
+- Patches: `prepare()` applies `0000` to `0016` in order (`0000` is the
   ROCKNIX base that `0005` replaces). They apply clean on a fresh
-  `00bf501d` tree.
+  `00bf501d` tree. Patches `0008` to `0016` are the nine remaining
+  dandelion changes from `devices/xiaomi-dandelion/kernel/`, copied
+  unchanged: dandelion `0002` to `0008`, `0005` to `0009`, `0006` to
+  `0010`, `0008` to `0011`, `0009` to `0012`, `0010` to `0013`, `0011`
+  to `0014`, `0012` to `0015` and `0013` to `0016`.
 - Build: `make ARCH=arm64 DTC_FLAGS="-@" Image.gz dtbs modules`;
   `DTC_FLAGS="-@"` is needed for `__symbols__` and the LK overlay.
 - Package: `dtbs_install` installs the DTB as
@@ -254,21 +283,23 @@ device packages with pmbootstrap.
   headers; the effective cmdline still comes from `/chosen/bootargs` in
   the DTS.
 - Note: the tested v28/v29 tree in `mainline-kernel` is `00bf501d` plus
-  the 13 dandelion patches from PR #426 and then `0001` to `0006`. Of
-  that dandelion series only the SC7A20 accelerometer is packaged here
-  (as `0007`). The v31 test build applied ten of them (dandelion 0002
-  and 0005-0013: Wi-Fi fwdl fullmac, STP/BT LE fill-in, speaker on
-  lineout, SC7A20, mtk-sd HS400, panel lane rate, fuel gauge SoC,
-  PowerVR flush, STP assert text, earlycon memcon) on top of the packaged
-  tree and booted (see `PROGRESS.md`, v31); they are not in
-  `mainline/APKBUILD` yet.
+  the 13 dandelion patches from PR #426 and then `0001` to `0006`. Ten
+  of those dandelion patches are packaged here unchanged: the SC7A20
+  accelerometer as `0007` (dandelion 0007) and dandelion 0002 and
+  0005-0013 as `0008` to `0016` (Wi-Fi fwdl fullmac, STP/BT LE fill-in,
+  speaker on lineout, mtk-sd HS400, panel lane rate, fuel gauge SoC,
+  PowerVR flush, STP assert text, earlycon memcon). Dandelion 0001
+  (DTS), 0003 (Helitai panel) and 0004 (Novatek touch) are
+  dandelion-specific and not packaged. The v31 test build applied the
+  same ten changes on top of the packaged tree and booted (see
+  `PROGRESS.md`, v31); they are now part of `mainline/APKBUILD`.
 
-Manual build for tests (patches 0000 to 0007, config and DTB):
+Manual build for tests (patches 0000 to 0016, config and DTB):
 
 ```bash
 SRC=~/CheipOS/angelican/mainline-kernel
 M=~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline
-for p in 0000 0001 0002 0003 0004 0005 0006 0007; do patch -p1 -d "$SRC" < "$M/$p"-*.patch; done
+for p in "$M"/00[01][0-9]-*.patch; do patch -p1 -d "$SRC" < "$p"; done
 cp "$M/config-xiaomi-angelican-mainline.aarch64" "$SRC/.config"
 make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image.gz dtbs
@@ -278,7 +309,7 @@ python3 "$M/wrap-mtk-dtb.py" "$SRC/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-an
 ## Verified
 
 Kernel build of 2026-12-30 (v28) on WSL with `aarch64-linux-gnu-gcc`
-13.3.0 (local build tree `agente2-debug`, same sources as the mainline
+13.3.0 (local build tree, same sources as the mainline
 tree plus patches 0001 to 0006, the DTS in this folder and
 `angelican_defconfig`): release `7.4.0-rc7-mt6765` (SMP PREEMPT), 0
 modules in the image.

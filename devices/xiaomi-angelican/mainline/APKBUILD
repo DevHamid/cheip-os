@@ -58,6 +58,15 @@ source="
 	0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch
 	0006-iio-light-stk3310-add-stk3335x.patch
 	0007-iio-st-accel-spi-sc7a20.patch
+	0008-wifi-fwdl-fullmac-fixes.patch
+	0009-stp-bt-le-commands.patch
+	0010-asoc-mt6765-speaker-on-lineout.patch
+	0011-mmc-mtk-sd-mt6765-hs400.patch
+	0012-drm-mediatek-dsi-panel-lane-rate.patch
+	0013-power-mt6357-fuel-gauge-soc.patch
+	0014-drm-imagination-flush-mips-page-tables.patch
+	0015-stp-firmware-assert-text.patch
+	0016-debug-earlycon-memcon.patch
 "
 builddir="$srcdir/linux-mt6765-$_commit"
 
@@ -103,9 +112,15 @@ prepare() {
 		cp "$startdir/$_name" "firmware/wifi/$_name"
 	done
 
-	for p in "$srcdir"/0000-*.patch "$srcdir"/0001-*.patch "$srcdir"/0002-*.patch \
-		"$srcdir"/0003-*.patch "$srcdir"/0004-*.patch "$srcdir"/0005-*.patch \
-		"$srcdir"/0006-*.patch "$srcdir"/0007-*.patch; do
+	for p in "$srcdir"/0000-*.patch "$srcdir"/0001-*.patch \
+		"$srcdir"/0002-*.patch "$srcdir"/0003-*.patch \
+		"$srcdir"/0004-*.patch "$srcdir"/0005-*.patch \
+		"$srcdir"/0006-*.patch "$srcdir"/0007-*.patch \
+		"$srcdir"/0008-*.patch "$srcdir"/0009-*.patch \
+		"$srcdir"/0010-*.patch "$srcdir"/0011-*.patch \
+		"$srcdir"/0012-*.patch "$srcdir"/0013-*.patch \
+		"$srcdir"/0014-*.patch "$srcdir"/0015-*.patch \
+		"$srcdir"/0016-*.patch; do
 		patch -p1 -i "$p"
 	done
 }
@@ -148,4 +163,13 @@ d81b6b21f732c80f32fea5378cc2c29e5c37ec50200a4fdee2833e5fa0e54d11938f3e42813caa76
 95e943f568b6c238fd491bce17e9fbf19caea62076ada867def9574a99dccbbb36eb32764cd1281cf29b487f11903ca6f30b22981e98b32436e089b3c8030d17  0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch
 ad837e874b5ec2822e098cdc9a4046dd6e72f17d7763ad5dd8f6530f61c5622dd52f0c92e087ce319deaa3242c4196dbdb8bfdcadd57e550a57571e7355c5ef0  0006-iio-light-stk3310-add-stk3335x.patch
 1117dd7698117ed4b31e7cfc687df4510249433d4763a95c4c5a21d51a2c40c0594367193c0bf51ff8ba4183db9bb4f8f6cbf953a8896730d478081c223ac962  0007-iio-st-accel-spi-sc7a20.patch
+f595f7cafe88d4ac07778be39766c52526d8d846f663e751a1867f9ca0c288b7397cf5573cb285186ce428277d38567eb07dd1adb2e54b011321a2705fa90463  0008-wifi-fwdl-fullmac-fixes.patch
+7cfdbd7ebb7eecd2c2730574d74708192474b02a577503aae027c21ef44297ea34282cbf052f62c0f91b689f4746e5191f07d26f5cfdc03303c635d8f241913a  0009-stp-bt-le-commands.patch
+3b5bc9a3502a6043c19cd2bcdca0a2ba7a5b586063fdcdafff99e56462696a22f937c80dfb133f52a39d7d91139ae6e7bd90f959508357836dd5f3ec76a1926b  0010-asoc-mt6765-speaker-on-lineout.patch
+717d0cba801a49d59c3c039c8dcac4d3a8aafc32b0ea959be2bc5518a6da15674f3a3c62f78ff8ec41faba9bbeb1d362ba9ab4d3c3edda3fa1e6d08a00aeeabc  0011-mmc-mtk-sd-mt6765-hs400.patch
+318a862e731c43bad63677c4a7681c0f84bb5ea527e6942605721fdf0174aa77c7c32e3badad5cac1cfa7fea97a235ab04673dce21d23d31f29fca89fc3f3adf  0012-drm-mediatek-dsi-panel-lane-rate.patch
+2632fe6427bdd50e7c4704ef2e9a9fbfba2b25869ae0d8e85922f4c383e840a384bf4fd35f2b7c16a1c3a9a199109820d56ee733b8239a96613b5e532cd754ea  0013-power-mt6357-fuel-gauge-soc.patch
+68a684f1b368283d5a828a59a5201dd193fe6e3280c8915d0033d5975bc40f9fef0c5d9418d1e2ee43cbd659646c0f49c9690ba24653441556df78ae92650f64  0014-drm-imagination-flush-mips-page-tables.patch
+85f3b3dcd4dc22a408cbf4e21751e4d6f5e7029d91e249c4df21deeaeab2be62a02a1a7262d797b1a75923d0044573a12bf7fd647fa6fde4619896add3acf409  0015-stp-firmware-assert-text.patch
+ec3c3756810f06eeb4639fd04514e74f06de83ce1b94b49a46cd3510dfe3ffe2ad8ecc2b6cbc324b4ac1238b28908a92f49122794fbe43433f87dbefbf99d9a4  0016-debug-earlycon-memcon.patch
 "
