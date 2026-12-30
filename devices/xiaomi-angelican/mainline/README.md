@@ -310,6 +310,8 @@ python3 "$M/wrap-mtk-dtb.py" "$SRC/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-an
 
 Hardware boot of the clean build from this folder (v33, 2026-12-30; patches `0000` to `0016`): `Image-v33.gz` 11 663 277 B, sha256 `f5a3c11079c85a420df1a3aefd5d68006c01f73cc2c24d9a3f624e032e16a682`, `boot-mainline-v33.img` sha256 `d4784609d2db74858a3756a5ef53b29d2645c095c21db18ffb4b0bde700a6ba3`; earlycon memcon0, wifi-fwdl (wlan0/phy0), hci0 with LE fill-in, sc7a20, chipone 0231, panel ESD, MMC HS400 and the ALSA card all up (see `../PROGRESS.md`, section v33).
 
+Kernel package built by `build.sh` with pmbootstrap (v34, 2026-12-30; patches `0000` to `0016`, `aarch64-alpine-linux-musl-gcc (Alpine 16.2.0)`, `#1-postmarketOS`, built 23:15:54 UTC): `linux-xiaomi-angelican-mainline-7.4.0-r0.apk` 13 368 965 B, sha256 `27dc6785248e845c575c2a895ff440e37caea9c40ee8b439f20518765f8c869f`; `boot/vmlinuz` 11 501 583 B (gzip, sha256 `1f8d9e2e26d7822c82c654dbb1525de0f72d71c38b0cc84b9e0151e486a78ebc`); `boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb` 64 484 B, sha256 `f9c9afb7aabe35ac4a29237b7122792206f0220a64d96bdc0dc90ce1702c5134` (byte-identical to the v33 wrapped DTB). The test image `boot-mainline-v34.img` (sha256 `c6aea4608f0e7df1bafc9e75712370825f89c7f6ff6db86cc425aa5ace69932a`) booted on the phone: on the second boot consys-init, wifi-fwdl (wlan0/phy0), hci0, sc7a20, chipone 0231, panel ESD, MMC HS400 and the ALSA card were all up; the first boot of the same image left the MCU not ready (see `../PROGRESS.md`, section v34).
+
 Kernel build of 2026-12-30 (v28) on WSL with `aarch64-linux-gnu-gcc`
 13.3.0 (local build tree, same sources as the mainline
 tree plus patches 0001 to 0006, the DTS in this folder and

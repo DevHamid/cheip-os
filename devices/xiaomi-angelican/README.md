@@ -32,17 +32,18 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   the `scp@10500000` node and disabled label stubs for the 49 symbols the
   stock dtbo overlay needs, and is built with `DTC_FLAGS="-@"`; otherwise
   LK cannot apply the overlay and the phone hangs with no USB.
-- Mainline 7.4 is now the kernel `build.sh` packages. `mainline/` has the
-  seven patches (`0000` to `0006`; `0000` is the `chipone_tddi` base that
-  `0005` replaces), the `APKBUILD` for `linux-xiaomi-angelican-mainline`,
-  the config alias and `wrap-mtk-dtb.py`; `device/APKBUILD` depends on that
-  kernel and `deviceinfo_dtb` is `mediatek/mt6765-xiaomi-angelican`. The
-  v29 to v29i tests are in `PROGRESS.md`: v29 looped because its DTB was a
-  raw FDT without the 64-byte MediaTek container, v29h (panel disabled,
-  DTB wrapped) booted to the USB gadget, and `wrap-mtk-dtb.py` wraps the
-  raw DTB built from the sources in `mainline/` to the same container as
-  v28 (64 484 B). Neither the `linux-xiaomi-angelican-mainline` package
-  nor a Cheip OS image has been built or flashed yet.
+- Mainline 7.4 is the kernel `build.sh` packages. `mainline/` has the
+  seventeen patches (`0000` to `0016`; `0000` is the `chipone_tddi` base
+  that `0005` replaces and `0008` to `0016` are the dandelion changes),
+  the `APKBUILD` for `linux-xiaomi-angelican-mainline`, the config alias
+  and `wrap-mtk-dtb.py`; `device/APKBUILD` depends on that kernel and
+  `deviceinfo_dtb` is `mediatek/mt6765-xiaomi-angelican`. `build.sh` now
+  builds the three packages with pmbootstrap (including
+  `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`), and a test image
+  repacked from the package kernel and DTB booted on the phone (v34 in
+  `PROGRESS.md`: full hardware parity with v33 on one boot; the other
+  boot of the same image left CONNSYS not ready). No Cheip OS image has
+  been built or flashed yet.
 - What works in those test images: the USB gadget console and root shell,
   CONSYS and Wi-Fi with the built-in firmware (`phy0` and `wlan0`
   registered), PowerVR firmware loaded, `rtc0` from `mt6397-rtc`,
@@ -157,10 +158,13 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   `shell.env`, CPU governor init script and post-install).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
   `angelican_defconfig` and its alias
-  `config-xiaomi-angelican-mainline.aarch64`, seven patches (`0000` to
-  `0006`: `chipone_tddi` ROCKNIX base, DTS, PowerVR, ICNL9911C panel,
+  `config-xiaomi-angelican-mainline.aarch64`, seventeen patches (`0000`
+  to `0016`: `chipone_tddi` ROCKNIX base, DTS, PowerVR, ICNL9911C panel,
   MT6765 DSI DCS readback fix, stock chipone_tddi v1.3.17 touch driver,
-  STK3335-X light sensor), `APKBUILD`, `wrap-mtk-dtb.py`, `SHA256SUMS`
+  STK3335-X light sensor, SC7A20 accelerometer, wifi-fwdl fixes, STP BT
+  LE commands, speaker on lineout, MMC HS400, DSI lane rate, MT6357 fuel
+  gauge SoC, PowerVR MIPS page flush, STP firmware assert text and
+  earlycon memcon), `APKBUILD`, `wrap-mtk-dtb.py`, `SHA256SUMS`
   and notes in `README.md`. The compiled DTB is not committed to the
   repository; the raw reference copy stays in this port folder.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
@@ -172,10 +176,11 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   (`rogue_22.87.104.18_v1.fw`) from `FW=<dir>` or
   `~/CheipOS/angelican/mainline-kernel/firmware/powervr/` and checks its
   SHA-512, copies the mainline kernel package (`APKBUILD`, config alias,
-  `0000` to `0006`, `wrap-mtk-dtb.py` and the firmware), the device
-  package and the Cheip OS package into pmaports, and builds them with
-  `pmbootstrap`. It builds with `--force`, so a changed APKBUILD is
-  rebuilt.
+  patches `0000` to `0016`, `wrap-mtk-dtb.py`, the PowerVR firmware and
+  the five CONNSYS/wifi-fwdl blobs, the latter six flat next to the
+  `APKBUILD` where `prepare()` expects them), the device package and the
+  Cheip OS package into pmaports, and builds them with `pmbootstrap`. It
+  builds with `--force`, so a changed APKBUILD is rebuilt.
 
 ## Known issues
 

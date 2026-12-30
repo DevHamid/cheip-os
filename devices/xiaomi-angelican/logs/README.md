@@ -137,3 +137,20 @@ Large dumps can make ADB drop for about a minute; wait and retry.
   list with sc7a20 raw x/y/z and per-axis scales, wlan0/hci0, power
   supplies, DSI mode, ALSA card, touch firmware start).
 - The phone was restored to Android 10 plus Magisk after the test.
+
+## v34-mainline (2026-12-30)
+
+- `v34-mainline/test-20261230T2318Z-v34-dmesg.txt` (53 825 B) and
+  `test-20261230T2319Z-v34-runtime.txt` (10 451 B): first boot of v34,
+  the kernel built by `build.sh` with pmbootstrap
+  (`linux-xiaomi-angelican-mainline-7.4.0-r0.apk`, Alpine GCC 16.2.0).
+  Panel, touch, MMC HS400, sc7a20, the ALSA card and PowerVR come up;
+  CONNSYS stays not ready (`WFWD: CONSYS not ready init=0 mcu+0x600=0x0`)
+  so there is no wlan0/hci0. The dmesg capture lost a few lines of the
+  console output.
+- `v34-mainline/test-20261230T2328Z-v34b-dmesg.txt` (7 411 B) and
+  `test-20261230T2328Z-v34b-runtime.txt` (2 170 B): second boot of the
+  same image; CONNSYS startup completes, wlan0 on phy0, hci0 with
+  stp-bt, sc7a20, the ALSA card, DSI 720x1600 and `devices_deferred`
+  empty. The dmesg file holds filtered excerpts (consys, pinctrl, WFWD).
+- The phone was restored to Android 10 plus Magisk after the test.

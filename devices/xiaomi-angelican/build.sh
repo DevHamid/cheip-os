@@ -95,8 +95,9 @@ else
 fi
 
 _copy_cns() {
-	# $1 = blob name, $2 = SHA-512, $3 = destination under the package dir
-	_b="$1"; _s="$2"; _d="$3"
+	# $1 = blob name, $2 = SHA-512. Copied next to the APKBUILD, where
+	# prepare() looks for it and moves it to firmware/ or firmware/wifi/.
+	_b="$1"; _s="$2"
 	if [ ! -f "$CNS_DIR/$_b" ]; then
 		echo "firmware blob not found: $CNS_DIR/$_b" >&2
 		exit 1
@@ -105,8 +106,8 @@ _copy_cns() {
 		echo "wrong SHA-512 for $CNS_DIR/$_b" >&2
 		exit 1
 	}
-	mkdir -p "$ML/$_d"
-	cp "$CNS_DIR/$_b" "$ML/$_d/$_b"
+	mkdir -p "$ML"
+	cp "$CNS_DIR/$_b" "$ML/$_b"
 }
 
 ML="$A/device/testing/linux-xiaomi-angelican-mainline"
@@ -117,11 +118,11 @@ cp "$PORT/mainline/APKBUILD" "$PORT/mainline/config-xiaomi-angelican-mainline.aa
 cp "$FW_FILE" "$ML/$_FW_NAME"
 
 # CONNSYS / wifi-fwdl blobs (layout expected by the .incbin lines).
-_copy_cns soc1_0_ram_bt_1_1_hdr.bin 00a58a28cd83c77f0b54290c7f4aa4eb2569cf87c77805083a05909ea78e8e974cc2aa422a765b121d5721d6021ec69c6da5b7b4aeeaafcc1f6a19e14d5d84da firmware
-_copy_cns soc1_0_ram_wifi_1_1_hdr.bin ff05c50e10b44d83085e1ed3b2cd48d941b821fa7a2ebf6827b63e02e1204e330bf02d18792bcea522778018987076b8a2f1badf73acea29b61bdd4bda088c6e firmware
-_copy_cns soc1_0_ram_mcu_1_1_hdr.bin 374fd2fd65c81748a004b0e90c3310035f64ad092a01715eb8e054f58cc9eba7d64052698b857f25b9a80426b57cda797a27995010a62b292ebc1cf75d1245ed firmware
-_copy_cns soc1_0_patch_mcu_1_1_hdr.bin 85ddeb22ed43d77ea5dcd574a0e9db12a9fd43aace40de3196f4b435b3673f6261f8704400c1bca063e16de9668bc2970620d1dd5ebdf311248a06cf77936783 firmware/wifi
-_copy_cns WIFI_RAM_CODE_soc1_0_1_1.bin 83f8738f5166cf30778772efaa9c74d3f8df07d6bce98ed4f2244b98be23444878cf171c7805a8c8841390158a426f666b1269855c07ada1e32b4d7f2113e15e firmware/wifi
+_copy_cns soc1_0_ram_bt_1_1_hdr.bin 00a58a28cd83c77f0b54290c7f4aa4eb2569cf87c77805083a05909ea78e8e974cc2aa422a765b121d5721d6021ec69c6da5b7b4aeeaafcc1f6a19e14d5d84da
+_copy_cns soc1_0_ram_wifi_1_1_hdr.bin ff05c50e10b44d83085e1ed3b2cd48d941b821fa7a2ebf6827b63e02e1204e330bf02d18792bcea522778018987076b8a2f1badf73acea29b61bdd4bda088c6e
+_copy_cns soc1_0_ram_mcu_1_1_hdr.bin 374fd2fd65c81748a004b0e90c3310035f64ad092a01715eb8e054f58cc9eba7d64052698b857f25b9a80426b57cda797a27995010a62b292ebc1cf75d1245ed
+_copy_cns soc1_0_patch_mcu_1_1_hdr.bin 85ddeb22ed43d77ea5dcd574a0e9db12a9fd43aace40de3196f4b435b3673f6261f8704400c1bca063e16de9668bc2970620d1dd5ebdf311248a06cf77936783
+_copy_cns WIFI_RAM_CODE_soc1_0_1_1.bin 83f8738f5166cf30778772efaa9c74d3f8df07d6bce98ed4f2244b98be23444878cf171c7805a8c8841390158a426f666b1269855c07ada1e32b4d7f2113e15e
 
 # 2. postmarketOS device package (device-xiaomi-angelican)
 rm -rf "$A/device/testing/device-xiaomi-angelican"

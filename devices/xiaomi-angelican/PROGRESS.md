@@ -954,3 +954,71 @@ version) to check what binds and what it reports.
   (sha256 `409930a4...`); verified `sys.boot_completed=1`,
   `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
   root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
+
+## v34: pmbootstrap build of the kernel package (2026-12-30)
+
+- `build.sh` fix: the five CONNSYS/wifi-fwdl blobs were copied into
+  `firmware/` and `firmware/wifi/` under the mainline package copy, but
+  `prepare()` expects them flat next to the `APKBUILD` (it checks the
+  SHA-512 and copies them into the kernel tree itself). `_copy_cns` now
+  copies them flat; the five call sites pass name and SHA-512 only.
+- Ran `build.sh <pmaports> <repo>` from the fork with the full series
+  `0000` to `0016` and the same config. It copied the packages into
+  pmaports, ran `pmbootstrap checksum` (the regenerated `APKBUILD` is
+  identical to `mainline/APKBUILD`) and built all three packages:
+  `linux-xiaomi-angelican-mainline-7.4.0-r0.apk` (13 368 965 B, sha256
+  `27dc6785...`), `device-xiaomi-angelican-0.1-r0.apk` (2 489 B, sha256
+  `1ea01c37...`) and `cheip-device-xiaomi-angelican-0.1-r0.apk` (2 830 B,
+  sha256 `b50fe8f1...`). Kernel built inside the pmbootstrap chroot with
+  `aarch64-alpine-linux-musl-gcc (Alpine 16.2.0)`, `#1-postmarketOS`,
+  built 23:15:54 UTC.
+- Content of the kernel package: `boot/vmlinuz` 11 501 583 B (gzip,
+  sha256 `1f8d9e2e...`, uncompressed Image 27 011 080 B) and
+  `boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb` 64 484 B, sha256
+  `f9c9afb7...` (byte-identical to the v32/v33 wrapped DTB), plus the
+  upstream mt6765 dtbs. `device-xiaomi-angelican` depends on the
+  mainline kernel package.
+- Test image: repacked the `boot-mainline-v28.img` template with the
+  package `vmlinuz` and DTB (`magiskboot unpack -n -h`, replace kernel
+  and dtb, repack): `boot-mainline-v34.img` 67 108 864 B, sha256
+  `c6aea460...`.
+- Boot 1 (flashed 23:18:24Z): root shell on the gadget console, earlycon
+  memcon0, early ioremap leak warning, panel DCS 0x0A -> 9c and ESD
+  checks, chipone 991110 firmware 0231 "Start device successfully",
+  MMC HS400 (Y2P064, p1 to p43), sc7a20, ALSA card `Redmi 9C NFC`,
+  PowerVR firmware, fb0 720x1600, power supplies as in v33. CONNSYS did
+  not come up: WFWD deferred with `init=0 mcu+0x600=0x0` from 0.33 s to
+  11.24 s, no `WFWD: success`, no `phy0`/`wlan0`/`hci0`, `stp_hub_bt`
+  and `18000000.wifi` left in the deferred probe list and `sync_state()`
+  pending on `10006000.clock-controller` for `18002000.consys`. The
+  captured dmesg of that boot is missing a few lines (console output
+  dropped bytes; the `Memory:` line is cut mid-line), so the consys-init
+  message after the ROM patch lines was not captured.
+- Restored Android, then re-flashed the same image and booted again
+  (23:27:39Z): full parity with v33. consys-init prints `no pinctrl
+  handle: -19` and `CONSYS hardware startup complete (ROM patch loaded)`
+  at 0.6236 s; WFWD logs `CONSYS ready init=1 mcu+0x600=0x1d1e`, the
+  built-in patch (26 654 B) and RAM code (606 224 B), regions 0 to 4,
+  WIFI_START done, `WFWD: success sync0=0x6`, `phy0` and `wlan0`
+  (`c6:2b:57:0e:71:54`), WPDMA IRQ 207; `hci0` on channel 0 with the LE
+  fill-in and the fake 0x0c77 complete; `iio:device0` sc7a20, stk3310,
+  MT6357, auxadc, battery-thermal-sensor; ALSA card #0 `Redmi 9C NFC`;
+  DSI 720x1600; `devices_deferred` empty. Writing the device name to the
+  driver `unbind` and `bind` files at 26.2 s re-ran the startup and it
+  completed again.
+- Reading: the CONNSYS bring-up failed on one of two boots of the same
+  image and did not repeat on the second boot; the cause of that first
+  failure was not established. The v30 to v33 images (local build with
+  GCC 13.3.0) all reached the startup complete line on their first boot.
+- Not checked: real finger swipes, panel appearance, audio playback,
+  microphone, charging, OTG, camera, modem, suspend, GPU workload, and
+  the `build.sh ... image` step (no Cheip OS image built).
+- Raw logs (outside the repository):
+  `logs/v34-mainline/test-20261230T2318Z-v34-dmesg.txt` (53 825 B),
+  `test-20261230T2319Z-v34-runtime.txt` (10 451 B),
+  `test-20261230T2328Z-v34b-dmesg.txt` (7 411 B) and
+  `test-20261230T2328Z-v34b-runtime.txt` (2 170 B).
+- Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
+  (sha256 `409930a4...`); verified `sys.boot_completed=1`,
+  `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
+  root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
