@@ -2002,3 +2002,18 @@ them are in the image on the phone yet; they arrive with the next build.
   added to the image.
 - **Charging limit**: the kernel now has the "Protect battery" limit, so
   charging can stop at a chosen percentage.
+
+
+## 30 December 2026 — dual SIM: what is really possible, measured on the phone
+
+The second SIM slot has always been "there but greyed out" in Settings. This
+run asked the modem itself (read-only, nothing changed) why. Answer: **both
+SIM cards are physically present and both are readable** — the modem reports
+them. What is missing is a *second active subscription*: today only one SIM is
+"in use" (you can already switch which one, see 29 December). The modem's
+firmware does not answer the one question ModemManager uses to list SIM slots,
+so ModemManager keeps showing one SIM. This is a software-stack limitation, not
+a hardware or kernel one. Plan: a small read-only helper now lists both cards
+(the shell can use it for the Settings page), and the active-SIM switch you
+already have remains the way to pick which SIM is on the network. Truly using
+two networks at once (dual standby) is not proven on this phone yet.
