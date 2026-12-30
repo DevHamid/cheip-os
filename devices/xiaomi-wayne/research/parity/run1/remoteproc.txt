@@ -1,0 +1,3 @@
+remoteproc0 fw=adsp.mdt state=running
+remoteproc1 fw=mba.mbn state=running
+remoteproc2 fw=cdsp.mdt state=running

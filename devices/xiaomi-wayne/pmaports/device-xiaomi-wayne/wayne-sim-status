@@ -1,0 +1,82 @@
+#!/bin/sh
+# Dual-SIM status for the Xiaomi Mi 6X (wayne): show every SIM slot the modem
+# firmware reports, next to what ModemManager exposes.
+#
+# Why this exists: the modem firmware (MPSS.AT.3.1 SDM660) reports BOTH slots in
+# `qmicli -d qrtr://0 --uim-get-card-status` (slot 1 and slot 2, both usim
+# ready, primary GW session on slot 1, secondary GW on slot 2), but it answers
+# QMI error 94 'NotSupported' to `--uim-get-slot-status`, the message
+# ModemManager's multi-SIM path (load_sim_slots) is built on. MM therefore falls
+# back to its single-SIM path, which parses Get Card Status but takes only the
+# primary GW slot ("We don't really support Dual Sim Dual Standby yet", upstream
+# comment in mm-modem-helpers-qmi.c). Net effect: both SIMs are on the modem,
+# D-Bus exposes one (`SimSlots` = [], `PrimarySimSlot` = 0).
+#
+# Read-only: this script never writes to the modem, never changes the active
+# provisioning session, never touches NM/MM state.
+#
+# Exit codes: 0 = two or more slots have a card present, 1 = fewer, 2 = could
+# not read the modem.
+
+QMI_DEV="qrtr://0"
+
+card_status() {
+    timeout 30 qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1
+}
+
+status() {
+    out=$(card_status)
+    if [ $? -ne 0 ] || [ -z "$out" ]; then
+        echo "ERROR: could not read card status over QMI ($QMI_DEV)"
+        echo "$out"
+        exit 2
+    fi
+
+    printf '%s\n' "$out" | sed -n \
+        -e "s/^Provisioning applications:/provisioning applications:/p" \
+        -e "s/^\tPrimary GW:   slot '\([0-9]*\)'.*/primary gw   : slot \1/p" \
+        -e "s/^\tSecondary GW: slot '\([0-9]*\)'.*/secondary gw : slot \1/p" \
+        -e "s/^Slot \[\([0-9]*\)\]:/slot [\1]/p" \
+        -e "s/^\tCard state: '\([a-z-]*\)'/  card state : \1/p" \
+        -e "s/^\t\tApplication type:  '\([a-z ()0-9]*\)'/  app type   : \1/p" \
+        -e "s/^\t\tApplication state: '\([a-z-]*\)'/  app state  : \1/p"
+
+    printf '%s\n' "$out" | awk '
+        /^Slot \[/ { slot = $0; sub(/^Slot \[/, "", slot); sub(/\].*/, "", slot) }
+        /Card state:/ && slot != "" {
+            state = $0
+            sub(/^.*Card state: /, "", state)
+            gsub(/[\047\r]/, "", state)
+            printf "summary: slot %s %s\n", slot, state
+            slot = ""
+        }'
+
+    echo "modemmanager :"
+    if command -v mmcli >/dev/null 2>&1; then
+        kv=$(timeout 30 mmcli -m any -K 2>/dev/null)
+        [ -n "$kv" ] && printf '%s\n' "$kv" | sed -n \
+            -e 's/^modem\.generic\.sim  *: */  sim           : /p' \
+            -e 's/^modem\.generic\.sim-slots  *: */  sim-slots     : /p' \
+            -e 's/^modem\.generic\.primary-sim-slot  *: */  primary-sim-slot : /p' \
+            -e 's/^modem\.generic\.state  *: */  modem state   : /p'
+    else
+        echo "  mmcli not installed"
+    fi
+    echo "note: MM shows one SIM because the firmware answers QMI error 94"
+    echo "      (NotSupported) to --uim-get-slot-status; see"
+    echo "      devices/xiaomi-wayne/research/DUAL-SIM-ROOTCAUSE.md"
+
+    present=$(printf '%s\n' "$out" | grep -c "Card state: 'present'")
+    [ "$present" -ge 2 ] && exit 0
+    exit 1
+}
+
+case "$1" in
+    ""|"status") status ;;
+    *)
+        echo "usage: $0 [status]"
+        echo "  read-only: prints every SIM slot the modem firmware reports"
+        echo "             and what ModemManager exposes. It changes nothing."
+        exit 64
+        ;;
+esac
