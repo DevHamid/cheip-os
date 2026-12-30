@@ -122,3 +122,18 @@ Large dumps can make ADB drop for about a minute; wait and retry.
   checks (IIO list with sc7a20 and raw x/y/z, wlan0/hci0, power
   supplies, DSI mode, touch firmware start, WFWD regions).
 - The phone was restored to Android 10 plus Magisk after the test.
+
+## v33-mainline (2026-12-30)
+
+- `v33-mainline/test-20261230T2235Z-v33-dmesg.txt`: full dmesg of v33,
+  the first clean build from the fork with patches 0000 to 0016
+  (dandelion 0002 and 0005-0013 packaged as 0008-0016). Shows earlycon
+  memcon0 active (with its early ioremap leak warning), CONNSYS init
+  and wifi-fwdl fullmac with wlan0 on phy0, STP BT with hci0 and the LE
+  fill-in, the SC7A20 accelerometer, touch firmware 0231 from SRAM,
+  panel ESD checks, MMC HS400, the ALSA card and the PowerVR firmware
+  load. Captured over the USB gadget console (COM11, 115200).
+- `v33-mainline/test-20261230T2236Z-v33-runtime.txt`: live checks (IIO
+  list with sc7a20 raw x/y/z and per-axis scales, wlan0/hci0, power
+  supplies, DSI mode, ALSA card, touch firmware start).
+- The phone was restored to Android 10 plus Magisk after the test.

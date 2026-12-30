@@ -308,6 +308,8 @@ python3 "$M/wrap-mtk-dtb.py" "$SRC/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-an
 
 ## Verified
 
+Hardware boot of the clean build from this folder (v33, 2026-12-30; patches `0000` to `0016`): `Image-v33.gz` 11 663 277 B, sha256 `f5a3c11079c85a420df1a3aefd5d68006c01f73cc2c24d9a3f624e032e16a682`, `boot-mainline-v33.img` sha256 `d4784609d2db74858a3756a5ef53b29d2645c095c21db18ffb4b0bde700a6ba3`; earlycon memcon0, wifi-fwdl (wlan0/phy0), hci0 with LE fill-in, sc7a20, chipone 0231, panel ESD, MMC HS400 and the ALSA card all up (see `../PROGRESS.md`, section v33).
+
 Kernel build of 2026-12-30 (v28) on WSL with `aarch64-linux-gnu-gcc`
 13.3.0 (local build tree, same sources as the mainline
 tree plus patches 0001 to 0006, the DTS in this folder and

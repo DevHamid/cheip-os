@@ -880,3 +880,77 @@ version) to check what binds and what it reports.
   (sha256 `409930a4...`); verified `sys.boot_completed=1`,
   `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
   root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
+
+## v33: clean build from the fork with patches 0000 to 0016 (2026-12-30)
+
+- First build from the fork with the ten dandelion changes packaged
+  (commit `c555db7`: `mainline/` carries patches `0000` to `0016`,
+  `APKBUILD` applies all 17 in order and `SHA256SUMS` lists 22 sources).
+  Patches `0008` to `0016` are dandelion `0002` and `0005` to `0013`
+  copied byte-identical from `devices/xiaomi-dandelion/kernel/`; the
+  three dandelion-specific ones (`0001` DTS, `0003` Helitai panel,
+  `0004` Novatek touch) are not packaged. Same set as the v31 test,
+  now built by `prepare`, `build` and `package` from the packaged
+  `APKBUILD` alone.
+- Preparation: the series `0000` to `0016` applies clean on the fresh
+  `00bf501d` tarball (95 files patched, exit 0; six hunks with offsets
+  only). Config: `CONFIG_TOUCHSCREEN_CHIPONE_TDDI=y`,
+  `CONFIG_DRM_PANEL_CHIPONE_ICNL9911C=y`, `CONFIG_CONSYS_INIT_MT6765=y`,
+  `CONFIG_IIO_ST_ACCEL_SPI_3AXIS=y`. Build from 22:24:47Z to 22:34:45Z
+  (9 min 58 s) with GCC 13.3.0 and `-j8`; 0 errors, 18 warnings (the
+  same kinds as v32: `-Wold-style-declaration` in the touch driver and
+  `-Wmissing-prototypes`).
+- Artifacts: `Image-v33.gz` 11 663 277 B, sha256 `f5a3c110...`; `Image`
+  sha256 `5b5876ac...`; raw DTB 64 420 B, sha256 `8bea1e5d...` (same as
+  v32); wrapped DTB 64 484 B, sha256 `f9c9afb7...` (same as v32);
+  `boot-mainline-v33.img` 67 108 864 B, sha256 `d4784609...`.
+- Flashed with WSL fastboot (4.25 s) and rebooted at 22:35:36Z; gadget
+  COM11 root shell on `7.4.0-rc7-mt6765 #1-postmarketOS SMP PREEMPT`
+  (gcc 13.3.0, built 23:34:37 CET).
+- Boot and live checks:
+  - earlycon memcon0 is active: `earlycon: memcon0 MMIO:0x47d60000
+    (options '')`, `printk: legacy bootconsole [memcon0] enabled`;
+    `memcon_size=0x10000` is consumed and no longer listed as an
+    unknown parameter. One new warning at boot: `Debug warning: early
+    ioremap leak of 1 areas detected` at `mm/early_ioremap.c:102`
+    (`check_early_ioremap_leak`); benign, boot continues.
+  - Bluetooth: `hci0` registers on channel 0 and the LE fill-in runs:
+    `hci0: stp-bt: controller hides its LE commands, filling in octets
+    25-28`, then the fake 0x0c77 command complete.
+  - CONNSYS and Wi-Fi: same healthy path as v32; built-in patch
+    (26 654 B) and RAM code (606 224 B), regions 0-4, WIFI_START done,
+    `phy0` and `wlan0` (ba:cd:8f:62:10:f3; the MAC changes per boot),
+    WPDMA IRQ 207.
+  - Accelerometer: `iio:device0` = `sc7a20`, raw x/y/z 37/-106/1106
+    (about 1 g on Z; per-axis `in_accel_{x,y,z}_scale` files). Other
+    IIO devices: MT6357, 11001000.auxadc, stk3310,
+    battery-thermal-sensor.
+  - Touch and panel: same as v32; chipone_tddi hwid 991110, firmware
+    0231 (62 012 B) written to SRAM, "Start device successfully",
+    JEDEC ffffff falls back to SRAM; panel DCS 0x0A -> 9c, after reset
+    DCS 0x04 #0 -> 80 81 5d; fb0 mediatekdrmfb, 720x1600; fbcon 45x50;
+    ESD checks ok every ~2 s.
+  - MMC: `mmc0: new HS400 MMC card at address 0001` (Y2P064, 58.2 GiB),
+    same as v32.
+  - Sound: ALSA card #0 `Redmi 9C NFC` (Redmi_9C_NFC), `mt6357-sound`
+    prints 0x00000002; `controlC0`, `pcmC0D0p`, `pcmC0D1p`,
+    `pcmC0D2c`, `pcmC0D3c`.
+  - Power: `mt6357-battery` capacity 100, status Full; `bq256xx-charger`
+    Full; `bq256xx-battery` present without capacity/status.
+  - PowerVR: `powervr/rogue_22.87.104.18_v1.fw` loads (FW v1.1 build
+    6976702) with the same `no regulator (gpu) found` warning.
+  - Other messages as in v32 (the extra `touch@0` registration -EBUSY,
+    the `input_set_capability` trace, `usb-conn-gpio` deferral,
+    `sync_state()` pending on 1400000.wdma, `mtk-socinfo` -ENOENT,
+    duplicate i2c clients, missing `regulatory.db`).
+- Not checked: real finger swipes, panel appearance, audio playback,
+  microphone, charging, OTG, camera, modem, suspend, GPU workload.
+- Raw logs (outside the repository):
+  `logs/v33-mainline/test-20261230T2235Z-v33-dmesg.txt` (58 984 B)
+  and `logs/v33-mainline/test-20261230T2236Z-v33-runtime.txt`
+  (7 470 B; the last two dmesg filters in the live script failed because
+  the console dropped the quotes; the dmesg file has the full log).
+- Restored Android 10 plus Magisk with `magisk/patch/new-boot.img`
+  (sha256 `409930a4...`); verified `sys.boot_completed=1`,
+  `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
+  root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
