@@ -338,6 +338,15 @@ device folder and needs its own pull request.
   - Camera fix: libcamera packages in the device package and
     `CHEIP_CAMERA_TURN=180` in `shell.env` (not tested on the phone yet).
   - Documentation, progress log and the tests on the phone.
+- **[PedrinSEP](https://github.com/PedrinSEP)** - independent port of the
+  same phone in [PR #481](https://github.com/cheipstudio-cmyk/cheip-os/pull/481)
+  and [PedrinSEP/begonia-pmos-wifi](https://github.com/PedrinSEP/begonia-pmos-wifi):
+  zero-blob audio drivers (`mt6785_afe_begonia`, `tfa9874_begonia`,
+  `mt6359_begonia`), `bt_mtk_wmt`, IR blaster with `cheip-ir`, FunctionFS MTP
+  (`cheip-usb-begonia`), Waydroid/LXC work and the `xiaomi-beryllium`
+  template. He closed #481 on 2026-12-30 in favour of this PR so the port
+  goes forward as one pull request. His independent work stays in his
+  repository and in #481 and is not copied into this folder.
 - [Dinolek](https://github.com/Dinolek) and `mt6785-mainline`: upstream
   postmarketOS port and kernel tree.
 - [eyesblue/begonia-linux](https://github.com/eyesblue/begonia-linux): another

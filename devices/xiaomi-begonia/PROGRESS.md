@@ -582,3 +582,12 @@ Everything else is marked pending. Dates are 2026.
   ok, kernel APKBUILD sha512sums match (150 patches + config + extmod, the
   downloaded extmod sha512 matches), the fm-radio APKBUILD sha512 matches
   the downloaded tarball, and no `90-user-nopasswd` file remains in the folder.
+
+## Agreement on one PR for the phone (2026-12-30)
+
+- PedrinSEP closed PR #481 on 2026-12-30 ("everything can be merged to
+  #478"). #478 is the single port PR: Artur (darkonline) as maintainer and
+  author of the base port, vicentolabs as co-maintainer, and PedrinSEP
+  credited in README.md, device.json and the PR body for his independent
+  port (#481 and PedrinSEP/begonia-pmos-wifi). None of his code is copied
+  into this folder.
