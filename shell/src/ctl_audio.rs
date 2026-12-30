@@ -59,8 +59,10 @@ thread_local! {
     static STATIONS: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
     /// the starred stations, as saved
     static FAVORITES: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
-    /// STATIONS holds what a search found: the favourites stay out of it
-    static SEARCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// what a search found, shown in place of the list while there is one
+    static FOUND: RefCell<Option<Vec<Station>>> = const { RefCell::new(None) };
+    /// counts searches: an answer that comes after a newer one is dropped
+    static ASKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static PODS: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
     static EPISODES: RefCell<Vec<Episode>> = const { RefCell::new(Vec::new()) };
     static NOW: RefCell<Option<Now>> = const { RefCell::new(None) };
@@ -113,10 +115,10 @@ fn image_path(url: &str) -> PathBuf {
 /// The rows of the Radio list: the favourites first, then the other
 /// stations; a search shows only what it found
 fn station_rows() -> Vec<Station> {
-    let found = STATIONS.with(|s| s.borrow().clone());
-    if SEARCHING.get() {
+    if let Some(found) = FOUND.with(|f| f.borrow().clone()) {
         return found;
     }
+    let found = STATIONS.with(|s| s.borrow().clone());
     let mut rows = FAVORITES.with(|f| f.borrow().clone());
     let others: Vec<Station> = found.into_iter().filter(|x| !rows.contains(x)).collect();
     rows.extend(others);
@@ -374,6 +376,7 @@ fn push_lists(ui: &AppWindow) {
     let rows = station_rows();
     let stars: Vec<bool> = FAVORITES.with(|f| rows.iter().map(|x| f.borrow().contains(x)).collect());
     r.set_favorites(ModelRc::new(VecModel::from(stars)));
+    r.set_searching(FOUND.with(|f| f.borrow().is_some()));
     r.set_stations(ModelRc::new(VecModel::from(st(&rows, &|x| matches!(&now, Some(Now::Station(s)) if s == x)))));
     PODS.with(|s| r.set_pods(ModelRc::new(VecModel::from(st(&s.borrow(), &|_| false)))));
     EPISODES.with(|e| {
@@ -454,6 +457,8 @@ fn load_stations(query: Option<String>) {
     if let Some(ui) = controller::ui_handle() {
         r(&ui);
     }
+    let asked = ASKED.get() + 1;
+    ASKED.set(asked);
     let starred: Vec<String> = FAVORITES.with(|f| f.borrow().iter().map(|x| x.logo.clone()).collect());
     crate::bg(move || {
         let url = match &query {
@@ -475,13 +480,21 @@ fn load_stations(query: Option<String>) {
         let shown = list.clone();
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = controller::ui_handle() else { return };
+            if asked != ASKED.get() {
+                return;
+            }
             let g = ui.global::<Radio>();
             g.set_loading(false);
             if !ok {
                 g.set_error(crate::i18n::tr("No stations found. Check the connection").into());
             }
-            SEARCHING.set(query.is_some() && ok);
-            STATIONS.with(|s| *s.borrow_mut() = shown.iter().map(|x| Station { icon: String::new(), ..x.clone() }).collect());
+            let list = shown.iter().map(|x| Station { icon: String::new(), ..x.clone() }).collect();
+            if query.is_some() {
+                FOUND.with(|f| *f.borrow_mut() = Some(list));
+            } else {
+                STATIONS.with(|s| *s.borrow_mut() = list);
+                FOUND.with(|f| *f.borrow_mut() = None);
+            }
             push_lists(&ui);
         });
         // the favourites' logos again, if the cache lost them
@@ -494,12 +507,12 @@ fn load_stations(query: Option<String>) {
         for (i, s) in list.iter().enumerate() {
             if let Some(p) = fetch_image(&s.icon) {
                 let p = p.to_string_lossy().to_string();
+                let url = s.url.clone();
                 let _ = slint::invoke_from_event_loop(move || {
-                    STATIONS.with(|st| {
-                        if let Some(x) = st.borrow_mut().get_mut(i) {
-                            x.icon = p;
-                        }
-                    });
+                    // in the list or in what a search found
+                    let set = |list: &mut Vec<Station>| list.iter_mut().filter(|x| x.url == url).for_each(|x| x.icon = p.clone());
+                    STATIONS.with(|st| set(&mut st.borrow_mut()));
+                    FOUND.with(|f| f.borrow_mut().iter_mut().for_each(set));
                     if i % 6 == 5 {
                         if let Some(ui) = controller::ui_handle() {
                             push_lists(&ui);
@@ -732,6 +745,16 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let q = q.trim().to_string();
         let q = (!q.is_empty()).then_some(q);
         if ui.global::<Radio>().get_tab() == 0 {
+            // an empty search: back to the list already there
+            if q.is_none() && STATIONS.with(|s| !s.borrow().is_empty()) {
+                ASKED.set(ASKED.get() + 1);
+                FOUND.with(|f| *f.borrow_mut() = None);
+                let g = ui.global::<Radio>();
+                g.set_loading(false);
+                g.set_error("".into());
+                push_lists(&ui);
+                return;
+            }
             load_stations(q);
         } else {
             load_pods(q);

@@ -216,10 +216,19 @@ export component RadioApp inherits Rectangle {
     }
     if root.wide: Tab { x: 12px; y: 148px; width: root.lx - 24px; height: 48px; label: @tr("Radio stations"); on: Radio.tab == 0; clicked => { Radio.pod-open = false; Radio.tab = 0; Radio.load(); } }
     if root.wide: Tab { x: 12px; y: 200px; width: root.lx - 24px; height: 48px; label: @tr("Podcasts"); on: Radio.tab == 1; clicked => { Radio.pod-open = false; Radio.tab = 1; Radio.load(); } }
-    Field {
+    find := Field {
         x: 16px; y: root.wide ? 88px : 144px; width: (root.wide ? root.lx : parent.width) - 32px; height: 48px;
         placeholder: Radio.tab == 0 ? @tr("Search stations") : @tr("Search podcasts");
         accepted(t) => { Radio.search(t); }
+        edited(t) => { if (t == "" && Radio.tab == 0 && Radio.searching) { Radio.search(""); } }
+    }
+    // back from a search to the list with the favourites
+    if Radio.tab == 0 && Radio.searching: Rectangle {
+        x: find.x + find.width - 48px; y: find.y; width: 48px; height: 48px; border-radius: 24px;
+        accessible-role: button; accessible-label: @tr("Close");
+        background: clear.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+        Icon { d: Icons.close; size: 20px; tint: Theme.on-surface-variant; }
+        clear := TouchArea { clicked => { find.text = ""; Radio.search(""); } }
     }
     if Radio.error != "": Text { x: root.lx + 24px; y: root.wide ? 44px : 206px; width: root.cw - 48px; height: root.wide ? 48px : 40px; overflow: elide; text: Radio.error; color: Theme.error; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     if Radio.loading: CheipLoader { x: root.lx + (root.cw - 48px) / 2; y: root.wide ? 120px : 260px; size: 48px; }

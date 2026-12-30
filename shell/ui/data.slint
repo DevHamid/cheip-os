@@ -943,6 +943,8 @@ export global Radio {
     // which of them are starred, row by row
     in property <[bool]> favorites;
     callback toggle-favorite(int);
+    // the list shows what a search found
+    in property <bool> searching;
     in property <[MediaRow]> pods;
     in property <[MediaRow]> episodes;
     in property <string> pod-title: "";
