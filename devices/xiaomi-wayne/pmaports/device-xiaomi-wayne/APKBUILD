@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=30
+pkgrel=31
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -102,6 +102,7 @@ source="deviceinfo
 	80-wayne-iio.rules
 	99-wayne-fb.rules
 	cheip-iio
+	cheip-sleep
 	wayne-sim-status
 	wayne-sim-switch
 	wayne-venus.start
@@ -142,6 +143,7 @@ e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f
 4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
 f49ff2105083542774754f2cdac5f2cde5befcb3fb5da620cf99db836fb9a630b0a0b1c2c788f42ebefbf85ed760eeddb71b285d3a80451f085b47a6132fcfab  99-wayne-fb.rules
 c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
+86ffcfe1ae8f9b9379c40da2c92a4dcc61d12d29595f9bdec44ba34bcbc21b3e949aed5d9d480a52dd4118996fe2e3a0f910a72d80c31f6bfae1e89d0d6416d2  cheip-sleep
 7a6ed7c80c3e8980f96abad4ea9a56d759b42a1ffc455b48527cd716ed5a1ac8d3b363312a99065ca360115324928de59e7469350532c7c1036b07cc2eb18fdd  wayne-sim-status
 457b67a51cb451baab13794aafff2d8694965927a76dcab9ccc03b8c437659254662073e1b128bb51653cd2993370201cd4747ac6ba47b38d51ea97293fb1a9b  wayne-sim-switch
 45818fac393b154181df5aa130749954313b1de56a5b68f6ce3e08ead0191451887f0518e86d49414dd040362d05d3a7fd4f143577171c02789bd0442c0f5bce  wayne-venus.start
@@ -233,6 +235,11 @@ package() {
 	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	# suspend-to-idle for the shell's autosleep (shell/src/ctl_sleep.rs is
+	# gated on this file existing - without it the phone never even tries).
+	# Writes 'freeze' (explicit s2idle), arms the PM660 RTC alarm, uses
+	# wakeup_count. See research/suspend-reachable-analysis.md.
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
 	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
 	install -Dm644 "$srcdir"/wayne-modem-modules.conf "$pkgdir"/etc/modules-load.d/wayne-modem-modules.conf
 	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
