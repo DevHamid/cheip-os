@@ -101,7 +101,7 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   on i2c3/i2c4/i2c6 (the stock `ch_offset_default`), which makes
   `i2c-mt65xx` use the AP shadow register bank and enable the channel via
   SMC; i2c6 stays disabled (panel bias stays on the i2c-gpio bus). In a
-  separate v28cam test image with buffy's hi1337 driver and camera DTS
+  separate v28cam test image with the hi1337 driver and camera DTS
   plus the media config, i2c2/i2c4 transfers worked and hi1337, seninf
   and camsv1 registered (`/dev/media0`, `/dev/video0`); this needed
   `num-lanes` on the CSI PHY nodes (`mipi_csi0` 2, `mipi_csi2` 4).

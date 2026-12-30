@@ -479,7 +479,7 @@ version) to check what binds and what it reports.
 
 ## v28: I2C channel offsets and CSI PHY lanes (2026-12-30)
 
-- Starting point: buffy's M-0128 camera test on v26/v27 showed the HI1337
+- Starting point: an earlier camera test on v26/v27 showed the HI1337
   camera powering up on i2c2 0x20 but every i2c2/i2c4 transfer ending in
   `-110` (ETIMEDOUT), and `seninf@1a040000` deferred forever on
   `11c14000.phy` (CSI PHY). i2c3 was fast NACK and i2c6 was already
@@ -503,7 +503,7 @@ version) to check what binds and what it reports.
   <2>; }` and `&mipi_csi2 { num-lanes = <4>; }`. Both phys
   (`phy-11c10000.phy.1` and `phy-11c14000.phy.2`), `seninf` and
   `camsv1` then registered.
-- Test image `v28cam` (not the base v28): v27 sources plus buffy's two
+- Test image `v28cam` (not the base v28): v27 sources plus two
   camera patches (`hi1337-mainline.patch`,
   `cameras-angelican-dts.patch`), the DTS lines above plus
   `ch-offset` on i2c2/i2c4, and the media config enabled in
@@ -526,8 +526,9 @@ version) to check what binds and what it reports.
   <0x100>` on `&i2c3`, `&i2c4` and `&i2c6` (i2c6 stays
   disabled and the panel bias stays on the i2c-gpio bus; the hardware
   i2c6 with ch-offset was not tested). No camera nodes in the base DTS;
-  buffy keeps those in `cameras-angelican-dts.patch` and rebases it on
-  this commit. `angelican_defconfig` is unchanged, so the v28 `Image`
+  the camera nodes are kept in `cameras-angelican-dts.patch` and that
+  patch is rebased on this commit. `angelican_defconfig` is unchanged, so
+  the v28 `Image`
   29 175 816 B, sha256 `3bdc002b...`, differs from v27 only in the
   uname build number, timestamp and build-id (30 bytes);
   `Image-v28.gz` 11 666 907 B, sha256 `9b5f72ed...`;
@@ -624,7 +625,7 @@ version) to check what binds and what it reports.
   `DTC_FLAGS="-@"`. A clean mainline-style DTS without them hangs in LK
   with no USB (v21h, v21i).
 - Camera: the v28 base DTS adds the i2c channel offsets; in the
-  `v28cam` test image with buffy's hi1337 driver and camera DTS plus
+  `v28cam` test image with the hi1337 driver and camera DTS plus
   the media config, hi1337 (2-0020), seninf and camsv1 registered
   (`/dev/media0`, `/dev/video0`). Full RAW capture, lane routing,
   ISP/demosaic, the front HI556/depth OV02B, EEPROM and AF are still

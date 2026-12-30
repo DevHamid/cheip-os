@@ -85,7 +85,7 @@ booted (see `PROGRESS.md`, v31).
     enables the channel via SMC in `i2c-mt65xx`). `&i2c6` stays
     `status = "disabled"` and the panel bias stays on the `i2c-gpio`
     bus until the hardware i2c6 is tested. Camera nodes are not in this
-    DTS: buffy's separate camera patch adds hi1337, i2c2, the CSI PHY
+    DTS: a separate camera patch adds hi1337, i2c2, the CSI PHY
     `num-lanes` and seninf/camsv.
   Taken unchanged from dandelion: charger BQ25601, flash LED, STK3335
   light sensor, SC7A20 accelerometer, audio and vibration. On v26 the
@@ -584,10 +584,10 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   `i2c-mt65xx` driver uses `mediatek,ch-offset` to select the AP
   shadow register bank (0x100) and calls
   `arm_smccc_smc(MTK_SIP_I2C_CONTROL, ...)` to enable the channel, which
-  explains the i2c2/i2c4 `-110` timeouts seen by buffy's camera test.
+  explains the i2c2/i2c4 `-110` timeouts seen in the earlier camera test.
   The CSI PHY driver also needs `num-lanes` in `mipi_csi0` (2) and
   `mipi_csi2` (4), otherwise `seninf` defers forever on
-  `11c14000.phy`. A separate test image `v28cam` (v27 + buffy's
+  `11c14000.phy`. A separate test image `v28cam` (v27 +
   `hi1337-mainline.patch` and `cameras-angelican-dts.patch` + those
   DTS lines + media config) registered `v4l-subdev0 1a040000.seninf`,
   `v4l-subdev1 hi1337 2-0020`, `v4l-subdev2 1a050000.camsv`,
@@ -646,11 +646,11 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
 - Camera and I2C: since v28 the base DTS has `mediatek,ch-offset =
   <0x100>` on i2c3/i2c4/i2c6 (stock `ch_offset_default`), which makes
   `i2c-mt65xx` use the AP shadow register bank and enable the channel
-  through SMC. In the separate v28cam test (buffy's hi1337 driver and
+  through SMC. In the separate v28cam test (the hi1337 driver and
   camera DTS plus media config) i2c2/i2c4 transfers worked and hi1337
   2-0020, seninf and camsv1 registered (`/dev/media0`, `/dev/video0`);
   the CSI PHYs also need `num-lanes` (`mipi_csi0` 2,
-  `mipi_csi2` 4) from buffy's patch. Full RAW capture, lane routing,
+  `mipi_csi2` 4) from the camera patch. Full RAW capture, lane routing,
   ISP/demosaic, the front HI556/depth OV02B, EEPROM and AF are still
   pending or not ported. i2c6 has `ch-offset` now but stays disabled;
   the panel bias remains on the i2c-gpio bit-bang and the hardware bus was
