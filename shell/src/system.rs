@@ -1112,9 +1112,11 @@ pub fn radio(kind: &str, on: bool) {
             std::thread::spawn(move || {
                 run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
                 if on {
-                    // the mobile connection with the operator's APN, made once
-                    crate::modem::ensure_data_connection();
-                    run("nmcli", &["connection", "up", "Mobile data"]);
+                    // the mobile connection with the SIM's APN, made (or fixed)
+                    // once; then NetworkManager activates it, and when NM's
+                    // QMI bearer connect is refused the device helper applies
+                    // the modem's already-attached default bearer instead
+                    crate::modem::bring_data_up();
                 }
             });
         }
@@ -2213,6 +2215,15 @@ mod tests {
         assert_eq!(absent.len(), 1);
         assert_eq!(absent[0].card, "absent");
         assert!(parse_sim_slots("").is_empty());
+
+        // after a live switch the primary-GW session moved to slot 2: the
+        // slot table must follow, so the UI shows SIM 2 as the active one
+        let switched = parse_sim_slots(
+            "primary gw   : slot 2\nsecondary gw : slot 1\nslot [1]\n  card state : present\nslot [2]\n  card state : present\n",
+        );
+        assert_eq!(switched.len(), 2);
+        assert_eq!(switched[0], SimSlot { slot: 1, card: "present".into(), gw: "secondary".into(), signal: 0, tech: String::new() });
+        assert_eq!(switched[1], SimSlot { slot: 2, card: "present".into(), gw: "primary".into(), signal: 0, tech: String::new() });
     }
 
     #[test]
