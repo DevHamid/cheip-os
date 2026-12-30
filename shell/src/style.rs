@@ -31,6 +31,13 @@ pub const BASIC: [(&str, u32); 12] = [
 /// AMOLED (colour style 5): black everywhere, the wallpaper included, and the
 /// accent is one of the Windows Phone colours, as bright as on a Lumia
 pub const AMOLED: i32 = 5;
+/// Colour style 6: the same black, with the colours of the wallpaper
+pub const BLACK: i32 = 6;
+
+/// The styles that are black everywhere, the wallpaper included
+pub fn is_black(kind: i32) -> bool {
+    kind == AMOLED || kind == BLACK
+}
 pub const LUMIA: [(&str, u32); 15] = [
     ("Lime", 0xa4c400),
     ("Green", 0x60a917),
@@ -293,7 +300,8 @@ pub fn scheme(src: Rgb, kind: i32, dark: bool) -> DynamicScheme {
 /// Applica tema chiaro o scuro con i colori calcolati
 pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     let amoled = kind == AMOLED;
-    let dark = dark || amoled;
+    let black = is_black(kind);
+    let dark = dark || black;
     let src = if amoled { rgb(lumia(palette)) } else { source(ui, wp, palette) };
     let s = scheme(src, if amoled { 1 } else { kind }, dark);
     let t = ui.global::<Theme>();
@@ -350,11 +358,13 @@ pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     t.set_inverse_on_surface(col(n.inverse_on_surface()));
     if amoled {
         amoled_overrides(&t, lumia(palette));
+    } else if black {
+        black_surfaces(&t);
     }
-    ui.global::<Style>().set_amoled(amoled);
+    ui.global::<Style>().set_amoled(black);
     swatches(ui, dark, wp, palette, kind);
     // Testo e orologio sopra lo sfondo
-    let light = !amoled && wallpaper_light(ui, wp);
+    let light = !black && wallpaper_light(ui, wp);
     let on_wp = scheme(src, if amoled { 1 } else { kind }, !light);
     let g = ui.global::<Style>();
     g.set_wp_light(light);
@@ -412,6 +422,12 @@ fn amoled_overrides(t: &Theme, c: u32) {
     t.set_tertiary(mix(c, 0xffffff, 0.45));
     t.set_tertiary_container(mix(c, 0x000000, 0.7));
     t.set_on_tertiary_container(mix(c, 0xffffff, 0.6));
+    t.set_inverse_primary(mix(c, 0x000000, 0.4));
+    black_surfaces(t);
+}
+
+/// Black backgrounds, grey containers and white text of the black styles
+fn black_surfaces(t: &Theme) {
     t.set_surface(hex(0x000000));
     t.set_surface_dim(hex(0x000000));
     t.set_surface_bright(hex(0x262626));
@@ -424,7 +440,6 @@ fn amoled_overrides(t: &Theme, c: u32) {
     t.set_on_surface_variant(hex(0xb4b4b4));
     t.set_outline(hex(0x6e6e6e));
     t.set_outline_variant(hex(0x2e2e2e));
-    t.set_inverse_primary(mix(c, 0x000000, 0.4));
 }
 
 /// Anteprime dei colori disponibili per la pagina Sfondo e stile

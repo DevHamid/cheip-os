@@ -2191,8 +2191,8 @@ component QsCell inherits Rectangle {
 
 export component ControlsPanel inherits Rectangle {
     // the wallpaper's tint, one step off the black (black stays black in the
-    // AMOLED style)
-    background: Style.scheme == 5 ? Theme.container-low : Theme.container-low.mix(Theme.primary-container, 0.84);
+    // black styles)
+    background: Style.amoled ? Theme.container-low : Theme.container-low.mix(Theme.primary-container, 0.84);
     property <length> pad: 14px;
     property <length> gap: root.short ? 6px : 8px;
     property <bool> short: root.width > root.height && root.height < 500px;

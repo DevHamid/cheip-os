@@ -1241,9 +1241,9 @@ export global Style {
     in property <bool> wp-light: false;
     in property <[Swatch]> swatches;
     in-out property <int> palette: 0;
-    // 0 tonal spot, 1 vibrante, 2 espressivo, 3 neutro, 4 monocromo, 5 AMOLED
+    // 0 tonal spot, 1 vibrante, 2 espressivo, 3 neutro, 4 monocromo, 5 AMOLED, 6 black with wallpaper colours
     in-out property <int> scheme: 0;
-    // AMOLED: black everywhere, the wallpaper too, Lumia accent colours
+    // The black styles (5 and 6): black everywhere, the wallpaper too
     in property <bool> amoled: false;
     in-out property <float> font-scale: 1.0;
     in-out property <bool> bold-text: false;

@@ -19,7 +19,7 @@ msgstr "Atualizar"
 msgid "Store page"
 msgstr "Página na Loja"
 
-#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1705 shell/ui/settings.slint:1362
+#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1705 shell/ui/settings.slint:1373
 msgid "Remove"
 msgstr "Remover"
 
@@ -382,19 +382,19 @@ msgstr "Parar"
 msgid "Snooze"
 msgstr "Soneca"
 
-#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1043
+#: shell/ui/data.slint:621 shell/src/ctl_comm.rs:1047
 msgid "Home"
 msgstr ""
 
-#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1044
+#: shell/ui/data.slint:622 shell/src/ctl_comm.rs:1048
 msgid "Work"
 msgstr ""
 
-#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1045
+#: shell/ui/data.slint:623 shell/src/ctl_comm.rs:1049
 msgid "Other"
 msgstr ""
 
-#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1046
+#: shell/ui/data.slint:624 shell/src/ctl_comm.rs:1050
 msgid "Mobile"
 msgstr ""
 
@@ -474,7 +474,7 @@ msgstr "Continue segurando para sair"
 msgid "Tap for the night clock, hold to leave"
 msgstr "Toque para o relógio noturno, segure para sair"
 
-#: shell/ui/files.slint:87 shell/ui/phone.slint:518 shell/ui/settings.slint:1341
+#: shell/ui/files.slint:87 shell/ui/phone.slint:518 shell/ui/settings.slint:1352
 msgid "Name"
 msgstr "Nome"
 
@@ -590,7 +590,7 @@ msgstr "Abrir"
 msgid "Updating…"
 msgstr "Atualizando…"
 
-#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2809
+#: shell/ui/files.slint:743 shell/ui/settings.slint:966 shell/src/controller.rs:2810
 msgid "Installing…"
 msgstr "Instalando…"
 
@@ -2434,75 +2434,83 @@ msgstr "Preto AMOLED"
 msgid "Black everywhere, wallpaper included, with Lumia colours"
 msgstr ""
 
-#: shell/ui/settings.slint:1235
+#: shell/ui/settings.slint:1239
+msgid "Wallpaper black"
+msgstr ""
+
+#: shell/ui/settings.slint:1239
+msgid "Black everywhere, with the colours of your wallpaper"
+msgstr ""
+
+#: shell/ui/settings.slint:1246
 msgid "Theme"
 msgstr "Tema"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Dark"
 msgstr "Escuro"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Light"
 msgstr "Claro"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Auto"
 msgstr "Auto"
 
-#: shell/ui/settings.slint:1237
+#: shell/ui/settings.slint:1248
 msgid "Icon shape"
 msgstr "Formato dos ícones"
 
-#: shell/ui/settings.slint:1253
+#: shell/ui/settings.slint:1264
 msgid "Icon pack"
 msgstr "Pacote de ícones"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Themed"
 msgstr "Temáticos"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Icons follow your wallpaper colors"
 msgstr "Os ícones seguem as cores do papel de parede"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Colorful"
 msgstr "Coloridos"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Each app with its own color"
 msgstr "Cada app com sua cor"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Monochrome"
 msgstr "Monocromáticos"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Neutral icons, no color"
 msgstr "Ícones neutros, sem cor"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Outline"
 msgstr "Contorno"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Thin outline, transparent"
 msgstr "Contorno fino, transparente"
 
-#: shell/ui/settings.slint:1291
+#: shell/ui/settings.slint:1302
 msgid "Keep running in standby"
 msgstr "Manter em execução na espera"
 
-#: shell/ui/settings.slint:1292
+#: shell/ui/settings.slint:1303
 msgid "The others close a minute after the screen goes off"
 msgstr "Os outros fecham um minuto depois que a tela apaga"
 
-#: shell/ui/settings.slint:1305
+#: shell/ui/settings.slint:1316
 msgid "  ·  always"
 msgstr "  ·  sempre"
 
-#: shell/ui/settings.slint:1403
+#: shell/ui/settings.slint:1414
 msgid "Changing language…"
 msgstr "Mudando o idioma…"
 
@@ -4134,43 +4142,43 @@ msgstr ""
 msgid "On this phone"
 msgstr ""
 
-#: shell/src/controller.rs:1390
+#: shell/src/controller.rs:1391
 msgid "%1 of %2 MB"
 msgstr ""
 
-#: shell/src/controller.rs:2441
+#: shell/src/controller.rs:2442
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2699 shell/src/controller.rs:2718 shell/src/controller.rs:2757
+#: shell/src/controller.rs:2700 shell/src/controller.rs:2719 shell/src/controller.rs:2758
 msgid "You're up to date"
 msgstr "Tudo atualizado"
 
-#: shell/src/controller.rs:2759
+#: shell/src/controller.rs:2760
 msgid "Server unreachable"
 msgstr "Servidor inacessível"
 
-#: shell/src/controller.rs:2783 shell/src/controller.rs:2850
+#: shell/src/controller.rs:2784 shell/src/controller.rs:2851
 msgid "Installed, restart to finish"
 msgstr "Instalado, reinicie para concluir"
 
-#: shell/src/controller.rs:2786 shell/src/ctl_store.rs:881
+#: shell/src/controller.rs:2787 shell/src/ctl_store.rs:881
 msgid "Downloading…"
 msgstr "Baixando…"
 
-#: shell/src/controller.rs:2852
+#: shell/src/controller.rs:2853
 msgid "Install failed, try again"
 msgstr "A instalação falhou, tente de novo"
 
-#: shell/src/controller.rs:3290
+#: shell/src/controller.rs:3291
 msgid "Tap Check to look for updates"
 msgstr "Toque em Verificar para buscar atualizações"
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr ""
 
-#: shell/src/controller.rs:4236
+#: shell/src/controller.rs:4237
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr ""
 
@@ -4182,51 +4190,51 @@ msgstr "Não foi possível fazer a captura de tela"
 msgid "Couldn't save the screenshot"
 msgstr "Não foi possível salvar a captura de tela"
 
-#: shell/src/controller.rs:1829
+#: shell/src/controller.rs:1830
 msgid "Charging: Battery Saver off"
 msgstr "Carregando: Economia de bateria desativada"
 
-#: shell/src/controller.rs:2837
+#: shell/src/controller.rs:2838
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Apps atualizados. A tela volta em um instante"
 
-#: shell/src/controller.rs:2970
+#: shell/src/controller.rs:2971
 msgid "The screen comes back in a moment with the new size"
 msgstr "A tela volta em um instante com o novo tamanho"
 
-#: shell/src/controller.rs:3466
+#: shell/src/controller.rs:3467
 msgid "Could not change it"
 msgstr "Não foi possível alterar"
 
-#: shell/src/controller.rs:3510
+#: shell/src/controller.rs:3511
 msgid "Android is not part of this system image"
 msgstr "O Android não faz parte desta imagem do sistema"
 
-#: shell/src/controller.rs:3515
+#: shell/src/controller.rs:3516
 msgid "Android is busy, wait a moment"
 msgstr "O Android está ocupado, aguarde um instante"
 
-#: shell/src/controller.rs:3521
+#: shell/src/controller.rs:3522
 msgid "Downloading Android, about 1.1 GB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3523
+#: shell/src/controller.rs:3524
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
 msgstr ""
 
-#: shell/src/controller.rs:3534
+#: shell/src/controller.rs:3535
 msgid "Starting Android"
 msgstr "Iniciando o Android"
 
-#: shell/src/controller.rs:3830
+#: shell/src/controller.rs:3831
 msgid "Three at most: take one off first"
 msgstr "No máximo três: tire um primeiro"
 
-#: shell/src/controller.rs:3885
+#: shell/src/controller.rs:3886
 msgid "Add the app from the Store first"
 msgstr "Adicione o app pela Loja primeiro"
 
-#: shell/src/controller.rs:4216
+#: shell/src/controller.rs:4217
 msgid "Give the event a title"
 msgstr "Dê um título ao evento"
 
@@ -4602,63 +4610,67 @@ msgstr ""
 msgid "Number moved from %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:569
+#: shell/src/ctl_comm.rs:573
 msgid "Import contacts"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:583
+#: shell/src/ctl_comm.rs:587
 msgid "Saved in Documents: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:584 shell/src/ctl_mail.rs:679
+#: shell/src/ctl_comm.rs:588 shell/src/ctl_mail.rs:679
 msgid "Could not save the file"
 msgstr "Não foi possível salvar o arquivo"
 
-#: shell/src/ctl_comm.rs:742
+#: shell/src/ctl_comm.rs:746
 msgid "Modem not available, message not sent"
 msgstr "Modem indisponível, mensagem não enviada"
 
-#: shell/src/ctl_comm.rs:764
+#: shell/src/ctl_comm.rs:768
 msgid "Sending failed"
 msgstr "Falha no envio"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Message copied"
 msgstr "Mensagem copiada"
 
-#: shell/src/ctl_comm.rs:864
+#: shell/src/ctl_comm.rs:868
 msgid "Messages copied"
 msgstr "Mensagens copiadas"
 
-#: shell/src/ctl_comm.rs:1035 shell/src/ctl_comm.rs:1058
+#: shell/src/ctl_comm.rs:1039 shell/src/ctl_comm.rs:1062
 msgid "No contacts in this file"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1037
+#: shell/src/ctl_comm.rs:1041
 msgid "Contacts in this file: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1067
+#: shell/src/ctl_comm.rs:1071
 msgid "Contacts added: %1"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:1069
+#: shell/src/ctl_comm.rs:1073
 msgid "Contacts added: %1, already there: %2"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:578
+#: shell/src/ctl_comm.rs:571
+msgid "Not in the demo"
+msgstr ""
+
+#: shell/src/ctl_comm.rs:582
 msgid "No contacts to export"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:611
+#: shell/src/ctl_comm.rs:615
 msgid "Number blocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:613
+#: shell/src/ctl_comm.rs:617
 msgid "Number unblocked"
 msgstr ""
 
-#: shell/src/ctl_comm.rs:884
+#: shell/src/ctl_comm.rs:888
 msgid "SIM unlocked"
 msgstr "SIM desbloqueado"
 
