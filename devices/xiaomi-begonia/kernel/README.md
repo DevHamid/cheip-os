@@ -1,8 +1,8 @@
 # Kernel for Xiaomi Redmi Note 8 Pro (xiaomi-begonia)
 
 The kernel is mainline Linux 6.16.4 from the postmarketOS mt6785-mainline tree,
-plus the numbered patches in this folder and the out-of-tree modules tarball
-in `../pmaports/linux-postmarketos-mediatek-mt6785/`.
+plus the numbered patches in this folder and the out-of-tree modules built by
+`../pmaports/linux-postmarketos-mediatek-mt6785/APKBUILD`.
 
 ## Pinned source
 
@@ -20,6 +20,18 @@ checks the tarball sha512 before `pmbootstrap checksum` and stops if it does
 not match. Earlier builds pinned the commit archive
 `linux-203a993f86cdd71d2936ee0f301f733f5a15afcd.tar.gz` (sha512 `c54b865b...`);
 the `v0.126.145` base goes back to the tag archive.
+
+## Out-of-tree modules
+
+The kernel package also builds Artur's `begonia-extmod-20261229` (replaces
+`20261228`). It is not stored in this folder: the APKBUILD downloads it from
+Artur's repo at tag `v0.126.145` (commit
+`fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1`):
+
+- URL: `https://raw.githubusercontent.com/darkonline/nura-xiaomi-begonia/fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1/sources/extmod/begonia-extmod-20261229.tar.xz`
+- sha512: `aad090f012ec0c411b38cc204be58e2b97d111fffd82a1cb3233610db9e857cc587f2ab8cc897ce6b2360a8258a1e77d3aab49b2c03c15c3f0a70522e452892b`
+
+I downloaded that URL on 2026-12-30 and its sha512 matches the APKBUILD.
 
 ## Patches
 
@@ -42,7 +54,7 @@ There are 150 consecutive numbered patches (`0001-` to `0150-`).
 - `0146`-`0150` are mine, renumbered so every patch stays consecutive.
 
 The extmod tarball is Artur's `begonia-extmod-20261229` (replaces
-`20261228`). The config is still mine (performance: no debug info, no ftrace,
+`20261228`), fetched by abuild from the pinned URL above. The config is still mine (performance: no debug info, no ftrace,
 HZ=1000, THP madvise, multi-gen LRU, builtin zram); Artur's config differs
 from ours only in those performance options, so no option had to be added for
 `v0.126.145`.

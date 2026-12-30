@@ -28,7 +28,10 @@ makedepends="
 	"
 # /usr/bin/begonia-fm-radio was the GTK version, in begonia-support
 replaces="begonia-support"
-source="$pkgname-$pkgver.tar.gz"
+# Not stored in this folder: abuild downloads it from Artur's repo at tag
+# v0.126.145 (commit fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1).
+_commit="fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1"
+source="$pkgname-$pkgver.tar.gz::https://raw.githubusercontent.com/darkonline/nura-xiaomi-begonia/$_commit/sources/packages/$pkgname/$pkgname-$pkgver.tar.gz"
 options="!check"
 
 build() {

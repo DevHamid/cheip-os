@@ -157,9 +157,8 @@ echo "begonia-wmt.service begonia-wifi.service begonia-bt.service begonia-modem.
 printf "%s\n" begonia-waydroid-mpris.service > "$T/user-units"
 cp "$HERE/apply.sh" "$T/"
 if [ -n "$STAGE" ]; then
-	# not for other phones: passwordless sudo (this phone's owner chose it),
-	# greetd (Phosh era), byte code
-	rm -f "$R/etc/sudoers.d/90-user-nopasswd" "$R/etc/greetd/begonia.toml"
+	# not for other phones: greetd (Phosh era), byte code
+	rm -f "$R/etc/greetd/begonia.toml"
 	rm -rf "$R/etc/systemd/system/greetd.service.d"
 	find "$R" -name __pycache__ -prune -exec rm -rf {} +
 	rm -rf "$STAGE"; mkdir -p "$STAGE"; cp -a "$T/." "$STAGE/"

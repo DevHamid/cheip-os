@@ -31,7 +31,12 @@ _config="config-$_flavor.$arch"
 # Out-of-tree modules (Wi-Fi/BT connectivity, CCCI modem, TFA98xx amplifier,
 # MediaTek video decoder for the stock vpud),
 # made by ~/src/begonia-extmod/assemble.sh
+# Not stored in this folder: abuild downloads it from Artur's repo at tag
+# v0.126.145 (commit fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1) and checks the
+# sha512 below.
 _extmod="begonia-extmod-20261229"
+_extmod_commit="fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1"
+_extmod_url="https://raw.githubusercontent.com/darkonline/nura-xiaomi-begonia/$_extmod_commit/sources/extmod"
 source="
 	$url/-/archive/$_tag/linux-$_tag.tar.gz
 	$_config
@@ -185,7 +190,7 @@ source="
 	0148-rtc-mt6397-stop-sys-off-chain-after-PWRHOLD.patch
 	0149-rtc-mt6397-TMA-unlock-and-clear-SDN-DLY-before-PWRHOLD.patch
 	0150-rtc-mt6397-run-the-MT6359-power-off-sequence-in-the-prepare-handler.patch
-	$_extmod.tar.xz
+	$_extmod.tar.xz::$_extmod_url/$_extmod.tar.xz
 "
 builddir="$srcdir/linux-$_tag"
 

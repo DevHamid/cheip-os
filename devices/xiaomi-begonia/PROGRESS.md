@@ -562,3 +562,23 @@ Everything else is marked pending. Dates are 2026.
   my `0146`/`0147` (offset-0 parser retry and edge clamp) are applied on
   top. No change in `works` (7) or `missing` (23): touch was already in
   `works`, confirmed on r118/r119 and now also on r127.
+
+## Owner's review fixes: no archives, no passwordless sudo (2026-12-30)
+
+- Fixed the two things the owner asked for in #478 (comment on 2026-12-30):
+  - Removed both archives from the folder: the kernel extmod tarball
+    (`begonia-extmod-20261229.tar.xz`, 3.9 MB) and the FM radio app tarball
+    (`begonia-fm-radio-1.0.0.tar.gz`). Their APKBUILDs now fetch them from
+    Artur's repo pinned at tag `v0.126.145` (commit
+    `fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1`); the sha512 in both
+    APKBUILDs is unchanged and was checked against the downloaded files.
+  - Removed `sources/begonia-config/rootfs/etc/sudoers.d/90-user-nopasswd`
+    (the entry that let the user run anything with `sudo` without a
+    password) and its cleanup lines in `deploy.sh`/`stage-begonia-support.sh`.
+    The scoped `92-begonia-nfc` entry (`NOPASSWD` only for
+    `/usr/bin/nfc-poll`) stays.
+- Checks: `tools/device_check.py devices/xiaomi-begonia` ok, `bash -n build.sh`
+  ok, `sh -n` on `stage-begonia-support.sh` and `sources/begonia-config/deploy.sh`
+  ok, kernel APKBUILD sha512sums match (150 patches + config + extmod, the
+  downloaded extmod sha512 matches), the fm-radio APKBUILD sha512 matches
+  the downloaded tarball, and no `90-user-nopasswd` file remains in the folder.

@@ -18,6 +18,8 @@
 
 Comments and notes inside are partly in Russian. / Комментарии и заметки частично на русском.
 
+In this Cheip OS device folder the two source tarballs (`extmod/begonia-extmod-20261229.tar.xz` and `packages/begonia-fm-radio/begonia-fm-radio-1.0.0.tar.gz`) are not stored: their APKBUILDs fetch them from this repository at tag `v0.126.145` (commit `fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1`) and check the sha512.
+
 ## Using these sources in another distribution
 
 Other systems built on postmarketOS (for example the Cheip OS port of begonia) can use this tree as their base instead of copying it:

@@ -65,8 +65,7 @@ build_aarch64() {
 cp -a "$HERE/rootfs/." "$R/"
 
 # Remove files that belong only to Plasma Mobile / greetd / developer phone
-rm -f "$R/etc/sudoers.d/90-user-nopasswd" \
-      "$R/etc/default_user" \
+rm -f "$R/etc/default_user" \
       "$R/etc/greetd/begonia.toml" \
       "$R/etc/systemd/system/display-manager.service" \
       "$R/etc/xdg/powerdevilrc"

@@ -183,18 +183,26 @@ image and `vbmeta` with verification disabled to read logs. Details are in
 | `install.json` | fastboot steps for the installer |
 | `PROGRESS.md` | log of what I tried, what passed, what failed |
 | `kernel/` | 150 consecutive patches (`0001` to `0150`: `0001`-`0145` are Artur's from `v0.126.145`, `0146`-`0150` are mine) and config for Linux 6.16.4, plus `kernel/README.md` with the pinned tag and sha512 |
-| `pmaports/linux-postmarketos-mediatek-mt6785/` | kernel APKBUILD and the out-of-tree module tarball (Wi-Fi/BT/FM/GPS, CCCI modem, TFA98xx, VCODEC, VPU) |
+| `pmaports/linux-postmarketos-mediatek-mt6785/` | kernel APKBUILD; it downloads the out-of-tree module tarball (Wi-Fi/BT/FM/GPS, CCCI modem, TFA98xx, VCODEC, VPU) from Artur's repo pinned at commit `fd0c19ca` and checks its sha512 |
 | `pkg/` | `cheip-device-xiaomi-begonia`: `shell.env`, `cheip-shell.service`, `cheip-session-begonia`, `cheip-pre-begonia`, udev rules, firmware import service and script |
 | `device-xiaomi-begonia/` | pmaports device package and `deviceinfo` |
 | `firmware/` | read-only first-boot import from the phone's `vendor` partition, and a local MIUI extractor |
-| `sources/` | darkonline's sources (`v0.126.145`): `begonia-support`, `begonia-config`, `begonia-wifi`, `begonia-modem`, `begonia-gps`, `begonia-audio`, `begonia-fp`, `begonia-vcodec`, `begonia-vpu`, `begonia-camera`, and patched `packages/`, including `firmware-xiaomi-begonia` with the CSOT and Tianma touch blobs (downloaded by abuild) and `begonia-fm-radio` (not built for Cheip OS: no Plasma/Kirigami desktop) |
+| `sources/` | darkonline's sources (`v0.126.145`): `begonia-support`, `begonia-config`, `begonia-wifi`, `begonia-modem`, `begonia-gps`, `begonia-audio`, `begonia-fp`, `begonia-vcodec`, `begonia-vpu`, `begonia-camera`, and patched `packages/`, including `firmware-xiaomi-begonia` with the CSOT and Tianma touch blobs (downloaded by abuild) and `begonia-fm-radio` (APKBUILD only; source tarball downloaded by abuild from Artur's repo at commit `fd0c19ca`; not built for Cheip OS: no Plasma/Kirigami desktop) |
 | `scripts/` | helper scripts, including `stage-begonia-support.sh` and `first-boot-dump.sh` |
 | `build.sh` | build script for pmbootstrap; checks the pinned kernel tarball sha512 |
 
-No proprietary firmware, phone data or private keys are in this folder. On
-first boot `begonia-import` reads calibration data from the phone's own
-partitions, read-only. The stock chroot binaries and firmware come from the
-phone's MIUI partitions.
+No proprietary firmware, phone data, private keys or binary archives are in
+this folder. On first boot `begonia-import` reads calibration data from the
+phone's own partitions, read-only. The stock chroot binaries and firmware
+come from the phone's MIUI partitions. The kernel extmod and
+`begonia-fm-radio` tarballs are downloaded by abuild from Artur's repo at
+tag `v0.126.145` (commit `fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1`) and
+checked by sha512 in their APKBUILDs.
+
+No passwordless sudo is shipped: `90-user-nopasswd` (which let the user run
+anything with `sudo` without a password) is removed. The only sudoers entry
+is `92-begonia-nfc`, which allows running `/usr/bin/nfc-poll` without a
+password.
 
 ## Kernel
 
