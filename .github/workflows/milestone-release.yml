@@ -31,7 +31,7 @@ on:
         required: false
         default: ""
       notes:
-        description: "Release notes. Empty = newest section of devices/xiaomi-wayne/CHANGELOG.md"
+        description: "Release notes. Empty = auto-generated changelog since the previous tag (device CHANGELOG fallback)"
         required: false
         type: string
         default: ""
@@ -57,6 +57,12 @@ concurrency:
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  # Cheip OS commits are human prose ('shell: ...', 'devices/xiaomi-rolex: ...'),
+  # not conventional. The release notes generator reads the leading token as a
+  # scope; the tokens below are release/CI bookkeeping, not product changes, so
+  # they land in 'chore' and are dropped from the release page. Everything else
+  # falls through to 'feat' (Enhancements). Same map as release.yml.
+  LEGACY_MAP: "Release=chore,RELEASE=chore,CI=chore,ci=chore,Merge=chore"
 
 jobs:
   publish:
@@ -151,16 +157,41 @@ jobs:
             if [ -n "${NOTES_IN:-}" ]; then
               printf '%s\n\n' "$NOTES_IN"
             else
-              # Newest section of the device changelog: its bold lead-ins become
-              # bullets (the Telegram card lifts up to three), then the prose.
-              SEC="devices/$DEV/CHANGELOG.md"
-              if [ -f "$SEC" ]; then
-                awk '/^## /{n++} n==1' "$SEC" > sec.md
-                grep -E '^\*\*[^*]+\*\*' sec.md | sed -E 's/^\*\*([^*]+)\*\*[[:space:]]*:?[[:space:]]*(.*)$/- \1/' | head -5 || true
-                echo
-                tail -n +2 sec.md
+              # Fancy changelog between the previous tag and the target commit
+              # (same generator and arguments as release.yml), so a milestone
+              # page looks like the wayne-openwrt release pages. The target for
+              # the range is the tag's own commit when it already exists (on a
+              # dispatch GITHUB_SHA is the branch head, not the tag).
+              GEN="$RUNNER_TEMP/gen-notes.md"
+              rm -f "$GEN"
+              TO="$(git rev-parse -q --verify "$TAG^{commit}" 2>/dev/null || echo "$GITHUB_SHA")"
+              BASE="$(git describe --tags --abbrev=0 "$TO^" 2>/dev/null || true)"
+              if [ -z "$BASE" ]; then
+                echo "::warning::no previous tag before $TO: falling back to the device CHANGELOG"
+              elif python3 .github/scripts/changelog_local.py --git . \
+                   --from "$BASE" --to "$TO" --version "$TAG" \
+                   --date "$(date -u +%F)" --repo "$GITHUB_REPOSITORY" \
+                   --exclude chore,ci,test --fallback feat --legacy-map "$LEGACY_MAP" \
+                   --out "$GEN" && [ -s "$GEN" ] && grep -q '^- ' "$GEN"; then
+                echo "::notice::milestone notes generated from $BASE..$TO ($(grep -c '^- ' "$GEN") entries)"
+                # the generator writes its own '## <tag>' heading; the page
+                # already has '## TITLE', so keep only the body
+                tail -n +2 "$GEN"
               else
-                echo "Milestone build of the port."
+                echo "::warning::changelog generator produced no usable notes: falling back to the device CHANGELOG"
+              fi
+              if [ ! -s "$GEN" ] || ! grep -q '^- ' "$GEN"; then
+                # Newest section of the device changelog: its bold lead-ins become
+                # bullets (the Telegram card lifts up to three), then the prose.
+                SEC="devices/$DEV/CHANGELOG.md"
+                if [ -f "$SEC" ]; then
+                  awk '/^## /{n++} n==1' "$SEC" > sec.md
+                  grep -E '^\*\*[^*]+\*\*' sec.md | sed -E 's/^\*\*([^*]+)\*\*[[:space:]]*:?[[:space:]]*(.*)$/- \1/' | head -5 || true
+                  echo
+                  tail -n +2 sec.md
+                else
+                  echo "Milestone build of the port."
+                fi
               fi
             fi
             echo
