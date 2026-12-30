@@ -766,27 +766,38 @@ case "${1:-}" in
 				touch "$D/wanted"
 				if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then exit 0; fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
-				[ -n "$Q" ] && command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
+				# Modems that expose QMI over QRTR only (sdm660/sdm670/
+				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0
+				# directly. qmicli -p spawns qmi-proxy, which is not in
+				# this image ("Couldn't spawn the qmi-proxy"): with -p
+				# the session never started and the GPS never moved.
+				P=-p
+				[ -n "$Q" ] || { Q=qrtr://0; P=; }
+				command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
 				(
-					if timeout 15 qmicli -p -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
-						timeout 15 qmicli -p -d "$Q" --dms-set-operating-mode=low-power >/dev/null 2>&1
+					if timeout 15 qmicli $P -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
+						timeout 15 qmicli $P -d "$Q" --dms-set-operating-mode=low-power >/dev/null 2>&1
 					fi
 					# a modem that finds no satellites in low power: its
 					# device's package puts this file (Lumia 930)
 					if [ -e /usr/share/cheip/gps-online ]; then
-						timeout 15 qmicli -p -d "$Q" --dms-set-operating-mode=online >/dev/null 2>&1
+						timeout 15 qmicli $P -d "$Q" --dms-set-operating-mode=online >/dev/null 2>&1
 						sleep 2
 					fi
-					CID=$(timeout 15 qmicli -p -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
+					# the engine starts with only 'debug' NMEA traces,
+					# so GGA/RMC never arrived for the shell: turn on the
+					# sentences it reads
+					timeout 15 qmicli $P -d "$Q" --loc-set-nmea-types='gga|rmc|gsv|gsa|vtg' >/dev/null 2>&1
+					CID=$(timeout 15 qmicli $P -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
 					[ -n "$CID" ] || exit 1
 					echo "$CID" > "$D/cid"
-					qmicli -p -d "$Q" --loc-follow-nmea --client-cid="$CID" --client-no-release-cid 2>/dev/null | while read -r line; do
+					qmicli $P -d "$Q" --loc-follow-nmea --client-cid="$CID" --client-no-release-cid 2>/dev/null | while read -r line; do
 						case "$line" in
 							*GGA,*|*RMC,*) printf '%s\n' "$line" > "$D/nmea.new"; mv "$D/nmea.new" "$D/nmea"; chmod 644 "$D/nmea" ;;
 						esac
 						# nobody asked for 3 minutes: stop
 						if [ -n "$(find "$D/wanted" -mmin +3 2>/dev/null)" ]; then
-							timeout 15 qmicli -p -d "$Q" --loc-stop --client-cid="$CID" >/dev/null 2>&1
+							timeout 15 qmicli $P -d "$Q" --loc-stop --client-cid="$CID" >/dev/null 2>&1
 							pkill -f -- "--client-cid=$CID" 2>/dev/null
 							break
 						fi
@@ -933,6 +944,25 @@ case "${1:-}" in
 		printf '%s\n' "$n" > /var/lib/cheip/devname
 		# Bluetooth: now if it is on, and at every power on (see bluetooth on)
 		timeout 6 bluetoothctl system-alias "$n" >/dev/null 2>&1
+		;;
+	charge-limit)
+		# Battery protection (Settings > Battery): the level where the kernel
+		# stops charging, 100 = no limit. The kernel forgets it at power off:
+		# saved here, "apply" sets it again at the next start
+		F=/var/lib/cheip/charge-limit
+		v=${2:-}
+		if [ "$v" = apply ]; then [ -s $F ] || exit 0; v=$(cat $F); fi
+		case "$v" in 80|85|90|95|100) ;; *) echo "uso: charge-limit 80|85|90|95|100|apply" >&2; exit 2 ;; esac
+		# every power supply that carries the attribute, whichever driver it is
+		ok=1; found=0; seen=
+		for f in /sys/class/power_supply/*/charge_control_end_threshold; do
+			[ -e "$f" ] || continue
+			seen="$seen $f"; found=1
+			echo "$v" > "$f" || ok=0
+		done
+		[ $found = 1 ] || { echo "no charge_control_end_threshold" >&2; exit 1; }
+		[ $ok = 1 ] || exit 1
+		mkdir -p /var/lib/cheip; echo "$v" > $F
 		;;
 	deepsleep)
 		# CPU deep sleep (device tree, from the next start), armed for a test
