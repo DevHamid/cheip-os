@@ -178,32 +178,81 @@ here; the kernel package notes for them are in
   read_raw/write_raw/read_avail use the per-chip tables. It also adds
   PDT_ID 0x5f to the known chip ID list so the `new unknown chip id:
   0x5f` message goes away. The other chips keep the original table.
+- `APKBUILD`: pmaports package `linux-xiaomi-angelican-mainline` (source
+  URL, checksums, firmware copy and packaging steps are in Build below).
+- `config-xiaomi-angelican-mainline.aarch64`: the same file as
+  `angelican_defconfig` (214 710 B), under the name the APKBUILD expects.
+  It embeds only the PowerVR firmware
+  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw"`,
+  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`).
+- `wrap-mtk-dtb.py`: wraps a raw FDT (`d00dfeed` magic, totalsize equal to
+  the file size) in the 64-byte MediaTek dt_table container (`d7b7ab1e`
+  magic: 32-byte header, one 32-byte entry and the raw FDT at offset 64)
+  that the bootloader expects; without an output argument it rewrites the
+  file in place. Wrapping the raw DTB built here (64 420 B, sha256
+  `8bea1e5d9616287980377fe23e4c6bcfb555e16bc834364f4870e9f31abdd6ff`)
+  gives 64 484 B, sha256
+  `f9c9afb7aabe35ac4a29237b7122792206f0220a64d96bdc0dc90ce1702c5134`,
+  byte-identical to the DTB in `boot-mainline-v28.img`.
+- `SHA256SUMS`: sha256 of the sources in this folder (patches 0000 to
+  0006, `APKBUILD`, `angelican_defconfig`, the config alias, the DTS and
+  `wrap-mtk-dtb.py`). The compiled DTB is not committed.
 
 ## Build
 
-The config embeds proprietary firmware in the kernel image, so these files
-must be in `firmware/` inside the kernel tree (they are not in this repo):
+`build.sh` in the parent folder is the packaged path: it builds
+`linux-xiaomi-angelican-mainline` (this folder's `APKBUILD`) and the two
+device packages with pmbootstrap.
 
-- `firmware/soc1_0_ram_bt_1_1_hdr.bin`, `soc1_0_ram_wifi_1_1_hdr.bin`,
-  `soc1_0_ram_mcu_1_1_hdr.bin` (MT6765 CONNSYS, same files as dandelion
-  uses from the phone vendor partition);
-- `firmware/wifi/WIFI_RAM_CODE_soc1_0_1_1.bin`,
-  `firmware/wifi/soc1_0_patch_mcu_1_1_hdr.bin`;
-- `firmware/powervr/rogue_22.87.104.18_v1.fw` (PowerVR GE8320, from
-  Imagination's `linux-firmware`).
+- Source: GitHub tarball of `linux-mt6765` commit `00bf501d`, saved as
+  `linux-xiaomi-angelican-mainline-00bf501d5d6c2ba18a177b35226c5b0a870431f6.tar.gz`,
+  SHA-512
+  `8c9cdb25bd60416c211dc51ccf6cd8c5270abc5240c3f7266a3be15db35cf5cdd8c91ff9a6e77b8aa279f5586c3c9640227e434f2bf2ac07ebdaf741b9ec5ed3`.
+- Config: `prepare()` copies `config-xiaomi-angelican-mainline.aarch64`
+  (same content as `angelican_defconfig`) to `.config`.
+- Firmware: the config embeds only `powervr/rogue_22.87.104.18_v1.fw`
+  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw"`,
+  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`). That file is proprietary and
+  not in this repository: `build.sh` checks its SHA-512
+  `f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c`
+  and copies it next to the APKBUILD; `prepare()` checks the same hash,
+  copies it to `firmware/powervr/` in the kernel tree and stops if it is
+  missing or wrong. The CONNSYS `soc1_0_*` and `wifi/*` files listed in
+  older notes are not embedded by this config: CONSYS uses its built-in
+  patch and RAM code and only logs the missing external files.
+- Patches: `prepare()` applies `0000` to `0006` in order (`0000` is the
+  ROCKNIX base that `0005` replaces). They apply clean on a fresh
+  `00bf501d` tree.
+- Build: `make ARCH=arm64 DTC_FLAGS="-@" Image.gz dtbs modules`;
+  `DTC_FLAGS="-@"` is needed for `__symbols__` and the LK overlay.
+- Package: `dtbs_install` installs the DTB as
+  `boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb` (matching
+  `deviceinfo_dtb`), the package installs `Image.gz` as `/boot/vmlinuz`
+  and then runs `wrap-mtk-dtb.py` on the installed DTB so it carries the
+  64-byte MediaTek container. It does not use `make install`, which
+  would also add `vmlinuz-<release>`/`vmlinux-<release>`.
+- Boot cmdline: `device/kernel-cmdline.conf` has
+  `bootopt=64S3,32N2,64N2 buildvariant=user` like the stock and v28 boot
+  headers; the effective cmdline still comes from `/chosen/bootargs` in
+  the DTS.
+- Note: the tested v28/v29 tree in `mainline-kernel` is `00bf501d` plus
+  the 13 dandelion patches from PR #426 and then `0001` to `0006`. Those
+  13 patches are not in this repository branch and `mainline/APKBUILD`
+  does not apply them, so features they add (SC7A20 accelerometer,
+  Wi-Fi fwdl fixes, fuel gauge SoC, speaker on lineout, mtk-sd HS400)
+  may be missing from the packaged kernel until they are added or reach
+  upstream.
 
-With `O=...` the assembler looks for `firmware/` in the output directory,
-so link or copy it there too. The DTB target needs `DTC_FLAGS="-@"`, or
-the DTB has no `__symbols__` and LK cannot apply the stock overlay.
+Manual build for tests (patches 0000 to 0006, config and DTB):
 
 ```bash
-cd ~/CheipOS/angelican/mainline-kernel
-for p in /tmp/dand/devices/xiaomi-dandelion/kernel/00*.patch; do patch -p1 < $p; done
+SRC=~/CheipOS/angelican/mainline-kernel
 M=~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline
-for p in 0000 0001 0002 0003 0004 0005 0006; do patch -p1 < $M/$p-*.patch; done
-cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
-make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image mediatek/mt6765-xiaomi-angelican.dtb
+for p in 0000 0001 0002 0003 0004 0005 0006; do patch -p1 -d "$SRC" < "$M/$p"-*.patch; done
+cp "$M/config-xiaomi-angelican-mainline.aarch64" "$SRC/.config"
+make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image.gz dtbs
+python3 "$M/wrap-mtk-dtb.py" "$SRC/arch/arm64/boot/dts/mediatek/mt6765-xiaomi-angelican.dtb"
 ```
 
 ## Verified

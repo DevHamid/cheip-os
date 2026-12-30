@@ -1,0 +1,105 @@
+# Contributor: vicentolabs
+# Mainline (Linux 7.4) kernel for the Xiaomi Redmi 9C NFC (angelican,
+# M2006C3MNG): MT6765G, with the angelican DTS (patch 0001), the Chipone
+# ICNL9911C panel and touch (patches 0003-0006; 0005 applies on top of
+# the 0000 chipone_tddi base) and the STK3335-X light sensor (0006).
+# Base: Linux-Mainline-on-MT6765/linux-mt6765 @ 00bf501d (Linux 7.4.0-rc7).
+#
+# The config embeds firmware/powervr/rogue_22.87.104.18_v1.fw through
+# CONFIG_EXTRA_FIRMWARE. That file is not redistributable and is not in this
+# repository: build.sh copies it next to this APKBUILD after checking its
+# SHA-512 and prepare() puts it in the kernel tree.
+#
+# The package installs Image.gz as /boot/vmlinuz and wraps
+# /boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb in the 64-byte MediaTek
+# dt_table container: boot-deploy header v2 passes the DTB to mkbootimg
+# unchanged and the bootloader hangs on a raw FDT (see README).
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
+pkgname=linux-xiaomi-angelican-mainline
+pkgver=7.4.0
+pkgrel=0
+pkgdesc="Xiaomi Redmi 9C NFC mainline (Linux 7.4) kernel with panel and touch"
+arch="aarch64"
+_carch="arm64"
+_flavor="xiaomi-angelican-mainline"
+url="https://github.com/Linux-Mainline-on-MT6765/linux-mt6765"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="
+	bash
+	bc
+	bison
+	devicepkg-dev
+	findutils
+	flex
+	linux-headers
+	openssl-dev
+	pahole
+	perl
+	python3
+"
+
+_commit="00bf501d5d6c2ba18a177b35226c5b0a870431f6"
+_config="config-$_flavor.$arch"
+_fw="rogue_22.87.104.18_v1.fw"
+_fw_sha512="f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c"
+
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/Linux-Mainline-on-MT6765/linux-mt6765/archive/$_commit.tar.gz
+	$_config
+	wrap-mtk-dtb.py
+	0000-input-touchscreen-chipone-tddi-rocknix-base.patch
+	0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
+	0002-powervr-ge8320-mt6765.patch
+	0003-drm-panel-add-chipone-icnl9911c.patch
+	0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch
+	0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch
+	0006-iio-light-stk3310-add-stk3335x.patch
+"
+builddir="$srcdir/linux-mt6765-$_commit"
+
+prepare() {
+	cp "$srcdir/$_config" .config
+
+	# PowerVR firmware for CONFIG_EXTRA_FIRMWARE; not in the upstream
+	# tarball and not in git. It must be next to this APKBUILD.
+	if [ ! -f "$startdir/$_fw" ]; then
+		die "$_fw is missing in $startdir (see README, Firmware)"
+	fi
+	echo "$_fw_sha512  $startdir/$_fw" | sha512sum -c - || die "$_fw: wrong SHA-512"
+	mkdir -p firmware/powervr
+	cp "$startdir/$_fw" firmware/powervr/"$_fw"
+
+	for p in "$srcdir"/0000-*.patch "$srcdir"/0001-*.patch "$srcdir"/0002-*.patch 		"$srcdir"/0003-*.patch "$srcdir"/0004-*.patch "$srcdir"/0005-*.patch 		"$srcdir"/0006-*.patch; do
+		patch -p1 -i "$p"
+	done
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" DTC_FLAGS="-@" 		KBUILD_BUILD_VERSION="$((pkgrel + 1))-postmarketOS" 		KBUILD_BUILD_USER="cheip" KBUILD_BUILD_HOST="cheip-os" 		Image.gz dtbs modules
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	make ARCH="$_carch" DTC_FLAGS="-@" 		INSTALL_MOD_PATH="$pkgdir"/usr 		INSTALL_MOD_STRIP=1 		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs 		dtbs_install modules_install
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	install -D "$builddir"/include/config/kernel.release 		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+	# Stock and all tested mainline boot images use a gzip kernel.
+	install -Dm644 "$builddir"/arch/$_carch/boot/Image.gz 		"$pkgdir"/boot/vmlinuz
+	# LK needs the 64-byte MediaTek dt_table container around the raw FDT.
+	python3 "$srcdir"/wrap-mtk-dtb.py 		"$pkgdir"/boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb
+}
+
+sha512sums="
+8c9cdb25bd60416c211dc51ccf6cd8c5270abc5240c3f7266a3be15db35cf5cdd8c91ff9a6e77b8aa279f5586c3c9640227e434f2bf2ac07ebdaf741b9ec5ed3  linux-xiaomi-angelican-mainline-00bf501d5d6c2ba18a177b35226c5b0a870431f6.tar.gz
+5be3ecbfde03f2653c1656482a76c5681882489e9e030b4ce071066868f15217bf6afc75acb3038f1c97533e946dfaadb3d561542a7d97c6de97a147ccc80c73  config-xiaomi-angelican-mainline.aarch64
+cabd03e96860e7eb75f88c5178b07ab647844fc5aab17e14b3bc0ef33c1def6ed0f5baf5273d93345d810e96c3e519baf34f354fe83538861033bd2a6fca96db  wrap-mtk-dtb.py
+ff1e69d58be37d5db61a9e287d2dee72b865b5026b0f96bf9d699f8cbec82ec80d533c3065dadc90abb86df0939c65dd2faebc46074c318feab0b27e82edd9b3  0000-input-touchscreen-chipone-tddi-rocknix-base.patch
+a4d559af4ee8987637e588092f573f74f4556e1d7a817617e78650ad6706639fcf48317d0bb485aaa8b1baff70393924268d0340d51e63b4892741ece9ac687e  0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
+c3ce9729e59640109b625ad7a3077c80e3cd1bef04e7cad6d3979e05281f4fb89a8c13ef5b2079981fc930cef47f0962f75e4c681a4c717993362c957800a100  0002-powervr-ge8320-mt6765.patch
+7ed04b122022f40fda4cf9ee2935a84bd3b4e8ab9caa4c214cc908f322987e9b65503ffc00a362c8f7738687be165c795c87f6de6f40630b81be642f8d603a4d  0003-drm-panel-add-chipone-icnl9911c.patch
+d81b6b21f732c80f32fea5378cc2c29e5c37ec50200a4fdee2833e5fa0e54d11938f3e42813caa766f5524dfdc09f8705b82f2632d15329883d40ccb94c07938  0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch
+95e943f568b6c238fd491bce17e9fbf19caea62076ada867def9574a99dccbbb36eb32764cd1281cf29b487f11903ca6f30b22981e98b32436e089b3c8030d17  0005-input-touchscreen-chipone-tddi-use-stock-v1.3.17.patch
+ad837e874b5ec2822e098cdc9a4046dd6e72f17d7763ad5dd8f6530f61c5622dd52f0c92e087ce319deaa3242c4196dbdb8bfdcadd57e550a57571e7355c5ef0  0006-iio-light-stk3310-add-stk3335x.patch
+"

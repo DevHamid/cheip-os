@@ -9,7 +9,7 @@ deviceinfo_name="Xiaomi Redmi 9C NFC"
 deviceinfo_manufacturer="Xiaomi"
 deviceinfo_codename="xiaomi-angelican"
 deviceinfo_year="2020"
-deviceinfo_dtb="mediatek/mt6765"
+deviceinfo_dtb="mediatek/mt6765-xiaomi-angelican"
 deviceinfo_arch="aarch64"
 
 # Device related

@@ -32,6 +32,17 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   the `scp@10500000` node and disabled label stubs for the 49 symbols the
   stock dtbo overlay needs, and is built with `DTC_FLAGS="-@"`; otherwise
   LK cannot apply the overlay and the phone hangs with no USB.
+- Mainline 7.4 is now the kernel `build.sh` packages. `mainline/` has the
+  seven patches (`0000` to `0006`; `0000` is the `chipone_tddi` base that
+  `0005` replaces), the `APKBUILD` for `linux-xiaomi-angelican-mainline`,
+  the config alias and `wrap-mtk-dtb.py`; `device/APKBUILD` depends on that
+  kernel and `deviceinfo_dtb` is `mediatek/mt6765-xiaomi-angelican`. The
+  v29 to v29i tests are in `PROGRESS.md`: v29 looped because its DTB was a
+  raw FDT without the 64-byte MediaTek container, v29h (panel disabled,
+  DTB wrapped) booted to the USB gadget, and `wrap-mtk-dtb.py` wraps the
+  raw DTB built from the sources in `mainline/` to the same container as
+  v28 (64 484 B). Neither the `linux-xiaomi-angelican-mainline` package
+  nor a Cheip OS image has been built or flashed yet.
 - What works in those test images: the USB gadget console and root shell,
   CONSYS and Wi-Fi with the built-in firmware (`phy0` and `wlan0`
   registered), PowerVR firmware loaded, `rtc0` from `mt6397-rtc`,
@@ -96,17 +107,19 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   `num-lanes` on the CSI PHY nodes (`mipi_csi0` 2, `mipi_csi2` 4).
   Full RAW capture, ISP/demosaic, front HI556/depth OV02B, EEPROM and AF
   are still pending or not ported.
-- Downstream kernel: Linux 4.9.196 from
-  [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
+- Downstream kernel (reference only, not built by `build.sh`): Linux 4.9.196
+  from [steftim/kernel_xiaomi_angelican](https://github.com/steftim/kernel_xiaomi_angelican),
   commit `7b1c75eac39a268307812e9f3aec3fe32dd87af1`. It builds on WSL with
   GCC 13.3.0 (`aarch64-linux-gnu-gcc`): `Image.gz-dtb` is 11 359 268 B,
   release `4.9.196-shironeko+`, no modules. The three patches in `kernel/`
   apply cleanly to that commit and the config passes `olddefconfig` without
-  changes. With `build.sh` I built the three packages for aarch64 in
-  pmbootstrap on WSL: `linux-xiaomi-angelican`, `device-xiaomi-angelican`
-  and `cheip-device-xiaomi-angelican`. I did not run the image step or
-  boot this kernel. It has no modern DRM/KMS or Mesa driver for the GE8320,
-  so it cannot run the Cheip shell and stays as a reference for bring-up.
+  changes. Earlier `build.sh` built the three downstream packages
+  (`linux-xiaomi-angelican`, `device-xiaomi-angelican` and
+  `cheip-device-xiaomi-angelican`) for aarch64 in pmbootstrap on WSL. I
+  did not run the image step or boot this kernel. It has no modern
+  DRM/KMS or Mesa driver for the GE8320, so it cannot run the Cheip shell
+  and stays as a reference for bring-up; `build.sh` now uses the mainline
+  kernel.
 - Root and logs on stock MIUI: I patched the stock boot image with Magisk
   v31.1 (`new-boot.img`, 67 108 864 B, sha256
   `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`;
@@ -135,23 +148,34 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `install.json`: install steps for the web installer.
 - `PROGRESS.md`: record of v1 to v28: what I tried, what happened, what
   failed and what is left.
-- `kernel/`: package `linux-xiaomi-angelican` (`APKBUILD`, config,
-  patches 0001 to 0003, notes in `README.md`).
+- `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
+  config, patches 0001 to 0003, notes in `README.md`), kept as reference;
+  `build.sh` does not build it.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
 - `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`,
   `shell.env`, CPU governor init script and post-install).
-- `mainline/`: DTS, defconfig, five patches (DTS, PowerVR, ICNL9911C
-  panel, MT6765 DSI DCS readback fix, chipone_tddi v1.3.17 touch driver),
-  checksums and notes for mainline 7.4 on MT6765 (based on dandelion's
-  13 patches), not used by `build.sh` yet.
+- `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
+  `angelican_defconfig` and its alias
+  `config-xiaomi-angelican-mainline.aarch64`, seven patches (`0000` to
+  `0006`: `chipone_tddi` ROCKNIX base, DTS, PowerVR, ICNL9911C panel,
+  MT6765 DSI DCS readback fix, stock chipone_tddi v1.3.17 touch driver,
+  STK3335-X light sensor), `APKBUILD`, `wrap-mtk-dtb.py`, `SHA256SUMS`
+  and notes in `README.md`. The compiled DTB is not committed to the
+  repository; the raw reference copy stays in this port folder.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
   and how ADB shell gets root, for collecting logs. Not part of the install.
 - `logs/README.md`: summary of the logs collected on the stock system.
-- `build.sh`: downloads the pinned downstream kernel tarball to a temporary
-  file, checks its SHA-512 before it uses it (a bad cached file is downloaded
-  again), copies the three packages into pmaports and builds them with
-  pmbootstrap. It builds with `--force`, so a changed APKBUILD is rebuilt.
+- `build.sh`: downloads the pinned mainline kernel tarball to a temporary
+  file and checks its SHA-512 before it uses it (a bad cached file is
+  downloaded again), needs the PowerVR firmware
+  (`rogue_22.87.104.18_v1.fw`) from `FW=<dir>` or
+  `~/CheipOS/angelican/mainline-kernel/firmware/powervr/` and checks its
+  SHA-512, copies the mainline kernel package (`APKBUILD`, config alias,
+  `0000` to `0006`, `wrap-mtk-dtb.py` and the firmware), the device
+  package and the Cheip OS package into pmaports, and builds them with
+  `pmbootstrap`. It builds with `--force`, so a changed APKBUILD is
+  rebuilt.
 
 ## Known issues
 
@@ -270,17 +294,38 @@ details.
 
 ## Kernel source and checks
 
-`build.sh` pins the kernel to commit
-`7b1c75eac39a268307812e9f3aec3fe32dd87af1`, downloads the tarball from that
-commit and checks its SHA-512 before it copies anything into pmaports:
+`build.sh` pins the mainline kernel to `Linux-Mainline-on-MT6765/linux-mt6765`
+commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6`, downloads the tarball
+from that commit and checks its SHA-512 before it copies anything into
+pmaports:
 
 ```
-ae1c4a05dcff18114b921e99267d4ac4af30fcdc414d0052acdbb1ed114bd72c94136a41b2c70906363bffebf7af04e27a39eadc19b7830bfaacd034a98a4a7f
+8c9cdb25bd60416c211dc51ccf6cd8c5270abc5240c3f7266a3be15db35cf5cdd8c91ff9a6e77b8aa279f5586c3c9640227e434f2bf2ac07ebdaf741b9ec5ed3
 ```
 
-The same hash is in `kernel/APKBUILD` for the package source and in
-`kernel/README.md`. The script checks the hash on a temporary file and only
-then moves it into the cache, so a cut download never stays in the cache.
+The same hash is in `mainline/APKBUILD` for the package source. The script
+checks the hash on a temporary file and only then moves it into the cache,
+so a cut download never stays in the cache.
+
+The kernel config embeds one firmware file through `CONFIG_EXTRA_FIRMWARE`:
+`rogue_22.87.104.18_v1.fw` (PowerVR GE8320). It is proprietary and not in
+this repository. `build.sh` takes it from `$FW/rogue_22.87.104.18_v1.fw`
+(or `$FW/powervr/rogue_22.87.104.18_v1.fw`), or from
+`~/CheipOS/angelican/mainline-kernel/firmware/powervr/` when `FW` is not
+set, checks its SHA-512
+
+```
+f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c
+```
+
+and copies it next to the kernel APKBUILD. `mainline/APKBUILD` checks the
+same hash again in `prepare()` and stops if the file is missing or wrong.
+
+The downstream 4.9 kernel (`kernel/APKBUILD`) still pins
+`steftim/kernel_xiaomi_angelican` commit
+`7b1c75eac39a268307812e9f3aec3fe32dd87af1` (SHA-512
+`ae1c4a05dcff18114b921e99267d4ac4af30fcdc414d0052acdbb1ed114bd72c94136a41b2c70906363bffebf7af04e27a39eadc19b7830bfaacd034a98a4a7f`)
+as a reference; `build.sh` no longer builds it.
 
 ## Credits
 
