@@ -4,6 +4,26 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 30 December 2026 (4) - camera: the dark/grainy/black-and-white photos should get bright and colored
+
+Your photos were very dark, grainy and looked black-and-white. The reason is
+found: the phone's camera software has no entry for the two Sony sensors in it
+(the 12 MP main lens and the two 20 MP ones), so its automatic brightness
+control could not actually set the sensor gain — it asked for 2x brightness but
+wrote a value the sensor reads as about 1x, so the picture stayed dark and the
+noise washed the color out. The camera app itself is fine; the fix is a
+camera-software package for this phone that teaches it the two sensors' gain
+curves and their color-correcting tables (the main lens already got its color
+table in the previous step).
+
+After this builds and you flash it: the camera preview and saved photos should
+be much brighter and colored, and these three lines should no longer appear in
+the phone's log: "Failed to create camera sensor helper for imx486/imx376",
+"No static properties available for 'imx486'/'imx376'", and "Configuration file
+'imx486.yaml' not found". If photos still look off, say what color the main
+lens leans toward — that is the next fix (a measured color table).
+
+
 ## 30 December 2026 (3) - camera: the flip is fixed, and the main lens gets its colors
 
 The camera preview and photos used to come out upside down: the phone's
