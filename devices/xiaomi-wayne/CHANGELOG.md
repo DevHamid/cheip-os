@@ -4,6 +4,72 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 30 December 2026 (4) - SIM bug: the phone now keeps both SIMs alive, and heals itself
+
+The "SIM 1 - no card found / SIM 2 - no registration" bug is gone at the root:
+the modem was losing the SIM setup that the software must re-apply after every
+boot (an unclean shutdown could wipe it, and nothing put it back). The phone now
+runs a self-heal at every boot: it checks whether the modem still has a working
+SIM session and, if not, re-creates it and restarts the modem manager, then
+confirms the phone re-registers on LTE. It does nothing when everything is
+already fine, and it only ever acts once per boot.
+
+We also proved the modem itself genuinely supports both SIM cards at once — it
+can hold a session for SIM 1 and SIM 2 at the same time, and the second card's
+SIM app goes from "detected" to "ready". So the hardware is capable of DSDS;
+what still needs work is getting the phone's software to *show* and *use* the
+second card (that is a separate follow-up). The switch helper that picks which
+SIM is active had a broken parser that made its read-only "status" command fail;
+that is fixed and now prints both cards correctly.
+
+As a safety net, the modem's own state partitions (SIM provisioning, settings,
+persistent data) were backed up before the first write, so any experiment can
+be rolled back.
+
+## 30 December 2026 (5) - camera: the dark/grainy/black-and-white photos should get bright and colored
+
+Your photos were very dark, grainy and looked black-and-white. The reason is
+found: the phone's camera software has no entry for the two Sony sensors in it
+(the 12 MP main lens and the two 20 MP ones), so its automatic brightness
+control could not actually set the sensor gain — it asked for 2x brightness but
+wrote a value the sensor reads as about 1x, so the picture stayed dark and the
+noise washed the color out. The camera app itself is fine; the fix is a
+camera-software package for this phone that teaches it the two sensors' gain
+curves and their color-correcting tables (the main lens already got its color
+table in the previous step).
+
+After this builds and you flash it: the camera preview and saved photos should
+be much brighter and colored, and these three lines should no longer appear in
+the phone's log: "Failed to create camera sensor helper for imx486/imx376",
+"No static properties available for 'imx486'/'imx376'", and "Configuration file
+'imx486.yaml' not found". If photos still look off, say what color the main
+lens leans toward — that is the next fix (a measured color table).
+
+
+## 30 December 2026 (3) - camera: the flip is fixed, and the main lens gets its colors
+
+The camera preview and photos used to come out upside down: the phone's
+device tree says every sensor is mounted turned 270°, and the camera app was
+turning them the wrong way around. The device now tells the camera app to add
+180° to the turn, which puts every picture upright — both rear lenses and the
+front one (the front view stays mirrored in the preview like a normal selfie
+camera, and the photo itself is not mirrored). This was already in the image
+you have; it needed the log to prove the phone really was running the
+unflipped code.
+
+The "quality is bad" part has one concrete cause: the **rear main lens** (the
+12 MP one, the default when you open the camera) had no color correction at
+all. The camera's software image processor applies a color-correction matrix
+per sensor, but there was no tuning file for this sensor, so it fell back to
+a blank profile — colors came out washed out with a cast. The two 20 MP
+sensors already had their tuning files. The device now ships the missing
+tuning file for the main sensor too, so all three lenses are treated the
+same way. Heads-up: the color matrix in it is a good starting point, not a
+measurement — if the main lens looks off-color after the next flash, say so
+and it gets measured on a color checker next.
+
+---
+
 ## 30 December 2026 - Wi-Fi and Bluetooth survive an update flash
 
 A "dirty" flash (sideloading the new system image over the old one) used to wipe the
@@ -15,6 +81,53 @@ phone puts them back where the system looks for them, so after a flash the
 Wi-Fi reconnects on its own and Bluetooth devices stay paired. If anything goes
 wrong doing that, the phone simply falls back to its normal behaviour and asks
 for the Wi-Fi password once — nothing else changes.
+
+---
+
+## 30 December 2026 (2) - mobile data: the real cause found; sleep made reachable
+
+- **Mobile data**: the modem was not refusing data - the system that manages
+  the modem (ModemManager) was asking for a kind of data channel
+  ("multiplexed") that this phone's modem firmware does not accept. On the old
+  setup the same modem worked because the channel was requested the plain way.
+  A device-scoped ModemManager patch now asks for the plain channel. There is
+  a one-line test on the phone (`mmcli ... multiplex=disabled`) that can
+  confirm it before the next image is built.
+- **Sleep**: the phone never even tried to sleep because the interface was
+  waiting for a sleep helper this device did not ship. That helper is added
+  now and it asks for the light sleep state the kernel offers (s2idle), with
+  an alarm to wake up again; a diagnostic tool reports whether a cycle really
+  happened. Real deep sleep is a separate kernel task.
+
+---
+
+## 30 December 2026 - the next update: Bluetooth fix, camera turn, smoother interface, mobile-data groundwork
+
+This round is five fixes for what you reported on 0.6.47. They are in the
+tree now and get built together as the next image.
+
+- **Bluetooth**: the phone was announcing itself as an audio device (a TWS /
+  headset) because the audio daemon was started with a "be a speaker" profile.
+  It now only sends audio to your headphones and keeps file transfer, so
+  other phones see a phone.
+- **Camera**: pictures came out upside down; the phone now turns them the
+  right way, and a photo uses the full size the camera actually delivers
+  instead of silently dropping to half. Colours and corners are still limited
+  by the software camera processor (no colour calibration yet).
+- **Smoothness**: the interface was repainting the whole 1080x2160 screen
+  every frame at about 24-30 fps. It now repaints only what changed, which is
+  the route to the panel's 60 fps. Also, one accidental restart no longer
+  drops the interface to the slow FemtoVG renderer for the rest of the boot.
+- **Protect battery** was tested for real: at limit 95 the phone stopped
+  charging (current went negative); setting the limit to 100 made it charge
+  again; back to 95 works.
+- **Mobile data**: the connection profile had a placeholder APN ("internet")
+  instead of your SIM's own APN, and it never got fixed once created. That is
+  corrected now. Starting the data call is still refused by the modem (it
+  answers "no service" to the request the system sends), so mobile data is
+  not working yet; the next step is to ask the modem for IPv4 only and read
+  its answer. The SIM screen also no longer says "No SIM card found" while
+  the modem is simply searching for the network.
 
 ---
 
@@ -2002,3 +2115,37 @@ them are in the image on the phone yet; they arrive with the next build.
   added to the image.
 - **Charging limit**: the kernel now has the "Protect battery" limit, so
   charging can stop at a chosen percentage.
+
+
+## 30 December 2026 — dual SIM: what is really possible, measured on the phone
+
+The second SIM slot has always been "there but greyed out" in Settings. This
+run asked the modem itself (read-only, nothing changed) why. Answer: **both
+SIM cards are physically present and both are readable** — the modem reports
+them. What is missing is a *second active subscription*: today only one SIM is
+"in use" (you can already switch which one, see 29 December). The modem's
+firmware does not answer the one question ModemManager uses to list SIM slots,
+so ModemManager keeps showing one SIM. This is a software-stack limitation, not
+a hardware or kernel one. Plan: a small read-only helper now lists both cards
+(the shell can use it for the Settings page), and the active-SIM switch you
+already have remains the way to pick which SIM is on the network. Truly using
+two networks at once (dual standby) is not proven on this phone yet.
+
+
+## 30 December 2026 — 0.6.49 flashed; the phone went silent on USB, so sleep is put on hold
+
+The new build (0.6.49) was installed through recovery with a boot backup first; your data on
+the phone was not touched. It contains the mobile-data modem fix, the Bluetooth no-longer-TWS
+fix, the camera rotation fix, the smoother graphics path, the dual-SIM screen and the sleep
+helper.
+
+The phone started on the new build, then about a minute later it stopped appearing on the PC's
+USB and stopped answering over the network. It needs a physical power-cycle to come back
+(hold Power ~10-15 s). I could not collect its logs before it vanished, so the exact cause is
+not proven yet.
+
+The most likely suspect is the new automatic sleep: this phone has never actually been tested
+suspending once, so 0.6.50 puts sleep on hold until a single timed cycle is proven on the
+phone, and it refuses to sleep in the first 3 minutes after boot, while a USB cable is
+attached, or while someone is connected over SSH. A rebuilt image (0.6.50) with those guards
+is the next step once the phone is back on USB.

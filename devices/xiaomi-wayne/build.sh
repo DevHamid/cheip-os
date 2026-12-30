@@ -6,7 +6,7 @@
 set -eu
 sh "$2/devices/xiaomi-wayne/build/prepare-aports.sh" "$1" "$2"
 pmbootstrap config device xiaomi-wayne
-pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa
+pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa modemmanager libcamera
 # --force, and why it is not optional here.
 #
 # pmbootstrap skips a package when its pkgver-pkgrel is unchanged. Editing
@@ -31,4 +31,10 @@ pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa
 # cached 26.3.x binary from Alpine has pkgrel 0-9, our package pkgrel 100, so
 # apk would prefer ours anyway - --force only removes the doubt, and the
 # package is big enough that a stale build would be expensive to debug.
-pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne postmarketos-initramfs mesa
+# modemmanager is here for the wayne IPA non-mux data path fix (see
+# pmaports/modemmanager/README.md): pkgrel 100 beats Alpine's r0 of the same
+# version, and --force removes the doubt that a cached binary is reused.
+# libcamera is here for the wayne imx486/imx376 camera sensor helpers (see
+# pmaports/libcamera/README.md): pkgrel 100 beats pmaports' r1 of the same
+# pkgver, and --force removes the doubt that a cached binary is reused.
+pmbootstrap -y build --force --arch aarch64 linux-xiaomi-wayne device-xiaomi-wayne postmarketos-initramfs mesa modemmanager libcamera

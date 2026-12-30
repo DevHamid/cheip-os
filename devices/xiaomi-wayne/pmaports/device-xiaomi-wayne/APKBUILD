@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=30
+pkgrel=34
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -89,21 +89,28 @@ source="deviceinfo
 	wayne-audio-route.start
 	wayne-bt-addr.sh
 	wayne-bt-addr.start
+	wayne-bt-profile.sh
+	wayne-bt-profile.start
 	ucm2/Xiaomi/wayne/wayne.conf
 	ucm2/Xiaomi/wayne/HiFi.conf
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
+	imx486.yaml
 	wayne-modem-watch
 	wayne-modem-watch.start
+	wayne-modem-recover
+	wayne-modem-recover.start
 	wayne-modem-modules.conf
 	waydroid-wayne.sh
 	waydroid-wayne.start
 	80-wayne-iio.rules
 	99-wayne-fb.rules
 	cheip-iio
+	cheip-sleep
 	wayne-sim-status
 	wayne-sim-switch
+	wayne-data-up
 	wayne-venus.start
 	$pkgname.post-install
 	$pkgname.post-upgrade
@@ -121,7 +128,7 @@ source="deviceinfo
 	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b02"
 sha512sums="2590b827acd21ced7c97539e705edbe5133a0bca1c54c6dc0b5588126d80703ac49cbf7e91c6efb03f61b508396d3f1fc5bcf08d3abffda3a497bccf5c16f239  30-gpu-a530-firmware.files
 13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
-063a4f0ecfba79d1d47bc7aaf621c3a6314be97b1565ec9e6a0ad19afad6c2ef262da024c7df25292fb18a9d576bec5a060b8c4210125ad292bcc1bf61f7dc82  modules-initfs
+05377c37866800857ad2cc20af7b05545814e59f555e1f0ce296e8a57614a9a3d5897c4f466e067cd9c1b3e2e45844d56ebbdc47b398bb1c5bb5927e299bd8ef  modules-initfs
 0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
 c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad0492ff081365f558f43869ce3226f8180db7a29a177fab74  wpa_supplicant-wlan0.conf
 bbaf694e95f6b703662b1e1039a3f4f69a42c893011b20d212cc603606213a067ac0d0aeb52c206d9ee632a344982d464df86e6c369f87de61c3679b3a6f0bda  wayne-audio-route.sh
@@ -131,22 +138,29 @@ a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468
 2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
 fe27681f889e022abbbd533ac72536fc43d2a7a8a28a972ad06e98d984e55adc185969f727c379b02980112c020774d68f27df434ae2d0f12ec6e32cc2cde2e9  wayne-bt-addr.sh
 bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9cd969eedaa25a94950eaedc4b4400460ea0ada47ff645473  wayne-bt-addr.start
+51560ee91a1f69bf0e0b74d254ac07b89310d8efe252d09af1f649dac0455ae8308a885625935851b63dfba5e390b063c11da0b17e5268e7457cbbb7633f45bd  wayne-bt-profile.sh
+012e7a3d2d2d4c971f5fabc1059bd0deba99b43864107c35280c24f9e22ed2dff2df012e30b297eac495cd0a448b484ffb785f5876b29440c7acff7bed1fc72f  wayne-bt-profile.start
 9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
-1a40c99d6e0c7268ef53eb2773e445cadf55a80c6c9d9b08f0b3a75ee5e7df25320a858f2407e407152bbd6b8aa9fc86bcf9a6a02b062e8ba29b601629ca82a4  shell.env
+199ca05a26d777a761c729889100c3d710061a00cd32b0252cfa30185df4757a19c73949077b62782b0a8467e18b6b2322e483fa56c596d3017d0056fa0c6b38  shell.env
+75d08165d1247d49652b7106ceef6810f5fd193073ea9cd5d31e52d2d0b305093a73f7e36a093450ad3a38c5078b372513cf763443c403a883a1e0a3215f0586  imx486.yaml
 a64b9b61a53f7aa78c6c6da07b66eb95710b0a7635b0cb4f302c027d2774cb159a5d3d4b78af4a332610b37e03afbecccf29b6f95191114d95306bb1771ec6d3  wayne-modem-watch
 4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
+7e97fd832989904daec23f54ce4a681f48278d0e9f98ce8fd91730366a2648d34817490195a33029851cfd7c47b18c3e6762512c0549156808280e7b4b7fbebb  wayne-modem-recover
+2ee41cbfb061310ce2971fc6f5b3cb3dc34786db700fd99282babcc636bd88750b723e48b37a7afb27c315276eb1574bf1f936c1f6e3d7f551d6d0d5d66c06c0  wayne-modem-recover.start
 43a8069038fda4a727c89d286e9748f619770d6e3eebbe10ff12807d72b1060d6eabdbbd2cd2bd1451dd161cd583fd10d8c23db226767052d9b4baf201ec7cc8  wayne-modem-modules.conf
-e8162acf6c95f78f7fad654e68340ea1ff05c693f3bdaeb6de060d6889ff6abb26217df3c5459679b6d541a75b2aaabe86509adabb12c434186ea876c7bcb47a  waydroid-wayne.sh
+a31f518921c522118901552fc3c4105f8dcea6a338b42987fb0ff227c486e5d9cebe1ba8f53002beceb15af8cec3d8bdeb904b5c7ce7db6e08ee23d37b64b1ed  waydroid-wayne.sh
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
 4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
 f49ff2105083542774754f2cdac5f2cde5befcb3fb5da620cf99db836fb9a630b0a0b1c2c788f42ebefbf85ed760eeddb71b285d3a80451f085b47a6132fcfab  99-wayne-fb.rules
 c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
-7a6ed7c80c3e8980f96abad4ea9a56d759b42a1ffc455b48527cd716ed5a1ac8d3b363312a99065ca360115324928de59e7469350532c7c1036b07cc2eb18fdd  wayne-sim-status
-457b67a51cb451baab13794aafff2d8694965927a76dcab9ccc03b8c437659254662073e1b128bb51653cd2993370201cd4747ac6ba47b38d51ea97293fb1a9b  wayne-sim-switch
+369d11297b4e586e1da60c5c5ca00c7721339c2e72f0acdb64590029fed4ea7258dd0b7d8d70f60371745d7ea43e6a64abcb12fb9680c2ccdebe12467a074973  wayne-sim-status
+1499b2b37b696c45874e29f8d732ae12dbb53cc21d58bfacfcf49572083ed14780a37f47f8ecd62a51ccda4b6b18b664b8a40c2a2355edbeff1d09e728a14fe8  wayne-sim-switch
+39c94cdfad0a030db4207da55ba71d373fd0c96f63882959adde03bc734f23a689f242aa4c4f2eaad194a9931d0235154dd6aff3c2a7e433ddd857963ac0589a  wayne-data-up
+86ffcfe1ae8f9b9379c40da2c92a4dcc61d12d29595f9bdec44ba34bcbc21b3e949aed5d9d480a52dd4118996fe2e3a0f910a72d80c31f6bfae1e89d0d6416d2  cheip-sleep
 45818fac393b154181df5aa130749954313b1de56a5b68f6ce3e08ead0191451887f0518e86d49414dd040362d05d3a7fd4f143577171c02789bd0442c0f5bce  wayne-venus.start
 923c65625a66803ca1ae4a229d013ea25c47c1b298f74b4595625e94a978d47b0da18b71d4c290daad7feab73fe52b97714d1e625804be33501ca643ad52ac36  device-xiaomi-wayne.post-install
-ff9aa1ba36061700c318673319870c34f45d5e2eb9d1debbb0b3a6024ee0f16df3c766b5bd321dfa0abccf0ac94360d8da0b3ecf34a4516c15c5fa52b41c8  device-xiaomi-wayne.post-upgrade
+e4e42c2491bbf59a55dc32d71d022677624d27851c1e23dde279f324c84d130d111c4a6788cf75a23bafd9ac82825f1eb50354fe4ff24e1c3d4af2b07f790683  device-xiaomi-wayne.post-upgrade
 424d328ebc8cf56d2112f687ab4f175cdf97cb8eac37e9390b6aeee87c022c6b97b7ad29cb2a1b955a781df02a88cff900cd1495bbcda9029af86754289fefe4  board-2.bin
 a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py
 1b227ecdce480af4c91442f680c42c6ca60d9c886b3226431a4b55409994971be5ead6cf3d2ff8acab46cb3d18106ca17d8c54e8d5f0ec5f566aa52bf98c8648  venus.mdt
@@ -228,11 +242,36 @@ package() {
 		"$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
 	# Renderer choice: Skia OpenGL (the shell's default renderer now that the
 	# image carries the MR 45483 mesa, which fixes the Adreno 512 glyph-atlas
-	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after one
-	# GPU failure, the CPU after two. See shell.env and
+	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after two
+	# crashes in a row, the CPU after three. One quick restart is tolerated so a
+	# fresh boot stays on Skia. See shell.env and
 	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# The rear main sensor's software-ISP tuning. The image's temp/libcamera
+	# ships tuning files per sensor name but has no imx486.yaml, so the
+	# 12 MP rear main falls back to uncalibrated.yaml, the only file of the
+	# softisp set without a Ccm algorithm - the main lens is the only one
+	# with an uncorrected color cast. Install ours under the same path the
+	# IPAProxy looks at (phone log 2026-12-30, see
+	# research/camera-quality-2026-12-30.md). Drop this file again when
+	# temp/libcamera starts shipping its own imx486.yaml, or apk will hit
+	# a file conflict on upgrade.
+	install -Dm644 "$srcdir"/imx486.yaml \
+		"$pkgdir"/usr/share/libcamera/ipa/softisp/imx486.yaml
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	# UIM self-heal: after an unclean shutdown the firmware can lose its UIM
+	# provisioning sessions (Primary GW "session doesn't exist", USIMs stuck at
+	# 'detected'), leaving ModemManager failed/sim-missing and the phone with
+	# no usable SIM. This one-shot hook re-creates the primary-GW session and
+	# restarts ModemManager if it is stuck; the /etc/local.d start script runs
+	# it at boot (see research/dsds-secondary-session-2026-12-30.md).
+	install -Dm755 "$srcdir"/wayne-modem-recover "$pkgdir"/usr/libexec/cheip/wayne-modem-recover
+	install -Dm755 "$srcdir"/wayne-modem-recover.start "$pkgdir"/etc/local.d/wayne-modem-recover.start
+	# suspend-to-idle for the shell's autosleep (shell/src/ctl_sleep.rs is
+	# gated on this file existing - without it the phone never even tries).
+	# Writes 'freeze' (explicit s2idle), arms the PM660 RTC alarm, uses
+	# wakeup_count. See research/suspend-reachable-analysis.md.
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
 	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
 	install -Dm644 "$srcdir"/wayne-modem-modules.conf "$pkgdir"/etc/modules-load.d/wayne-modem-modules.conf
 	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
@@ -258,6 +297,15 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-bt-addr.sh
 	install -Dm755 "$srcdir"/wayne-bt-addr.start \
 		"$pkgdir"/etc/local.d/wayne-bt-addr.start
+	# Bluetooth is an A2DP SOURCE (phone -> headphones), not a Sink: Alpine's
+	# bluez-alsa-openrc starts bluealsa with "-p a2dp-source -p a2dp-sink",
+	# which makes another phone see this one as a headset/TWS (owner report,
+	# 0.6.47). The boot hook drops the sink profile in /etc/conf.d/bluealsa
+	# (owned by that package, so edited in place) and restarts bluealsa.
+	install -Dm755 "$srcdir"/wayne-bt-profile.sh \
+		"$pkgdir"/usr/libexec/wayne-bt-profile.sh
+	install -Dm755 "$srcdir"/wayne-bt-profile.start \
+		"$pkgdir"/etc/local.d/wayne-bt-profile.start
 	# One owner for wlan0: NetworkManager gets the credentials the standalone
 	# supplicant was using, and the supplicant stops holding the device.
 	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
@@ -293,6 +341,14 @@ package() {
 	# calls it from Settings > Network & internet > SIM.
 	install -Dm755 "$srcdir"/wayne-sim-switch \
 		"$pkgdir"/usr/libexec/cheip/wayne-sim-switch
+	# Mobile data: the modem attaches the default EPS bearer by itself but
+	# refuses a new WDS start ("cm error: no-service"), so NetworkManager's
+	# activation gets no IP config. This helper reads the modem's current WDS
+	# settings and puts the address + default route on the data netdev. The
+	# shell calls it (via cheip-helper data-up) when `nmcli connection up`
+	# fails; the SIM switch calls it after moving the primary-GW session.
+	install -Dm755 "$srcdir"/wayne-data-up \
+		"$pkgdir"/usr/libexec/cheip/wayne-data-up
 	# World-regdomain WCN3990 board file, generated at build time from the
 	# pinned jasmine board-2.bin (see build()). Private install path: device
 	# package owns /usr/share/wayne/ath10k/board-2.bin; the jasmine firmware

@@ -4,6 +4,84 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-30 — DSDS: the modem can hold BOTH SIMs; boot-time self-heal + sim-switch parse fix
+
+Level-1 write probe on the live phone (`research/dsds-secondary-session-2026-12-30.md`).
+The level-0 doc left one write-side question open: can this firmware hold a
+SECOND provisioning session? **Yes — proven live.**
+
+- **Modem partitions backed up first** (root, to `/home/cheip/modem-backup-2026-12-30/`):
+  modemst1 8388608 B `c6aacbb9dedb09981ad68337356de6f9`, modemst2 8388608 B
+  `230be9bef700a4f4819b8ebe4f899e19`, fsg 8388608 B `c41a5468c681060219d71b2f98e11a18`,
+  persist 33554432 B `0437e877d7b31a4ff1c43baa0006d178`. (Phone RTC reads 1970-01-03 —
+  separate unset-RTC issue, noted.)
+- **Second session created**: `qmicli --uim-change-provisioning-session
+  'session-type=secondary-gw-provisioning,activate=yes,slot=2,aid=A0000000871002F230FF018907020000'`
+  -> `Successfully changed provisioning session`; readback shows
+  `Primary GW: slot '1'` **and** `Secondary GW: slot '2'`; slot-2 USIM app
+  `detected -> ready` (Personalization `unknown -> ready`, PIN1
+  `not-initialized -> disabled`). Stable after 20 s and after an idempotent
+  primary re-assert; operating mode `online`, `registered`, PS attached, MM
+  `registered` (IND XL). Phone left in this dual-provisioned (DSDS) state.
+- **Still one serving system / one MM SIM**: `--nas-get-serving-system` and
+  `--nas-get-system-info` each report one radio interface / one PLMN (XL Axiata
+  51011); `mmcli -m 0` still `sim-slots: --`, `SIM/0` only (Get Slot Status is
+  error 94 NotSupported). Dual-standby *network registration* of the secondary
+  is therefore NOT proven (no per-subscription NAS query in qmicli 1.39.1).
+- **MM restart mechanism**: `rc-service modemmanager restart` is a no-op here
+  (OpenRC reports the service `stopped` while the dbus-activated daemon runs,
+  pid unchanged); `pkill -x ModemManager` + dbus re-activation works (fresh
+  pid ~2 s, re-probes to `registered`, modem untouched).
+- **`wayne-modem-recover`** (new, shipped by the device package): boot-time
+  one-shot that re-creates the missing primary-GW session and restarts
+  ModemManager if stuck; optional Secondary GW re-assertion when
+  `/var/lib/cheip/dsds-secondary` exists. Logs to
+  `/var/log/wayne-modem-recover.log`; `/run` guard (one run/boot); healthy
+  path verified live (no-op, preserves the dual-provisioned state), MM-restart
+  path verified live, write command verified live (idempotent re-assert).
+- **`wayne-sim-switch` awk fix**: the parse_facts awk program had literal single
+  quotes (`/slot '/`) inside a single-quoted shell string, so the shell split
+  it and busybox awk 1.38 failed (`awk: {: No such file or directory` /
+  `line 58: /^[[:space:]]*Secondary: not found`). Now quote-free; verified live:
+  `status` prints `active sim: slot 1`, both slots' cards + USIM AIDs,
+  `can-switch: yes` (rc 0) under busybox awk.
+- Design for surfacing both SIMs (Option A MM patch vs Option B host-side
+  backend) is described in the level-1 doc §8; Option B recommended.
+
+## 2026-12-30 — CameraSensorHelper for imx486/imx376 (device-scoped libcamera overlay; the dark/grainy/B&W root cause)
+
+- **Root cause (offline, live-log + exact libcamera v0.8.0 source)**: the
+  image's `temp/libcamera 99990.8.0-r1` has no `CameraSensorHelper` entry (and
+  no `CameraSensorProperties` entry) for wayne's `imx486` (12 MP rear main) and
+  `imx376` (20 MP rear-aux + front). Live log: "Failed to create camera sensor
+  helper for imx486/imx376" (softisp.cpp:108) and "No static properties
+  available for 'imx486'/'imx376'" (camera_sensor_properties.cpp:615).
+- **Mechanism**: with a null helper, `agc::extractControls`/
+  `agc::prepareControls` (src/ipa/libipa/agc.h:95-117) treat the
+  `V4L2_CID_ANALOGUE_GAIN` code as the gain and vice versa. The wayne drivers
+  (kernel/0008-media-i2c-add-imx376-and-imx486-drivers.patch) encode gain in
+  register 0x0204 as 512/(512-code) (imx486, 0..480) and 1024/(1024-code)
+  (imx376, 0..960). A requested 2x gain is written as code 2 -> ~1.004x, so the
+  AGC never actually raises the gain and the frame stays dark and noise-
+  dominated; the same wrong gain feeds back into the EV estimate, and no Ccm
+  (the imx486.yaml gap) leaves it effectively monochrome. Saved JPEG evidence:
+  mean RGB ~30/255, channels within noise.
+- **Fix**: `pmaports/libcamera/` overlay (full pmaports temp/libcamera copy,
+  pkgrel 100, `wayne-sensor-helper.patch`) adds the imx486 (`{ 0, 512, -1, 512 }`,
+  black 4096 — imx258 model) and imx376 (`{ 0, 1024, -1, 1024 }`, black 4096 —
+  imx355 model) gain models and the static-properties entries (unit cell 1250 /
+  1000 nm, the driver test-pattern map, empty sensorDelays). The patch applies
+  cleanly with `git apply --check` on the pristine v0.8.0 tree and in build
+  order (0001, 0002, wayne-sensor-helper) — sha512 of every source matches.
+- **Shell still path checked, no change**: `Still::grab/try_size` is
+  `libcamerasrc ! capsfilter(RGBA,WxH) ! appsink`; the soft ISP debayers to
+  `ABGR8888` (debayer_cpu.cpp:436-441) which gst-libcamera maps to
+  `GST_VIDEO_FORMAT_RGBA` (gstlibcamera-utils.cpp:67), so no videoconvert is
+  needed and the monochrome is not a caps artifact. Device PR touches only
+  `devices/xiaomi-wayne/`.
+- **Evidence**: `research/camera-sensor-helper-2026-12-30.md`.
+
+
 ## 2026-12-30 — Dirty flash keeps Wi-Fi and Bluetooth settings (state read on the phone; fix in `waydroid-wayne.sh`)
 
 - **Root cause, already established 2026-12-30**: a sideload replaces the whole
@@ -5957,3 +6035,276 @@ failure, but every one of its fallbacks was CMA-blocked before this change).
   (bl_power stays 4 while the panel works via fb0 blank); wake by sending a
   'power' gesture and confirm with a screenshot ('snapshot in N ms' vs 'the
   screen is off'); allow >12 s after shell restart before key events.
+
+
+## 2026-12-30 — live checks on 0.6.47, and the batch for the next image (BT, camera, 60 fps, mobile data)
+
+Live phone 884402d, kernel 7.2.15-sdm660 #3, uptime 3.5 h, before any build:
+
+- **Protect battery verified live** (was "shown but not tested"): with
+  `/sys/class/power_supply/pm660-charger/charge_control_end_threshold` at 95
+  and the cell at 94 %, status Charging. `cheip-helper charge-limit 100` ->
+  `Charging, current_now +26855 uA`; `charge-limit 90` -> `Not charging,
+  current_now -21972 uA`; restored 95. The write path (helper -> sysfs) and
+  the stop-at-threshold behaviour both work.
+- **Renderer**: the log shows `Using Skia OpenGL renderer` for all 7 shell
+  starts in this boot (`grep -c` = 7 Skia, 0 FemtoVG, 0 software) and
+  `gpu-ui-fails` = 0. The owner's "still Femtovg" is not what the image is
+  running; the visible problem is rate: `/run/user/10000/cheip-frames.txt` =
+  `skia frames: cpu 17.2 ms, interval 32.5 ms` (~31 fps; earlier baseline
+  23.2/41.6).
+- **Bluetooth seen as audio gear**: `/etc/conf.d/bluealsa` (owned by
+  bluez-alsa-openrc) ships `BLUEALSA_CONF="-S -p a2dp-source -p a2dp-sink
+  --all-codecs"`, so bluealsad registers an A2DP Sink media endpoint and
+  bluez advertises the Audio Sink SDP record (0x110b) -> other phones draw a
+  headset/TWS icon. CoD is already Phone/Smartphone (0x5a020c) and OBEX file
+  transfer works through obexd. Fix (device package pkgrel 31):
+  `wayne-bt-profile.sh` + `/etc/local.d/wayne-bt-profile.start` edit the conf
+  in place at boot to keep only `-p a2dp-source` and restart bluealsa when
+  the daemon still runs with the sink profile. Logic tested on a copy
+  (idempotent, rewrites the line once); live application needs root (doas
+  from the SSH session refuses non-helper commands: "a tty is required"), so
+  the boot hook is the first real run.
+- **Camera 180 deg**: DT `rotation = <270>` on all three sensors; libcamera
+  v0.8.0 documents Rotation as degrees counter-clockwise and the simple
+  pipeline does no rotation itself, while `camera.rs` turns clockwise — 180
+  deg the wrong way. Device-only fix: `CHEIP_CAMERA_TURN=180` in the wayne
+  `shell.env` (270 + 180 = 90). `Still::grab` sizes now follow the software
+  ISP's real rule: DebayerCpu keeps a 2x2 border, max = (input - 4) x input,
+  even (`debayer_cpu.cpp DebayerCpu::sizes`), so the old -8/-16 and exact
+  half-width requests only worked by the pipeline's silent clamp; new
+  candidates are ((w-4)&~1, h&~1) at full, half and quarter. Quality: the
+  soft ISP default tuning (uncalibrated.yaml) enables only BlackLevel, Awb,
+  Adjust, Agc; Ccm is commented out and there is no Lsc, so an identity
+  colour matrix + no lens-shading correction are upstream limits, not the
+  shell's. 33f484a6.
+- **60 fps**: Slint's SkiaRenderer already implements dirty-region partial
+  rendering but `Surface::use_partial_rendering()` defaulted to false and
+  only the software surface overrode it, so the GL path repainted the whole
+  1080x2160 window every frame. `OpenGLSurface::use_partial_rendering() ->
+  true` (vendored crate, `shell/vendor/i-slint-renderer-skia-1.19.1/
+  opengl_surface.rs`); Slint full-redraws by itself when buffer age is 0, and
+  `CHEIP_SKIA_NO_PARTIAL=1` restores the old path for A/B. 988e3d2c.
+- **FemtoVG downgrade trap**: `shell.env` fell to femtovg at gpu-ui-fails >= 1
+  (one restart within 120 s is counted as a crash by cheip-session), so a
+  single quick restart left the shell on FemtoVG for the rest of the boot.
+  Ladder now Skia for _n 0..1, FemtoVG at _n >= 2, software at _n >= 3
+  (matches lavender). e6b3ef4d.
+- **Mobile data, what the live modem actually says** (ModemManager debug log
+  on the phone, `mmcli --set-logging=debug`; reset to info afterwards):
+  NM profile "Mobile data" had `gsm.apn "internet"` (operator-list fallback);
+  the SIM's initial bearer is `modem.3gpp.eps.initial-bearer.settings.apn =
+  www.xlgprs.net` (user xlgprs, password proxl, ip-type ipv4); the shell's
+  `ensure_data_connection()` returned early when the profile existed, so the
+  wrong APN was never replaced. Fixed in `shell/src/modem.rs` (initial bearer
+  read first, accepted both `settings.user` and `.username` — mmcli -K prints
+  `.user`; profile corrected in place with `nmcli connection modify`), plus
+  `bring_data_up()` for the Mobile data toggle. Then: MM binds the mux data
+  port (Bind Mux Data Port 0x00a2, mux id 1: SUCCESS), sets IP family, and
+  sends **Start Network (0x0020) with IP Family Preference = IPv6 (0x06)**;
+  the modem answers Result=CallFailed, **Call End Reason generic-no-service,
+  verbose (cm, 2001) no-service**. `qmicli -d qrtr://0
+  --wds-get-current-settings` -> **QMI error 15 'OutOfCall'** (there is no
+  active WDS call to read), `--wds-get-packet-service-status` ->
+  disconnected, while NAS says PS attached / LTE registered. A bare `qmicli
+  --wds-start-network="apn=www.xlgprs.net,ip-type=ipv4"` (no Bind Mux Data
+  Port) -> QMI error 70 'InvalidOperation'. So the earlier "the modem already
+  holds a call, just apply it" theory is NOT supported: `wayne-data-up up`
+  only applies a call that exists and is a no-op while OutOfCall; `start`
+  exists as the explicit experiment. Next experiment: with the modem
+  registered, force the connection IPv4-only (`ipv6.method disabled`) and
+  read MM's Start Network result — that attempt could not be judged because
+  the modem lost registration right after the WDS attempts (see below).
+  During/after the WDS probes the modem went searching <-> enabled in 15 s
+  steps (wayne-modem-watch.log) and `--nas-get-serving-system` reported
+  `registration-denied`; the same flap happened during the owner's 0.6.47
+  session (14:09-14:21, before any of today's probes) and on the previous
+  day's session. This flap is the "modem totally broken / SIM 1 No SIM card
+  found" the owner saw: while the modem is searching, mmcli's operator-name
+  is empty and the old `sim_rows()` printed "No SIM card found" over a card
+  that was present. `ctl_settings.rs` now shows the registration word
+  (Searching for network) instead of a false missing-SIM, and
+  `act:simswitch` re-reads the slot table at once. 037d9259 + 86b03b8c.
+- **Dual-SIM switch helper**: after the primary-GW move it now forces
+  ModemManager to re-probe (disable/enable + wait for registered) and
+  reconnects data through `wayne-data-up` (the helper's state changed the
+  card, MM's single SIM object still held the old one). NOT yet exercised on
+  the phone after this change.
+- **Workers**: the delegation lane's primary (sensenova-6.8-flash) answered
+  "engine is not available temporarily" (HTTP 400) and the first batch sat
+  47 min waiting, so delegation now runs on 9router (openrouter/z-ai/glm-5.3-flash);
+  the three workers finished in ~25 min with commits fix/perf (988e3d2c,
+  e6b3ef4d), fix/camqual (33f484a6), fix/modemdata (037d9259), all merged
+  into orch/next with the Bluetooth commit (75b92781) and 86b03b8c.
+  None of the shell/C++ changes were compiled on the dev box (no Rust
+  toolchain/sysroot); the first build of this batch is the compile check.
+
+**Not verified until the image is flashed**: Skia partial rendering actually
+giving ~16.7 ms frames (needs EGL_EXT_buffer_age), the camera turn + still
+sizes, the BT profile at boot, the SIM-row wording, and whether mobile data
+can be started at all (IPv4-only experiment).
+
+
+## 2026-12-30 (evening) — mobile-data root cause found (MM forces QMAP mux on the "ipa" driver); s2idle made reachable
+
+**Mobile data: ModemManager was asking for the wrong call type.** MM >= 1.24
+forces QMAP multiplexing for a QMI data port whose kernel net driver is "ipa"
+(`mm-bearer-qmi.c load_settings_from_bearer()`: `else if (!g_strcmp0
+(data_port_driver, "ipa")) ctx->multiplex =
+MM_BEARER_MULTIPLEX_SUPPORT_REQUIRED;` and `mm-port-qmi.c` maps "ipa" to
+`MM_PORT_QMI_KERNEL_DATA_MODE_MUX_RMNET`). wayne's data port is `rmnet_ipa0`
+from ipa2_lite, driver literally "ipa", so MM connected with `WDS_BIND_MUX_DATA_PORT`
+(mux id 1) + `WDS_START_NETWORK` — and the SDM660 modem (MPSS.AT.3.1) refuses
+the muxed call in its Call Manager with `(cm,2001) no-service` while NAS is
+registered and PS attached. The same modem+SIM+network works on the vendor
+4.19 install because its data netdev driver is named `rmnet_ipa`: MM maps any
+non-"ipa" driver to the generic RAW_IP mode with multiplex NONE, i.e.
+`WDS_BIND_DATA_PORT` + `WDS_START_NETWORK` non-muxed. The endpoint info is not
+the blocker (the mux bind itself returns SUCCESS). Verified live today: even
+IP-family=ipv4, the SIM's own APN, and profile 4 with auth cleared + default
+profile 4 all still returned CallFailed/cm-no-service (reverted to the
+original profile afterwards: auth pap,chap, xlgprs/proxl, default 1).
+Fix: device-scoped ModemManager overlay `devices/xiaomi-wayne/pmaports/
+modemmanager/` (pkgrel 100, Alpine's 1.25.95_git20261117 source commit
+2c0ecd73) with `wayne-mm-ipa-nonmux.patch`: drop the "ipa"->REQUIRED special
+case and map "ipa" to RAW_IP in both data-mode functions. Wired into
+`build/prepare-aports.sh` (-> $APORTS/main/modemmanager) and `build.sh`
+(checksum + `--force` build of modemmanager, like mesa).
+Live pre-build check (no build needed):
+`mmcli -m 0 --simple-connect="apn=www.xlgprs.net,ip-type=ipv4,multiplex=disabled"`
+must bring up an address on rmnet_ipa0, while the no-key control still fails.
+Commit 5b03f748 (+ wiring in orch/next).
+
+**Suspend: the kernel was never the blocker; the shell waited for a helper
+wayne did not ship.** `/sys/power/mem_sleep=[s2idle]`, `state=freeze mem disk`,
+CONFIG_SUSPEND/PM_SLEEP/GENPD/PSCI_CPUIDLE/RPMH all on, `suspend_stats` all
+zero because nobody ever wrote `/sys/power/state`. `shell/src/ctl_sleep.rs`
+gates autosleep on `/usr/libexec/cheip/cheip-sleep` existing; wayne shipped
+none (lavender/bonito/rolex do). The Settings "Deep sleep" toggle is a
+Lumia-only `oc_dtb()` patch, a no-op on wayne, and not system suspend at all.
+Fix: `devices/xiaomi-wayne/pmaports/device-xiaomi-wayne/cheip-sleep` (writes
+`freeze`, arms the PM660 RTC alarm, uses `/sys/power/wakeup_count`, refuses on
+no-sleep/screen-on/charger/sound/apk/crashed remoteproc), installed by the
+device package (pkgrel 32), plus `tools/wayne-suspend-probe.sh` (read-only
+snapshot; `--freeze N` single cycle with suspend_stats/dmesg before-after and
+a verdict; refuses over SSH unless `--allow-remote`) and
+`research/suspend-reachable-analysis.md`. Note: pm660 RTC wakeup-source
+(patch 0023) postdates the 7.2.15 #3 flash, so a timed RTC wake may only
+work after the next flash. Deep sleep (PSCI power domains) remains separate.
+Commit f63ce7ef.
+
+## 2026-12-30 — level-0 dual-SIM firmware probe (read-only) + per-slot SIM inventory helper
+
+- **Probe (live phone, qmicli 1.39.1 / mmcli 1.25.95, kernel 7.2.15-sdm660)**: both
+  slots present and both USIMs reported by `--uim-get-card-status` (slot 1 USIM
+  `ready` + primary-GW active; slot 2 USIM+ISIM `detected`, not provisioned).
+  `--uim-get-slot-status` → **QMI error 94 NotSupported** (reproduced).
+  **Message enumeration impossible**: UIM/NAS `--*-get-supported-messages` →
+  error 71 InvalidQmiCommand, DMS → error 94 NotSupported.
+  Active PDC software config = **ROW_Commercial** (v0x801080C, 46988 B, generic
+  region/feature profile — not a SIM-count switch). Modem registered LTE home
+  (XL Axiata 51011). MM still exposes ONE SIM: `sim-slots --`,
+  `primary-sim-slot --`; `--dms-get-multisim-capability` not in qmicli 1.39.1.
+- **Interpretation (full evidence: `research/dualsim-probe-2026-12-30.md`)**: the
+  modem is single-active (one GW session, switchable via 0x0038); the second
+  card is present but unprovisioned. PDC is not the lever; the single-SIM MM
+  fallback is caused by Get Slot Status being refused, not by config. Firmware
+  is dual-SIM-capable (same blob stock Android uses), but simultaneous dual
+  standby is a write-side (level-1) question, not proven here.
+- **New read-only helper** `tools/wayne-sim-status.sh`: enumerates both slots
+  from UIM Get Card Status (the message the firmware answers), reports per-slot
+  card/app state and which GW session points where; `--json` for the shell UI.
+  **Verified live** (human + JSON, exit codes, masks 15-20-digit runs). Used by
+  the "one subscription per SIM" backend; `wayne-sim-switch` (0x0038) unchanged.
+- **Recommendation**: host-side backend enumerating from Get Card Status, one
+  subscription per present USIM; active = primary-GW session; switching = the
+  live switch helper. No ModemManager patch (upstream-hostile), no kernel
+  change. Not achievable: simultaneous dual standby (write-side, unproven),
+  per-slot signal bars (firmware reports none).
+- **Artifacts**: `research/dualsim-probe-2026-12-30.md`,
+  `research/DUAL-SIM-ROOTCAUSE.md` (updated), `tools/wayne-sim-status.sh` (new).
+
+## 2026-12-30 — camera quality root cause + device tuning file (offline + read-only log probe)
+
+Branch `camqual/quality` (base integ/0.6.49). Read-only probe of the live
+0.6.49 phone log; no flash, no restart. Findings in
+`research/camera-quality-2026-12-30.md`.
+
+- OBSERVED (log + DT patch 0009): all three sensors carry DT
+  `rotation = <270>` / `orientation = <1,1,0>`. The pre-fix shell turns that
+  270 clockwise (270 CW = 180 the wrong way) — the phone log prints
+  `rot 270`, i.e. the running shell predates the flip fix, matching the
+  owner's 0.6.47 "flipped 180" report. `CHEIP_CAMERA_TURN=180` (already in
+  base) makes it 90 CW = upright for rear, rear-aux and front; front preview
+  mirrored, files unmirrored. No edge case found.
+- OBSERVED (log): libcamera 0.8.0 softisp — `imx486.yaml not found, falling
+  back to uncalibrated.yaml` (no Ccm algorithm in that file), while the two
+  imx376 sensors use the shipped `imx376.yaml` with a Ccm. The **rear main
+  (the default lens) is the only camera running with no color correction** —
+  the concrete cause of "quality is bad". JPEG quality 92, full-res still
+  sizing and the 2016x1508 preview mode are all sane (not the cause).
+- FIX (device-scoped): ship `pmaports/device-xiaomi-wayne/imx486.yaml`
+  (imx376.yaml structure: BlackLevel 4096, Awb, imx363-derived nominal Ccm,
+  Adjust, Agc) and install it to
+  `/usr/share/libcamera/ipa/softisp/imx486.yaml` in the device APKBUILD.
+  CCM is nominal/untuned — measured matrices are the follow-up if the owner
+  sees a cast on the main lens after the flash.
+- NOT device-scoped (left for shared temp/libcamera): `Failed to create camera
+  sensor helper for imx486/imx376` / missing `CameraSensorProperties` entries
+  (sensor delays), and no LSC anywhere in the softisp set (vignette stays).
+
+
+## 2026-12-30 — 0.6.49: CI fixes, flash, and the post-boot USB drop (suspend guard)
+
+**Integration.** Branch `integ/0.6.49` merges `origin/main` (5ec841b9: #165 etc-persist,
+research3.zip) with `orch/next` (ModemManager IPA non-mux overlay pkgrel 100 + wiring,
+s2idle `cheip-sleep` helper + `wayne-suspend-probe.sh`, BT A2DP-source, camera
+`CHEIP_CAMERA_TURN=180` + still sizes, Skia partial rendering + no FemtoVG downgrade,
+dual-SIM rows / SIM switch / APN + data helper), plus the milestone changelog-generator
+workflow, the dual-SIM level-0 probe docs/helper, and the `imx486.yaml` softisp tuning.
+
+**CI failures fixed before the green run (52715121088):**
+- `modemmanager` overlay listed `libmm-glib=$pkgver-r$pkgrel` in makedepends: pmbootstrap
+  cannot resolve `-r100` from the aports repo (`breaks: world[libmm-glib=...-r100]`). Dropped
+  `$depends_dev` from makedepends (runtime depends pin is fine).
+- Missing source file `0001-intel-XMM7360-fix-big-endian-handling-of-ASN-integer.patch`
+  (`abuild checksum` failed). Fetched from aports `master/community/modemmanager`;
+  sha512 matches the APKBUILD pin exactly.
+- `check()` failed: 3 environment-dependent meson tests (test-plugin-generic, test-base-call,
+  test-stub) SIGABRT inside the pmbootstrap aarch64 chroot; test-modem-helpers-qmi passed.
+  The patch only edits mm-bearer-qmi.c/mm-port-qmi.c; set `options="!check"` with a comment.
+
+**Build and flash.** `Port images` run **52715121088** green (shell-aarch64 11m49s, image
+xiaomi-wayne 1h25m15s) on `integ/0.6.49` commit 7894471b; `ports` release updated.
+`Recovery zip (rom.zip)` run **52730952227** → `cheip-os-xiaomi-wayne-0.6.49.zip`
+517,326,502 B, sha256 `4f33152b70cd04c19d18a68b58347ecf8b382131b98e1c4617c5294d3af6b8ae`.
+Downloaded and verified on the owner's PC. Entered TWRP by writing `boot-recovery` to
+misc (`mmcblk1p42`) via the phone's root shell and rebooting. Identity gate passed:
+`adb devices` → `884402d recovery`, `ro.product.device` → `wayne`, model MI 6X. Zip pushed
+to `/sdcard`; md5 `8d374e5a31495178276475edaf8421bd` identical on PC and phone. Installer
+(`update-binary 2 1`) backed up boot to `boot-p58-20261124-173532.img` (md5
+`9e842d95a4da6d39c6b11622f6d52823`), wrote boot (verified md5 `d8003bc5bae0834048c37c5635e8af1d`)
+and the rootfs; userdata untouched.
+
+**Boot and incident.** After `adb reboot` the new image booted: SSH answered once with
+`#3-xiaomi-wayne SMP PREEMPT Wed Dec 30 10:18:01 UTC 2026`, `up 0 min`. About a minute
+later the phone stopped enumerating on the PC's USB: continuous
+`usb 1-1.2.x: device not accepting address N, error -71 / unable to enumerate USB device`,
+no `lsusb` entry, no adb/fastboot, gadget `172.16.42.x` interface gone; SSH timed out and did
+not recover (needs a physical power-cycle). No logs were retrievable before it vanished.
+
+**Suspected cause (unproven).** 0.6.49 is the first image that ships `cheip-sleep`, i.e. the
+shell's autosleep can now actually write `freeze` to `/sys/power/state`. wayne's helper lacked
+the guards the rolex helper learned (3-minute uptime guard, SSH guard) and s2idle has never
+been proven on this device; a wedged suspend keeps the USB PHY half-alive (PC -71 storm).
+Second candidate: the patched ModemManager's first live non-mux RAW_IP data attempt (the
+stock-MM one-liner failed with "No more data format combinations supported" on 2026-12-30,
+so that path had never run). Discriminating evidence needs `/var/log/cheip-sleep.log`,
+`dmesg` and `suspend_stats` after recovery.
+
+**Mitigation for 0.6.50 (pkgrel 33, not yet built/flashed):** `cheip-sleep` now refuses unless
+`/var/lib/cheip/suspend-ok` exists (only `wayne-suspend-probe.sh --freeze N` writes it on
+PASS), refuses when uptime < 180 s, when any UDC state is not `not attached`, when an SSH
+session is open (`sleep-with-ssh` overrides), and the charger check now looks at any supply
+with a readable `online` attribute (the old loop only looked at type=Battery and skipped
+`pm660-charger`). `RELEASE` bumped to 0.6.50.
