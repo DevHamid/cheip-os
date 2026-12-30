@@ -547,7 +547,57 @@ version) to check what binds and what it reports.
   (5312 B). The C: and D: copies are identical (C: `logs` is a link to
   D:).
 
-## What failed or is unresolved
+## v29 to v29h: mainline 7.4 packaging and panel-disable tests (2026-12-30)
+
+- Built the mainline 7.4 tree (`linux-mt6765` commit `00bf501d`) with
+  patches 0001 to 0006 in `cheip-os`, using `/home/cheip/build-ml.sh`.
+  Build log `/tmp/ml-build.log`, `EXIT=0`. Image 29 175 816 B, the same
+  size as v27 and v28.
+- Synced `cheip-os/devices/xiaomi-angelican/mainline/` from
+  `cheip-os-doc`. Created `APKBUILD`
+  (`linux-xiaomi-angelican-mainline`, mainline 7.4, GCC) and the config
+  alias `config-xiaomi-angelican-mainline.aarch64`.
+- Patched and compiled variants to isolate the v29 boot loop:
+  - v29: mainline 7.4 patched tree, flashed
+    `boot-mainline-v29.img` (sha256
+    `d1d362da...`). Looped: no USB gadget.
+  - v29b: serial console variant (sha256 `bab77902...`).
+  - v29c: panel disabled (sha256 `ac823d1a...`).
+  - v29d: new drivers disabled plus paneloff dtb (sha256
+    `b0379629...`).
+  - v29e: kernel v28 plus paneloff dtb (sha256 `e4e94d2f...`). Looped
+    like v29d.
+- Extracted the v28 and v29 kernels: identical configs. v28 boots, v29
+  loops. The loop was not the kernel config.
+- v29f: identity repack of v28 via magiskboot. Byte-identical to v28
+  (sha256 `2159943f...`). Flashed; gadget COM11 appeared. The
+  packaging path is sound.
+- v29g: v28 kernel plus paneloff dtb built via magiskboot (sha256
+  `74c85ef5...`). Looped, no gadget. Root cause: the paneloff dtb was a
+  raw standard dtb (magic `d00dfeed`) without the 64-byte Mediatek
+  container header (magic `d7b7ab1e`) that the bootloader unwraps; it
+  also lacked `__symbols__`.
+- v29h: fixed the paneloff dtb. Decompiled the v28 inner dtb, changed
+  `panel@0` (`chipone,icnl9911c`) `status` from `"okay"` to
+  `"disabled"`, kept `__symbols__`, recompiled, re-wrapped in the
+  Mediatek header. Built `boot-mainline-v29h.img` (sha256
+  `67a83d8c464b91e291816115c63be0647fc141e34cac43e9b8cbaf9a61aebd86`).
+  Flashed; gadget COM11 appeared. Disabling the panel did not break boot.
+- The panel driver (patch 0003) and the DSI readback fix (patch 0004)
+  remain in `mainline/`. The panel node is `status = "okay"` in the base
+  DTS; disabling it (v29h) keeps boot alive, so the panel node itself is
+  not the cause of the v29 loop. The loop cause was the dtb container
+  format, now understood.
+- v29h boots to the serial gadget. Display and touch were not re-tested
+  on v29h in this cycle; the panel and touch results from v24 to v28
+  (panel works, touch works) stand for the patched tree.
+- After testing, restored Android 10 plus Magisk by flashing
+  `magisk/patch/new-boot.img`. Verified `sys.boot_completed=1` and
+  `su -c id` returns `uid=0(root)` with context `u:r:magisk:s0`.
+  `ro.product.device=angelican`, `ro.build.version.release=10`.
+- `telefono-angelican` resource and task T-015 released.
+
+
 
 - Cheip OS itself: no Cheip OS image has been built, flashed or booted.
   `device.json` has no `tested` version, `works` is empty and all 21
@@ -602,3 +652,39 @@ version) to check what binds and what it reports.
 - Not verified while writing: live `adb shell getprop ro.product.device`
   (phone disconnected), the full Cheip OS install in `install.json`, and
   any Cheip OS version (none exists yet).
+
+
+## v29i: prerequisites for patch 0005 (chipone touch driver) (2026-12-30)
+
+- Located the 13 dandelion patches that patch 0005 depends on: they live on
+  the `origin/pr-426` branch of cheip-os (`devices/xiaomi-dandelion/kernel/`),
+  not on the working branch. Copied all 13 (plus the dandelion config and
+  uniloader config) into `devices/xiaomi-dandelion/kernel/` so the build
+  instructions in `mainline/README.md` (`for p in .../00*.patch`) work.
+  Applied cleanly on a clean `00bf501d` tree.
+- Found that patch 0005 also needs the ROCKNIX chipone_tddi v3.4.3 base
+  (`drivers/input/touchscreen/chipone_tddi/`, 26 508 lines), which is not
+  in the 13 dandelion patches nor in the mainline base. Extracted it from the
+  patched mainline-kernel tree (where it was staged as a new directory) into
+  `mainline/0000-input-touchscreen-chipone-tddi-rocknix-base.patch` (1 143 663 B).
+  With that base in place, patch 0005 applies cleanly and produces the stock
+  vendor v1.3.17 sources (`cts_plat_mtk_config.h` present, Kconfig
+  "ChipOne TDDI SPI touchscreen"). Verified the full sequence 0000 to 0006
+  applies clean on a fresh tree; 0006 (STK3335) also applied.
+- Updated `mainline/README.md`: build loop now runs 0000 to 0006, and the
+  Contents section documents 0000 as the prerequisite for 0005.
+- Not verified on hardware: this is a build-side change only. No new image
+  was built or flashed; the phone stays on Android 10 plus Magisk.
+
+## Integration v29-v29i prepared for commit (2026-12-30)
+
+- Copied `mainline/0000-input-touchscreen-chipone-tddi-rocknix-base.patch` and the
+  updated `mainline/README.md` from `cheip-os` into `port/xiaomi-angelican/mainline/`.
+- Regenerated `mainline/SHA256SUMS` (12 entries) including `0000`; `sha256sum -c`
+  passes for every file.
+- In `cheip-os`, added `0000` to `source` and `sha512sums` of
+  `devices/xiaomi-angelican/mainline/APKBUILD` and applied 0000..0006 in order in
+  `prepare()` (removed the workaround that ignored 0005's missing-file errors).
+- Verified the full sequence 0000 to 0006 applies cleanly on a fresh tree
+  (`00bf501d`); no image was built or flashed.
+- `device.json` left unchanged: `works` empty, all subsystems in `missing`.

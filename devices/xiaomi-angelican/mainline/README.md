@@ -100,6 +100,7 @@ here; the kernel package notes for them are in
   `hx83102` stay off; `nt36xxx-spi` from the dandelion patches and
   `DRM_PANEL_HELITAI` stay on. The touch driver is built in from the
   patched kernel tree (patch 0005).
+- `0000-input-touchscreen-chipone-tddi-rocknix-base.patch`: adds the ROCKNIX chipone_tddi v3.4.3 driver directory (26 508 lines) under `drivers/input/touchscreen/chipone_tddi/`. Prerequisite for `0005`, which replaces it with the stock vendor v1.3.17 sources. Without this patch, `0005` cannot apply because it is a diff against this base.
 - `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
   (1684 lines) and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It
   goes on top of the 13 dandelion patches. The defconfig is not in the
@@ -199,7 +200,7 @@ the DTB has no `__symbols__` and LK cannot apply the stock overlay.
 cd ~/CheipOS/angelican/mainline-kernel
 for p in /tmp/dand/devices/xiaomi-dandelion/kernel/00*.patch; do patch -p1 < $p; done
 M=~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline
-for p in 0001 0002 0003 0004 0005 0006; do patch -p1 < $M/$p-*.patch; done
+for p in 0000 0001 0002 0003 0004 0005 0006; do patch -p1 < $M/$p-*.patch; done
 cp ~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline/angelican_defconfig ~/CheipOS/angelican/mainline-angelican-out/.config
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 make O=~/CheipOS/angelican/mainline-angelican-out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image mediatek/mt6765-xiaomi-angelican.dtb
