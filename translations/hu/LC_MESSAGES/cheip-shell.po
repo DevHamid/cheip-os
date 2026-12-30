@@ -412,11 +412,11 @@ msgstr "Detox"
 
 #: shell/ui/detox.slint:198
 msgid "A quiet tablet. One big clock, the apps you choose, calls and messages. Nothing else."
-msgstr "Nyugalmi mód. Eszköz: tablet. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
+msgstr "Nyugalmi mód a táblagépen. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
 
 #: shell/ui/detox.slint:198
 msgid "A quiet phone. One big clock, the apps you choose, calls and messages. Nothing else."
-msgstr "Nyugalmi mód. Eszköz: phone. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
+msgstr "Nyugalmi mód a telefonon. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
 
 #: shell/ui/detox.slint:232 shell/ui/settings.slint:511 shell/src/ctl_settings.rs:739
 msgid "Apps"
@@ -448,11 +448,11 @@ msgstr "Éjjeli óra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the tablet lying on its charger"
-msgstr "Éjjeli óra fekvő nézetben. Eszköz: tablet (töltőn)"
+msgstr "Éjjeli óra fekvő nézetben, amikor a táblagép töltőn van"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the phone lying on its charger"
-msgstr "Éjjeli óra fekvő nézetben. Eszköz: phone (töltőn)"
+msgstr "Éjjeli óra fekvő nézetben, amikor a telefon töltőn van"
 
 #: shell/ui/detox.slint:306
 msgid "Start Detox"
@@ -720,11 +720,11 @@ msgstr "Bejelentkezés"
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this tablet. Mail talks only to your mail server, and only while the app is open."
-msgstr "A jelszó csak ezen az eszközön marad: tablet.Csak a levelezőszervereddel kommunikál, amíg az app nyitva van."
+msgstr "A jelszó ezen a táblagépen marad. Az E-mail alkalmazás csak a levelezőszervereddel kommunikál, és csak akkor, amikor meg van nyitva."
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this phone. Mail talks only to your mail server, and only while the app is open."
-msgstr "A jelszó csak ezen az eszközön marad: phone.Csak a levelezőszervereddel kommunikál, amíg az app nyitva van."
+msgstr "A jelszó ezen a telefonon marad. Az E-mail alkalmazás csak a levelezőszervereddel kommunikál, és csak akkor, amikor meg van nyitva."
 
 #: shell/ui/mail.slint:160
 msgid "New mail"
@@ -824,11 +824,11 @@ msgstr "Napló"
 
 #: shell/ui/main.slint:46
 msgid "What the tablet is doing, updated every few seconds"
-msgstr "Tevékenységnapló: tablet · folyamatban, néhány másodpercenként frissül"
+msgstr "A táblagép aktuális tevékenysége, néhány másodpercenként frissítve"
 
 #: shell/ui/main.slint:46
 msgid "What the phone is doing, updated every few seconds"
-msgstr "Tevékenységnapló: phone · folyamatban, néhány másodpercenként frissül"
+msgstr "A telefon aktuális tevékenysége, néhány másodpercenként frissítve"
 
 #: shell/ui/main.slint:124 shell/ui/settings.slint:551 shell/ui/splash.slint:74
 msgid "Cheip OS"
@@ -872,11 +872,11 @@ msgstr " elkészült"
 
 #: shell/ui/main.slint:1096
 msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
-msgstr "Indítsd újra az eszközt: tablet a frissítés befejezéséhez. Az alkalmazások és az adatok megmaradnak."
+msgstr "A frissítés befejezéséhez indítsd újra a táblagépet. Az alkalmazásaid és az adataid megmaradnak."
 
 #: shell/ui/main.slint:1096
 msgid "Restart the phone to finish the update. Your apps and data stay as they are."
-msgstr "Indítsd újra az eszközt: phone a frissítés befejezéséhez. Az alkalmazások és az adatok megmaradnak."
+msgstr "A frissítés befejezéséhez indítsd újra a telefont. Az alkalmazásaid és az adataid megmaradnak."
 
 #: shell/ui/main.slint:1101
 msgid "Later"
@@ -1364,7 +1364,7 @@ msgstr " MB, Android "
 
 #: shell/ui/screens.slint:752
 msgid "Memory and swap"
-msgstr "Memória és lapozóterület"
+msgstr "Memória és lapozófájl"
 
 #: shell/ui/screens.slint:752 shell/ui/screens.slint:1575 shell/ui/screens.slint:1636
 msgid "Memory"
@@ -1552,11 +1552,11 @@ msgstr "Eltávolítás: "
 
 #: shell/ui/screens.slint:1875
 msgid "The app and all its data are removed from the tablet. You can install it again from the Store."
-msgstr "Az alkalmazás és minden adata törlődik. Eszköz: tablet. Az Áruházból újratelepítheted."
+msgstr "Az alkalmazás és minden adata törlődik a táblagépről. Az alkalmazást újratelepítheted az Áruházból."
 
 #: shell/ui/screens.slint:1875
 msgid "The app and all its data are removed from the phone. You can install it again from the Store."
-msgstr "Az alkalmazás és minden adata törlődik. Eszköz: phone. Az Áruházból újratelepítheted."
+msgstr "Az alkalmazás és minden adata törlődik a telefonról. Az alkalmazást újratelepítheted az Áruházból."
 
 #: shell/ui/screens.slint:2020
 msgid "Let go to put it on the home"
@@ -1660,7 +1660,7 @@ msgstr "Fiók hozzáadása"
 
 #: shell/ui/settings.slint:373
 msgid "Email or username"
-msgstr "E-mail-cím vagy felhasználónév"
+msgstr "E-mail vagy felhasználónév"
 
 #: shell/ui/settings.slint:379
 msgid "Server address"
@@ -2060,7 +2060,7 @@ msgstr "Automatikus képernyőforgatás"
 
 #: shell/ui/settings.slint:723
 msgid "Apps turn with the tablet, the home stays upright"
-msgstr "Forgatás az eszközzel együtt. Eszköz: tablet; a kezdőképernyő álló marad"
+msgstr "Az alkalmazások együtt fordulnak a táblagéppel, a kezdőképernyő álló marad"
 
 #: shell/ui/settings.slint:723 shell/src/ctl_settings.rs:758 shell/src/ctl_settings.rs:758
 msgid "Apps turn with the phone, the home stays upright"
@@ -2172,11 +2172,11 @@ msgstr "Az utolsó töltés óta"
 
 #: shell/ui/settings.slint:796
 msgid "Use the tablet on battery for a while to see the apps here"
-msgstr "Használd ezt az eszközt: tablet egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
+msgstr "Használd a táblagépet egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
 
 #: shell/ui/settings.slint:796
 msgid "Use the phone on battery for a while to see the apps here"
-msgstr "Használd ezt az eszközt: phone egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
+msgstr "Használd a telefont egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
 
 #: shell/ui/settings.slint:813 shell/ui/settings.slint:815 shell/src/controller.rs:331
 msgid "Battery Saver"
@@ -2288,11 +2288,11 @@ msgstr "Indításkor készen áll"
 
 #: shell/ui/settings.slint:958
 msgid "Android starts by itself after the tablet turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr "Eszköz: tablet Bekapcsol, majd alvó állapotba lép. Az első Android-alkalmazás körülbelül egy perc helyett másodpercek alatt nyílik meg, de az Android lefoglalja a memóriát"
+msgstr "A táblagép bekapcsolásakor az Android automatikusan elindul, majd alvó módba lép. Így az első Android-alkalmazás nagyjából egy perc helyett néhány másodperc alatt megnyílik, de az Android továbbra is memóriát foglal"
 
 #: shell/ui/settings.slint:958
 msgid "Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr "Eszköz: phone Bekapcsol, majd alvó állapotba lép. Az első Android-alkalmazás körülbelül egy perc helyett másodpercek alatt nyílik meg, de az Android lefoglalja a memóriát"
+msgstr "A telefon bekapcsolásakor az Android automatikusan elindul, majd alvó módba lép. Így az első Android-alkalmazás nagyjából egy perc helyett néhány másodperc alatt megnyílik, de az Android továbbra is memóriát foglal"
 
 #: shell/ui/settings.slint:965
 msgid "Cheip Bridge (experimental)"
@@ -2316,7 +2316,7 @@ msgstr "Frissítések keresése"
 
 #: shell/ui/settings.slint:1030
 msgid "Its own folder, removed with it"
-msgstr "Saját mappa, az alkalmazással együtt törlődik"
+msgstr "Saját mappa, amely az alkalmazással együtt törlődik"
 
 #: shell/ui/settings.slint:1030
 msgid "Managed by Android"
@@ -4064,11 +4064,11 @@ msgstr "A felvételhez tartsd lenyomva a mikrofont, a küldéshez engedd el"
 
 #: shell/src/calsync.rs:71
 msgid "Wrong username or password"
-msgstr "Helytelen felhasználónév vagy jelszó"
+msgstr "Hibás felhasználónév vagy jelszó"
 
 #: shell/src/calsync.rs:72 shell/src/ctl_accounts.rs:90
 msgid "This server needs https://"
-msgstr "Ehhez a szerverhez https:// szükséges"
+msgstr "A szerver címét https:// előtaggal add meg"
 
 #: shell/src/calsync.rs:73 shell/src/ctl_accounts.rs:351
 msgid "No calendars found at this address"
@@ -4276,15 +4276,15 @@ msgstr "Távirányító"
 
 #: shell/src/ctl_accounts.rs:81
 msgid "Write the server's address, like cloud.example.org"
-msgstr "Add meg a szerver címét, például: cloud.example.org"
+msgstr "Írd be a szerver címét, például: cloud.example.org"
 
 #: shell/src/ctl_accounts.rs:111
 msgid "Write your email or username"
-msgstr "Add meg az e-mail-címedet vagy a felhasználónevedet"
+msgstr "Írd be az e-mail címedet vagy a felhasználóneved"
 
 #: shell/src/ctl_accounts.rs:118 shell/src/ctl_accounts.rs:390
 msgid "Write the password"
-msgstr "Add meg a jelszót"
+msgstr "Írd be a jelszót"
 
 #: shell/src/ctl_accounts.rs:127
 msgid "This account is already here"
@@ -4308,15 +4308,15 @@ msgstr "A fiók eseményei törlődnek erről a telefonról. A szerveren semmi s
 
 #: shell/src/ctl_accounts.rs:215
 msgid "1 change made on this phone was not sent yet. It will be lost."
-msgstr "Ezen a telefonon 1 olyan módosítás van, amely még nem került a szerverre. El fog veszni."
+msgstr "A telefon még nem küldött el 1 módosítást a szerverre. Ez a módosítás elvész."
 
 #: shell/src/ctl_accounts.rs:216
 msgid "%1 changes made on this phone were not sent yet. They will be lost."
-msgstr "Ezen a telefonon %1 olyan módosítás van, amely még nem került a szerverre. Ezek elvesznek."
+msgstr "A telefon még nem küldött el %1 módosítást a szerverre. Ezek a módosítások elvesznek."
 
 #: shell/src/ctl_accounts.rs:221
 msgid "Remove %1?"
-msgstr "Eltávolítod a következőt: %1?"
+msgstr "Eltávolítod a(z) %1 fiókot?"
 
 #: shell/src/ctl_accounts.rs:227
 msgid "%1 events were not on the server yet. They are back where they were."
@@ -4344,7 +4344,7 @@ msgstr "Jelszó módosítva"
 
 #: shell/src/ctl_accounts.rs:437
 msgid "The password could not be saved, so the account was not added"
-msgstr "Nem sikerült menteni a jelszót, ezért a fiók nem lett hozzáadva"
+msgstr "Nem sikerült menteni a jelszót, ezért a rendszer nem adta hozzá a fiókot"
 
 #: shell/src/ctl_accounts.rs:444
 msgid "Saved passwords are locked. Lock the phone, unlock it and try again"
@@ -4532,7 +4532,7 @@ msgstr "Válassz .ics-fájlt"
 
 #: shell/src/ctl_caldav.rs:200
 msgid "Enter the password again: Settings > Accounts > Change password"
-msgstr "Add meg újra a jelszót: Beállítások > Fiókok > Jelszó módosítása"
+msgstr "Írd be újra a jelszót: Beállítások > Fiókok > Jelszó módosítása"
 
 #: shell/src/ctl_caldav.rs:504
 msgid "Calendar is not installed. Get it again from the Store"
@@ -4976,7 +4976,7 @@ msgstr "Naptárak a Fastmail, iCloud, Nextcloud és más CalDAV-szervereken. Ese
 
 #: shell/src/ctl_settings.rs:819
 msgid "This account is no longer there"
-msgstr "Ez a fiók már nem érhető el"
+msgstr "Ez a fiók már nem elérhető"
 
 #: shell/src/ctl_settings.rs:823
 msgid "Username"
