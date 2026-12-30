@@ -2,19 +2,21 @@
 # wayne-data-up — bring the IPv4 data path up on the Xiaomi Mi 6X (wayne)
 # with the ipa2_lite driver, without asking ModemManager to start a new call.
 #
-# WHY THIS EXISTS (root cause: the modem answers the QMI WDS call with
-# "cm error: no-service" while still registered):
-#   The modem registers and attaches the packet service by itself, using the
-#   SIM's initial (default) EPS bearer — the APN ModemManager shows as
-#   modem.3gpp.eps.initial-bearer.settings.apn (on this card www.xlgprs.net).
-#   The data session therefore ALREADY EXISTS at the modem when MM tries to
-#   connect a bearer, and the modem refuses a second WDS start for the same
-#   subscription with "no-service". What is missing is the IPv4 configuration
-#   on the data netdev (rmnet_ipa0): ModemManager would have applied it had
-#   its bearer connect succeeded, but it never gets that far.
-#   This script reads the modem's CURRENT WDS settings straight over QMI and
-#   applies them to the netdev, then adds the default route. No new call is
-#   started, so the modem is never asked for what it already has.
+# WHAT THE LIVE PHONE SHOWED (2026-12-30, kernel 7.2.15-sdm660):
+#   ModemManager's bearer connect sends QMI WDS Start Network with IP Family
+#   Preference = IPv6 (0x06; from the profile's ipv4v6 setting) and the modem
+#   answers Result=CallFailed, Call End Reason generic-no-service, verbose
+#   (cm, 2001) no-service. `qmicli --wds-get-current-settings` answers QMI
+#   error 15 'OutOfCall' — the modem has NO active WDS call to apply, so an
+#   earlier "the modem already holds a call, just read it" theory is NOT
+#   supported by the live readback. The SIM's initial bearer
+#   (modem.3gpp.eps.initial-bearer.settings.apn = www.xlgprs.net, ip-type
+#   ipv4) only describes the default EPS bearer the firmware attaches with.
+#   This helper therefore only applies a call that really exists: `up` reads
+#   the current WDS settings and, when the modem reports an IPv4 address,
+#   puts it on the netdev + default route (a no-op while OutOfCall). `start`
+#   does a bare qmicli --wds-start-network (Bind Mux Data Port first is done
+#   by ModemManager, not by this script).
 #
 #   It NEVER runs `mmcli --simple-connect`: on this modem the WDS start of
 #   ModemManager's simple-connect asserts the firmware (wayne-live-debug,

@@ -442,9 +442,16 @@ modem.3gpp.operator-name                     : TIM";
 /// (apn, username, password); any of the three may be empty.
 fn sim_bearer(kv: &HashMap<String, String>) -> (String, String, String) {
     let get = |k: &str| kv.get(k).cloned().filter(|v| v != "--").unwrap_or_default();
+    // mmcli -K spells the user key "settings.user" on the live modem (the
+    // ModemManager property is named username, the -K output is not): accept
+    // both, so the credentials are read whichever spelling the version uses.
+    let user = {
+        let u = get("modem.3gpp.eps.initial-bearer.settings.user");
+        if u.is_empty() { get("modem.3gpp.eps.initial-bearer.settings.username") } else { u }
+    };
     (
         get("modem.3gpp.eps.initial-bearer.settings.apn"),
-        get("modem.3gpp.eps.initial-bearer.settings.username"),
+        user,
         get("modem.3gpp.eps.initial-bearer.settings.password"),
     )
 }
@@ -612,7 +619,7 @@ mod apn_tests {
         let kv = super::parse_kv(
             "modem.3gpp.operator-code                       : 51011\n\
              modem.3gpp.eps.initial-bearer.settings.apn      : www.xlgprs.net\n\
-             modem.3gpp.eps.initial-bearer.settings.username : xlgprs\n\
+             modem.3gpp.eps.initial-bearer.settings.user     : xlgprs\n\
              modem.3gpp.eps.initial-bearer.settings.password : proxl\n",
         );
         let (apn, user, pass) = super::sim_bearer(&kv);
@@ -623,7 +630,7 @@ mod apn_tests {
         // a bearer with no credentials (or none read yet): empty, no "--"
         let empty = super::parse_kv(
             "modem.3gpp.eps.initial-bearer.settings.apn : --\n\
-             modem.3gpp.eps.initial-bearer.settings.username : --\n",
+             modem.3gpp.eps.initial-bearer.settings.user     : --\n",
         );
         let (apn, user, _) = super::sim_bearer(&empty);
         assert_eq!(apn, "");
