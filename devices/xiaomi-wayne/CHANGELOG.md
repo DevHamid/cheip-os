@@ -4,6 +4,18 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 30 December 2026 - Wi-Fi and Bluetooth survive an update flash
+
+A "dirty" flash (sideloading the new system image over the old one) used to wipe the
+phone's settings that live on the system partition: after every flash the Wi-Fi
+password had to be typed again and paired Bluetooth devices were forgotten.
+The home folder was already safe on the big storage partition; now the saved
+Wi-Fi networks and the Bluetooth pairings live there too. At every boot the
+phone puts them back where the system looks for them, so after a flash the
+Wi-Fi reconnects on its own and Bluetooth devices stay paired. If anything goes
+wrong doing that, the phone simply falls back to its normal behaviour and asks
+for the Wi-Fi password once — nothing else changes.
+
 ---
 
 ## 29 December 2026 - the next update (0.6.47) is being built with all the fixes

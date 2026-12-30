@@ -103,6 +103,48 @@ if mountpoint -q "$DATA" && [ -d "$HOMEDIR" ] && ! mountpoint -q "$HOMEDIR"; the
 	mount --bind "$HOSTHOME" "$HOMEDIR" 2>/dev/null
 fi
 
+# 3c. Keep Wi-Fi and Bluetooth settings across a dirty flash. A sideload
+#     replaces the whole `system` partition and this image's rootfs is the
+#     nested partition inside it (/dev/loop0p2), so every flash also replaces
+#     /etc and /var: the NetworkManager profiles, the Bluetooth pairing keys
+#     in /var/lib/bluetooth, ssh host keys and /etc/shadow all reset and the
+#     phone looks factory-new on the wireless side (owner report 2026-12-30,
+#     only 'Mobile data.nmconnection' left in system-connections). #151
+#     already moved /home/cheip to userdata (3b above); this does the same
+#     for the two state directories that hold what cannot be re-created from
+#     anything on userdata:
+#       /etc/NetworkManager/system-connections -> $DATA/host-etc/nm-connections
+#       /var/lib/bluetooth                     -> $DATA/host-etc/bluetooth
+#     The content is copied once, while the host-etc copy is still empty, so
+#     a later boot never copies the freshly-reset rootfs copy back over the
+#     good one. The bind replaces the mount point - nothing is moved or
+#     deleted - and if any step fails the rootfs directory simply stays in
+#     place and the boot continues: the flash still works, it just asks for
+#     the Wi-Fi password again. root:root 0700 on the persistent copy so
+#     NetworkManager's 0600 profile files and bluetoothd's key files keep
+#     the permissions they expect.
+persist_dir() {
+	src=$1
+	name=$2
+	[ -d "$src" ] || mkdir -p "$src" 2>/dev/null
+	[ -d "$src" ] || return 0
+	dst="$HOSTETC/$name"
+	mkdir -p "$dst" 2>/dev/null
+	[ -d "$dst" ] || return 0
+	if [ -z "$(ls -A "$dst" 2>/dev/null)" ] && [ -n "$(ls -A "$src" 2>/dev/null)" ]; then
+		cp -a "$src/." "$dst/" 2>/dev/null
+	fi
+	chown root:root "$dst" 2>/dev/null
+	chmod 700 "$dst" 2>/dev/null
+	mountpoint -q "$src" || mount --bind "$dst" "$src" 2>/dev/null
+}
+if mountpoint -q "$DATA"; then
+	HOSTETC="$DATA/host-etc"
+	mkdir -p "$HOSTETC" 2>/dev/null
+	persist_dir /etc/NetworkManager/system-connections nm-connections
+	persist_dir /var/lib/bluetooth bluetooth
+fi
+
 # 4. /data/media/0 - Android's internal storage root.
 #    Waydroid formats /data on first boot but never creates the emulated
 #    storage root, so the Files app shows nothing under internal storage and

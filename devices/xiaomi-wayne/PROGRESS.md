@@ -4,7 +4,30 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
-## 2026-12-27 — GPS: cheip-helper's `modem gps-on` never started a LOC session (card t_9d67cb6a, offline prep)
+## 2026-12-30 — Dirty flash keeps Wi-Fi and Bluetooth settings (state read on the phone; fix in `waydroid-wayne.sh`)
+
+- **Root cause, already established 2026-12-30**: a sideload replaces the whole
+  `system` partition and the rootfs is the nested partition inside it
+  (/dev/loop0p2), so every flash also replaces `/etc` and `/var` — NetworkManager
+  profiles, `/var/lib/bluetooth` pairing keys, ssh host keys, `/etc/shadow`.
+- **State read on the phone (read-only, ssh hop)**: `/etc/NetworkManager/system-connections/`
+  holds only `Mobile data.nmconnection` (root:root 0600, dir 755, not a mount
+  point); `/var/lib/bluetooth` exists root:root 0700 (two adapter subdirs, not
+  readable as cheip); `/var/lib/waydroid/userdata` is mounted (f2fs, mmcblk1p64)
+  and `$DATA/host-etc` does not exist yet — so #151's host-home bind is active
+  but the Wi-Fi/BT state is still flash-fragile.
+- **Fix**: new `persist_dir` helper + block 3c in `waydroid-wayne.sh`, same
+  pattern as host-home (3b): copy once while the userdata copy is empty, then
+  `mount --bind` `/etc/NetworkManager/system-connections` → `$DATA/host-etc/nm-connections`
+  and `/var/lib/bluetooth` → `$DATA/host-etc/bluetooth`, chown root:root / chmod 700 so the 0600
+  profile files keep their perms. Runs after block 3 mounts userdata, before NM
+  starts; every step guarded with `|| return 0` / `2>/dev/null`, so a failed
+  bind leaves the rootfs directory in place and the boot continues.
+- **Verification offline (no local build)**: `sh -n` clean; `persist_dir`
+  exercised with stubbed `mount`/`mountpoint`: missing source dir skipped
+  without a bind, empty source still creates the userdata dir and binds, the
+  persistent copy is never re-copied over once populated, file mode 0600
+  preserved.
 
 Read-only probe on the phone (`7.2.15-sdm660`, uptime 8:23, 2026-12-27 22:54 UTC) plus
 source reading of the shipped helper. Nothing was changed on the device.
