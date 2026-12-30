@@ -137,7 +137,7 @@ I read these values from the tablet with root and adb.
   test (4.9 s, up to three fingers at once) the raw log has 4 down and 4 up,
   tracking ids 0 to 3 without gaps and no phantom pairs; no libinput lag
   warning appeared in that short session. The user confirmed E112: "mucho
-  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. E120a added the MTK MIPI CSI-2 D-PHY node support for MT6768 (patch 0010, three PHY nodes in mt6768.dtsi): phy-11c10000/11c12000/11c14000 bind to mtk-mipi-csi-0-5 and the MIPI syscons stay on clk-mt6768-mipi, without errors in dmesg. E120b adds the MT6768 seninf driver (patch 0011) and wires cam0 (hi846) to CSI0/port 0 and cam1 (gc08a3) to CSI1/port 1: mtk-seninf probes, /dev/media0 and /dev/v4l-subdev0..2 (seninf, hi846, gc08a3) exist and dmesg shows no probe errors. E120c adds the MT6768 CAMSV driver (patch 0012) with camsv0/camsv1 in mt6768.dtsi and links seninf outputs port 4/5 to them; the boot is built (`work-e120c/boot-rmp2103-e120c.img`) but not flashed yet. libcamera is still pending (no /dev/video*), so capture does not work yet.
+  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. E120a added the MTK MIPI CSI-2 D-PHY node support for MT6768 (patch 0010, three PHY nodes in mt6768.dtsi): phy-11c10000/11c12000/11c14000 bind to mtk-mipi-csi-0-5 and the MIPI syscons stay on clk-mt6768-mipi, without errors in dmesg. E120b adds the MT6768 seninf driver (patch 0011) and wires cam0 (hi846) to CSI0/port 0 and cam1 (gc08a3) to CSI1/port 1: mtk-seninf probes, /dev/media0 and /dev/v4l-subdev0..2 (seninf, hi846, gc08a3) exist and dmesg shows no probe errors. E120c adds the MT6768 CAMSV driver (patch 0012) with camsv0/camsv1 in mt6768.dtsi and links seninf outputs port 4/5 to them: the E120c boot is flashed, both camsv bind to `mtk-camsv-isp`, `/dev/video0` and `/dev/video1` exist as their streams and `/dev/v4l-subdev0..4` are seninf, hi846, gc08a3, camsv0 and camsv1. libcamera is still pending, so capture does not work yet.
 
 ## What I tried
 
@@ -288,9 +288,9 @@ and in the APKBUILD.
   opened in E111 ("recents: picture of camera 2000x1200") but there is no
   mainline camera driver yet; the user reported it does not work. E118 to
   E120b made both sensors, the CSI-2 PHYs and seninf probe (patch 0011,
-  /dev/media0 and three subdevs); E120c adds the CAMSV driver (patch 0012,
-  boot built but not flashed). libcamera is still missing, so capture does
-  not work.
+  /dev/media0 and three subdevs); E120c adds the CAMSV driver (patch 0012),
+  flashed and probed: /dev/video0/1 and five subdevs. libcamera is still
+  missing, so capture does not work.
 - USB networking (E110) works over IPv6 link-local, with no DHCP server on the
   tablet, the ACM console untested (0660 root:dialout on the host) and a
   cosmetic `write error: Invalid argument` when configfs is mounted.

@@ -32,7 +32,7 @@ Patches in this folder, applied in order:
 | `0009-media-i2c-gc08a3-endpoint-without-remote.patch` | Let gc08a3 parse its endpoint without an available remote until seninf is ported (E119) |
 | `0010-phy-mediatek-mipi-csi-0-5-add-mt6768.patch` | Add the MT6768 compatible to the MIPI CSI-2 D-PHY driver so CSI0/1/2 probe (E120) |
 | `0011-media-platform-mediatek-add-mt6768-seninf.patch` | MT6768 seninf driver (4 inputs, 4 MUX, 8 CAM mux): probes as mtk-seninf and registers /dev/media0 with the seninf, hi846 and gc08a3 subdevs (E120b) |
-| `0012-media-platform-mediatek-add-mt6768-camsv.patch` | MT6768 CAMSV pass-through capture engine (camsv0/camsv1, CONFIG_MTK_CAMSV); built in E120c, not flashed yet |
+| `0012-media-platform-mediatek-add-mt6768-camsv.patch` | MT6768 CAMSV pass-through capture engine (camsv0/camsv1, CONFIG_MTK_CAMSV); probed in E120c: /dev/video0/1 and subdevs 0..4 |
 
 The stock tree is Android 11, kernel 4.14.186. Realme's `ro.boot.hardware` says
 `mt8786` and `ro.board.platform` says `mt6768`, so the mainline work follows

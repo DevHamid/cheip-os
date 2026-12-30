@@ -1939,6 +1939,14 @@ estan en `datos/`, fuera de git). Resumen:
   (0x1a050000, IRQ 258) y camsv1 (0x1a051000, IRQ 259) en mt6768.dtsi y
   los enlaces seninf port 4/5 (MUX0/MUX1) -> camsv0/camsv1 en el DTS de
   la placa. Config CONFIG_MTK_CAMSV=y (VIDEOBUF2_*=y). Kernel E120c
-  compilado: boot work-e120c/boot-rmp2103-e120c.img (sha256 93403a70...,
-  Image a749e271..., dtb 9977a664...). Sin flashear: la tablet no estaba
-  conectada. Reporte reportes/2026-12-30-camaras-camsv-e120c.md.
+  (boot work-e120c/boot-rmp2103-e120c.img, sha256 93403a70..., Image
+  a749e271..., dtb 9977a664..., kernel 7.4.0-rc6-next #39) flasheado en
+  la tablet: 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp
+  (IRQ 260/261, scratch buffer, out_mode 0); /dev/video0 y /dev/video1
+  (streams de camsv0 y camsv1), /dev/media0 y /dev/v4l-subdev0..4
+  (1a040000.seninf, hi846 2-0020, gc08a3 4-0031, 1a050510.camsv,
+  1a051510.camsv); seninf e hi846 siguen bien. dmesg sin errores de
+  probe de camara. Sin captura: la tablet no tiene media-ctl/v4l2-ctl/
+  yavta y falta libcamera. Reporte
+  reportes/2026-12-30-camaras-camsv-e120c.md; datos en
+  datos/2026-12-30-e120c-camsv-probe/. Tablet en Cheip OS E120c.

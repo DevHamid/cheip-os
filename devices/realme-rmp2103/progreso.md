@@ -26,7 +26,7 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 | Camaras: sensores | E118 | Identificar en Android vivo los sensores, buses, MCLK, GPIO y reguladores | Trasera hi846a_mipi_raw (id 0x4608) en i2c2, 4 lanes, 24 MHz, reset GPIO97; frontal gc08a3b_mipi_raw (id 0x8a3) en i2c4, 4 lanes, 26 MHz, reset GPIO102; MCLK GPIO99/100; vcama1/vcama2, vcamd y vcamio. Mainline tiene drivers hi846/gc08a3 pero desactivados; falta host MTK de camara y libcamera | datos tomados |
 | Camaras: probe | E119 | Activar media/sensores y anadir cam0/cam1 al DTS; diagnosticar el timeout de i2c2/i2c4 y el endpoint de gc08a3 | Causa del timeout: i2c2/i2c3/i2c4 tienen la ventana del AP en base+0x100 (ch_offset_default en el dtbo); parche 0008 anade mediatek,ch-offset y 0007 lo pone en el dtsi. Parche 0009 relaja el endpoint de gc08a3. Kernel E119e: hi846 lee chip id 08 46 (4 lanes) y gc08a3 queda enlazado; IRQ 107/109 cuentan. Sin /dev/v4l-subdev, falta seninf/CAMSV y libcamera | sensores probados; captura pendiente |
 | Camaras: PHY CSI-2 | E120a | Compatible MT6768 en phy-mtk-mipi-csi-0-5 (parche 0010), tres nodos PHY en mt6768.dtsi (0007) y CONFIG_PHY_MTK_MIPI_CSI_0_5=y | Kernel E120: phy-11c10000/11c12000/11c14000 enlazados al driver mtk-mipi-csi-0-5; syscon 11c1x000 siguen en clk-mt6768-mipi; dmesg sin errores de PHY/CSI. Sin /dev/v4l-subdev todavia; faltan seninf, CAMSV y libcamera | PHY probados |
-| Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Kernel compilado: boot work-e120c/boot-rmp2103-e120c.img (sha256 93403a70..., dtb 9977a664...). Sin flashear: la tablet no estaba conectada | preparado |
+| Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Boot E120c flasheado (work-e120c/boot-rmp2103-e120c.img, sha256 93403a70...): 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp; /dev/video0 y /dev/video1 (streams de camsv0/camsv1), /dev/media0 y /dev/v4l-subdev0..4 (seninf, hi846 2-0020, gc08a3 4-0031, camsv0, camsv1); dmesg sin errores de probe de camara. Sin captura: falta libcamera (la tablet no tiene media-ctl/v4l2-ctl/yavta) | hecho |
 
 ## Que fallo y por que
 
@@ -131,9 +131,9 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 ## Que queda
 
 0. Camaras (E118-E120c): probe de hi846 (i2c2) y gc08a3 (i2c4) en E119,
-   PHY CSI-2 en E120a, seninf en E120b y CAMSV en E120c (compilado, sin
-   flashear). Siguiente: flashear E120c y comprobar el probe de CAMSV y
-   /dev/video*, y anadir libcamera/libcamerasrc para la captura real.
+   PHY CSI-2 en E120a, seninf en E120b y CAMSV en E120c (probado:
+   /dev/video0/1 y 5 subdevs). Siguiente: anadir libcamera/libcamerasrc
+   y probar la primera captura raw.
 1. Page flip asincrono (E113, sin confirmar): repetirlo sobre E116 sin
    sonda ni LD_PRELOAD y medir el lag de libinput (29-54 ms en E110/E111).
 2. Wi-Fi/BT: el usuario los da por buenos, pero falta log de una conexion
@@ -153,10 +153,10 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 
 ## Estado de la tablet
 
-La tablet esta en Cheip OS E120b: boot `work-e120b/boot-rmp2103-e120b.img`
-(sha256 7b7a88c5...) y cache E115 (`work-e115/cache-e115.img`, modificada en
-runtime con screen_timeout=5 y prefs de usuario). Para volver desde fastboot:
-flashear ese boot y esa cache; el boot E120c preparado esta en
-`work-e120c/boot-rmp2103-e120c.img` (sha256 93403a70..., sin flashear), el
-E120 en `work-e120/boot-rmp2103-e120.img` y el E119e en
+La tablet esta en Cheip OS E120c: boot
+`work-e120c/boot-rmp2103-e120c.img` (sha256 93403a70...) y cache E115
+(`work-e115/cache-e115.img`, modificada en runtime con screen_timeout=5 y
+prefs de usuario). Para volver desde fastboot: flashear ese boot y esa cache;
+el boot E120b anterior esta en `work-e120b/boot-rmp2103-e120b.img`, el E120 en
+`work-e120/boot-rmp2103-e120.img` y el E119e en
 `work-e119e/boot-rmp2103-e119e.img`. Android E72 se probo visible en E114/E115.
