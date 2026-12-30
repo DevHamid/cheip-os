@@ -453,27 +453,126 @@ modem.3gpp.operator-name                     : TIM";
     }
 }
 
+/// The SIM's own data settings, as the modem provisioned them: the initial
+/// (default) EPS bearer the modem attaches with. This is what the card is
+/// actually set up for — the operator list is only a fallback. Returns
+/// (apn, username, password); any of the three may be empty.
+fn sim_bearer(kv: &HashMap<String, String>) -> (String, String, String) {
+    let get = |k: &str| kv.get(k).cloned().filter(|v| v != "--").unwrap_or_default();
+    (
+        get("modem.3gpp.eps.initial-bearer.settings.apn"),
+        get("modem.3gpp.eps.initial-bearer.settings.username"),
+        get("modem.3gpp.eps.initial-bearer.settings.password"),
+    )
+}
+
+/// One property of the NetworkManager profile, as a string (empty when the
+/// profile or the property is missing).
+fn nm_prop(prop: &str) -> String {
+    Command::new("nmcli")
+        .args(["-t", "-f", prop, "connection", "show", "Mobile data"])
+        .output()
+        .map(|o| {
+            // terse mode prints "prop:value"; a colon inside a value is escaped,
+            // so the last field is the value (an APN never has a colon)
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .next()
+                .map(|l| l.rsplit(':').next().unwrap_or("").trim().to_string())
+                .unwrap_or_default()
+        })
+        .unwrap_or_default()
+}
+
 /// Mobile data: NetworkManager needs a mobile connection with the operator's
-/// APN. Made once, from the operator code of the SIM and the public list of
-/// APNs (mobile-broadband-provider-info): nothing to type for the owner
+/// APN. Made once, from the SIM's own initial bearer (the APN/user/password
+/// the modem attached with) and, only when the SIM does not carry one, from
+/// the operator code of the SIM and the public list of APNs
+/// (mobile-broadband-provider-info): nothing to type for the owner.
+///
+/// A profile that already exists is not returned early: its APN may have been
+/// created before the SIM was read, or with the operator's fallback APN while
+/// the card needs its own (the SIM's initial-bearer APN). A wrong APN is
+/// fixed in place, so the next `nmcli connection up` uses the card's APN.
 pub fn ensure_data_connection() -> bool {
+    let kv = mmcli(&["-m", "any", "-K"]).map(|s| parse_kv(&s)).unwrap_or_default();
+    let code = kv.get("modem.3gpp.operator-code").cloned().unwrap_or_default();
+    let (apn, user, pass) = {
+        let (apn, user, pass) = sim_bearer(&kv);
+        if apn.is_empty() {
+            (apn_for(&code).unwrap_or_default(), user, pass)
+        } else {
+            (apn, user, pass)
+        }
+    };
     let have = Command::new("nmcli")
         .args(["-t", "-f", "NAME", "connection", "show"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.trim() == "Mobile data"))
         .unwrap_or(false);
+    let nm = |args: &[&str]| Command::new("nmcli").args(args).output().map(|o| o.status.success()).unwrap_or(false);
     if have {
+        // the profile exists: fix a wrong APN (or missing user/password) in
+        // place instead of returning early — the old code did nothing and the
+        // wrong "internet" APN never became the card's www.xlgprs.net.
+        // NetworkManager reapplies a modified profile on the next activation,
+        // so "up" from radio() then uses the card's APN.
+        if !apn.is_empty() && nm_prop("gsm.apn") != apn {
+            let mut a = vec!["connection", "modify", "Mobile data", "gsm.apn", apn.as_str()];
+            if !user.is_empty() {
+                a.extend(["gsm.username", user.as_str()]);
+            }
+            if !pass.is_empty() {
+                a.extend(["gsm.password", pass.as_str()]);
+            }
+            nm(&a);
+        } else if !user.is_empty() && nm_prop("gsm.username") != user {
+            let mut a = vec!["connection", "modify", "Mobile data", "gsm.username", user.as_str()];
+            if !pass.is_empty() {
+                a.extend(["gsm.password", pass.as_str()]);
+            }
+            nm(&a);
+        }
+        true
+    } else {
+        let mut args = vec!["connection", "add", "type", "gsm", "ifname", "*", "con-name", "Mobile data", "connection.autoconnect", "yes"];
+        if !apn.is_empty() {
+            args.push("gsm.apn");
+            args.push(&apn);
+        }
+        if !user.is_empty() {
+            args.push("gsm.username");
+            args.push(&user);
+        }
+        if !pass.is_empty() {
+            args.push("gsm.password");
+            args.push(&pass);
+        }
+        nm(&args)
+    }
+}
+
+/// Bring mobile data up, the way the shell's Mobile data toggle asks it:
+/// make sure the profile carries the SIM's APN, then ask NetworkManager to
+/// activate it. When NetworkManager refuses (the modem answers the QMI call
+/// with "no-service" while still registered — see wayne-data-up), the device
+/// helper applies the modem's already-attached default bearer to the data
+/// netdev, which is the path that actually moves packets.
+pub fn bring_data_up() -> bool {
+    ensure_data_connection();
+    let up = Command::new("nmcli")
+        .args(["connection", "up", "Mobile data"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if up {
         return true;
     }
-    let kv = mmcli(&["-m", "any", "-K"]).map(|s| parse_kv(&s)).unwrap_or_default();
-    let code = kv.get("modem.3gpp.operator-code").cloned().unwrap_or_default();
-    let apn = apn_for(&code).unwrap_or_default();
-    let mut args = vec!["connection", "add", "type", "gsm", "ifname", "*", "con-name", "Mobile data", "connection.autoconnect", "yes"];
-    if !apn.is_empty() {
-        args.push("apn");
-        args.push(&apn);
-    }
-    Command::new("nmcli").args(&args).output().map(|o| o.status.success()).unwrap_or(false)
+    // NM could not activate the bearer (ModemManager's QMI connect was
+    // refused). The device helper (wayne-data-up) reads the modem's current
+    // WDS call and applies its IPv4 config to the data netdev. It is a no-op
+    // where the helper is not installed.
+    crate::system::helper(&["data-up"])
 }
 
 /// The internet APN of an operator (MCC+MNC, "22201") from
@@ -521,5 +620,35 @@ mod apn_tests {
         assert_eq!(super::apn_in(xml, "222", "01").as_deref(), Some("ibox.tim.it"));
         assert_eq!(super::apn_in(xml, "222", "50").as_deref(), Some("iliad"));
         assert_eq!(super::apn_in(xml, "222", "99"), None);
+    }
+
+    #[test]
+    fn reads_the_sims_initial_bearer() {
+        // what mmcli -K shows for the live IND XL card: the modem attached
+        // the default EPS bearer with the card's own APN and credentials
+        let kv = super::parse_kv(
+            "modem.3gpp.operator-code                       : 51011\n\
+             modem.3gpp.eps.initial-bearer.settings.apn      : www.xlgprs.net\n\
+             modem.3gpp.eps.initial-bearer.settings.username : xlgprs\n\
+             modem.3gpp.eps.initial-bearer.settings.password : proxl\n",
+        );
+        let (apn, user, pass) = super::sim_bearer(&kv);
+        assert_eq!(apn, "www.xlgprs.net");
+        assert_eq!(user, "xlgprs");
+        assert_eq!(pass, "proxl");
+
+        // a bearer with no credentials (or none read yet): empty, no "--"
+        let empty = super::parse_kv(
+            "modem.3gpp.eps.initial-bearer.settings.apn : --\n\
+             modem.3gpp.eps.initial-bearer.settings.username : --\n",
+        );
+        let (apn, user, _) = super::sim_bearer(&empty);
+        assert_eq!(apn, "");
+        assert_eq!(user, "");
+
+        // a modem with no initial bearer at all (2G-only card)
+        let none = super::parse_kv("modem.3gpp.operator-code : 22201\n");
+        let (apn, user, pass) = super::sim_bearer(&none);
+        assert!(apn.is_empty() && user.is_empty() && pass.is_empty());
     }
 }

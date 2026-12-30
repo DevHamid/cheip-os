@@ -648,6 +648,80 @@ fn pb(st: &State, k: &str, def: bool) -> bool {
     st.store.data.prefs.get(k).map(|v| v == "1").unwrap_or(def)
 }
 
+/// The SIM section rows: one per slot when the device helper reports two
+/// (the Android-like view), the single-SIM rows otherwise. The slot
+/// ModemManager exposes gets the carrier, registration state and signal
+/// from mmcli; a second slot that the firmware sees but MM does not expose
+/// (some firmware answers QMI error 94 to the slot-status message) is
+/// shown as detected with no registration, which is the truth about it.
+/// A present non-active slot offers the active-SIM switch: the UIM
+/// Change Provisioning Session operation the firmware honours.
+fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
+    let mut v = vec![h("SIM")];
+    let i = ui.global::<Icons>();
+    let slots = sys::sim_slots().unwrap_or_default();
+    if slots.len() >= 2 {
+        for s in &slots {
+            let title = format!("SIM {}", s.slot);
+            // the MM-exposed slot is the primary GW (or the first one when
+            // the firmware did not say); the other slots have no mmcli data
+            let exposed = s.gw == "primary" || (s.gw.is_empty() && s.slot == 1);
+            let sub = if exposed {
+                let reg = reg_words(state);
+                // "No SIM card found" is only true when the modem has no
+                // state at all (or is failed). During cell search the modem
+                // is registered-less and the operator name is not read yet:
+                // that is "Searching for network", not a missing SIM — the
+                // old code printed "No SIM card found" over a card that was
+                // perfectly present (owner report 2026-12-30).
+                if carrier.is_empty() && (state.is_empty() || state == "failed") {
+                    "No SIM card found".to_string()
+                } else if carrier.is_empty() {
+                    reg
+                } else if signal.is_empty() {
+                    format!("{carrier} · {reg}")
+                } else {
+                    format!("{carrier} · {reg} · {signal}")
+                }
+            } else {
+                let card = if s.card == "present" { "Card present" } else if s.card.is_empty() { "Detected" } else { s.card.as_str() };
+                format!("{card}, no ModemManager registration")
+            };
+            v.push(val("", &title, &sub));
+            // the active-SIM switch: offered on the non-active slot that has a
+            // card, when the switch helper is installed. This is the one write
+            // this firmware honours (it rejects the physical-slot operation MM
+            // needs); the helper drops data, moves the primary-GW provisioning
+            // session, reads it back and reconnects.
+            if !exposed && s.card == "present" && sys::has_sim_switch() {
+                v.push(act(
+                    &format!("act:simswitch:{}", s.slot),
+                    &format!("Use SIM {} for calls & data", s.slot),
+                    "Switch the active SIM to this card",
+                    i.get_sim_f(),
+                ));
+            }
+        }
+    } else {
+        v.push(val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { carrier }));
+        v.push(val("", "Signal", if signal.is_empty() { "No signal" } else { signal }));
+    }
+    v
+}
+
+/// A short name for the modem registration state, as ModemManager words it
+fn reg_words(state: &str) -> String {
+    match state {
+        "connected" => "Connected".into(),
+        "registered" => "Registered".into(),
+        "searching" => "Searching for network".into(),
+        "disabled" => "Off".into(),
+        "failed" => "Failed".into(),
+        "" => "No signal".into(),
+        other => other.into(),
+    }
+}
+
 fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
     let i = ui.global::<Icons>();
     let t = |id: &str| st.toggle_on(id);
@@ -659,15 +733,14 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             }
             let carrier = ui.global::<Settings>().get_modem_operator().to_string();
             let signal = ui.global::<Settings>().get_modem_signal().to_string();
+            let state = ui.global::<Settings>().get_modem_state().to_string();
             v.extend([
                 // no modem: the switch could only lie, so it is shown off with the reason
                 if st.modem_ok { sw("t:dati", "Mobile data", "Use data over the mobile network", t("dati")) } else { off("Mobile data", "Needs a modem driver") },
                 sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
                 off("Hotspot", "Needs mobile data and tethering support"),
-                h("SIM"),
-                val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { &carrier }),
-                val("", "Signal", if signal.is_empty() { "No signal" } else { &signal }),
             ]);
+            v.extend(sim_rows(ui, &carrier, &signal, &state));
             ("Network & internet".into(), v)
         }
         "devices" => {
@@ -1602,6 +1675,28 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             if s.live && !busy_now() {
                 busy_then("act:wifirestart", || {
                     Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { crate::system::dev_str("Wi-Fi did not come back: restart the phone") }.to_string())
+                });
+            }
+        } else if let Some(n) = key.strip_prefix("act:simswitch:") {
+            // switch the active data/voice SIM to the tapped slot. The helper
+            // drops the data bearer, moves the UIM primary-GW provisioning
+            // session (the one operation the firmware honours), reads it back,
+            // and re-establishes data. Toast the summary; the status bar and
+            // the SIM rows refresh through the sim-slots background loop.
+            if s.live && !busy_now() {
+                let n: u8 = n.parse().unwrap_or(0);
+                busy_then(key.as_str(), move || {
+                    let r = sys::sim_switch_slot(n);
+                    // the switch moved the primary-GW session to the other
+                    // card: re-read the slot table now so the SIM rows and the
+                    // status bar show the new active SIM immediately, not when
+                    // the 6 s background loop happens to run again. MM itself
+                    // is re-probed by the helper's reconnect step.
+                    sys::refresh_sim_slots();
+                    Some(match r {
+                        Ok(r) => r.lines().next().unwrap_or("SIM switched").to_string(),
+                        Err(e) => e,
+                    })
                 });
             }
         } else if let Some(v) = key.strip_prefix("navbtn:") {
