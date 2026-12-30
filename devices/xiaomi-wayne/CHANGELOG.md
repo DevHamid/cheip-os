@@ -24,6 +24,28 @@ the phone's log: "Failed to create camera sensor helper for imx486/imx376",
 lens leans toward — that is the next fix (a measured color table).
 
 
+## 30 December 2026 (4) - SIM bug: the phone now keeps both SIMs alive, and heals itself
+
+The "SIM 1 - no card found / SIM 2 - no registration" bug is gone at the root:
+the modem was losing the SIM setup that the software must re-apply after every
+boot (an unclean shutdown could wipe it, and nothing put it back). The phone now
+runs a self-heal at every boot: it checks whether the modem still has a working
+SIM session and, if not, re-creates it and restarts the modem manager, then
+confirms the phone re-registers on LTE. It does nothing when everything is
+already fine, and it only ever acts once per boot.
+
+We also proved the modem itself genuinely supports both SIM cards at once — it
+can hold a session for SIM 1 and SIM 2 at the same time, and the second card's
+SIM app goes from "detected" to "ready". So the hardware is capable of DSDS;
+what still needs work is getting the phone's software to *show* and *use* the
+second card (that is a separate follow-up). The switch helper that picks which
+SIM is active had a broken parser that made its read-only "status" command fail;
+that is fixed and now prints both cards correctly.
+
+As a safety net, the modem's own state partitions (SIM provisioning, settings,
+persistent data) were backed up before the first write, so any experiment can
+be rolled back.
+
 ## 30 December 2026 (3) - camera: the flip is fixed, and the main lens gets its colors
 
 The camera preview and photos used to come out upside down: the phone's

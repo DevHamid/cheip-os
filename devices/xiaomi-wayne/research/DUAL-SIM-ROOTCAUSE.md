@@ -1,9 +1,13 @@
 # Dual-SIM (DSDS) root cause on the Xiaomi Mi 6X (wayne)
 
-Status: root-caused. The modem is genuinely dual-SIM capable, ModemManager
-exposes one SIM, and the fix is a userspace active-SIM switch via QMI UIM
-Change Provisioning Session (0x0038), ported from the proven wayne-openwrt
-implementation. See `cheip-os-work/duosim/README.md` for the staged patch.
+Status: root-caused and, at the UIM layer, resolved. The modem is genuinely
+dual-SIM capable AND can hold TWO provisioning sessions at once (proven live
+2026-12-30: `Secondary GW: slot '2'` created alongside the primary, both USIMs
+`ready` — see `dsds-secondary-session-2026-12-30.md`). ModemManager still
+exposes one SIM because the firmware rejects the only enumeration message MM
+knows (UIM Get Slot Status, error 94); the fix is a userspace active-SIM switch
+(proven) plus a boot-time self-heal hook, with a host-side backend (Option B in
+the level-1 doc) to surface both SIMs. See the fix plan below.
 
 ## Observed (2026-12-29, cheip-os build, kernel 7.2.15-sdm660)
 
@@ -109,8 +113,33 @@ readback --uim-get-card-status -> Primary GW: slot '1', application '1'
 So the achievable Android-like behaviour is a **switchable active SIM**: the
 owner picks SIM1 or SIM2 for calls/SMS/data, and the modem registers the
 chosen card. This is exactly how Android's "use this SIM for calls / data"
-works on DSDS devices; simultaneous dual standby with both SIMs on two
-networks at once is NOT supported by this firmware/ModemManager path.
+works on DSDS devices.
+
+### And the firmware CAN hold TWO sessions (dual provisioning) — proven 2026-12-30
+
+The level-1 write probe (`dsds-secondary-session-2026-12-30.md`) created a
+**second** session concurrently with the primary:
+
+```
+qmicli -d qrtr://0 --uim-change-provisioning-session \
+    'session-type=secondary-gw-provisioning,activate=yes,slot=2,aid=A0000000871002F230FF018907020000'
+-> Successfully changed provisioning session
+readback --uim-get-card-status -> Primary GW: slot '1'  AND  Secondary GW: slot '2'
+slot 2 USIM state: 'detected' -> 'ready'
+```
+
+So the modem is **dual-provisioned** (both SIMs' USIM applications open/ready)
+and the state is stable (still online/registered after 20 s and after an
+idempotent primary re-assert; the phone was left in this DSDS state).
+**[inf]** The firmware is NOT limited to one session; the earlier
+single-active observation was the *host* having created only one session.
+What is still NOT proven is whether the secondary SIM *registers on a second
+network* (dual-standby camping): `--nas-get-serving-system` /
+`--nas-get-system-info` report a single serving system on this firmware and
+qmicli 1.39.1 exposes no per-subscription NAS query (§5 of the level-1 doc).
+A boot-time hook now re-asserts both sessions (`wayne-modem-recover`, opt-in
+secondary via `/var/lib/cheip/dsds-secondary`) so the DSDS state survives a
+reboot.
 
 ## Why `unlock-required: sim-pin2`
 
@@ -151,6 +180,15 @@ userspace, ported from wayne-openwrt:
    SIM screen should enumerate slots from `wayne-sim-status --json` instead of
    MM's `SimSlots` (empty), rendering one row per card; signal bars remain
    per-active-slot only (the firmware reports no per-slot radio state).
+5. **`wayne-modem-recover`** (added 2026-12-30, `pmaports/device-xiaomi-wayne/`):
+   boot-time self-heal hook (via `/etc/local.d/wayne-modem-recover.start`) that
+   runs once the modem rproc is up and re-creates the primary-GW session if the
+   firmware booted with it lost (the owner's "NO SIM CARD / NO REGISTRATION"
+   symptom), restarts ModemManager if it is stuck, and optionally re-asserts the
+   Secondary GW session (`/var/lib/cheip/dsds-secondary`) so the dual-provisioned
+   DSDS state survives a reboot. One-shot per boot, logs to
+   `/var/log/wayne-modem-recover.log`, no-op when healthy. See
+   `dsds-secondary-session-2026-12-30.md` §6.
 
 Staged patch: `cheip-os-work/duosim/duosim.patch` (applies cleanly to
 origin/main; helper validated in simulation).
@@ -168,20 +206,27 @@ origin/main; helper validated in simulation).
   `mm_shared_qmi_load_sim_slots`) is theoretically possible but **not
   recommended**: it is upstream-hostile and touches the single-SIM fallback
   path MM is documented to keep. The helper is contained and reversible.
-- **Achievable**: Android-like "use this SIM for calls/data" (live), plus a
-  per-slot inventory (new helper). **Not achievable**: simultaneous dual
-  standby on two networks (write-side, unproven), per-slot signal bars
-  (firmware reports none).
+- **Achievable**: Android-like "use this SIM for calls/data" (live), a per-slot
+  inventory (new helper), and **dual provisioning** (both GW sessions, proven
+  2026-12-30). **Not achievable / unproven**: simultaneous dual standby with two
+  live *network registrations* (the modem holds both sessions but reports one
+  serving system; per-subscription registration is not queryable here),
+  per-slot signal bars (firmware reports none).
 
 ## Upstream-blocked / not achievable now
 
 - Exposing BOTH SIMs simultaneously as ModemManager objects (true `SimSlots`
-  with two live SIMs): blocked by the firmware rejecting Get Slot Status (94).
-- Simultaneous dual standby on two networks: not observed on this firmware/MM
-  path. The modem is currently single-active (only one GW session); whether a
-  *second* concurrent session can be created is a write-side (level-1/2)
-  question against stock Android's RIL — never attempted here, read-only
-  mandate.
+  with two live SIMs): blocked by the firmware rejecting Get Slot Status (94),
+  which is the only enumeration message MM's QMI multi-SIM path knows. A
+  Get-Card-Status fallback is possible in principle (design: the level-1 doc,
+  §8 Option A) but is upstream-hostile; the host-side backend (Option B) is
+  recommended instead.
+- **Simultaneous dual-standby registration on two networks**: the modem now
+  holds two provisioning sessions (proven 2026-12-30), but a second *network
+  registration* is NOT proven — `--nas-get-serving-system` /
+  `--nas-get-system-info` report a single serving system, and qmicli 1.39.1 has
+  no per-subscription NAS query. A stock-Android RIL capture (level-1
+  black-box) is still the only way to answer it.
 - The shell status bar showing the second slot's OWN signal bars: the firmware
   reports no per-slot radio state, so the second slot has no independent signal
   reading. Cosmetic only.
@@ -194,3 +239,4 @@ origin/main; helper validated in simulation).
 - `cheip-os-work/duosim/evidence/mmcli-version-and-sim.txt`
 - `cheip-os-work/duosim/evidence/dms-nas-probes.txt`
 - `cheip-os-work/duosim/evidence/wayne-openwrt-live-verified.txt` (on-device proof, same modem)
+- `devices/xiaomi-wayne/research/dsds-secondary-session-2026-12-30.md` (level-1 write probe: second session created, dual provisioning proven)

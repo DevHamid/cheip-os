@@ -38,6 +38,50 @@ cable. Nothing moves from "built" to "works" without a phone observation.
 - **Evidence**: `research/camera-sensor-helper-2026-12-30.md`.
 
 
+## 2026-12-30 — DSDS: the modem can hold BOTH SIMs; boot-time self-heal + sim-switch parse fix
+
+Level-1 write probe on the live phone (`research/dsds-secondary-session-2026-12-30.md`).
+The level-0 doc left one write-side question open: can this firmware hold a
+SECOND provisioning session? **Yes — proven live.**
+
+- **Modem partitions backed up first** (root, to `/home/cheip/modem-backup-2026-12-30/`):
+  modemst1 8388608 B `c6aacbb9dedb09981ad68337356de6f9`, modemst2 8388608 B
+  `230be9bef700a4f4819b8ebe4f899e19`, fsg 8388608 B `c41a5468c681060219d71b2f98e11a18`,
+  persist 33554432 B `0437e877d7b31a4ff1c43baa0006d178`. (Phone RTC reads 1970-01-03 —
+  separate unset-RTC issue, noted.)
+- **Second session created**: `qmicli --uim-change-provisioning-session
+  'session-type=secondary-gw-provisioning,activate=yes,slot=2,aid=A0000000871002F230FF018907020000'`
+  -> `Successfully changed provisioning session`; readback shows
+  `Primary GW: slot '1'` **and** `Secondary GW: slot '2'`; slot-2 USIM app
+  `detected -> ready` (Personalization `unknown -> ready`, PIN1
+  `not-initialized -> disabled`). Stable after 20 s and after an idempotent
+  primary re-assert; operating mode `online`, `registered`, PS attached, MM
+  `registered` (IND XL). Phone left in this dual-provisioned (DSDS) state.
+- **Still one serving system / one MM SIM**: `--nas-get-serving-system` and
+  `--nas-get-system-info` each report one radio interface / one PLMN (XL Axiata
+  51011); `mmcli -m 0` still `sim-slots: --`, `SIM/0` only (Get Slot Status is
+  error 94 NotSupported). Dual-standby *network registration* of the secondary
+  is therefore NOT proven (no per-subscription NAS query in qmicli 1.39.1).
+- **MM restart mechanism**: `rc-service modemmanager restart` is a no-op here
+  (OpenRC reports the service `stopped` while the dbus-activated daemon runs,
+  pid unchanged); `pkill -x ModemManager` + dbus re-activation works (fresh
+  pid ~2 s, re-probes to `registered`, modem untouched).
+- **`wayne-modem-recover`** (new, shipped by the device package): boot-time
+  one-shot that re-creates the missing primary-GW session and restarts
+  ModemManager if stuck; optional Secondary GW re-assertion when
+  `/var/lib/cheip/dsds-secondary` exists. Logs to
+  `/var/log/wayne-modem-recover.log`; `/run` guard (one run/boot); healthy
+  path verified live (no-op, preserves the dual-provisioned state), MM-restart
+  path verified live, write command verified live (idempotent re-assert).
+- **`wayne-sim-switch` awk fix**: the parse_facts awk program had literal single
+  quotes (`/slot '/`) inside a single-quoted shell string, so the shell split
+  it and busybox awk 1.38 failed (`awk: {: No such file or directory` /
+  `line 58: /^[[:space:]]*Secondary: not found`). Now quote-free; verified live:
+  `status` prints `active sim: slot 1`, both slots' cards + USIM AIDs,
+  `can-switch: yes` (rc 0) under busybox awk.
+- Design for surfacing both SIMs (Option A MM patch vs Option B host-side
+  backend) is described in the level-1 doc §8; Option B recommended.
+
 ## 2026-12-30 — Dirty flash keeps Wi-Fi and Bluetooth settings (state read on the phone; fix in `waydroid-wayne.sh`)
 
 - **Root cause, already established 2026-12-30**: a sideload replaces the whole
