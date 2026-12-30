@@ -67,6 +67,9 @@ I read these values from the tablet with root and adb.
 - **Backlight**: brightness uses panel DCS commands 0x51 and 0x52 with the
   stock exponential LUT (max normal 3604). Off and on follow the stock Android
   11 deep sleep sequences; two off/on cycles ran clean.
+- **Audio**: speaker output with the four aw881xx amps works with a 440 Hz
+  ALSA tone (E121j). Headphone, microphones and volume controls are not
+  tested yet.
 - **Cheip OS shell**: cheip-shell 0.6.42 on an Alpine 3.25 aarch64 rootfs in
   the `cache` partition (400 MB, ext4), with `LIBSEAT_BACKEND=noop` and
   `SLINT_SCALE_FACTOR=2` (600 x 1000 logical pixels). The menu fits well at
@@ -217,17 +220,19 @@ is left.
   `usb0`; the host pings the tablet over IPv6 link-local and SSH reaches
   Dropbear. There is no DHCP server on the tablet yet.
 - Audio (E121): I enabled the MT6768 AFE, the mt6358 codec and the
-  mt6768-mt6358 machine driver. The first boot failed to register the card
-  with `Failed to add route SPK(*) -> Speaker`; patch 0013 adds that route
-  only when a `mediatek,speaker-codec` exists. With that the card
-  `mt6768-sound` registers (3 playback and 4 capture PCM devices). The four
-  aw881xx amps on i2c6 answer with chip ID 0x1806 once the reset GPIO13 is
-  active low; mainline aw88166 expects 0x2066 and does not bind, so the amps
-  are not linked and sound output is not tested yet.
+  mt6768-mt6358 machine driver. Patch 0013 adds the Speaker route only when a
+  `mediatek,speaker-codec` exists, so the card `mt6768-sound` registers.
+  The four aw881xx amps on i2c6 read chip ID 0x1806; patch 0014 teaches the
+  aw88166 driver the older AW881XX layout (and parses the old ACF sections),
+  and patch 0015 links all four amps with prefixes `amp0`..`amp3` and one
+  `Speaker <- ampN DAC Output` route each. With the local `aw881xx_acf.bin`
+  firmware (not committed) the four amps start with no errors in dmesg, the
+  WDT register (0x42) is non-zero, and a 440 Hz tone from `tools/alsa-tono.c`
+  plays on the speakers (confirmed by the user).
 - Next: retest the asynchronous page flip on the working E116 kernel and
   measure the libinput lag, get a logged WPA connection and Bluetooth
   pairing, finish USB networking (DHCP, ACM console), then charging, finish
-  audio (amps aw881xx and playback), suspend, camera capture and the standard
+  suspend, camera capture and the standard
   install.
 
 ## Install
@@ -298,11 +303,9 @@ and in the APKBUILD.
   layers come up, and the user reported both OK in E110, but a real WPA
   connection and Bluetooth pairing are still missing from the logs.
 - The SGM41510 charger and the WT6670F PD controller have no mainline driver.
-- Audio (E121): the soundcard `mt6768-sound` registers with the mt6358
-  codec (3 playback, 4 capture PCM devices), but there is no sound output
-  yet. The four aw881xx speaker amps on i2c6 read chip ID 0x1806 and the
-  mainline aw88166 driver expects 0x2066, so they do not bind; the I2S links
-  are still dummy and the tablet has no aplay to test playback.
+- Audio (E121j): speaker output works with the ALSA tone. Headphone,
+  microphones, other mixer routes and the amp firmware still need work; the
+  amp firmware `aw881xx_acf.bin` is local and is not in the repository.
 - Suspend, automatic rotation and camera capture are not done. Landscape by
   default (E109) and the Auto-rotate switch are confirmed (E110). Camera was
   opened in E111 ("recents: picture of camera 2000x1200") but there is no

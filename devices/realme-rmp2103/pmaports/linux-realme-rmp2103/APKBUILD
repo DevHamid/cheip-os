@@ -52,6 +52,8 @@ source="
 	0011-media-platform-mediatek-add-mt6768-seninf.patch
 	0012-media-platform-mediatek-add-mt6768-camsv.patch
 	0013-audio-mediatek-mt6768-add-speaker-route-only-with-codec.patch
+	0014-audio-codecs-aw88166-support-older-aw881xx-chip-0x1806.patch
+	0015-audio-mediatek-mt6768-support-multiple-speaker-amps.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -97,4 +99,6 @@ bd8bc0a705143b93e48353f2fbf27c42054cd682e9c807e45d9895d3ef25f3e26002779965723301
 90b06eea6aa67863600c6f59f4831933fbfa17b4a9d992eb6f17c280da214394d43147fe76ab3b4542879c8a28ff6e96ed9a7ebb379e3218566608997020bac2  0011-media-platform-mediatek-add-mt6768-seninf.patch
 a2275f77599c1edcaa23521415f88de4765accd7c0a02669fa4dea9b60c2d4b089ecdb752b8fdf883dbf7fa7622cbb92a367b7d7997b6ec529e273329f9cb525  0012-media-platform-mediatek-add-mt6768-camsv.patch
 34bfc19b64caba4bb72cde024cd25b0b17a7a7e2b633a8bf5866a0793f19839604832830ae81e9d9ae02a06037818dc14fc6f8e1b2d6ad49cc8034b3bb3f3bfd  0013-audio-mediatek-mt6768-add-speaker-route-only-with-codec.patch
+7ed48691c14a76cb62d4e8b8e5f243b9fec352f02b18fa302339254ea772a3aad351f098a3e3ec97180a0fd2837d6b85f2ab98152ba606981854a3b5f5cdaae6  0014-audio-codecs-aw88166-support-older-aw881xx-chip-0x1806.patch
+39d8baa1a6dfed77ca6fb3a9d7f36c8300562b28110c41456a92e4cb5106576b4bad3b027ccdad6846cc173f774c522f5a46b6f9b62910c87aa54e1562003f8c  0015-audio-mediatek-mt6768-support-multiple-speaker-amps.patch
 "

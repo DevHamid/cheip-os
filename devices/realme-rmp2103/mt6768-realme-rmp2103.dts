@@ -242,7 +242,7 @@
 &i2c6 {
 	status = "okay";
 
-	speaker-amp@34 {
+	amp0: speaker-amp@34 {
 		compatible = "awinic,aw88166";
 		reg = <0x34>;
 		status = "okay";
@@ -252,7 +252,7 @@
 		firmware-name = "aw881xx_acf.bin";
 	};
 
-	speaker-amp@35 {
+	amp1: speaker-amp@35 {
 		compatible = "awinic,aw88166";
 		reg = <0x35>;
 		status = "okay";
@@ -261,7 +261,7 @@
 		firmware-name = "aw881xx_acf.bin";
 	};
 
-	speaker-amp@36 {
+	amp2: speaker-amp@36 {
 		compatible = "awinic,aw88166";
 		reg = <0x36>;
 		status = "okay";
@@ -270,7 +270,7 @@
 		firmware-name = "aw881xx_acf.bin";
 	};
 
-	speaker-amp@37 {
+	amp3: speaker-amp@37 {
 		compatible = "awinic,aw88166";
 		reg = <0x37>;
 		status = "okay";
@@ -414,6 +414,111 @@
  * ("Cannot find pinctrl"). El DTB de fabrica usa los mismos grupos
  * msdc0@default / msdc0@hs400 / msdc0@hs200. */
 &pio {
+	aud_clk_miso_off: aud-clk-miso-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_GPIO140>,
+				 <PINMUX_GPIO141__FUNC_GPIO141>;
+		};
+	};
+
+	aud_clk_miso_on: aud-clk-miso-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_AUD_CLK_MISO>,
+				 <PINMUX_GPIO141__FUNC_AUD_SYNC_MISO>;
+			drive-strength = <4>;
+		};
+	};
+
+	aud_clk_mosi_off: aud-clk-mosi-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_GPIO136>,
+				 <PINMUX_GPIO137__FUNC_GPIO137>;
+		};
+	};
+
+	aud_clk_mosi_on: aud-clk-mosi-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_AUD_CLK_MOSI>,
+				 <PINMUX_GPIO137__FUNC_AUD_SYNC_MOSI>;
+			drive-strength = <4>;
+		};
+	};
+
+	aud_dat_miso_off: aud-dat-miso-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO142__FUNC_GPIO142>,
+				 <PINMUX_GPIO143__FUNC_GPIO143>;
+			input-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_miso_on: aud-dat-miso-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO142__FUNC_AUD_DAT_MISO0>,
+				 <PINMUX_GPIO143__FUNC_AUD_DAT_MISO1>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_mosi_off: aud-dat-mosi-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO138__FUNC_GPIO138>,
+				 <PINMUX_GPIO139__FUNC_GPIO139>;
+			input-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_mosi_on: aud-dat-mosi-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO138__FUNC_AUD_DAT_MOSI0>,
+				 <PINMUX_GPIO139__FUNC_AUD_DAT_MOSI1>;
+			drive-strength = <4>;
+		};
+	};
+
+	aud_gpio_i2s0_off: aud-gpio-i2s0-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO40__FUNC_GPIO40>;
+		};
+	};
+
+	aud_gpio_i2s0_on: aud-gpio-i2s0-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO40__FUNC_I2S0_DI>;
+		};
+	};
+
+	aud_gpio_i2s1_off: aud-gpio-i2s1-off-pins {
+	};
+
+	aud_gpio_i2s1_on: aud-gpio-i2s1-on-pins {
+	};
+
+	aud_gpio_i2s2_off: aud-gpio-i2s2-off-pins {
+	};
+
+	aud_gpio_i2s2_on: aud-gpio-i2s2-on-pins {
+	};
+
+	aud_gpio_i2s3_off: aud-gpio-i2s3-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO36__FUNC_GPIO36>,
+				 <PINMUX_GPIO37__FUNC_GPIO37>,
+				 <PINMUX_GPIO38__FUNC_GPIO38>;
+		};
+	};
+
+	aud_gpio_i2s3_on: aud-gpio-i2s3-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO36__FUNC_I2S3_BCK>,
+				 <PINMUX_GPIO37__FUNC_I2S3_LRCK>,
+				 <PINMUX_GPIO38__FUNC_I2S3_DO>;
+		};
+	};
+
 	mmc0_default_pins: mmc0-default-pins {
 		pins-clk {
 			pinmux = <PINMUX_GPIO124__FUNC_MSDC0_CLK>;
@@ -699,10 +804,44 @@
 	interrupts-extended = <&pio 144 IRQ_TYPE_LEVEL_HIGH>;
 };
 
-/* E121a: audio basico. AFE de MT6768 + codec mt6358, soundcard del
- * machine driver mt6768-mt6358. Los amplificadores aw881xx de i2c6
- * todavia no estan enlazados (I2S0/I2S3 van con codec dummy). */
+/* E121b: audio basico. AFE de MT6768 + codec mt6358, soundcard del
+ * machine driver mt6768-mt6358. Los cuatro amplificadores aw881xx de
+ * i2c6 0x34..0x37 van en el enlace I2S3 (playback) con el DAI
+ * aw88166-aif. Los pines de audio son los del SoC: I2S3 en GPIO36
+ * (BCK), 37 (LRCK) y 38 (DO); aud_clk/dat mosi en GPIO136..139. */
 &afe {
+	pinctrl-0 = <&aud_clk_mosi_off>;
+	pinctrl-1 = <&aud_clk_mosi_on>;
+	pinctrl-2 = <&aud_clk_miso_off>;
+	pinctrl-3 = <&aud_clk_miso_on>;
+	pinctrl-4 = <&aud_dat_mosi_off>;
+	pinctrl-5 = <&aud_dat_mosi_on>;
+	pinctrl-6 = <&aud_dat_miso_off>;
+	pinctrl-7 = <&aud_dat_miso_on>;
+	pinctrl-8 = <&aud_gpio_i2s0_off>;
+	pinctrl-9 = <&aud_gpio_i2s0_on>;
+	pinctrl-10 = <&aud_gpio_i2s1_off>;
+	pinctrl-11 = <&aud_gpio_i2s1_on>;
+	pinctrl-12 = <&aud_gpio_i2s2_off>;
+	pinctrl-13 = <&aud_gpio_i2s2_on>;
+	pinctrl-14 = <&aud_gpio_i2s3_off>;
+	pinctrl-15 = <&aud_gpio_i2s3_on>;
+	pinctrl-names = "aud_clk_mosi_off",
+			"aud_clk_mosi_on",
+			"aud_clk_miso_off",
+			"aud_clk_miso_on",
+			"aud_dat_mosi_off",
+			"aud_dat_mosi_on",
+			"aud_dat_miso_off",
+			"aud_dat_miso_on",
+			"aud_gpio_i2s0_off",
+			"aud_gpio_i2s0_on",
+			"aud_gpio_i2s1_off",
+			"aud_gpio_i2s1_on",
+			"aud_gpio_i2s2_off",
+			"aud_gpio_i2s2_on",
+			"aud_gpio_i2s3_off",
+			"aud_gpio_i2s3_on";
 	status = "okay";
 };
 
@@ -716,6 +855,7 @@
 		compatible = "mediatek,mt6768-sound";
 		mediatek,platform = <&afe>;
 		mediatek,audio-codec = <&mt6358codec>;
+		mediatek,speaker-codec = <&amp0 &amp1 &amp2 &amp3>;
 	};
 };
 

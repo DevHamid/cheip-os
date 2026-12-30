@@ -1969,3 +1969,17 @@ estan en `datos/`, fuera de git). Resumen:
   reproduccion. WARN de regcache_sync en mt6768_afe_runtime_resume y aviso
   de falta de aud_pinctrl en dmesg, sin bloquear el probe. Reporte
   reportes/2026-12-30-audio-e121.md; datos en datos/2026-12-30-e121-audio/.
+
+- E121f..E121j: adapte el driver aw88166 al chip antiguo 0x1806 (parche
+  0014) y el machine driver a 4 amps con prefijos amp0..amp3 (parche 0015).
+  El chip 0x1806 usa el mapa antiguo del vendor aw881xx: SYSCTRL2 0x11 bit12
+  memclk, PWMCTRL 0x08 mute, I2SCFG1 0x06 TXEN, PLLCTRL1 0x65, DSP FW 0x8C00,
+  DSP CFG 0x8600 y WDT 0x42. El parser aw88395_lib.c acepta las secciones
+  antiguas REG, DSP_CFG y DSP_FW del ACF. E121f cargo el firmware en los 4
+  amps; E121g/121h fallaron por controles duplicados; E121i enlazo los 4 y
+  probo la herramienta tools/alsa-tono.c pero el DSP fallaba (WDT 0) por los
+  bytes de 16 bits invertidos en FW/CFG y las mascaras invertidas de
+  regmap_update_bits. E121j lo corrige: los 4 amps arrancan sin errores en
+  dmesg, WDT distinto de cero y el usuario oye el tono de 440 Hz en los
+  altavoces. Boot actual work-e121/boot-rmp2103-e121j.img
+  (sha256 9fd296a8...). Reporte en reportes/2026-12-30-audio-e121.md.

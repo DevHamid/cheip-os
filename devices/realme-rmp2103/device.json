@@ -18,13 +18,13 @@
     "touch",
     "gpu",
     "rotation",
-    "usb"
+    "usb",
+    "audio"
   ],
   "missing": [
     "charging",
     "wifi",
     "bluetooth",
-    "audio",
     "camera",
     "suspend"
   ],
