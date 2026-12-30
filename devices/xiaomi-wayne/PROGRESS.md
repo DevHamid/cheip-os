@@ -6114,3 +6114,32 @@ a verdict; refuses over SSH unless `--allow-remote`) and
 (patch 0023) postdates the 7.2.15 #3 flash, so a timed RTC wake may only
 work after the next flash. Deep sleep (PSCI power domains) remains separate.
 Commit f63ce7ef.
+
+## 2026-12-30 — camera quality root cause + device tuning file (offline + read-only log probe)
+
+Branch `camqual/quality` (base integ/0.6.49). Read-only probe of the live
+0.6.49 phone log; no flash, no restart. Findings in
+`research/camera-quality-2026-12-30.md`.
+
+- OBSERVED (log + DT patch 0009): all three sensors carry DT
+  `rotation = <270>` / `orientation = <1,1,0>`. The pre-fix shell turns that
+  270 clockwise (270 CW = 180 the wrong way) — the phone log prints
+  `rot 270`, i.e. the running shell predates the flip fix, matching the
+  owner's 0.6.47 "flipped 180" report. `CHEIP_CAMERA_TURN=180` (already in
+  base) makes it 90 CW = upright for rear, rear-aux and front; front preview
+  mirrored, files unmirrored. No edge case found.
+- OBSERVED (log): libcamera 0.8.0 softisp — `imx486.yaml not found, falling
+  back to uncalibrated.yaml` (no Ccm algorithm in that file), while the two
+  imx376 sensors use the shipped `imx376.yaml` with a Ccm. The **rear main
+  (the default lens) is the only camera running with no color correction** —
+  the concrete cause of "quality is bad". JPEG quality 92, full-res still
+  sizing and the 2016x1508 preview mode are all sane (not the cause).
+- FIX (device-scoped): ship `pmaports/device-xiaomi-wayne/imx486.yaml`
+  (imx376.yaml structure: BlackLevel 4096, Awb, imx363-derived nominal Ccm,
+  Adjust, Agc) and install it to
+  `/usr/share/libcamera/ipa/softisp/imx486.yaml` in the device APKBUILD.
+  CCM is nominal/untuned — measured matrices are the follow-up if the owner
+  sees a cast on the main lens after the flash.
+- NOT device-scoped (left for shared temp/libcamera): `Failed to create camera
+  sensor helper for imx486/imx376` / missing `CameraSensorProperties` entries
+  (sensor delays), and no LSC anywhere in the softisp set (vignette stays).

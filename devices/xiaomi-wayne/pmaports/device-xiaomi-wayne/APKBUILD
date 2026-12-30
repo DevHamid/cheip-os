@@ -96,6 +96,7 @@ source="deviceinfo
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
+	imx486.yaml
 	wayne-modem-watch
 	wayne-modem-watch.start
 	wayne-modem-modules.conf
@@ -140,6 +141,7 @@ bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9
 9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 199ca05a26d777a761c729889100c3d710061a00cd32b0252cfa30185df4757a19c73949077b62782b0a8467e18b6b2322e483fa56c596d3017d0056fa0c6b38  shell.env
+75d08165d1247d49652b7106ceef6810f5fd193073ea9cd5d31e52d2d0b305093a73f7e36a093450ad3a38c5078b372513cf763443c403a883a1e0a3215f0586  imx486.yaml
 a64b9b61a53f7aa78c6c6da07b66eb95710b0a7635b0cb4f302c027d2774cb159a5d3d4b78af4a332610b37e03afbecccf29b6f95191114d95306bb1771ec6d3  wayne-modem-watch
 4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
 43a8069038fda4a727c89d286e9748f619770d6e3eebbe10ff12807d72b1060d6eabdbbd2cd2bd1451dd161cd583fd10d8c23db226767052d9b4baf201ec7cc8  wayne-modem-modules.conf
@@ -241,6 +243,17 @@ package() {
 	# fresh boot stays on Skia. See shell.env and
 	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# The rear main sensor's software-ISP tuning. The image's temp/libcamera
+	# ships tuning files per sensor name but has no imx486.yaml, so the
+	# 12 MP rear main falls back to uncalibrated.yaml, the only file of the
+	# softisp set without a Ccm algorithm - the main lens is the only one
+	# with an uncorrected color cast. Install ours under the same path the
+	# IPAProxy looks at (phone log 2026-12-30, see
+	# research/camera-quality-2026-12-30.md). Drop this file again when
+	# temp/libcamera starts shipping its own imx486.yaml, or apk will hit
+	# a file conflict on upgrade.
+	install -Dm644 "$srcdir"/imx486.yaml \
+		"$pkgdir"/usr/share/libcamera/ipa/softisp/imx486.yaml
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
 	# suspend-to-idle for the shell's autosleep (shell/src/ctl_sleep.rs is
 	# gated on this file existing - without it the phone never even tries).
