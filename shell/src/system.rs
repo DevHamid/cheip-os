@@ -758,10 +758,22 @@ pub fn set_brightness(v: f32) {
 }
 
 fn torch_dir() -> Option<PathBuf> {
-    class_dirs("leds").into_iter().find(|d| {
+    // Prefer the rear camera flash: /sys/class/leds lists flash_front before
+    // flash_rear, so taking the first match lit the selfie LED from the quick
+    // settings tile (the camera app already prefers the rear one).
+    let mut fallback: Option<PathBuf> = None;
+    for d in class_dirs("leds") {
         let n = d.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
-        n.contains("torch") || n.contains("flash")
-    })
+        if n.contains("torch") || n.contains("flash") {
+            if n.contains("rear") {
+                return Some(d);
+            }
+            if fallback.is_none() {
+                fallback = Some(d);
+            }
+        }
+    }
+    fallback
 }
 
 pub fn set_torch(on: bool) {
