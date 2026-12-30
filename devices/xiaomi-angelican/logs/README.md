@@ -83,3 +83,27 @@ adb exec-out su -c "cat /cache/magisk.log"         > magisk.log
 ```
 
 Large dumps can make ADB drop for about a minute; wait and retry.
+
+## v30-mainline (2026-12-30)
+
+- `v30-mainline/test-20261230T2114Z-v30-dmesg-agente2.txt`: full dmesg
+  from the first hardware boot of the fork mainline sources (00bf501d +
+  mainline/0000-0006 + two local build-tree fixes; see
+  `../PROGRESS.md`, section v30). Captured over the USB gadget console
+  (COM11, 115200).
+- `v30-mainline/test-20261230T2117Z-v30-runtime-agente2.txt`: live
+  checks (fb0, backlight, DRM cards, input devices, IIO, wlan0, power
+  supplies).
+- The phone was restored to Android 10 plus Magisk after the test.
+
+## v31-mainline (2026-12-30)
+
+- `v31-mainline/test-20261230T2121Z-v31-dmesg-agente2.txt`: full dmesg
+  of v31 (v30 tree plus dandelion patches 0002 and 0005-0013). Shows the
+  SC7A20 accelerometer, earlycon memcon0, BT LE fill-in, wifi-fwdl
+  fullmac with wlan0, panel lane rate and ESD checks. Captured over the
+  USB gadget console (COM11, 115200).
+- `v31-mainline/test-20261230T2122Z-v31-runtime-agente2.txt`: live
+  checks (IIO list with sc7a20 and raw x/y/z, power supplies, DSI mode,
+  ip link).
+- The phone was restored to Android 10 plus Magisk after the test.

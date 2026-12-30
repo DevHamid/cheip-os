@@ -26704,3 +26704,20 @@ index 000000000..430c01f00
 +        remove_proc_entry(CFG_CTS_TOOL_PROC_FILENAME, NULL);
 +}
 +#endif /* CONFIG_CTS_LEGACY_TOOL */
+
+
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -1457,3 +1457,4 @@ endif
+ 	  If unsure, say N.
+ 
+ endif
++source "drivers/input/touchscreen/chipone_tddi/Kconfig"
+
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -124,1 +124,2 @@ obj-$(CONFIG_TOUCHSCREEN_FTS8006S_SPI)	+= fts8006s_spi.o
+ obj-$(CONFIG_TOUCHSCREEN_FTS8006S_SPI)	+= fts8006s_spi.o
++obj-$(CONFIG_TOUCHSCREEN_CHIPONE_TDDI) += chipone_tddi/

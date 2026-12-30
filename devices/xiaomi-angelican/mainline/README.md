@@ -2,10 +2,12 @@
 
 Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765),
 commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`).
-This is the same base and the same 13 dandelion patches as the Redmi 9A
-port in `devices/xiaomi-dandelion/` (PR #426). I did not copy those patches
-here; the kernel package notes for them are in
-`devices/xiaomi-dandelion/kernel/`.
+This is the same base as the Redmi 9A port in `devices/xiaomi-dandelion/`
+(PR #426), which carries 13 dandelion patches. Only the SC7A20
+accelerometer change of that series is packaged here so far (as patch
+`0007`); the rest are still in `devices/xiaomi-dandelion/kernel/`. The
+v31 test build applied the whole series on top of the packaged tree and
+booted (see `PROGRESS.md`, v31).
 
 ## Contents
 
@@ -100,7 +102,7 @@ here; the kernel package notes for them are in
   `hx83102` stay off; `nt36xxx-spi` from the dandelion patches and
   `DRM_PANEL_HELITAI` stay on. The touch driver is built in from the
   patched kernel tree (patch 0005).
-- `0000-input-touchscreen-chipone-tddi-rocknix-base.patch`: adds the ROCKNIX chipone_tddi v3.4.3 driver directory (26 508 lines) under `drivers/input/touchscreen/chipone_tddi/`. Prerequisite for `0005`, which replaces it with the stock vendor v1.3.17 sources. Without this patch, `0005` cannot apply because it is a diff against this base.
+- `0000-input-touchscreen-chipone-tddi-rocknix-base.patch`: adds the ROCKNIX chipone_tddi v3.4.3 driver directory (26 508 lines) under `drivers/input/touchscreen/chipone_tddi/` and wires it into `drivers/input/touchscreen/Kconfig` (`source`) and `Makefile` (`obj-$(CONFIG_TOUCHSCREEN_CHIPONE_TDDI)`). Without those two lines `olddefconfig` drops `CONFIG_TOUCHSCREEN_CHIPONE_TDDI` and the driver never builds. Prerequisite for `0005`, which replaces it with the stock vendor v1.3.17 sources. Without this patch, `0005` cannot apply because it is a diff against this base.
 - `0001-arm64-dts-mediatek-add-xiaomi-angelican.patch`: adds the new DTS
   (1684 lines) and the `arch/arm64/boot/dts/mediatek/Makefile` entry. It
   goes on top of the 13 dandelion patches. The defconfig is not in the
@@ -178,6 +180,13 @@ here; the kernel package notes for them are in
   read_raw/write_raw/read_avail use the per-chip tables. It also adds
   PDT_ID 0x5f to the known chip ID list so the `new unknown chip id:
   0x5f` message goes away. The other chips keep the original table.
+- `0007-iio-st-accel-spi-sc7a20.patch`: adds the Silan SC7A20 to
+  `st_accel_spi` (the `silan,sc7a20` compatible and the `sc7a20` SPI id,
+  both using `SC7A20_ACCEL_DEV_NAME`, which `st_accel.h` already defines
+  in `00bf501d`). The SC7A20 is a LIS3DH clone on SPI3 in this phone and
+  the Redmi 9A. On hardware (v31) it registers `iio:device0` = `sc7a20`
+  and reports about 1 g on Z. Taken from
+  `devices/xiaomi-dandelion/kernel/0007-iio-st-accel-spi-sc7a20.patch`.
 - `APKBUILD`: pmaports package `linux-xiaomi-angelican-mainline` (source
   URL, checksums, firmware copy and packaging steps are in Build below).
 - `config-xiaomi-angelican-mainline.aarch64`: the same file as
@@ -195,7 +204,7 @@ here; the kernel package notes for them are in
   `f9c9afb7aabe35ac4a29237b7122792206f0220a64d96bdc0dc90ce1702c5134`,
   byte-identical to the DTB in `boot-mainline-v28.img`.
 - `SHA256SUMS`: sha256 of the sources in this folder (patches 0000 to
-  0006, `APKBUILD`, `angelican_defconfig`, the config alias, the DTS and
+  0007, `APKBUILD`, `angelican_defconfig`, the config alias, the DTS and
   `wrap-mtk-dtb.py`). The compiled DTB is not committed.
 
 ## Build
@@ -217,10 +226,19 @@ device packages with pmbootstrap.
   `f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c`
   and copies it next to the APKBUILD; `prepare()` checks the same hash,
   copies it to `firmware/powervr/` in the kernel tree and stops if it is
-  missing or wrong. The CONNSYS `soc1_0_*` and `wifi/*` files listed in
-  older notes are not embedded by this config: CONSYS uses its built-in
-  patch and RAM code and only logs the missing external files.
-- Patches: `prepare()` applies `0000` to `0006` in order (`0000` is the
+  missing or wrong. `CONFIG_CONSYS_INIT_MT6765=y` also makes the CONNSYS
+  init driver (`drivers/misc/consys-init/rom_patches.S`) and wifi-fwdl
+  (`wifi_ram_code.S`, `wifi_patch.S`) pull five MT6765 vendor blobs in
+  with `.incbin`: `firmware/soc1_0_ram_bt_1_1_hdr.bin`,
+  `firmware/soc1_0_ram_wifi_1_1_hdr.bin`,
+  `firmware/soc1_0_ram_mcu_1_1_hdr.bin`,
+  `firmware/wifi/soc1_0_patch_mcu_1_1_hdr.bin` and
+  `firmware/wifi/WIFI_RAM_CODE_soc1_0_1_1.bin`. They are not
+  redistributable either and are not in this repository: `build.sh`
+  checks their SHA-512 and copies them next to the APKBUILD; `prepare()`
+  checks the same hashes, copies them to `firmware/` and `firmware/wifi/`
+  in the kernel tree and stops if any is missing or wrong.
+- Patches: `prepare()` applies `0000` to `0007` in order (`0000` is the
   ROCKNIX base that `0005` replaces). They apply clean on a fresh
   `00bf501d` tree.
 - Build: `make ARCH=arm64 DTC_FLAGS="-@" Image.gz dtbs modules`;
@@ -236,19 +254,21 @@ device packages with pmbootstrap.
   headers; the effective cmdline still comes from `/chosen/bootargs` in
   the DTS.
 - Note: the tested v28/v29 tree in `mainline-kernel` is `00bf501d` plus
-  the 13 dandelion patches from PR #426 and then `0001` to `0006`. Those
-  13 patches are not in this repository branch and `mainline/APKBUILD`
-  does not apply them, so features they add (SC7A20 accelerometer,
-  Wi-Fi fwdl fixes, fuel gauge SoC, speaker on lineout, mtk-sd HS400)
-  may be missing from the packaged kernel until they are added or reach
-  upstream.
+  the 13 dandelion patches from PR #426 and then `0001` to `0006`. Of
+  that dandelion series only the SC7A20 accelerometer is packaged here
+  (as `0007`). The v31 test build applied ten of them (dandelion 0002
+  and 0005-0013: Wi-Fi fwdl fullmac, STP/BT LE fill-in, speaker on
+  lineout, SC7A20, mtk-sd HS400, panel lane rate, fuel gauge SoC,
+  PowerVR flush, STP assert text, earlycon memcon) on top of the packaged
+  tree and booted (see `PROGRESS.md`, v31); they are not in
+  `mainline/APKBUILD` yet.
 
-Manual build for tests (patches 0000 to 0006, config and DTB):
+Manual build for tests (patches 0000 to 0007, config and DTB):
 
 ```bash
 SRC=~/CheipOS/angelican/mainline-kernel
 M=~/CheipOS/cheip-os/devices/xiaomi-angelican/mainline
-for p in 0000 0001 0002 0003 0004 0005 0006; do patch -p1 -d "$SRC" < "$M/$p"-*.patch; done
+for p in 0000 0001 0002 0003 0004 0005 0006 0007; do patch -p1 -d "$SRC" < "$M/$p"-*.patch; done
 cp "$M/config-xiaomi-angelican-mainline.aarch64" "$SRC/.config"
 make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 make -C "$SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j8 DTC_FLAGS="-@" Image.gz dtbs
