@@ -228,8 +228,9 @@ package() {
 		"$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
 	# Renderer choice: Skia OpenGL (the shell's default renderer now that the
 	# image carries the MR 45483 mesa, which fixes the Adreno 512 glyph-atlas
-	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after one
-	# GPU failure, the CPU after two. See shell.env and
+	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after two
+	# crashes in a row, the CPU after three. One quick restart is tolerated so a
+	# fresh boot stays on Skia. See shell.env and
 	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
