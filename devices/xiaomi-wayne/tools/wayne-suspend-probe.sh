@@ -288,7 +288,7 @@ do_freeze() {
     echo "verdict         $V"
     echo "========================================"
     case $V in
-        PASS)   echo "$PROG: PASS - s2idle entered and left on the RTC alarm. This is s2idle, NOT deep sleep."; return 0 ;;
+        PASS)   mkdir -p /var/lib/cheip && : > /var/lib/cheip/suspend-ok && echo "$PROG: PASS - s2idle entered and left on the RTC alarm. This is s2idle, NOT deep sleep. Wrote /var/lib/cheip/suspend-ok: automatic sleep is now allowed."; return 0 ;;
         EARLY)  echo "$PROG: EARLY - resumed before the alarm; another wakeup source woke it. Check wakeup_sources."; return 1 ;;
         ABORTED) echo "$PROG: ABORTED - write returned, no attempt recorded (refused before freeze). Check last_failed_*."; return 2 ;;
         FAIL)   echo "$PROG: FAIL - kernel recorded a failed attempt. last_failed_dev/last_failed_step name the device."; return 1 ;;

@@ -6174,3 +6174,59 @@ Branch `camqual/quality` (base integ/0.6.49). Read-only probe of the live
 - NOT device-scoped (left for shared temp/libcamera): `Failed to create camera
   sensor helper for imx486/imx376` / missing `CameraSensorProperties` entries
   (sensor delays), and no LSC anywhere in the softisp set (vignette stays).
+
+
+## 2026-12-30 — 0.6.49: CI fixes, flash, and the post-boot USB drop (suspend guard)
+
+**Integration.** Branch `integ/0.6.49` merges `origin/main` (5ec841b9: #165 etc-persist,
+research3.zip) with `orch/next` (ModemManager IPA non-mux overlay pkgrel 100 + wiring,
+s2idle `cheip-sleep` helper + `wayne-suspend-probe.sh`, BT A2DP-source, camera
+`CHEIP_CAMERA_TURN=180` + still sizes, Skia partial rendering + no FemtoVG downgrade,
+dual-SIM rows / SIM switch / APN + data helper), plus the milestone changelog-generator
+workflow, the dual-SIM level-0 probe docs/helper, and the `imx486.yaml` softisp tuning.
+
+**CI failures fixed before the green run (52715121088):**
+- `modemmanager` overlay listed `libmm-glib=$pkgver-r$pkgrel` in makedepends: pmbootstrap
+  cannot resolve `-r100` from the aports repo (`breaks: world[libmm-glib=...-r100]`). Dropped
+  `$depends_dev` from makedepends (runtime depends pin is fine).
+- Missing source file `0001-intel-XMM7360-fix-big-endian-handling-of-ASN-integer.patch`
+  (`abuild checksum` failed). Fetched from aports `master/community/modemmanager`;
+  sha512 matches the APKBUILD pin exactly.
+- `check()` failed: 3 environment-dependent meson tests (test-plugin-generic, test-base-call,
+  test-stub) SIGABRT inside the pmbootstrap aarch64 chroot; test-modem-helpers-qmi passed.
+  The patch only edits mm-bearer-qmi.c/mm-port-qmi.c; set `options="!check"` with a comment.
+
+**Build and flash.** `Port images` run **52715121088** green (shell-aarch64 11m49s, image
+xiaomi-wayne 1h25m15s) on `integ/0.6.49` commit 7894471b; `ports` release updated.
+`Recovery zip (rom.zip)` run **52730952227** → `cheip-os-xiaomi-wayne-0.6.49.zip`
+517,326,502 B, sha256 `4f33152b70cd04c19d18a68b58347ecf8b382131b98e1c4617c5294d3af6b8ae`.
+Downloaded and verified on the owner's PC. Entered TWRP by writing `boot-recovery` to
+misc (`mmcblk1p42`) via the phone's root shell and rebooting. Identity gate passed:
+`adb devices` → `884402d recovery`, `ro.product.device` → `wayne`, model MI 6X. Zip pushed
+to `/sdcard`; md5 `8d374e5a31495178276475edaf8421bd` identical on PC and phone. Installer
+(`update-binary 2 1`) backed up boot to `boot-p58-20261124-173532.img` (md5
+`9e842d95a4da6d39c6b11622f6d52823`), wrote boot (verified md5 `d8003bc5bae0834048c37c5635e8af1d`)
+and the rootfs; userdata untouched.
+
+**Boot and incident.** After `adb reboot` the new image booted: SSH answered once with
+`#3-xiaomi-wayne SMP PREEMPT Wed Dec 30 10:18:01 UTC 2026`, `up 0 min`. About a minute
+later the phone stopped enumerating on the PC's USB: continuous
+`usb 1-1.2.x: device not accepting address N, error -71 / unable to enumerate USB device`,
+no `lsusb` entry, no adb/fastboot, gadget `172.16.42.x` interface gone; SSH timed out and did
+not recover (needs a physical power-cycle). No logs were retrievable before it vanished.
+
+**Suspected cause (unproven).** 0.6.49 is the first image that ships `cheip-sleep`, i.e. the
+shell's autosleep can now actually write `freeze` to `/sys/power/state`. wayne's helper lacked
+the guards the rolex helper learned (3-minute uptime guard, SSH guard) and s2idle has never
+been proven on this device; a wedged suspend keeps the USB PHY half-alive (PC -71 storm).
+Second candidate: the patched ModemManager's first live non-mux RAW_IP data attempt (the
+stock-MM one-liner failed with "No more data format combinations supported" on 2026-12-30,
+so that path had never run). Discriminating evidence needs `/var/log/cheip-sleep.log`,
+`dmesg` and `suspend_stats` after recovery.
+
+**Mitigation for 0.6.50 (pkgrel 33, not yet built/flashed):** `cheip-sleep` now refuses unless
+`/var/lib/cheip/suspend-ok` exists (only `wayne-suspend-probe.sh --freeze N` writes it on
+PASS), refuses when uptime < 180 s, when any UDC state is not `not attached`, when an SSH
+session is open (`sleep-with-ssh` overrides), and the charger check now looks at any supply
+with a readable `online` attribute (the old loop only looked at type=Battery and skipped
+`pm660-charger`). `RELEASE` bumped to 0.6.50.

@@ -2088,3 +2088,22 @@ a hardware or kernel one. Plan: a small read-only helper now lists both cards
 (the shell can use it for the Settings page), and the active-SIM switch you
 already have remains the way to pick which SIM is on the network. Truly using
 two networks at once (dual standby) is not proven on this phone yet.
+
+
+## 30 December 2026 — 0.6.49 flashed; the phone went silent on USB, so sleep is put on hold
+
+The new build (0.6.49) was installed through recovery with a boot backup first; your data on
+the phone was not touched. It contains the mobile-data modem fix, the Bluetooth no-longer-TWS
+fix, the camera rotation fix, the smoother graphics path, the dual-SIM screen and the sleep
+helper.
+
+The phone started on the new build, then about a minute later it stopped appearing on the PC's
+USB and stopped answering over the network. It needs a physical power-cycle to come back
+(hold Power ~10-15 s). I could not collect its logs before it vanished, so the exact cause is
+not proven yet.
+
+The most likely suspect is the new automatic sleep: this phone has never actually been tested
+suspending once, so 0.6.50 puts sleep on hold until a single timed cycle is proven on the
+phone, and it refuses to sleep in the first 3 minutes after boot, while a USB cable is
+attached, or while someone is connected over SSH. A rebuilt image (0.6.50) with those guards
+is the next step once the phone is back on USB.
