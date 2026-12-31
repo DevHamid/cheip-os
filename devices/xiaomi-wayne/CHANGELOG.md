@@ -4,6 +4,24 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 31 December 2026 - microphone: found why the mic records silence; the fix is in
+
+The phone's microphone never recorded anything — audio apps got a silent file,
+even though the speaker worked. We found the reason: the sound chip's internal
+mic amplifier circuit never gets its "bias" power. A microphone needs a small
+voltage across it to work; on this phone that voltage is supposed to come from
+a resistor built into the audio chip, but the chip's software never switched
+that resistor on, so the mic was left "listening" but unpowered — it picked up
+nothing but background noise.
+
+The fix is a small change to the audio chip's driver so that whenever the mic
+is being recorded, its bias resistor is switched on. This only affects the
+recording path; the speaker, earpiece and headphones are untouched. The change
+is written and verified to apply cleanly, but it needs a new system image to
+be built and flashed before the mic can be tested — we could not test
+recording from this session, because testing requires flashing the phone
+(and the recording test needs the owner to speak into the mic).
+
 ## 30 December 2026 (4) - SIM bug: the phone now keeps both SIMs alive, and heals itself
 
 The "SIM 1 - no card found / SIM 2 - no registration" bug is gone at the root:

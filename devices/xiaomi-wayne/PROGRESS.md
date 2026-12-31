@@ -4,6 +4,35 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-31 — mic: root cause is the missing internal bias current path; fix is kernel-side (not yet flashed)
+
+Read-only audit on the live phone (`kernel #3`, card `X6X`) plus the upstream
+codec source (`sdm660-mainline/linux` v7.2.15-sdm660
+`sound/soc/codecs/msm8916-wcd-analog.c`, byte-identical to upstream in the
+routes/widgets regions).
+
+- **Facts on the phone:** capture route applies cleanly (`MultiMedia2 Mixer
+  LPI_MI2S_TX_3`, `Digital CIC1 MUX AMIC`, `Digital DEC1 MUX ADC1`); ADSP up;
+  `q6routing`/`q6asm-dai`/`q6afe-dai`/`msm8916-wcd-digital-codec`/
+  `qcom,pm8916-wcd-spmi-codec` bound. No `micbias`-type kcontrol exists on the
+  card, so no route script / UCM `cset` can reach the bias.
+- **Root cause (proven 2026-12-26, re-confirmed from source today):** the codec
+  DAPM graph routes `AMIC1/2/3` only to `ADC1`/`ADC2_INP2`/`ADC2_INP3`; no
+  route connects any AMIC input to `MIC BIAS Internal1/2/3` (`0xf143` bits
+  7/4/1), so DAPM never powers the internal bias resistor and the mic element
+  is biased-but-open — the ADC converts a low noise floor (peak 6..189/32768)
+  instead of audio. Boards that work upstream carry an external bias resistor
+  network and never need the internal one; wayne does not.
+- **Fix:** `kernel/0032-asoc-msm8916-wcd-analog-power-internal-micbias.patch`
+  adds the three DAPM routes `AMIC1→MIC BIAS Internal1`, `AMIC2→Internal2`,
+  `AMIC3→Internal3` (source-verified, `git apply --check` clean). Capture-only;
+  playback (speaker/earpiece/headphones) untouched. UCM/route script already
+  set the FE→BE capture path, so no route-script change is needed.
+- **Not verified for signal:** kernel change needs a build + flash (owner-gated).
+  Acceptance test is `arecord -D hw:0,1` producing a non-silent file
+  (RMS > −60 dBFS), per `research/AUDIO-ROUTES.md` §8. The phone was left as
+  found (read-only session).
+
 ## 2026-12-30 — DSDS: the modem can hold BOTH SIMs; boot-time self-heal + sim-switch parse fix
 
 Level-1 write probe on the live phone (`research/dsds-secondary-session-2026-12-30.md`).
