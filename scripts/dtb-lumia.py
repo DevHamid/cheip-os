@@ -388,6 +388,17 @@ def main():
             body = set_prop(body, "phandle", f"<{ph[ldo]:#x}>")
             dts = dts[: m.start()] + body + dts[end:]
             reg_end += len(body) - (end - m.start())
+    # the driver tells these two how much current the radio takes
+    if '"microsoft,tesla"' in dts:
+        for ldo in ["l16", "l24"]:
+            m = re.compile(rf"^(\t+){ldo} \{{", re.M).search(dts, reg_node_start, reg_end)
+            end = block(dts, m.start())
+            body = dts[m.start():end]
+            if "regulator-allow-set-load" not in body:
+                k = body.index("\n") + 1
+                new = body[:k] + m.group(1) + "\tregulator-allow-set-load;\n" + body[k:]
+                dts = dts[: m.start()] + new + dts[end:]
+                reg_end += len(new) - len(body)
 
     def pronto(body):
         body = set_prop(body, "status", '"okay"')
@@ -405,16 +416,10 @@ def main():
         # like the other WCN3620 phones, from L8 (Windows votes L8 and L13)
         iris = set_prop(iris, "compatible", '"qcom,wcn3620"')
         iris = set_prop(iris, "vdddig-supply", f"<{ph['l8']:#x}>")
-        # Lumia 830 CANDIDATE (hypothesis, see fix-wifi/README): same 19.2 MHz
-        # crystal clock as the 735, but the 3660 radio family. Needs the kernel
-        # patch kernel-iris-3660-19p2.patch; "qcom,wcn3660" stays second so
-        # wcn36xx still picks the right RF type. WITHOUT that kernel patch the
-        # driver matches plain wcn3660 = 48 MHz crystal: the Wi-Fi core did not
-        # start in that earlier test (start timed out), so only use both together.
-        # Not proven on the phone yet: it only applies when the test build asks for it
-        # (CHEIP_TEST_IRIS, set by the Kernel debug workflow with patches=true)
-        if '"microsoft,tesla"' in dts and os.environ.get("CHEIP_TEST_IRIS"):
-            iris = set_prop(iris, "compatible", '"qcom,wcn3660-xo19p2", "qcom,wcn3660"')
+        # Lumia 830: WCN3660A (it says chip id 0300), 2.4 and 5 GHz, with its
+        # own 48 MHz crystal. Needs kernel/0016, which wakes it at the first start
+        if '"microsoft,tesla"' in dts:
+            iris = set_prop(iris, "compatible", '"qcom,wcn3660a"')
         body = body[:i] + iris + body[e:]
         i = body.index("wcnss {")
         e = block(body, i)
