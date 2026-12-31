@@ -1227,10 +1227,21 @@ export component SettingsApp inherits Rectangle {
         Rectangle { height: 8px; }
         // AMOLED: black everywhere (wallpaper too), the Lumia colours above
         SwitchItem {
-            first: true; last: true;
+            first: true;
             label: @tr("AMOLED black"); detail: @tr("Black everywhere, wallpaper included, with Lumia colours");
             on: Style.scheme == 5;
             toggled(v) => { Style.set-palette(0); Style.set-scheme(v ? 5 : 0); }
+        }
+        // The same black with the wallpaper's colours. Coming from AMOLED the
+        // chosen colour is a Lumia one, not one of this list
+        SwitchItem {
+            last: true;
+            label: @tr("Wallpaper black"); detail: @tr("Black everywhere, with the colours of your wallpaper");
+            on: Style.scheme == 6;
+            toggled(v) => {
+                if Style.scheme == 5 { Style.set-palette(0); }
+                Style.set-scheme(v ? 6 : 0);
+            }
         }
         Header { text: @tr("Theme"); }
         Segmented { items: [@tr("Dark"), @tr("Light"), @tr("Auto")]; selected: Style.theme-mode; height: 48px; picked(i) => { Style.set-theme(i); } }

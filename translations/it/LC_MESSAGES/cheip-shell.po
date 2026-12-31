@@ -19,7 +19,7 @@ msgstr "Aggiorna"
 msgid "Store page"
 msgstr "Pagina dello Store"
 
-#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1705 shell/ui/settings.slint:1362
+#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1705 shell/ui/settings.slint:1373
 msgid "Remove"
 msgstr "Rimuovi"
 
@@ -478,7 +478,7 @@ msgstr "Tieni premuto per uscire"
 msgid "Tap for the night clock, hold to leave"
 msgstr "Tocca per l'orologio notturno, tieni premuto per uscire"
 
-#: shell/ui/files.slint:87 shell/ui/phone.slint:518 shell/ui/settings.slint:1341
+#: shell/ui/files.slint:87 shell/ui/phone.slint:518 shell/ui/settings.slint:1352
 msgid "Name"
 msgstr "Nome"
 
@@ -2434,75 +2434,83 @@ msgstr "Nero AMOLED"
 msgid "Black everywhere, wallpaper included, with Lumia colours"
 msgstr "Nero ovunque, sfondo compreso, con i colori dei Lumia"
 
-#: shell/ui/settings.slint:1235
+#: shell/ui/settings.slint:1239
+msgid "Wallpaper black"
+msgstr "Nero con lo sfondo"
+
+#: shell/ui/settings.slint:1239
+msgid "Black everywhere, with the colours of your wallpaper"
+msgstr "Nero ovunque, con i colori del tuo sfondo"
+
+#: shell/ui/settings.slint:1246
 msgid "Theme"
 msgstr "Tema"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Dark"
 msgstr "Scuro"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Light"
 msgstr "Chiaro"
 
-#: shell/ui/settings.slint:1236
+#: shell/ui/settings.slint:1247
 msgid "Auto"
 msgstr "Auto"
 
-#: shell/ui/settings.slint:1237
+#: shell/ui/settings.slint:1248
 msgid "Icon shape"
 msgstr "Forma icone"
 
-#: shell/ui/settings.slint:1253
+#: shell/ui/settings.slint:1264
 msgid "Icon pack"
 msgstr "Pacchetto icone"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Themed"
 msgstr "A tema"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Icons follow your wallpaper colors"
 msgstr "Le icone seguono i colori dello sfondo"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Colorful"
 msgstr "Colorate"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Each app with its own color"
 msgstr "Ogni app con il suo colore"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Monochrome"
 msgstr "Monocromatiche"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Neutral icons, no color"
 msgstr "Icone neutre, senza colore"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Outline"
 msgstr "Contorno"
 
-#: shell/ui/settings.slint:1254
+#: shell/ui/settings.slint:1265
 msgid "Thin outline, transparent"
 msgstr "Contorno sottile, trasparente"
 
-#: shell/ui/settings.slint:1291
+#: shell/ui/settings.slint:1302
 msgid "Keep running in standby"
 msgstr "Lascia attive in standby"
 
-#: shell/ui/settings.slint:1292
+#: shell/ui/settings.slint:1303
 msgid "The others close a minute after the screen goes off"
 msgstr "Le altre si chiudono un minuto dopo che lo schermo si spegne"
 
-#: shell/ui/settings.slint:1305
+#: shell/ui/settings.slint:1316
 msgid "  ·  always"
 msgstr "  ·  sempre"
 
-#: shell/ui/settings.slint:1403
+#: shell/ui/settings.slint:1414
 msgid "Changing language…"
 msgstr "Cambio lingua…"
 
