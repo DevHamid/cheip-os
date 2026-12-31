@@ -177,6 +177,15 @@ if [ ! -e "$DSDS_OFF" ] && [ -z "$secondary" ]; then
     2) starget=1 ;;
     *) starget="" ;;
   esac
+  # After Boot the second card's USIM application can still be 'detected'
+  # (no AID read yet) when the hook runs; the primary session above wakes UIM.
+  # Wait briefly for the other slot's AID instead of giving up (live: 0.6.48
+  # boot had primary re-created but secondary skipped for exactly this reason).
+  wait=0
+  while [ -n "$starget" ] && ! slot_usim "$starget" && [ "$wait" -lt 30 ]; do
+    sleep 3; wait=$((wait + 3)); load_facts >/dev/null 2>&1
+    case "$primary" in 1) starget=2 ;; 2) starget=1 ;; *) starget="" ;; esac
+  done
   if [ -n "$starget" ] && slot_usim "$starget"; then
     said=$(slot_aid "$starget")
     log "DSDS enabled; creating Secondary GW session on slot $starget"
