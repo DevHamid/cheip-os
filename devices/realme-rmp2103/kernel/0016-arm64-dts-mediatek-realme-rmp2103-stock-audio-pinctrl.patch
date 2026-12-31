@@ -1,0 +1,95 @@
+arm64: dts: mediatek: realme-rmp2103: use stock audio pinctrl states
+
+What: match the stock board DTS for the MT6358 audio pinctrl states.
+aud_clk_mosi_on/off and aud_dat_mosi_on/off now share pins 136..139,
+aud_clk_miso_on/off and aud_dat_miso_on/off share pins 140..143, and
+the on states use input-schmitt-enable without drive-strength. The off
+states return all four pins of each bus to GPIO with input-enable,
+slew-rate 0 and bias-disable; GPIO139 keeps the stock pull-down.
+
+Why: E122 audio capture receives no samples from the codec: the AFE UL
+DMA stops after a few frames and no period IRQ fires. The pinctrl mux
+is set in hardware, but the board DTS split the clock and data states
+(as xiaomi-merlin does) and did not enable the schmitt trigger on the
+clock pins. Test if the stock grouping fixes the MT6358 MTKAIF uplink
+(E122a).
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts b/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts
+index 2b734f3..4ea4c7e 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts
+@@ -425,7 +425,7 @@
+ 		pins-bus {
+ 			pinmux = <PINMUX_GPIO140__FUNC_AUD_CLK_MISO>,
+ 				 <PINMUX_GPIO141__FUNC_AUD_SYNC_MISO>;
+-			drive-strength = <4>;
++			input-schmitt-enable;
+ 		};
+ 	};
+ 
+@@ -440,42 +440,57 @@
+ 		pins-bus {
+ 			pinmux = <PINMUX_GPIO136__FUNC_AUD_CLK_MOSI>,
+ 				 <PINMUX_GPIO137__FUNC_AUD_SYNC_MOSI>;
+-			drive-strength = <4>;
++			input-schmitt-enable;
+ 		};
+ 	};
+ 
+ 	aud_dat_miso_off: aud-dat-miso-off-pins {
+ 		pins-bus {
+-			pinmux = <PINMUX_GPIO142__FUNC_GPIO142>,
++			pinmux = <PINMUX_GPIO140__FUNC_GPIO140>,
++				 <PINMUX_GPIO141__FUNC_GPIO141>,
++				 <PINMUX_GPIO142__FUNC_GPIO142>,
+ 				 <PINMUX_GPIO143__FUNC_GPIO143>;
+ 			input-enable;
++			slew-rate = <0>;
+ 			bias-disable;
+ 		};
+ 	};
+ 
+ 	aud_dat_miso_on: aud-dat-miso-on-pins {
+ 		pins-bus {
+-			pinmux = <PINMUX_GPIO142__FUNC_AUD_DAT_MISO0>,
++			pinmux = <PINMUX_GPIO140__FUNC_AUD_CLK_MISO>,
++				 <PINMUX_GPIO141__FUNC_AUD_SYNC_MISO>,
++				 <PINMUX_GPIO142__FUNC_AUD_DAT_MISO0>,
+ 				 <PINMUX_GPIO143__FUNC_AUD_DAT_MISO1>;
+ 			input-schmitt-enable;
+-			bias-disable;
+ 		};
+ 	};
+ 
+ 	aud_dat_mosi_off: aud-dat-mosi-off-pins {
+ 		pins-bus {
+-			pinmux = <PINMUX_GPIO138__FUNC_GPIO138>,
+-				 <PINMUX_GPIO139__FUNC_GPIO139>;
++			pinmux = <PINMUX_GPIO136__FUNC_GPIO136>,
++				 <PINMUX_GPIO137__FUNC_GPIO137>,
++				 <PINMUX_GPIO138__FUNC_GPIO138>;
+ 			input-enable;
++			slew-rate = <0>;
+ 			bias-disable;
+ 		};
++
++		pins-cmd3-dat {
++			pinmux = <PINMUX_GPIO139__FUNC_GPIO139>;
++			input-enable;
++			slew-rate = <0>;
++			bias-pull-down;
++		};
+ 	};
+ 
+ 	aud_dat_mosi_on: aud-dat-mosi-on-pins {
+ 		pins-bus {
+-			pinmux = <PINMUX_GPIO138__FUNC_AUD_DAT_MOSI0>,
++			pinmux = <PINMUX_GPIO136__FUNC_AUD_CLK_MOSI>,
++				 <PINMUX_GPIO137__FUNC_AUD_SYNC_MOSI>,
++				 <PINMUX_GPIO138__FUNC_AUD_DAT_MOSI0>,
+ 				 <PINMUX_GPIO139__FUNC_AUD_DAT_MOSI1>;
+-			drive-strength = <4>;
++			input-schmitt-enable;
+ 		};
+ 	};
+ 

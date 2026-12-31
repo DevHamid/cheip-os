@@ -1983,3 +1983,23 @@ estan en `datos/`, fuera de git). Resumen:
   dmesg, WDT distinto de cero y el usuario oye el tono de 440 Hz en los
   altavoces. Boot actual work-e121/boot-rmp2103-e121j.img
   (sha256 9fd296a8...). Reporte en reportes/2026-12-30-audio-e121.md.
+
+- E122a: pinctrl de audio igual al del DTS de fabrica (parche 0016:
+  `aud_dat_mosi_on/off` y `aud_dat_miso_on/off` con clk y dat juntos,
+  `input-schmitt-enable`, sin drive-strength, y estados off completos con
+  GPIO139 en pull-down) y revision del MTKAIF del mt6358. Boot
+  work-e122/boot-rmp2103-e122a.img (sha256 ea12b2aa...), kernel E121j y
+  DTB nuevo de 69208 B, flasheado en la tablet. Durante la captura los
+  pines 140..143 quedan en func1 con schmitt y el debugfs pwrap lee en el
+  codec GPIO_MODE3=0x0249, AUD_PAD_TOP=0x3100, UL_SRC_CON0_L=1 y los
+  monitores MTKAIF cambiando: el enlace MTKAIF ya iba. La causa del fallo
+  era el programa de prueba, que dejaba `sw_params.stop_threshold=0`; ALSA
+  marcaba XRUN en el primer periodo (avail=1024, hw_ptr=1024,
+  buffer_size=4096). Con `stop_threshold=period*periods`, UL1
+  (pcmC0D3c) lee 48000 de 48000 frames en 1 s (rms 430-552, peak hasta
+  19929) y `asys-isr` pasa de 4 a 50; AIN0, AIN1 y AIN2 dan senal. Queda
+  pendiente escuchar el auricular con un tono y probar el volumen.
+  Reporte reportes/2026-12-31-audio-e122.md. Tambien se recupero la
+  interfaz: la raiz cache estaba al 100% y cheip-shell fallaba con mktemp;
+  borre /tmp/cheip.*, /.cache/mesa_shader_cache y logs viejos y reinicie
+  start-cheip.sh. La raiz sigue casi llena y hay errores ext4 en dmesg.

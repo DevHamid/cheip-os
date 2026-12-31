@@ -1,7 +1,7 @@
 # Progreso del port: realme Pad RMP2103
 
 Que he intentado en cada fase, que paso, que fallo y que queda. El detalle
-esta en `experimentos.md` (E1..E121) y en `reportes/` (un informe por
+esta en `experimentos.md` (E1..E122) y en `reportes/` (un informe por
 experimento desde E71). Las fotos estan en `evidencias/`.
 
 ## Fases
@@ -28,6 +28,7 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 | Camaras: PHY CSI-2 | E120a | Compatible MT6768 en phy-mtk-mipi-csi-0-5 (parche 0010), tres nodos PHY en mt6768.dtsi (0007) y CONFIG_PHY_MTK_MIPI_CSI_0_5=y | Kernel E120: phy-11c10000/11c12000/11c14000 enlazados al driver mtk-mipi-csi-0-5; syscon 11c1x000 siguen en clk-mt6768-mipi; dmesg sin errores de PHY/CSI. Sin /dev/v4l-subdev todavia; faltan seninf, CAMSV y libcamera | PHY probados |
 | Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Boot E120c flasheado (work-e120c/boot-rmp2103-e120c.img, sha256 93403a70...): 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp; /dev/video0 y /dev/video1 (streams de camsv0/camsv1), /dev/media0 y /dev/v4l-subdev0..4 (seninf, hi846 2-0020, gc08a3 4-0031, camsv0, camsv1); dmesg sin errores de probe de camara. Sin captura: falta libcamera (la tablet no tiene media-ctl/v4l2-ctl/yavta) | hecho |
 | Audio | E121 | AFE de MT6768 + codec mt6358 + soundcard mt6768-sound; parche 0013 (ruta Speaker->SPK solo con speaker-codec); parche 0014 (aw88166 chip 0x1806 antiguo y parser ACF antiguo); parche 0015 (multi-amp con prefijos amp0..amp3 y rutas Speaker <- ampN DAC Output); nodos aw88166 en i2c6 0x34..0x37 con reset GPIO13; herramienta tools/alsa-tono.c | Boot E121j (work-e121/boot-rmp2103-e121j.img, sha256 9fd296a8...): soundcard 0 [mt6768sound], 4 amps aw88166 arrancan sin errores en dmesg, WDT (0x42) distinto de cero tras el tono. /dev/alsa-tono escribe 96000 frames S16_LE 48 kHz y el usuario oye el tono de 440 Hz en los altavoces. Tactil con TOUCH_FW | hecho (altavoz con tono); faltan otras rutas |
+| Audio captura | E122a | Parche 0016 con el pinctrl de audio igual al DTS de fabrica (clk+dat juntos, input-schmitt-enable); revision de DAPM, registros AFE y registros mt6358 por debugfs pwrap | Boot E122a (work-e122/boot-rmp2103-e122a.img, sha256 ea12b2aa...): pinctrl 140..143 en func1 con schmitt durante la captura; el codec escribe GPIO_MODE3=0x0249, AUD_PAD_TOP=0x3100, UL_SRC_CON0_L=1 y los monitores MTKAIF cambian. Causa del XRUN: el test dejaba sw_params.stop_threshold=0; con stop_threshold=period*periods, UL1 (pcmC0D3c) lee 48000/48000 frames en 1 s (rms 430-552, peak hasta 19929) con senal en AIN0, AIN1 y AIN2; asys-isr 4->50. Reporte reportes/2026-12-31-audio-e122.md | captura de micros probada; auricular y volumen pendientes |
 
 ## Que fallo y por que
 
@@ -152,6 +153,13 @@ experimento desde E71). Las fotos estan en `evidencias/`.
   tablet, E121j: sin errores aw88166 en dmesg, WDT != 0 en los 4 amps y
   el usuario oye el tono de 440 Hz. Los boots E121e..E121j y sus sha256
   estan en reportes/2026-12-30-audio-e121.md.
+- E122a: el fallo de captura no estaba en MTKAIF. El programa de prueba
+  dejaba `sw_params.stop_threshold=0` y ALSA marcaba XRUN en el primer
+  periodo (avail y hw_ptr a 1024, buffer_size 4096). Con
+  `stop_threshold=period*periods`, UL1 captura 48000/48000 frames por
+  segundo con senal en AIN0, AIN1 y AIN2. El pinctrl de audio queda igual
+  al DTS de fabrica (parche 0016). Reporte
+  reportes/2026-12-31-audio-e122.md.
 
 ## Que queda
 
@@ -169,22 +177,25 @@ experimento desde E71). Las fotos estan en `evidencias/`.
    gadget como parte de la instalacion estandar.
 4. Autorotacion automatica: sin driver SCP no hay; E109 deja horizontal por
    defecto con interruptor manual, ya confirmado por el usuario.
-5. Carga (SGM41510 y WT6670F), audio (E121j: altavoz con tono ALSA
-   confirmado; faltan otras rutas como auricular y micros, y controles de
-   volumen), suspend y camara (sensores, PHY, seninf y CAMSV probados;
-   falta libcamera/libcamerasrc).
+5. Carga (SGM41510 y WT6670F), audio (E121j/E122a: altavoz con tono y
+   micros por UL1 probados; faltan auricular y controles de volumen),
+   suspend y camara (sensores, PHY, seninf y CAMSV probados; falta
+   libcamera/libcamerasrc).
 6. Instalacion estandar de `install.json` con la imagen de sistema, que no se
    ha probado de principio a fin. El build aarch64 en la nube todavia no esta
    verde; las pruebas usan un rootfs local en `cache`.
 
 ## Estado de la tablet
 
-La tablet esta en Cheip OS E121j: boot
-`work-e121/boot-rmp2103-e121j.img` (sha256 9fd296a8...) y cache E115
+La tablet esta en Cheip OS E122a: boot
+`work-e122/boot-rmp2103-e122a.img` (sha256 ea12b2aa...) con el kernel
+E121j, el DTB con pinctrl de audio stock (parche 0016) y la cache E115
 (`work-e115/cache-e115.img`, modificada en runtime con screen_timeout=5 y
-prefs de usuario). Ese boot lleva soundcard mt6768-sound con los 4 amps
-aw88166 y el tactil con su firmware. Para volver desde fastboot: flashear
-esa cache; el boot E121d anterior esta en
-`work-e121/boot-rmp2103-e121d.img` (sha256 aadb71d2...), el E121i en
-`work-e121/boot-rmp2103-e121i.img` y el E121b en
-`work-e121/boot-rmp2103-e121b.img`. Android E72 se probo visible en E114/E115.
+prefs de usuario). El rootfs de cache estaba al 100% y cheip-shell fallaba
+con `mktemp: No space left on device`; limpie `/tmp/cheip.*`,
+`/.cache/mesa_shader_cache` y logs viejos y reinicie `start-cheip.sh` (el
+shell vuelve con linuxkms-femtovg y rota a 90). Sigue con 0 KB libres y
+errores ext4 en dmesg; falta hacer sitio (por ejemplo `libLLVM.so.23.1`,
+177 MB) o revisar la cache. Para volver desde fastboot: flashear esa cache;
+el boot E121j anterior esta en `work-e121/boot-rmp2103-e121j.img`
+(sha256 9fd296a8...). Android E72 se probo visible en E114/E115.

@@ -68,7 +68,9 @@ I read these values from the tablet with root and adb.
   stock exponential LUT (max normal 3604). Off and on follow the stock Android
   11 deep sleep sequences; two off/on cycles ran clean.
 - **Audio**: speaker output with the four aw881xx amps works with a 440 Hz
-  ALSA tone (E121j). Headphone, microphones and volume controls are not
+  ALSA tone (E121j). Microphone capture works on UL1 (`pcmC0D3c`) at 48 kHz
+  with signal on the internal mics (AIN0/AIN2) and headset mic input (AIN1),
+  after fixing the test tool (E122a). Headphone and volume controls are not
   tested yet.
 - **Cheip OS shell**: cheip-shell 0.6.42 on an Alpine 3.25 aarch64 rootfs in
   the `cache` partition (400 MB, ext4), with `LIBSEAT_BACKEND=noop` and
@@ -151,11 +153,17 @@ map and the old ACF sections; patch 0015 links all four amps with prefixes
 `aw881xx_acf.bin` firmware (not committed) the four amps start with no errors in
 dmesg, the WDT register (0x42) is non-zero, and a 440 Hz tone from
 `tools/alsa-tono.c` plays on the speakers (confirmed by the user, boot E121j).
+E122a aligns the audio pinctrl with the stock board DTS (patch 0016) and
+fixes the capture test tool: `sw_params.stop_threshold` was 0, so ALSA marked
+XRUN after the first period. With `stop_threshold=period*periods`, UL1
+(`pcmC0D3c`) records 48000 of 48000 frames in 1 s at 48 kHz with signal on
+AIN0, AIN1 and AIN2; `asys-isr` advances 46 IRQs per second. The flashed boot
+is `work-e122/boot-rmp2103-e122a.img`.
 
 ## What I tried
 
-`experimentos.md` has the full log (E1 to E121), `reportes/` has the reports
-for E71 to E121, and `progreso.md` summarizes each phase, what failed and what
+`experimentos.md` has the full log (E1 to E122), `reportes/` has the reports
+for E71 to E122, and `progreso.md` summarizes each phase, what failed and what
 is left.
 
 - Boot bring-up (E1 to E36): lk checks the boot header and applies the dtbo
@@ -233,6 +241,13 @@ is left.
   firmware (not committed) the four amps start with no errors in dmesg, the
   WDT register (0x42) is non-zero, and a 440 Hz tone from `tools/alsa-tono.c`
   plays on the speakers (confirmed by the user).
+- Audio capture (E122a): I matched the audio pinctrl with the stock board DTS
+  (patch 0016), checked the AFE and mt6358 MTKAIF registers through debugfs
+  and found that the capture path was already working. The test tool left
+  `sw_params.stop_threshold=0`, so ALSA raised XRUN after the first period.
+  With `stop_threshold=buffer_size`, UL1 capture at 48 kHz returns 48000 of
+  48000 frames in 1 s with signal on the internal mics (AIN0/AIN2) and the
+  headset mic input (AIN1), and `asys-isr` advances 46 IRQs per second.
 - Next: retest the asynchronous page flip on the working E116 kernel and
   measure the libinput lag, get a logged WPA connection and Bluetooth
   pairing, finish USB networking (DHCP, ACM console), then charging, finish
@@ -307,9 +322,11 @@ and in the APKBUILD.
   layers come up, and the user reported both OK in E110, but a real WPA
   connection and Bluetooth pairing are still missing from the logs.
 - The SGM41510 charger and the WT6670F PD controller have no mainline driver.
-- Audio (E121j): speaker output works with the ALSA tone. Headphone,
-  microphones, other mixer routes and the amp firmware still need work; the
-  amp firmware `aw881xx_acf.bin` is local and is not in the repository.
+- Audio (E121j and E122a): speaker output works with the ALSA tone, and UL1
+  microphone capture works at 48 kHz with signal on the internal mics
+  (AIN0/AIN2) and headset mic input (AIN1). Headphone, volume controls and
+  other mixer routes are still untested; the amp firmware `aw881xx_acf.bin`
+  is local and is not in the repository.
 - Suspend, automatic rotation and camera capture are not done. Landscape by
   default (E109) and the Auto-rotate switch are confirmed (E110). Camera was
   opened in E111 ("recents: picture of camera 2000x1200") but there is no
