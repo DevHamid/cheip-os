@@ -2510,9 +2510,25 @@ msgstr "Preparo tutto"
 msgid "Your home is almost here"
 msgstr "La tua home è quasi pronta"
 
-#: shell/ui/share.slint:20
+#: shell/src/ctl_share.rs:63
 msgid "Send with Bluetooth"
 msgstr "Invia con Bluetooth"
+
+#: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr "Non ricevuto"
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr "%1 è in Downloads"
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr "Ricevere un file da %1?"
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
+msgstr "Accetta"
 
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
@@ -3962,7 +3978,7 @@ msgstr "Questo video non si può riprodurre"
 msgid "This file cannot be played"
 msgstr "Questo file non si può riprodurre"
 
-#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:43
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
 msgid "%1 files"
 msgstr "%1 file"
 
@@ -5758,27 +5774,27 @@ msgstr "Cheip phone"
 msgid "Security & privacy"
 msgstr "Sicurezza e privacy"
 
-#: shell/src/ctl_share.rs:88
+#: shell/src/ctl_share.rs:146
 msgid "Sent with Bluetooth"
 msgstr "Inviato con Bluetooth"
 
-#: shell/src/ctl_share.rs:89
+#: shell/src/ctl_share.rs:147
 msgid "Not sent. Is its Bluetooth on, and did it accept?"
 msgstr "Non inviato. Il suo Bluetooth è attivo, e ha accettato?"
 
-#: shell/src/ctl_share.rs:90
+#: shell/src/ctl_share.rs:148
 msgid "Only %1 of %2 files sent"
 msgstr "Inviati solo %1 file su %2"
 
-#: shell/src/ctl_share.rs:44
+#: shell/src/ctl_share.rs:48
 msgid "Select files, not folders"
 msgstr "Seleziona file, non cartelle"
 
-#: shell/src/ctl_share.rs:47
+#: shell/src/ctl_share.rs:51
 msgid "Turn Bluetooth on first"
 msgstr "Prima attiva il Bluetooth"
 
-#: shell/src/ctl_share.rs:56
+#: shell/src/ctl_share.rs:60
 msgid "No paired device yet: Settings, Connected devices"
 msgstr "Ancora nessun dispositivo abbinato: Impostazioni, Dispositivi connessi"
 

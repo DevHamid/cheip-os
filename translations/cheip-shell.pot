@@ -2510,8 +2510,24 @@ msgstr ""
 msgid "Your home is almost here"
 msgstr ""
 
-#: shell/ui/share.slint:20
+#: shell/src/ctl_share.rs:63
 msgid "Send with Bluetooth"
+msgstr ""
+
+#: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr ""
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr ""
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr ""
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
 msgstr ""
 
 #: shell/ui/sim.slint:24
@@ -3962,7 +3978,7 @@ msgstr ""
 msgid "This file cannot be played"
 msgstr ""
 
-#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:43
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
 msgid "%1 files"
 msgstr ""
 
@@ -5758,27 +5774,27 @@ msgstr ""
 msgid "Security & privacy"
 msgstr ""
 
-#: shell/src/ctl_share.rs:88
+#: shell/src/ctl_share.rs:146
 msgid "Sent with Bluetooth"
 msgstr ""
 
-#: shell/src/ctl_share.rs:89
+#: shell/src/ctl_share.rs:147
 msgid "Not sent. Is its Bluetooth on, and did it accept?"
 msgstr ""
 
-#: shell/src/ctl_share.rs:90
+#: shell/src/ctl_share.rs:148
 msgid "Only %1 of %2 files sent"
 msgstr ""
 
-#: shell/src/ctl_share.rs:44
+#: shell/src/ctl_share.rs:48
 msgid "Select files, not folders"
 msgstr ""
 
-#: shell/src/ctl_share.rs:47
+#: shell/src/ctl_share.rs:51
 msgid "Turn Bluetooth on first"
 msgstr ""
 
-#: shell/src/ctl_share.rs:56
+#: shell/src/ctl_share.rs:60
 msgid "No paired device yet: Settings, Connected devices"
 msgstr ""
 

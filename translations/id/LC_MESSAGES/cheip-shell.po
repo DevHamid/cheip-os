@@ -2510,9 +2510,25 @@ msgstr "Menyiapkan semuanya"
 msgid "Your home is almost here"
 msgstr "Layar utama Anda hampir siap"
 
-#: shell/ui/share.slint:20
+#: shell/src/ctl_share.rs:63
 msgid "Send with Bluetooth"
 msgstr "Kirim lewat Bluetooth"
+
+#: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr "Gagal diterima"
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr "%1 ada di Download"
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr "Terima file dari %1?"
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
+msgstr "Terima"
 
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
@@ -3962,7 +3978,7 @@ msgstr "Video ini tidak dapat diputar"
 msgid "This file cannot be played"
 msgstr "File ini tidak dapat diputar"
 
-#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:43
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
 msgid "%1 files"
 msgstr "%1 file"
 
@@ -5758,27 +5774,27 @@ msgstr "Ponsel Cheip"
 msgid "Security & privacy"
 msgstr "Keamanan & privasi"
 
-#: shell/src/ctl_share.rs:88
+#: shell/src/ctl_share.rs:146
 msgid "Sent with Bluetooth"
 msgstr "Terkirim lewat Bluetooth"
 
-#: shell/src/ctl_share.rs:89
+#: shell/src/ctl_share.rs:147
 msgid "Not sent. Is its Bluetooth on, and did it accept?"
 msgstr "Tidak terkirim. Apakah Bluetooth di sana aktif, dan filenya diterima?"
 
-#: shell/src/ctl_share.rs:90
+#: shell/src/ctl_share.rs:148
 msgid "Only %1 of %2 files sent"
 msgstr "Hanya %1 dari %2 file yang terkirim"
 
-#: shell/src/ctl_share.rs:44
+#: shell/src/ctl_share.rs:48
 msgid "Select files, not folders"
 msgstr "Pilih file, bukan folder"
 
-#: shell/src/ctl_share.rs:47
+#: shell/src/ctl_share.rs:51
 msgid "Turn Bluetooth on first"
 msgstr "Aktifkan Bluetooth dulu"
 
-#: shell/src/ctl_share.rs:56
+#: shell/src/ctl_share.rs:60
 msgid "No paired device yet: Settings, Connected devices"
 msgstr "Belum ada perangkat tersambung: Setelan, Perangkat terhubung"
 
