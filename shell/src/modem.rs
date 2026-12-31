@@ -333,6 +333,12 @@ pub fn hangup(path: &str) -> bool {
     mmcli(&["-o", path, "--hangup"]).is_some()
 }
 
+/// ModemManager keeps every ended call until it is deleted, and calls() asks
+/// for each of them every second
+pub fn forget_call(path: &str) {
+    mmcli(&["-m", "any", &format!("--voice-delete-call={path}")]);
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sms {
     pub path: String,
