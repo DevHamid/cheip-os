@@ -520,11 +520,20 @@ impl OpenGLSurface {
             );
         }
 
-        // Try to default to vsync and ignore if the driver doesn't support it.
+        // Cheip OS: on the linuxkms/GBM path the DRM page flip itself paces the
+        // panel and the adapter already defers the next frame while a flip is
+        // pending. Asking EGL to WAIT for vblank in swap_buffers as well cost
+        // one extra panel period per frame (measured 34.6 ms interval on the
+        // wayne 60 Hz panel). Keep CHEIP_GL_VSYNC=1 to restore the old wait.
+        let swap_wait = std::env::var_os("CHEIP_GL_VSYNC").is_some();
         surface
             .set_swap_interval(
                 &context,
-                glutin::surface::SwapInterval::Wait(NonZeroU32::new(1).unwrap()),
+                if swap_wait {
+                    glutin::surface::SwapInterval::Wait(NonZeroU32::new(1).unwrap())
+                } else {
+                    glutin::surface::SwapInterval::DontWait
+                },
             )
             .ok();
 
