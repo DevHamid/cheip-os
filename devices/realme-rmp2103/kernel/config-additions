@@ -2,7 +2,7 @@
 #
 # Applied on top of arch/arm64/configs/defconfig of mt6768-mainline/linux.
 # Only options that the plain defconfig does NOT already set to =y are listed:
-# its 24 lines are the ones that change something. The rest of what this board
+# the lines below are the ones that change something. The rest of what this board
 # needs (ARCH_MEDIATEK, clocks and pinctrl of the MT6768, MTK_PMIC_WRAP,
 # MTK_SCPSYS, MTK_IOMMU, MTK_SMI, serial 8250 + MT6577, I2C_MT65XX, MMC_MTK,
 # EXT4, USB_MTU3, PHY_MTK_TPHY, MFD_MT6397, REGULATOR_MT6358, INPUT) already
@@ -84,3 +84,19 @@ CONFIG_V4L2_CCI_I2C=y
 CONFIG_DVB_CORE=y
 CONFIG_VIDEO_HI846=y
 CONFIG_VIDEO_GC08A3=y
+## PHY CSI-2 (E120): receptor MIPI D-PHY v0.5 de MT6768 (CSI0/1/2),
+## mismo driver que MT8365/MT8183.
+CONFIG_PHY_MTK_MIPI_CSI_0_5=y
+## Seninf (E120b): receptor MIPI CSI-2 de la camara en MT6768 (4 entradas,
+## 4 MUX); el driver se anade en el parche 0011.
+CONFIG_MTK_SENINF30=y
+## CAMSV (E120c): motor de captura pass-through (seninf -> memoria),
+## driver en el parche 0012.
+CONFIG_MTK_CAMSV=y
+
+## Audio (E121): ASoC de MT6768 (AFE) y machine driver con codec mt6358.
+CONFIG_SND_SOC_MEDIATEK=y
+CONFIG_SND_SOC_MT6768=y
+CONFIG_SND_SOC_MT6768_MT6358=y
+## E121c: prueba del amplificador de altavoz aw88166 en i2c6 (chip ID + firmware).
+CONFIG_SND_SOC_AW88166=y

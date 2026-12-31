@@ -67,6 +67,11 @@ I read these values from the tablet with root and adb.
 - **Backlight**: brightness uses panel DCS commands 0x51 and 0x52 with the
   stock exponential LUT (max normal 3604). Off and on follow the stock Android
   11 deep sleep sequences; two off/on cycles ran clean.
+- **Audio**: speaker output with the four aw881xx amps works with a 440 Hz
+  ALSA tone (E121j). Microphone capture works on UL1 (`pcmC0D3c`) at 48 kHz
+  with signal on the internal mics (AIN0/AIN2) and headset mic input (AIN1),
+  after fixing the test tool (E122a). Headphone and volume controls are not
+  tested yet.
 - **Cheip OS shell**: cheip-shell 0.6.42 on an Alpine 3.25 aarch64 rootfs in
   the `cache` partition (400 MB, ext4), with `LIBSEAT_BACKEND=noop` and
   `SLINT_SCALE_FACTOR=2` (600 x 1000 logical pixels). The menu fits well at
@@ -137,12 +142,28 @@ I read these values from the tablet with root and adb.
   test (4.9 s, up to three fingers at once) the raw log has 4 down and 4 up,
   tracking ids 0 to 3 without gaps and no phantom pairs; no libinput lag
   warning appeared in that short session. The user confirmed E112: "mucho
-  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. There is still no MTK camera host driver or libcamera, so capture is pending.
+  mejor, seguimos". E118 identified the camera sensors in live Android: rear hi846a_mipi_raw (id 0x4608, i2c2, MCLK 24 MHz) and front gc08a3b_mipi_raw (id 0x8a3, i2c4, MCLK 26 MHz). E119 made both sensors probe in mainline: i2c2/i2c3/i2c4 keep the AP register window at offset 0x100 (mediatek,ch-offset, like ch_offset_default in the stock dtbo), so hi846 reads chip id 08 46 on i2c2 and gc08a3 binds on i2c4. E120a added the MTK MIPI CSI-2 D-PHY node support for MT6768 (patch 0010, three PHY nodes in mt6768.dtsi): phy-11c10000/11c12000/11c14000 bind to mtk-mipi-csi-0-5 and the MIPI syscons stay on clk-mt6768-mipi, without errors in dmesg. E120b adds the MT6768 seninf driver (patch 0011) and wires cam0 (hi846) to CSI0/port 0 and cam1 (gc08a3) to CSI1/port 1: mtk-seninf probes, /dev/media0 and /dev/v4l-subdev0..2 (seninf, hi846, gc08a3) exist and dmesg shows no probe errors. E120c adds the MT6768 CAMSV driver (patch 0012) with camsv0/camsv1 in mt6768.dtsi and links seninf outputs port 4/5 to them: the E120c boot is flashed, both camsv bind to `mtk-camsv-isp`, `/dev/video0` and `/dev/video1` exist as their streams and `/dev/v4l-subdev0..4` are seninf, hi846, gc08a3, camsv0 and camsv1. libcamera is still pending, so capture does not work yet. E121 adds the MT6768 AFE
+and mt6358 codec soundcard: card 0 `mt6768-sound` registers with 3 playback and
+4 capture PCM devices (patch 0013 lets the machine driver work without a
+cs35l41 speaker codec). It also probes the four Awinic aw881xx speaker amps on
+i2c6 0x34..0x37 (reset GPIO13 active low): all four return chip ID 0x1806 and
+use the older AW881XX register map. Patch 0014 teaches the aw88166 driver that
+map and the old ACF sections; patch 0015 links all four amps with prefixes
+`amp0`..`amp3` and one `Speaker <- ampN DAC Output` route each. With the local
+`aw881xx_acf.bin` firmware (not committed) the four amps start with no errors in
+dmesg, the WDT register (0x42) is non-zero, and a 440 Hz tone from
+`tools/alsa-tono.c` plays on the speakers (confirmed by the user, boot E121j).
+E122a aligns the audio pinctrl with the stock board DTS (patch 0016) and
+fixes the capture test tool: `sw_params.stop_threshold` was 0, so ALSA marked
+XRUN after the first period. With `stop_threshold=period*periods`, UL1
+(`pcmC0D3c`) records 48000 of 48000 frames in 1 s at 48 kHz with signal on
+AIN0, AIN1 and AIN2; `asys-isr` advances 46 IRQs per second. The flashed boot
+is `work-e122/boot-rmp2103-e122a.img`.
 
 ## What I tried
 
-`experimentos.md` has the full log (E1 to E119), `reportes/` has the reports
-for E71 to E119, and `progreso.md` summarizes each phase, what failed and what
+`experimentos.md` has the full log (E1 to E122), `reportes/` has the reports
+for E71 to E122, and `progreso.md` summarizes each phase, what failed and what
 is left.
 
 - Boot bring-up (E1 to E36): lk checks the boot header and applies the dtbo
@@ -210,10 +231,28 @@ is left.
 - USB networking (E110): the configfs gadget with ACM and ECM comes up as
   `usb0`; the host pings the tablet over IPv6 link-local and SSH reaches
   Dropbear. There is no DHCP server on the tablet yet.
+- Audio (E121): I enabled the MT6768 AFE, the mt6358 codec and the
+  mt6768-mt6358 machine driver. Patch 0013 adds the Speaker route only when a
+  `mediatek,speaker-codec` exists, so the card `mt6768-sound` registers.
+  The four aw881xx amps on i2c6 read chip ID 0x1806; patch 0014 teaches the
+  aw88166 driver the older AW881XX layout (and parses the old ACF sections),
+  and patch 0015 links all four amps with prefixes `amp0`..`amp3` and one
+  `Speaker <- ampN DAC Output` route each. With the local `aw881xx_acf.bin`
+  firmware (not committed) the four amps start with no errors in dmesg, the
+  WDT register (0x42) is non-zero, and a 440 Hz tone from `tools/alsa-tono.c`
+  plays on the speakers (confirmed by the user).
+- Audio capture (E122a): I matched the audio pinctrl with the stock board DTS
+  (patch 0016), checked the AFE and mt6358 MTKAIF registers through debugfs
+  and found that the capture path was already working. The test tool left
+  `sw_params.stop_threshold=0`, so ALSA raised XRUN after the first period.
+  With `stop_threshold=buffer_size`, UL1 capture at 48 kHz returns 48000 of
+  48000 frames in 1 s with signal on the internal mics (AIN0/AIN2) and the
+  headset mic input (AIN1), and `asys-isr` advances 46 IRQs per second.
 - Next: retest the asynchronous page flip on the working E116 kernel and
   measure the libinput lag, get a logged WPA connection and Bluetooth
-  pairing, finish USB networking (DHCP, ACM console), then charging, audio,
-  suspend, camera and the standard install.
+  pairing, finish USB networking (DHCP, ACM console), then charging, finish
+  suspend, camera capture and the standard
+  install.
 
 ## Install
 
@@ -249,7 +288,7 @@ The kernel is mainline 7.4.0-rc6 from mt6768-mainline/linux, pinned to commit
 `3691632d783d102dda1b201378ad84b2cc276d45`. The tarball of that commit has
 sha512 `b741a3ff56b45f6f818be7f0cacab50f20dd3ffe637d6392731094dab06b212173dad337a65d11100b318df564b014deca024327fc5e9a43c6cbc037f74dad54`.
 `build.sh` fetches that commit, checks the sha512 before building, adds the
-seven patches in `kernel/` and the config in
+patches in `kernel/` and the config in
 `kernel/config-realme-rmp2103.aarch64`. The hash is also in `kernel/README.md`
 and in the APKBUILD.
 
@@ -283,10 +322,19 @@ and in the APKBUILD.
   layers come up, and the user reported both OK in E110, but a real WPA
   connection and Bluetooth pairing are still missing from the logs.
 - The SGM41510 charger and the WT6670F PD controller have no mainline driver.
-- Audio, suspend, automatic rotation and camera are not done. Landscape by
+- Audio (E121j and E122a): speaker output works with the ALSA tone, and UL1
+  microphone capture works at 48 kHz with signal on the internal mics
+  (AIN0/AIN2) and headset mic input (AIN1). Headphone, volume controls and
+  other mixer routes are still untested; the amp firmware `aw881xx_acf.bin`
+  is local and is not in the repository.
+- Suspend, automatic rotation and camera capture are not done. Landscape by
   default (E109) and the Auto-rotate switch are confirmed (E110). Camera was
   opened in E111 ("recents: picture of camera 2000x1200") but there is no
-  mainline camera driver yet; the user reported it does not work.
+  mainline camera driver yet; the user reported it does not work. E118 to
+  E120b made both sensors, the CSI-2 PHYs and seninf probe (patch 0011,
+  /dev/media0 and three subdevs); E120c adds the CAMSV driver (patch 0012),
+  flashed and probed: /dev/video0/1 and five subdevs. libcamera is still
+  missing, so capture does not work.
 - USB networking (E110) works over IPv6 link-local, with no DHCP server on the
   tablet, the ACM console untested (0660 root:dialout on the host) and a
   cosmetic `write error: Invalid argument` when configfs is mounted.

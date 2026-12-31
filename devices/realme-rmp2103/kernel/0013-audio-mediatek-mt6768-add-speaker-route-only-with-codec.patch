@@ -1,0 +1,58 @@
+ASoC: mediatek: mt6768: add Speaker route only when a speaker codec is present
+
+What: move the Speaker -> SPK DAPM route out of the static route table and
+add it in mt6768_mt6358_dev_probe() only when the DT has a speaker codec
+(mediatek,speaker-codec).
+
+Why: SPK is the output widget of the cs35l41 speaker amp. On a board with
+only the mt6358 codec (realme Pad RMP2103, E121a) the route cannot be
+resolved and the card fails with "ASoC: Failed to add route SPK(*) ->
+Speaker", so no soundcard is registered. Without the route the card
+registers with the mt6358 codec (headphone, earpiece, mics). With a
+speaker codec, the route is the same as before.
+
+diff --git a/sound/soc/mediatek/mt6768/mt6768-mt6358.c b/sound/soc/mediatek/mt6768/mt6768-mt6358.c
+index 8ee396c96..1424acaca 100644
+--- a/sound/soc/mediatek/mt6768/mt6768-mt6358.c
++++ b/sound/soc/mediatek/mt6768/mt6768-mt6358.c
+@@ -8,6 +8,7 @@
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/pinctrl/consumer.h>
++#include <linux/string.h>
+ #include <sound/jack.h>
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
+@@ -307,7 +308,6 @@ static const struct snd_soc_dapm_route mt6768_mt6358_dapm_routes[] = {
+ 	{"AIN0", NULL, "Internal Mic"},
+ 	{"AIN1", NULL, "Headset Mic"},
+ 	{"AIN2", NULL, "Internal Mic"},
+-	{"Speaker", NULL, "SPK"},
+ };
+ 
+ static struct snd_soc_card mt6768_mt6358_card = {
+@@ -359,6 +359,24 @@ static int mt6768_mt6358_dev_probe(struct platform_device *pdev)
+ 		}
+ 	}
+ 
++	if (speaker_node) {
++		const struct snd_soc_dapm_route *base = card->dapm_routes;
++		struct snd_soc_dapm_route *routes;
++		int num = card->num_dapm_routes;
++
++		routes = devm_kcalloc(&pdev->dev, num + 1, sizeof(*routes),
++				      GFP_KERNEL);
++		if (!routes) {
++			ret = -ENOMEM;
++			goto out_codec;
++		}
++		memcpy(routes, base, num * sizeof(*routes));
++		routes[num].sink = "Speaker";
++		routes[num].source = "SPK";
++		card->dapm_routes = routes;
++		card->num_dapm_routes = num + 1;
++	}
++
+ 	for_each_card_prelinks(card, i, dai_link) {
+ 		if (!dai_link->platforms->name)
+ 			dai_link->platforms->of_node = platform_node;
