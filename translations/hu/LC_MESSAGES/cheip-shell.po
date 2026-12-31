@@ -37,15 +37,15 @@ msgstr "{} GitHub-közreműködésével készült. Köszönjük!"
 
 #: shell/ui/apps.slint:60 shell/ui/apps.slint:82 shell/ui/settings.slint:522
 msgid "Accounts"
-msgstr ""
+msgstr "Fiókok"
 
 #: shell/ui/apps.slint:63
 msgid "Sign in to a calendar account to see and change its events here."
-msgstr ""
+msgstr "Jelentkezz be egy naptárfiókba, hogy itt megtekinthesd és módosíthasd az eseményeit."
 
 #: shell/ui/apps.slint:75 shell/src/ctl_settings.rs:830
 msgid "Read only"
-msgstr ""
+msgstr "Csak olvasható"
 
 #: shell/ui/apps.slint:132 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
 msgid "Today"
@@ -140,7 +140,7 @@ msgstr "Forrás: {}"
 
 #: shell/ui/apps.slint:356
 msgid "Change repeating events on the server"
-msgstr ""
+msgstr "Az ismétlődő eseményeket a szerveren módosítsd"
 
 #: shell/ui/apps.slint:361
 msgid "Close"
@@ -412,11 +412,11 @@ msgstr "Detox"
 
 #: shell/ui/detox.slint:198
 msgid "A quiet tablet. One big clock, the apps you choose, calls and messages. Nothing else."
-msgstr "Nyugalmi mód. Eszköz: tablet. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
+msgstr "Nyugalmi mód a táblagépen. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
 
 #: shell/ui/detox.slint:198
 msgid "A quiet phone. One big clock, the apps you choose, calls and messages. Nothing else."
-msgstr "Nyugalmi mód. Eszköz: phone. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
+msgstr "Nyugalmi mód a telefonon. Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
 
 #: shell/ui/detox.slint:232 shell/ui/settings.slint:511 shell/src/ctl_settings.rs:739
 msgid "Apps"
@@ -448,11 +448,11 @@ msgstr "Éjjeli óra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the tablet lying on its charger"
-msgstr "Éjjeli óra fekvő nézetben. Eszköz: tablet (töltőn)"
+msgstr "Éjjeli óra fekvő nézetben, amikor a táblagép töltőn van"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the phone lying on its charger"
-msgstr "Éjjeli óra fekvő nézetben. Eszköz: phone (töltőn)"
+msgstr "Éjjeli óra fekvő nézetben, amikor a telefon töltőn van"
 
 #: shell/ui/detox.slint:306
 msgid "Start Detox"
@@ -576,7 +576,7 @@ msgstr "Új mappa"
 
 #: shell/ui/files.slint:572 shell/ui/mail.slint:304
 msgid "Add to contacts"
-msgstr ""
+msgstr "Hozzáadás a névjegyekhez"
 
 #: shell/ui/files.slint:577
 msgid "No preview for this file type"
@@ -720,11 +720,11 @@ msgstr "Bejelentkezés"
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this tablet. Mail talks only to your mail server, and only while the app is open."
-msgstr "A jelszó csak ezen az eszközön marad: tablet.Csak a levelezőszervereddel kommunikál, amíg az app nyitva van."
+msgstr "A jelszó ezen a táblagépen marad. Az E-mail alkalmazás csak a levelezőszervereddel kommunikál, és csak akkor, amikor meg van nyitva."
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this phone. Mail talks only to your mail server, and only while the app is open."
-msgstr "A jelszó csak ezen az eszközön marad: phone.Csak a levelezőszervereddel kommunikál, amíg az app nyitva van."
+msgstr "A jelszó ezen a telefonon marad. Az E-mail alkalmazás csak a levelezőszervereddel kommunikál, és csak akkor, amikor meg van nyitva."
 
 #: shell/ui/mail.slint:160
 msgid "New mail"
@@ -824,11 +824,11 @@ msgstr "Napló"
 
 #: shell/ui/main.slint:46
 msgid "What the tablet is doing, updated every few seconds"
-msgstr "Tevékenységnapló: tablet · folyamatban, néhány másodpercenként frissül"
+msgstr "A táblagép aktuális tevékenysége, néhány másodpercenként frissítve"
 
 #: shell/ui/main.slint:46
 msgid "What the phone is doing, updated every few seconds"
-msgstr "Tevékenységnapló: phone · folyamatban, néhány másodpercenként frissül"
+msgstr "A telefon aktuális tevékenysége, néhány másodpercenként frissítve"
 
 #: shell/ui/main.slint:124 shell/ui/settings.slint:551 shell/ui/splash.slint:74
 msgid "Cheip OS"
@@ -872,11 +872,11 @@ msgstr " elkészült"
 
 #: shell/ui/main.slint:1096
 msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
-msgstr "Indítsd újra az eszközt: tablet a frissítés befejezéséhez. Az alkalmazások és az adatok megmaradnak."
+msgstr "A frissítés befejezéséhez indítsd újra a táblagépet. Az alkalmazásaid és az adataid megmaradnak."
 
 #: shell/ui/main.slint:1096
 msgid "Restart the phone to finish the update. Your apps and data stay as they are."
-msgstr "Indítsd újra az eszközt: phone a frissítés befejezéséhez. Az alkalmazások és az adatok megmaradnak."
+msgstr "A frissítés befejezéséhez indítsd újra a telefont. Az alkalmazásaid és az adataid megmaradnak."
 
 #: shell/ui/main.slint:1101
 msgid "Later"
@@ -1072,11 +1072,11 @@ msgstr "Megtartás"
 
 #: shell/ui/phone.slint:479
 msgid "Import from file"
-msgstr ""
+msgstr "Importálás fájlból"
 
 #: shell/ui/phone.slint:480
 msgid "Export to file"
-msgstr ""
+msgstr "Exportálás fájlba"
 
 #: shell/ui/phone.slint:492
 msgid "New contact"
@@ -1364,7 +1364,7 @@ msgstr " MB, Android "
 
 #: shell/ui/screens.slint:752
 msgid "Memory and swap"
-msgstr ""
+msgstr "Memória és lapozófájl"
 
 #: shell/ui/screens.slint:752 shell/ui/screens.slint:1575 shell/ui/screens.slint:1636
 msgid "Memory"
@@ -1552,11 +1552,11 @@ msgstr "Eltávolítás: "
 
 #: shell/ui/screens.slint:1875
 msgid "The app and all its data are removed from the tablet. You can install it again from the Store."
-msgstr "Az alkalmazás és minden adata törlődik. Eszköz: tablet. Az Áruházból újratelepítheted."
+msgstr "Az alkalmazás és minden adata törlődik a táblagépről. Az alkalmazást újratelepítheted az Áruházból."
 
 #: shell/ui/screens.slint:1875
 msgid "The app and all its data are removed from the phone. You can install it again from the Store."
-msgstr "Az alkalmazás és minden adata törlődik. Eszköz: phone. Az Áruházból újratelepítheted."
+msgstr "Az alkalmazás és minden adata törlődik a telefonról. Az alkalmazást újratelepítheted az Áruházból."
 
 #: shell/ui/screens.slint:2020
 msgid "Let go to put it on the home"
@@ -1656,31 +1656,31 @@ msgstr "Ellenőrzés…"
 
 #: shell/ui/settings.slint:367 shell/src/ctl_settings.rs:811
 msgid "Add account"
-msgstr ""
+msgstr "Fiók hozzáadása"
 
 #: shell/ui/settings.slint:373
 msgid "Email or username"
-msgstr ""
+msgstr "E-mail vagy felhasználónév"
 
 #: shell/ui/settings.slint:379
 msgid "Server address"
-msgstr ""
+msgstr "Szerver címe"
 
 #: shell/ui/settings.slint:397 shell/src/ctl_settings.rs:836
 msgid "Change password"
-msgstr ""
+msgstr "Jelszó módosítása"
 
 #: shell/ui/settings.slint:403
 msgid "New password"
-msgstr ""
+msgstr "Új jelszó"
 
 #: shell/ui/settings.slint:413
 msgid "Account added"
-msgstr ""
+msgstr "Fiók hozzáadva"
 
 #: shell/ui/settings.slint:414
 msgid "Its events show in the Calendar app after the first sync. Calendars found:"
-msgstr ""
+msgstr "A fiók eseményei az első szinkronizálás után jelennek meg a Naptár alkalmazásban. Talált naptárak:"
 
 #: shell/ui/settings.slint:455
 msgid "Pick a setting on the left"
@@ -1792,7 +1792,7 @@ msgstr "PIN-kód, minta, lezárási képernyő parancsikonjai"
 
 #: shell/ui/settings.slint:522
 msgid "Calendars on a server"
-msgstr ""
+msgstr "Szerveren tárolt naptárak"
 
 #: shell/ui/settings.slint:523 apps/novagram/src/tg.rs:362 shell/src/controller.rs:339
 msgid "Location"
@@ -2060,7 +2060,7 @@ msgstr "Automatikus képernyőforgatás"
 
 #: shell/ui/settings.slint:723
 msgid "Apps turn with the tablet, the home stays upright"
-msgstr "Forgatás az eszközzel együtt. Eszköz: tablet; a kezdőképernyő álló marad"
+msgstr "Az alkalmazások együtt fordulnak a táblagéppel, a kezdőképernyő álló marad"
 
 #: shell/ui/settings.slint:723 shell/src/ctl_settings.rs:758 shell/src/ctl_settings.rs:758
 msgid "Apps turn with the phone, the home stays upright"
@@ -2172,11 +2172,11 @@ msgstr "Az utolsó töltés óta"
 
 #: shell/ui/settings.slint:796
 msgid "Use the tablet on battery for a while to see the apps here"
-msgstr "Használd ezt az eszközt: tablet egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
+msgstr "Használd a táblagépet egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
 
 #: shell/ui/settings.slint:796
 msgid "Use the phone on battery for a while to see the apps here"
-msgstr "Használd ezt az eszközt: phone egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
+msgstr "Használd a telefont egy ideig akkumulátorról, hogy itt megjelenjenek az alkalmazások"
 
 #: shell/ui/settings.slint:813 shell/ui/settings.slint:815 shell/src/controller.rs:331
 msgid "Battery Saver"
@@ -2288,23 +2288,23 @@ msgstr "Indításkor készen áll"
 
 #: shell/ui/settings.slint:958
 msgid "Android starts by itself after the tablet turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr "Eszköz: tablet Bekapcsol, majd alvó állapotba lép. Az első Android-alkalmazás körülbelül egy perc helyett másodpercek alatt nyílik meg, de az Android lefoglalja a memóriát"
+msgstr "A táblagép bekapcsolásakor az Android automatikusan elindul, majd alvó módba lép. Így az első Android-alkalmazás nagyjából egy perc helyett néhány másodperc alatt megnyílik, de az Android továbbra is memóriát foglal"
 
 #: shell/ui/settings.slint:958
 msgid "Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr "Eszköz: phone Bekapcsol, majd alvó állapotba lép. Az első Android-alkalmazás körülbelül egy perc helyett másodpercek alatt nyílik meg, de az Android lefoglalja a memóriát"
+msgstr "A telefon bekapcsolásakor az Android automatikusan elindul, majd alvó módba lép. Így az első Android-alkalmazás nagyjából egy perc helyett néhány másodperc alatt megnyílik, de az Android továbbra is memóriát foglal"
 
 #: shell/ui/settings.slint:965
 msgid "Cheip Bridge (experimental)"
-msgstr ""
+msgstr "Cheip Bridge (kísérleti)"
 
 #: shell/ui/settings.slint:966
 msgid "Removing…"
-msgstr ""
+msgstr "Eltávolítás…"
 
 #: shell/ui/settings.slint:966
 msgid "Opens an Android app by itself, with no second system behind it. While it is on, the APK files you open in Files are installed with it. The first opening of each app takes about half a minute, and many apps do not work yet, above all the ones that need Google"
-msgstr ""
+msgstr "Külön Android-rendszer nélkül indítja el az Android-alkalmazásokat. Bekapcsolt állapotban a Fájlok alkalmazásban megnyitott APK-fájlokat ezzel telepíti a rendszer. Az alkalmazások első indítása kb. fél percig tart. Sok alkalmazás még nem működik, főleg azok, amelyek Google-szolgáltatásokat igényelnek"
 
 #: shell/ui/settings.slint:992
 msgid "Download and install"
@@ -2316,7 +2316,7 @@ msgstr "Frissítések keresése"
 
 #: shell/ui/settings.slint:1030
 msgid "Its own folder, removed with it"
-msgstr ""
+msgstr "Saját mappa, amely az alkalmazással együtt törlődik"
 
 #: shell/ui/settings.slint:1030
 msgid "Managed by Android"
@@ -2432,7 +2432,7 @@ msgstr "AMOLED-fekete"
 
 #: shell/ui/settings.slint:1231
 msgid "Black everywhere, wallpaper included, with Lumia colours"
-msgstr ""
+msgstr "Fekete felület és háttérkép, Lumia-színekkel"
 
 #: shell/ui/settings.slint:1235
 msgid "Theme"
@@ -4064,75 +4064,75 @@ msgstr "A felvételhez tartsd lenyomva a mikrofont, a küldéshez engedd el"
 
 #: shell/src/calsync.rs:71
 msgid "Wrong username or password"
-msgstr ""
+msgstr "Hibás felhasználónév vagy jelszó"
 
 #: shell/src/calsync.rs:72 shell/src/ctl_accounts.rs:90
 msgid "This server needs https://"
-msgstr ""
+msgstr "A szerver címét https:// előtaggal add meg"
 
 #: shell/src/calsync.rs:73 shell/src/ctl_accounts.rs:351
 msgid "No calendars found at this address"
-msgstr ""
+msgstr "Ezen a címen nem található naptár"
 
 #: shell/src/calsync.rs:74
 msgid "The server is full"
-msgstr ""
+msgstr "A szerver megtelt"
 
 #: shell/src/calsync.rs:76
 msgid "No network"
-msgstr ""
+msgstr "Nincs hálózati kapcsolat"
 
 #: shell/src/calsync.rs:77 shell/src/calsync.rs:646
 msgid "The server did not answer"
-msgstr ""
+msgstr "A szerver nem válaszolt"
 
 #: shell/src/calsync.rs:298 shell/src/calsync.rs:408
 msgid "“%1” could not be changed on the server."
-msgstr ""
+msgstr "Nem sikerült módosítani az eseményt a szerveren: „%1”."
 
 #: shell/src/calsync.rs:302
 msgid "“%1” could not be saved to %2. It is kept on this phone."
-msgstr ""
+msgstr "Nem sikerült menteni az eseményt („%1”) a következő naptárba: %2. Az esemény ezen a telefonon marad."
 
 #: shell/src/calsync.rs:311
 msgid "“%1” could not be moved to %2. It is back in %3."
-msgstr ""
+msgstr "Nem sikerült áthelyezni az eseményt („%1”) ide: %2. Visszakerült ide: %3."
 
 #: shell/src/calsync.rs:395 shell/src/calsync.rs:420
 msgid "The server does not take “%1” yet. It is kept on this phone and tried again."
-msgstr ""
+msgstr "A szerver egyelőre nem fogadja az eseményt: „%1”. Az esemény ezen a telefonon marad, a rendszer újra megpróbálja elküldeni."
 
 #: shell/src/calsync.rs:403 shell/src/ctl_caldav.rs:824
 msgid "“%1” was deleted on the server."
-msgstr ""
+msgstr "A szerveren törölték az eseményt: „%1”."
 
 #: shell/src/calsync.rs:420
 msgid "The server does not delete “%1” yet. It is tried again."
-msgstr ""
+msgstr "A szerver egyelőre nem törli az eseményt: „%1”. A rendszer újra megpróbálja törölni."
 
 #: shell/src/calsync.rs:611
 msgid "Something in this account could not be read"
-msgstr ""
+msgstr "A fiók egyes adatai nem olvashatók"
 
 #: shell/src/calsync.rs:685
 msgid "The calendar could not be saved on the phone"
-msgstr ""
+msgstr "Nem sikerült menteni a naptárat a telefonon"
 
 #: shell/src/calsync.rs:915
 msgid "The server lists no calendars for this account"
-msgstr ""
+msgstr "A szerveren nincs elérhető naptár ehhez a fiókhoz"
 
 #: shell/src/calsync.rs:1110
 msgid "“%1” could not be removed from %2: that calendar is no longer on the server."
-msgstr ""
+msgstr "Nem sikerült eltávolítani az eseményt („%1”) a következő naptárból: %2. A naptár már nincs a szerveren."
 
 #: shell/src/calsync.rs:1126
 msgid "The calendar of “%1” is no longer on the server. The event is kept on this phone."
-msgstr ""
+msgstr "A(z) „%1” esemény naptára már nincs a szerveren. Az esemény ezen a telefonon marad."
 
 #: shell/src/calview.rs:35
 msgid "On this phone"
-msgstr ""
+msgstr "Ezen a telefonon"
 
 #: shell/src/controller.rs:1390
 msgid "%1 of %2 MB"
@@ -4168,11 +4168,11 @@ msgstr "Koppints az Ellenőrzésre a frissítésekhez"
 
 #: shell/src/controller.rs:4236
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
-msgstr ""
+msgstr "A fiók naptárában csak az elmúlt 90 nap eseményei jelennek meg. Az esemény ezen a telefonon marad"
 
 #: shell/src/controller.rs:4236
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
-msgstr ""
+msgstr "Ez a naptár már nem módosítható. Az esemény ezen a telefonon marad"
 
 #: shell/src/controller.rs:781
 msgid "Couldn't take a screenshot"
@@ -4276,91 +4276,91 @@ msgstr "Távirányító"
 
 #: shell/src/ctl_accounts.rs:81
 msgid "Write the server's address, like cloud.example.org"
-msgstr ""
+msgstr "Írd be a szerver címét, például: cloud.example.org"
 
 #: shell/src/ctl_accounts.rs:111
 msgid "Write your email or username"
-msgstr ""
+msgstr "Írd be az e-mail címedet vagy a felhasználóneved"
 
 #: shell/src/ctl_accounts.rs:118 shell/src/ctl_accounts.rs:390
 msgid "Write the password"
-msgstr ""
+msgstr "Írd be a jelszót"
 
 #: shell/src/ctl_accounts.rs:127
 msgid "This account is already here"
-msgstr ""
+msgstr "Ez a fiók már hozzá van adva"
 
 #: shell/src/ctl_accounts.rs:184
 msgid "Calendar is not installed"
-msgstr ""
+msgstr "A Naptár nincs telepítve"
 
 #: shell/src/ctl_accounts.rs:196
 msgid "Not synced yet"
-msgstr ""
+msgstr "Még nincs szinkronizálva"
 
 #: shell/src/ctl_accounts.rs:198
 msgid "Last sync: %1"
-msgstr ""
+msgstr "Utolsó szinkronizálás: %1"
 
 #: shell/src/ctl_accounts.rs:212
 msgid "Its events leave this phone. Nothing is deleted on the server."
-msgstr ""
+msgstr "A fiók eseményei törlődnek erről a telefonról. A szerveren semmi sem törlődik."
 
 #: shell/src/ctl_accounts.rs:215
 msgid "1 change made on this phone was not sent yet. It will be lost."
-msgstr ""
+msgstr "A telefon még nem küldött el 1 módosítást a szerverre. Ez a módosítás elvész."
 
 #: shell/src/ctl_accounts.rs:216
 msgid "%1 changes made on this phone were not sent yet. They will be lost."
-msgstr ""
+msgstr "A telefon még nem küldött el %1 módosítást a szerverre. Ezek a módosítások elvesznek."
 
 #: shell/src/ctl_accounts.rs:221
 msgid "Remove %1?"
-msgstr ""
+msgstr "Eltávolítod a(z) %1 fiókot?"
 
 #: shell/src/ctl_accounts.rs:227
 msgid "%1 events were not on the server yet. They are back where they were."
-msgstr ""
+msgstr "%1 esemény még nem volt a szerveren. Visszakerültek az eredeti helyükre."
 
 #: shell/src/ctl_accounts.rs:232
 msgid "“%1” was not moved yet. It is back in %2."
-msgstr ""
+msgstr "Az esemény („%1”) áthelyezése még nem történt meg. Visszakerült ide: %2."
 
 #: shell/src/ctl_accounts.rs:233
 msgid "“%1” was not on the server yet. It is kept on this phone."
-msgstr ""
+msgstr "A(z) „%1” esemény még nem volt a szerveren. Ezen a telefonon marad."
 
 #: shell/src/ctl_accounts.rs:355
 msgid "The account could not be added. Try again"
-msgstr ""
+msgstr "Nem sikerült hozzáadni a fiókot. Próbáld újra"
 
 #: shell/src/ctl_accounts.rs:414
 msgid "The password could not be saved. The old one is still in use"
-msgstr ""
+msgstr "Nem sikerült menteni a jelszót. A rendszer továbbra is a korábbi jelszót használja"
 
 #: shell/src/ctl_accounts.rs:426
 msgid "Password changed"
-msgstr ""
+msgstr "Jelszó módosítva"
 
 #: shell/src/ctl_accounts.rs:437
 msgid "The password could not be saved, so the account was not added"
-msgstr ""
+msgstr "Nem sikerült menteni a jelszót, ezért a rendszer nem adta hozzá a fiókot"
 
 #: shell/src/ctl_accounts.rs:444
 msgid "Saved passwords are locked. Lock the phone, unlock it and try again"
-msgstr ""
+msgstr "A mentett jelszavak zárolva vannak. Zárold, majd oldd fel a telefont, és próbáld újra"
 
 #: shell/src/ctl_accounts.rs:464
 msgid "Account removed"
-msgstr ""
+msgstr "Fiók eltávolítva"
 
 #: shell/src/ctl_accounts.rs:466
 msgid "Its password could not be erased from this phone"
-msgstr ""
+msgstr "Nem sikerült törölni a fiók jelszavát erről a telefonról"
 
 #: shell/src/ctl_accounts.rs:476
 msgid "Use an app password"
-msgstr ""
+msgstr "Használj alkalmazásjelszót"
 
 #: shell/src/ctl_appopts.rs:60
 msgid "Blocked numbers"
@@ -4532,35 +4532,35 @@ msgstr "Válassz .ics-fájlt"
 
 #: shell/src/ctl_caldav.rs:200
 msgid "Enter the password again: Settings > Accounts > Change password"
-msgstr ""
+msgstr "Írd be újra a jelszót: Beállítások > Fiókok > Jelszó módosítása"
 
 #: shell/src/ctl_caldav.rs:504
 msgid "Calendar is not installed. Get it again from the Store"
-msgstr ""
+msgstr "A Naptár nincs telepítve. Telepítsd újra az Áruházból"
 
 #: shell/src/ctl_caldav.rs:678
 msgid "“%1” is too old for an account's calendar: only the last %2 days are shown. Nothing was changed."
-msgstr ""
+msgstr "A(z) „%1” esemény túl régi a fiók naptárához: csak az elmúlt %2 nap jelenik meg. Semmi sem változott."
 
 #: shell/src/ctl_caldav.rs:679
 msgid "“%1” goes to the server. This phone shows it from %2 days before."
-msgstr ""
+msgstr "A(z) „%1” esemény a szerverre kerül. Ezen a telefonon %2 nappal az esemény előtt jelenik meg."
 
 #: shell/src/ctl_caldav.rs:794
 msgid "This event is no longer there"
-msgstr ""
+msgstr "Ez az esemény már nem érhető el"
 
 #: shell/src/ctl_caldav.rs:817
 msgid "“%1” can no longer be changed on this phone."
-msgstr ""
+msgstr "A(z) „%1” esemény ezen a telefonon már nem módosítható."
 
 #: shell/src/ctl_caldav.rs:822
 msgid "“%1” was changed on the server. The server copy is kept."
-msgstr ""
+msgstr "A szerveren módosították az eseményt: „%1”. A szerveren lévő változat marad meg."
 
 #: shell/src/ctl_caldav.rs:836
 msgid "This event could not be changed. Update your calendars and try again"
-msgstr ""
+msgstr "Nem sikerült módosítani az eseményt. Frissítsd a naptáraidat, és próbáld újra"
 
 #: shell/src/ctl_caldav.rs:910
 msgid "Event deleted"
@@ -4604,11 +4604,11 @@ msgstr "Telefonszám áthelyezve innen: %1"
 
 #: shell/src/ctl_comm.rs:569
 msgid "Import contacts"
-msgstr ""
+msgstr "Névjegyek importálása"
 
 #: shell/src/ctl_comm.rs:583
 msgid "Saved in Documents: %1"
-msgstr ""
+msgstr "Mentve a Dokumentumok mappába: %1"
 
 #: shell/src/ctl_comm.rs:584 shell/src/ctl_mail.rs:679
 msgid "Could not save the file"
@@ -4632,23 +4632,23 @@ msgstr "Üzenetek másolva"
 
 #: shell/src/ctl_comm.rs:1035 shell/src/ctl_comm.rs:1058
 msgid "No contacts in this file"
-msgstr ""
+msgstr "A fájl nem tartalmaz névjegyeket"
 
 #: shell/src/ctl_comm.rs:1037
 msgid "Contacts in this file: %1"
-msgstr ""
+msgstr "Névjegyek a fájlban: %1"
 
 #: shell/src/ctl_comm.rs:1067
 msgid "Contacts added: %1"
-msgstr ""
+msgstr "Hozzáadott névjegyek: %1"
 
 #: shell/src/ctl_comm.rs:1069
 msgid "Contacts added: %1, already there: %2"
-msgstr ""
+msgstr "Hozzáadott névjegyek: %1, már meglévők: %2"
 
 #: shell/src/ctl_comm.rs:578
 msgid "No contacts to export"
-msgstr ""
+msgstr "Nincs exportálható névjegy"
 
 #: shell/src/ctl_comm.rs:611
 msgid "Number blocked"
@@ -4728,7 +4728,7 @@ msgstr "A Cheip OS azok közreműködésével készül, akik saját telefonjukho
 
 #: shell/src/ctl_settings.rs:409
 msgid "The Network permission is off for Calendar in Settings > Apps"
-msgstr ""
+msgstr "A Naptár hálózati hozzáférése ki van kapcsolva a Beállítások > Alkalmazások alatt"
 
 #: shell/src/ctl_settings.rs:577
 msgid "Off, on %1"
@@ -4864,11 +4864,11 @@ msgstr "Hívások és értesítések némítása"
 
 #: shell/src/ctl_settings.rs:737
 msgid "Notification light"
-msgstr ""
+msgstr "Értesítési fény"
 
 #: shell/src/ctl_settings.rs:737
 msgid "Blinks with the screen off when something new is there"
-msgstr ""
+msgstr "Kikapcsolt képernyőnél villog, ha új értesítés érkezik"
 
 #: shell/src/ctl_settings.rs:760
 msgid "3-button or gesture navigation"
@@ -4972,43 +4972,43 @@ msgstr "A lezárási képernyőn"
 
 #: shell/src/ctl_settings.rs:812
 msgid "Calendars on Fastmail, iCloud, Nextcloud and other servers with CalDAV. Their events show in the Calendar app"
-msgstr ""
+msgstr "Naptárak a Fastmail, iCloud, Nextcloud és más CalDAV-szervereken. Eseményeik a Naptár alkalmazásban jelennek meg"
 
 #: shell/src/ctl_settings.rs:819
 msgid "This account is no longer there"
-msgstr ""
+msgstr "Ez a fiók már nem elérhető"
 
 #: shell/src/ctl_settings.rs:823
 msgid "Username"
-msgstr ""
+msgstr "Felhasználónév"
 
 #: shell/src/ctl_settings.rs:824
 msgid "Server"
-msgstr ""
+msgstr "Szerver"
 
 #: shell/src/ctl_settings.rs:825 shell/src/ctl_settings.rs:825
 msgid "Status"
-msgstr ""
+msgstr "Állapot"
 
 #: shell/src/ctl_settings.rs:827
 msgid "Sync now"
-msgstr ""
+msgstr "Szinkronizálás most"
 
 #: shell/src/ctl_settings.rs:832
 msgid "Calendars"
-msgstr ""
+msgstr "Naptárak"
 
 #: shell/src/ctl_settings.rs:835
 msgid "Account"
-msgstr ""
+msgstr "Fiók"
 
 #: shell/src/ctl_settings.rs:837
 msgid "Remove account"
-msgstr ""
+msgstr "Fiók eltávolítása"
 
 #: shell/src/ctl_settings.rs:837
 msgid "Its events leave this phone"
-msgstr ""
+msgstr "A fiók eseményei törlődnek erről a telefonról"
 
 #: shell/src/ctl_settings.rs:842
 msgid "Use location"
@@ -5212,11 +5212,11 @@ msgstr "A beállítások visszaállnak az alapértelmezett értékekre, némelyi
 
 #: shell/src/ctl_settings.rs:955
 msgid "Tap again to erase notes, messages, calls, contacts, alarms, events and calendar accounts"
-msgstr ""
+msgstr "Koppints újra a jegyzetek, üzenetek, hívások, névjegyek, ébresztések, események és naptárfiókok törléséhez"
 
 #: shell/src/ctl_settings.rs:955
 msgid "Notes, messages, contacts, alarms, events, calendar accounts"
-msgstr ""
+msgstr "Jegyzetek, üzenetek, névjegyek, ébresztések, események, naptárfiókok"
 
 #: shell/src/ctl_settings.rs:958
 msgid "Show frame rate"
