@@ -9,6 +9,10 @@ apk add -q alpine-sdk sudo
 export REPODEST=/tmp/repo JOBS=$(nproc) MAKEFLAGS=-j$(nproc)
 mkdir -p /tmp/repo/bridge/$A /out/$A /cache/$A
 echo /tmp/repo/bridge >> /etc/apk/repositories
+# a few things ART is built with (vixl, wolfssl-jni) are only in testing
+T=https://dl-cdn.alpinelinux.org/alpine/edge/testing
+echo $T >> /etc/apk/repositories
+apk update -q --allow-untrusted
 rm -rf /tmp/bridge && cp -r /src/packaging/bridge /tmp/bridge
 before=""
 for p in bionic_translation art_standalone libopensles-standalone android-translation-layer; do
@@ -38,4 +42,14 @@ rm -f /out/$A/*.log
 # what a phone needs: not the headers, not the debugging bridge
 cd /tmp/repo/bridge/$A
 for f in *.apk; do case "$f" in *-dev-[0-9]*|adbd-*|*-dbg-*) ;; *) cp "$f" /out/$A/ ;; esac; done
-cd /out/$A && ls -la && sha256sum ./*.apk | sed 's# \./# #'
+cd /out/$A
+# what they need at run time and phones cannot get (their repositories have no
+# testing) goes along: found by asking apk without it, one round at a time
+sed -i "\#^$T#d" /etc/apk/repositories
+for round in 1 2 3 4 5; do
+	miss=$(apk add -s --allow-untrusted ./*.apk 2>&1 | sed -nE 's/^  ([^ ]+) \(no such package\):.*/\1/p' | sort -u)
+	[ -n "$miss" ] || break
+	echo "== from testing: $miss"
+	for m in $miss; do apk fetch -q --repository $T "$m" || apk fetch -q --repository $T $(apk search -q --repository $T -x "$m") ; done
+done
+ls -la && sha256sum ./*.apk | sed 's# \./# #'
