@@ -4,6 +4,27 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 31 December 2026 — less grainy camera, second SIM active, still work to do
+
+This build keeps the version at **0.6.48** (same as mainline).
+
+- **Camera**: the software camera pipeline had no calibration data for this phone's two
+  camera sensors, so it stayed dark, noisy and nearly black-and-white. The right data is
+  now included; 4:3 photos are brighter and less grainy. Still open: some green areas,
+  and in 16:9 mode one of the two back cameras still saves a black-and-white photo.
+- **Graphics**: the display stack was waiting twice for every frame. One of the waits is
+  removed, so motion went from about 25 to about 38 frames per second. Still not the
+  smooth 60 fps you asked for — that needs the next step (hand the GPU fence to the
+  display so it waits only once) and is the top item for the next build.
+- **Second SIM**: the modem turns out to accept a second active SIM session. Both SIM
+  slots are now provisioned (India XL, LTE registered). ModemManager still only lists
+  one SIM, and true two-network standby is not proven yet.
+- **SIM recovery at boot**: after an unclean shutdown the modem could forget its SIM
+  session and ModemManager would say "no SIM". A boot hook now repairs that itself. The
+  first version of that hook had a parsing bug and skipped the repair; it is fixed and
+  verified on the phone.
+- **Sleep** stays switched off until one timed sleep cycle is proven on the phone.
+
 ## 30 December 2026 (4) - camera: the dark/grainy/black-and-white photos should get bright and colored
 
 Your photos were very dark, grainy and looked black-and-white. The reason is

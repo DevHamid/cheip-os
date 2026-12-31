@@ -4,6 +4,47 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-31 — image 0.6.48: camera sensor helpers, DSDS dual-provisioning, GPU swap-interval hotfix, UIM self-heal fix
+
+Build **52862732698** (`integ/0.6.49` 3c561422, image job 57m20s) shipped with
+`RELEASE` 0.6.48 (mainline version kept; no bump). Flashed to phone 884402d; booted
+(#3-xiaomi-wayne SMP PREEMPT Thu Dec 31 00:35:45 UTC 2026).
+
+- **Camera** (`fix/camsensor` ffeb1bae): libcamera v0.8.0 had no CameraSensorHelper for
+  imx486/imx376, so AGC wrote raw gain codes as gain (dark, noise-dominated, monochrome).
+  Device-scoped `pmaports/libcamera` overlay (pkgrel 100) adds the helpers + sensor
+  properties (patch applies clean on libcamera-v0.8.0, build order checked). On the phone:
+  `imx486.yaml not found` and `Failed to create camera sensor helper` are gone; 4:3 stills
+  are brighter and less grainy (owner: "kinda less grainy, still green some parts"), but
+  **16:9 one back lens still black-and-white** and green patches remain — open.
+- **Graphics**: `SwapInterval::DontWait` in the Skia OpenGL surface (the DRM page flip
+  already paces frames) improved the measured frame interval from 34.6 ms to **26.1 ms
+  (cpu 12.9 ms, ~38 fps)**; still not 60. `fps` overlay screenshot from owner shows
+  `Skia 37fps cpu 13ms`. Open: get to 60 (the pre-swap GPU fence wait and double-buffer
+  flip gating are the remaining serialization; passing the EGL fence to DRM as IN_FENCE
+  is the proper fix).
+- **DSDS** (`fix/dsds` fc3bcbfe): firmware accepts **secondary-gw-provisioning** on slot 2
+  — live: `Primary GW slot 1` + `Secondary GW slot 2`, both USIM apps `ready`, MM
+  registered (IND XL, LTE). Backups taken first to `/home/cheip/modem-backup-2026-12-30/`
+  (modemst1 md5 c6aacbb9…, modemst2 230be9be…, fsg c41a5468…, persist 0437e877…).
+  NAS still reports one serving system; MM still shows one SIM (`sim-slots --`).
+  `wayne-sim-switch` awk fixed (literal quote inside single-quoted awk had split the
+  program; now quote-free, live `status` prints active slot + both cards/AIDs).
+- **UIM self-heal**: `wayne-modem-recover` hook + local.d start. On the 0.6.48 boot it
+  DID NOT heal the modem because its awk parse matched `Primary GW: session doesn't
+  exist` (field 2 = `t exist`), treating the missing session as healthy. Fixed (match
+  `/slot/` on the line, quote-free), made DSDS default-on (opt-out
+  `/var/lib/cheip/dsds-off`), applied live on the phone and verified: hook logs
+  `primary-gw session present (slot 1)`, `DSDS enabled and secondary-gw session already
+  present (slot 2)`, `ModemManager state='registered' ... healthy, no restart`.
+- **Suspend**: 0.6.49's unguarded autosleep helper is gated behind `/var/lib/cheip/suspend-ok`
+  (written only by a passing `wayne-suspend-probe.sh --freeze N`), 3-minute uptime guard,
+  UDC/SSH guards, fixed charger online detection (pkgrel 33).
+- **Release notes**: `milestone-release.yml` now uses `changelog_local.py` (fancy format
+  like the wayne-openwrt pages) with the device CHANGELOG as fallback.
+- Pending for the next build: the hook parse/DSDS-default fix, and the still-open camera
+  (16:9 one-lens B/W, green cast) and graphics 60 fps items.
+
 ## 2026-12-30 — CameraSensorHelper for imx486/imx376 (device-scoped libcamera overlay; the dark/grainy/B&W root cause)
 
 - **Root cause (offline, live-log + exact libcamera v0.8.0 source)**: the

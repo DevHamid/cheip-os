@@ -40,7 +40,8 @@
 
 LOG=/var/log/wayne-modem-recover.log
 FLAG=/run/wayne-modem-recover.done        # per-boot guard (tmpfs)
-DSDS_MARK=/var/lib/cheip/dsds-secondary   # opt-in: restore the 2nd session too
+DSDS_MARK=/var/lib/cheip/dsds-secondary   # legacy opt-in marker
+DSDS_OFF=/var/lib/cheip/dsds-off           # opt-out: keep the modem single-active
 QMI_DEV="${QMI_DEV:-qrtr://0}"
 T="${TIMEOUT:-15}"          # per-command timeout
 BOOT_WAIT="${BOOT_WAIT:-60}"  # max seconds to wait for the modem to answer
@@ -61,8 +62,8 @@ card_status() { timeout "$T" qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1; }
 
 parse_facts() {
   awk -F "'" '
-    /^[[:space:]]*Primary GW:/   { if ($2 != "") print "primary=" $2 }
-    /^[[:space:]]*Secondary GW:/ { if ($2 != "") print "secondary=" $2 }
+    /^[[:space:]]*Primary GW:/ && /slot/   { print "primary=" $2 }
+    /^[[:space:]]*Secondary GW:/ && /slot/ { print "secondary=" $2 }
     /^Slot \[[0-9]+\]:/ {
         sub(/^.*\[/,"",$0); sub(/\].*/,"",$0)
         slot=$0; aid=""; apptype=""; want=0
@@ -169,7 +170,7 @@ elif slot_usim 1 || slot_usim 2; then
 fi
 
 # ---- 2. optional Secondary GW session (DSDS), if the owner opted in --------
-if [ -e "$DSDS_MARK" ] && [ -z "$secondary" ]; then
+if [ ! -e "$DSDS_OFF" ] && [ -z "$secondary" ]; then
   # the secondary is the populated slot that is not the primary
   case "$primary" in
     1) starget=2 ;;
@@ -178,7 +179,7 @@ if [ -e "$DSDS_MARK" ] && [ -z "$secondary" ]; then
   esac
   if [ -n "$starget" ] && slot_usim "$starget"; then
     said=$(slot_aid "$starget")
-    log "dsds marker set; creating Secondary GW session on slot $starget"
+    log "DSDS enabled; creating Secondary GW session on slot $starget"
     sout=$(timeout "$T" qmicli -d "$QMI_DEV" \
         --uim-change-provisioning-session \
         "session-type=secondary-gw-provisioning,activate=yes,slot=$starget,aid=$said" 2>&1)
@@ -188,8 +189,8 @@ if [ -e "$DSDS_MARK" ] && [ -z "$secondary" ]; then
       log "ERROR: firmware refused secondary-gw provisioning on slot $starget: $sout"
     fi
   fi
-elif [ -e "$DSDS_MARK" ] && [ -n "$secondary" ]; then
-  log "dsds marker set and secondary-gw session already present (slot $secondary)"
+elif [ ! -e "$DSDS_OFF" ] && [ -n "$secondary" ]; then
+  log "DSDS enabled and secondary-gw session already present (slot $secondary)"
 fi
 
 # ---- 3. restart ModemManager only if it is genuinely stuck ------------------
