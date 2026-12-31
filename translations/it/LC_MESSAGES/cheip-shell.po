@@ -5422,3 +5422,30 @@ msgstr "cuffie e un numero di telefono"
 msgid "This phone has a 32-bit processor"
 msgstr "Questo telefono ha un processore a 32 bit"
 
+#: shell/ui/share.slint:20
+msgid "Send with Bluetooth"
+msgstr "Invia con Bluetooth"
+
+#: shell/src/ctl_share.rs:58
+msgid "Select files, not folders"
+msgstr "Seleziona file, non cartelle"
+
+#: shell/src/ctl_share.rs:61
+msgid "Turn Bluetooth on first"
+msgstr "Prima attiva il Bluetooth"
+
+#: shell/src/ctl_share.rs:70
+msgid "No paired device yet: Settings, Connected devices"
+msgstr "Ancora nessun dispositivo abbinato: Impostazioni, Dispositivi connessi"
+
+#: shell/src/ctl_share.rs:102
+msgid "Sent with Bluetooth"
+msgstr "Inviato con Bluetooth"
+
+#: shell/src/ctl_share.rs:103
+msgid "Not sent. Is its Bluetooth on, and did it accept?"
+msgstr "Non inviato. Il suo Bluetooth è attivo, e ha accettato?"
+
+#: shell/src/ctl_share.rs:104
+msgid "Only %1 of %2 files sent"
+msgstr "Inviati solo %1 file su %2"
