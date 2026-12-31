@@ -175,3 +175,9 @@ Large dumps can make ADB drop for about a minute; wait and retry.
 - `v35-cheip/debug-shell-01..07.txt`: bring-up diagnostics (shell.env,
   cheip-session, renderer markers, firmware files, SSH/doas checks).
 - Raw logs stay outside the repository (they contain device data).
+- Cold-boot check (`v35-cheip/ssh-coldboot-01.txt`): reboot
+  2026-12-31T01:17:05Z, SSH up at uptime about 21 s; `spi3.0` rebound at
+  17.4 s, firmware 0231 and "Start device successfully" at 17.6 s,
+  `event2` touch device, shell on the software renderer, governor
+  `performance`; `modemmanager`/`polkit`/`user.cheip` failed,
+  `postmarketos-zram-swap` stopped.

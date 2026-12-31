@@ -5,6 +5,12 @@
 #
 # Usage: build.sh <pmaports-dir> <cheip-os-repo-dir> [image]
 #
+# The image step also needs:
+#   CHEIP_INSTALL_PASSWORD  password for the cheip user in the image
+#   STOCK_BOOT              boot.img from the official MIUI fastboot ROM
+#                           (V12.0.14.0.QCSEUXM, angelican_eea); its AVB
+#                           tail is copied into the Cheip OS boot image.
+#
 # The PowerVR firmware is not redistributable and is not in git. Point FW at
 # the directory that holds rogue_22.87.104.18_v1.fw (or its powervr/
 # subdirectory), or keep it in
@@ -160,3 +166,54 @@ OUT=$(mktemp -d)
 pmbootstrap export "$OUT"
 echo "Exported Cheip OS images for xiaomi-angelican to: $OUT"
 ls -lh "$OUT"
+
+# 6. Boot image for this LK. The raw pmbootstrap boot.img has no AVB tail
+# and the phone loops at the Redmi logo. Copy vbmeta, the AVB footer and
+# the os_version field from the stock boot image and pad to the 64 MiB
+# boot partition. Same layout as the test image in PROGRESS.md (v35).
+if [ -n "${STOCK_BOOT:-}" ] && [ -f "$STOCK_BOOT" ]; then
+	python3 - "$OUT/boot.img" "$STOCK_BOOT" "$OUT/boot-cheip.img" <<'PYEOF'
+import struct, sys
+
+raw, stock, out_path = sys.argv[1:4]
+data = bytearray(open(raw, "rb").read())
+assert data[:8] == b"ANDROID!", "raw boot.img is not an Android boot image"
+avb = open(stock, "rb").read()
+size = len(avb)
+
+# os_version / security patch level from the stock header.
+data[44:48] = avb[44:48]
+
+# Header cmdline field (Android boot image v2 header, offsets 64..576).
+cmd = bytes(data[64:576]).split(b"\0")[0].decode()
+flag = "watchdog.handle_boot_enabled=1"
+if flag not in cmd.split():
+	cmd = (cmd + " " + flag).strip()
+data[64:576] = cmd.encode()[:511].ljust(512, b"\0")
+
+foot = avb[-64:]
+assert foot[:4] == b"AVBf", "stock boot image has no AVB footer"
+v_off, v_sz = struct.unpack(">QQ", foot[20:36])
+vb = avb[v_off:v_off + v_sz]
+assert vb[:4] == b"AVB0", "vbmeta unreadable in the stock boot image"
+
+out = bytearray(data)
+orig_sz = len(out)
+out += b"\0" * ((-len(out)) % 4096)
+new_v_off = len(out)
+out += vb
+if len(out) < size:
+	out += b"\0" * (size - len(out))
+assert len(out) == size
+foot = bytearray(foot)
+struct.pack_into(">Q", foot, 12, orig_sz)
+struct.pack_into(">Q", foot, 20, new_v_off)
+out[-64:] = foot
+open(out_path, "wb").write(out)
+print(f"{out_path}: {len(out)} B, image {orig_sz} B, vbmeta @{new_v_off:#x} ({len(vb)} B)")
+PYEOF
+	echo "Cheip OS boot image: $OUT/boot-cheip.img (flash to boot)"
+else
+	echo "STOCK_BOOT is not set or not found: $OUT/boot.img is the raw pmbootstrap image and does not boot on this LK." >&2
+	echo "Set STOCK_BOOT to the boot.img from the MIUI fastboot ROM and rerun the image step." >&2
+fi

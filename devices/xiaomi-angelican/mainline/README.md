@@ -702,7 +702,8 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
 
 - The pmbootstrap `boot.img` (kernel 11 501 583 B, ramdisk 9 494 708 B,
   sha256 `661d0c42fc94f8269767e6e7917c14b1432a7f48dfebe506f8cca5d1001e8f79`)
-  does not boot on this LK.
+  has no AVB tail and does not boot on this LK (the phone loops at the
+  Redmi logo).
 - Working recipe: `magiskboot unpack -n -h boot-mainline-v34.img` (keeps
   the v34 header, kernel, DTB and AVB footer from the stock boot image),
   replace `ramdisk.cpio` with the untouched pmOS initramfs, set the header
@@ -714,6 +715,15 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   with `magiskboot repack -n`. Output `boot-cheip-normal2.img`
   67 108 864 B, sha256
   `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`.
+- `build.sh` step 6 builds the same image: with `STOCK_BOOT` set to the
+  stock `boot.img` from the MIUI fastboot ROM it adds the stock AVB tail
+  and `os_version`, appends `watchdog.handle_boot_enabled=1` and pads to
+  64 MiB; `$OUT/boot-cheip.img` is byte-identical to
+  `boot-cheip-normal2.img` for the v35 export.
+- Cold-boot test (reboot 2026-12-31T01:17:05Z): SSH answered at uptime
+  about 21 s; `angelican-touch-rebind` rebinds `spi3.0` at 17.4 s and
+  the driver prints firmware 0231 and "Start device successfully" at
+  17.6 s.
 - The DTS `bootargs` no longer sets `watchdog.handle_boot_enabled=0`
   (removed in the DTS and patch 0001); the boot image header cmdline sets
   `watchdog.handle_boot_enabled=1`.

@@ -1108,3 +1108,29 @@ version) to check what binds and what it reports.
 - Raw logs (outside the repository): `logs/v35-cheip/` (`ssh-ui-01..04`,
   `ssh-touch-01`, `ssh-perf-01/02`, `ssh-boot-01/02`,
   `ssh-reboot-01`, `debug-shell-01..07`).
+## v35b: cold-boot touch check and build.sh boot image step (2026-12-31)
+
+- Cold boot test (reboot 2026-12-31T01:17:05Z): SSH answered with uptime
+  about 21 s (the 6-minute delay seen after the first reboot did not
+  reproduce; cause unknown). `angelican-touch-rebind` runs from the
+  default runlevel: `spi3.0` is rebound at 17.4 s, the chipone-tddi driver
+  loads `chipone_firmware.bin`, reports firmware 0231 and "Start device
+  successfully" at 17.6 s, and the touch device is `/dev/input/event2`.
+  `cheip-shell` starts on the software renderer and
+  `angelican-cpu-governor` leaves cpu0 to cpu7 on `performance`.
+  `modemmanager`, `polkit` and `user.cheip` still report `failed`;
+  `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is empty.
+- `build.sh`: step 6 added after `pmbootstrap export`. With `STOCK_BOOT`
+  set to the stock `boot.img` from the MIUI fastboot ROM, it copies
+  vbmeta, the AVB footer and `os_version` from the stock boot image into
+  the exported raw `boot.img`, appends `watchdog.handle_boot_enabled=1`
+  to the header cmdline and pads to the 64 MiB boot partition (the raw
+  pmbootstrap image has no AVB tail and loops at the Redmi logo). The
+  output `$OUT/boot-cheip.img` is byte-identical to
+  `boot-cheip-normal2.img` (67 108 864 B, sha256
+  `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`)
+  for the v35 export; `sh -n build.sh` and the embedded Python compile
+  check pass.
+- Pending: PowerVR GE8320 userspace (Mesa `pvr`), boot time and
+  performance, swap/zram, `modemmanager`/`polkit` failures.
+- Raw log (outside the repository): `logs/v35-cheip/ssh-coldboot-01.txt`.

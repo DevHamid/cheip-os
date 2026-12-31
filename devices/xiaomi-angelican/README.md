@@ -43,7 +43,12 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   The resulting `boot.img` is 67 108 864 B, sha256
   `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`
   (kernel, DTB, AVB footer and header from v34, ramdisk and cmdline as
-  above). `build.sh` does not produce this boot image yet.
+  above). `build.sh` builds this image in step 6 of the image export:
+  with `STOCK_BOOT` set to the stock `boot.img` from the MIUI fastboot
+  ROM it copies the AVB tail and `os_version` from the stock boot image,
+  appends `watchdog.handle_boot_enabled=1` to the cmdline and pads to
+  64 MiB. `$OUT/boot-cheip.img` is byte-identical to
+  `boot-cheip-normal2.img` for the v35 export.
 - **UI, display, touch and USB in Cheip OS**: `cheip-shell` starts on
   `card2-DSI-1` (Chipone ICNL9911C panel, 720x1600) and the Cheip UI menu
   is visible on the screen. `cheip-tddi` is registered as
@@ -66,8 +71,10 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   `angelican-touch-rebind` OpenRC service (in `pkg/`, default runlevel,
   after `localmount`) unbinds and binds `spi3.0` once rootfs is mounted.
   The service was verified live on the running phone (unbind/bind reloaded
-  firmware 0231 and "Start device successfully"); a cold-boot run after
-  reboot is pending.
+  firmware 0231 and "Start device successfully") and on a cold boot
+  (reboot 2026-12-31T01:17:05Z): the service rebinds `spi3.0` at 17.4 s,
+  the driver loads firmware 0231 and prints "Start device successfully"
+  at 17.6 s, and the touch device is `/dev/input/event2`.
 - **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-software`,
   `CHEIP_RENDERER=software` and `SLINT_SCALE_FACTOR=2.0`. There is no
   Mesa PowerVR userspace (`pvr_dri.so` is absent from Alpine mesa): the
@@ -84,18 +91,17 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   clusters report `performance` after a reboot.
 - **Reboot observations (v35)**: after the first reboot the phone took
   about 6 minutes before SSH answered (uptime about 394 s at the first
-  successful SSH connection). The software renderer and the
-  `performance` governor survived the reboot. Before the
-  `angelican-touch-rebind` service, the touch firmware load failed at
-  boot (see above). `modemmanager` reports `failed` at boot, `polkit`
-  and `user.cheip` also failed earlier in the session;
-  `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is empty
-  with the swapfile service started. The cause of the boot delay is not
-  identified yet.
+  successful SSH connection); on the next reboot (cold-boot touch test,
+  2026-12-31T01:17:05Z) SSH answered at uptime about 21 s, so the delay
+  did not reproduce and its cause is not identified. The software
+  renderer and the `performance` governor survive a reboot; with the
+  `angelican-touch-rebind` service the touch firmware loads at boot (see
+  above). `modemmanager` reports `failed` at boot, `polkit` and
+  `user.cheip` failed as well; `postmarketos-zram-swap` is `stopped` and
+  `/proc/swaps` is empty with the swapfile service started.
 - **Pending**: PowerVR GE8320 userspace (Mesa `pvr`) for GPU rendering;
-  cold-boot check of `angelican-touch-rebind`; `build.sh` step that
-  produces the repacked boot image; boot time (6 minutes to SSH) and
-  performance; swap/zram; `modemmanager` and `polkit` failures. Still
+  boot time and performance; swap/zram; `modemmanager`/`polkit`
+  failures. Still
   missing from `device.json`: gpu, storage, wifi, bluetooth, modem, calls,
   sms, mobile-data, camera, microphone, audio, sensors, rotation, suspend,
   charging, battery, fingerprint and waydroid.
@@ -221,7 +227,7 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   field yet.
 - `install.json`: install steps for the web installer (English, Spanish
   and Arabic).
-- `PROGRESS.md`: record of v1 to v35: what was tried, what happened, what
+- `PROGRESS.md`: record of v1 to v35b: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
@@ -266,21 +272,23 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
 - Touch firmware at cold boot: the driver probes from the initramfs driver
   before rootfs is mounted and `request_firmware("chipone_firmware.bin")`
   fails with `-2` at about 5.6 s. The `angelican-touch-rebind` service
-  in `pkg/` unbinds and binds `spi3.0` after `localmount`; it was
-  verified live (firmware 0231, "Start device successfully"), cold-boot
-  run pending. The vendor firmware file
+  in `pkg/` unbinds and binds `spi3.0` after `localmount`; verified live
+  and on a cold boot (firmware 0231, "Start device successfully" at
+  17.6 s). The vendor firmware file
   (`chipone-tddi-truly.bin`, sha256 `d0452b9b...`) is not distributed in
   this repository and must be copied to
   `/lib/firmware/chipone_firmware.bin` on the rootfs.
-- The raw pmbootstrap `boot.img` does not boot on this LK. The repacked
-  image recipe is in `PROGRESS.md` (v35) and `mainline/README.md`;
-  `build.sh` does not build it yet.
-- Reboot: the phone took about 6 minutes after reboot before SSH answered
-  (uptime about 394 s at the first SSH connection). The cause is not
-  identified. The software renderer and `performance` governor survived.
-  `modemmanager` reports `failed`; `polkit` and `user.cheip` failed
-  earlier; `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is
-  empty.
+- The raw pmbootstrap `boot.img` has no AVB tail and does not boot on this
+  LK (the phone loops at the Redmi logo). `build.sh` (image step,
+  `STOCK_BOOT`) repacks it with the AVB tail and `os_version` from the
+  stock boot image; recipe in `PROGRESS.md` (v35) and
+  `mainline/README.md`.
+- Reboot: the phone took about 6 minutes after the first reboot before SSH
+  answered (uptime about 394 s at the first SSH connection); the next
+  reboot answered at uptime about 21 s, so the delay did not reproduce
+  and the cause is not identified. `modemmanager` reports `failed`;
+  `polkit` and `user.cheip` failed as well; `postmarketos-zram-swap` is
+  `stopped` and `/proc/swaps` is empty.
 - DCS readback works since v25 (patch 0004): 0x04 returns the
   long-response payload `80 81 5d` and 0x0A returns `0x9c`. The stock
   `compare_id` expects `00 80 00` for 0x04 and the reason this panel
@@ -348,8 +356,9 @@ back to Android.
    fastboot reboot
    ```
 
-   Use the repacked `boot.img` described in `PROGRESS.md` (v35) and
-   `mainline/README.md`; the raw pmbootstrap `boot.img` does not boot.
+   Use the repacked `boot.img` from `build.sh` (`boot-cheip.img`, see
+   `PROGRESS.md` v35 and `mainline/README.md`); the raw pmbootstrap
+   `boot.img` does not boot.
    The boot image contains the pmOS initramfs and the `pmos_boot_uuid` /
    `pmos_root_uuid` of the flashed rootfs image.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
