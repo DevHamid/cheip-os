@@ -59,7 +59,7 @@ thread_local! {
     static BT_TICK: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
 }
 
-/// 20 s scan; the list refreshes every 3 s while it runs
+/// Half a minute of scan; the list refreshes every 3 s while it runs
 fn bt_scan(ui: &AppWindow) {
     let weak = ui.as_weak();
     let tick = slint::Timer::default();
@@ -72,7 +72,7 @@ fn bt_scan(ui: &AppWindow) {
     ui.global::<Settings>().set_busy_key("act:btscan".into());
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        sys::bt_scan(20);
+        sys::bt_scan();
         let _ = slint::invoke_from_event_loop(move || {
             BT_TICK.with(|t| *t.borrow_mut() = None);
             BT_SCANNING.with(|b| b.set(false));
