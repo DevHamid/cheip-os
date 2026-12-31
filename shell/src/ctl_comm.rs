@@ -311,6 +311,9 @@ fn show_call(ui: &AppWindow, st: &mut State) {
     let p = ui.global::<Phone>();
     // call audio from the moment we dial or answer (the ringback tone of an
     // outgoing call comes from the network, through the same path)
+    if st.live {
+        crate::voice::talking(st.call.as_ref().is_some_and(|c| c.answered_at.is_some()));
+    }
     if st.live && st.call.is_some() && !ringing_now && !st.voice_on {
         st.voice_on = true;
         let speaker = p.get_call_speaker();

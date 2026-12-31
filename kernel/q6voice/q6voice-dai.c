@@ -11,12 +11,26 @@
 
 #define DRV_NAME	"q6voice-dai"
 
-static int q6voice_dai_startup(struct snd_pcm_substream *substream,
+/*
+ * Start the call once the back ends are prepared: the processing connects to
+ * the microphone's port when it is enabled, so that port has to run first.
+ */
+static int q6voice_dai_prepare(struct snd_pcm_substream *substream,
+			       struct snd_soc_dai *dai)
+{
+	struct q6voice *v = snd_soc_dai_get_drvdata(dai);
+	int ret = q6voice_start(v, Q6VOICE_PATH_VOICE, substream->stream);
+
+	/* prepare can come more than once */
+	return ret == -EALREADY ? 0 : ret;
+}
+
+static int q6voice_dai_hw_free(struct snd_pcm_substream *substream,
 			       struct snd_soc_dai *dai)
 {
 	struct q6voice *v = snd_soc_dai_get_drvdata(dai);
 
-	return q6voice_start(v, Q6VOICE_PATH_VOICE, substream->stream);
+	return q6voice_stop(v, Q6VOICE_PATH_VOICE, substream->stream);
 }
 
 static void q6voice_dai_shutdown(struct snd_pcm_substream *substream,
@@ -28,7 +42,8 @@ static void q6voice_dai_shutdown(struct snd_pcm_substream *substream,
 }
 
 static struct snd_soc_dai_ops q6voice_dai_ops = {
-	.startup = q6voice_dai_startup,
+	.prepare = q6voice_dai_prepare,
+	.hw_free = q6voice_dai_hw_free,
 	.shutdown = q6voice_dai_shutdown,
 };
 
