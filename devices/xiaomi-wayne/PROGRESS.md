@@ -68,6 +68,25 @@ routes/widgets regions).
   Acceptance test is `arecord -D hw:0,1` producing a non-silent file
   (RMS > −60 dBFS), per `research/AUDIO-ROUTES.md` §8. The phone was left as
   found (read-only session).
+## 2026-12-31 — Bluetooth: controller up but soft-blocked at boot (rfkill); the boot hook now unblocks it
+
+**Measured live on the phone (serial `884402d`), read-only.** `rfkill list`
+showed `hci0: Soft blocked: yes, Hard blocked: no`; `hciconfig -a` showed
+`hci0 ... BD Address: 0A:84:40:2D:29:2D ... DOWN`; `rc-service bluetooth status`
+`started` and `bluetoothd` running; `btqca`/`hci_uart`/`bluetooth` loaded; kmsg
+shows the full QCA bring-up (`setting up wcn399x`, `Downloading qca/crbtfw21.tlv`
++ `qca/crnv21.bin`, `QCA setup on UART is completed`, AOSP extensions v0.96).
+
+Root cause: the per-unit address applier runs (the derived address
+`0A:84:40:2D:29:2D` is set — `0A:84:40:2D` is this unit's eMMC serial, the last
+two bytes from the 0.6.49 machine-id) but **nothing unblocks the rfkill
+soft-block at boot**, so `btmgmt power on` is a silent no-op and hci0 stays
+DOWN. The 12-27 failure (scan 0 devices on the model-wide default
+`02:00:5D:5E:9C:D2`) was the address; this boot is the power. Fix: both
+`wayne-bt-addr.start` and `wayne-bt-addr.sh` now run `rfkill unblock bluetooth`
+before the address apply / power-on. Not yet verified on-device (no write or
+unblock permitted here): the next boot must show `rfkill list bluetooth` not
+blocked and `hciconfig hci0` UP RUNNING at the derived address.
 
 ## 2026-12-30 — DSDS: the modem can hold BOTH SIMs; boot-time self-heal + sim-switch parse fix
 
