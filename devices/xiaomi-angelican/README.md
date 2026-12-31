@@ -10,14 +10,41 @@ a Chipone ICNL9911C. The CPU is 64-bit, so the port is `aarch64`.
 **Cheip OS boots on the phone.** Since v35 the Cheip OS image built with
 pmbootstrap reaches the Cheip UI menu on the mainline 7.4 kernel; since
 v36 the stock touch firmware is embedded in the kernel so the touchscreen
-works from the initramfs at cold boot, and Wi-Fi and Bluetooth work.
+works from the initramfs at cold boot, and Wi-Fi and Bluetooth work. Since
+v37 the postmarketOS zram service is no longer enabled, because
+`cheip-shell` sets up zram itself.
 `device.json` lists `display`, `touch`, `usb`, `wifi` and `bluetooth`
 in `works`; 16 subsystems remain in `missing` and there is no `tested`
 release yet (`status` is `port`).
 
 ## Where the port stands
 
-- **v36 Cheip OS image (2026-12-31, current)**: built with pmbootstrap
+- **v37 Cheip OS image (2026-12-31, current)**: built with pmbootstrap
+  (`pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`,
+  kernel `7.4.0-rc7-mt6765 #1-postmarketOS`, built 13:04:09 UTC) and
+  flashed with fastboot (`boot` and `userdata`). The only change since
+  v36 is in `pkg/cheip-device-xiaomi-angelican` 0.1-r3: the post-install
+  and post-upgrade scripts remove `postmarketos-zram-swap` from the
+  default runlevel. Its `zramstart` asks for `zstd`, which the built-in
+  zram does not offer (`lzo-rle` and `lzo` only), so the service ended
+  `stopped`; `cheip-shell` sets up `/dev/zram0` itself. The kernel config
+  is unchanged. The boot image `boot-cheip.img` is 67 108 864 B, sha256
+  `967f8fbab9f22d8564c05a343bde4eff0215df0600cfb489e03a229b7cb74f56`; the
+  root filesystem `xiaomi-angelican.img` is 2 014 314 496 B, sha256
+  `84b286b3e0f7449fee669aa3b61ed3e3b087f8f2cbbfb1690065c5e353ede402`;
+  `vmlinuz` is 11 563 768 B, sha256
+  `1872673862ff8194d1a60d812bb3dde84debe97e8dab76ca1610c3be66cd0112`
+  (kernel package `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  13 430 668 B, sha256
+  `4f20b1e04b56eb00e4c3a4db9ced1fdbad07ad20484268a9f03edb1ca3a9c5df`);
+  the initramfs is 9 494 830 B, sha256
+  `c97812202c3b13e68ef58068041495b4a2aa2938bb68e306f5df3b6996f64f33`
+  (same as v36); the DTB is 64 452 B, sha256
+  `9c5b2cf9c972a69dd64829950a450fa1511869278e7347a5d8f5a71cb45819fb`.
+  The kernel config is 214 738 B, sha256
+  `78d872525cdfe51b0916b95da61c5692f9ce10515f2bc50b6a75c9ab17eaee7b`
+  (`angelican_defconfig` and its alias are identical).
+- **v36 Cheip OS image (2026-12-31, history)**: built with pmbootstrap
   (`pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`,
   kernel `7.4.0-rc7-mt6765 #1-postmarketOS`, built 12:31:37 UTC) and
   flashed with fastboot (`boot` and `userdata`). Changes: the stock touch
@@ -103,7 +130,8 @@ release yet (`status` is `port`).
   embeds it in `vmlinuz`. At cold boot the initramfs probe finds the
   firmware in the kernel: dmesg shows `Update firmware to sram ver: 0231
   size: 62012` at 5.602 s and `Start device successfully` at 5.849 s,
-  before the root filesystem is mounted (6.787 s in the v36 boot). The
+  before the root filesystem is mounted (6.787 s in the v36 boot, 6.653 s
+  in v37). The
   earlier `angelican-touch-rebind` service and the rootfs copy of the
   firmware are no longer used; the post-install and post-upgrade scripts
   remove the old service from the default runlevel.
@@ -126,7 +154,7 @@ release yet (`status` is `port`).
   cores and re-applies it every 5 s for 24 rounds (120 s), because
   `cheip-shell` writes `schedutil` for the first 60 s after start. The
   post-install and post-upgrade scripts remove it from `boot` and add it
-  to `default`. On v36 cpu0 to cpu7 report `performance` after boot.
+  to `default`. On v36 and v37 cpu0 to cpu7 report `performance` after boot.
 - **Reboot observations (v36)**: flashed `boot` (4.23 s) and `userdata`
   (91.56 s) and ran `fastboot reboot` at 12:41:31 UTC on 2026-12-31.
   The phone answered ping at 12:41:46 UTC (15 s after reboot) and SSH at
@@ -142,6 +170,19 @@ release yet (`status` is `port`).
   SSH-login artifact, see Known issues). The 6-minute delay before SSH
   answered, seen once in v35, did not reproduce (21 s in v35b, 27 s in
   v36).
+- **Reboot observations (v37)**: flashed `boot` (4.28 s) and `userdata`
+  (91.71 s) and ran `fastboot reboot` at 13:24:59 UTC on 2026-12-31. The
+  phone answered ping at 13:25:15 UTC (16 s after reboot) and SSH at
+  13:25:25 UTC (20 s after reboot, uptime 19.0 s). dmesg shows firmware
+  0231 at 5.602 s, `Start device successfully` at 5.841 s, rootfs mounted
+  at 6.653 s and `Switching root` at 6.738 s. `rc-status --all` lists no
+  `postmarketos-zram-swap` entry and no failed service; `/proc/swaps`
+  lists `/dev/zram0` 1 048 572 KiB, priority 100, compressor `lzo-rle`;
+  `angelican-cpu-governor` runs in the default runlevel and cpu0 to cpu7
+  are on `performance`; `cheip-shell` logs the software renderer.
+  `user.cheip` shows `stopped` after the SSH session as in v36. The
+  6-minute delay before SSH answered, seen once in v35, did not
+  reproduce (21 s in v35b, 27 s in v36, 20 s in v37).
 - **Pending**: PowerVR GE8320 userspace (not available in Mesa; see
   Renderer), boot time and performance tuning, and the subsystems still
   in `missing`: gpu, storage, modem, calls, sms, mobile-data, camera,
@@ -269,14 +310,14 @@ release yet (`status` is `port`).
   `missing` and there is no `tested` field yet.
 - `install.json`: install steps for the web installer (English, Spanish
   and Arabic).
-- `PROGRESS.md`: record of v1 to v36: what was tried, what happened, what
+- `PROGRESS.md`: record of v1 to v37: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
   `build.sh` does not build it.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
-- `pkg/`: package `cheip-device-xiaomi-angelican` 0.1-r2
+- `pkg/`: package `cheip-device-xiaomi-angelican` 0.1-r3
   (`APKBUILD`, `shell.env` with the software renderer, CPU governor
   init script, post-install and post-upgrade).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
@@ -326,17 +367,20 @@ release yet (`status` is `port`).
 - The raw pmbootstrap `boot.img` has no AVB tail and does not boot on this
   LK (the phone loops at the Redmi logo). `build.sh` (image step,
   `STOCK_BOOT`) repacks it with the AVB tail and `os_version` from the
-  stock boot image; recipe in `PROGRESS.md` (v36) and
+  stock boot image; recipe in `PROGRESS.md` (v37) and
   `mainline/README.md`.
 - Services/residual state: `modemmanager` and `polkit` are D-Bus
   activated on demand and no longer start from the OpenRC default
-  runlevel; `rc-status --all` shows no failed service after the v36 boot.
-  `user.cheip` exits with status 255 (`XDG_RUNTIME_DIR unset`) when it
-  is started as part of an SSH login; it is an SSH-session artifact, not a
-  boot failure. `postmarketos-zram-swap` reports `stopped` because
-  `cheip-shell` configures `zram0` itself; `/proc/swaps` lists
-  `/dev/zram0` (1 GiB, priority 100). A 6-minute delay before SSH answered
-  was seen once in v35 and did not reproduce (21 s in v35b, 27 s in v36).
+  runlevel; `rc-status --all` shows no failed service after the v36 and
+  v37 boots. Since v37 `postmarketos-zram-swap` is also removed from
+  `default`: its `zramstart` asks for `zstd`, which the built-in zram does
+  not offer (`lzo-rle` and `lzo` only), so it ended `stopped`;
+  `cheip-shell` configures `zram0` itself and `/proc/swaps` lists
+  `/dev/zram0` (1 GiB, priority 100). `user.cheip` exits with status 255
+  (`XDG_RUNTIME_DIR unset`) when it is started as part of an SSH login; it
+  is an SSH-session artifact, not a boot failure. A 6-minute delay before
+  SSH answered was seen once in v35 and did not reproduce (21 s in v35b,
+  27 s in v36, 20 s in v37).
 - DCS readback works since v25 (patch 0004): 0x04 returns the
   long-response payload `80 81 5d` and 0x0A returns `0x9c`. The stock
   `compare_id` expects `00 80 00` for 0x04 and the reason this panel
@@ -380,7 +424,7 @@ release yet (`status` is `port`).
 The full Cheip OS install was run on the test phone: `boot.img` to
 `boot` and `xiaomi-angelican.img` to `userdata`, as in `install.json`.
 That replaced Android with Cheip OS and the phone booted to the UI menu
-(v35 and v36). It is a test build, not a release; `device.json` has no
+(v35, v36 and v37). It is a test build, not a release; `device.json` has no
 `tested` version.
 
 Before flashing anything, save the official MIUI fastboot ROM for
@@ -405,7 +449,7 @@ back to Android.
    ```
 
    Use the repacked `boot.img` from `build.sh` (`boot-cheip.img`, see
-   `PROGRESS.md` v36 and `mainline/README.md`); the raw pmbootstrap
+   `PROGRESS.md` v37 and `mainline/README.md`); the raw pmbootstrap
    `boot.img` does not boot.
    The boot image contains the pmOS initramfs and the `pmos_boot_uuid` /
    `pmos_root_uuid` of the flashed rootfs image.

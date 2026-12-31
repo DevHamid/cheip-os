@@ -196,3 +196,15 @@ Large dumps can make ADB drop for about a minute; wait and retry.
 - `v36-cheip/build-v36.log`: pmbootstrap build of the final v36 image
   (13:30 to 13:32 UTC, exit 0).
 - Raw logs stay outside the repository (they contain device data).
+
+## v37-cheip (2026-12-31)
+
+- `v37-cheip/flash-v37.log`: fastboot flash of `boot` (4.28 s) and
+  `userdata` (91.71 s) and `fastboot reboot` at 13:24:59 UTC.
+- `v37-cheip/ssh-boot-01.txt`: state after the v37 boot (uname, uptime,
+  `/proc/swaps` with zram0, zram log, `rc-status --all` without
+  `postmarketos-zram-swap` or failed services, governor, input devices,
+  IRQ 15, shell log, chipone firmware timing).
+- `v37-cheip/build-v37.log`: pmbootstrap build of the v37 image
+  (13:03 to 13:05 UTC, exit 0).
+- Raw logs stay outside the repository (they contain device data).

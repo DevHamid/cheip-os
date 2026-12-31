@@ -788,3 +788,38 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   `rc-status --all`; cpu0 to cpu7 on `performance`; `cheip-shell` on
   the software renderer; Wi-Fi and Bluetooth work. See `../PROGRESS.md`
   section v36 and `../logs/README.md`.
+
+## v37 Cheip OS image (2026-12-31)
+
+- Kernel package `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`
+  (13 430 668 B, sha256
+  `4f20b1e04b56eb00e4c3a4db9ced1fdbad07ad20484268a9f03edb1ca3a9c5df`),
+  built 13:04:09 UTC with Alpine GCC 16.2.0 from the unchanged config:
+  `boot/vmlinuz` 11 563 768 B, sha256
+  `1872673862ff8194d1a60d812bb3dde84debe97e8dab76ca1610c3be66cd0112`;
+  `initramfs` 9 494 830 B, sha256
+  `c97812202c3b13e68ef58068041495b4a2aa2938bb68e306f5df3b6996f64f33`
+  (same as v36); `boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb` 64 452 B,
+  sha256 `9c5b2cf9c972a69dd64829950a450fa1511869278e7347a5d8f5a71cb45819fb`
+  (same as v36). `vmlinuz` contains the built-in firmware names
+  `powervr/rogue_22.87.104.18_v1.fw` and `chipone_firmware.bin`.
+- `cheip-device-xiaomi-angelican` 0.1-r3 (3 298 B, sha256
+  `9950b9874085fe56f703b8db598e694866edee391670bd493bc11f65c17fcce9`)
+  adds `rc-update -q del postmarketos-zram-swap default` to
+  `.post-install` and `.post-upgrade`. The postmarketOS zram service
+  failed to start because its `zramstart` asks for `zstd` and the built-in
+  zram only offers `lzo-rle` and `lzo`; `cheip-shell` sets up `/dev/zram0`
+  itself, so the service is no longer enabled. No other change since v36.
+- Exported images flashed on 2026-12-31: `boot-cheip.img` 67 108 864 B,
+  sha256 `967f8fbab9f22d8564c05a343bde4eff0215df0600cfb489e03a229b7cb74f56`;
+  `xiaomi-angelican.img` 2 014 314 496 B, sha256
+  `84b286b3e0f7449fee669aa3b61ed3e3b087f8f2cbbfb1690065c5e353ede402`.
+  Flash times: boot 4.28 s, userdata 91.71 s; `fastboot reboot` at
+  13:24:59 UTC. Ping answered at 13:25:15 UTC (16 s), SSH at 13:25:25 UTC
+  (20 s, uptime 19.0 s). dmesg: touch firmware 0231 at 5.602 s, "Start
+  device successfully" at 5.841 s, rootfs mounted at 6.653 s, switching
+  root at 6.738 s. `rc-status --all` has no `postmarketos-zram-swap` entry
+  and no failed service; `/proc/swaps` shows `/dev/zram0` 1 048 572 KiB,
+  priority 100, compressor `lzo-rle`; cpu0 to cpu7 on `performance`;
+  `cheip-shell` on the software renderer; Wi-Fi and Bluetooth work. See
+  `../PROGRESS.md` section v37 and `../logs/README.md`.
