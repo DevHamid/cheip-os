@@ -92,6 +92,8 @@ pub struct State {
     /// work in progress -> its notification id (see work_notif)
     pub work: std::collections::HashMap<String, i32>,
     pub ring_timer: Option<slint::Timer>,
+    /// the power key silenced this call
+    pub ring_muted: bool,
     pub hud_timer: Option<slint::Timer>,
     pub headsup_timer: Option<slint::Timer>,
     pub screen_off: bool,
@@ -352,6 +354,7 @@ impl State {
             next_notif: 1,
             work: Default::default(),
             ring_timer: None,
+            ring_muted: false,
             hud_timer: None,
             headsup_timer: None,
             screen_off: false,
@@ -487,6 +490,9 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
     if st.live && st.screen_off && st.store.data.prefs.get("notiflight").is_none_or(|v| v == "1") {
         sys::notif_light(true);
     }
+    if st.live && st.store.data.prefs.get("notifwake").is_none_or(|v| v == "1") {
+        wake_soon();
+    }
     if !in_app {
         shell.set_headsup(item);
         shell.set_headsup_shown(true);
@@ -569,9 +575,48 @@ pub fn wake_screen() {
     STANDBY.with(|x| *x.borrow_mut() = None);
 }
 
+/// Seconds the screen shows something new before it goes off again
+const BRIEF_SECS: u64 = 8;
+
+thread_local! {
+    /// The screen came on by itself, for a notification or a call: the time of
+    /// the last touch then. A later touch keeps the screen on as usual
+    static BRIEF: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The screen on for something new, once the state is free again. Untouched it
+/// goes off after a few seconds, or at the end of the call
+fn wake_soon() {
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let last = || crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+        let off = ui_handle().is_some_and(|ui| ui.global::<Shell>().get_screen_off());
+        // one more, or a missed call, while the screen is on: the time starts again
+        let again = !off && BRIEF.with(|b| b.get()) == Some(last());
+        if off {
+            wake_screen();
+        } else if again {
+            crate::keys::touch_activity();
+        }
+        if off || again {
+            BRIEF.with(|b| b.set(Some(last())));
+        }
+    });
+}
+
+/// Seconds without a touch until the screen goes off, 0 for never
+fn screen_limit(chosen: u64, brief: Option<u64>, last: u64) -> u64 {
+    if brief != Some(last) {
+        chosen
+    } else if chosen == 0 {
+        BRIEF_SECS
+    } else {
+        chosen.min(BRIEF_SECS)
+    }
+}
+
 /// Squillo continuo per la chiamata in arrivo
 pub fn start_ring(st: &mut State) {
-    if st.ring_timer.is_some() {
+    if st.ring_timer.is_some() || st.ring_muted {
         return;
     }
     // Do Not Disturb: the call shows on screen, the phone stays silent
@@ -588,10 +633,22 @@ pub fn start_ring(st: &mut State) {
     let t = slint::Timer::default();
     t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(crate::feedback::RING_CYCLE_MS), tick);
     st.ring_timer = Some(t);
+    // who is calling, and the buttons to answer
+    if st.live {
+        wake_soon();
+    }
 }
 
 pub fn stop_ring(st: &mut State) {
     st.ring_timer = None;
+    st.ring_muted = false;
+}
+
+/// Silent for the rest of this call: the modem is asked every second, and
+/// each answer would start the ringing again
+fn mute_ring(st: &mut State) {
+    st.ring_timer = None;
+    st.ring_muted = true;
 }
 
 fn show_hud(ui: &AppWindow, st: &mut State) {
@@ -852,7 +909,11 @@ pub fn on_key(k: crate::keys::Key) {
         }
         crate::keys::Key::PowerLong => {
             if s.ring_timer.is_some() {
-                stop_ring(&mut s);
+                if s.screen_off {
+                    wake_soon();
+                } else {
+                    mute_ring(&mut s);
+                }
                 return;
             }
             if s.screen_off {
@@ -864,9 +925,10 @@ pub fn on_key(k: crate::keys::Key) {
             ui.global::<Shell>().set_power_menu(true);
         }
         crate::keys::Key::Power => {
-            // Durante uno squillo il tasto accensione silenzia, come sui telefoni veri
-            if s.ring_timer.is_some() {
-                stop_ring(&mut s);
+            // Durante uno squillo il tasto accensione silenzia, come sui telefoni veri.
+            // With the screen off it turns the screen on first
+            if s.ring_timer.is_some() && !s.screen_off {
+                mute_ring(&mut s);
                 return;
             }
             // Pressed twice quickly: the camera, from anywhere (Settings > Gestures)
@@ -2996,12 +3058,12 @@ const TIMEOUTS: [u64; 6] = [15, 30, 60, 120, 300, 0];
 fn screen_timeout_tick(ui: &AppWindow) {
     let Some(st) = shared() else { return };
     let idx = ui.global::<Sys>().get_screen_timeout().clamp(0, 5) as usize;
-    let limit = TIMEOUTS[idx];
+    let last = crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+    let limit = screen_limit(TIMEOUTS[idx], BRIEF.with(|b| b.get()), last);
     if limit == 0 {
         return;
     }
     let now = crate::keys::mono_secs();
-    let last = crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
     let busy = {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
@@ -4728,4 +4790,21 @@ pub fn clip_copied(t: &str) {
             ui.global::<Kbd>().set_clips(slint::ModelRc::new(slint::VecModel::from(v)));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_on_for_a_notification() {
+        // no notification, or a touch after it: the chosen time
+        assert_eq!(screen_limit(60, None, 100), 60);
+        assert_eq!(screen_limit(60, Some(90), 100), 60);
+        assert_eq!(screen_limit(0, Some(90), 100), 0);
+        // untouched since: a few seconds, also when the screen never goes off
+        assert_eq!(screen_limit(60, Some(100), 100), BRIEF_SECS);
+        assert_eq!(screen_limit(0, Some(100), 100), BRIEF_SECS);
+        assert_eq!(screen_limit(5, Some(100), 100), 5);
+    }
 }
