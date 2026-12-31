@@ -3,6 +3,7 @@
 
 use crate::controller::{model, Shared, State};
 use crate::files::{self, Entry, Kind};
+use crate::i18n::{tr, trf};
 use crate::media::{self, Category};
 use crate::player::{Event, Player};
 use crate::with;
@@ -107,8 +108,9 @@ fn row(fx: &mut FilesState, e: &Entry) -> FileRow {
     }
 }
 
-fn plural(n: usize) -> String {
-    format!("{n} {}", if n == 1 { "item" } else { "items" })
+/// `one` for a single item, or `more` with their number in it
+fn count(n: usize, one: String, more: String) -> String {
+    if n == 1 { one } else { more.replace("%1", &n.to_string()) }
 }
 
 /// The selection count and, with one item, its name (for Rename)
@@ -158,11 +160,11 @@ fn run_job(ui: &AppWindow, st: &mut State, label: String, job: impl FnOnce() -> 
 }
 
 /// "3 items copied", or the first error and how many more
-fn job_message(done: usize, errors: Vec<String>, verb: &str) -> String {
+fn job_message(done: String, errors: Vec<String>) -> String {
     match errors.len() {
-        0 => format!("{} {verb}", plural(done)),
+        0 => done,
         1 => errors[0].clone(),
-        n => format!("{} (and {} more problems)", errors[0], n - 1),
+        n => trf("%1 (and %2 more problems)", &[&errors[0], &(n - 1).to_string()]),
     }
 }
 
@@ -729,11 +731,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             return;
         }
         if cwd.join(&name).exists() {
-            ui.global::<Files>().set_status(format!("{name} already exists").into());
+            ui.global::<Files>().set_status(trf("%1 already exists", &[&name]).into());
             return;
         }
-        run_job(&ui, &mut s, "Creating folder".into(), move || {
-            if files::mkdir(&cwd, &name) { format!("Folder {name} created") } else { format!("Can't create {name}") }
+        run_job(&ui, &mut s, tr("Creating folder"), move || {
+            if files::mkdir(&cwd, &name) { trf("Folder %1 created", &[&name]) } else { trf("Can't create %1", &[&name]) }
         });
     }));
     f.on_remove(with!(ui, st, |ui, s, i| {
@@ -791,7 +793,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         }
         let items = std::mem::take(&mut s.fx.clip);
         let (dir, cut) = (s.cwd.clone(), s.fx.cut);
-        let label = format!("{} {}", if cut { "Moving" } else { "Copying" }, plural(items.len()));
+        let n = items.len();
+        let label = if cut { count(n, tr("Moving 1 item"), tr("Moving %1 items")) } else { count(n, tr("Copying 1 item"), tr("Copying %1 items")) };
         run_job(&ui, &mut s, label, move || {
             let mut errors = Vec::new();
             let mut done = 0;
@@ -801,15 +804,15 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     Err(e) => errors.push(e),
                 }
             }
-            job_message(done, errors, if cut { "moved" } else { "copied" })
+            job_message(if cut { count(done, tr("1 item moved"), tr("%1 items moved")) } else { count(done, tr("1 item copied"), tr("%1 items copied")) }, errors)
         });
     }));
     f.on_rename_selected(with!(ui, st, |ui, s, name| {
         let [p] = s.fx.sel.as_slice() else { return };
         let p = p.clone();
         let name = name.trim().to_string();
-        run_job(&ui, &mut s, "Renaming".into(), move || match files::rename(&p, &name) {
-            Ok(_) => format!("Renamed to {name}"),
+        run_job(&ui, &mut s, tr("Renaming"), move || match files::rename(&p, &name) {
+            Ok(_) => trf("Renamed to %1", &[&name]),
             Err(e) => e,
         });
     }));
@@ -824,7 +827,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             return;
         }
         let items = s.fx.sel.clone();
-        let label = format!("Deleting {}", plural(items.len()));
+        let label = count(items.len(), tr("Deleting 1 item"), tr("Deleting %1 items"));
         // the media index forgets them now, the list follows after the job
         s.fx.all.retain(|x| !items.iter().any(|p| x.path.starts_with(p)));
         run_job(&ui, &mut s, label, move || {
@@ -832,14 +835,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             let mut done = 0;
             for p in &items {
                 if files::protected(p) {
-                    errors.push(format!("{}: {}", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), files::PROTECTED_MSG.to_lowercase()));
+                    errors.push(format!("{}: {}", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), files::protected_msg().to_lowercase()));
                 } else if files::remove(p) {
                     done += 1;
                 } else {
-                    errors.push(format!("Can't delete {}", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+                    errors.push(trf("Can't delete %1", &[&p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()]));
                 }
             }
-            job_message(done, errors, "deleted")
+            job_message(count(done, tr("1 item deleted"), tr("%1 items deleted")), errors)
         });
     }));
 }
@@ -895,14 +898,14 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
         Ok(info) => {
             f.set_apk_label(info.label.clone().into());
             f.set_apk_package(info.package.clone().into());
-            f.set_apk_version(format!("Version {}{}", info.version_name, if info.version_code > 0 { format!(" ({})", info.version_code) } else { String::new() }).into());
-            let abis = if info.abis.is_empty() { "No native code".to_string() } else { info.abis.join(", ") };
-            f.set_apk_details(format!("{} · Needs {} · {}", files::human_size(info.size), crate::apk::android_name(info.min_sdk), abis).into());
+            f.set_apk_version(trf("Version %1", &[&format!("{}{}", info.version_name, if info.version_code > 0 { format!(" ({})", info.version_code) } else { String::new() })]).into());
+            let abis = if info.abis.is_empty() { tr("No native code") } else { info.abis.join(", ") };
+            f.set_apk_details(trf("%1 · Needs %2 · %3", &[&files::human_size(info.size), &crate::apk::android_name(info.min_sdk), &abis]).into());
             let bridge = crate::bridge::on();
             let ok = if bridge { crate::bridge::runs_here(&info.abis) } else { info.runs_here() };
             f.set_apk_compat(ok);
             f.set_apk_note(
-                if !ok && bridge {
+                tr(if !ok && bridge {
                     "This app has no code for this phone's processor.".into()
                 } else if ok && bridge {
                     "It will be installed with Cheip Bridge (experimental): it may not start.".into()
@@ -916,14 +919,14 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
                     ""
                 } else {
                     "Android is set up the first time you install an app: keep Wi-Fi on."
-                }
+                })
                 .into(),
             );
             // already among the Android apps: this file updates it
             let have = if bridge { crate::bridge::installed(&info.package) } else { crate::controller::catalog().iter().any(|(id, _, android, _)| *android && id == &info.package) };
             f.set_apk_installed(have);
             f.set_apk_state("ready".into());
-            f.set_apk_msg(if have { "Already installed: this updates it and keeps its data".into() } else { "".into() });
+            f.set_apk_msg(if have { tr("Already installed: this updates it and keeps its data") } else { String::new() }.into());
             st.fx.apk = Some((path.to_path_buf(), info));
             f.set_apk_shown(true);
         }
@@ -934,7 +937,7 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_details("".into());
             f.set_apk_compat(false);
             f.set_apk_installed(false);
-            f.set_apk_note(format!("Can't read this APK: {e}").into());
+            f.set_apk_note(trf("Can't read this APK: %1", &[&e]).into());
             f.set_apk_state("error".into());
             f.set_apk_msg("".into());
             st.fx.apk = None;
@@ -961,28 +964,28 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
         let Some((path, info)) = s.fx.apk.clone() else { return };
         let f = ui.global::<Files>();
         f.set_apk_state("installing".into());
-        f.set_apk_msg(if f.get_apk_installed() { "Updating…" } else { "Installing…" }.into());
+        f.set_apk_msg(tr(if f.get_apk_installed() { "Updating…" } else { "Installing…" }).into());
         if !s.live {
             // Demo: installazione simulata, l'app compare nella home
             let t = slint::Timer::default();
             t.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(1800), move || {
                 crate::controller::add_demo_android(&info.package, &info.label);
-                apk_result(true, format!("{} is installed. You'll find it on the home screen.", info.label));
+                apk_result(true, trf("%1 is installed. You'll find it on the home screen.", &[&info.label]));
             });
             std::mem::forget(t);
             return;
         }
         let bridge = crate::bridge::on();
         if !bridge && !crate::system::android_booted() {
-            f.set_apk_msg("Starting Android, then installing. This can take a few minutes".into());
+            f.set_apk_msg(tr("Starting Android, then installing. This can take a few minutes").into());
         }
         let label = info.label.clone();
         let update = f.get_apk_installed();
         std::thread::spawn(move || {
             let res = if bridge { crate::bridge::install(&path) } else { crate::system::install_apk(&path) };
             let _ = slint::invoke_from_event_loop(move || match res {
-                Ok(()) if update => apk_result(true, format!("{label} is updated.")),
-                Ok(()) => apk_result(true, format!("{label} is installed. You'll find it on the home screen.")),
+                Ok(()) if update => apk_result(true, trf("%1 is updated.", &[&label])),
+                Ok(()) => apk_result(true, trf("%1 is installed. You'll find it on the home screen.", &[&label])),
                 Err(e) => apk_result(false, e),
             });
         });

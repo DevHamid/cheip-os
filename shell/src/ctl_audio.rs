@@ -333,7 +333,7 @@ fn tick(ui: &AppWindow) {
             });
             a.set_playing(false);
             a.set_buffering(false);
-            controller::toast(ui, &format!("Playback stopped: {}", e.chars().take(60).collect::<String>()));
+            controller::toast(ui, &crate::i18n::trf("Playback stopped: %1", &[&e.chars().take(60).collect::<String>()]));
         }
         Event::None => {}
     }

@@ -1098,30 +1098,30 @@ pub fn explain(e: &io::Error, acc: &Account) -> String {
     let low = t.to_lowercase();
     if e.kind() == io::ErrorKind::PermissionDenied || low.contains("authenticat") || low.contains("invalid credentials") || low.contains("login") {
         if is_gmail(acc) {
-            return "Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords".into();
+            return crate::i18n::tr("Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords");
         }
-        return "The server refused the email or the password".into();
+        return crate::i18n::tr("The server refused the email or the password");
     }
     if low.contains("failed to lookup") || low.contains("name or service") || low.contains("no address") || low.contains("resolve") {
-        return "No connection to the mail server. Check Wi-Fi or data".into();
+        return crate::i18n::tr("No connection to the mail server. Check Wi-Fi or data");
     }
     if low.contains("timed out") || low.contains("would block") {
-        return "The mail server did not answer in time".into();
+        return crate::i18n::tr("The mail server did not answer in time");
     }
     if low.contains("certificate") {
         if low.contains("notvalidyet") || low.contains("expired") {
-            return "The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again".into();
+            return crate::i18n::tr("The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again");
         }
         if low.contains("notvalidforname") || low.contains("not valid for name") {
-            return "That server name is not the one on its certificate. Check the server settings".into();
+            return crate::i18n::tr("That server name is not the one on its certificate. Check the server settings");
         }
-        return "The server's security certificate is not valid".into();
+        return crate::i18n::tr("The server's security certificate is not valid");
     }
     if low.contains("connection refused") || low.contains("unreachable") {
-        return "The mail server did not take the connection. Check the server settings".into();
+        return crate::i18n::tr("The mail server did not take the connection. Check the server settings");
     }
     let t: String = t.chars().take(140).collect();
-    format!("Mail error: {t}")
+    crate::i18n::trf("Mail error: %1", &[&t])
 }
 
 #[cfg(test)]

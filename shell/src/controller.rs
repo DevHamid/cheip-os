@@ -2,6 +2,7 @@
 //! OTA) sta qui; telefono, messaggi, browser, file e impostazioni nei moduli ctl_*.
 
 use crate::calendar as cal;
+use crate::i18n::{tr, trf};
 use crate::store::Store;
 use crate::system as sys;
 use crate::update;
@@ -872,7 +873,7 @@ pub fn take_screenshot(ui: &AppWindow) {
                 return;
             }
             if let Ok(mut s) = st.try_borrow_mut() {
-                post(&ui, &mut s, "files", "Screenshot saved", "In Pictures, Screenshots", crate::feedback::Sound::Lock);
+                post(&ui, &mut s, "files", &tr("Screenshot saved"), &tr("In Pictures, Screenshots"), crate::feedback::Sound::Lock);
             }
             crate::ctl_files::index(&ui, &st, true);
         });
@@ -1463,6 +1464,9 @@ fn android_words(s: &str) -> String {
     if let Some((a, b)) = s.strip_suffix(" MB").and_then(|x| x.split_once(" of ")) {
         return crate::i18n::trf("%1 of %2 MB", &[a, b]);
     }
+    if let Some(a) = s.strip_suffix(" MB so far") {
+        return trf("%1 MB so far", &[a]);
+    }
     crate::i18n::tr(s)
 }
 
@@ -1510,10 +1514,10 @@ fn android_setup_watch() {
         let log = std::fs::read_to_string("/run/cheip-android-setup.log").unwrap_or_default();
         if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
             if l.trim() == "cheip-exit 0" {
-                work_notif("android-setup", "settings", "Android", "Set up. Open an Android app or the Store", None);
+                work_notif("android-setup", "settings", "Android", &tr("Set up. Open an Android app or the Store"), None);
                 toast_any("Android is set up");
             } else {
-                work_notif("android-setup", "settings", "Android", "Set up failed. Check the Wi-Fi and tap Set up again", None);
+                work_notif("android-setup", "settings", "Android", &tr("Set up failed. Check the Wi-Fi and tap Set up again"), None);
                 toast_any("Android set up failed");
             }
             android_phase_any("", -1.0, "");
@@ -1529,7 +1533,9 @@ fn android_setup_watch() {
             })
             .unwrap_or(-1.0);
         let phase = if text.starts_with("Downloading") { "download" } else { "setup" };
-        work_notif("android-setup", "settings", "Android", &text, Some(if p >= 0.0 { p } else { 0.0 }));
+        let words = android_words(&text);
+        let words = if phase == "download" { trf("Downloading Android: %1", &[&words]) } else { words };
+        work_notif("android-setup", "settings", "Android", &words, Some(if p >= 0.0 { p } else { 0.0 }));
         android_phase_any(phase, p, &text.replace("Downloading Android: ", ""));
         if t.elapsed() > std::time::Duration::from_secs(3 * 3600) {
             return;
@@ -1680,8 +1686,8 @@ fn check_usb_host(ui: &AppWindow) {
     let Some(st) = shared() else { return };
     let Ok(mut s) = st.try_borrow_mut() else { return };
     let on = s.store.data.prefs.get("usb_files").map(|v| v == "1").unwrap_or(false);
-    let text = if on { "File transfer on: open Cheip OS on the computer" } else { "Charging. Tap to turn on File transfer" };
-    s.notify("usb", "Connected to a computer", text);
+    let text = tr(if on { "File transfer on: open Cheip OS on the computer" } else { "Charging. Tap to turn on File transfer" });
+    s.notify("usb", &tr("Connected to a computer"), &text);
     push_notifs(ui, &s);
 }
 
@@ -1693,14 +1699,14 @@ pub fn set_usb_files(ui: &AppWindow, on: bool) {
             s.store.save();
         }
     }
-    toast(ui, if on { "Turning on file transfer…" } else { "File transfer off" });
+    toast(ui, &tr(if on { "Turning on file transfer…" } else { "File transfer off" }));
     crate::bg(move || {
         let ok = sys::helper(&["usb", "files", if on { "on" } else { "off" }]);
         eprintln!("usb: file transfer {} -> {}", if on { "on" } else { "off" }, if ok { "ok" } else { "failed" });
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = ui_handle() else { return };
             if on {
-                toast(&ui, if ok { crate::system::dev_str("File transfer on: the computer sees the phone") } else { "File transfer could not start. Try the cable again" });
+                toast(&ui, &tr(if ok { crate::system::dev_str("File transfer on: the computer sees the phone") } else { "File transfer could not start. Try the cable again" }));
             }
             if !ok && on {
                 if let Some(st) = shared() {
@@ -1897,7 +1903,7 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
         if !ch && auto > 0 && level <= auto && !saver && !AUTO_SAVER.with(|a| a.get()) {
             AUTO_SAVER.with(|a| a.set(true));
             set_saver(ui, true);
-            toast(ui, &format!("Battery Saver on: battery at {level}%"));
+            toast(ui, &trf("Battery Saver on: battery at %1%", &[&level.to_string()]));
         } else if ch && AUTO_SAVER.with(|a| a.replace(false)) && saver {
             set_saver(ui, false);
             toast(ui, "Charging: Battery Saver off");
@@ -1932,7 +1938,7 @@ fn push_hw(ui: &AppWindow) {
             if let Some(st) = shared() {
                 if let Ok(mut st) = st.try_borrow_mut() {
                     let n = st.notifs.len();
-                    st.notifs.retain(|x| x.app.as_str() != "Battery low");
+                    st.notifs.retain(|x| x.app.as_str() != tr("Battery low"));
                     if st.notifs.len() != n {
                         push_notifs(ui, &st);
                     }
@@ -1942,7 +1948,7 @@ fn push_hw(ui: &AppWindow) {
             if let Some(st) = shared() {
                 if let Ok(mut st) = st.try_borrow_mut() {
                     let snd = if s.get_snd_lowbat() { crate::feedback::Sound::LowBattery } else { crate::feedback::Sound::Notification };
-                    post(ui, &mut st, "settings", "Battery low", &format!("{level}% left. Connect the charger."), snd);
+                    post(ui, &mut st, "settings", &tr("Battery low"), &trf("%1% left. Connect the charger.", &[&level.to_string()]), snd);
                 }
             }
         }
@@ -2605,8 +2611,9 @@ pub(crate) fn due_reminders(d: &mut crate::store::Data, now: NaiveDateTime) -> V
         if now >= at && now < start + chrono::Duration::minutes(1) {
             e.reminded = true;
             let left = (start - now).num_minutes().max(0);
-            let when = if left == 0 { "Now".to_string() } else if left < 60 { format!("In {left} min") } else if left % 60 == 0 { format!("In {} h", left / 60) } else { format!("In {} h {} min", left / 60, left % 60) };
-            due.push((e.title.clone(), format!("{when}, at {}", e.time)));
+            let (h, m) = ((left / 60).to_string(), (left % 60).to_string());
+            let when = if left == 0 { tr("Now") } else if left < 60 { trf("In %1 min", &[&m]) } else if left % 60 == 0 { trf("In %1 h", &[&h]) } else { trf("In %1 h %2 min", &[&h, &m]) };
+            due.push((e.title.clone(), trf("%1, at %2", &[&when, &e.time])));
         } else if now >= start + chrono::Duration::minutes(1) && now < start + chrono::Duration::hours(24) {
             // the phone was off at reminder time: never ring late
             e.reminded = true;
@@ -2808,10 +2815,10 @@ fn check_update(ui: &AppWindow, live: bool) {
                             let ups: Vec<(String, String)> = SYSTEM_APPS.iter().filter(|a| !removed(a.0)).filter_map(|a| crate::appinfo::update(a.0).map(|i| (a.1.to_string(), i.version))).collect();
                             match ups.len() {
                                 0 => {}
-                                1 => { post(&ui, &mut st, "store", &format!("{} {}", ups[0].0, ups[0].1), "Update ready. Open the Store to install it", crate::feedback::Sound::Notification); }
+                                1 => { post(&ui, &mut st, "store", &format!("{} {}", tr(&ups[0].0), ups[0].1), &tr("Update ready. Open the Store to install it"), crate::feedback::Sound::Notification); }
                                 n => {
-                                    let names: Vec<&str> = ups.iter().map(|u| u.0.as_str()).take(4).collect();
-                                    post(&ui, &mut st, "store", &format!("{n} app updates"), &names.join(", "), crate::feedback::Sound::Notification);
+                                    let names: Vec<String> = ups.iter().map(|u| tr(&u.0)).take(4).collect();
+                                    post(&ui, &mut st, "store", &trf("%1 app updates", &[&n.to_string()]), &names.join(", "), crate::feedback::Sound::Notification);
                                 }
                             }
                         }
@@ -2825,13 +2832,13 @@ fn check_update(ui: &AppWindow, live: bool) {
                     if !s.get_update_available() {
                         if let Some(st) = shared() {
                             let mut st = st.borrow_mut();
-                            st.notify("settings", "System update", &format!("Cheip OS {} is ready to install", m.version));
+                            st.notify("settings", &tr("System update"), &trf("Cheip OS %1 is ready to install", &[&m.version]));
                             push_notifs(&ui, &st);
                         }
                     }
                     s.set_update_available(true);
                     s.set_update_version(m.version.clone().into());
-                    let note = if m.notes.is_empty() { "Ready to install".to_string() } else { m.notes.clone() };
+                    let note = if m.notes.is_empty() { tr("Ready to install") } else { m.notes.clone() };
                     s.set_update_state(note.into());
                 }
                 Ok(_) => {
@@ -3228,7 +3235,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             let ok = sys::helper(&["time", &stamp]);
             if let Some(ui) = w.upgrade() {
                 push_clock_force(&ui);
-                toast(&ui, if ok { "Date and time set" } else { "Could not set the time" });
+                toast(&ui, &tr(if ok { "Date and time set" } else { "Could not set the time" }));
             }
         });
         let w = ui.as_weak();
@@ -3585,7 +3592,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 g.set_bridge_busy(false);
                 g.set_bridge_on(now);
                 if now != on {
-                    toast(&ui, if on { "Cheip Bridge could not be installed: check the connection" } else { "Could not remove Cheip Bridge" });
+                    toast(&ui, &tr(if on { "Cheip Bridge could not be installed: check the connection" } else { "Could not remove Cheip Bridge" }));
                 }
                 if let Ok(s) = st.try_borrow() {
                     push_apps(&ui, &s);
@@ -3604,7 +3611,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             return;
         }
         if !android_ready() {
-            android_phase(&ui, "download", -1.0, "Starting the download…");
+            android_phase(&ui, "download", -1.0, &tr("Starting the download…"));
             if cfg!(target_arch = "aarch64") {
                 toast(&ui, "Downloading Android, about 1.1 GB. Follow it in the notifications");
             } else {
@@ -3618,11 +3625,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         let start = !ui.global::<Sys>().get_android_running();
         if start {
-            android_phase(&ui, "starting", -1.0, "Starting, about a minute");
+            android_phase(&ui, "starting", -1.0, &tr("Starting, about a minute"));
             toast(&ui, "Starting Android");
-            work_notif("android", "settings", "Android", "Starting…", Some(0.0));
+            work_notif("android", "settings", "Android", &tr("Starting…"), Some(0.0));
         } else {
-            android_phase(&ui, "stopping", -1.0, "Suspending…");
+            android_phase(&ui, "stopping", -1.0, &tr("Suspending…"));
         }
         #[cfg(feature = "native")]
         std::thread::spawn(move || {
@@ -3637,14 +3644,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                         break;
                     }
                     let p = (t.elapsed().as_secs_f32() / 240.0).min(0.95);
-                    work_notif("android", "settings", "Android", "Starting…", Some(p));
+                    work_notif("android", "settings", "Android", &tr("Starting…"), Some(p));
                     std::thread::sleep(std::time::Duration::from_secs(4));
                 }
                 if ok {
-                    work_notif("android", "settings", "Android", "Ready: Android apps open at once", None);
+                    work_notif("android", "settings", "Android", &tr("Ready: Android apps open at once"), None);
                     toast_any("Android is ready");
                 } else {
-                    work_notif("android", "settings", "Android", crate::system::dev_str("Android did not start. Try again, or restart the phone"), None);
+                    work_notif("android", "settings", "Android", &tr(crate::system::dev_str("Android did not start. Try again, or restart the phone")), None);
                     toast_any("Android did not start");
                 }
             } else {
@@ -3816,7 +3823,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             if n.app_id == "novagram" {
                 crate::ctl_novagram::open_note(&ui, n.id);
             }
-            if n.app_id == "store" && n.app == "App updates" {
+            if n.app_id == "store" && n.app == tr("App updates") {
                 ui.global::<crate::StoreG>().set_tab(0);
                 ui.global::<crate::StoreG>().set_updates_open(true);
             }

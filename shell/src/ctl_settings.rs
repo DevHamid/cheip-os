@@ -132,11 +132,11 @@ fn bt_tap(ui: &AppWindow, mac: &str) {
     bt_job(ui, move || {
         if d.connected {
             sys::bt_disconnect(&mac);
-            Some(format!("{name} disconnected"))
+            Some(trf("%1 disconnected", &[&name]))
         } else {
             let r = if d.paired { sys::bt_connect(&mac) } else { sys::bt_pair(&mac) };
             Some(match r {
-                Ok(()) => format!("Connected to {name}"),
+                Ok(()) => trf("Connected to %1", &[&name]),
                 Err(e) => e,
             })
         }
@@ -681,7 +681,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                     v.push(note("No paired devices"));
                 }
                 for d in &paired {
-                    let sub = if forget {
+                    let sub = tr(if forget {
                         "Tap to forget"
                     } else if BT_BUSY.with(|b| b.borrow().as_deref() == Some(d.mac.as_str())) {
                         "Connecting…"
@@ -689,8 +689,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                         "Connected · tap to disconnect"
                     } else {
                         "Tap to connect"
-                    };
-                    v.push(nav(&format!("bt:{}", d.mac), &d.name, sub, i.get_bluetooth_f()));
+                    });
+                    v.push(nav(&format!("bt:{}", d.mac), &d.name, &sub, i.get_bluetooth_f()));
                 }
                 if !paired.is_empty() {
                     v.push(act("act:btforget", if forget { "Done" } else { "Forget a device" }, "", i.get_bluetooth_f()));
@@ -698,8 +698,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 v.push(h("Available devices"));
                 let scanning = BT_SCANNING.with(|b| b.get());
                 for d in devs.iter().filter(|d| !d.paired) {
-                    let sub = if BT_BUSY.with(|b| b.borrow().as_deref() == Some(d.mac.as_str())) { "Pairing…" } else { "Tap to pair" };
-                    v.push(nav(&format!("bt:{}", d.mac), &d.name, sub, i.get_bluetooth_f()));
+                    let sub = tr(if BT_BUSY.with(|b| b.borrow().as_deref() == Some(d.mac.as_str())) { "Pairing…" } else { "Tap to pair" });
+                    v.push(nav(&format!("bt:{}", d.mac), &d.name, &sub, i.get_bluetooth_f()));
                 }
                 v.push(act("act:btscan", if scanning { "Searching…" } else { "Pair new device" }, "Put the device in pairing mode first", i.get_search()));
             }
@@ -1399,7 +1399,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 });
             }
             refresh(&ui);
-            toast(&ui, &format!("This device is now {name}"));
+            toast(&ui, &trf("This device is now %1", &[&name]));
         }
     });
     ui.global::<Settings>().on_choice_picked({
@@ -1489,7 +1489,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         s.store.data.prefs.insert("lock_hash".into(), if in_vault { "vault".into() } else { lock_hash(code.as_str()) });
         s.store.save();
         apply_lock(&ui, &s);
-        toast(&ui, if kind == 1 { "PIN set" } else { "Pattern set" });
+        toast(&ui, &tr(if kind == 1 { "PIN set" } else { "Pattern set" }));
         show(&ui, &s);
     }));
     s.on_search(with!(ui, st, |ui, s, q| {
@@ -1599,12 +1599,12 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 s.store.save();
                 toast(&ui, "Developer options are on, in Settings > System");
             } else if n >= 3 {
-                toast(&ui, &format!("{} more taps to enable developer options", 7 - n));
+                toast(&ui, &trf("%1 more taps to enable developer options", &[&(7 - n).to_string()]));
             }
         } else if key == "act:wifirestart" {
             if s.live && !busy_now() {
                 busy_then("act:wifirestart", || {
-                    Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { crate::system::dev_str("Wi-Fi did not come back: restart the phone") }.to_string())
+                    Some(if sys::helper(&["wifi-restart"]) { tr("Wi-Fi restarted") } else { tr(crate::system::dev_str("Wi-Fi did not come back: restart the phone")) })
                 });
             }
         } else if let Some(v) = key.strip_prefix("navbtn:") {
@@ -1622,7 +1622,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 WIN_ARMED.with(|e| e.set(false));
                 if s.live && !busy_now() {
                     busy_then("act:windows", || {
-                        Some(if sys::helper(&["windows"]) { "Restarting into Windows Phone" } else { "Boot menu not found: set it up again from the installer page" }.to_string())
+                        Some(tr(if sys::helper(&["windows"]) { "Restarting into Windows Phone" } else { "Boot menu not found: set it up again from the installer page" }))
                     });
                 }
             }
@@ -1749,11 +1749,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 busy_then("ch:test", move || {
                     let ch = if on { "test" } else { "stable" };
                     Some(if !sys::helper(&["channel", ch]) {
-                        "Could not change the update channel".to_string()
+                        tr("Could not change the update channel")
                     } else if on {
-                        "Test updates on: check for updates".to_string()
+                        tr("Test updates on: check for updates")
                     } else {
-                        "Back to stable updates".to_string()
+                        tr("Back to stable updates")
                     })
                 });
             }
@@ -1779,7 +1779,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 if live {
                     busy_while("x:deepsleep", move || { crate::system::helper(&["deepsleep", if on { "on" } else { "off" }]); });
                 }
-                toast(&ui, if on { "Deep sleep on from the next restart" } else { "Deep sleep off from the next restart" });
+                toast(&ui, &tr(if on { "Deep sleep on from the next restart" } else { "Deep sleep off from the next restart" }));
             }
         } else if key == "x:autosleep" {
             if let Some(st) = shared() {
@@ -1800,7 +1800,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     crate::system::flag("oc-gpu-crashed", false);
                     busy_while("x:gpuoc", move || { crate::system::helper(&["gpu-overclock", if on { "on" } else { "off" }]); });
                 }
-                toast(&ui, if on { "Graphics overclock on from the next restart" } else { "Graphics overclock off from the next restart" });
+                toast(&ui, &tr(if on { "Graphics overclock on from the next restart" } else { "Graphics overclock off from the next restart" }));
             }
         } else if key == "x:remote" {
             crate::system::flag("remote-on", on);
@@ -1831,7 +1831,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                         }
                     });
                 }
-                toast(&ui, if on { "Overclock on: the faster steps are on the CPU slider" } else { "Overclock off" });
+                toast(&ui, &tr(if on { "Overclock on: the faster steps are on the CPU slider" } else { "Overclock off" }));
             }
         } else if key == "x:autobright" {
             crate::ctl_bright::set(&ui, on);
@@ -1952,14 +1952,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         }
         let g = ui.global::<Settings>();
         g.set_wifi_busy(true);
-        g.set_wifi_msg(format!("Connecting to {ssid}…").into());
+        g.set_wifi_msg(trf("Connecting to %1…", &[&ssid]).into());
         let weak = ui.as_weak();
         std::thread::spawn(move || {
             let res = sys::wifi_connect(&ssid, &pass);
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(ui) = weak.upgrade() else { return };
                 let msg = match res {
-                    Ok(()) => format!("Connected to {ssid}"),
+                    Ok(()) => trf("Connected to %1", &[&ssid]),
                     Err(e) => e,
                 };
                 scan(&ui, Some(msg));
