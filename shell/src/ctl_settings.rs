@@ -732,7 +732,10 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         }
         "notifications" => {
             // Do Not Disturb, then every app with its own switch
-            let mut v = vec![sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd"))];
+            let mut v = vec![
+                sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")),
+                sw("p:notifwake", "Wake the screen", "A new message or a missed call turns the screen on for a few seconds", pb(st, "notifwake", true)),
+            ];
             if crate::system::notif_led().is_some() || !st.live {
                 v.push(sw("p:notiflight", "Notification light", "Blinks with the screen off when something new is there", pb(st, "notiflight", true)));
             }
