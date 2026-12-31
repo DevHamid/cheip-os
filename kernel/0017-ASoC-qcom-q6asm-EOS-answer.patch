@@ -1,0 +1,26 @@
+ASoC: qcom: q6asm: do not take the answer to EOS for the answer to a close
+
+The answer to ASM_DATA_CMD_EOS can arrive while a close command waits. It was
+stored as the result, so the close ran into its timeout of five seconds, and
+the next recording started late or not at all.
+
+Tested on a Lumia 830 (RM-984) with 0.6.48: eight recordings of one second in a
+row take 1.1 to 1.2 s each, without a timeout in the kernel log.
+
+--- a/sound/soc/qcom/qdsp6/q6asm.c
++++ b/sound/soc/qcom/qdsp6/q6asm.c
+@@ -654,6 +654,14 @@
+ 				goto done;
+ 			}
+ 			break;
++		case ASM_DATA_CMD_EOS:
++			/*
++			 * Nobody waits for this one. It can arrive while a
++			 * close command waits, and must not take the place of
++			 * its answer: the close would run into its timeout.
++			 */
++			ret = 0;
++			goto done;
+ 		default:
+ 			dev_err(ac->dev, "command[0x%x] not expecting rsp\n",
+ 				result->opcode);
