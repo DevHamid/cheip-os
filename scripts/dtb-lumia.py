@@ -358,6 +358,26 @@ def main():
     if '"microsoft,tesla"' in dts and re.search(r"^\t+accelerometer@1e \{", dts, re.M):
         dts, _ = edit_node(dts, r"^\t+accelerometer@1e \{", lambda b: set_prop(b, "status", '"disabled"'))
 
+    # --- 1c. Light and distance sensor (Lumia 830) ----------------------------
+    # At 0x39 on the third bus: Windows calls it QPDS-T900/T930 (#144), it
+    # answers as an Avago APDS-9930, which the tsl2772 driver handles
+    # (CONFIG_TSL2772, already a module in this kernel). Its interrupt line is
+    # not known: without one the driver is read on demand, which is all that
+    # adaptive brightness needs. system/90-cheip.rules sets how long it looks
+    if '"microsoft,tesla"' in dts and "light-sensor@39" not in dts:
+        try:
+            m = re.compile(r"^\t+i2c@f9926000 \{", re.M).search(dts)
+            if not m:
+                raise ValueError("no i2c@f9926000")
+            new = add_children(dts, m.start(), lambda ind: node_text(
+                "light-sensor@39", ['compatible = "avago,apds9930"', "reg = <0x39>"], ind))
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"], input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+        except (Exception, SystemExit) as e:
+            print(f"light sensor not added: {e}", file=sys.stderr)
+
     # --- 2. Wi-Fi (Pronto + WCN3660) ----------------------------------------
     # Phandles of the PM8226 LDOs in the RPM regulators node
     reg_start = dts.index("qcom,rpm-pm8226-regulators")

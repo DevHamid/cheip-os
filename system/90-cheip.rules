@@ -16,3 +16,8 @@ SUBSYSTEM=="net", DRIVERS=="bam-dmux", ENV{ID_MM_PHYSDEV_UID}="qcom-soc"
 # runs as the phone's user (in the video group), not root
 SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"
 KERNEL=="udmabuf", GROUP="video", MODE="0660"
+
+# Light sensor behind the tsl2772 driver (APDS-9930, Lumia 830): at its default
+# of 2.7 ms it reads 0 in a dim room. With 273 ms at the lowest gain it covers
+# about 1 to 7000 lux, so nothing has to switch the gain while it runs
+ACTION=="add", SUBSYSTEM=="iio", ATTR{name}=="apds9930", ATTR{in_intensity0_calibscale}="1", ATTR{in_intensity0_integration_time}="0.273000"
