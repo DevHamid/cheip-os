@@ -48,6 +48,26 @@ for v in 3.0 4.0; do
 	fi
 done
 
+# /var/lib/cheip/renderer forces a renderer on any phone: "skia", "femtovg"
+# or "software" -> the SLINT_BACKEND value that asks for it. Honoured only
+# when SLINT_BACKEND is still empty (the environment wins) and the installed
+# shell carries that renderer. No file keeps the paths below as they are; an
+# unknown or unsupported value writes one log line and the default paths run.
+if [ -z "$SLINT_BACKEND" ] && [ -e /var/lib/cheip/renderer ]; then
+	R=$(cat /var/lib/cheip/renderer 2>/dev/null)
+	S=
+	case "$R" in
+		skia) grep -qa 'Using Skia OpenGL renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-skia-opengl ;;
+		femtovg) grep -qa 'Using FemtoVG OpenGL renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-femtovg ;;
+		software) grep -qa 'Using Software renderer' /usr/bin/cheip-shell 2>/dev/null && S=linuxkms-software ;;
+	esac
+	if [ -n "$S" ]; then
+		export SLINT_BACKEND="$S"
+	else
+		echo "cheip-session: /var/lib/cheip/renderer says '$R': unknown or not in this shell, using the default renderer" >&2
+	fi
+fi
+
 # The GPU-to-MDP path below is the Lumia's (msm8226/msm8926 on simpledrm).
 # Other phones' kernels drive the panel themselves (a DSI connector on the
 # DRM card): plain KMS, on the GPU when there is one, the CPU otherwise or
@@ -72,7 +92,9 @@ if [ -z "$SLINT_BACKEND" ]; then
 	if [ ! -e /var/lib/cheip/gpu-ui-off ] && [ -e /dev/dri/renderD128 ]; then
 		# GPU (Adreno 305B) straight to the display pipe, see mdpdisplay.rs
 		# Skia when the binary has it (lower CPU per frame), FemtoVG otherwise.
-		# /var/lib/cheip/renderer can force one: "femtovg" or "skia"
+		# "RGB_0" is in mdpdisplay.rs only, so it is there when the MDP display
+		# is (a skia-mdp / femtovg-mdp text marker is in no shipped binary: the
+		# renderer names live in the backend's code, not in a plain string)
 		# Starts in a row that ended in a crash: a shell that ran more than two
 		# minutes counts as fine (a restart, not a crash). 1st try Skia, then
 		# FemtoVG, only then the CPU. 0.4.86 dropped to the CPU after any
@@ -85,11 +107,10 @@ if [ -z "$SLINT_BACKEND" ]; then
 		if [ -e "$XDG_RUNTIME_DIR/gpu-ui-planned" ]; then rm -f "$XDG_RUNTIME_DIR/gpu-ui-planned"; n=0
 		elif [ -e "$T" ] && [ $((now - last)) -lt 120 ]; then n=$((n + 1)); else n=0; fi
 		echo "$n" > "$F"; echo "$now" > "$T"
-		R=$(cat /var/lib/cheip/renderer 2>/dev/null)
 		if [ "$n" -ge 2 ]; then
 			export CHEIP_FORCE_SW=1
 			export SLINT_BACKEND=linuxkms-femtovg-mdp
-		elif [ "$n" -ge 1 ] || [ "$R" = femtovg ] || ! grep -qa skia-mdp /usr/bin/cheip-shell 2>/dev/null; then
+		elif [ "$n" -ge 1 ] || ! grep -qa RGB_0 /usr/bin/cheip-shell 2>/dev/null; then
 			export SLINT_BACKEND=linuxkms-femtovg-mdp
 		else
 			export SLINT_BACKEND=linuxkms-skia-mdp
@@ -131,7 +152,7 @@ BIN=/usr/bin/cheip-shell
 if [ -n "$CHEIP_SHELL_BIN" ] && [ -x "$CHEIP_SHELL_BIN" ] && [ ! -e "$XDG_RUNTIME_DIR/test-shell-tried" ]; then
 	touch "$XDG_RUNTIME_DIR/test-shell-tried"
 	unset CHEIP_FORCE_SW
-	case "$SLINT_BACKEND" in *femtovg-mdp*) grep -qa skia-mdp "$CHEIP_SHELL_BIN" && export SLINT_BACKEND=linuxkms-skia-mdp ;; esac
+	case "$SLINT_BACKEND" in *femtovg-mdp*) grep -qa RGB_0 "$CHEIP_SHELL_BIN" && export SLINT_BACKEND=linuxkms-skia-mdp ;; esac
 	BIN=$CHEIP_SHELL_BIN
 fi
 exec "$BIN"
