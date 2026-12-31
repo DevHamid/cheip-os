@@ -16,7 +16,7 @@ depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid 
 install="$pkgname.post-install"
 # Repository OTA firmato e chiave pubblica per verificarlo
 source="cheip-os.rsa.pub"
-options="!check"
+options="!check pmb:support-systemd"
 
 package() {
 	install -Dm644 "$srcdir"/cheip-os.rsa.pub "$pkgdir"/etc/apk/keys/cheip-os.rsa.pub
