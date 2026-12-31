@@ -118,6 +118,9 @@ for i in $(seq 96); do
 	sleep 5
 	[ "$(a "getprop sys.boot_completed")" = 1 ] || continue
 	a "cmd alarm set-timezone $0"
+	# Android restarts itself when a check of its own takes a minute. Asleep in
+	# the middle of one, it took the nap for a hang and started all over
+	a "settings put global system_server_watchdog_timeout_ms 86400000"
 	break
 done' "$tz" </dev/null >/dev/null 2>&1 &
 
