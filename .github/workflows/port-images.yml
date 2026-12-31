@@ -213,6 +213,21 @@ jobs:
           path: ${{ env.WORK }}/cache_distfiles
           key: port-distfiles-${{ env.DEV }}-${{ hashFiles('devices/**/device.json', 'RELEASE') }}
           restore-keys: port-distfiles-${{ env.DEV }}-
+      # codeload.github.com answers 429 to the runner now and then; fetch the
+      # kernel tarball ourselves with retries before pmbootstrap asks for it.
+      - name: Make sure the kernel source tarball is in the distfile cache
+        run: |
+          F="$WORK/cache_distfiles/linux-v7.2.15-sdm660.tar.gz"
+          mkdir -p "$WORK/cache_distfiles"
+          if [ ! -s "$F" ]; then
+            for i in 1 2 3 4 5 6; do
+              if curl -fsSL --retry 3 --connect-timeout 30 -o "$F.part" "https://codeload.github.com/sdm660-mainline/linux/tar.gz/refs/tags/v7.2.15-sdm660"; then
+                mv "$F.part" "$F"; break
+              fi
+              echo "kernel tarball fetch failed ($i), retrying"; sleep $((i * 15))
+            done
+          fi
+          ls -l "$F" || { echo "::error::no kernel tarball"; exit 1; }
       # A cached package index is only usable if it was signed with the key this
       # run trusts. Without CHEIP_APK_KEY every run invents a throwaway key, so
       # the cache poisons itself: apk then refuses the local repository with
