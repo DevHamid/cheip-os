@@ -136,9 +136,9 @@ dmesg 2>/dev/null | grep -iE 'ipa2|ipa-lite|14780000\.ipa|rmnet|q6v5|assert|BAM 
 # ---------- `up`: apply the modem's call and ping ---------------------------
 if [ "$MODE" = up ]; then
 	say "== apply + ping =="
-	if [ -x /usr/libexec/cheip/wayne-data-up ]; then
+	if [ -x /usr/libexec/cheip/data-up ]; then
 		note "using the installed helper"
-		/usr/libexec/cheip/wayne-data-up up 2>&1 | sed 's/^/  /' >> "$REPORT"
+		/usr/libexec/cheip/data-up up 2>&1 | sed 's/^/  /' >> "$REPORT"
 	else
 		note "helper not installed; applying by hand"
 		[ "$CALL_UP" = 1 ] || { fail "no call to apply (run 'wayne-data-up start')"; exit 1; }

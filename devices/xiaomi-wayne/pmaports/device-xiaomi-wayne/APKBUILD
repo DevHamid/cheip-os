@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=35
+pkgrel=36
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -334,13 +334,13 @@ package() {
 	# exposes only one (UIM Get Slot Status is NotSupported); this read-only
 	# helper shows what the modem really sees.
 	install -Dm755 "$srcdir"/wayne-sim-status \
-		"$pkgdir"/usr/libexec/cheip/wayne-sim-status
+		"$pkgdir"/usr/libexec/cheip/sim-slots
 	# Active-SIM switch: moves the UIM primary-GW provisioning session to the
 	# other populated USIM slot (the one operation this firmware honours; the
 	# physical-slot messages ModemManager needs answer QMI error 94). The shell
 	# calls it from Settings > Network & internet > SIM.
 	install -Dm755 "$srcdir"/wayne-sim-switch \
-		"$pkgdir"/usr/libexec/cheip/wayne-sim-switch
+		"$pkgdir"/usr/libexec/cheip/sim-switch
 	# Mobile data: the modem attaches the default EPS bearer by itself but
 	# refuses a new WDS start ("cm error: no-service"), so NetworkManager's
 	# activation gets no IP config. This helper reads the modem's current WDS
@@ -348,7 +348,7 @@ package() {
 	# shell calls it (via cheip-helper data-up) when `nmcli connection up`
 	# fails; the SIM switch calls it after moving the primary-GW session.
 	install -Dm755 "$srcdir"/wayne-data-up \
-		"$pkgdir"/usr/libexec/cheip/wayne-data-up
+		"$pkgdir"/usr/libexec/cheip/data-up
 	# World-regdomain WCN3990 board file, generated at build time from the
 	# pinned jasmine board-2.bin (see build()). Private install path: device
 	# package owns /usr/share/wayne/ath10k/board-2.bin; the jasmine firmware

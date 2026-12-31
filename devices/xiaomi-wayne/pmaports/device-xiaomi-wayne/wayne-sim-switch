@@ -155,8 +155,8 @@ disconnect_data() {
     nmcli connection down "$NM_CONN" >/dev/null 2>&1
   fi
   # the address/route the data helper put on the netdev go too
-  if [ -x /usr/libexec/cheip/wayne-data-up ]; then
-    /usr/libexec/cheip/wayne-data-up down >/dev/null 2>&1
+  if [ -x /usr/libexec/cheip/data-up ]; then
+    /usr/libexec/cheip/data-up down >/dev/null 2>&1
   fi
 }
 
@@ -169,8 +169,8 @@ connect_data() {
   if command -v nmcli >/dev/null 2>&1 && nmcli connection show "$NM_CONN" >/dev/null 2>&1; then
     nmcli connection up "$NM_CONN" >/dev/null 2>&1
   fi
-  if [ -x /usr/libexec/cheip/wayne-data-up ]; then
-    /usr/libexec/cheip/wayne-data-up up >/dev/null 2>&1
+  if [ -x /usr/libexec/cheip/data-up ]; then
+    /usr/libexec/cheip/data-up up >/dev/null 2>&1
   fi
 }
 
