@@ -4,6 +4,16 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 31 December 2026 - Bluetooth was left off after every boot; now the phone unblocks it
+
+The Bluetooth radio was coming up "soft-blocked" at every boot and nothing
+cleared it, so the phone could not find or be found by other Bluetooth devices
+until someone toggled it by hand (this is the "Bluetooth does not work" report).
+The boot script that gives this phone its own stable Bluetooth address now also
+unblocks the radio first, so Bluetooth comes up on (with the right address)
+right after boot instead of staying off. The on-phone proof is the next boot:
+the radio must show "not blocked" and "UP RUNNING".
+
 ## 30 December 2026 (4) - SIM bug: the phone now keeps both SIMs alive, and heals itself
 
 The "SIM 1 - no card found / SIM 2 - no registration" bug is gone at the root:
