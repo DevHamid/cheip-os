@@ -1,0 +1,26 @@
+#!/bin/sh
+# Redmi 5A (xiaomi-riva): single-color white notification LED (AW2013 ch0)
+# Lights while charging/plugged in, turns off on battery.
+PS=/sys/class/power_supply
+L=/sys/class/leds
+G=$PS/bq27426-0
+[ -d "$G" ] || exit 0
+
+LED="$L/white:indicator"
+[ -d "$LED" ] || LED="$L/red:status"
+[ -d "$LED" ] || exit 0
+
+st=$(cat "$G/status" 2>/dev/null)
+plugged=false
+for c in "$PS"/bq256*; do
+	[ "$(cat "$c/online" 2>/dev/null)" = 1 ] && plugged=true
+done
+[ "$st" = Charging ] || [ "$st" = Full ] && plugged=true
+
+[ "$(cat "$LED/trigger" 2>/dev/null | grep -o '\[none\]')" = "[none]" ] || echo none > "$LED/trigger"
+if $plugged; then
+	cat "$LED/max_brightness" > "$LED/brightness"
+else
+	echo 0 > "$LED/brightness"
+fi
+exit 0

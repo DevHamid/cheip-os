@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# Redmi 5A: the capacitive keys below the screen as Recents, Home, Back
+description="Redmi 5A capacitive keys"
+command=/usr/libexec/cheip/riva-touchkeys
+command_background=true
+pidfile=/run/${RC_SVCNAME}.pid
+output_log=/var/log/riva-touchkeys.log
+error_log=/var/log/riva-touchkeys.log
+
+depend() {
+	after udev
+	before cheip-shell
+}
+
+start_pre() {
+	[ -e /dev/uinput ] || modprobe -q uinput || true
+}
+
+start_post() {
+	local i=0
+	while [ $i -lt 30 ]; do
+		grep -qsx 'riva touch keys' /sys/class/input/input*/name && return 0
+		sleep 0.1
+		i=$((i + 1))
+	done
+	ewarn "riva touch keys not there yet"
+	return 0
+}
