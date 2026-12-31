@@ -1307,21 +1307,6 @@ PY
 			$how -f
 		" >/dev/null 2>&1 &
 		;;
-	data-up)
-		# Mobile data: apply the modem's already-attached default bearer to
-		# the data netdev. NetworkManager activates the gsm connection, but
-		# this modem refuses a new WDS start with "cm error: no-service"
-		# while it is attached, so NM gets no IP config. The device helper
-		# reads the current WDS settings over QMI and puts the address +
-		# default route on the netdev. No-op where the helper is not
-		# installed (devices without it never call this).
-		if [ -x /usr/libexec/cheip/wayne-data-up ]; then
-			/usr/libexec/cheip/wayne-data-up "${2:-up}"
-		else
-			echo "data-up: no wayne-data-up helper on this device" >&2
-			exit 2
-		fi
-		;;
 	*)
 		echo "uso: cheip-helper update | governor <nome> | android start|stop" >&2
 		exit 2

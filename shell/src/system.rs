@@ -874,17 +874,13 @@ pub struct SimSlot {
 /// single-SIM view.
 static SIM_SLOTS: std::sync::Mutex<Option<Vec<SimSlot>>> = std::sync::Mutex::new(None);
 
-/// The device helpers that report one line per SIM slot, tried in order:
-/// a neutral name for new ports, then the older device-specific one so a
-/// device already shipping it keeps working.
-const SIM_HELPERS: [&str; 2] = [
-    "/usr/libexec/cheip/sim-slots",
-    "/usr/libexec/cheip/wayne-sim-status",
-];
+/// The device helper that reports one line per SIM slot. A device package
+/// installs it under this neutral name when its modem needs the slot view.
+const SIM_HELPERS: [&str; 1] = ["/usr/libexec/cheip/sim-slots"];
 
-/// True when the device ships a SIM slot helper (under either name).
+/// True when the device ships a SIM slot helper.
 pub fn has_sim_helper() -> bool {
-    SIM_HELPERS.iter().any(|p| Path::new(p).exists())
+    Path::new(SIM_HELPERS[0]).exists()
 }
 
 /// The SIM slots as last read by the background thread. Cheap (reads the
@@ -915,12 +911,12 @@ pub fn refresh_sim_slots() {
     *SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()) = slots;
 }
 
-/// The active-SIM switch helper, shipped by the wayne device package. The
-/// shell uses it to move the UIM primary-GW provisioning session (the data +
-/// voice subscription) to the other populated USIM slot — the one operation
+/// The active-SIM switch helper, installed by a device package under this
+/// neutral name. The shell uses it to move the UIM primary-GW provisioning
+/// session (the data + voice subscription) to the other populated USIM slot — the one operation
 /// this firmware honours (it answers QMI error 94 to the physical-slot
 /// messages ModemManager's multi-SIM path is built on).
-const SIM_SWITCH_HELPER: &str = "/usr/libexec/cheip/wayne-sim-switch";
+const SIM_SWITCH_HELPER: &str = "/usr/libexec/cheip/sim-switch";
 
 /// True when the active-SIM switch helper is installed on this device.
 pub fn has_sim_switch() -> bool {

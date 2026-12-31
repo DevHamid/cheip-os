@@ -247,7 +247,7 @@ impl super::Surface for OpenGLSurface {
         // reuse the previous frame's pixels from the EGL/GBM back buffer (the
         // age comes from glutin's buffer_age()). Without this the Skia Ganesh
         // path repaints the whole 1080x2160 window on every frame: measured
-        // cpu 23.2 ms / interval 41.6 ms (~24 fps) on wayne (Adreno 512),
+        // cpu 23.2 ms / interval 41.6 ms (~24 fps) on an Adreno 512 panel,
         // while the panel is 60 Hz. The clip keeps the GPU work proportional
         // to what actually changed, and Slint's layer cache keeps static
         // layers (status bar, background, buttons) from being re-rasterized
@@ -524,7 +524,7 @@ impl OpenGLSurface {
         // panel and the adapter already defers the next frame while a flip is
         // pending. Asking EGL to WAIT for vblank in swap_buffers as well cost
         // one extra panel period per frame (measured 34.6 ms interval on the
-        // wayne 60 Hz panel). Keep CHEIP_GL_VSYNC=1 to restore the old wait.
+        // 60 Hz panel). Keep CHEIP_GL_VSYNC=1 to restore the old wait.
         let swap_wait = std::env::var_os("CHEIP_GL_VSYNC").is_some();
         surface
             .set_swap_interval(

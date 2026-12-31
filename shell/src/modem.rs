@@ -555,7 +555,7 @@ pub fn ensure_data_connection() -> bool {
 /// Bring mobile data up, the way the shell's Mobile data toggle asks it:
 /// make sure the profile carries the SIM's APN, then ask NetworkManager to
 /// activate it. When NetworkManager refuses (the modem answers the QMI call
-/// with "no-service" while still registered — see wayne-data-up), the device
+/// with "no-service" while still registered — see the data-up helper), the device
 /// helper applies the modem's already-attached default bearer to the data
 /// netdev, which is the path that actually moves packets.
 pub fn bring_data_up() -> bool {
@@ -569,7 +569,7 @@ pub fn bring_data_up() -> bool {
         return true;
     }
     // NM could not activate the bearer (ModemManager's QMI connect was
-    // refused). The device helper (wayne-data-up) reads the modem's current
+    // refused). The device data-up helper reads the modem's current
     // WDS call and applies its IPv4 config to the data netdev. It is a no-op
     // where the helper is not installed.
     crate::system::helper(&["data-up"])
