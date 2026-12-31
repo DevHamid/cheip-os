@@ -1,0 +1,96 @@
+[PASS  ] device.model         Xiaomi Mi 6X
+[PASS  ] device.soc           xiaomi,wayne qcom,sdm660 
+[PASS  ] device.kernel        7.2.15-sdm660
+[PASS  ] device.ram           3594 MiB
+[PASS  ] device.storage       eMMC mmcblk1 present
+[PASS  ] device.cmdline       no cpuidle.off
+[PASS  ] wifi.iface           wlan0
+[PASS  ] wifi.scan            1 SSIDs seen
+[PASS  ] wifi.regdom          country 00: DFS-UNSET
+[WARN  ] fw.load              2 firmware load failures (see fw-load-failures.txt)
+[PASS  ] bt.adapter           hci0 
+[PASS  ] cell.modem_fw        modem remoteproc running
+[FAIL  ] cell.mm              ModemManager running but no modem (rmtfs/tqftpserv/qrtr?)
+[FAIL  ] cell.data_dev        no mobile-data netdev (IPA 2.6L not working)
+[MANUAL] volte                VoLTE needs IMS registration; compare Android (baseline HAS_VOLTE_FEATURE=); no open IMS stack is known for this device (inference)
+[SKIP  ] nfc                  N/A: this phone has no NFC hardware (owner-confirmed)
+[PASS  ] charge.supply        charger supply registered
+[PASS  ] charge.online        charger online
+[WARN  ] charge.typec         no typec class
+[PASS  ] usb.udc              udc: a800000.usb 
+[PASS  ] battery.node         qcom-battery cap=6% status=Charging v=3648184uV i=-138183uA temp=388
+[PASS  ] battery.sane         capacity/voltage in plausible range
+[WARN  ] battery.health       charge_full/charge_full_design not exposed (Android shows health %)
+[PASS  ] audio.cards           0 [X6X ]: sdm660 - Xiaomi Mi 6X;
+[PASS  ] audio.playback       2 playback devices
+[PASS  ] audio.capture        2 capture devices
+[WARN  ] audio.ucm            no usable UCM profile (alsaucm listcards: ALSA lib main.c:1805:(snd_use_case_mgr_open) [error.ucm] failed to import hw:0 use case configuration -2   list is empty )
+[SKIP  ] audio.active         use --active for tone + mic test
+[PASS  ] vibra.node           input force-feedback device present
+[PASS  ] touch.device         N: Name="nt36672a-ts"
+[MANUAL] touch.multitouch     run: libinput debug-events (or evtest), touch 5 fingers + edges + corners; every point must track
+[PASS  ] display.conn         card1-DSI-1 1080x2160
+[PASS  ] display.backlight    backlight 1638/4095
+[MANUAL] display.colour       show full-screen R,G,B,W,K fills + gradient; compare with Android side by side. Burn-in/ghosting needs a human
+[FAIL  ] camera.sensor        CAMSS up but no sensor entity (CCI/sensor driver/DT)
+[SKIP  ] camera.capture       needs --active and libcamera 'cam'
+[MANUAL] camera.quality       compare focus, exposure, colour and flicker against Android photos of the same scene
+[FAIL  ] flash.rear           no rear flash/torch LED (see leds.txt)
+[FAIL  ] flash.front          no front flash LED found (see leds.txt; set FRONT_LED=name if named differently)
+[PASS  ] buttons.devices      N: Name="pm8941_pwrkey";N: Name="pm8941_resin";N: Name="gpio-keys";
+[MANUAL] buttons.press        run evtest; press POWER, VOL+, VOL-: expect KEY_POWER(116) KEY_VOLUMEUP(115) KEY_VOLUMEDOWN(114)
+[FAIL  ] sensor.light         no ambient light IIO sensor
+[FAIL  ] sensor.proximity     no proximity IIO sensor
+[MANUAL] sensor.light_prox_manual cover the top of the screen: proximity must change; shine a light: illuminance must rise
+[FAIL  ] sensor.accel         no accelerometer IIO device
+[FAIL  ] sensor.gyro          no gyroscope IIO device
+[FAIL  ] sensor.compass       no magnetometer IIO device
+[PASS  ] sensor.accel.hw      qcom-smgr-accel present at /sys/bus/iio/devices/iio:device5 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+[PASS  ] sensor.gyro.hw       qcom-smgr-gyro present at /sys/bus/iio/devices/iio:device4 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+[PASS  ] sensor.compass.hw    qcom-smgr-mag present at /sys/bus/iio/devices/iio:device3 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+[PASS  ] sensor.proximity.hw  qcom-smgr-prox present at /sys/bus/iio/devices/iio:device2 (buffered IIO, no *_raw: read with scripts/iio-buffered-read.py)
+[   19.245072] qcom_smgr 5-54: 0x28,0: LiteOn LTR578 ALSPS
+[   19.245081] qcom_smgr 5-54: 0x28,1: LiteOn LTR578 ALSPS
+[WARN  ] sensor.light.hw      qcom_smgr enumerates LiteOn LTR578 ALSPS but no illuminance channel is exported to IIO
+[PASS  ] sensor.accel.measured |x|=9.647637 m/s2 over 27 buffered samples (in_accel)
+[PASS  ] sensor.gyro.measured |x|=0.002755 rad/s over 13 buffered samples (in_anglvel)
+[WARN  ] sensor.compass.measured buffered read of in_magn returned no sample
+[MANUAL] sensor.proximity.measured in_proximity=0.050003 (buffered read); cover/uncover needs a human
+[FAIL  ] bio.fingerprint      fingerprint sensor exists (owner-confirmed) but no driver/reader bound. Android props: run android-baseline.sh
+[FAIL  ] bio.face_camera      face unlock needs the front camera working first (camera.sensor not PASS)
+[FAIL  ] bio.face_stack       no face-auth stack (howdy + PAM) installed
+[MANUAL] bio.face             enroll a face, lock, unlock; also test photo-spoof rejection. Android's 2D face unlock and a PAM face stack are not security-equivalent (inference)
+[PASS  ] gpu.node             render node present, no GPU errors (2 fw loads from new location)
+[PASS  ] gpu.mesa             Mesa freedreno renderer
+[PASS  ] cpu.freq             2 policies with multiple OPPs
+[PASS  ] cpu.idle             deeper idle states entered (cpuidle.txt)
+[PASS  ] thermal.zones        12 zones (Android: )
+[PASS  ] suspend.avail        mem sleep: [s2idle]
+[SKIP  ] suspend.cycle        use --suspend (risky)
+[PASS  ] rtc                  rtc0 present
+[PASS  ] dmesg.errors         0 error-level lines
+[PASS  ] probe.deferred       no deferred probes (or debugfs not mounted)
+SDM660 parity summary  Thu Dec 24 17:21:39 UTC 2026
+kernel: 7.2.15-sdm660   model: Xiaomi Mi 6X
+PASS=39 FAIL=13 WARN=6 SKIP=4 MANUAL=8
+Automated parity (PASS/(PASS+FAIL)) = 75%
+NOTE: this is NOT '1:1 with Android'. MANUAL items (8) need a human, and quality/power/DRM parity is not measured here.
+
+FAILED checks:
+ - cell.mm: ModemManager running but no modem (rmtfs/tqftpserv/qrtr?)
+ - cell.data_dev: no mobile-data netdev (IPA 2.6L not working)
+ - camera.sensor: CAMSS up but no sensor entity (CCI/sensor driver/DT)
+ - flash.rear: no rear flash/torch LED (see leds.txt)
+ - flash.front: no front flash LED found (see leds.txt; set FRONT_LED=name if named differently)
+ - sensor.light: no ambient light IIO sensor
+ - sensor.proximity: no proximity IIO sensor
+ - sensor.accel: no accelerometer IIO device
+ - sensor.gyro: no gyroscope IIO device
+ - sensor.compass: no magnetometer IIO device
+ - bio.fingerprint: fingerprint sensor exists (owner-confirmed) but no driver/reader bound. Android props: run android-baseline.sh
+ - bio.face_camera: face unlock needs the front camera working first (camera.sensor not PASS)
+ - bio.face_stack: no face-auth stack (howdy + PAM) installed
+RC=1
+--- md5
+afac86ecf38bed938945e7e8813f9c2c  /tmp/parity-run1/results.tsv
+4ccd1dd413833b9bf4caae2e70282b6d  /tmp/parity-run1/summary.txt

@@ -1,0 +1,23 @@
+{
+  "method": "fastboot",
+  "before": [
+    "Mi 6X (wayne) with an unlocked bootloader (Mi Unlock, the waiting period applies)",
+    "A copy of the MIUI fastboot ROM (boot + system): the way back to Android. Your data is kept - this install never writes userdata",
+    "Charge to at least 50%",
+    "fastboot on the computer"
+  ],
+  "flash": [
+    {
+      "partition": "system",
+      "file": "xiaomi-wayne.img"
+    },
+    {
+      "partition": "boot",
+      "file": "boot.img"
+    }
+  ],
+  "after": [
+    "Run 'fastboot reboot'; the first start takes about a minute",
+    "If the phone stops at the bootloader logo with a dm-verity error, flash an empty vbmeta: fastboot flash vbmeta --disable-verity --disable-verification vbmeta.img"
+  ]
+}

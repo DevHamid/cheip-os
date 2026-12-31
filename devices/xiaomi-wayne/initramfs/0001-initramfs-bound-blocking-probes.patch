@@ -1,0 +1,229 @@
+From 9b5b009b4212d2f114408fd88e5bfd7bd3aa08d9 Mon Sep 17 00:00:00 2001
+From: dev <dev@cheip>
+Date: Sat, 26 Dec 2026 19:00:31 +0000
+Subject: [PATCH] 0001: bound blocking probes in init_functions.sh (timed_run +
+ stage_mark)
+
+---
+ init_functions.sh | 94 ++++++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 72 insertions(+), 22 deletions(-)
+
+diff --git a/main/postmarketos-initramfs/init_functions.sh b/main/postmarketos-initramfs/init_functions.sh
+index 1516d61..28ebe10 100644
+--- a/main/postmarketos-initramfs/init_functions.sh
++++ b/main/postmarketos-initramfs/init_functions.sh
+@@ -335,6 +335,21 @@ get_uptime_seconds() {
+ 	awk -F '.' '{print $1}' /proc/uptime
+ }
+ 
++# stage_mark: write a boot-progress marker to the kernel log (KERN_ERR) so it
++# is always visible in dmesg even if a later probe wedges the block layer.
++stage_mark() {
++	echo "[pmOS-rd] $*" > /dev/kmsg
++	echo "[pmOS-rd] $*"
++}
++
++# timed_run: run a command under a hard deadline. A timeout (rc=124) is a BOUND,
++# not a verdict - the caller decides whether a slow probe is fatal.
++timed_run() {
++	local _deadline="$1"
++	shift
++	timeout "$_deadline" "$@"
++}
++
+ setup_dynamic_partitions() {
+ 	command -v make-dynpart-mappings > /dev/null || return
+ 	attempt_start=$(get_uptime_seconds)
+@@ -356,6 +371,7 @@ setup_dynamic_partitions() {
+ }
+ 
+ mount_subpartitions() {
++	stage_mark "mount_subpartitions: start"
+ 	# skip if ran already (unmerged -extra)
+ 	if [ -n "$PMOS_ROOT" ] && [ -n "$PMOS_BOOT" ]; then
+ 		return
+@@ -397,13 +413,13 @@ mount_subpartitions() {
+ 			#  MBR:
+ 			# /dev/mmcblk0p62p1 *  4,4,1   979,210,2   2048  499711   97664  243M 83 Linux
+ 			local part_count
+-			part_count="$(fdisk -l "$partition" 2>/dev/null | grep -cE '^ +[0-9]|^'"$partition")"
++			part_count="$(timed_run 15 fdisk -l "$partition" 2>/dev/null | grep -cE '^ +[0-9]|^'"$partition")"
+ 			# It's probably the right "disk" if it has 2 partitions on it.
+ 			if [ "$part_count" -eq 2 ]; then
+ 				echo "Mount subpartitions of $partition"
+ 				SUBPARTITION_DEV="$partition"
+ 				# shellcheck disable=SC2086
+-				SUBPARTITION_LOOP="$(losetup $losetup_args "$partition")"
++				SUBPARTITION_LOOP="$(timed_run 15 losetup $losetup_args "$partition")"
+ 				if [ -z "$SUBPARTITION_LOOP" ]; then
+ 					echo "WARNING: failed to create loop device for $partition"
+ 					SUBPARTITION_DEV=""
+@@ -416,19 +432,21 @@ mount_subpartitions() {
+ 				if [ -n "$PMOS_ROOT" ]; then
+ 					break
+ 				fi
+-				[ -n "$SUBPARTITION_LOOP" ] && losetup -d "$SUBPARTITION_LOOP"
++				[ -n "$SUBPARTITION_LOOP" ] && timed_run 5 losetup -d "$SUBPARTITION_LOOP"
+ 				SUBPARTITION_DEV=""
+ 				SUBPARTITION_LOOP=""
+ 			fi
+ 		done
+ 		if [ "$(get_uptime_seconds)" -ge $(( attempt_start + wait_seconds )) ]; then
+ 			echo "ERROR: failed to mount subpartitions!"
++			stage_mark "mount_subpartitions: FAILED after ${wait_seconds}s, boot partition wait follows"
+ 			return;
+ 		fi
+ 		sleep 0.1;
+ 		# Check if partition appeared without needing subpartitions
+ 		find_root_partition
+ 	done
++	stage_mark "mount_subpartitions: root+boot found (root=$PMOS_ROOT boot=$PMOS_BOOT)"
+ }
+ 
+ # Rewrite /dev/dm-X paths to /dev/mapper/...
+@@ -458,7 +476,7 @@ find_partition() {
+ 	local partition
+ 
+ 	if [ -n "$uuid" ]; then
+-		partition="$(blkid --uuid "$uuid")"
++		partition="$(timed_run 4 blkid --uuid "$uuid")"
+ 		if [ -z "$partition" ]; then
+ 			# Don't fall back to anything if the given UUID wasn't
+ 			# found, it might show up later but if not we should
+@@ -479,12 +497,12 @@ find_partition() {
+ 	fi
+ 
+ 	if [ -z "$partition" ]; then
+-		partition="$(blkid --label "$label")"
++		partition="$(timed_run 4 blkid --label "$label")"
+ 	fi
+ 
+ 	if [ -z "$partition" ] && [ -n "$extra" ]; then
+ 		# check for arbitrary blkid tag
+-		partition="$(blkid --match-token "$extra" | cut -d ":" -f 1 | head -n 1)"
++		partition="$(timed_run 4 blkid --match-token "$extra" | cut -d ":" -f 1 | head -n 1)"
+ 	fi
+ 
+ 	# prettify e.g. /dev/dm-0 to /dev/mapper/userdata1
+@@ -534,7 +552,7 @@ find_boot_partition() {
+ get_partition_type() {
+ 	local partition
+ 	partition="$1"
+-	blkid "$partition" | sed 's/^.*\ TYPE="\([a-zA-Z0-9_]*\)".*$/\1/'
++	timed_run 4 blkid "$partition" | sed 's/^.*\ TYPE="\([a-zA-Z0-9_]*\)".*$/\1/'
+ }
+ 
+ get_mounted_filesystem_type() {
+@@ -554,30 +572,53 @@ check_filesystem() {
+ 	case "$type" in
+ 		ext*)
+ 			echo "Auto-repair and check 'ext' filesystem ($partition)"
+-			e2fsck -p "$partition"
+-			if [ $? -ge 4 ]; then
++			timed_run 450 e2fsck -p "$partition"
++			_rc=$?
++			if [ "$_rc" -eq 124 ]; then
++				echo "WARNING: e2fsck on \"$partition\" hit the 450s deadline (not a verdict), booting on"
++			if [ "$_rc" -ge 4 ]; then
++				status="fail"
++			fi
++
+ 				status="fail"
+ 			fi
+ 			;;
+ 		f2fs)
+ 			echo "Auto-repair and check 'f2fs' filesystem ($partition)"
+-			fsck.f2fs -p "$partition"
+-			status=$?
+-			if [ $? -gt 4 ]; then
++			timed_run 450 fsck.f2fs -p "$partition"
++			_rc=$?
++			if [ "$_rc" -eq 124 ]; then
++				echo "WARNING: fsck.f2fs on \"$partition\" hit the 450s deadline (not a verdict), booting on"
++			if [ "$_rc" -gt 4 ]; then
++				status="fail"
++			fi
++
+ 				status="fail"
+ 			fi
+ 			;;
+ 		vfat)
+ 			echo "Auto-repair and check 'vfat' filesystem ($partition)"
+-			fsck.vfat -p "$partition"
+-			if [ $? -gt 4 ]; then
++			timed_run 450 fsck.vfat -p "$partition"
++			_rc=$?
++			if [ "$_rc" -eq 124 ]; then
++				echo "WARNING: fsck.vfat on \"$partition\" hit the 450s deadline (not a verdict), booting on"
++			if [ "$_rc" -gt 4 ]; then
++				status="fail"
++			fi
++
+ 				status="fail"
+ 			fi
+ 			;;
+ 		xfs)
+ 			echo "Auto-repair and check 'xfs' filesystem ($partition)"
+-			fsck.xfs -p "$partition"
+-			if [ $? -gt 4 ]; then
++			timed_run 450 fsck.xfs -p "$partition"
++			_rc=$?
++			if [ "$_rc" -eq 124 ]; then
++				echo "WARNING: fsck.xfs on \"$partition\" hit the 450s deadline (not a verdict), booting on"
++			if [ "$_rc" -gt 4 ]; then
++				status="fail"
++			fi
++
+ 				status="fail"
+ 			fi
+ 			;;
+@@ -637,7 +678,11 @@ mount_boot_partition() {
+ 	esac
+ 
+ 	# shellcheck disable=SC2086
+-	mount $mount_opts "$partition" "$1"
++	timed_run 60 mount $mount_opts "$partition" "$1"
++	_rc=$?
++	if [ "$_rc" -eq 124 ]; then
++		echo "WARNING: mounting boot partition ($partition) hit the 60s deadline (not a verdict), booting on"
++	fi
+ }
+ 
+ # $1: initramfs-extra path
+@@ -746,18 +791,23 @@ mount_root_partition() {
+ 		btrfs device scan
+ 	fi
+ 
+-	if ! mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot; then
++	timed_run 60 mount -t "$type" -o rw"$rootfsopts" "$partition" /sysroot
++	_rc=$?
++	if [ "$_rc" -eq 124 ]; then
++		echo "WARNING: root mount on $partition hit the 60s deadline (not a verdict), retrying"
++	fi
++	if [ "$_rc" -ne 0 ]; then
+ 		echo "ERROR: unable to mount root partition!"
+ 		splash_set_error "Unable to mount root partition\nhttps://postmarketos.org/troubleshooting"
+ 		fail_halt_boot
+ 	fi
+ 
+ 	if [ -e /sysroot/.stowaways/pmos/usr/lib/os-release ]; then
+-		umount /sysroot
++		timed_run 60 umount /sysroot
+ 
+ 		mkdir /stowaway
+-		mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
+-		mount --bind /stowaway/.stowaways/pmos/ /sysroot
++		timed_run 60 mount -t "$type" -o rw"$rootfsopts" "$partition" /stowaway
++		timed_run 60 mount --bind /stowaway/.stowaways/pmos/ /sysroot
+ 	fi
+ 
+ 	if ! [ -e /sysroot/usr/lib/os-release ]; then
+@@ -1433,7 +1483,7 @@ export_logs() {
+ 
+ fail_halt_boot() {
+ 	beebzzr -b 3 -d 250 &
+-	export_logs
++	stage_mark "fail_halt_boot: entering debug shell (logs via pmos_logdump)"
+ 	debug_shell
+ 	echo "Looping forever"
+ 	while true; do

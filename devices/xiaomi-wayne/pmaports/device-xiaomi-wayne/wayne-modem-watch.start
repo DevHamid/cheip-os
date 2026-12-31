@@ -1,0 +1,7 @@
+#!/bin/sh
+# /etc/local.d/wayne-modem-watch.start
+# wayne-modem-watch never exits, so it is detached with setsid and this
+# script returns immediately. The watcher re-checks every 15 s, so starting
+# it after ModemManager only delays radio enable by at most one cycle.
+setsid /usr/libexec/cheip/wayne-modem-watch \
+	>>/var/log/wayne-modem-watch.log 2>&1 &

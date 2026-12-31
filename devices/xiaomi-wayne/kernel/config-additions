@@ -1,0 +1,152 @@
+# Device-specific kernel config, appended to config-xiaomi-wayne.aarch64 by
+# build/prepare-aports.sh. One CONFIG_ per line, as in a defconfig.
+#
+# Kept short on purpose. The postmarketOS sdm660 config already enables the
+# things worth having: MGLRU (CONFIG_LRU_GEN + LRU_GEN_ENABLED), zram with a
+# zstd default, PREEMPT, PSI, uclamp and 250 Hz. Adding more here would only
+# re-state what is already on, and a symbol that does not exist fails silently.
+# The real lever for this SoC is CPU frequency scaling, which the tree does
+# not have at all: see ../CPUFREQ.md.
+
+# 3.7-6 GB of RAM, no swap but zram: allocate huge pages on request, not
+# always. THP=always reserves 2 MB blocks for anything that looks big enough
+# and is the wrong default on a phone this small.
+CONFIG_TRANSPARENT_HUGEPAGE_MADVISE=y
+# CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS is not set
+
+# The fuel gauge, so standby current can be measured at all. The pmOS sdm660
+# config asks for CONFIG_BATTERY_QCOM_FG=m, a symbol this tree (7.2.15) does not
+# have: it still ships the driver under its old name, drivers/power/supply/
+# pmi8998_fg.c, selected by CONFIG_BATTERY_PMI8998_FG (Kconfig:771), and an
+# unknown symbol in a config is dropped without a word. The board DTS already
+# enables the node (sdm660-xiaomi-jasmine.dts:257 &pm660_fg, compatible
+# qcom,pmi8998-fg at pm660.dtsi:207) and modules-initfs already asks for
+# pmi8998_fg, so this line is what makes both of those true.
+# Without it the only current_now on the board is the charger's, which reports
+# USB input current (qcom_smbx.c:696), not battery current.
+CONFIG_BATTERY_PMI8998_FG=m
+
+# The CCI control bus the camera sensors hang off. camss.c registers
+# qcom,sdm660-camss and sdm630.dtsi:2027 already describes cci@ca0c000, but
+# CONFIG_I2C_QCOM_CCI is tristate and the pmOS sdm660 config leaves it off
+# (drivers/i2c/busses/Kconfig: "Qualcomm Camera Control Interface",
+# depends on ARCH_QCOM, select PM_OPP). Without it no sensor on either CCI bus
+# can be probed, whatever the DTS says.
+#
+# NOTE: this symbol is set again further down, as =y. The =m that used to sit
+# here was superseded when the camera stack was made built-in (see "The three
+# cameras" below) - the rootfs is read-only through dm-verity, so a module has
+# nowhere to load from. Only the =y line is live; do not re-add an =m here,
+# a duplicate symbol with conflicting values makes the resolved config depend
+# on merge order.
+
+# BTF off, and this is not cosmetic.
+#
+# CONFIG_DEBUG_INFO_BTF makes the kernel build descend into
+# tools/bpf/resolve_btfids, which compiles libbpf against the host's
+# /usr/include/asm/ptrace.h. In the Alpine build chroot that header refers to
+# __u128, which the host headers there do not define for this compiler, so the
+# build dies with six "unknown type name '__u128'" errors before it ever
+# reaches arch/arm64. Action run 49772084254 is the evidence.
+#
+# BTF buys BPF CO-RE: bpftrace, libbpf tracing tools, kernel module BTF
+# validation. None of that is used on this phone, and the price is a kernel
+# build that fails on a runner we do not control. Turning it off is one line,
+# reversible, and also removes a slow pahole pass from every build.
+# CONFIG_DEBUG_INFO_BTF is not set
+# CONFIG_DEBUG_INFO_BTF_MODULES is not set
+# DVFS TEST BRANCH ONLY (dvfs-osm-test): OSM CPU clock driver from PR 239.
+# CPUFREQ_DT is already =y in the pmOS base config, so only the new clock
+# symbol is added here. cpufreq-dt binds via the opp-v2 fallback path
+# (cpufreq-dt-platdev.c:236) because sdm660 is not in the blocklist.
+CONFIG_SDM_CPU_OSM_660=y
+
+# The three cameras (patch 0008). The sensors are IMX376 (rear secondary and
+# front) and IMX486 (rear main). Neither part has a vendor kernel driver on
+# this board - the stock firmware programs them from userspace - so these are
+# new mainline drivers and there is no existing symbol to turn on.
+#
+# The whole stack is built in, not modular, and that is a deliberate reversal
+# of the =m lines above. The phone's rootfs on p61 is mounted read-only through
+# dm-verity (kernel command line: dm="system none ro,0 1 android-verity
+# /dev/mmcblk0p61"), so a kernel can only be tested by RAM-booting a boot image
+# (fastboot boot): there is nowhere to put a module that the booted kernel can
+# load, and the boot image carries no rootfs. Built in, the camera stack
+# travels inside boot.img and needs no write to any partition.
+#
+# VIDEO_DEV, V4L2_FWNODE and the VIDEOBUF2 helpers are set =y as well because
+# VIDEO_QCOM_CAMSS is not allowed to be more built-in than its dependencies;
+# the base config has them all =m.
+CONFIG_MEDIA_SUPPORT=y
+CONFIG_VIDEO_DEV=y
+CONFIG_VIDEO_V4L2=y
+CONFIG_V4L2_FWNODE=y
+CONFIG_VIDEOBUF2_CORE=y
+CONFIG_VIDEOBUF2_V4L2=y
+CONFIG_VIDEOBUF2_MEMOPS=y
+CONFIG_VIDEOBUF2_DMA_CONTIG=y
+CONFIG_VIDEOBUF2_VMALLOC=y
+CONFIG_VIDEO_QCOM_CAMSS=y
+CONFIG_I2C_QCOM_CCI=y
+CONFIG_VIDEO_IMX376=y
+CONFIG_VIDEO_IMX486=y
+# The two rear sensors carry lens-focus = <&cam_rear_vcm/cam_rear2_vcm>
+# (dongwoon,dw9768 VCM on the CCI buses). v4l2_async_nf_parse_fwnode_sensor()
+# turns lens-focus into an async connection on the sensor's own subdev
+# notifier, and v4l2_async_nf_can_complete() refuses to complete the parent
+# CAMSS notifier while any child notifier still has a waiting connection.
+# Without the VCM driver the lens never registers a subdev, so CAMSS never
+# calls camss_subdev_notifier_complete(): no sensor->csiphy links and no
+# /dev/v4l-subdev* at all. Proven with dynamic debug on 0.6.46
+# (v4l2-async: 1-0010 bound (ret 0), then imx486 trying camera-lens@e).
+CONFIG_VIDEO_DW9768=y
+
+# The libcamera software-ISP pipeline allocates its frame buffers from the
+# default CMA dma-heap (/dev/dma_heap/reserved). The pmOS sdm660 base config
+# leaves CONFIG_CMA_SIZE_MBYTES=32, and a full-resolution still (4024x3016
+# ABGR8888) is a single 48.5 MiB buffer - it does not fit, so the capture
+# dies with "dma-heap allocation failure" (FramebufferAllocator -> DmaBufAllocator,
+# dma_buf_allocator.cpp). Measured on device 2026-12-29: 1280x960 stills
+# capture fine, every size >= 2012x1508 fails, and the kernel log shows
+# "cma: __cma_alloc_frozen: reserved: alloc failed". The simple pipeline needs
+# ~3 output buffers plus the full-sensor raw input (4032x3016 RGGB-10, 15 MiB),
+# so ~190 MiB for a full-res still; 256 MiB leaves headroom for video (the
+# record path adds a second branch) on a 4 GiB phone. The last line wins in a
+# merged defconfig, so this overrides the base 32.
+CONFIG_CMA_SIZE_MBYTES=256
+
+# IPA 2.6L driver (kernel patches 0012-0016): without an IPA driver the SDM660
+# modem firmware stops with an IPA assertion about two minutes after it
+# registers (ipa_util.c:1089, "init_done"); this driver answers the QMI
+# handshake so the modem keeps running. CONFIG_QCOM_IPA2_LITE is a module on
+# purpose: a built-in IPA driver hangs this SoC's boot (bisect/h on this
+# tree), and the driver only probes when the DT node enabled by patch 0017 is
+# actually present, so =m never touches the hardware on its own. Loaded by
+# udev from the device-tree modalias; kernel command line
+# ipa2_lite.enable=0 keeps it off.
+#
+# CONFIG_MODULE_ALLOW_BTF_MISMATCH=y lets a module built by another kernel
+# build load in a test boot (RAM boot with the installed system).
+CONFIG_QCOM_IPA2_LITE=m
+CONFIG_MODULE_ALLOW_BTF_MISMATCH=y
+CONFIG_MODVERSIONS=y
+
+# pstore/ramoops: the crash channel that makes a wedged boot observable
+# (../notes/2026-12-25-pstore-ramoops.md). Every line below is already =y in
+# the pmOS sdm660 base config, and the region comes from the board DTS
+# (sdm660-xiaomi-jasmine.dts reserved-memory ramoops@a0000000, 4 MiB at
+# 0xa0000000, console/record/pmsg 128 KiB each), so this block changes nothing
+# in the current build. It is here as a pin: those symbols live in a defconfig
+# we do not own (prepare-aports.sh renames
+# device/testing/linux-postmarketos-qcom-sdm660/config-postmarketos-qcom-sdm660.aarch64),
+# and an upstream bump that dropped them would silently remove the only way to
+# read a dead boot's log. BOOTPARAM_HUNG_TASK_PANIC is part of the channel, not
+# a tuning knob: it turns the D-state initramfs wedge into a panic after 120 s,
+# and only a panic writes the dump.
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
+CONFIG_PSTORE_COMPRESS=y
+CONFIG_DETECT_HUNG_TASK=y
+CONFIG_BOOTPARAM_HUNG_TASK_PANIC=y

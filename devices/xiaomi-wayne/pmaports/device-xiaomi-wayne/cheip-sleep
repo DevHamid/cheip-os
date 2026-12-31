@@ -1,0 +1,145 @@
+#!/bin/sh
+# cheip-sleep - suspend-to-idle of the Xiaomi Mi 6X (wayne), for the Cheip OS
+# automatic sleep. The shell's autosleep path (shell/src/ctl_sleep.rs) waits
+# for this file at /usr/libexec/cheip/cheip-sleep; without it the phone never
+# even tries to suspend (research/suspend-reachable-analysis.md).
+#
+#   cheip-sleep SECONDS      sleep at most SECONDS (0: no limit), if nothing
+#                            below needs the phone awake. Run as root.
+#
+# WHAT IT DOES
+#   Writes `freeze` (the explicit s2idle entry) to /sys/power/state - NEVER
+#   `mem`, so the requested mode is unambiguous while mem_sleep only has
+#   s2idle. Arms /sys/class/rtc/rtc0/wakealarm for the requested seconds and
+#   uses /sys/power/wakeup_count so a pending wakeup event refuses the attempt
+#   instead of silently aborting.
+#
+# WAKES: power button, cable plugged or pulled, the PM660 RTC alarm.
+#   (The touchscreen has no wakeup-source, so only power key + RTC wake it.)
+#
+# /var/lib/cheip/no-sleep       never sleep
+# /var/lib/cheip/sleep-plugged  sleep even with a cable in (testing)
+LOG=/var/log/cheip-sleep.log
+RTC=/sys/class/rtc/rtc0
+secs=${1:-}
+case "$secs" in ""|*[!0-9]*) echo "usage: cheip-sleep SECONDS" >&2; exit 2 ;; esac
+
+note() {
+	[ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -lt 200000 ] || : > "$LOG"
+	echo "$(date '+%F %T') $*" >> "$LOG"
+}
+# refused: said once, not every half minute
+no() {
+	echo "$*"
+	[ "$(cat /run/cheip-sleep-why 2>/dev/null)" = "$*" ] || { echo "$*" > /run/cheip-sleep-why; note "awake: $*"; }
+	exit 3
+}
+
+[ ! -e /var/lib/cheip/no-sleep ] || no "switched off (/var/lib/cheip/no-sleep)"
+
+# s2idle is not proven on wayne yet: the 0.6.49 image shipped this helper
+# enabled and the phone vanished from USB about a minute after its first boot
+# while unattended (PC: "device not accepting address ... error -71" forever;
+# 2026-12-30). Until one RTC-woken cycle is verified on the device
+# (wayne-suspend-probe.sh --freeze 30 PASSes and writes the marker), refuse
+# automatic sleep instead of risking another hang.
+[ -e /var/lib/cheip/suspend-ok ] || no "suspend is not proven on this device yet - run wayne-suspend-probe.sh --freeze 30 first"
+
+# Just booted: the shell, Wi-Fi, the sensors and the charger drivers are still
+# starting. rolex learned that sleeping in the first minutes made the power
+# button slow and the phone hard to wake; wait 3 minutes of uptime.
+up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
+[ "$up" -ge 180 ] || no "just booted, waiting for 3 minutes of uptime"
+
+# On a USB cable: the gadget stays up for development/charging (this is the
+# guard the first wayne helper lacked - a suspended PHY took the gadget with it)
+led=0
+for u in /sys/class/udc/*; do
+	[ -r "$u/state" ] || continue
+	led=1
+	[ "$(cat "$u/state")" = "not attached" ] || no "USB is attached"
+done
+
+# An SSH session is open: do not sleep under the person at the other end
+if [ ! -e /var/lib/cheip/sleep-with-ssh ]; then
+	{ pgrep -f 'sshd-session.*@pts' || pgrep -f 'sshd: .*@pts'; } >/dev/null 2>&1 && no "an SSH session is open"
+fi
+
+# A wake-up event from here on makes the write further down fail
+count=$(timeout 5 cat /sys/power/wakeup_count) || no "a wake-up event is being handled"
+
+# Screen on again since the shell asked (power button just pressed)
+for f in /sys/class/backlight/*/bl_power; do
+	[ ! -e "$f" ] || [ "$(cat "$f")" != 0 ] || no "the screen is on"
+done
+
+# On a cable (charger or computer): nothing to save, and USB stays usable for
+# development. No charger driver means we cannot know, so stay awake
+if [ ! -e /var/lib/cheip/sleep-plugged ]; then
+	charger=
+	for p in /sys/class/power_supply/*; do
+		[ -r "$p/online" ] || continue
+		charger=1
+		[ "$(cat "$p/online" 2>/dev/null)" = 0 ] || no "plugged in"
+	done
+	[ -n "$charger" ] || no "no charger driver, cannot tell if plugged in"
+fi
+
+# Anything playing or recording
+! grep -qs RUNNING /proc/asound/card*/pcm*/sub*/status || no "sound is playing or recording"
+
+# Flashlight on
+for f in /sys/class/leds/*flash*/brightness /sys/class/leds/*torch*/brightness; do
+	[ ! -e "$f" ] || [ "$(cat "$f")" = 0 ] || no "the flashlight is on"
+done
+
+# Installing or updating
+! pidof apk >/dev/null || no "packages are being installed"
+
+# A crashed remoteproc makes s2idle ambiguous (and can hold the SoC busy):
+# the wayne modem asserts and stays crashed ~185 s after boot (MODEM.md). It
+# is already dead, so stopping it loses nothing:
+#     echo stop > /sys/class/remoteproc/remoteproc0/state
+# Refuse rather than sleep behind an unknown state.
+for d in /sys/class/remoteproc/remoteproc*; do
+	[ -r "$d/state" ] || continue
+	[ "$(cat "$d/state")" != crashed ] || \
+		no "a remoteproc is crashed ($(cat "$d/name" 2>/dev/null || echo ${d##*/})); stop it first"
+done
+
+# A working modem cannot wake the phone yet: calls and messages would be lost
+if command -v mmcli >/dev/null && timeout 5 mmcli -L 2>/dev/null | grep -q /Modem/; then
+	no "a modem is in use, it could not wake the phone"
+fi
+
+# The PM660 RTC may not be a registered wakeup source yet (patch 0023 is in
+# origin/main; the 2026-12-24 image predates it). Warn once per boot, then
+# try anyway - a timed wake may not fire until the next flash.
+if [ -e "$RTC/device/power/wakeup" ] && [ "$(cat "$RTC/device/power/wakeup")" = disabled ]; then
+	printf 'enabled\n' > "$RTC/device/power/wakeup" 2>/dev/null || true
+elif [ ! -e "$RTC/device/power/wakeup" ]; then
+	[ -e /run/cheip-rtc-wakeup-warned ] || {
+		echo "cheip-sleep: warning: no $RTC/device/power/wakeup - the flashed image predates"
+		echo "  kernel patch 0023 (pm660 RTC wakeup-source); a timed wake may not fire."
+		echo "  Rebuild/flash from a branch containing commit 1374aa1c to fix."
+		: > /run/cheip-rtc-wakeup-warned
+	}
+fi
+
+# The alarm counts on the RTC itself, so its wrong date does not matter
+echo 0 > "$RTC/wakealarm" 2>/dev/null
+if [ "$secs" -gt 0 ]; then
+	echo "+$secs" > "$RTC/wakealarm" || no "cannot set the wake-up alarm"
+fi
+
+echo "$count" > /sys/power/wakeup_count 2>/dev/null || { echo 0 > "$RTC/wakealarm"; no "a wake-up event just came"; }
+rm -f /run/cheip-sleep-why
+before=$(cat "$RTC/since_epoch")
+note "sleeping (at most ${secs} s)"
+sync
+echo freeze > /sys/power/state
+status=$?
+slept=$(($(cat "$RTC/since_epoch") - before))
+echo 0 > "$RTC/wakealarm" 2>/dev/null
+note "awake after ${slept} s (status $status), battery $(cat /sys/class/power_supply/*/capacity 2>/dev/null | head -n 1)%"
+exit $status

@@ -1,0 +1,405 @@
+# Maintainer: DevHamid <devhamid@users.noreply.github.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-xiaomi-wayne
+pkgdesc="Xiaomi Mi 6X"
+pkgver=0.1
+pkgrel=36
+url="https://cheipstudio.org"
+license="MIT"
+# strip every installed file: the venus .mdt is ELF-like with no sections and
+# strip errors out ("input file ... has no sections"); the scripts are text and
+# nothing here is a real ELF binary, so strip is disabled for the whole package.
+options="!check !archcheck !strip"
+arch="aarch64"
+# The Mi 6X is the Mi A2 board (jasmine): the Wi-Fi, ADSP and GPU firmware of
+# the Mi A2 package is what the sdm660-mainline kernel loads. Its own board
+# file may be needed later; see README.md.
+#
+# modemmanager is the control plane for the modem: QMI over QRTR on the glink
+# IPCRTR edge, never MBIM. The kernel side (CONFIG_QCOM_Q6V5_MSS, QRTR_SMD,
+# QCOM_RMTFS_MEM) is already in the sdm660 config; what was missing is the
+# daemon, and without it the modem boots and answers nothing. The Alpine build
+# links libqrtr-glib, which is what makes it see the qrtr nodes at all. See
+# MODEM.md.
+#
+# The three *-openrc packages are listed by hand on purpose. Their APKINDEX
+# records carry install_if, but install_if did not fire in the image built by
+# apk-tools 3.0.12: run 49715404651 produced a rootfs with /usr/sbin/ModemManager
+# and no /etc/init.d/modemmanager, /etc/init.d/dbus or /etc/init.d/polkit
+# (verified by scanning the published image). soc-qcom-sdm660-rproc-openrc
+# depends on qcom-diag-openrc/rmtfs-openrc/tqftpserv-openrc the same way.
+#
+# qrtr is the package that carries qrtr-lookup and qrtr-cfg. It is here so the
+# first check on a flashed image - does the modem appear as a qrtr node at all -
+# is a command on the device and not an ad-hoc apk add.
+#
+# (No comments inside depends="" - abuild reads every word as a package name.)
+# dnsmasq/hostapd/iptables/nftables are the Wi-Fi hotspot: NetworkManager AP
+# needs DHCP, hostapd for the AP itself and NAT.
+depends="
+	dbus-openrc
+	firmware-xiaomi-jasmine_sprout
+	firmware-qcom-adreno-a530
+	linux-xiaomi-wayne
+	mkbootimg
+	modemmanager
+	modemmanager-openrc
+	msm-firmware-loader
+	polkit-openrc
+	postmarketos-base
+	qrtr
+	soc-qcom-sdm660
+	soc-qcom-sdm660-rproc
+	bluez
+	bluez-openrc
+	wireless-regdb
+	wpa_supplicant
+	iw
+	dnsmasq
+	hostapd
+	iptables
+	nftables
+	v4l-utils
+	libcamera
+	libcamera-tools
+	libcamera-gstreamer
+	i2c-tools
+	usbutils
+	evtest
+	libqmi
+	alsa-utils
+	f2fs-tools
+	alsa-ucm-conf-qcom-sdm660
+	strace
+	libdrm-tests
+	"
+# The init scripts exist but nothing links them into a runlevel, and
+# postmarketos-base enables only its own list (udev, sshd, logbookd, ...), so
+# the hook below is what makes the daemon start at boot instead of only on a
+# manual rc-service.
+install="$pkgname.post-install $pkgname.post-upgrade"
+makedepends="devicepkg-dev python3"
+source="deviceinfo
+	modules-initfs
+	30-gpu-a530-firmware.files
+	getty-tty1-busybox.conf
+	wpa_supplicant-wlan0.conf
+	wayne-audio-route.sh
+	wayne-audio-route.service
+	wayne-audio-route.start
+	wayne-bt-addr.sh
+	wayne-bt-addr.start
+	wayne-bt-profile.sh
+	wayne-bt-profile.start
+	ucm2/Xiaomi/wayne/wayne.conf
+	ucm2/Xiaomi/wayne/HiFi.conf
+	wayne-wifi-nm.sh
+	wayne-wifi-nm.start
+	shell.env
+	imx486.yaml
+	wayne-modem-watch
+	wayne-modem-watch.start
+	wayne-modem-recover
+	wayne-modem-recover.start
+	wayne-modem-modules.conf
+	waydroid-wayne.sh
+	waydroid-wayne.start
+	80-wayne-iio.rules
+	99-wayne-fb.rules
+	cheip-iio
+	cheip-sleep
+	wayne-sim-status
+	wayne-sim-switch
+	wayne-data-up
+	wayne-venus.start
+	$pkgname.post-install
+	$pkgname.post-upgrade
+	https://gitlab.com/m.01001101.01010110/firmware-xiaomi-jasmine_sprout/-/raw/b23003b2a8fa8f71374c72d69cfdbfd048e63c33/board-2.bin
+	https://raw.githubusercontent.com/DevHamid/cheip-os/41d83ad25ebacf051a22fd362bdaface6fa262a4/devices/xiaomi-wayne/tools/wayne-wifi-bdf.py
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.mdt
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b00
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b01
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b02
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b03
+	https://raw.githubusercontent.com/AndroidBlobs/vendor_asus_X00QD/594df8ede2fd43e2830a5230fce1b9e072595f4a/proprietary/vendor/firmware/venus.b04
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.mdt
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b00
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b01
+	https://raw.githubusercontent.com/TheMuppets/proprietary_vendor_xiaomi_wayne-common/c7757f14a4eea2276d3ee6f6055621deff0ed32e/proprietary/vendor/firmware/a512_zap.b02"
+sha512sums="2590b827acd21ced7c97539e705edbe5133a0bca1c54c6dc0b5588126d80703ac49cbf7e91c6efb03f61b508396d3f1fc5bcf08d3abffda3a497bccf5c16f239  30-gpu-a530-firmware.files
+13f34f9376e0a817894a6f01ec2317450586a7b7366a787273556e98343f97b6e16c4f2fba2080461aeb590f5a269da07180fdfe463d98f26ecfa240b4f55cb8  deviceinfo
+05377c37866800857ad2cc20af7b05545814e59f555e1f0ce296e8a57614a9a3d5897c4f466e067cd9c1b3e2e45844d56ebbdc47b398bb1c5bb5927e299bd8ef  modules-initfs
+0fd98c45da5fedff2e5a8350c4991143130870101a03f8060cd3ecc48b7d1d59536711d1a09b3f58c3f2bc1b4fcc4f0bcf715528a1ba44c3971ec8a74b986695  getty-tty1-busybox.conf
+c202b69c0a536afd266b6d2a2149aa9ac7160db426243cd61424e7e4745b0d1ca39fe9a185ccd0ad0492ff081365f558f43869ce3226f8180db7a29a177fab74  wpa_supplicant-wlan0.conf
+bbaf694e95f6b703662b1e1039a3f4f69a42c893011b20d212cc603606213a067ac0d0aeb52c206d9ee632a344982d464df86e6c369f87de61c3679b3a6f0bda  wayne-audio-route.sh
+0a8d9b43aed9d50ba86cf5595f766b428db3991adaa3c0a2283e6a877a0d45de8a83b44a2136519d6b7a9e802c865a139e0ba00e3c123f68b1976f2fd5de0596  ucm2/Xiaomi/wayne/wayne.conf
+a658cf060988185e3462ee7b77adb0d189e7d848bedd9dd5b77786557ec908598f51ed7a070a8257ca36b4081887390585aeabfddef5ddf0db3d8f98f4eb2605  ucm2/Xiaomi/wayne/HiFi.conf
+a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468b6d2eb49df91127462b8802ece423466189526d6b0b63900  wayne-audio-route.service
+2fac83f45f32f66478c3eb219b4269a48bfbcc4679e59708ee70aa8966bd0a4c09eb95d280b517874619710016cfc8e154a886f1f6bf3663aa930dc11e256a31  wayne-audio-route.start
+2a24168d4aee6578d5f9fd4a6d161f6a9d71f29d0a8d1f5e57038a93c65b6f82d617fda3331f1765c66b2bd2d2ef106b7c3e7aa803918cad8648a86f341a03e3  wayne-bt-addr.sh
+b26c08c805e934e5ad9fe029951539d71d91b5ce0f0a183203435d0d852e993ca83c836d4ce285eb27e547dfb8054ee687dc29c23f2862e9e08de823efe0bbbe  wayne-bt-addr.start
+51560ee91a1f69bf0e0b74d254ac07b89310d8efe252d09af1f649dac0455ae8308a885625935851b63dfba5e390b063c11da0b17e5268e7457cbbb7633f45bd  wayne-bt-profile.sh
+012e7a3d2d2d4c971f5fabc1059bd0deba99b43864107c35280c24f9e22ed2dff2df012e30b297eac495cd0a448b484ffb785f5876b29440c7acff7bed1fc72f  wayne-bt-profile.start
+9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
+63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
+199ca05a26d777a761c729889100c3d710061a00cd32b0252cfa30185df4757a19c73949077b62782b0a8467e18b6b2322e483fa56c596d3017d0056fa0c6b38  shell.env
+75d08165d1247d49652b7106ceef6810f5fd193073ea9cd5d31e52d2d0b305093a73f7e36a093450ad3a38c5078b372513cf763443c403a883a1e0a3215f0586  imx486.yaml
+a64b9b61a53f7aa78c6c6da07b66eb95710b0a7635b0cb4f302c027d2774cb159a5d3d4b78af4a332610b37e03afbecccf29b6f95191114d95306bb1771ec6d3  wayne-modem-watch
+4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
+7e97fd832989904daec23f54ce4a681f48278d0e9f98ce8fd91730366a2648d34817490195a33029851cfd7c47b18c3e6762512c0549156808280e7b4b7fbebb  wayne-modem-recover
+2ee41cbfb061310ce2971fc6f5b3cb3dc34786db700fd99282babcc636bd88750b723e48b37a7afb27c315276eb1574bf1f936c1f6e3d7f551d6d0d5d66c06c0  wayne-modem-recover.start
+43a8069038fda4a727c89d286e9748f619770d6e3eebbe10ff12807d72b1060d6eabdbbd2cd2bd1451dd161cd583fd10d8c23db226767052d9b4baf201ec7cc8  wayne-modem-modules.conf
+a31f518921c522118901552fc3c4105f8dcea6a338b42987fb0ff227c486e5d9cebe1ba8f53002beceb15af8cec3d8bdeb904b5c7ce7db6e08ee23d37b64b1ed  waydroid-wayne.sh
+e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
+4ccacfac87256259c49b29bcc63f76138fe746208269280497a4ea76d22ef0a74270c6554a71c6624560ff83132b4dfa61f9d3aacfbe4e5198c5398af8715365  80-wayne-iio.rules
+f49ff2105083542774754f2cdac5f2cde5befcb3fb5da620cf99db836fb9a630b0a0b1c2c788f42ebefbf85ed760eeddb71b285d3a80451f085b47a6132fcfab  99-wayne-fb.rules
+c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
+369d11297b4e586e1da60c5c5ca00c7721339c2e72f0acdb64590029fed4ea7258dd0b7d8d70f60371745d7ea43e6a64abcb12fb9680c2ccdebe12467a074973  wayne-sim-status
+1499b2b37b696c45874e29f8d732ae12dbb53cc21d58bfacfcf49572083ed14780a37f47f8ecd62a51ccda4b6b18b664b8a40c2a2355edbeff1d09e728a14fe8  wayne-sim-switch
+39c94cdfad0a030db4207da55ba71d373fd0c96f63882959adde03bc734f23a689f242aa4c4f2eaad194a9931d0235154dd6aff3c2a7e433ddd857963ac0589a  wayne-data-up
+86ffcfe1ae8f9b9379c40da2c92a4dcc61d12d29595f9bdec44ba34bcbc21b3e949aed5d9d480a52dd4118996fe2e3a0f910a72d80c31f6bfae1e89d0d6416d2  cheip-sleep
+45818fac393b154181df5aa130749954313b1de56a5b68f6ce3e08ead0191451887f0518e86d49414dd040362d05d3a7fd4f143577171c02789bd0442c0f5bce  wayne-venus.start
+923c65625a66803ca1ae4a229d013ea25c47c1b298f74b4595625e94a978d47b0da18b71d4c290daad7feab73fe52b97714d1e625804be33501ca643ad52ac36  device-xiaomi-wayne.post-install
+e4e42c2491bbf59a55dc32d71d022677624d27851c1e23dde279f324c84d130d111c4a6788cf75a23bafd9ac82825f1eb50354fe4ff24e1c3d4af2b07f790683  device-xiaomi-wayne.post-upgrade
+424d328ebc8cf56d2112f687ab4f175cdf97cb8eac37e9390b6aeee87c022c6b97b7ad29cb2a1b955a781df02a88cff900cd1495bbcda9029af86754289fefe4  board-2.bin
+a03850646315fb134bf3c316a7e734ff5cfbfe62a3ab355d98b4e490e290cbdcc9b811f1bcfb94af3fca9c189144ad34e476276a5bde3c79a2be767b052f3b5a  wayne-wifi-bdf.py
+1b227ecdce480af4c91442f680c42c6ca60d9c886b3226431a4b55409994971be5ead6cf3d2ff8acab46cb3d18106ca17d8c54e8d5f0ec5f566aa52bf98c8648  venus.mdt
+735b7345b7b632bfe6ac398b396e589294caf5718599f8ec0bc50be95fcb74e827bb437e5ade9472670c2fbefa13c2ee4a728efd7cceedfa8bb9ef050d74b29c  venus.b00
+3322af8f26ad54c994e3855bee65ae18fb65751a593b2e03ed29ef1588e2256ff6910013ee3f197bf14139555129d14c53dca9d3880f2e6b50bf837054b61797  venus.b01
+da4156f031972ab9befdaf6291ed7951f43ff51895abb5a6e7a0581b4373725042a79247fe2124ce65182d9f94fe58c0ea981f1dbc8b88e4262a38b2a6649b7f  venus.b02
+e15b2d4509a587846ea5845dbb8eed19795e7bf1705dc319ccb26c0269a3e2d06cc3c3fc202f7a080c5733e65f53899e87a6eb0e5beb2827ffebb7e10ad086f4  venus.b03
+3c3544528b44d39b205ac38944db67adb1d4a6e393256fdfa6958e580d09aa8a01196190d6cf64bd0fd8cdbf0399a8e8e87b5a7a62c6cd6b4b32db6d5390df26  venus.b04
+845a2f4252cc3ccd0cd9119465bcf92ea2bf5113160129f7cb551cd7010049ca5a546e138df9dfbe7a41ccbb7440a9c8279b62edb68d771c9ba19612c3e32f83  a512_zap.mdt
+9d231b62edf2d44cfd0830736b92049c9bc9400e2506383b240d6374aa78cc0fa2db86363f4a9cd3d44d613baf0a152132be858b5d8853af957c5a20c81a4e07  a512_zap.b00
+d7e6a6e7a045cf619084cc2d74322673aababa066254c33b5ed4a425ad1cf460c7ed1a87908bb8132707c2979a3f2d95e653939cebd0cd93d4207267c39e10be  a512_zap.b01
+b1a758db20df89cb84a4de29f70388fc9e260c1093c988fe5c7c5784a864d2ee974d77b1ee20447113e44d5364723c0d743b45ce9d098aeeaaa3dc402c294fd1  a512_zap.b02"
+
+build() {
+	# pmbootstrap downloads standalone remote sources into $srcdir but never
+	# creates $builddir (no tarball to extract). Create it so the patched
+	# board-2.bin has a directory to be written into.
+	mkdir -p "$builddir"
+	# abuild symlinks every source into $srcdir by basename (default_fetch:
+	# ln -sf "$file" "$srcdir"/), so a source whose name carries a path -
+	# ucm2/Xiaomi/wayne/wayne.conf - lands as $srcdir/wayne.conf and
+	# package()'s install from $srcdir/ucm2/... cannot find it. The UCM block
+	# arrived with pkgrel=15 and never built (the image still carries r10), so
+	# copy the tree explicitly instead of trusting the symlink.
+	cp -a "$startdir"/ucm2 "$srcdir"/
+	# Generate the world-regdomain WCN3990 board container at build time: copy
+	# the pinned stock jasmine board-2.bin, rewrite the bus=snoc,qmi-board-id=ff
+	# image's regdomain field (0x14) to 0x6C and recompute the u16-XOR checksum
+	# at 0x0a. The generator refuses to write when the XOR invariant is not
+	# 0xffff, and the sha256 byte check below fails the build loudly if the
+	# upstream vendor container ever changes (instead of silently shipping
+	# different calibration bytes).
+	python3 "$srcdir"/wayne-wifi-bdf.py patch "$srcdir"/board-2.bin \
+		"$builddir"/board-2.bin 'bus=snoc,qmi-board-id=ff' 0x6C
+	echo "f19dc43070181390ad3b88f60cdcccbf0c65b172160453ae5a32e29678bbee7c  $builddir/board-2.bin" | sha256sum -c -
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+	# systemd's getty@tty1 calls agetty (util-linux) which this image lacks, so
+	# the unit fails 203/EXEC and the panel stays black. Point it at busybox
+	# getty, which is present. See the file header for the on-device proof.
+	install -Dm644 "$srcdir"/getty-tty1-busybox.conf \
+		"$pkgdir"/etc/systemd/system/getty@tty1.service.d/busybox-getty.conf
+	# wpa_supplicant@wlan0 (template instance) drives wlan0; the stock
+	# wpa_supplicant.service (-u) only provides D-Bus and leaves the radio
+	# unmanaged. Verified on device: with this config wpa_cli scans 5 APs.
+	install -Dm600 "$srcdir"/wpa_supplicant-wlan0.conf \
+		"$pkgdir"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+	# Speaker route: the sdm660 machine driver has no default FE->BE route, so
+	# MultiMedia1 refuses to open until PRI_MI2S_RX is enabled. Verified on
+	# device: with this route the owner heard sound from the speaker.
+	install -Dm755 "$srcdir"/wayne-audio-route.sh \
+		"$pkgdir"/usr/libexec/wayne-audio-route.sh
+	install -Dm644 "$srcdir"/wayne-audio-route.service \
+		"$pkgdir"/etc/systemd/system/wayne-audio-route.service
+	# UCM. alsa-lib probes conf.d/<card driver>/<card long name>.conf, and for
+	# this card that is conf.d/sdm660/"Xiaomi Mi 6X.conf" - the card id X6X is
+	# only derived from the long name (last word, digit-prefixed with the first
+	# letter), so a directory named after the id is never looked at. The
+	# mapping file is generated here because its name contains a space and a
+	# space in an abuild source= line is not safe to parse.
+	# abuild does not unpack nested source= paths (ucm2/Xiaomi/wayne/*) into
+	# $srcdir, so read them from $startdir, where the package directory - and
+	# so prepare-aports.sh's cp -r - puts them.
+	install -Dm644 "$startdir"/ucm2/Xiaomi/wayne/wayne.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/wayne.conf
+	install -Dm644 "$startdir"/ucm2/Xiaomi/wayne/HiFi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Xiaomi/wayne/HiFi.conf
+	install -d "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660
+	# The mapping file must be a real symlink, exactly like the other
+	# conf.d/sdm660 entries. A regular file holding the path text makes
+	# alsa-lib's ucm parser read it as UCM2 syntax and fail ("failed to
+	# parse"), so alsaucm -c sdm660 could never enumerate the card. A
+	# symlink also survives a rebuild cleanly. Verified on device 2026-12-28:
+	# the shipped file was a 30-byte regular file, not a link.
+	ln -s ../../Xiaomi/wayne/wayne.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm660/"Xiaomi Mi 6X.conf"
+	# Renderer choice: Skia OpenGL (the shell's default renderer now that the
+	# image carries the MR 45483 mesa, which fixes the Adreno 512 glyph-atlas
+	# corruption), FemtoVG when /var/lib/cheip/renderer asks for it or after two
+	# crashes in a row, the CPU after three. One quick restart is tolerated so a
+	# fresh boot stays on Skia. See shell.env and
+	# research/SKIA-GLYPH-ROOTCAUSE.md.
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# The rear main sensor's software-ISP tuning. The image's temp/libcamera
+	# ships tuning files per sensor name but has no imx486.yaml, so the
+	# 12 MP rear main falls back to uncalibrated.yaml, the only file of the
+	# softisp set without a Ccm algorithm - the main lens is the only one
+	# with an uncorrected color cast. Install ours under the same path the
+	# IPAProxy looks at (phone log 2026-12-30, see
+	# research/camera-quality-2026-12-30.md). Drop this file again when
+	# temp/libcamera starts shipping its own imx486.yaml, or apk will hit
+	# a file conflict on upgrade.
+	install -Dm644 "$srcdir"/imx486.yaml \
+		"$pkgdir"/usr/share/libcamera/ipa/softisp/imx486.yaml
+	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	# UIM self-heal: after an unclean shutdown the firmware can lose its UIM
+	# provisioning sessions (Primary GW "session doesn't exist", USIMs stuck at
+	# 'detected'), leaving ModemManager failed/sim-missing and the phone with
+	# no usable SIM. This one-shot hook re-creates the primary-GW session and
+	# restarts ModemManager if it is stuck; the /etc/local.d start script runs
+	# it at boot (see research/dsds-secondary-session-2026-12-30.md).
+	install -Dm755 "$srcdir"/wayne-modem-recover "$pkgdir"/usr/libexec/cheip/wayne-modem-recover
+	install -Dm755 "$srcdir"/wayne-modem-recover.start "$pkgdir"/etc/local.d/wayne-modem-recover.start
+	# suspend-to-idle for the shell's autosleep (shell/src/ctl_sleep.rs is
+	# gated on this file existing - without it the phone never even tries).
+	# Writes 'freeze' (explicit s2idle), arms the PM660 RTC alarm, uses
+	# wakeup_count. See research/suspend-reachable-analysis.md.
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
+	install -Dm755 "$srcdir"/wayne-modem-watch.start "$pkgdir"/etc/local.d/wayne-modem-watch.start
+	install -Dm644 "$srcdir"/wayne-modem-modules.conf "$pkgdir"/etc/modules-load.d/wayne-modem-modules.conf
+	# Waydroid: GPU instead of SwiftShader, writable cgroup, /data on the
+	# userdata partition (mounted outside /var/lib/waydroid/data), a
+	# sanitised /proc/cmdline for the bootloader's charger mode. Idempotent,
+	# re-run before waydroid-container starts.
+	install -Dm755 "$srcdir"/waydroid-wayne.sh \
+		"$pkgdir"/usr/libexec/waydroid-wayne.sh
+	# This image boots busybox init with OpenRC services (/sbin/init is busybox,
+	# /etc/init.d/local is an OpenRC script), so the systemd units above never
+	# run. /etc/init.d/local executes every /etc/local.d/*.start at boot: that is
+	# where the audio route and the Waydroid settings actually get applied.
+	install -Dm755 "$srcdir"/waydroid-wayne.start \
+		"$pkgdir"/etc/local.d/waydroid-wayne.start
+	install -Dm755 "$srcdir"/wayne-audio-route.start \
+		"$pkgdir"/etc/local.d/wayne-audio-route.start
+	# The wcn3990 carries no factory BD address on this unit (/persist/bluetooth
+	# is empty, the DT has no local-bd-address), so every such phone boots with
+	# the same placeholder. Derive a stable per-unit address from the eMMC
+	# serial and machine-id and apply it at boot. btmgmt needs root, and
+	# /etc/local.d scripts run as root. See research/BT-BD-ADDRESS.md.
+	install -Dm755 "$srcdir"/wayne-bt-addr.sh \
+		"$pkgdir"/usr/libexec/wayne-bt-addr.sh
+	install -Dm755 "$srcdir"/wayne-bt-addr.start \
+		"$pkgdir"/etc/local.d/wayne-bt-addr.start
+	# Bluetooth is an A2DP SOURCE (phone -> headphones), not a Sink: Alpine's
+	# bluez-alsa-openrc starts bluealsa with "-p a2dp-source -p a2dp-sink",
+	# which makes another phone see this one as a headset/TWS (owner report,
+	# 0.6.47). The boot hook drops the sink profile in /etc/conf.d/bluealsa
+	# (owned by that package, so edited in place) and restarts bluealsa.
+	install -Dm755 "$srcdir"/wayne-bt-profile.sh \
+		"$pkgdir"/usr/libexec/wayne-bt-profile.sh
+	install -Dm755 "$srcdir"/wayne-bt-profile.start \
+		"$pkgdir"/etc/local.d/wayne-bt-profile.start
+	# One owner for wlan0: NetworkManager gets the credentials the standalone
+	# supplicant was using, and the supplicant stops holding the device.
+	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \
+		"$pkgdir"/usr/libexec/wayne-wifi-nm.sh
+	install -Dm755 "$srcdir"/wayne-wifi-nm.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-nm.start
+	# Auto-rotate: the motion sensors sit behind the ADSP (qcom-smgr) and have
+	# no in_accel_x_raw, so the shell reads their IIO buffer through
+	# /dev/iio:deviceN as the user cheip (group wheel). The kernel creates those
+	# nodes root-only and nothing in the image made them reachable, so the
+	# shell's buffered reader opened nothing and auto-rotate never moved -
+	# silently, with no line in /var/log/cheip-shell.log. The rule is
+	# group-scoped (never world-readable) and matches only qcom-smgr-*; the
+	# helper makes the buffer attributes writable for the same group, because
+	# the char device alone is not enough. See PROGRESS.md.
+	install -Dm644 "$srcdir"/80-wayne-iio.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/80-wayne-iio.rules
+	# Panel blank: the shell runs as the phone user (cheip, group video) and
+	# turns the panel off/on through /sys/class/graphics/fb*/blank, which the
+	# kernel creates root-only. Group-scoped, additive to 90-cheip.rules.
+	install -Dm644 "$srcdir"/99-wayne-fb.rules \
+		"$pkgdir"/etc/udev/rules.d/99-wayne-fb.rules
+	install -Dm755 "$srcdir"/cheip-iio \
+		"$pkgdir"/usr/libexec/cheip/cheip-iio
+	# Dual-SIM status: the modem firmware reports both SIM slots but ModemManager
+	# exposes only one (UIM Get Slot Status is NotSupported); this read-only
+	# helper shows what the modem really sees.
+	install -Dm755 "$srcdir"/wayne-sim-status \
+		"$pkgdir"/usr/libexec/cheip/sim-slots
+	# Active-SIM switch: moves the UIM primary-GW provisioning session to the
+	# other populated USIM slot (the one operation this firmware honours; the
+	# physical-slot messages ModemManager needs answer QMI error 94). The shell
+	# calls it from Settings > Network & internet > SIM.
+	install -Dm755 "$srcdir"/wayne-sim-switch \
+		"$pkgdir"/usr/libexec/cheip/sim-switch
+	# Mobile data: the modem attaches the default EPS bearer by itself but
+	# refuses a new WDS start ("cm error: no-service"), so NetworkManager's
+	# activation gets no IP config. This helper reads the modem's current WDS
+	# settings and puts the address + default route on the data netdev. The
+	# shell calls it (via cheip-helper data-up) when `nmcli connection up`
+	# fails; the SIM switch calls it after moving the primary-GW session.
+	install -Dm755 "$srcdir"/wayne-data-up \
+		"$pkgdir"/usr/libexec/cheip/data-up
+	# World-regdomain WCN3990 board file, generated at build time from the
+	# pinned jasmine board-2.bin (see build()). Private install path: device
+	# package owns /usr/share/wayne/ath10k/board-2.bin; the jasmine firmware
+	# package owns /lib/firmware/ath10k/WCN3990/hw1.0/board-2.bin, which we
+	# do not declare here to avoid an apk file conflict. The .install hook
+	# overlays it (post-install + post-upgrade).
+	install -Dm644 "$builddir"/board-2.bin \
+		"$pkgdir"/usr/share/wayne/ath10k/board-2.bin
+
+	# Venus (SDM660 video DSP). The module asks for qcom/venus-4.4/venus.mdt;
+	# linux-firmware has no venus-4.4 directory at all (it stops at 4.2, which
+	# is the msm8996 blob) and neither the jasmine firmware package nor the
+	# TheMuppets wayne vendor tree ship a video blob, so the firmware comes
+	# from another sdm660 vendor tree (ASUS X00QD, pinned by commit). The
+	# phone's own stock vendor partition was checked read-only: firmware/ and
+	# firmware_mnt/ hold no venus file either. Without this, venus_boot()
+	# returns -ENOENT and the decoder never registers a video node.
+	install -d "$pkgdir"/usr/lib/firmware/qcom/venus-4.4
+	for _f in venus.mdt venus.b00 venus.b01 venus.b02 venus.b03 venus.b04; do
+		install -m644 "$srcdir"/$_f \
+			"$pkgdir"/usr/lib/firmware/qcom/venus-4.4/$_f
+	done
+	install -Dm755 "$srcdir"/wayne-venus.start \
+		"$pkgdir"/etc/local.d/wayne-venus.start
+
+	# Adreno 512 pm4/pfp firmware must be in the initramfs: the display
+	# controller (drv msm, listed first in modules-initfs) probes at ~1.6 s
+	# inside the initramfs, before the rootfs with /lib/firmware exists,
+	# and request_firmware_direct() gets -ENOENT (a530_pm4.fw error -2).
+	# Same mechanism as device-pantech-ef65s: mkinitfs merges
+	# /usr/share/mkinitfs/files/*.files into the initramfs. The list also
+	# carries the four a512_zap files: the GPU probe lands inside the
+	# initramfs window, so the zap shader must load from there too (the
+	# a530 pair already does - loaded "from new location" at 2.61 s on 0.6.46).
+	# Adreno 512 zap shader. The jasmine GPU node (sdm660-xiaomi-jasmine.dts)
+	# sets firmware-name = "a512_zap.mbn" and adreno_zap_shader_load() uses
+	# request_firmware_direct(), which searches /lib/firmware - not
+	# /lib/firmware/postmarketos where the jasmine firmware package puts its
+	# (elf-shaped, 17 KB) copy. Live 0.6.46 proof: "adreno 5000000.gpu: Unable
+	# to load a512_zap.mbn" then "gpu hw init failed: -2" at ~2.6 s. The vendor
+	# ships a512_zap.mdt + segments; qcom_mdt_load derives the segment names
+	# from the stem, so the .mdt is installed under the .mbn name the DT asks
+	# for. Source: TheMuppets/proprietary_vendor_xiaomi_wayne-common pinned at
+	# c7757f14a4eea2276d3ee6f6055621deff0ed32e (sha512 in sha512sums; the
+	# byte-identical files shipped in the old 773c22f6 commit are recovered).
+	install -d "$pkgdir"/usr/lib/firmware
+	install -m644 "$srcdir"/a512_zap.mdt "$pkgdir"/usr/lib/firmware/a512_zap.mbn
+	for _f in a512_zap.b00 a512_zap.b01 a512_zap.b02; do
+		install -m644 "$srcdir"/$_f "$pkgdir"/usr/lib/firmware/$_f
+	done
+	install -Dm644 "$srcdir"/30-gpu-a530-firmware.files \
+		"$pkgdir"/usr/share/mkinitfs/files/30-gpu-a530-firmware.files
+
+}

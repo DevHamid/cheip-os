@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DevHamid <devhamid@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 01:45:00 +0000
+Subject: [PATCH] input: novatek-nvt-ts: defer probe when the panel is not ready yet
+
+On the Xiaomi Mi 6X (wayne) the touch controller is a DRM panel follower of
+the Novatek nt36672a panel: nvt_ts_probe() calls drm_panel_add_follower() and
+returns 0, relying on the panel's panel_prepared callback to register the
+input device. drm_panel_add_follower() returns -EPROBE_DEFER while the panel
+device is not registered yet and nvt_ts_probe() ignores that return value.
+
+When the module is loaded before the panel driver (happens when the initramfs
+loads modules before the rootfs udev coldplug: the log shows
+"novatek-nvt-ts 0-0001: probing in follower mode" at 11.75 s and the panel
+driver only at 138 s on the 2026-12-24 23:27 UTC boot), the probe stays bound
+without a follower and without an input device, so the touchscreen never
+appears in /proc/bus/input/devices. Propagate the error so the probe is
+deferred and retried when the panel driver registers.
+
+Test: not yet on the phone (key-gated SSH); check dmesg for
+"novatek-nvt-ts ... probing in follower mode" followed by
+"on_novatek_panel_prepared" and input: nt36672a-ts.
+
+Signed-off-by: DevHamid <devhamid@users.noreply.github.com>
+---
+ drivers/input/touchscreen/novatek-nvt-ts.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/input/touchscreen/novatek-nvt-ts.c b/drivers/input/touchscreen/novatek-nvt-ts.c
+--- a/drivers/input/touchscreen/novatek-nvt-ts.c
++++ b/drivers/input/touchscreen/novatek-nvt-ts.c
+@@ -367,6 +367,7 @@ static int nvt_ts_probe(struct i2c_client *client)
+ {
+ 	struct device *dev = &client->dev;
+ 	struct nvt_ts_data *data;
++	int ret;
+ 
+ 	if (!client->irq) {
+ 		dev_err(dev, "Error no irq specified\n");
+@@ -385,7 +386,11 @@ static int nvt_ts_probe(struct i2c_client *client)
+ 		dev_info(dev, "probing in follower mode\n"); // REMOVEME
+ 		data->is_panel_follower = true;
+ 		data->panel_follower.funcs = &nvt_ts_follower_funcs;
+-		drm_panel_add_follower(dev, &data->panel_follower);
++		ret = drm_panel_add_follower(dev, &data->panel_follower);
++		if (ret) {
++			dev_err(dev, "panel not ready (%d), deferring\n", ret);
++			return ret;
++		}
+ 		/*
+ 		 * In this mode, we can't do anything more at this moment.
+ 		 * Need to wait for callbacks from panel.

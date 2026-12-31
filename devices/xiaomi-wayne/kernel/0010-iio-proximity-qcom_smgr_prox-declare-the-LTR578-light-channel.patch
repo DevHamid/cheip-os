@@ -1,0 +1,266 @@
+From 36168df6e544ecedb0cf136861a76aa10fb9f592 Mon Sep 17 00:00:00 2001
+From: Hermes dbg-kernel <shifu@hermes.local>
+Date: Thu, 24 Dec 2026 18:26:16 +0000
+Subject: iio: proximity: qcom_smgr_prox: declare the LTR578 light channel
+
+The LTR578 on the Mi 6X (wayne) is ONE SMGR sensor with two data types:
+the core driver's own catalog print shows "0x28,0: LiteOn LTR578 ALSPS"
+and "0x28,1: LiteOn LTR578 ALSPS", which is why a single platform device
+(qcom-smgr-prox-light.40) exists for it. qcom_smgr_prox declared only
+IIO_PROXIMITY, so no in_illuminance* attribute existed anywhere on the
+device and ambient light sensing failed - even though the reading is on
+the wire. The buffering report sample is u32 values[3], and the ADSP
+fills values[1] with the ALS half: measured 143.0-149.0 lux (Q16, the
+SMGR_VALUE_DIV 65536 fixed point the core divides by) across two
+captures, while values[0] stayed 0 in all 40 samples.
+
+Declare the second channel: IIO_LIGHT (the illuminance channel type, the
+one the core names in_illuminance_*) at scan_index 1, u32/32 LE, SCALE
+only - the default SCALE case of qcom_smgr_iio_read_raw already returns
+1/SMGR_VALUE_DIV for every type but proximity. The scan record stays 16
+bytes - proximity at offset 0, illuminance at 4, timestamp at 8 - because
+iio_compute_scan_bytes aligns the timestamp to its 8-byte storage, so a
+consumer that reads only the proximity channel sees exactly the layout it
+saw before.
+
+Also request the SECONDARY data type when the sensor is a prox+light
+part that has two of them, so the light value arrives as a sample of its
+own instead of as a by-product of the primary request. If the ADSP
+refuses the second item the request is retried with the primary alone, so
+proximity cannot regress either way. Every other sensor keeps a single
+item: a multi-axis sensor holds the axes of one data type in
+values[0..2], and a second item would change what the sample means.
+
+Measured on wayne, kernel 7.2.15-sdm660: values[0] = 0 at rest and
+values[1] = 143-149 lux in ordinary room light.
+
+Signed-off-by: Hermes dbg-kernel <shifu@hermes.local>
+---
+ drivers/iio/common/qcom_smgr/qcom_smgr.c | 133 ++++++++++++++++-------
+ drivers/iio/proximity/qcom_smgr_prox.c   |  27 +++++
+ include/linux/iio/common/qcom_smgr.h     |   5 +-
+ 3 files changed, 121 insertions(+), 44 deletions(-)
+
+diff --git a/drivers/iio/common/qcom_smgr/qcom_smgr.c b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+index c816984..05158f2 100644
+--- a/drivers/iio/common/qcom_smgr/qcom_smgr.c
++++ b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+@@ -205,9 +205,10 @@ static int qcom_smgr_request_single_sensor_info(struct qcom_smgr *smgr,
+ 	return 0;
+ }
+ 
+-static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+-				       struct qcom_smgr_sensor *sensor,
+-				       bool enable)
++static int qcom_smgr_send_buffering_request(struct qcom_smgr *smgr,
++					    struct qcom_smgr_sensor *sensor,
++					    bool enable, u8 item_len,
++					    u16 sample_rate)
+ {
+ 	struct sns_smgr_buffering_req req = {
+ 		/*
+@@ -219,53 +220,28 @@ static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+ 	};
+ 	struct sns_smgr_buffering_resp resp = {};
+ 	struct qmi_txn txn;
+-	u16 sample_rate = 0;
++	u8 i;
+ 	int ret;
+ 
+ 	if (enable) {
+ 		req.action = SNS_SMGR_BUFFERING_ACTION_ADD;
+ 
+-		/*
+-		 * Report rate and sample rate can be configured separately.
+-		 * The former is the rate at which buffering report indications
+-		 * are sent, while the latter is the actual sample rate of the
+-		 * sensor. If report rate is set lower than sample rate,
+-		 * multiple samples can be bundled and sent in one report.
+-		 * A report cannot have 0 samples, therefore report rate cannot
+-		 * be higher than sample rate.
+-		 *
+-		 * Fow now we default to the maximum sample rate and set the
+-		 * report rate such that every report contains only 1 sample.
+-		 * This gives us the lowest latency.
+-		 */
+-		if (sensor->data_types[0].native_sample_rates)
+-			sample_rate = sensor->data_types[0].native_sample_rates
+-					[sensor->data_types[0]
+-						 .native_sample_rate_count - 1];
+-
+-		/*
+-		 * SMGR may support a lower maximum sample rate than natively
+-		 * supported by the sensor.
+-		 */
+-		if (sample_rate == 0 ||
+-		    sample_rate > sensor->data_types[0].max_sample_rate)
+-			sample_rate = sensor->data_types[0].max_sample_rate;
+-
+ 		req.report_rate = sample_rate * SMGR_REPORT_RATE_HZ;
+ 
+-		req.item_len = 1;
+-		req.items[0].sensor_id = sensor->id;
+-		req.items[0].data_type = SNS_SMGR_DATA_TYPE_PRIMARY;
++		req.item_len = item_len;
++		for (i = 0; i < item_len; ++i) {
++			req.items[i].sensor_id = sensor->id;
++			req.items[i].data_type = i;
++			req.items[i].sampling_rate = sample_rate;
+ 
+-		req.items[0].sampling_rate = sample_rate;
+-
+-		/*
+-		 * Unknown fields set to values frequently seen in dumps and
+-		 * known to be working (although many different random values
+-		 * appear to not cause any trouble).
+-		 */
+-		req.items[0].val1 = 3;
+-		req.items[0].val2 = 1;
++			/*
++			 * Unknown fields set to values frequently seen in dumps
++			 * and known to be working (although many different
++			 * random values appear to not cause any trouble).
++			 */
++			req.items[i].val1 = 3;
++			req.items[i].val2 = 1;
++		}
+ 	} else
+ 		req.action = SNS_SMGR_BUFFERING_ACTION_DELETE;
+ 
+@@ -298,6 +274,79 @@ static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+ 		return -EREMOTEIO;
+ 	}
+ 
++	return 0;
++}
++
++static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
++				       struct qcom_smgr_sensor *sensor,
++				       bool enable)
++{
++	u16 sample_rate = 0;
++	u8 item_len = 1;
++	int ret;
++
++	if (!enable)
++		return qcom_smgr_send_buffering_request(smgr, sensor, false, 0,
++							0);
++
++	/*
++	 * Report rate and sample rate can be configured separately.
++	 * The former is the rate at which buffering report indications
++	 * are sent, while the latter is the actual sample rate of the
++	 * sensor. If report rate is set lower than sample rate,
++	 * multiple samples can be bundled and sent in one report.
++	 * A report cannot have 0 samples, therefore report rate cannot
++	 * be higher than sample rate.
++	 *
++	 * Fow now we default to the maximum sample rate and set the
++	 * report rate such that every report contains only 1 sample.
++	 * This gives us the lowest latency.
++	 */
++	if (sensor->data_types[0].native_sample_rates)
++		sample_rate = sensor->data_types[0].native_sample_rates
++			      [sensor->data_types[0]
++			       .native_sample_rate_count - 1];
++
++	/*
++	 * SMGR may support a lower maximum sample rate than natively
++	 * supported by the sensor.
++	 */
++	if (sample_rate == 0 ||
++	    sample_rate > sensor->data_types[0].max_sample_rate)
++		sample_rate = sensor->data_types[0].max_sample_rate;
++
++	/*
++	 * Proximity and light are the two data types of ONE sensor: the
++	 * LTR578 answers with 0x28,0 and 0x28,1, and the ambient light
++	 * reading is the SECONDARY one. Ask for both, so the light value
++	 * arrives as a sample of its own instead of as a by-product of the
++	 * proximity request. Every other sensor keeps a single item: a
++	 * multi-axis sensor holds the axes of one data type in
++	 * values[0..2], so a second item would change what the sample
++	 * means.
++	 */
++	if (sensor->type == SNS_SMGR_SENSOR_TYPE_PROX_LIGHT &&
++	    sensor->data_type_count >= SNS_SMGR_DATA_TYPE_COUNT)
++		item_len = SNS_SMGR_DATA_TYPE_COUNT;
++
++	ret = qcom_smgr_send_buffering_request(smgr, sensor, true, item_len,
++					       sample_rate);
++	if (ret && item_len > 1) {
++		/*
++		 * The ADSP is free to refuse the second item. Fall back to the
++		 * primary alone: proximity keeps working, and the light
++		 * channel reports whatever the report carries at offset 4.
++		 */
++		dev_warn(smgr->dev,
++			 "Both data types failed: %d, retrying primary only\n",
++			 ret);
++		ret = qcom_smgr_send_buffering_request(smgr, sensor, true, 1,
++						       sample_rate);
++	}
++
++	if (ret)
++		return ret;
++
+ 	/* Keep track of requested sample rate */
+ 	sensor->data_types[0].cur_sample_rate = sample_rate;
+ 
+diff --git a/drivers/iio/proximity/qcom_smgr_prox.c b/drivers/iio/proximity/qcom_smgr_prox.c
+index 2900fb7..1da8c04 100644
+--- a/drivers/iio/proximity/qcom_smgr_prox.c
++++ b/drivers/iio/proximity/qcom_smgr_prox.c
+@@ -26,6 +26,33 @@ static const struct iio_chan_spec qcom_smgr_prox_iio_channels[] = {
+ 				      BIT(IIO_CHAN_INFO_SCALE) |
+ 				      BIT(IIO_CHAN_INFO_SAMP_FREQ)
+ 	},
++	{
++		/*
++		 * The ambient light reading of the same sensor. The LTR578
++		 * reports it as the SECONDARY data type of the same sensor ID
++		 * (0x28,0 is proximity and 0x28,1 is the ALS half), so it
++		 * arrives in the very report that carries the proximity value:
++		 * the sample is u32 values[3], and values[1] is the light
++		 * reading. Declaring it at scan_index 1 makes the record
++		 * proximity at offset 0, illuminance at offset 4, timestamp at
++		 * offset 8 - still 16 bytes, so a consumer that reads only the
++		 * proximity channel sees the same layout as before.
++		 *
++		 * IIO_LIGHT is the illuminance channel type (the core names it
++		 * in_illuminance_*). Only SCALE is offered: the value is
++		 * already in lux / SMGR_VALUE_DIV, which is what the default
++		 * case of qcom_smgr_iio_read_raw returns.
++		 */
++		.type = IIO_LIGHT,
++		.scan_index = 1,
++		.scan_type = {
++			.sign = 'u',
++			.realbits = 32,
++			.storagebits = 32,
++			.endianness = IIO_LE,
++		},
++		.info_mask_separate = BIT(IIO_CHAN_INFO_SCALE),
++	},
+ 	{
+ 		.type = IIO_TIMESTAMP,
+ 		.channel = -1,
+diff --git a/include/linux/iio/common/qcom_smgr.h b/include/linux/iio/common/qcom_smgr.h
+index 756cb83..5a525c6 100644
+--- a/include/linux/iio/common/qcom_smgr.h
++++ b/include/linux/iio/common/qcom_smgr.h
+@@ -45,8 +45,9 @@ struct qcom_smgr_sensor {
+ 
+ 	u8 data_type_count;
+ 	/*
+-	 * Only SNS_SMGR_DATA_TYPE_PRIMARY is used at the moment, but we store
+-	 * SNS_SMGR_DATA_TYPE_SECONDARY when available as well for future use.
++	 * Indexed by enum qcom_smgr_data_type. SNS_SMGR_DATA_TYPE_SECONDARY is
++	 * filled in when the sensor has a second data type (the LTR578 reports
++	 * proximity as the primary and ambient light as the secondary one).
+ 	 */
+ 	struct qcom_smgr_data_type_item *data_types;
+ 
+-- 
+2.47.3
+

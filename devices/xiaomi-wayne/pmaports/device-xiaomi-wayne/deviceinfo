@@ -1,0 +1,46 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+# Please use double quotes only. You can source this file in shell scripts.
+
+deviceinfo_format_version="0"
+deviceinfo_name="Xiaomi Mi 6X"
+deviceinfo_manufacturer="Xiaomi"
+deviceinfo_codename="xiaomi-wayne"
+deviceinfo_year="2018"
+deviceinfo_dtb="qcom/sdm660-xiaomi-wayne"
+deviceinfo_append_dtb="true"
+deviceinfo_arch="aarch64"
+deviceinfo_flash_kernel_on_update="true"
+
+# Device related: same panel, PMIC and touch controller family as the Mi A2
+deviceinfo_drm="true"
+deviceinfo_chassis="handset"
+deviceinfo_screen_width="1080"
+deviceinfo_screen_height="2160"
+deviceinfo_swap_size_recommended="1024"
+
+# Bootloader related (no A/B slots, eMMC, one boot partition)
+deviceinfo_flash_method="fastboot"
+deviceinfo_flash_fastboot_partition_vbmeta="vbmeta"
+deviceinfo_generate_bootimg="true"
+deviceinfo_flash_sparse="false"
+deviceinfo_flash_offset_base="0x00000000"
+deviceinfo_flash_offset_kernel="0x00008000"
+deviceinfo_flash_offset_ramdisk="0x01000000"
+deviceinfo_flash_offset_second="0x00f00000"
+deviceinfo_flash_offset_tags="0x00000100"
+deviceinfo_flash_pagesize="4096"
+
+# cpuidle.off=1 was here because the firmware's PSCI idle states stalled this
+# board (found on the Mi 6X by the Debian port, see README.md). It is gone:
+# 0001-arm64-dts-qcom-sdm630-keep-only-retention-idle-state.patch leaves one
+# retention state per CPU, and a retention state keeps its context, so there is
+# nothing left to stall. The flag and that device tree change are one flash -
+# keeping the flag makes the change a no-op.
+# clk_ignore_unused/pd_ignore_unused: keep the bootloader's splash clocks and
+# power domains alive until MDSS is up, so a black screen is not the first sign.
+# loglevel=4: bring-up is over and SSH is the diagnostic channel now. With
+# loglevel=7 every kernel printk goes to the framebuffer console, and each
+# console write resets the console blank timer — so the panel never slept and
+# stayed lit for hours. 4 keeps warnings and errors visible on the panel while
+# letting consoleblank actually blank it.
+deviceinfo_kernel_cmdline="console=tty0 loglevel=4 clk_ignore_unused pd_ignore_unused"
