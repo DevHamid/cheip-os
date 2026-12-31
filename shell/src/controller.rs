@@ -111,6 +111,11 @@ thread_local! {
     static STATE: RefCell<Option<Shared>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// when the user last switched Wi-Fi (or airplane mode)
+    static WIFI_SWITCHED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
 /// Stato condiviso dal thread della UI, per le risposte dei thread di lavoro
 pub fn shared() -> Option<Shared> {
     STATE.with(|s| s.borrow().clone())
@@ -1975,7 +1980,11 @@ fn push_hw(ui: &AppWindow) {
     // wlan0 shows up after the shell starts (firmware loads late): the Wi-Fi
     // toggle was read as off at start and the status icon stayed hidden
     // even when connected. A connected radio is an enabled radio
-    if hw.has_wifi && hw.wifi_connected && !s.get_wifi_on() {
+    // Not right after the user switched it: the radio takes a moment to go
+    // off, and a reading that still saw the connection lit the tile again,
+    // for good
+    let just_switched = WIFI_SWITCHED.get().is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(20));
+    if hw.has_wifi && hw.wifi_connected && !s.get_wifi_on() && !just_switched {
         if let Some(st) = shared() {
             if let Ok(mut st) = st.try_borrow_mut() {
                 if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "wifi") {
@@ -3457,6 +3466,9 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             drop(s);
             set_saver(&ui, on);
             return;
+        }
+        if matches!(id.as_str(), "wifi" | "airplane") {
+            WIFI_SWITCHED.set(Some(std::time::Instant::now()));
         }
         if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {
             t.on = !t.on;
