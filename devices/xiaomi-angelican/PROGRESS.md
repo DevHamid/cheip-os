@@ -1134,3 +1134,87 @@ version) to check what binds and what it reports.
 - Pending: PowerVR GE8320 userspace (Mesa `pvr`), boot time and
   performance, swap/zram, `modemmanager`/`polkit` failures.
 - Raw log (outside the repository): `logs/v35-cheip/ssh-coldboot-01.txt`.
+
+## v36: embedded touch firmware, zram, failed services and GPU investigation (2026-12-31)
+
+- GPU: the PowerVR GE8320 (BVNC 22.87.104.18) has no Mesa userspace.
+  `pvr_dri.so` is absent from Alpine mesa; the `pvr` driver in Mesa
+  26.3.3 and in current Mesa main has no device entry for this BVNC and
+  `pvr_device_info_init` returns `-ENODEV`. A phone test with
+  `mesa-vulkan-imagination`, `vulkan-tools` and `libdisplay-info` was
+  removed afterwards (the phone is back to 552 packages). The kernel
+  `powervr` driver loads `rogue_22.87.104.18_v1.fw` and exposes
+  `renderD129`, but rendering stays on the Slint software renderer
+  (`linuxkms-software`, CPU, scale 2.0). The GPU is unsupported upstream.
+- zram: both kernel configs (`mainline/angelican_defconfig` and
+  `mainline/config-xiaomi-angelican-mainline.aarch64`, identical) set
+  `CONFIG_ZSMALLOC=y` and `CONFIG_ZRAM=y`; the module is built in.
+  `/var/log/cheip-zram.txt` no longer has `modprobe: FATAL: Module zram
+  not found`. `cheip-shell` sets up `/dev/zram0` itself; after boot
+  `/proc/swaps` lists `/dev/zram0` 1 048 572 KiB, priority 100,
+  compressor `lzo-rle`. `postmarketos-zram-swap` reports `stopped` while
+  the swap is active.
+- Failed services: `/var/log/logbookd.db` showed NetworkManager's first
+  D-Bus query starting PolicyKit1 and ModemManager before OpenRC did; the
+  OpenRC instances then lost the D-Bus names, respawned and ended
+  `failed`, while the activated daemons kept running. The post-install
+  and post-upgrade scripts now remove `polkit` and `modemmanager` from
+  the `default` runlevel (both are D-Bus activated on demand) and move
+  `angelican-cpu-governor` from `boot` to `default`.
+- apk-tools 3.0.15-r1 only runs `.post-install` on a fresh install, not on
+  an upgrade. The first v36 build (13:02 to 13:28 UTC) still had
+  `modemmanager` in `default` and the governor in `boot` in the built
+  rootfs. `pkg/cheip-device-xiaomi-angelican` now ships
+  `cheip-device-xiaomi-angelican.post-upgrade` with the same content as
+  `.post-install`, `pkgrel=2`, and `install="$pkgname.post-install
+  $pkgname.post-upgrade"`. The rebuilt rootfs (13:30 to 13:32 UTC) has
+  `angelican-cpu-governor` and `postmarketos-zram-swap` in `default`, no
+  `modemmanager`, `polkit` or `angelican-touch-rebind`, and the governor
+  absent from `boot`.
+- Touch firmware: the stock `chipone-tddi-truly.bin` is now embedded in
+  `vmlinuz` as `chipone_firmware.bin`
+  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw chipone_firmware.bin"`).
+  `build.sh` verifies sha512
+  `9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1`
+  and copies the blob next to the kernel APKBUILD; `mainline/APKBUILD`
+  verifies it again and copies it to `firmware/`. The old
+  `pkg/angelican-touch-rebind.initd` is deleted. The firmware blob stays
+  outside the repository.
+- Build (final): 13:30:44 to 13:32:40 UTC, exit 0; export
+  `/tmp/tmp.InaKgkDi6M` (symlinks). Kernel
+  `7.4.0-rc7-mt6765 #1-postmarketOS`, built 12:31:37 UTC, package
+  `linux-xiaomi-angelican-mainline-7.4.0-r0.apk` 13 430 685 B, sha256
+  `81335cca6fe004d687cb0edde60bdf726d67a27367b607bc953936b2865fb2ce`;
+  `vmlinuz` 11 563 768 B, sha256
+  `3a74bb640f74c50d57b57ed6e31ce5d7ef8e7bb22bf440ed952d214d3184733c`;
+  `initramfs` 9 494 830 B, sha256
+  `c97812202c3b13e68ef58068041495b4a2aa2938bb68e306f5df3b6996f64f33`;
+  DTB 64 452 B, sha256
+  `9c5b2cf9c972a69dd64829950a450fa1511869278e7347a5d8f5a71cb45819fb`;
+  config 214 738 B, sha256
+  `78d872525cdfe51b0916b95da61c5692f9ce10515f2bc50b6a75c9ab17eaee7b`;
+  `cheip-device-xiaomi-angelican` 0.1-r2 3 177 B. `boot-cheip.img`
+  67 108 864 B, sha256
+  `91abe0d6abab638ce2b9b8dfc3f8ddbae8eb12ac806f84c2ffbd021f2080973f`;
+  rootfs `xiaomi-angelican.img` 2 014 314 496 B, sha256
+  `0a3b2e8535d87517a6e14bf488b981d1ca33daa9fdf234ae7e8836c5e66c0604`.
+  An earlier export `/tmp/tmp.INocvS2p0a` (rootfs sha256 `2aa7e000...`)
+  was discarded because its rootfs still had the old runlevels.
+- Flash and hardware test: `fastboot flash boot` 4.23 s, `fastboot flash
+  userdata` 91.56 s, `fastboot reboot` at 12:41:31 UTC. Ping answered at
+  12:41:46 UTC (15 s), SSH at 12:41:58 UTC (27 s, uptime 19.8 s). dmesg:
+  `Update firmware to sram ver: 0231 size: 62012` at 5.602 s, `Start
+  device successfully` at 5.849 s (initramfs, before rootfs mount at
+  6.787 s); no `-2` request failure and no rebind. The user confirmed
+  touch works at cold boot; IRQ 15 (`chipone-tddi`) rose from 0 to 58.
+  `/proc/swaps` lists `/dev/zram0` 1 048 572 KiB, priority 100;
+  `/var/log/cheip-zram.txt` shows no modprobe error. `rc-status --all`
+  has no failed service; `angelican-cpu-governor` is started in
+  `default`; cpu0 to cpu7 read `performance`; `cheip-shell` logs "Using
+  Software renderer", "backend linuxkms-software, renderer CPU", "fps:
+  fixed 60 (panel 60 Hz)". Wi-Fi and Bluetooth were tested on the phone
+  and work. `user.cheip` reports stopped after the SSH login (exit 255,
+  `XDG_RUNTIME_DIR unset`; left unfixed, not a boot failure).
+- Pending: PowerVR GE8320 userspace (Mesa limitation), boot time and
+  performance tuning, and the subsystems still in `missing`.
+- Raw logs (outside the repository): `logs/v36-cheip/`.

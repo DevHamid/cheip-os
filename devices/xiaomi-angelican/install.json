@@ -1,5 +1,5 @@
 {
-  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The Cheip OS image was built and installed for the v35 test (boots to the Cheip UI menu on 2026-12-31, touch works with the stock touch firmware); there is no tested release yet. boot.img must be the repacked image described in README.md and PROGRESS.md (v35), not the raw pmbootstrap boot.img. File names match the release workflow output: boot.img and xiaomi-angelican.img. Languages: en, es, ar.",
+  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The Cheip OS image was built and installed for the v36 test (boots to the Cheip UI menu on 2026-12-31, touch works at cold boot with the stock firmware embedded in the kernel); there is no tested release yet. boot.img must be the repacked image described in README.md and PROGRESS.md (v36), not the raw pmbootstrap boot.img. File names match the release workflow output: boot.img and xiaomi-angelican.img. Languages: en, es, ar.",
   "methods": {
     "fastboot": {
       "name": {

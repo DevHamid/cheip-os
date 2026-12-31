@@ -215,10 +215,13 @@ applied the same ten changes on top of the packaged tree and booted
 - `APKBUILD`: pmaports package `linux-xiaomi-angelican-mainline` (source
   URL, checksums, firmware copy and packaging steps are in Build below).
 - `config-xiaomi-angelican-mainline.aarch64`: the same file as
-  `angelican_defconfig` (214 710 B), under the name the APKBUILD expects.
-  It embeds only the PowerVR firmware
-  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw"`,
-  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`).
+  `angelican_defconfig` (214 738 B, sha256
+  `78d872525cdfe51b0916b95da61c5692f9ce10515f2bc50b6a75c9ab17eaee7b`),
+  under the name the APKBUILD expects. It embeds the PowerVR firmware and
+  the stock touch firmware
+  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw chipone_firmware.bin"`,
+  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`) and builds zram in
+  (`CONFIG_ZSMALLOC=y`, `CONFIG_ZRAM=y`).
 - `wrap-mtk-dtb.py`: wraps a raw FDT (`d00dfeed` magic, totalsize equal to
   the file size) in the 64-byte MediaTek dt_table container (`d7b7ab1e`
   magic: 32-byte header, one 32-byte entry and the raw FDT at offset 64)
@@ -244,14 +247,25 @@ device packages with pmbootstrap.
   `8c9cdb25bd60416c211dc51ccf6cd8c5270abc5240c3f7266a3be15db35cf5cdd8c91ff9a6e77b8aa279f5586c3c9640227e434f2bf2ac07ebdaf741b9ec5ed3`.
 - Config: `prepare()` copies `config-xiaomi-angelican-mainline.aarch64`
   (same content as `angelican_defconfig`) to `.config`.
-- Firmware: the config embeds only `powervr/rogue_22.87.104.18_v1.fw`
-  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw"`,
-  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`). That file is proprietary and
-  not in this repository: `build.sh` checks its SHA-512
+- Firmware: the config embeds `powervr/rogue_22.87.104.18_v1.fw` and
+  `chipone_firmware.bin`
+  (`CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw chipone_firmware.bin"`,
+  `CONFIG_EXTRA_FIRMWARE_DIR="firmware"`). Both files are proprietary and
+  not in this repository. For the PowerVR firmware, `build.sh` checks its
+  SHA-512
   `f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c`
   and copies it next to the APKBUILD; `prepare()` checks the same hash,
   copies it to `firmware/powervr/` in the kernel tree and stops if it is
-  missing or wrong. `CONFIG_CONSYS_INIT_MT6765=y` also makes the CONNSYS
+  missing or wrong. For the touch firmware, `build.sh` takes the stock
+  `chipone-tddi-truly.bin` from `$CNS_DIR` or
+  `~/CheipOS/angelican/firmware-stock/`, checks its SHA-512
+  `9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1`
+  and copies it next to the APKBUILD as `chipone_firmware.bin`;
+  `prepare()` checks the same hash, copies it to `firmware/` in the
+  kernel tree and stops if it is missing or wrong. Since v36 the initramfs
+  touch probe loads it before rootfs mount (firmware 0231, "Start device
+  successfully" at 5.85 s), so no rebind service is needed.
+  `CONFIG_CONSYS_INIT_MT6765=y` also makes the CONNSYS
   init driver (`drivers/misc/consys-init/rom_patches.S`) and wifi-fwdl
   (`wifi_ram_code.S`, `wifi_patch.S`) pull five MT6765 vendor blobs in
   with `.incbin`: `firmware/soc1_0_ram_bt_1_1_hdr.bin`,
@@ -692,11 +706,13 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   not tested.
 - Display and touch work in the mainline test kernel since v21j/v22 and in
   Cheip OS since v35: `cheip-shell` reaches the UI menu on the ICNL9911C
-  panel with the Slint software renderer and touch works once the stock
-  touch firmware is loaded. Still missing: Mesa PowerVR userspace (GPU
-  rendering), cold-boot touch firmware load (the `angelican-touch-rebind`
-  service in `pkg/` rebinds `spi3.0` after rootfs mount; verified live,
-  cold boot pending) and a `build.sh` step for the repacked boot image.
+  panel with the Slint software renderer. Since v36 the stock touch
+  firmware is embedded in the kernel and the initramfs probe loads it at
+  cold boot (firmware 0231, "Start device successfully" at 5.85 s); the
+  old `angelican-touch-rebind` service is gone. Wi-Fi and Bluetooth were
+  tested in Cheip OS and work. Still missing: Mesa PowerVR userspace for
+  the GE8320 (Mesa `pvr` 26.3.3 and current main have no entry for BVNC
+  22.87.104.18; `pvr_device_info_init` returns `-ENODEV`).
 
 ## v35 Cheip OS boot image (2026-12-31)
 
@@ -733,3 +749,42 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   with the Slint software renderer, touch works once the stock
   `chipone_firmware.bin` is loaded, and USB networking/SSH work. See
   `PROGRESS.md` (v35) for details and pending items.
+
+## v36 Cheip OS image (2026-12-31)
+
+- Kernel package `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`
+  (13 430 685 B, sha256
+  `81335cca6fe004d687cb0edde60bdf726d67a27367b607bc953936b2865fb2ce`),
+  built 12:31:37 UTC with Alpine GCC 16.2.0 from the config above:
+  `boot/vmlinuz` 11 563 768 B, sha256
+  `3a74bb640f74c50d57b57ed6e31ce5d7ef8e7bb22bf440ed952d214d3184733c`;
+  `initramfs` 9 494 830 B, sha256
+  `c97812202c3b13e68ef58068041495b4a2aa2938bb68e306f5df3b6996f64f33`;
+  `boot/dtbs/mediatek/mt6765-xiaomi-angelican.dtb` 64 452 B, sha256
+  `9c5b2cf9c972a69dd64829950a450fa1511869278e7347a5d8f5a71cb45819fb`.
+  `vmlinuz` contains the built-in firmware names
+  `powervr/rogue_22.87.104.18_v1.fw` and `chipone_firmware.bin`.
+- `cheip-device-xiaomi-angelican` 0.1-r2 (3 177 B) adds
+  `cheip-device-xiaomi-angelican.post-upgrade` with the same content as
+  `.post-install`: `angelican-cpu-governor` moved from `boot` to
+  `default`, `polkit` and `modemmanager` removed from `default`
+  (D-Bus activated on demand) and the old touch rebind service removed
+  from `default`. apk-tools 3 does not run `.post-install` on an
+  upgrade, hence the separate `.post-upgrade` script.
+- `build.sh` now also copies the stock touch firmware as described in
+  Build (Firmware), and the two kernel configs set `CONFIG_ZSMALLOC=y`
+  and `CONFIG_ZRAM=y`.
+- Exported images flashed on 2026-12-31: `boot-cheip.img` 67 108 864 B,
+  sha256 `91abe0d6abab638ce2b9b8dfc3f8ddbae8eb12ac806f84c2ffbd021f2080973f`;
+  `xiaomi-angelican.img` 2 014 314 496 B, sha256
+  `0a3b2e8535d87517a6e14bf488b981d1ca33daa9fdf234ae7e8836c5e66c0604`.
+  Flash times: boot 4.23 s, userdata 91.56 s; `fastboot reboot` at
+  12:41:31 UTC. Ping answered at 12:41:46 UTC (15 s), SSH at 12:41:58 UTC
+  (uptime 19.8 s). dmesg: touch firmware 0231 loaded at 5.602 s, "Start
+  device successfully" at 5.849 s, rootfs mounted at 6.787 s; after touch
+  IRQ 15 had 58 events. `/proc/swaps` shows `/dev/zram0` 1 048 572 KiB,
+  priority 100, compressor `lzo-rle` (`cheip-shell` sets zram up itself;
+  `postmarketos-zram-swap` reports stopped). No failed service in
+  `rc-status --all`; cpu0 to cpu7 on `performance`; `cheip-shell` on
+  the software renderer; Wi-Fi and Bluetooth work. See `../PROGRESS.md`
+  section v36 and `../logs/README.md`.

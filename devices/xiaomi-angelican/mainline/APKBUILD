@@ -6,7 +6,8 @@
 # Silan SC7A20 accelerometer (0007).
 # Base: Linux-Mainline-on-MT6765/linux-mt6765 @ 00bf501d (Linux 7.4.0-rc7).
 #
-# The config embeds firmware/powervr/rogue_22.87.104.18_v1.fw through
+# The config embeds firmware/powervr/rogue_22.87.104.18_v1.fw and
+# firmware/chipone_firmware.bin (stock touch firmware) through
 # CONFIG_EXTRA_FIRMWARE, and the CONNSYS init and wifi-fwdl drivers
 # .incbin five MT6765 ROM/RAM blobs. None of them is redistributable or
 # in this repository: build.sh copies them next to this APKBUILD after
@@ -45,6 +46,8 @@ _commit="00bf501d5d6c2ba18a177b35226c5b0a870431f6"
 _config="config-$_flavor.$arch"
 _fw="rogue_22.87.104.18_v1.fw"
 _fw_sha512="f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c"
+_tfw="chipone_firmware.bin"
+_tfw_sha512="9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1"
 
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/Linux-Mainline-on-MT6765/linux-mt6765/archive/$_commit.tar.gz
@@ -81,6 +84,15 @@ prepare() {
 	echo "$_fw_sha512  $startdir/$_fw" | sha512sum -c - || die "$_fw: wrong SHA-512"
 	mkdir -p firmware/powervr
 	cp "$startdir/$_fw" firmware/powervr/"$_fw"
+
+	# Touch firmware (stock chipone-tddi-truly.bin renamed to the name
+	# the driver requests). Embedded too, so the initramfs probe can load
+	# it before the root filesystem is mounted.
+	if [ ! -f "$startdir/$_tfw" ]; then
+		die "$_tfw is missing in $startdir (see README, Firmware)"
+	fi
+	echo "$_tfw_sha512  $startdir/$_tfw" | sha512sum -c - || die "$_tfw: wrong SHA-512"
+	cp "$startdir/$_tfw" firmware/"$_tfw"
 
 	# CONNSYS init (rom_patches.S) and wifi-fwdl (wifi_ram_code.S,
 	# wifi_patch.S) pull these vendor blobs in with .incbin

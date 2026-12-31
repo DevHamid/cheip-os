@@ -8,14 +8,44 @@ GPU, 2 to 4 GB of RAM and a 720x1600 IPS LCD. The display and touch part is
 a Chipone ICNL9911C. The CPU is 64-bit, so the port is `aarch64`.
 
 **Cheip OS boots on the phone.** Since v35 the Cheip OS image built with
-pmbootstrap reaches the Cheip UI menu on the mainline 7.4 kernel, and the
-touchscreen works once the stock touch firmware is loaded. `device.json`
-lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
-`missing` and there is no `tested` release yet (`status` is `port`).
+pmbootstrap reaches the Cheip UI menu on the mainline 7.4 kernel; since
+v36 the stock touch firmware is embedded in the kernel so the touchscreen
+works from the initramfs at cold boot, and Wi-Fi and Bluetooth work.
+`device.json` lists `display`, `touch`, `usb`, `wifi` and `bluetooth`
+in `works`; 16 subsystems remain in `missing` and there is no `tested`
+release yet (`status` is `port`).
 
 ## Where the port stands
 
-- **v35 Cheip OS image (2026-12-31)**: built with
+- **v36 Cheip OS image (2026-12-31, current)**: built with pmbootstrap
+  (`pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`,
+  kernel `7.4.0-rc7-mt6765 #1-postmarketOS`, built 12:31:37 UTC) and
+  flashed with fastboot (`boot` and `userdata`). Changes: the stock touch
+  firmware `chipone_firmware.bin` is embedded in the kernel through
+  `CONFIG_EXTRA_FIRMWARE`; `CONFIG_ZSMALLOC=y` and `CONFIG_ZRAM=y` are
+  built in; `modemmanager` and `polkit` are no longer in the OpenRC
+  default runlevel (both are D-Bus activated on demand);
+  `angelican-cpu-governor` is in `default` instead of `boot`; and
+  `pkg/cheip-device-xiaomi-angelican` 0.1-r2 adds a `.post-upgrade`
+  script so the runlevel changes also apply on package upgrades
+  (apk-tools 3 does not run `.post-install` on an upgrade). The boot image
+  `boot-cheip.img` is 67 108 864 B, sha256
+  `91abe0d6abab638ce2b9b8dfc3f8ddbae8eb12ac806f84c2ffbd021f2080973f`;
+  the root filesystem `xiaomi-angelican.img` is 2 014 314 496 B, sha256
+  `0a3b2e8535d87517a6e14bf488b981d1ca33daa9fdf234ae7e8836c5e66c0604`;
+  `vmlinuz` is 11 563 768 B, sha256
+  `3a74bb640f74c50d57b57ed6e31ce5d7ef8e7bb22bf440ed952d214d3184733c`
+  (kernel package `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  13 430 685 B, sha256
+  `81335cca6fe004d687cb0edde60bdf726d67a27367b607bc953936b2865fb2ce`);
+  the initramfs is 9 494 830 B, sha256
+  `c97812202c3b13e68ef58068041495b4a2aa2938bb68e306f5df3b6996f64f33`;
+  the DTB is 64 452 B, sha256
+  `9c5b2cf9c972a69dd64829950a450fa1511869278e7347a5d8f5a71cb45819fb`.
+  The kernel config is 214 738 B, sha256
+  `78d872525cdfe51b0916b95da61c5692f9ce10515f2bc50b6a75c9ab17eaee7b`
+  (`angelican_defconfig` and its alias are identical).
+- **v35 Cheip OS image (2026-12-31, history)**: built with
   `pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`
   (UI `cheip`, device `xiaomi-angelican`). The root filesystem
   `xiaomi-angelican.img` is 2 014 314 496 B, sha256
@@ -49,62 +79,74 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   appends `watchdog.handle_boot_enabled=1` to the cmdline and pads to
   64 MiB. `$OUT/boot-cheip.img` is byte-identical to
   `boot-cheip-normal2.img` for the v35 export.
-- **UI, display, touch and USB in Cheip OS**: `cheip-shell` starts on
-  `card2-DSI-1` (Chipone ICNL9911C panel, 720x1600) and the Cheip UI menu
-  is visible on the screen. `cheip-tddi` is registered as
-  `/dev/input/event2` and touch works once the firmware is loaded;
-  the user confirmed the menu and touch on the phone. USB is a composite
-  gadget (`1d6b:0104`, ACM serial + NCM); the host gets
-  172.16.42.16/24 from the phone's DHCP server and SSH works as `cheip`
-  at 172.16.42.1.
-- **Touch firmware**: the `chipone-tddi` driver requests
-  `chipone_firmware.bin`. The stock vendor file `chipone-tddi-truly.bin`
+- **UI, display, touch, USB, Wi-Fi and Bluetooth in Cheip OS**:
+  `cheip-shell` starts on `card2-DSI-1` (Chipone ICNL9911C panel,
+  720x1600) and the Cheip UI menu is visible on the screen. The touch
+  device is `chipone-tddi` (the earlier `cheip-tddi` spelling in this
+  README was wrong) and is registered as `/dev/input/event2`; since v36
+  the stock touch firmware is loaded from the kernel at cold boot and tap
+  and swipe work in the UI. Wi-Fi and Bluetooth were tested on the phone
+  and work. USB is a composite gadget (`1d6b:0104`, ACM serial + NCM);
+  the host gets 172.16.42.16/24 from the phone's DHCP server and SSH
+  works as `cheip` at 172.16.42.1.
+- **Touch firmware**: the stock `chipone-tddi` driver requests
+  `chipone_firmware.bin`. The vendor file `chipone-tddi-truly.bin`
   (62 012 B, sha256
-  `d0452b9b15dce423dc7b557d396d68848b7726ce9ecd802f13deb057f94ec86c`)
-  was copied on the root filesystem to `/lib/firmware/chipone_firmware.bin`
-  and `/lib/firmware/chipone-tddi-truly.bin`. With that file the driver
-  writes firmware 0231 (62 012 B) to SRAM, enters normal mode and prints
-  "Start device successfully"; events reach `cheip-shell` through
-  libinput. The vendor blob is not in this repository. At cold boot the
-  driver probes from the built-in initramfs before the root filesystem is
-  mounted and fails with `-2` at about 5.6 s; the
-  `angelican-touch-rebind` OpenRC service (in `pkg/`, default runlevel,
-  after `localmount`) unbinds and binds `spi3.0` once rootfs is mounted.
-  The service was verified live on the running phone (unbind/bind reloaded
-  firmware 0231 and "Start device successfully") and on a cold boot
-  (reboot 2026-12-31T01:17:05Z): the service rebinds `spi3.0` at 17.4 s,
-  the driver loads firmware 0231 and prints "Start device successfully"
-  at 17.6 s, and the touch device is `/dev/input/event2`.
+  `d0452b9b15dce423dc7b557d396d68848b7726ce9ecd802f13deb057f94ec86c`,
+  sha512
+  `9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1`)
+  is proprietary and not in this repository: `build.sh` verifies its
+  SHA-512 and copies it next to `mainline/APKBUILD` as
+  `chipone_firmware.bin`; `mainline/APKBUILD` verifies it again and
+  copies it to `firmware/` so that
+  `CONFIG_EXTRA_FIRMWARE="powervr/rogue_22.87.104.18_v1.fw chipone_firmware.bin"`
+  embeds it in `vmlinuz`. At cold boot the initramfs probe finds the
+  firmware in the kernel: dmesg shows `Update firmware to sram ver: 0231
+  size: 62012` at 5.602 s and `Start device successfully` at 5.849 s,
+  before the root filesystem is mounted (6.787 s in the v36 boot). The
+  earlier `angelican-touch-rebind` service and the rootfs copy of the
+  firmware are no longer used; the post-install and post-upgrade scripts
+  remove the old service from the default runlevel.
 - **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-software`,
   `CHEIP_RENDERER=software` and `SLINT_SCALE_FACTOR=2.0`. There is no
-  Mesa PowerVR userspace (`pvr_dri.so` is absent from Alpine mesa): the
-  kernel `powervr` driver loads the GE8320 rogue firmware
-  (`rogue_22.87.104.18_v1.fw`) and exposes `renderD129`, but GL would
-  fall back to `llvmpipe`. On the software renderer the shell log shows
-  "Using Software renderer", "backend linuxkms-software, renderer CPU",
-  "fps: fixed 60 (panel 60 Hz)"; idle use is about 26 CPU ticks per 6 s
-  (about 4 % of one core), load average about 0.5.
+  Mesa PowerVR userspace for this GPU: the `pvr` driver in Mesa 26.3.3
+  and in current Mesa main has no device entry for the GE8320 BVNC
+  22.87.104.18, `pvr_device_info_init` returns `-ENODEV`, and no
+  usable `pvr_dri.so` is produced; the GPU is unsupported upstream. The
+  kernel `powervr` driver still loads the GE8320 rogue firmware
+  (`rogue_22.87.104.18_v1.fw`) and exposes `renderD129`, but GL falls
+  back to `llvmpipe`. A test with `mesa-vulkan-imagination`,
+  `vulkan-tools` and `libdisplay-info` was removed afterwards. On the
+  software renderer the shell log shows "Using Software renderer",
+  "backend linuxkms-software, renderer CPU", "fps: fixed 60 (panel
+  60 Hz)"; idle use is about 26 CPU ticks per 6 s (about 4 % of one
+  core), load average about 0.5.
 - **CPU governor**: `pkg/angelican-cpu-governor.initd` runs from the
   default runlevel after `cheip-shell`, sets `performance` on all eight
   cores and re-applies it every 5 s for 24 rounds (120 s), because
-  `cheip-shell` writes `schedutil` for the first 60 s after start. Both
-  clusters report `performance` after a reboot.
-- **Reboot observations (v35)**: after the first reboot the phone took
-  about 6 minutes before SSH answered (uptime about 394 s at the first
-  successful SSH connection); on the next reboot (cold-boot touch test,
-  2026-12-31T01:17:05Z) SSH answered at uptime about 21 s, so the delay
-  did not reproduce and its cause is not identified. The software
-  renderer and the `performance` governor survive a reboot; with the
-  `angelican-touch-rebind` service the touch firmware loads at boot (see
-  above). `modemmanager` reports `failed` at boot, `polkit` and
-  `user.cheip` failed as well; `postmarketos-zram-swap` is `stopped` and
-  `/proc/swaps` is empty with the swapfile service started.
-- **Pending**: PowerVR GE8320 userspace (Mesa `pvr`) for GPU rendering;
-  boot time and performance; swap/zram; `modemmanager`/`polkit`
-  failures. Still
-  missing from `device.json`: gpu, storage, wifi, bluetooth, modem, calls,
-  sms, mobile-data, camera, microphone, audio, sensors, rotation, suspend,
-  charging, battery, fingerprint and waydroid.
+  `cheip-shell` writes `schedutil` for the first 60 s after start. The
+  post-install and post-upgrade scripts remove it from `boot` and add it
+  to `default`. On v36 cpu0 to cpu7 report `performance` after boot.
+- **Reboot observations (v36)**: flashed `boot` (4.23 s) and `userdata`
+  (91.56 s) and ran `fastboot reboot` at 12:41:31 UTC on 2026-12-31.
+  The phone answered ping at 12:41:46 UTC (15 s after reboot) and SSH at
+  12:41:58 UTC (27 s after reboot, uptime 19.8 s). dmesg shows firmware
+  0231 and `Start device successfully` at 5.85 s and rootfs mounted at
+  6.79 s; after touch IRQ 15 had risen from 0 to 58. `/proc/swaps` lists
+  `/dev/zram0` 1 048 572 KiB, priority 100 (compressor `lzo-rle`;
+  `cheip-shell` sets zram up itself at boot, so `postmarketos-zram-swap`
+  reports `stopped` while the swap is active). `rc-status --all` has no
+  failed service; `angelican-cpu-governor` runs in the default runlevel
+  and cpu0 to cpu7 are on `performance`; `cheip-shell` logs the software
+  renderer. `user.cheip` shows `stopped` after the SSH session (an
+  SSH-login artifact, see Known issues). The 6-minute delay before SSH
+  answered, seen once in v35, did not reproduce (21 s in v35b, 27 s in
+  v36).
+- **Pending**: PowerVR GE8320 userspace (not available in Mesa; see
+  Renderer), boot time and performance tuning, and the subsystems still
+  in `missing`: gpu, storage, modem, calls, sms, mobile-data, camera,
+  microphone, audio, sensors, rotation, suspend, charging, battery,
+  fingerprint and waydroid.
 - Mainline test images v15 to v34 reach a root shell on the phone (kernel
   bring-up before the Cheip OS image). The base is
   [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
@@ -222,21 +264,21 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
 
 ## Files
 
-- `device.json`: status and what works. `works` is `display`, `touch`
-  and `usb`; 18 subsystems remain in `missing` and there is no `tested`
-  field yet.
+- `device.json`: status and what works. `works` is `display`,
+  `touch`, `usb`, `wifi` and `bluetooth`; 16 subsystems remain in
+  `missing` and there is no `tested` field yet.
 - `install.json`: install steps for the web installer (English, Spanish
   and Arabic).
-- `PROGRESS.md`: record of v1 to v35b: what was tried, what happened, what
+- `PROGRESS.md`: record of v1 to v36: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
   `build.sh` does not build it.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
-- `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`,
-  `shell.env` with the software renderer, CPU governor init script,
-  touch rebind init script and post-install).
+- `pkg/`: package `cheip-device-xiaomi-angelican` 0.1-r2
+  (`APKBUILD`, `shell.env` with the software renderer, CPU governor
+  init script, post-install and post-upgrade).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
   `angelican_defconfig` and its alias
   `config-xiaomi-angelican-mainline.aarch64`, seventeen patches (`0000`
@@ -256,39 +298,45 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
   downloaded again), needs the PowerVR firmware
   (`rogue_22.87.104.18_v1.fw`) from `FW=<dir>` or
   `~/CheipOS/angelican/mainline-kernel/firmware/powervr/` and checks its
-  SHA-512, copies the mainline kernel package (`APKBUILD`, config alias,
-  patches `0000` to `0016`, `wrap-mtk-dtb.py`, the PowerVR firmware and
-  the five CONNSYS/wifi-fwdl blobs, the latter six flat next to the
+  SHA-512, needs the stock touch firmware `chipone-tddi-truly.bin` from
+  `$CNS_DIR` (or `~/CheipOS/angelican/firmware-stock/`), verifies its
+  SHA-512 and copies it to `mainline/` as `chipone_firmware.bin`, copies
+  the mainline kernel package (`APKBUILD`, config alias, patches `0000`
+  to `0016`, `wrap-mtk-dtb.py`, the PowerVR firmware, the touch firmware
+  and the five CONNSYS/wifi-fwdl blobs, the latter seven flat next to the
   `APKBUILD` where `prepare()` expects them), the device package and the
   Cheip OS package into pmaports, and builds them with `pmbootstrap`. It
   builds with `--force`, so a changed APKBUILD is rebuilt.
 
 ## Known issues
 
-- GPU: PowerVR GE8320 userspace is missing (`pvr_dri.so` is not in Alpine
-  mesa). `gpu` stays in `missing`; the shell uses the Slint software
-  renderer. The kernel `powervr` driver and rogue firmware load and expose
-  `renderD129`.
-- Touch firmware at cold boot: the driver probes from the initramfs driver
-  before rootfs is mounted and `request_firmware("chipone_firmware.bin")`
-  fails with `-2` at about 5.6 s. The `angelican-touch-rebind` service
-  in `pkg/` unbinds and binds `spi3.0` after `localmount`; verified live
-  and on a cold boot (firmware 0231, "Start device successfully" at
-  17.6 s). The vendor firmware file
-  (`chipone-tddi-truly.bin`, sha256 `d0452b9b...`) is not distributed in
-  this repository and must be copied to
-  `/lib/firmware/chipone_firmware.bin` on the rootfs.
+- GPU: PowerVR GE8320 userspace is missing. `gpu` stays in `missing`;
+  the shell uses the Slint software renderer. The kernel `powervr` driver
+  and rogue firmware load and expose `renderD129`, but Mesa `pvr`
+  (26.3.3 and current main) has no entry for BVNC 22.87.104.18
+  (`pvr_device_info_init` returns `-ENODEV`), so there is no usable
+  `pvr_dri.so`. This is an upstream Mesa limitation, not a device-tree or
+  kernel issue.
+- Touch firmware: the stock `chipone-tddi-truly.bin` (embedded in
+  `vmlinuz` as `chipone_firmware.bin`) is proprietary and not in this
+  repository; `build.sh` needs it in `$CNS_DIR` or
+  `~/CheipOS/angelican/firmware-stock/` and checks its SHA-512. Since
+  v36 the initramfs probe loads it at cold boot (firmware 0231, "Start
+  device successfully" at 5.85 s), so no rebind service is needed.
 - The raw pmbootstrap `boot.img` has no AVB tail and does not boot on this
   LK (the phone loops at the Redmi logo). `build.sh` (image step,
   `STOCK_BOOT`) repacks it with the AVB tail and `os_version` from the
-  stock boot image; recipe in `PROGRESS.md` (v35) and
+  stock boot image; recipe in `PROGRESS.md` (v36) and
   `mainline/README.md`.
-- Reboot: the phone took about 6 minutes after the first reboot before SSH
-  answered (uptime about 394 s at the first SSH connection); the next
-  reboot answered at uptime about 21 s, so the delay did not reproduce
-  and the cause is not identified. `modemmanager` reports `failed`;
-  `polkit` and `user.cheip` failed as well; `postmarketos-zram-swap` is
-  `stopped` and `/proc/swaps` is empty.
+- Services/residual state: `modemmanager` and `polkit` are D-Bus
+  activated on demand and no longer start from the OpenRC default
+  runlevel; `rc-status --all` shows no failed service after the v36 boot.
+  `user.cheip` exits with status 255 (`XDG_RUNTIME_DIR unset`) when it
+  is started as part of an SSH login; it is an SSH-session artifact, not a
+  boot failure. `postmarketos-zram-swap` reports `stopped` because
+  `cheip-shell` configures `zram0` itself; `/proc/swaps` lists
+  `/dev/zram0` (1 GiB, priority 100). A 6-minute delay before SSH answered
+  was seen once in v35 and did not reproduce (21 s in v35b, 27 s in v36).
 - DCS readback works since v25 (patch 0004): 0x04 returns the
   long-response payload `80 81 5d` and 0x0A returns `0x9c`. The stock
   `compare_id` expects `00 80 00` for 0x04 and the reason this panel
@@ -332,8 +380,8 @@ lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
 The full Cheip OS install was run on the test phone: `boot.img` to
 `boot` and `xiaomi-angelican.img` to `userdata`, as in `install.json`.
 That replaced Android with Cheip OS and the phone booted to the UI menu
-(v35). It is a test build, not a release; `device.json` has no `tested`
-version.
+(v35 and v36). It is a test build, not a release; `device.json` has no
+`tested` version.
 
 Before flashing anything, save the official MIUI fastboot ROM for
 `angelican_eea` (V12.0.14.0.QCSEUXM) and check its MD5
@@ -357,7 +405,7 @@ back to Android.
    ```
 
    Use the repacked `boot.img` from `build.sh` (`boot-cheip.img`, see
-   `PROGRESS.md` v35 and `mainline/README.md`); the raw pmbootstrap
+   `PROGRESS.md` v36 and `mainline/README.md`); the raw pmbootstrap
    `boot.img` does not boot.
    The boot image contains the pmOS initramfs and the `pmos_boot_uuid` /
    `pmos_root_uuid` of the flashed rootfs image.
@@ -398,19 +446,32 @@ The same hash is in `mainline/APKBUILD` for the package source. The script
 checks the hash on a temporary file and only then moves it into the cache,
 so a cut download never stays in the cache.
 
-The kernel config embeds one firmware file through `CONFIG_EXTRA_FIRMWARE`:
-`rogue_22.87.104.18_v1.fw` (PowerVR GE8320). It is proprietary and not in
-this repository. `build.sh` takes it from `$FW/rogue_22.87.104.18_v1.fw`
-(or `$FW/powervr/rogue_22.87.104.18_v1.fw`), or from
+The kernel config embeds two firmware files through
+`CONFIG_EXTRA_FIRMWARE`: `powervr/rogue_22.87.104.18_v1.fw` (PowerVR
+GE8320) and `chipone_firmware.bin` (stock touch firmware, copied from
+`chipone-tddi-truly.bin`). Both are proprietary and not in this
+repository. `build.sh` takes the PowerVR file from
+`$FW/rogue_22.87.104.18_v1.fw` (or
+`$FW/powervr/rogue_22.87.104.18_v1.fw`), or from
 `~/CheipOS/angelican/mainline-kernel/firmware/powervr/` when `FW` is not
-set, checks its SHA-512
+set, and checks its SHA-512
 
 ```
 f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c
 ```
 
-and copies it next to the kernel APKBUILD. `mainline/APKBUILD` checks the
-same hash again in `prepare()` and stops if the file is missing or wrong.
+It takes the touch firmware from `$CNS_DIR/chipone-tddi-truly.bin` or
+`~/CheipOS/angelican/firmware-stock/chipone-tddi-truly.bin`, checks its
+SHA-512
+
+```
+9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1
+```
+
+and copies it next to the kernel APKBUILD as `chipone_firmware.bin`.
+`mainline/APKBUILD` checks both hashes again in `prepare()`, copies them
+to `firmware/` in the kernel tree and stops if a file is missing or
+wrong.
 
 The downstream 4.9 kernel (`kernel/APKBUILD`) still pins
 `steftim/kernel_xiaomi_angelican` commit

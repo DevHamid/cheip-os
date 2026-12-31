@@ -32,6 +32,9 @@ _KERNEL_TAR="linux-xiaomi-angelican-mainline-$_KERNEL_COMMIT.tar.gz"
 
 _FW_NAME="rogue_22.87.104.18_v1.fw"
 _FW_SHA512="f01a4708439c407cbf7704cc4a3f2bdd1ed95c576842e44d8b62d6606d8a4bd5eb57b52b044b6200a166e38b8c27ecd2b91f2f0f4fbdcc279d4f7e015d2ac13c"
+_TFW_SRC="chipone-tddi-truly.bin"
+_TFW_NAME="chipone_firmware.bin"
+_TFW_SHA512="9932caa19defb288b1d19d3bc03d9b2d3bc0b8e185f1abe59d4a369ebb7ea12c8a95f39de01fdcdf4d517505f2f7c7fc63dcdea8b6ca970c5f4e0d23e7cc7df1"
 
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cheip-xiaomi-angelican"
 mkdir -p "$CACHE"
@@ -129,6 +132,23 @@ _copy_cns soc1_0_ram_wifi_1_1_hdr.bin ff05c50e10b44d83085e1ed3b2cd48d941b821fa7a
 _copy_cns soc1_0_ram_mcu_1_1_hdr.bin 374fd2fd65c81748a004b0e90c3310035f64ad092a01715eb8e054f58cc9eba7d64052698b857f25b9a80426b57cda797a27995010a62b292ebc1cf75d1245ed
 _copy_cns soc1_0_patch_mcu_1_1_hdr.bin 85ddeb22ed43d77ea5dcd574a0e9db12a9fd43aace40de3196f4b435b3673f6261f8704400c1bca063e16de9668bc2970620d1dd5ebdf311248a06cf77936783
 _copy_cns WIFI_RAM_CODE_soc1_0_1_1.bin 83f8738f5166cf30778772efaa9c74d3f8df07d6bce98ed4f2244b98be23444878cf171c7805a8c8841390158a426f666b1269855c07ada1e32b4d7f2113e15e
+
+# Touch firmware: stock chipone-tddi-truly.bin, copied as
+# chipone_firmware.bin so CONFIG_EXTRA_FIRMWARE embeds it and the
+# initramfs probe loads it without the root filesystem.
+if [ -f "$CNS_DIR/$_TFW_SRC" ]; then
+	TFW_FILE="$CNS_DIR/$_TFW_SRC"
+elif [ -f "$HOME/CheipOS/angelican/firmware-stock/$_TFW_SRC" ]; then
+	TFW_FILE="$HOME/CheipOS/angelican/firmware-stock/$_TFW_SRC"
+else
+	echo "firmware not found: $_TFW_SRC (expected in $CNS_DIR or ~/CheipOS/angelican/firmware-stock)" >&2
+	exit 1
+fi
+echo "$_TFW_SHA512  $TFW_FILE" | sha512sum -c - || {
+	echo "wrong SHA-512 for $TFW_FILE" >&2
+	exit 1
+}
+cp "$TFW_FILE" "$ML/$_TFW_NAME"
 
 # 2. postmarketOS device package (device-xiaomi-angelican)
 rm -rf "$A/device/testing/device-xiaomi-angelican"

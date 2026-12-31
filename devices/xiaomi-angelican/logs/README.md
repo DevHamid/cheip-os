@@ -181,3 +181,18 @@ Large dumps can make ADB drop for about a minute; wait and retry.
   `event2` touch device, shell on the software renderer, governor
   `performance`; `modemmanager`/`polkit`/`user.cheip` failed,
   `postmarketos-zram-swap` stopped.
+
+## v36-cheip (2026-12-31)
+
+- `v36-cheip/flash-v36.log`: fastboot flash of `boot` (4.23 s) and
+  `userdata` (91.56 s) and `fastboot reboot` at 12:41:31 UTC.
+- `v36-cheip/ssh-boot-01.txt`: uname, uptime, `/proc/swaps`, zram log,
+  input devices, IRQ 15, `rc-status --all` after the v36 boot.
+- `v36-cheip/ssh-dmesg-touch.txt`: chipone-tddi initramfs firmware load
+  (firmware 0231, "Start device successfully" at 5.849 s) and rootfs
+  mount at 6.787 s.
+- `v36-cheip/ssh-state-01.txt`: CPU governor, software renderer log,
+  zram compressor, processes and service state.
+- `v36-cheip/build-v36.log`: pmbootstrap build of the final v36 image
+  (13:30 to 13:32 UTC, exit 0).
+- Raw logs stay outside the repository (they contain device data).

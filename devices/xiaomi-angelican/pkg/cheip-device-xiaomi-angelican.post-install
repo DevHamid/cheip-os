@@ -1,7 +1,16 @@
 #!/bin/sh
-# Enable the CPU governor and touch rebind services in the default runlevel
+# Enable the CPU governor service in the default runlevel
 # (OpenRC equivalent of a device-xiaomi-angelican unit; no upstream systemd
 # units to port).
+rc-update -q del angelican-cpu-governor boot 2>/dev/null || true
 rc-update -q add angelican-cpu-governor default 2>/dev/null || true
-rc-update -q add angelican-touch-rebind default 2>/dev/null || true
+# polkit and ModemManager are D-Bus activated on demand (NetworkManager's
+# first query starts both). Starting them from OpenRC as well races with
+# that activation: the OpenRC instances lose the D-Bus name, respawn and
+# end up "failed" while the activated daemons keep running.
+rc-update -q del polkit default 2>/dev/null || true
+rc-update -q del modemmanager default 2>/dev/null || true
+# The touch firmware is embedded in the kernel (CONFIG_EXTRA_FIRMWARE), so
+# the rebind service is no longer used.
+rc-update -q del angelican-touch-rebind default 2>/dev/null || true
 exit 0
