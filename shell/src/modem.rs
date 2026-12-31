@@ -135,7 +135,9 @@ pub fn status_from(kv: &HashMap<String, String>) -> Status {
         tech: (1..=4).filter_map(|i| kv.get(&format!("modem.generic.access-technologies.value[{i}]"))).filter(|v| *v != "--").cloned().collect::<Vec<_>>().join(","),
         lock: {
             let l = get("modem.generic.unlock-required");
-            if l == "none" { String::new() } else { l }
+            // the second PIN only protects a few settings of the card: with it
+            // still closed the SIM works, so it is no lock
+            if matches!(l.as_str(), "none" | "sim-pin2" | "sim-puk2") { String::new() } else { l }
         },
         retries: (1..=6)
             .filter_map(|i| kv.get(&format!("modem.generic.unlock-retries.value[{i}]")))
@@ -409,6 +411,8 @@ modem.3gpp.operator-name                     : TIM";
 
     #[test]
     fn modem_status() {
+        let lock = |l: &str| status_from(&parse_kv(&format!("modem.generic.unlock-required : {l}"))).lock;
+        assert_eq!((lock("none").as_str(), lock("sim-pin").as_str(), lock("sim-pin2").as_str()), ("", "sim-pin", ""));
         let s = status_from(&parse_kv(MODEM));
         assert_eq!(s.operator, "TIM");
         assert_eq!(s.signal, 67);
