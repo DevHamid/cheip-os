@@ -386,7 +386,7 @@ fn end_call(ui: &AppWindow, st: &mut State) {
 fn store_incoming(ui: &AppWindow, st: &mut State, list: Vec<modem::Sms>) {
     let mut fresh = 0;
     for sms in list {
-        let ts = chrono::DateTime::parse_from_rfc3339(&sms.timestamp).map(|d| d.timestamp()).unwrap_or_else(|_| now_ts());
+        let ts = modem::sms_time(&sms.timestamp).unwrap_or_else(now_ts);
         let is_open = crate::store::same_number(&sms.number, &st.open_thread);
         let blocked = st.store.is_blocked(&sms.number);
         let added = st.store.add_message(Message { number: sms.number.clone(), text: sms.text.clone(), ts, outgoing: false, read: is_open, ..Default::default() });

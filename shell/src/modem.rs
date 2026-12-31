@@ -352,6 +352,15 @@ pub fn sms_from(path: &str, kv: &HashMap<String, String>) -> Sms {
     }
 }
 
+/// When an SMS was sent. ModemManager writes the time zone as short as it can,
+/// "+01": RFC 3339 wants "+01:00"
+pub fn sms_time(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let short = b.len() == 22 && matches!(b[19], b'+' | b'-');
+    let full = if short { format!("{s}:00") } else { s.to_string() };
+    chrono::DateTime::parse_from_rfc3339(&full).ok().map(|d| d.timestamp())
+}
+
 /// SMS ricevuti completi presenti nel modem
 pub fn received_sms() -> Vec<Sms> {
     let Some(list) = mmcli(&["-m", "any", "--messaging-list-sms"]) else { return vec![] };
@@ -439,6 +448,18 @@ modem.3gpp.operator-name                     : TIM";
         assert_eq!(s.text, "Ci vediamo alle 8 : ok");
         assert!(!s.outgoing);
         assert_eq!(sms_create_arg("+39 333-1", "l'ora"), "--messaging-create-sms=text='l\u{2019}ora',number='+393331'");
+    }
+
+    #[test]
+    fn sms_time_zones() {
+        let t = Some(1798689706);
+        assert_eq!(sms_time("2026-12-31T05:01:46+01"), t);
+        assert_eq!(sms_time("2026-12-31T05:01:46+01:00"), t);
+        assert_eq!(sms_time("2026-12-31T04:01:46Z"), t);
+        assert_eq!(sms_time("2026-12-31T09:31:46+05:30"), t);
+        assert_eq!(sms_time("2026-12-30T23:01:46-05"), t);
+        assert_eq!(sms_time(""), None);
+        assert_eq!(sms_time("--"), None);
     }
 
     #[test]
