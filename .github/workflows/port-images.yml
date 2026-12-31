@@ -1,8 +1,6 @@
 # One-click images for the ported devices that install with fastboot:
 # boot.img and the system image of each, built from this release's shell
 # and the device's own folder, put in the pre-release "ports".
-# Each device gets the shell of its own arch (device.json): aarch64 or x86.
-# A device flashed with Odin (samsung-santos10wifi) gets its .tar.md5 instead.
 # The porters try them before the installer offers them to everyone.
 #
 # By hand (Actions, Port images, Run workflow), after a release is out.
@@ -13,7 +11,24 @@ on:
     inputs:
       devices:
         description: "Devices, separated by spaces"
-        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+        default: "xiaomi-wayne"
+      ui:
+        description: "cheip = full UI; none = console only (bring-up: no gst/webkit, so no libxml2)"
+        type: choice
+        options: [cheip, none]
+        default: cheip
+      runner:
+        description: "Runner for the image job. ubuntu-24.04-arm builds natively, so pmbootstrap needs no x86_64 packages - use it when the x86_64 side of Alpine is mid-rebuild"
+        type: choice
+        options: [ubuntu-24.04, ubuntu-24.04-arm]
+        default: ubuntu-24.04
+
+# Avoid overlapping duplicate image builds on the same branch/input set.
+# A newer run supersedes an older one; retaining both would compile the same
+# kernel and contend on the rolling release assets.
+concurrency:
+  group: port-images-${{ github.ref }}-${{ inputs.devices }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -28,9 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.m.outputs.list }}
-      arches: ${{ steps.m.outputs.arches }}
     steps:
-      - uses: actions/checkout@v4
       - id: m
         env:
           DEVS: ${{ inputs.devices }}
@@ -38,62 +51,56 @@ jobs:
           # only plain codenames
           list=$(printf '%s\n' $DEVS | grep -E '^[a-z0-9-]+$' | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
           echo "list=$list" >> "$GITHUB_OUTPUT"
-          # the shells to build: one per arch among the devices (aarch64
-          # when device.json says nothing; a missing device fails in image)
-          arches=$(python3 - "$list" <<'PY'
-          import json, os, sys
-          arches = set()
-          for d in json.loads(sys.argv[1]):
-              f = f"devices/{d}/device.json"
-              arches.add(json.load(open(f)).get("arch", "aarch64") if os.path.isfile(f) else "aarch64")
-          print(json.dumps(sorted(a for a in arches if a in ("aarch64", "x86")) or ["aarch64"]))
-          PY
-          )
-          echo "arches=$arches" >> "$GITHUB_OUTPUT"
 
-  shell:
-    needs: matrix
+  shell-aarch64:
+    # The console variant does not ship the shell, so building it would only
+    # delay the image and add a way for the run to fail. It also blocked the
+    # image job outright: `needs: shell-aarch64` made every ui=none build wait
+    # for a 13+ minute Rust compile it never uses.
+    if: inputs.ui != 'none'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: ${{ fromJson(needs.matrix.outputs.arches) }}
     env:
-      CHEIP_ARCH: ${{ matrix.arch }}
-      # Skia on 64-bit phones, as in the updates
-      CHEIP_FEATURES: ${{ matrix.arch == 'aarch64' && 'device-skia' || 'device' }}
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device-skia
     steps:
       - uses: actions/checkout@v4
       - name: Version
         run: |
           VER="$(tr -d ' \n' < RELEASE)"
           sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
-      - name: Alpine edge sysroot
+      - name: Alpine edge aarch64 sysroot
         run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.arch == 'x86' && 'i686-unknown-linux-musl' || 'aarch64-unknown-linux-musl' }}
+          targets: aarch64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
         with:
           # fresh caches after the Ubuntu 26.04 runs left broken ones (10/12)
           prefix-key: v2-u2404
           workspaces: shell
-          shared-key: ${{ matrix.arch == 'aarch64' && 'aarch64-skia' || 'x86-release' }}
+          shared-key: aarch64-release
       - name: Build
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
-        run: sh scripts/cross-shell.sh sysroot "cheip-shell-$CHEIP_ARCH" strip
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
       - uses: actions/upload-artifact@v4
         with:
-          name: port-shell-${{ matrix.arch }}
-          path: cheip-shell-${{ matrix.arch }}
+          name: port-shell-aarch64
+          path: cheip-shell-aarch64
           retention-days: 3
 
   image:
-    needs: [matrix, shell]
-    runs-on: ubuntu-24.04
+    needs: [matrix, shell-aarch64]
+    # `always()` so a skipped shell-aarch64 (ui=none) does not skip the image;
+    # the matrix result still gates it, so a broken device list fails loudly.
+    if: always() && !cancelled() && needs.matrix.result == 'success'
+    # ubuntu-24.04-arm builds aarch64 natively: pmbootstrap then needs no
+    # x86_64 packages at all, which is what breaks the full-UI lane whenever
+    # Alpine's x86_64 side is mid-rebuild (so:libxml2.so.2, gst-plugins-bad,
+    # librsvg). The console lane works on either runner.
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -103,13 +110,12 @@ jobs:
       DEV: ${{ matrix.device }}
     steps:
       - uses: actions/checkout@v4
-      - name: Arch
-        run: |
-          test -f "devices/$DEV/device.json" || { echo "::error::no devices/$DEV"; exit 1; }
-          echo "ARCH=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("arch", "aarch64"))' "devices/$DEV/device.json")" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
+        # nothing to download in the console variant, and asking for a missing
+        # artifact is a hard failure
+        if: inputs.ui != 'none'
         with:
-          name: port-shell-${{ env.ARCH }}
+          name: port-shell-aarch64
           path: prebuilt/
       - name: Version and the shell in the source
         env:
@@ -122,8 +128,8 @@ jobs:
           sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
           sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
           (cd shell && cargo metadata --format-version 1 > /dev/null)
-          chmod 755 "prebuilt/cheip-shell-$ARCH" && git add -f "prebuilt/cheip-shell-$ARCH"
-          if gh release download shell-dev -p "cheip-calls-$ARCH.tar.gz" -p "cheip-calls-$ARCH.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c "cheip-calls-$ARCH.tar.gz.sha256"); then git add -f "prebuilt/cheip-calls-$ARCH.tar.gz"; else echo "::warning::no call engine for $ARCH"; fi
+          chmod 755 prebuilt/cheip-shell-aarch64 && git add -f prebuilt/cheip-shell-aarch64
+          if gh release download shell-dev -p "cheip-calls-aarch64.tar.gz" -p "cheip-calls-aarch64.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c cheip-calls-aarch64.tar.gz.sha256); then git add -f prebuilt/cheip-calls-aarch64.tar.gz; else echo "::warning::no call engine for aarch64"; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
       - name: pmbootstrap
         run: |
@@ -131,6 +137,9 @@ jobs:
           sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
           git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
           python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+          # log the commit: pmbootstrap is cloned from master, so when a build
+          # breaks with no change of ours, this line is the first suspect
+          echo "pmbootstrap $(git -C "$HOME/pmbootstrap" rev-parse --short HEAD)"
           mkdir -p "$HOME/.local/bin"
           ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -139,8 +148,102 @@ jobs:
           yes "" | pmbootstrap init || true
           pmbootstrap config user cheip
           pmbootstrap config hostname cheip-os
+          # The chroot cache outlives a channel change: a 'native' chroot built for
+          # systemd-edge is rejected when the config says edge (and vice versa), and
+          # the run dies in 'pmbootstrap checksum'. Let pmbootstrap zap the stale one
+          # and rebuild, instead of failing the whole image build.
+          pmbootstrap config auto_zap_misconfigured_chroots yes
+          # Pin pmaports to the commit the device initramfs patches were rerolled
+          # against (rerolled clean on 86fd37f5 2026-12-27). Without a pin, upstream main moving between runs invalidates
+          # the patch series and the build fails (the 2026-12-26 reroll). Bump
+          # APORTS_PIN together with devices/xiaomi-wayne/initramfs/*.patch.
+          APORTS_PIN=86fd37f5fdd1892995514042d45a523c3bb11c00
+          APORTS_DIR="$(pmbootstrap config aports)"
+          if [ -d "$APORTS_DIR/.git" ]; then
+            git -C "$APORTS_DIR" fetch --depth 1 origin "$APORTS_PIN" \
+              && git -C "$APORTS_DIR" checkout --detach "$APORTS_PIN" \
+              || { echo "::error::could not pin pmaports to $APORTS_PIN"; exit 1; }
+            echo "pmaports pinned to $(git -C "$APORTS_DIR" rev-parse --short HEAD)"
+          fi
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      # Compiler cache kept between runs. The kernel package is built with
+      # --force every run (see build.sh: without it a stale package silently
+      # ships the old code), which means a full ~25 minute kernel compile each
+      # time. ccache makes that full rebuild cheap: unchanged translation units
+      # are cache hits, and only edited files recompile. release.yml already
+      # caches ccache; this lane did not, so it paid full price every run.
+      # aarch64 is the target arch here; the x86_64 entry is kept because
+      # pmbootstrap also compiles host-side helpers inside that chroot.
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK }}/cache_ccache_aarch64
+            ${{ env.WORK }}/cache_ccache_x86_64
+          key: ccache-${{ env.DEV }}-${{ github.run_id }}
+          restore-keys: ccache-${{ env.DEV }}-
+      # actions/cache restores files as the runner user, but the compile runs
+      # as 'pmos' inside the chroot: without this the first ccache write dies
+      # with "failed to create temporary file ... Permission denied" and takes
+      # the whole kernel build with it (scripts/mod/devicetable-offsets.s).
+      - name: Fix ccache ownership
+        run: |
+          for d in "$WORK"/cache_ccache_aarch64 "$WORK"/cache_ccache_x86_64; do
+            [ -d "$d" ] && sudo chmod -R a+rwX "$d" && echo "::notice::ccache ready: $(sudo du -sh "$d" | cut -f1) in $(basename "$d")"
+          done
+          true
+      # Packages already built for this device (the 45-minute kernel above all)
+      # are kept between runs: a retry after an unrelated failure must not pay
+      # for the kernel again.
+      - name: Cache built packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK }}/packages
+          key: ports-pkgs-${{ env.DEV }}-${{ github.run_id }}
+          restore-keys: ports-pkgs-${{ env.DEV }}-
+      # The kernel source tarball, fetched from codeload.github.com. That host
+      # rate-limits anonymous downloads with "429 Too Many Requests" when many
+      # workers pull the same 200 MB tag at once (seen 2026-12-16, run
+      # 49712022334). The tarball is identical for every run of this branch, so
+      # cache it: one download, reused by every retry and every worker.
+      - name: Cache the kernel source tarball
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK }}/cache_distfiles
+          key: port-distfiles-${{ env.DEV }}-${{ hashFiles('devices/**/device.json', 'RELEASE') }}
+          restore-keys: port-distfiles-${{ env.DEV }}-
+      # A cached package index is only usable if it was signed with the key this
+      # run trusts. Without CHEIP_APK_KEY every run invents a throwaway key, so
+      # the cache poisons itself: apk then refuses the local repository with
+      # "BAD signature" and the whole build dies before it starts (seen
+      # 2026-12-15, run 49612994729). Compare a fingerprint and drop the cache
+      # instead of shipping a broken build.
+      - name: Drop a package cache we cannot trust
+        run: |
+          PUBFP=$(sha256sum keys/cheip-os.rsa.pub | awk '{print $1}')
+          # The dir is owned by the build uid (12345) so abuild can write to it,
+          # which means the runner cannot touch it: every read, test and delete
+          # below needs sudo, or a restored cache makes this step itself fail
+          # with "Permission denied" (seen 2026-12-16, run 49713701478).
+          if [ -z "${CHEIP_APK_KEY:-}" ]; then
+            echo "::warning::CHEIP_APK_KEY is not set: throwaway key this run, so the cached packages are unusable"
+            sudo rm -rf "$WORK/packages"
+          elif ! sudo test -f "$WORK/packages/.key-fingerprint"; then
+            echo "::warning::cached packages carry no key fingerprint (unknown provenance): dropping them"
+            sudo rm -rf "$WORK/packages"
+          elif [ "$(sudo cat "$WORK/packages/.key-fingerprint")" != "$PUBFP" ]; then
+            echo "::warning::cached packages were signed with a different key: dropping them"
+            sudo rm -rf "$WORK/packages"
+          fi
+          sudo mkdir -p "$WORK/packages"
+          printf '%s\n' "$PUBFP" > /tmp/pubfp
+          # Write the fingerprint through sudo, then hand the tree to abuild's
+          # uid. Order matters: chown first and this write dies, write first as
+          # the runner user and a 12345-owned dir from a prior run blocks it.
+          sudo cp /tmp/pubfp "$WORK/packages/.key-fingerprint"
+          sudo chown -R 12345:12345 "$WORK/packages"
+          echo "package cache key fingerprint: $PUBFP"
       - name: Signing key
         run: |
           mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
@@ -157,6 +260,7 @@ jobs:
           chmod 600 "$WORK/config_abuild/cheip-os.rsa"
           sudo chown -R 12345:12345 "$WORK/config_abuild"
       - name: Cheip OS packages
+        if: inputs.ui != 'none'
         run: |
           mkdir -p "$APORTS/cheip"
           cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
@@ -177,11 +281,24 @@ jobs:
           ls "$APORTS/device/testing" | grep -E "$PMDEV|sm8150|sdm660|sdm845" || true
           pmbootstrap config device "$PMDEV" || { tail -n 40 "$WORK/log.txt"; exit 1; }
           pmbootstrap config ui cheip
+          # abuild runs as uid 12345 inside the chroot but writes the finished
+          # .apk to this host directory. If the directory is owned by root (or
+          # by the runner user) the compile succeeds and then dies on the last
+          # line: "can't create ...apk: Permission denied" — after the full
+          # 60 MB package build. Own it before starting, like config_abuild.
+          sudo mkdir -p "$WORK/packages"
+          sudo chown -R 12345:12345 "$WORK/packages"
           for pk in cheip-shell postmarketos-ui-cheip $EXTRA; do
             pmbootstrap checksum "$pk" || { echo "::error::checksum $pk"; tail -n 60 "$WORK/log.txt"; exit 1; }
           done
-          # a mirror that fails once is tried again
-          pmbootstrap build --arch "$ARCH" cheip-shell postmarketos-ui-cheip $EXTRA || { sleep 60; pmbootstrap build --arch "$ARCH" cheip-shell postmarketos-ui-cheip $EXTRA; } || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          # a mirror that fails once is tried again. --force is required for the
+          # same reason build.sh forces the device package: the restored
+          # $WORK/packages cache has this release's cheip-shell-<ver>-r0.apk
+          # from an earlier run (RELEASE did not change), pmbootstrap reports
+          # "up to date" and the image silently ships the OLD shell binary.
+          # Seen 2026-12-29: the 0.6.46 image carried a Dec 26 shell without
+          # the hotspot / torch / dual-SIM / Bluetooth fixes already in main.
+          pmbootstrap build --force --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA || { sleep 60; pmbootstrap build --force --arch aarch64 cheip-shell postmarketos-ui-cheip $EXTRA; } || { tail -n 120 "$WORK/log.txt"; exit 1; }
       - name: Device kernel and image
         run: |
           set -x
@@ -194,20 +311,14 @@ jobs:
               printf '#!/bin/sh\nif [ "$1" = "-y" ] && [ "$2" = "install" ]; then pmbootstrap -y build --force --arch aarch64 linux-postmarketos-qcom-sm8150 || exit 1; fi\nexec pmbootstrap "$@"\n' > /tmp/pmb && chmod +x /tmp/pmb
               PMB=/tmp/pmb CHEIP_OUT="$PWD/out" sh devices/lg-mh2lm/build.sh || { tail -n 150 "$WORK/log.txt"; exit 1; }
               ;;
-            samsung-santos10wifi)
-              # flashed with Odin: its build.sh installs, exports and packs
-              # boot.img and system.img into a .tar.md5 for the AP slot
-              CHEIP_INSTALL_PASSWORD="$PMOS_PASSWORD" sh "devices/$DEV/build.sh" "$APORTS" "$PWD" odin || { tail -n 150 "$WORK/log.txt"; exit 1; }
-              mv cheip-santos10wifi.tar.md5 "out/$DEV.tar.md5"
-              ;;
             *)
               if [ -f "devices/$DEV/build.sh" ]; then
-                sh "devices/$DEV/build.sh" "$APORTS" "$PWD" || { tail -n 150 "$WORK/log.txt"; exit 1; }
-                pmbootstrap config ui cheip
+                sh "devices/$DEV/build.sh" "$APORTS" "$PWD" || { sh tools/show-build-error.sh "$WORK/log.txt" || tail -n 150 "$WORK/log.txt"; exit 1; }
+                pmbootstrap config ui "${{ inputs.ui }}"
               fi
               ADD=""
               [ -n "$EXTRA" ] && ADD="--add $EXTRA"
-              pmbootstrap -y install --zap --password "$PMOS_PASSWORD" $ADD || { tail -n 150 "$WORK/log.txt"; exit 1; }
+              pmbootstrap -y install --zap --password "$PMOS_PASSWORD" $ADD || { sh tools/show-build-error.sh "$WORK/log.txt" || tail -n 150 "$WORK/log.txt"; exit 1; }
               EXP=$(mktemp -d)
               pmbootstrap export "$EXP"
               cp -L "$EXP/boot.img" "out/boot.img"
@@ -220,24 +331,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd out
-          gh release view ports >/dev/null 2>&1 || gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147."
-          if [ -f "$DEV.tar.md5" ]; then
-            # an Odin device: one package, no pieces for the one-click
-            # installer (it flashes with fastboot only)
-            xz -T0 -6 "$DEV.tar.md5"
-            sha256sum "$DEV.tar.md5.xz" > "$DEV.sha256"
-            cat "$DEV.sha256"
-            echo "$VER" > "$DEV.version"
-            gh release upload ports "$DEV.tar.md5.xz" "$DEV.sha256" "$DEV.version" --clobber
-            echo "::notice::$DEV Odin package ($VER) in the release ports"
-            exit 0
-          fi
+          # A 502 from the release API at the last step of a 45-minute build
+          # threw that build away (run 49773650461). Retry the API calls; they
+          # are idempotent with --clobber.
+          retry() {
+            n=1
+            while [ "$n" -le 5 ]; do
+              "$@" && return 0
+              echo "::warning::attempt $n failed: $*"
+              n=$((n + 1))
+              sleep $((n * 10))
+            done
+            return 1
+          }
           cp -L boot.img "$DEV-boot.img"
           xz -T0 -6 -c "$(readlink -f "$DEV.img")" > "$DEV.img.xz"
           sha256sum "$DEV-boot.img" "$DEV.img.xz" > "$DEV.sha256"
           cat "$DEV.sha256"
-          # their own pre-release "ports" (made above), always the latest images:
-          # it does not wait for the version's release, the installer links stay the same
+          # their own pre-release "ports", always the latest images: it does
+          # not wait for the version's release, the installer links stay the same
+          gh release view ports >/dev/null 2>&1 || retry gh release create ports --prerelease --target main --title "Port images (testing)" --notes "Images of the ported devices for their porters to try. Not for everyone yet: the installer offers them once tested. First password: 147147."
           echo "$VER" > "$DEV.version"
           # the image in pieces for the one-click installer (the browser gets
           # them through the bot's worker, which adds what GitHub lacks: CORS)
@@ -253,7 +366,31 @@ jobs:
           m["boot"] = {"file": f"{dev}-boot.img", "size": os.path.getsize(f"{dev}-boot.img")}
           json.dump(m, open(f"{dev}-manifest.json", "w"), indent=1)
           PY
-          gh release upload ports "$DEV-boot.img" "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
+          retry gh release upload ports "$DEV-boot.img" "$DEV.img.xz" "$DEV.sha256" "$DEV.version" $DEV-[0-9][0-9][0-9][0-9].gz --clobber
           # the manifest last: an installer never sees pieces that are not there yet
-          gh release upload ports "$DEV-manifest.json" --clobber
+          retry gh release upload ports "$DEV-manifest.json" --clobber
           echo "::notice::$DEV images ($VER) in the release ports"
+      - name: Keep this run's boot image as a run artifact
+        # The release "ports" is a rolling pointer: every later run clobbers it.
+        # Verifying "the image" therefore verifies whatever ran most recently,
+        # not the run under test - and with workers dispatching their own builds
+        # the newest image is often not ours. That has already produced one
+        # wrong conclusion. A per-run artifact makes a verification pinned: the
+        # The per-run artifact must include the matched rootfs and manifest,
+        # not only boot.img. The rolling release is shared by concurrent workers
+        # and can have its chunks overwritten between upload and later download.
+        # Pinning boot + rootfs + manifest to this run prevents mixed generations.
+        # always(): the release upload above is a convenience, this artifact is
+        # the evidence. A 502 in the release step must not also discard the
+        # image a 45-minute build just produced.
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ env.DEV }}-${{ github.run_id }}
+          path: |
+            out/${{ env.DEV }}-boot.img
+            out/${{ env.DEV }}.img.xz
+            out/${{ env.DEV }}-manifest.json
+            out/${{ env.DEV }}.sha256
+          retention-days: 14
