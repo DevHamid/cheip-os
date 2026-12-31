@@ -368,8 +368,22 @@ pub struct Folder {
     pub apps: Vec<String>,
 }
 
+/// A starred radio station: enough to list and play it without the
+/// stations' directory
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+pub struct RadioStation {
+    pub name: String,
+    #[serde(default)]
+    pub sub: String,
+    pub url: String,
+    #[serde(default)]
+    pub logo: String,
+}
+
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Data {
+    #[serde(default)]
+    pub radio_favorites: Vec<RadioStation>,
     #[serde(default)]
     pub notes: Vec<Note>,
     #[serde(default)]
@@ -647,6 +661,17 @@ impl Store {
                     let _ = dir.sync_all();
                 }
             }
+        }
+    }
+
+    /// Stars a station, or takes the star away; the caller saves
+    pub fn toggle_radio_favorite(&mut self, s: RadioStation) {
+        let list = &mut self.data.radio_favorites;
+        match list.iter().position(|x| x.url == s.url && x.name == s.name) {
+            Some(i) => {
+                list.remove(i);
+            }
+            None => list.push(s),
         }
     }
 
@@ -1408,6 +1433,17 @@ mod tests {
         // old files: no checklist fields
         let d: Data = serde_json::from_str(r#"{"notes":[{"id":1,"title":"a","body":"b","pinned":false,"updated":1}]}"#).unwrap();
         assert!(!d.notes[0].checklist && d.notes[0].items.is_empty());
+    }
+
+    #[test]
+    fn radio_favorites_toggle_and_persist() {
+        let mut s = Store::memory(Data::default());
+        let a = RadioStation { name: "A".into(), url: "http://a".into(), ..Default::default() };
+        s.toggle_radio_favorite(a.clone());
+        let back: Data = serde_json::from_str(&serde_json::to_string(&s.data).unwrap()).unwrap();
+        assert_eq!(back.radio_favorites.len(), 1);
+        s.toggle_radio_favorite(a);
+        assert!(s.data.radio_favorites.is_empty());
     }
 
     #[test]
