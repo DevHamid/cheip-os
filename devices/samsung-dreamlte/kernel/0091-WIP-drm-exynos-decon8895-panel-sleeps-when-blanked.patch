@@ -1,0 +1,222 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zortald <10535561+zortald@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 20:49:00 +0000
+Subject: [PATCH 91/91] WIP: drm/exynos: decon8895: put the panel to sleep when
+ the backlight is blanked
+
+The shell turns the screen off with bl_power and leaves the CRTC on. The driver
+then only set the dimmest brightness: the panel, the DSI link and the scanout
+stayed on, 0.43 W with the screen "off". Send the panel to sleep instead.
+
+Without the panel there is no TE and no frame start interrupt, so a timer stands
+in for the vblank while something waits for one, or a commit made just after
+blanking times out.
+---
+ drivers/gpu/drm/exynos/exynos8895_drm_decon.c | 85 ++++++++++++++++++++++-----
+ 1 file changed, 70 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/gpu/drm/exynos/exynos8895_drm_decon.c b/drivers/gpu/drm/exynos/exynos8895_drm_decon.c
+index 61ca87956..483ed539b 100644
+--- a/drivers/gpu/drm/exynos/exynos8895_drm_decon.c
++++ b/drivers/gpu/drm/exynos/exynos8895_drm_decon.c
+@@ -10,7 +10,8 @@
+  * is left for later.
+  *
+  * The S6E3HA6 panel is driven through DCS commands sent by the DSI host: it
+- * sleeps while the CRTC is off, and its brightness is set through the AOR
++ * sleeps while the CRTC is off or the backlight is blanked (bl_power), and its
++ * brightness is set through the AOR
+  * (the share of each frame the pixels are dark), keeping the gamma curve the
+  * bootloader programmed. This is how the vendor driver dims at the lower
+  * brightness levels; above them it also switches gamma curves computed from
+@@ -22,6 +23,7 @@
+ #include <linux/component.h>
+ #include <linux/delay.h>
+ #include <linux/dma-mapping.h>
++#include <linux/hrtimer.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+@@ -94,6 +96,7 @@
+ #define DECON_WIN			5
+ #define DECON_IRQS			3
+ #define DECON_GAMMA_SIZE		256
++#define DECON_FRAME_NS			(NSEC_PER_SEC / 60)
+ 
+ struct decon8895_context {
+ 	struct device *dev;
+@@ -109,9 +112,13 @@ struct decon8895_context {
+ 	struct drm_connector connector;
+ 	int irqs[DECON_IRQS];
+ 	struct backlight_device *bl;
+-	/* serialises panel commands and panel_on */
++	/* serialises panel commands, panel_on and crtc_on */
+ 	struct mutex panel_lock;
+ 	bool panel_on;
++	bool crtc_on;
++	/* stands in for the panel's TE while the panel sleeps */
++	struct hrtimer vblank_timer;
++	bool vblank_on;
+ 	/* bootloader framebuffer, scanned out while the CRTC is off */
+ 	u32 boot_fb;
+ 	u32 boot_src_size;
+@@ -220,9 +227,9 @@ static void decon8895_panel_on(struct decon8895_context *ctx)
+ {
+ 	int ret = 0;
+ 
+-	mutex_lock(&ctx->panel_lock);
++	lockdep_assert_held(&ctx->panel_lock);
+ 	if (ctx->panel_on)
+-		goto out;
++		return;
+ 
+ 	decon8895_dcs(ctx, ret, MIPI_DCS_EXIT_SLEEP_MODE);
+ 	/* let the panel take at least one frame before showing it */
+@@ -234,18 +241,16 @@ static void decon8895_panel_on(struct decon8895_context *ctx)
+ 	decon8895_dcs(ctx, ret, S6E3HA6_KEY1, 0x5a, 0x5a);
+ 	if (ret)
+ 		dev_err(ctx->dev, "failed to turn the panel on: %d\n", ret);
+-	ctx->panel_on = true;
+-out:
+-	mutex_unlock(&ctx->panel_lock);
++	WRITE_ONCE(ctx->panel_on, true);
+ }
+ 
+ static void decon8895_panel_off(struct decon8895_context *ctx)
+ {
+ 	int ret = 0;
+ 
+-	mutex_lock(&ctx->panel_lock);
++	lockdep_assert_held(&ctx->panel_lock);
+ 	if (!ctx->panel_on)
+-		goto out;
++		return;
+ 
+ 	decon8895_dcs(ctx, ret, S6E3HA6_KEY1, 0xa5, 0xa5);
+ 	decon8895_dcs(ctx, ret, MIPI_DCS_SET_DISPLAY_OFF);
+@@ -253,21 +258,47 @@ static void decon8895_panel_off(struct decon8895_context *ctx)
+ 	decon8895_dcs(ctx, ret, S6E3HA6_KEY1, 0x5a, 0x5a);
+ 	if (ret)
+ 		dev_err(ctx->dev, "failed to turn the panel off: %d\n", ret);
++	WRITE_ONCE(ctx->panel_on, false);
++	/* a commit may be waiting for a frame that is not coming any more */
++	if (READ_ONCE(ctx->vblank_on))
++		hrtimer_start(&ctx->vblank_timer, DECON_FRAME_NS,
++			      HRTIMER_MODE_REL);
+ 	/* the panel needs this long before it may be woken up again */
+ 	msleep(120);
+-	ctx->panel_on = false;
+-out:
++}
++
++/* The panel is lit when the CRTC is on and the backlight is not blanked */
++static void decon8895_panel_update(struct decon8895_context *ctx)
++{
++	if (ctx->crtc_on && !backlight_is_blank(ctx->bl))
++		decon8895_panel_on(ctx);
++	else
++		decon8895_panel_off(ctx);
++}
++
++static void decon8895_set_crtc_on(struct decon8895_context *ctx, bool on)
++{
++	mutex_lock(&ctx->panel_lock);
++	ctx->crtc_on = on;
++	decon8895_panel_update(ctx);
+ 	mutex_unlock(&ctx->panel_lock);
+ }
+ 
+ static int decon8895_bl_update_status(struct backlight_device *bl)
+ {
+ 	struct decon8895_context *ctx = bl_get_data(bl);
++	bool was_on;
+ 	int ret = 0;
+ 
+ 	mutex_lock(&ctx->panel_lock);
+-	/* applied when the panel is turned on */
+-	if (ctx->panel_on)
++	was_on = ctx->panel_on;
++	/*
++	 * The dimmest brightness still shows a picture and keeps the panel and
++	 * the memory busy, so a blanked panel is put to sleep. Turning it on
++	 * applies the brightness.
++	 */
++	decon8895_panel_update(ctx);
++	if (was_on && ctx->panel_on)
+ 		ret = decon8895_panel_set_brightness(ctx,
+ 						     backlight_get_brightness(bl));
+ 	mutex_unlock(&ctx->panel_lock);
+@@ -281,12 +312,12 @@ static const struct backlight_ops decon8895_bl_ops = {
+ 
+ static void decon8895_atomic_enable(struct exynos_drm_crtc *crtc)
+ {
+-	decon8895_panel_on(crtc->ctx);
++	decon8895_set_crtc_on(crtc->ctx, true);
+ }
+ 
+ static void decon8895_atomic_disable(struct exynos_drm_crtc *crtc)
+ {
+-	decon8895_panel_off(crtc->ctx);
++	decon8895_set_crtc_on(crtc->ctx, false);
+ }
+ 
+ static int decon8895_atomic_check(struct exynos_drm_crtc *crtc,
+@@ -318,6 +349,20 @@ static int decon8895_atomic_check(struct exynos_drm_crtc *crtc,
+ 	return 0;
+ }
+ 
++static enum hrtimer_restart decon8895_vblank_timer(struct hrtimer *timer)
++{
++	struct decon8895_context *ctx = container_of(timer, struct decon8895_context,
++						     vblank_timer);
++
++	if (READ_ONCE(ctx->panel_on) || !READ_ONCE(ctx->vblank_on))
++		return HRTIMER_NORESTART;
++
++	drm_crtc_handle_vblank(&ctx->crtc->base);
++	hrtimer_forward_now(timer, DECON_FRAME_NS);
++
++	return HRTIMER_RESTART;
++}
++
+ static int decon8895_enable_vblank(struct exynos_drm_crtc *crtc)
+ {
+ 	struct decon8895_context *ctx = crtc->ctx;
+@@ -326,6 +371,11 @@ static int decon8895_enable_vblank(struct exynos_drm_crtc *crtc)
+ 	for (i = 0; i < DECON_IRQS; i++)
+ 		enable_irq(ctx->irqs[i]);
+ 
++	WRITE_ONCE(ctx->vblank_on, true);
++	if (!READ_ONCE(ctx->panel_on))
++		hrtimer_start(&ctx->vblank_timer, DECON_FRAME_NS,
++			      HRTIMER_MODE_REL);
++
+ 	return 0;
+ }
+ 
+@@ -334,6 +384,7 @@ static void decon8895_disable_vblank(struct exynos_drm_crtc *crtc)
+ 	struct decon8895_context *ctx = crtc->ctx;
+ 	int i;
+ 
++	WRITE_ONCE(ctx->vblank_on, false);
+ 	for (i = 0; i < DECON_IRQS; i++)
+ 		disable_irq_nosync(ctx->irqs[i]);
+ }
+@@ -502,6 +553,7 @@ static void decon8895_unbind(struct device *dev, struct device *master,
+ 	struct decon8895_context *ctx = dev_get_drvdata(dev);
+ 
+ 	decon8895_disable_plane(ctx->crtc, &ctx->plane);
++	hrtimer_cancel(&ctx->vblank_timer);
+ 	exynos_drm_unregister_dma(ctx->drm, dev, &ctx->dma_priv);
+ }
+ 
+@@ -588,6 +640,9 @@ static int decon8895_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 	ctx->panel_on = true;
++	ctx->crtc_on = true;
++	hrtimer_setup(&ctx->vblank_timer, decon8895_vblank_timer,
++		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 
+ 	ctx->bl = devm_backlight_device_register(dev, "panel", dev, ctx,
+ 						 &decon8895_bl_ops, &props);
