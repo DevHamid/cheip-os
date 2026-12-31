@@ -1,0 +1,274 @@
+#!/usr/bin/python3
+"""Lumia: finish what Nokia's modem firmware leaves to Windows.
+
+After a start the modem finds the SIM but does not use it ("detected") until
+somebody opens the provisioning session and confirms the subscription. It also
+still knows the internet settings (APN) of the last operator the phone had
+under Windows, and an LTE network turns it away with those. This program
+does, with the radio off:
+
+  1. open the session with the USIM, confirm the subscription (steps 1 found
+     for the Lumia 930 by Tetovsk1, devices/nokia-martini)
+  2. put the APN of this SIM's operator in the modem's first profile: from the
+     saved mobile connection, or by the operator code on the card
+  3. prefer data over calls when it picks a network: the default gives up LTE
+     where there is no 2G/3G for calls (found on the Lumia 636 by ozero)
+
+and then switches the radio on, except with --radio-off. It never enters a
+PIN, never prints a number of the card, and the modem forgets the settings at
+the next start (rmtfs keeps its storage read-only).
+
+Exit codes: 0 SIM ready, 1 failed, 2 no SIM, 3 the SIM wants its PIN.
+"""
+import argparse
+import configparser
+import glob
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+DEVICE = "/dev/wwan0qmi0"
+CONNECTIONS = "/etc/NetworkManager/system-connections"
+PROVIDERS = "/usr/share/mobile-broadband-provider-info/serviceproviders.xml"
+
+
+def log(*a):
+    print("sim:", *a, flush=True)
+
+
+def saved_apn(folder=CONNECTIONS):
+    """The APN of the saved mobile connection, the shell's own one first"""
+    found = []
+    for path in sorted(glob.glob(os.path.join(folder, "*"))):
+        c = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            c.read(path, encoding="utf-8")
+        except (configparser.Error, UnicodeDecodeError, OSError):
+            continue
+        if c.get("connection", "type", fallback="") == "gsm" and c.get("gsm", "apn", fallback=""):
+            found.append((c.get("connection", "id", fallback="") != "Mobile data", c["gsm"]["apn"]))
+    return min(found)[1] if found else ""
+
+
+def operator(imsi, ad):
+    """(MCC, MNC) from the card's IMSI and administrative data files, raw"""
+    digits = "".join(f"{b & 15:x}{b >> 4:x}" for b in imsi[1:1 + imsi[0]])[1:] if imsi else ""
+    n = ad[3] if len(ad) > 3 and ad[3] in (2, 3) else 2
+    code = digits[:3 + n]
+    return (code[:3], code[3:]) if re.fullmatch(r"\d{5,6}", code) else None
+
+
+def provider_apn(code, path=PROVIDERS):
+    """The first APN for the internet of this operator"""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return ""
+    mcc, mnc = code
+    for gsm in root.iter("gsm"):
+        if not any(n.get("mcc") == mcc and (n.get("mnc") or "").lstrip("0") == mnc.lstrip("0") for n in gsm.iter("network-id")):
+            continue
+        apns = gsm.findall("apn")
+        best = [a for a in apns if any(u.get("type") == "internet" for u in a.iter("usage"))] or apns
+        if best:
+            return best[0].get("value") or ""
+    return ""
+
+
+def good_apn(apn):
+    # anything else would end the value in qmicli's argument
+    return bool(re.fullmatch(r"[A-Za-z0-9.-]{1,100}", apn or ""))
+
+
+def qmicli(*args):
+    r = subprocess.run(["qmicli", "-p", "-d", DEVICE, *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+class Modem:
+    """The QMI calls qmicli does not have, through libqmi"""
+
+    def __init__(self):
+        import gi
+        gi.require_version("Qmi", "1.0")
+        from gi.repository import Gio, GLib, Qmi
+        self.GLib, self.Qmi, self.clients = GLib, Qmi, []
+        f = Gio.File.new_for_path(DEVICE)
+        self.dev = self.wait(lambda cb: Qmi.Device.new(f, None, cb), lambda s, r: Qmi.Device.new_finish(r))
+        self.wait(lambda cb: self.dev.open(Qmi.DeviceOpenFlags.PROXY, 15, None, cb), lambda s, r: self.dev.open_finish(r))
+        self.uim, self.nas = self.client(Qmi.Service.UIM), self.client(Qmi.Service.NAS)
+
+    def wait(self, start, finish):
+        loop, box = self.GLib.MainLoop(), {}
+
+        def done(source, result):
+            try:
+                box["v"] = finish(source, result)
+            except Exception as e:
+                box["e"] = e
+            loop.quit()
+
+        def late():
+            box.setdefault("e", TimeoutError("the modem does not answer"))
+            loop.quit()
+            return True
+
+        start(done)
+        t = self.GLib.timeout_add_seconds(20, late)
+        loop.run()
+        self.GLib.source_remove(t)
+        if "e" in box:
+            raise box["e"]
+        return box["v"]
+
+    def client(self, service):
+        c = self.wait(lambda cb: self.dev.allocate_client(service, self.Qmi.CID_NONE, 15, None, cb), lambda s, r: self.dev.allocate_client_finish(r))
+        self.clients.append(c)
+        return c
+
+    def close(self):
+        for c in self.clients:
+            try:
+                self.wait(lambda cb: self.dev.release_client(c, self.Qmi.DeviceReleaseClientFlags.RELEASE_CID, 10, None, cb), lambda s, r: self.dev.release_client_finish(r))
+            except Exception:
+                pass
+
+    def usim(self):
+        """(state name, slot, AID, is its session open?) or None"""
+        Q = self.Qmi
+        out = self.wait(lambda cb: self.uim.get_card_status(None, 15, None, cb), lambda s, r: self.uim.get_card_status_finish(r))
+        out.get_result()
+        st = out.get_card_status()
+        gw = int(st.value_card_status_index_gw_primary)
+        names = {int(Q.UimCardApplicationState.DETECTED): "detected", int(Q.UimCardApplicationState.PIN1_OR_UPIN_PIN_REQUIRED): "pin",
+                 int(Q.UimCardApplicationState.PUK1_OR_UPIN_PUK_REQUIRED): "pin", int(Q.UimCardApplicationState.CHECK_PERSONALIZATION_STATE): "confirm",
+                 int(Q.UimCardApplicationState.READY): "ready"}
+        for slot, card in enumerate(st.value_card_status_cards_ptr):
+            if int(card.card_state) != int(Q.UimCardState.PRESENT):
+                continue
+            for i, app in enumerate(card.applications):
+                if int(app.type) == int(Q.UimCardApplicationType.USIM):
+                    return names.get(int(app.state), "other"), slot + 1, bytes(app.application_identifier_value or b""), gw == (slot << 8 | i)
+        return None
+
+    def open_session(self, slot, aid):
+        i = self.Qmi.MessageUimChangeProvisioningSessionInput.new()
+        i.set_session_change(self.Qmi.UimSessionType.PRIMARY_GW_PROVISIONING, True)
+        i.set_application_information(slot, list(aid))
+        self.wait(lambda cb: self.uim.change_provisioning_session(i, 15, None, cb), lambda s, r: self.uim.change_provisioning_session_finish(r)).get_result()
+
+    def confirm(self):
+        i = self.Qmi.MessageUimSubscriptionOkInput.new()
+        i.set_session(self.Qmi.UimSessionType.PRIMARY_GW_PROVISIONING, [])
+        i.set_ok_for_subscription(True)
+        self.wait(lambda cb: self.uim.subscription_ok(i, 15, None, cb), lambda s, r: self.uim.subscription_ok_finish(r)).get_result()
+
+    def data_centric(self):
+        i = self.Qmi.MessageNasSetSystemSelectionPreferenceInput.new()
+        i.set_usage_preference(self.Qmi.NasUsagePreference.DATA_CENTRIC)
+        self.wait(lambda cb: self.nas.set_system_selection_preference(i, 15, None, cb), lambda s, r: self.nas.set_system_selection_preference_finish(r)).get_result()
+
+    # and what qmicli does
+    def radio(self, on):
+        return qmicli(f"--dms-set-operating-mode={'online' if on else 'low-power'}") is not None
+
+    def profile(self, apn):
+        # no user name: the modem refuses an empty one
+        return qmicli(f"--wds-modify-profile=3gpp,1,apn={apn},pdp-type=IPV4V6,auth=NONE") is not None
+
+    def card_file(self, name):
+        out = qmicli(f"--uim-read-transparent=0x3F00,0x7FFF,{name}") or ""
+        m = re.search(r"Read result:\s*((?:[0-9A-Fa-f]{2}[:\s]*)+)", out)
+        return bytes.fromhex(re.sub(r"[^0-9A-Fa-f]", "", m.group(1))) if m else b""
+
+
+def bring_up(m, sleep=time.sleep, tries=20):
+    """The SIM from "detected" to "ready": 0, 1 failed, 2 no SIM, 3 PIN"""
+    opened = confirmed = 0
+    u = None
+    for i in range(tries):
+        u = m.usim()
+        if u is None:
+            if i >= 5:
+                return 2
+        else:
+            state, slot, aid, mine = u
+            if state == "ready":
+                return 0
+            if state == "pin":
+                return 3
+            if state == "detected" and not mine and aid and opened < 3:
+                opened += 1
+                m.open_session(slot, aid)
+            elif state == "confirm" and mine and confirmed < 3:
+                confirmed += 1
+                m.confirm()
+        sleep(1)
+    return 1
+
+
+def step(name, call, *args):
+    try:
+        ok = call(*args) is not False
+    except Exception as e:
+        log(f"{name}: {type(e).__name__}")  # the kind only: no numbers in the log
+        return False
+    log(f"{name}: {'ok' if ok else 'refused'}")
+    return ok
+
+
+def run(m, radio=True, sleep=time.sleep, saved=saved_apn, provider=provider_apn):
+    m.radio(False)
+    r = 1
+    try:
+        r = bring_up(m, sleep)
+        log(("ready", "not ready", "no SIM", "wants its PIN")[r])
+        if r == 0:
+            apn = saved()
+            if not good_apn(apn):
+                code = operator(m.card_file("0x6F07"), m.card_file("0x6FAD"))
+                apn = provider(code) if code else ""
+            if good_apn(apn):
+                step(f"APN {apn}", m.profile, apn)
+            else:
+                log("no APN known for this operator, the modem keeps its own")
+        if r in (0, 3):
+            step("data before calls", m.data_centric)
+    finally:
+        # also after a failure: ModemManager can say more with the radio on.
+        # Without a SIM it stays off, the GPS needs it only on some phones
+        if radio and r != 2:
+            step("radio on", m.radio, True)
+    return r
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Lumia: make the modem use the SIM")
+    ap.add_argument("--radio-off", action="store_true", help="leave the radio off afterwards")
+    a = ap.parse_args()
+    for _ in range(60):
+        if os.path.exists(DEVICE):
+            break
+        time.sleep(0.5)
+    else:
+        log("no modem")
+        return 1
+    try:
+        m = Modem()
+    except Exception as e:
+        log(f"the modem does not answer ({type(e).__name__})")
+        return 1
+    try:
+        return run(m, not a.radio_off)
+    except Exception as e:
+        log(f"failed ({type(e).__name__})")
+        return 1
+    finally:
+        m.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

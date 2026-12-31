@@ -12,7 +12,9 @@ Order = priority. Updated with every release (last: 0.6.35).
 
 ## 2. Lumia 735 hardware
 - [x] Modem: the Windows modem image decrypted on the phone itself (TrustZone SSD command 8, one segment at a time as Windows does, `kernel/ssd/ssdtool.py modem`) and booted: ModemManager sees the Nokia 735 modem and its IMEI (09/12)
-- [ ] Modem: SIM, calls, SMS, mobile data and GPS tested with a SIM in; decryption done by itself at the first start (today it was done by hand on one phone)
+- [ ] Modem: SIM on the 735 ("SIM busy"); calls, SMS and GPS tested
+- [x] Modem: SIM, LTE and mobile data (`cheip-sim-start`, Lumia 830)
+- [x] Modem: the firmware decrypted by itself at the first starts (`cheip-modem-firmware`, tested on a Lumia 830)
 - [ ] GPU IOMMU: let the Adreno use ordinary RAM instead of a fixed carveout (needs the secure page table setup through the Lumia's TrustZone)
 - [ ] Display driver: MDP5 + DSI with the 735 panel, so the screen really turns off (the main battery drain at night) and brightness is real
 - [ ] Deep sleep: cpuidle with power collapse, then suspend with wake on power key, calls and alarms. Goal: less drain than Windows 10 Mobile
