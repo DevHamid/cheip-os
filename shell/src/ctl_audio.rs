@@ -66,6 +66,8 @@ thread_local! {
     static PODS: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
     static EPISODES: RefCell<Vec<Episode>> = const { RefCell::new(Vec::new()) };
     static NOW: RefCell<Option<Now>> = const { RefCell::new(None) };
+    /// seconds to go back to after the output changed; 0 none
+    static RESUME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static ORDER: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -180,6 +182,7 @@ fn play_uri(ui: &AppWindow, what: Now, uri: &str, local: Option<&Path>) {
         return;
     }
     NOW.with(|n| *n.borrow_mut() = Some(what));
+    RESUME.set(0);
     crate::ctl_mpris::own_started();
     let a = ui.global::<Audio>();
     a.set_active(true);
@@ -274,6 +277,22 @@ fn push_now(ui: &AppWindow) {
     a.set_source(source.into());
 }
 
+/// Bluetooth headphones just connected: what this player has moves to them.
+/// A pipeline keeps the output it opened, so it is closed and opened again,
+/// and a song or an episode goes back where it was (see `tick`)
+pub(crate) fn follow_headphones() {
+    let Some(on) = playing() else { return };
+    PLAYER.with(|p| {
+        if let Some(p) = p.borrow_mut().as_mut() {
+            let at = if p.duration() > 0 { p.position() } else { 0 };
+            p.stop();
+            p.set_playing(true);
+            p.set_playing(on);
+            RESUME.set(at);
+        }
+    });
+}
+
 fn tick(ui: &AppWindow) {
     if crate::ctl_mpris::tick(ui) {
         return;
@@ -293,6 +312,17 @@ fn tick(ui: &AppWindow) {
     a.set_pos(mmss(pos).into());
     a.set_dur(if dur > 0 { mmss(dur).into() } else { "".into() });
     a.set_secs(dur as i32);
+    // the length is known again once the stream is open: now it can seek
+    if dur > 0 {
+        let at = RESUME.take();
+        if at > 0 {
+            PLAYER.with(|p| {
+                if let Some(p) = p.borrow().as_ref() {
+                    p.seek_fraction(at as f32 / dur as f32);
+                }
+            });
+        }
+    }
     match ev {
         Event::Eos => next(ui, 1),
         Event::Error(e) => {

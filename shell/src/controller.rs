@@ -4656,10 +4656,28 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
             }
             // Sound output follows the Bluetooth headphones: they reconnect on
-            // their own once trusted, so check every 15 s (bluetoothctl is cheap)
-            std::thread::spawn(|| loop {
-                sys::audio_route();
-                std::thread::sleep(std::time::Duration::from_secs(15));
+            // their own once trusted, so check every 15 s (bluetoothctl is
+            // cheap), and at once when a link comes or goes (read from /sys).
+            // What already plays is moved to headphones that just connected
+            std::thread::spawn(|| {
+                let mut on_bt = sys::bt_route();
+                loop {
+                    sys::audio_route();
+                    let now = sys::bt_route();
+                    if now && !on_bt {
+                        let _ = slint::invoke_from_event_loop(crate::ctl_audio::follow_headphones);
+                    }
+                    on_bt = now;
+                    let linked = sys::bt_connected();
+                    for _ in 0..5 {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                        if sys::bt_connected() != linked {
+                            // the audio profile comes up a moment after the link
+                            std::thread::sleep(std::time::Duration::from_secs(3));
+                            break;
+                        }
+                    }
+                }
             });
         }
         let _ = size; // display size option removed: the default scale stays
