@@ -239,6 +239,16 @@ def add_sound(dts):
     # on AMIC1 with MIC BIAS1, headset mic on AMIC2 with MIC BIAS2, second
     # mic on AMIC3 with MIC BIAS1 (not checked on a Lumia yet).
     asm, afe = ph_dai["qcom,q6asm"], ph_dai["qcom,q6afe"]
+    mics = ('"AMIC1", "Handset Mic", "AMIC1", "MIC BIAS1 External", '
+            '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
+            '"AMIC3", "Secondary Mic", "AMIC3", "MIC BIAS1 External"')
+    # The Lumia 830 has digital microphones: the lower one and a second one on
+    # MIC BIAS1, a third one on MIC BIAS3
+    if '"microsoft,tesla"' in dts:
+        mics = ('"DMIC1", "Handset Mic", "DMIC1", "MIC BIAS1 External", '
+                '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
+                '"DMIC2", "Secondary Mic", "DMIC2", "MIC BIAS1 External", '
+                '"DMIC3", "Secondary Mic", "DMIC3", "MIC BIAS3 External"')
 
     def card(ind):
         i2 = ind + "\t"
@@ -261,9 +271,7 @@ def add_sound(dts):
             'widgets = "Speaker", "Loudspeaker", "Headphone", "Headphones", "Speaker", "Earpiece", '
             '"Microphone", "Handset Mic", "Microphone", "Headset Mic", "Microphone", "Secondary Mic"',
             'audio-routing = "Loudspeaker", "SPK_OUT", "Headphones", "HEADPHONE", "Earpiece", "EAR", '
-            '"AMIC1", "Handset Mic", "AMIC1", "MIC BIAS1 External", '
-            '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
-            '"AMIC3", "Secondary Mic", "AMIC3", "MIC BIAS1 External"'], ind, "\n" + kids)
+            + mics], ind, "\n" + kids)
 
     root = dts.index("/ {")
     return add_children(dts, root, card)
