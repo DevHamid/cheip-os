@@ -1730,10 +1730,13 @@ pub fn bt_devices() -> Vec<BtDev> {
     v
 }
 
-pub fn bt_scan(secs: u32) {
+/// A round of everything, then headphones only. Between two rounds of everything BlueZ waits
+/// 5 s, and a radio that can't do both at once looks for headphones for 5 s of each round
+pub fn bt_scan() {
     let _ = btctl(&["pairable", "on"]);
-    let t = secs.to_string();
-    let _ = btctl(&["--timeout", &t, "scan", "on"]);
+    for (what, secs) in [("on", "11"), ("bredr", "21")] {
+        let _ = btctl(&["--timeout", secs, "scan", what]);
+    }
 }
 
 /// Pair (no PIN, like headphones and speakers), trust and connect
