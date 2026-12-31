@@ -36,7 +36,7 @@ pub fn store() -> Store {
                 g
             },
             n(2, "OS ideas", "Edge gestures, weather widget on home", true, 9),
-            n(3, "To do", "Boot shim, touch test, Waydroid", false, 8),
+            n(3, "To do", "Boot shim, touch test, camera", false, 8),
             n(4, "Wi-Fi code", "Ask at home", false, 7),
         ],
         events: vec![
@@ -105,9 +105,6 @@ pub fn apply(ui: &AppWindow, st: &Shared) {
     s.set_battery(78);
     s.set_mem_used(588);
     s.set_mem_total(1024);
-    s.set_mem_android(212);
-    s.set_android_running(true);
-    s.set_android_state(crate::i18n::tr("Running. It suspends after 2 minutes with no Android apps").into());
     s.set_model("Nokia Lumia 735".into());
     s.set_kernel("6.12.9-msm8x26".into());
     s.set_update_available(true);

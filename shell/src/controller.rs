@@ -343,7 +343,6 @@ impl State {
                 Toggle { id: "detox", label: "Detox", on: false },
                 Toggle { id: "airplane", label: "Airplane mode", on: false },
                 Toggle { id: "alarm", label: "Alarm", on: false },
-                Toggle { id: "android", label: "Android", on: false },
                 Toggle { id: "gps", label: "Location", on: false },
             ],
             recents: Vec::new(),
@@ -1032,8 +1031,7 @@ pub fn on_key(k: crate::keys::Key) {
             #[cfg(feature = "native")]
             if s.screen_off && s.live {
                 let keep = standby_keep(&s);
-                let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
-                crate::ctl_wl::standby_enter(&keep, keep_android);
+                crate::ctl_wl::standby_enter(&keep);
             } else {
                 crate::ctl_wl::standby_leave();
             }
@@ -1051,23 +1049,6 @@ pub fn on_key(k: crate::keys::Key) {
 
 thread_local! {
     static STANDBY: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
-}
-
-/// The other Android apps open in the recent apps, not kept awake: with
-/// 738 MB only one Android app runs at a time
-pub fn other_android_apps(app: &str) -> Vec<String> {
-    let Some(st) = shared() else { return Vec::new() };
-    let Ok(s) = st.try_borrow() else { return Vec::new() };
-    let keep = standby_keep(&s);
-    s.recents.iter().filter(|r| r.android && r.id != app && !keep.contains(&r.id)).map(|r| r.id.clone()).collect()
-}
-
-/// An Android app is kept awake in Settings > Battery (and is open)
-pub fn kept_android() -> bool {
-    let Some(st) = shared() else { return false };
-    let Ok(s) = st.try_borrow() else { return false };
-    let keep = standby_keep(&s);
-    s.recents.iter().any(|r| r.android && keep.contains(&r.id))
 }
 
 /// The apps kept awake in standby (Settings > Battery), for other modules
@@ -1094,19 +1075,9 @@ fn standby_clean() {
         return;
     }
     let keep = standby_keep(&s);
-    // an Android app still opening (Android starting): nothing is closed
-    #[cfg(feature = "native")]
-    if crate::ctl_wl::android_pending() {
-        return;
-    }
     #[cfg(feature = "native")]
     {
-        let android: Vec<String> = s.recents.iter().filter(|r| r.android && !keep.contains(&r.id)).map(|r| r.id.clone()).collect();
-        let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
-        if !android.is_empty() || !keep_android {
-            crate::ctl_wl::stop_android_apps(android, !keep_android);
-        }
-        for r in s.recents.iter().filter(|r| !r.android && !keep.contains(&r.id)) {
+        for r in s.recents.iter().filter(|r| !keep.contains(&r.id)) {
             crate::ctl_wl::kill_app(&r.id);
         }
     }
@@ -1302,7 +1273,7 @@ pub fn push_clock(ui: &AppWindow, now: NaiveDateTime) {
     }
 }
 
-/// Hardware state read on a background thread: process spawns (waydroid,
+/// Hardware state read on a background thread: process spawns (
 /// mmcli) and sysfs scans never block the UI thread, which on the Lumia
 /// has a single slow core to itself
 #[derive(Clone, Default)]
@@ -1315,8 +1286,6 @@ pub struct Hw {
     pub bt_links: usize,
     pub diag: String,
     pub mem: (i32, i32),
-    pub mem_android: i32,
-    pub android: (bool, String),
     pub modem: Option<crate::modem::Status>,
     pub power: sys::PowerInfo,
     pub clocks: sys::ClockInfo,
@@ -1324,8 +1293,8 @@ pub struct Hw {
 }
 
 static HW: std::sync::Mutex<Option<Hw>> = std::sync::Mutex::new(None);
-type Slow = (Option<(bool, String)>, Option<crate::modem::Status>);
-static SLOW: std::sync::Mutex<Slow> = std::sync::Mutex::new((None, None));
+/// The modem as last read, in a thread of its own (mmcli can wait on D-Bus)
+static SLOW: std::sync::Mutex<Option<crate::modem::Status>> = std::sync::Mutex::new(None);
 static WEATHER_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static WEATHER_CITY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
@@ -1373,7 +1342,7 @@ pub fn hw_snapshot() -> Option<Hw> {
     HW.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &Option<Hw>) -> Hw {
+fn read_hw(last_ticks: &mut Option<u64>, secs: f32) -> Hw {
     let now = sys::self_ticks();
     let cpu = match (now, *last_ticks) {
         (Some(a), Some(b)) => Some((a.saturating_sub(b)) as f32 / secs),
@@ -1381,12 +1350,7 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
     };
     *last_ticks = now;
     let (used, total) = sys::memory();
-    let _ = (waydroid_tick, prev);
-    // Slow probes (waydroid is a Python program, mmcli can wait on D-Bus) live
-    // in their own thread: battery and the rest never wait for them
-    let (android, modem) = SLOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let android = android.unwrap_or((false, "Checking".into()));
-    let mem_android = if android.0 { sys::android_memory().min(used) } else { 0 };
+    let modem = SLOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Hw {
         battery: smooth_battery(sys::battery()),
         has_wifi: sys::has_wifi(),
@@ -1396,8 +1360,6 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
         bt_links: sys::bt_links(),
         diag: sys::diag_line(cpu),
         mem: (used, total),
-        mem_android,
-        android,
         modem,
         power: sys::power_info(),
         clocks: sys::clock_info(),
@@ -1421,186 +1383,24 @@ fn disk_usage() -> (String, f32) {
     (format!("{:.1} / {:.1} GB", gb(total - free), gb(total)), ((total - free) / total.max(1.0)) as f32)
 }
 
-fn android_ready() -> bool {
-    #[cfg(feature = "native")]
-    return crate::ctl_wl::android_ready();
-    #[cfg(not(feature = "native"))]
-    false
-}
-
-/// Android being downloaded and set up: a line for Settings
-fn android_setup_progress() -> Option<String> {
-    let log = std::fs::read_to_string("/run/cheip-android-setup.log").ok()?;
-    if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
-        return if l.trim() == "cheip-exit 0" { None } else { Some("Set up failed, check the Wi-Fi and try again".into()) };
-    }
-    // waydroid prints "[Downloading] 123.45 MB/567.89 MB ..." only on a
-    // terminal; in the background log it prints nothing, so count the bytes
-    // already in its download cache (0.4.90 showed no progress at all)
-    let Some(last) = log.split(['\r', '\n']).rev().find(|l| l.contains("MB/")) else {
-        let got: u64 = std::fs::read_dir("/var/lib/waydroid/cache_http")
-            .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum())
-            .unwrap_or(0);
-        return Some(if got > 0 {
-            format!("Downloading Android: {} MB so far", got / 1_048_576)
-        } else {
-            "Setting up Android…".into()
-        });
-    };
-    let nums: Vec<f32> = last
-        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
-        .filter_map(|x| x.parse().ok())
-        .collect();
-    match nums.as_slice() {
-        [a, b, ..] if *b > 0.0 => Some(format!("Downloading Android: {:.0} of {:.0} MB", a, b)),
-        _ => Some("Setting up Android…".into()),
-    }
-}
-
-/// The state of Android in the current language (the text itself is also
-/// read to know the phase, so it stays as written until here)
-fn android_words(s: &str) -> String {
-    let s = s.strip_prefix("Downloading Android: ").unwrap_or(s);
-    if let Some((a, b)) = s.strip_suffix(" MB").and_then(|x| x.split_once(" of ")) {
-        return crate::i18n::trf("%1 of %2 MB", &[a, b]);
-    }
-    if let Some(a) = s.strip_suffix(" MB so far") {
-        return trf("%1 MB so far", &[a]);
-    }
-    crate::i18n::tr(s)
-}
-
-/// A phase set by an action (starting, stopping, downloading) wins over
-/// the 30 second reading until the action ends
-static ANDROID_PHASE: std::sync::Mutex<Option<(String, f32, String)>> = std::sync::Mutex::new(None);
-
-fn android_phase(ui: &AppWindow, phase: &str, p: f32, text: &str) {
-    *ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()) = if phase.is_empty() { None } else { Some((phase.into(), p, text.into())) };
-    if !phase.is_empty() {
-        let s = ui.global::<Sys>();
-        s.set_android_phase(phase.into());
-        s.set_android_progress(p);
-        s.set_android_state(android_words(text.as_ref()).into());
-    }
-}
-
-fn android_phase_any(phase: &str, p: f32, text: &str) {
-    let (phase, text) = (phase.to_string(), text.to_string());
-    let _ = slint::invoke_from_event_loop(move || {
-        if let Some(ui) = ui_handle() {
-            android_phase(&ui, &phase, p, &text);
-        }
-    });
-}
-
-/// Read Android's state now (after an action), not in 30 seconds
-fn refresh_android_now() {
-    crate::bg(|| {
-        android_slow_round();
-        let _ = slint::invoke_from_event_loop(|| {
-            if let Some(ui) = ui_handle() {
-                push_hw(&ui);
-            }
-        });
-    });
-}
-
-/// While Android downloads and installs: progress every 3 seconds, in
-/// Settings and in a notification
-fn android_setup_watch() {
-    let t = std::time::Instant::now();
-    loop {
-        std::thread::sleep(std::time::Duration::from_secs(3));
-        let log = std::fs::read_to_string("/run/cheip-android-setup.log").unwrap_or_default();
-        if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
-            if l.trim() == "cheip-exit 0" {
-                work_notif("android-setup", "settings", "Android", &tr("Set up. Open an Android app or the Store"), None);
-                toast_any("Android is set up");
-            } else {
-                work_notif("android-setup", "settings", "Android", &tr("Set up failed. Check the Wi-Fi and tap Set up again"), None);
-                toast_any("Android set up failed");
-            }
-            android_phase_any("", -1.0, "");
-            refresh_android_now();
-            return;
-        }
-        let text = android_setup_progress().unwrap_or_else(|| "Setting up Android…".into());
-        let p = text
-            .strip_prefix("Downloading Android: ")
-            .and_then(|r| {
-                let n: Vec<f32> = r.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter_map(|x| x.parse().ok()).collect();
-                (n.len() >= 2 && n[1] > 0.0).then(|| n[0] / n[1])
-            })
-            .unwrap_or(-1.0);
-        let phase = if text.starts_with("Downloading") { "download" } else { "setup" };
-        let words = android_words(&text);
-        let words = if phase == "download" { trf("Downloading Android: %1", &[&words]) } else { words };
-        work_notif("android-setup", "settings", "Android", &words, Some(if p >= 0.0 { p } else { 0.0 }));
-        android_phase_any(phase, p, &text.replace("Downloading Android: ", ""));
-        if t.elapsed() > std::time::Duration::from_secs(3 * 3600) {
-            return;
-        }
-    }
-}
-
-fn android_slow_round() {
-    let android = if !sys::waydroid_installed() {
-        (false, "Waydroid not installed".to_string())
-    } else if let Some(p) = android_setup_progress() {
-        (false, p)
-    } else if !android_ready() {
-        if cfg!(target_arch = "aarch64") {
-            (false, "About 1.1 GB over Wi-Fi, downloaded once".to_string())
-        } else {
-            (false, "About 600 MB over Wi-Fi, downloaded once".to_string())
-        }
-    } else if sys::waydroid_running() {
-        (true, "Running. It suspends after 2 minutes with no Android apps".to_string())
-    } else {
-        (false, "Suspended. It starts by itself when you open an Android app".to_string())
-    };
-    SLOW.lock().unwrap_or_else(|e| e.into_inner()).0 = Some(android);
-}
-
 /// Starts the background reader (call once, on the phone)
 pub fn start_hw_thread() {
-    let _ = std::thread::Builder::new().name("hw-slow".into()).spawn(|| loop {
-        let _ = std::panic::catch_unwind(slow_round);
-        std::thread::sleep(std::time::Duration::from_secs(30));
-    });
-    fn slow_round() {
-        android_slow_round();
-    }
+    crate::bridge::follow_update();
     // the modem on its own, often: the SIM PIN screen must come up right
     // after the start, not half a minute later
     let _ = std::thread::Builder::new().name("modem".into()).spawn(|| loop {
         if let Ok(modem) = std::panic::catch_unwind(crate::modem::status) {
             let _ = std::panic::catch_unwind(|| crate::modem::keep_up(&modem));
-            SLOW.lock().unwrap_or_else(|e| e.into_inner()).1 = Some(modem);
+            *SLOW.lock().unwrap_or_else(|e| e.into_inner()) = Some(modem);
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
     });
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;
-        let mut apps = None;
         loop {
-            // Android apps installed from inside Android (Aurora Store, F-Droid):
-            // nobody told the home, they showed up only after some other app
-            // was opened
-            let now = sys::android_apps_stamp();
-            if now != apps {
-                apps = now;
-                let _ = slint::invoke_from_event_loop(|| {
-                    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
-                    if let Ok(s) = st.try_borrow() {
-                        push_apps(&ui, &s);
-                    };
-                });
-            }
-            let prev = hw_snapshot();
             // A panic in one reading must not stop the battery and the rest
-            let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0, n % 6 == 0, &prev))) else {
+            let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0))) else {
                 std::thread::sleep(std::time::Duration::from_secs(5));
                 continue;
             };
@@ -2011,7 +1811,6 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_total(hw.mem.1);
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
     #[cfg(feature = "native")]
-    crate::ctl_wl::gpu_pressure();
     // the helper's screen flag must match the screen: an "off" that finished
     // after a quick "on" left it set with the screen on, and Wi-Fi power save
     // (and the screen-off CPU cap) stayed on: pages stopped loading (05/12)
@@ -2046,46 +1845,11 @@ fn push_hw(ui: &AppWindow) {
             planned_restart();
         }
     }
-    s.set_mem_android(hw.mem_android);
     {
         // swap counted with the RAM on the recent apps bar and the widgets
         let (zu, zt, fu, ft) = crate::system::swap_parts();
         s.set_swap_total((zt + ft) as i32);
         s.set_swap_used((zu + fu) as i32);
-    }
-    s.set_android_running(hw.android.0);
-    // the Android quick setting follows Android itself
-    if let Some(st) = shared() {
-        if let Ok(mut st) = st.try_borrow_mut() {
-            let on = hw.android.0;
-            if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "android") {
-                if t.on != on {
-                    t.on = on;
-                    push_toggles(ui, &st);
-                }
-            }
-        }
-    }
-    s.set_android_ready(android_ready());
-    match ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-        Some((phase, p, text)) => {
-            s.set_android_phase(phase.into());
-            s.set_android_progress(p);
-            s.set_android_state(android_words(text.as_ref()).into());
-        }
-        None => {
-            let st = &hw.android.1;
-            let phase = if !android_ready() {
-                if st.starts_with("Downloading") { "download" } else if st.starts_with("Setting") { "setup" } else if st.contains("failed") { "failed" } else { "none" }
-            } else if hw.android.0 {
-                "running"
-            } else {
-                "suspended"
-            };
-            s.set_android_phase(phase.into());
-            s.set_android_progress(-1.0);
-            s.set_android_state(android_words(st).into());
-        }
     }
 }
 
@@ -2235,9 +1999,6 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
             v.push((id.clone(), n.clone(), true, None));
         }
     });
-    for (pkg, name, icon) in sys::android_apps() {
-        v.push((pkg, name, true, icon));
-    }
     for (id, name, icon) in crate::linux_apps::installed_apps().into_iter().chain(crate::bridge::installed_apps()) {
         v.push((id, name, false, icon));
     }
@@ -3095,11 +2856,6 @@ fn screen_timeout_tick(ui: &AppWindow) {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
     };
-    // the screen stays on while an Android app opens (Android starting)
-    #[cfg(feature = "native")]
-    if !busy && crate::ctl_wl::android_pending() {
-        return;
-    }
     // and while the app on it plays a video; the time starts again after that
     #[cfg(feature = "native")]
     if !busy && crate::wl::AWAKE.load(std::sync::atomic::Ordering::Relaxed) {
@@ -3433,12 +3189,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_toggle(with!(ui, st, |ui, s, id| {
         let live = s.live;
-        // Android: start or suspend (its state comes back from the readings)
-        if id.as_str() == "android" {
-            drop(s);
-            ui.global::<Sys>().invoke_android_toggle();
-            return;
-        }
         // Battery Saver: one path for the tile and the Battery page, so both
         // always show the same state
         if id.as_str() == "rot" {
@@ -3551,19 +3301,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
         }
     }));
-    #[cfg(feature = "native")]
-    {
-        sysg.set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists());
-        sysg.on_android_warm_set(with!(ui, st, |ui, s, on| {
-            if s.live {
-                let ok = crate::system::flag("android-warm", on);
-                if !ok {
-                    toast(&ui, "Could not change it");
-                }
-            }
-            ui.global::<Sys>().set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists() || (!s.live && on));
-        }));
-    }
     sysg.set_bridge_on(crate::bridge::on());
     sysg.on_bridge_set(with!(ui, st, |ui, s, on| {
         let g = ui.global::<Sys>();
@@ -3600,69 +3337,30 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             });
         });
     }));
-    sysg.on_android_toggle(with!(ui, st, |ui, s| {
-        if !s.live || !sys::waydroid_installed() {
-            toast(&ui, "Android is not part of this system image");
-            return;
-        }
-        let phase = ui.global::<Sys>().get_android_phase();
-        if matches!(phase.as_str(), "download" | "setup" | "starting" | "stopping") {
-            toast(&ui, "Android is busy, wait a moment");
-            return;
-        }
-        if !android_ready() {
-            android_phase(&ui, "download", -1.0, &tr("Starting the download…"));
-            if cfg!(target_arch = "aarch64") {
-                toast(&ui, "Downloading Android, about 1.1 GB. Follow it in the notifications");
-            } else {
-                toast(&ui, "Downloading Android, about 600 MB. Follow it in the notifications");
-            }
-            std::thread::spawn(|| {
-                sys::helper(&["android", "setup"]);
-                android_setup_watch();
+    // what the Android of before 0.6.49 (Waydroid) left on the phone: shown
+    // with its size, removed only when asked
+    sysg.on_android_old_check(|| {
+        std::thread::spawn(|| {
+            let mb = sys::helper_out(&["android-old", "size"]).and_then(|t| t.trim().parse::<i32>().ok()).unwrap_or(0);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_handle() {
+                    ui.global::<Sys>().set_android_old_mb(mb);
+                }
             });
-            return;
-        }
-        let start = !ui.global::<Sys>().get_android_running();
-        if start {
-            android_phase(&ui, "starting", -1.0, &tr("Starting, about a minute"));
-            toast(&ui, "Starting Android");
-            work_notif("android", "settings", "Android", &tr("Starting…"), Some(0.0));
-        } else {
-            android_phase(&ui, "stopping", -1.0, &tr("Suspending…"));
-        }
-        #[cfg(feature = "native")]
-        std::thread::spawn(move || {
-            if start {
-                crate::ctl_wl::ensure_android();
-                let t = std::time::Instant::now();
-                let booted = sys::android_booted;
-                let mut ok = false;
-                while t.elapsed() < std::time::Duration::from_secs(420) {
-                    if booted() {
-                        ok = true;
-                        break;
-                    }
-                    let p = (t.elapsed().as_secs_f32() / 240.0).min(0.95);
-                    work_notif("android", "settings", "Android", &tr("Starting…"), Some(p));
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                }
-                if ok {
-                    work_notif("android", "settings", "Android", &tr("Ready: Android apps open at once"), None);
-                    toast_any("Android is ready");
-                } else {
-                    work_notif("android", "settings", "Android", &tr(crate::system::dev_str("Android did not start. Try again, or restart the phone")), None);
-                    toast_any("Android did not start");
-                }
-            } else {
-                sys::helper(&["android", "stop"]);
-                let _ = std::process::Command::new("waydroid").args(["session", "stop"]).status();
-                toast_any("Android suspended");
-            }
-            android_phase_any("", -1.0, "");
-            refresh_android_now();
         });
-    }));
+    });
+    sysg.on_android_old_remove(|| {
+        toast_any("Removing the old Android");
+        std::thread::spawn(|| {
+            let ok = sys::helper(&["android-old", "remove"]);
+            toast_any(if ok { "The old Android is gone" } else { "Could not remove it" });
+            let _ = slint::invoke_from_event_loop(|| {
+                if let Some(ui) = ui_handle() {
+                    ui.global::<Sys>().invoke_android_old_check();
+                }
+            });
+        });
+    });
 
     // Shell
     let shell = ui.global::<Shell>();
@@ -3714,7 +3412,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 None => g.set_has_app_shot(false),
             }
         }
-        // Android apps open through the compositor (ctl_wl): container, session, window
         if id.as_str() == "phone" {
             s.missed = 0;
             push_apps(&ui, &s);
@@ -3753,13 +3450,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Outside app (the browser: Cheip Web)
         #[cfg(feature = "native")]
         if s.live {
-            if android {
-                // Android's AudioFlinger needs hw:0,0 exclusively: a paused
-                // shell player keeps the PCM open and freezes the app
-                ui.global::<crate::Audio>().invoke_stop();
-                crate::ctl_files::stop_audio(&ui, &mut s);
-            }
-            crate::ctl_wl::open(&ui, id.as_str(), android);
+            crate::ctl_wl::open(&ui, id.as_str());
         } else {
             g.set_wl_app(false);
         }
@@ -4173,11 +3864,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             drop(s);
             #[cfg(feature = "native")]
             crate::ctl_store::uninstall_linux(id.as_str());
-        } else if s.live {
-            // the real removal runs in the background with its own feedback
-            drop(s);
-            #[cfg(feature = "native")]
-            crate::ctl_store::uninstall_android(id.as_str());
         } else {
             remove_demo_android(&id);
             s.store.data.app_order.retain(|o| o != id.as_str());
@@ -4242,12 +3928,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Closing from the recent apps ends the app and frees its memory
         #[cfg(feature = "native")]
         if s.live {
-            if s.recents.iter().any(|r| r.id == id.as_str() && r.android) {
-                let last = !s.recents.iter().any(|r| r.android && r.id != id.as_str());
-                crate::ctl_wl::stop_android_apps(vec![id.to_string()], last);
-            } else {
-                crate::ctl_wl::kill_app(id.as_str());
-            }
+            crate::ctl_wl::kill_app(id.as_str());
         }
         s.recents.retain(|r| r.id != id.as_str());
         SHOTS.with(|m| m.borrow_mut().remove(id.as_str()));
@@ -4267,11 +3948,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         #[cfg(feature = "native")]
         if s.live {
-            let android: Vec<String> = s.recents.iter().filter(|r| r.android).map(|r| r.id.clone()).collect();
-            if !android.is_empty() {
-                crate::ctl_wl::stop_android_apps(android, true);
-            }
-            for r in s.recents.iter().filter(|r| !r.android) {
+            for r in s.recents.iter() {
                 crate::ctl_wl::kill_app(&r.id);
             }
         }

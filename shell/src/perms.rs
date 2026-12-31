@@ -4,10 +4,9 @@
 //!
 //! - Cheip OS' own apps: on until turned off. The interface checks before
 //!   it opens the camera, records sound or goes online for that app.
-//! - Linux apps from the Store: camera and microphone off until turned on,
-//!   network on. Enforced by the sandbox they start in.
-//! - Android apps: their own permissions live in Android, read and changed
-//!   there (see ctl_settings, the helper's "android perm").
+//! - Linux apps from the Store and Android apps (Cheip Bridge): camera and
+//!   microphone off until turned on, network on. Enforced by the sandbox
+//!   they start in.
 //!
 //! Kept in the preferences as "perms": `app:what=1,app:what=0`. Notifications
 //! stay where they were ("notif_off"): the same switch as in Notifications.

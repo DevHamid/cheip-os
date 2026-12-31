@@ -7,15 +7,8 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
 chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
 # A D-Bus session bus for everything the shell starts: without one
-# "waydroid session start" stops at once ("Unable to autolaunch a
-# dbus-daemon without a $DISPLAY", 01/12: Android apps never installed)
-# and Firefox logs the same. One per boot, reused by shell restarts
-# Waydroid's container always bind-mounts $XDG_RUNTIME_DIR/pulse/native;
-# with no sound server the mount fails and Android never starts ("Failed to
-# mount /run/user/0/pulse/native", lxc-start on the phone 01/12). An empty
-# file is enough for the container to start (no Android sound yet)
-mkdir -p "$XDG_RUNTIME_DIR/pulse" 2>/dev/null
-[ -e "$XDG_RUNTIME_DIR/pulse/native" ] || : > "$XDG_RUNTIME_DIR/pulse/native" 2>/dev/null
+# apps stop at once ("Unable to autolaunch a dbus-daemon without a
+# $DISPLAY"). One per boot, reused by shell restarts
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 # No accessibility bus: GTK apps started it (at-spi, three processes and a
 # second D-Bus) for nothing on a phone with no screen reader
@@ -139,9 +132,6 @@ if [ -z "$SLINT_SCALE_FACTOR" ]; then
 	[ "${w:-0}" -ge 360 ] 2>/dev/null && SLINT_SCALE_FACTOR=$(awk "BEGIN { printf \"%.4f\", $w / 360 }")
 fi
 export SLINT_SCALE_FACTOR="${SLINT_SCALE_FACTOR:-2}"
-
-# App Android preinstallate, appena Waydroid è pronto
-/usr/libexec/cheip/cheip-preinstall >/dev/null 2>&1 &
 
 # Settings for measurements (env lines), read only if present
 [ -r /var/lib/cheip/shell.env ] && . /var/lib/cheip/shell.env

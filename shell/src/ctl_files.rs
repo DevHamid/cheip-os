@@ -901,29 +901,20 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_version(trf("Version %1", &[&format!("{}{}", info.version_name, if info.version_code > 0 { format!(" ({})", info.version_code) } else { String::new() })]).into());
             let abis = if info.abis.is_empty() { tr("No native code") } else { info.abis.join(", ") };
             f.set_apk_details(trf("%1 · Needs %2 · %3", &[&files::human_size(info.size), &crate::apk::android_name(info.min_sdk), &abis]).into());
-            let bridge = crate::bridge::on();
-            let ok = if bridge { crate::bridge::runs_here(&info.abis) } else { info.runs_here() };
+            let ok = crate::bridge::runs_here(&info.abis);
             f.set_apk_compat(ok);
             f.set_apk_note(
-                tr(if !ok && bridge {
-                    "This app has no code for this phone's processor.".into()
-                } else if ok && bridge {
-                    "It will be installed with Cheip Bridge (experimental): it may not start.".into()
-                } else if !ok {
-                    if cfg!(target_arch = "aarch64") {
-                        crate::system::dev_str("This app is not made for ARM processors, so it will not start on this phone.")
-                    } else {
-                        crate::system::dev_str("This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start.")
-                    }
-                } else if std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() {
-                    ""
+                tr(if !ok {
+                    "This app has no code for this phone's processor."
+                } else if !crate::bridge::on() {
+                    "What Android apps need is downloaded with the first one: keep Wi-Fi on. An app made for Google's services may not start."
                 } else {
-                    "Android is set up the first time you install an app: keep Wi-Fi on."
+                    "An app made for Google's services may not start."
                 })
                 .into(),
             );
             // already among the Android apps: this file updates it
-            let have = if bridge { crate::bridge::installed(&info.package) } else { crate::controller::catalog().iter().any(|(id, _, android, _)| *android && id == &info.package) };
+            let have = crate::bridge::installed(&info.package);
             f.set_apk_installed(have);
             f.set_apk_state("ready".into());
             f.set_apk_msg(if have { tr("Already installed: this updates it and keeps its data") } else { String::new() }.into());
@@ -975,14 +966,10 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
             std::mem::forget(t);
             return;
         }
-        let bridge = crate::bridge::on();
-        if !bridge && !crate::system::android_booted() {
-            f.set_apk_msg(tr("Starting Android, then installing. This can take a few minutes").into());
-        }
         let label = info.label.clone();
         let update = f.get_apk_installed();
         std::thread::spawn(move || {
-            let res = if bridge { crate::bridge::install(&path) } else { crate::system::install_apk(&path) };
+            let res = crate::bridge::ensure().and_then(|_| crate::bridge::install(&path));
             let _ = slint::invoke_from_event_loop(move || match res {
                 Ok(()) if update => apk_result(true, trf("%1 is updated.", &[&label])),
                 Ok(()) => apk_result(true, trf("%1 is installed. You'll find it on the home screen.", &[&label])),
@@ -992,9 +979,10 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
     }));
     f.on_apk_open(with!(ui, st, |ui, s| {
         let Some((_, info)) = s.fx.apk.clone() else { return };
+        let s_live = s.live;
         drop(s);
         let w = ui.window().size().to_logical(ui.window().scale_factor());
-        let id = if crate::bridge::installed(&info.package) && crate::bridge::on() { crate::bridge::shell_id(&info.package) } else { info.package };
+        let id = if s_live { crate::bridge::shell_id(&info.package) } else { info.package };
         ui.global::<Shell>().invoke_open_app(id.into(), w.width / 2.0 - 28.0, w.height / 2.0, 56.0);
     }));
 }

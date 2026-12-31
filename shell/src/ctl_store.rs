@@ -70,50 +70,13 @@ fn dir() -> PathBuf {
     d
 }
 
-/// versionCode of every installed Android app, read from Android when it
-/// runs and kept on the card (Android sleeps most of the time)
-static CODES: std::sync::Mutex<Option<HashMap<String, u64>>> = std::sync::Mutex::new(None);
-
-fn codes() -> HashMap<String, u64> {
-    let mut g = CODES.lock().unwrap();
-    if g.is_none() {
-        let mut m = HashMap::new();
-        if let Ok(t) = std::fs::read_to_string(dir().join("codes.txt")) {
-            for l in t.lines() {
-                if let Some((k, v)) = l.split_once(' ') {
-                    if let Ok(v) = v.parse() {
-                        m.insert(k.to_string(), v);
-                    }
-                }
-            }
-        }
-        *g = Some(m);
-    }
-    g.clone().unwrap_or_default()
+/// The Android apps on the phone: package and versionCode
+fn installed() -> HashMap<String, u64> {
+    crate::bridge::versions().into_iter().collect()
 }
 
-/// Ask Android for the installed versions (only when it is up: never wakes it)
-fn read_codes() -> bool {
-    let Some(t) = crate::system::helper_out(&["android", "pkgs"]) else { return false };
-    let mut m = HashMap::new();
-    for l in t.lines() {
-        let Some(rest) = l.trim().strip_prefix("package:") else { continue };
-        let mut it = rest.split_whitespace();
-        let Some(pkg) = it.next() else { continue };
-        let code = it.find_map(|w| w.strip_prefix("versionCode:")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-        m.insert(pkg.to_string(), code);
-    }
-    if m.is_empty() {
-        return false;
-    }
-    let txt: String = m.iter().map(|(k, v)| format!("{k} {v}\n")).collect();
-    let _ = std::fs::write(dir().join("codes.txt"), txt);
-    *CODES.lock().unwrap() = Some(m);
-    true
-}
-
-fn has_update(a: &App, inst: &[String], codes: &HashMap<String, u64>) -> bool {
-    a.code > 0 && inst.contains(&a.id) && codes.get(&a.id).is_some_and(|c| *c > 0 && a.code > *c)
+fn has_update(a: &App, inst: &HashMap<String, u64>) -> bool {
+    a.code > 0 && inst.get(&a.id).is_some_and(|c| *c > 0 && a.code > *c)
 }
 
 /// One install at a time (1 GB of RAM): Install, Update and Update all queue here
@@ -154,10 +117,6 @@ fn size_text(b: u64) -> String {
     }
 }
 
-fn installed_android() -> Vec<String> {
-    crate::system::android_apps().into_iter().map(|(p, _, _)| p).collect()
-}
-
 /// Load the removed system apps from prefs (call at start)
 pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
     if let (Some(v), Ok(mut o)) = (prefs.get("optional_on"), controller::OPTIONAL_ON.lock()) {
@@ -171,13 +130,9 @@ pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
     }
 }
 
-/// The Android app catalog (F-Droid apps run in Waydroid)
-const ANDROID_CATALOG: bool = true;
-
 pub fn push(ui: &AppWindow) {
     let g = ui.global::<StoreG>();
-    let inst = if ANDROID_CATALOG { installed_android() } else { Vec::new() };
-    let codes = codes();
+    let inst = installed();
     ST.with(|st| {
         let st = st.borrow();
         let apps: Vec<StoreItem> = st
@@ -187,8 +142,8 @@ pub fn push(ui: &AppWindow) {
             .map(|a| {
                 let (action, busy, progress) = match st.busy.get(&a.id) {
                     Some((t, p)) => (t.clone(), true, *p),
-                    None if has_update(a, &inst, &codes) => ("Update".to_string(), false, 0.0),
-                    None if inst.contains(&a.id) => ("Open".to_string(), false, 0.0),
+                    None if has_update(a, &inst) => ("Update".to_string(), false, 0.0),
+                    None if inst.contains_key(&a.id) => ("Open".to_string(), false, 0.0),
                     None => ("Install".to_string(), false, 0.0),
                 };
                 let icon = st.icons.get(&a.id).cloned();
@@ -225,7 +180,7 @@ pub fn push(ui: &AppWindow) {
         // the ones updating right now, so the page keeps their progress)
         let ups: Vec<StoreItem> = apps
             .iter()
-            .filter(|a| a.action.as_str() == "Update" || (a.busy && st.cat.apps.iter().any(|c| c.id == a.id.as_str() && has_update(c, &inst, &codes))))
+            .filter(|a| a.action.as_str() == "Update" || (a.busy && st.cat.apps.iter().any(|c| c.id == a.id.as_str() && has_update(c, &inst))))
             .cloned()
             .collect();
         g.set_updates(ModelRc::new(VecModel::from(ups)));
@@ -391,9 +346,6 @@ fn set_busy(id: &str, text: Option<(String, f32)>) {
 
 fn refresh(ui: &AppWindow) {
     push(ui);
-    if !ANDROID_CATALOG {
-        return;
-    }
     let g = ui.global::<StoreG>();
     if ST.with(|s| s.borrow().loaded) {
         return;
@@ -453,12 +405,6 @@ fn refresh(ui: &AppWindow) {
             push(ui);
         });
     });
-}
-
-/// Download an APK with progress, check it, install it in Android
-/// Android is up when its session runs and it says it finished booting
-fn android_booted() -> bool {
-    crate::system::android_booted()
 }
 
 /// A Linux app from the Store: apk through the helper, progress from apk's
@@ -540,6 +486,7 @@ pub fn uninstall_bridge(id: &str) {
                 controller::push_apps(ui, &s);
                 controller::push_recents(ui, &s);
             }
+            push(ui);
         });
     });
 }
@@ -580,78 +527,12 @@ pub fn uninstall_linux(id: &str) {
     });
 }
 
-/// Remove an Android app for real: wake Android, `pm uninstall` inside it,
-/// check it is gone, drop its launcher entry and icon, then refresh the home
-/// and the Store. Feedback at every step; a failure says so (0.5.2 called
-/// `waydroid app remove` on a frozen container and nothing happened)
-pub fn uninstall_android(pkg: &str) {
-    let pkg = pkg.to_string();
-    let name = crate::system::android_apps().into_iter().find(|(p, _, _)| *p == pkg).map(|(_, n, _)| n).unwrap_or_else(|| pkg.clone());
-    set_busy(&pkg, Some((tr("Removing…"), 1.0)));
-    controller::toast_any(&trf("Removing %1", &[&name]));
-    std::thread::spawn(move || {
-        let _awake = crate::ctl_wl::AndroidWork::begin();
-        let present = || crate::system::helper(&["android", "has", &pkg]);
-        crate::ctl_wl::ensure_android();
-        let mut waited = 0;
-        while !android_booted() && waited < 300 {
-            std::thread::sleep(std::time::Duration::from_secs(5));
-            waited += 5;
-        }
-        let mut gone = false;
-        if android_booted() {
-            for _ in 0..3 {
-                crate::system::helper(&["android", "uninstall", &pkg]);
-                if !present() {
-                    gone = true;
-                    break;
-                }
-                crate::system::run("waydroid", &["app", "remove", &pkg]);
-                std::thread::sleep(std::time::Duration::from_secs(2));
-                if !present() {
-                    gone = true;
-                    break;
-                }
-            }
-        }
-        if gone {
-            // waydroid removes these only while its user service runs: do it here
-            if let Some(home) = std::env::var_os("HOME") {
-                let home = std::path::Path::new(&home);
-                let _ = std::fs::remove_file(home.join(format!(".local/share/applications/waydroid.{pkg}.desktop")));
-                let _ = std::fs::remove_file(home.join(format!(".local/share/waydroid/data/icons/{pkg}.png")));
-            }
-            let _ = std::fs::remove_file(dir().join(format!("{pkg}.apk")));
-            controller::toast_any(&trf("%1 removed", &[&name]));
-        } else {
-            controller::toast_any(&trf("Couldn't remove %1. Android isn't responding, try again", &[&name]));
-        }
-        set_busy(&pkg, None);
-        with_ui(move |ui| {
-            if let Some(st) = controller::shared() {
-                let mut s = st.borrow_mut();
-                if gone {
-                    s.store.data.app_order.retain(|o| *o != pkg);
-                    s.store.data.dock.retain(|d| *d != pkg);
-                    s.recents.retain(|r| r.id.as_str() != pkg);
-                    s.store.save();
-                }
-                controller::push_apps(ui, &s);
-                controller::push_recents(ui, &s);
-            }
-            push(ui);
-        });
-    });
-}
-
 fn install(app: App) {
     enqueue(app);
 }
 
 fn install_blocking(app: App) {
-    #[cfg(feature = "native")]
-    let _awake = crate::ctl_wl::AndroidWork::begin();
-    let updating = installed_android().contains(&app.id);
+    let updating = crate::bridge::installed(&app.id);
     {
         let id = app.id.clone();
         let key = format!("install:{id}");
@@ -702,49 +583,25 @@ fn install_blocking(app: App) {
             with_ui(|ui| ui.global::<StoreG>().set_state(tr("Download failed, try again").into()));
             return;
         }
-        // Android must be running and booted (first start: about 4 minutes
-        // on the Lumia 735, measured 01/12)
-        let wait = tr("Starting Android (the first time takes a few minutes)…");
-        set_busy(&id, Some((wait.clone(), 0.75)));
-        note(&wait, Some(0.75));
-        crate::ctl_wl::ensure_android();
-        let t = std::time::Instant::now();
-        while !android_booted() && t.elapsed() < std::time::Duration::from_secs(420) {
-            std::thread::sleep(std::time::Duration::from_secs(5));
+        if !crate::bridge::on() {
+            // the first Android app brings what they all need
+            let text = tr("Getting the phone ready for Android apps…");
+            set_busy(&id, Some((text.clone(), 0.75)));
+            note(&text, Some(0.75));
         }
-        let verb = tr(if updating { "Updating…" } else { "Installing…" });
-        set_busy(&id, Some((verb.clone(), 0.9)));
-        note(&verb, Some(0.9));
-        let mut done = false;
-        // an Android that never came up takes nothing: said at once, not after
-        // three more tries
-        for _ in 0..if android_booted() { 3 } else { 0 } {
-            if crate::system::run("waydroid", &["app", "install", &path.to_string_lossy()]) {
-                done = true;
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(10));
-        }
+        let res = crate::bridge::ensure().and_then(|_| {
+            let verb = tr(if updating { "Updating…" } else { "Installing…" });
+            set_busy(&id, Some((verb.clone(), 0.95)));
+            note(&verb, Some(0.95));
+            crate::bridge::install(&path)
+        });
         let _ = std::fs::remove_file(&path);
         set_busy(&id, None);
-        if !done {
-            note(&tr("Android did not take the app. Try again"), None);
+        if let Err(e) = res {
+            note(&e, None);
             controller::toast_any(&trf("%1 was not installed", &[&name]));
-            with_ui(|ui| ui.global::<StoreG>().set_state(tr("Android did not take the app: try again in a minute").into()));
+            with_ui(move |ui| ui.global::<StoreG>().set_state(e.into()));
         } else {
-            read_codes();
-            // the home icon comes from the .desktop file Waydroid writes a
-            // few seconds after the install: wait for it, or the app was
-            // installed with no icon anywhere (04/12, Aurora)
-            if let Some(home) = std::env::var_os("HOME") {
-                let f = std::path::Path::new(&home).join(format!(".local/share/applications/waydroid.{}.desktop", app.id));
-                for _ in 0..30 {
-                    if f.exists() {
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_secs(1));
-                }
-            }
             if updating {
                 note(&tr("Updated"), None);
                 controller::toast_any(&trf("%1 updated", &[&name]));
@@ -1004,24 +861,17 @@ pub fn wire(ui: &AppWindow) {
             }
             return;
         }
-        if !crate::ctl_wl::android_ready() {
-            ui.global::<StoreG>().set_state(tr("Android apps need Android: set it up in Settings, Android apps").into());
-            crate::ctl_settings::go(&ui, "android");
-            let w = ui.window().size().to_logical(ui.window().scale_factor());
-            ui.global::<crate::Shell>().invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
-            return;
-        }
         let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
         let Some(app) = app else { return };
-        let inst = installed_android();
-        if has_update(&app, &inst, &codes()) {
+        let inst = installed();
+        if has_update(&app, &inst) {
             install(app);
             return;
         }
-        if inst.contains(&app.id) {
+        if inst.contains_key(&app.id) {
             // installed: the button opens it (remove is the small bin)
             let w = ui.window().size().to_logical(ui.window().scale_factor());
-            ui.global::<crate::Shell>().invoke_open_app(app.id.clone().into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+            ui.global::<crate::Shell>().invoke_open_app(crate::bridge::shell_id(&app.id).into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
             return;
         }
         install(app);
@@ -1039,8 +889,8 @@ pub fn wire(ui: &AppWindow) {
             uninstall_linux(id.as_str());
             return;
         }
-        if installed_android().contains(&id.to_string()) {
-            uninstall_android(id.as_str());
+        if crate::bridge::installed(id.as_str()) {
+            uninstall_bridge(&crate::bridge::shell_id(id.as_str()));
         }
     });
     g.on_update_all(move || {
@@ -1060,15 +910,11 @@ pub fn wire(ui: &AppWindow) {
         }
     });
     // updates check: two minutes after start, then every 6 hours. The
-    // catalog comes from the site; installed versions come from Android only
-    // if it is already running
+    // catalog comes from the site
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(120));
         let mut told = 0usize;
         loop {
-            if crate::ctl_wl::android_session() && android_booted() {
-                read_codes();
-            }
             with_ui(|ui| {
                 ST.with(|st| st.borrow_mut().loaded = false);
                 refresh(ui);

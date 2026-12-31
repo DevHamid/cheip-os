@@ -186,18 +186,9 @@ export global Sys {
     callback refresh-log();
     in property <int> mem-used: 612;
     in property <int> mem-total: 1024;
-    in property <int> mem-android: 0;
-    in property <string> android-state: "Not installed";
-    in property <bool> android-running: false;
-    // what Android is doing now: none, download, setup, starting, running,
-    // suspended, stopping, failed; progress 0..1 (-1: no number)
-    in property <string> android-phase: "none";
-    in property <float> android-progress: -1;
     // Developer options > Show frame rate: fps and renderer in a corner
     in property <bool> show-fps: false;
     in property <string> fps-text: "";
-    // Android images downloaded (Settings shows "Set up" until then)
-    in property <bool> android-ready: true;
     in property <bool> eco-on: false;
     // what Battery Saver does on this phone (cores, top speed), from the shell
     in property <string> saver-words: "2 of 4 cores, up to 787 MHz";
@@ -273,13 +264,14 @@ export global Sys {
     callback volume-changed(float);
     callback check-update();
     callback install-update();
-    callback android-toggle();
-    in property <bool> android-warm: false;
+    // what the Android of before 0.6.49 left behind, in MB (0: nothing)
+    in property <int> android-old-mb: 0;
+    callback android-old-check();
+    callback android-old-remove();
     // Cheip Bridge (bridge.rs): on the phone, or on its way there or out
     in property <bool> bridge-on: false;
     in property <bool> bridge-busy: false;
     callback bridge-set(bool);
-    callback android-warm-set(bool);
 }
 
 export struct WlLayer { x: length, y: length, w: length, h: length, img: image }

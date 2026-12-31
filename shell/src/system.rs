@@ -522,126 +522,6 @@ pub fn memory() -> (i32, i32) {
     (((total - avail) / 1024) as i32, (total / 1024) as i32)
 }
 
-/// RAM Android really holds, in MB: the anonymous memory of the container's
-/// cgroup (what the kernel charges to it). Adding up every process's RSS
-/// counted the shared Android libraries once per process, so Android looked
-/// as big as all the RAM and the recent apps said "System 1 MB" (05/12)
-pub fn android_memory() -> i32 {
-    let mut cg_path: Option<String> = None;
-    if let Ok(it) = fs::read_dir("/proc") {
-        for e in it.flatten() {
-            let name = e.file_name();
-            let Some(pid) = name.to_str() else { continue };
-            if !pid.bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let comm = fs::read_to_string(e.path().join("comm")).unwrap_or_default();
-            if comm.trim() != "system_server" {
-                continue;
-            }
-            let cg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-            if let Some(path) = cg.lines().find_map(|l| l.strip_prefix("0::")) {
-                // the container's own group: the first part of the path with
-                // "lxc" or "waydroid" in it, not the process's subgroup
-                let mut acc = String::new();
-                for part in path.split('/').filter(|p| !p.is_empty()) {
-                    acc.push('/');
-                    acc.push_str(part);
-                    if part.contains("lxc") || part.contains("waydroid") {
-                        break;
-                    }
-                }
-                cg_path = Some(acc);
-            }
-            break;
-        }
-    }
-    let Some(cg) = cg_path else { return 0 };
-    let stat = fs::read_to_string(format!("/sys/fs/cgroup{cg}/memory.stat")).unwrap_or_default();
-    let get = |k: &str| -> i64 {
-        stat.lines().find(|l| l.split_whitespace().next() == Some(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap_or(0)
-    };
-    let mb = ((get("anon") + get("shmem") + get("kernel")) / 1048576) as i32;
-    if mb > 0 {
-        return mb;
-    }
-    // the container's group has no memory controller (lxc could not enable
-    // it on the phone, 05/12): add up each Android process's proportional
-    // share instead (PSS: shared pages split between the processes using them)
-    let mut kb: i64 = 0;
-    if let Ok(it) = fs::read_dir("/proc") {
-        for e in it.flatten() {
-            let name = e.file_name();
-            let Some(pid) = name.to_str() else { continue };
-            if !pid.bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let pcg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-            if !pcg.contains("waydroid") {
-                continue;
-            }
-            let r = fs::read_to_string(e.path().join("smaps_rollup")).unwrap_or_default();
-            if let Some(v) = r.lines().find(|l| l.starts_with("Pss:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<i64>().ok()) {
-                kb += v;
-            }
-        }
-    }
-    (kb / 1024) as i32
-}
-
-/// Android asleep with no app open: push the memory of its processes into
-/// the compressed swap (MADV_PAGEOUT through process_madvise). The container's
-/// group has no memory controller on the phone, so "memory.reclaim" on it did
-/// nothing and a sleeping Android kept 300 MB (05/12). Returns the MB asked
-#[cfg(feature = "native")]
-pub fn page_out_android() -> i64 {
-    const MADV_PAGEOUT: libc::c_int = 21;
-    let mut asked: i64 = 0;
-    let Ok(it) = fs::read_dir("/proc") else { return 0 };
-    for e in it.flatten() {
-        let name = e.file_name();
-        let Some(pid) = name.to_str() else { continue };
-        let Ok(pid_n) = pid.parse::<libc::c_int>() else { continue };
-        let cg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-        if !cg.contains("waydroid") {
-            continue;
-        }
-        let maps = fs::read_to_string(e.path().join("maps")).unwrap_or_default();
-        // private writable memory with no file behind it: heaps, stacks,
-        // the Java heap ([anon:dalvik-...])
-        let mut iov: Vec<libc::iovec> = Vec::new();
-        for l in maps.lines() {
-            let f: Vec<&str> = l.split_whitespace().collect();
-            if f.len() < 5 || !f[1].starts_with("rw") || !f[1].ends_with('p') {
-                continue;
-            }
-            if f.len() >= 6 && !(f[5].starts_with("[heap") || f[5].starts_with("[anon") || f[5].starts_with("[stack")) {
-                continue;
-            }
-            let Some((a, b)) = f[0].split_once('-') else { continue };
-            let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else { continue };
-            if b > a {
-                asked += (b - a) as i64;
-                iov.push(libc::iovec { iov_base: a as *mut libc::c_void, iov_len: b - a });
-            }
-        }
-        if iov.is_empty() {
-            continue;
-        }
-        unsafe {
-            let fd = libc::syscall(libc::SYS_pidfd_open, pid_n, 0) as libc::c_int;
-            if fd < 0 {
-                continue;
-            }
-            for chunk in iov.chunks(512) {
-                libc::syscall(libc::SYS_process_madvise, fd, chunk.as_ptr(), chunk.len(), MADV_PAGEOUT, 0);
-            }
-            libc::close(fd);
-        }
-    }
-    asked / 1048576
-}
-
 pub fn model() -> String {
     read_trim("/proc/device-tree/model").unwrap_or_else(|| "Development PC".into())
 }
@@ -869,66 +749,12 @@ pub fn has_windows_boot() -> bool {
         .unwrap_or(false))
 }
 
-/// The helper's output (Android queries): None when it failed
+/// The helper's output: None when it failed
 pub fn helper_out(args: &[&str]) -> Option<String> {
     let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
     full.extend_from_slice(args);
     let o = Command::new("doas").args(&full).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
-/// Android's keyboard on text fields: one setting inside Android, set once
-fn android_ime_once() {
-    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let Some(home) = std::env::var_os("HOME") else { return };
-    let flag = PathBuf::from(home).join(".local/state/cheip-android-ime");
-    if flag.exists() {
-        return;
-    }
-    std::thread::spawn(move || {
-        if helper(&["android", "ime"]) {
-            let _ = fs::write(flag, "1");
-        }
-    });
-}
-
-/// Android has finished booting. Its processes are visible in our /proc:
-/// system_server plus the System UI or the launcher means the boot is done.
-/// No root, no Python, cheap enough to ask every few seconds. If the
-/// container hides them, the helper asks Android itself
-pub fn android_booted() -> bool {
-    let mut server = false;
-    let mut ui = false;
-    if let Ok(rd) = fs::read_dir("/proc") {
-        for e in rd.flatten() {
-            let name = e.file_name();
-            if !name.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let Ok(c) = fs::read(e.path().join("cmdline")) else { continue };
-            let first = c.split(|b| *b == 0).next().unwrap_or(&[]);
-            match first {
-                b"system_server" => server = true,
-                b"com.android.systemui" | b"com.android.launcher3" => ui = true,
-                _ => {}
-            }
-            if server && ui {
-                android_ime_once();
-                return true;
-            }
-        }
-    }
-    // system_server is up but the UI is not visible to us: ask Android.
-    // Nothing visible at all (a /proc that hides other users): ask Android
-    // one time in four
-    static ASKED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    if server || ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4 == 3 {
-        return helper(&["android", "booted"]);
-    }
-    false
 }
 
 pub fn radio(kind: &str, on: bool) {
@@ -1154,78 +980,6 @@ pub fn wifi_on() -> bool {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "enabled")
         .unwrap_or(true)
-}
-
-pub fn waydroid_installed() -> bool {
-    Path::new("/usr/bin/waydroid").exists()
-}
-
-/// The Android container is up. No "waydroid status": that is a Python
-/// program and every call took a whole core for a second (lag spikes every
-/// 30 s). The container shows up as an lxc process or cgroup instead
-pub fn waydroid_running() -> bool {
-    if Path::new("/sys/fs/cgroup/lxc.payload.waydroid").exists() || Path::new("/sys/fs/cgroup/lxc/waydroid").exists() {
-        return true;
-    }
-    fs::read_dir("/proc").map(|rd| rd.flatten().any(|e| {
-        let n = e.file_name();
-        n.to_string_lossy().bytes().all(|b| b.is_ascii_digit())
-            && fs::read(e.path().join("cmdline")).map(|c| {
-                let c = String::from_utf8_lossy(&c);
-                c.contains("lxc-start") && c.contains("waydroid")
-            }).unwrap_or(false)
-    })).unwrap_or(false)
-}
-
-/// App Android installate: Waydroid crea un .desktop per ognuna.
-/// (pacchetto, nome, percorso icona)
-/// Packages that come with the Android image (LineageOS for Waydroid)
-pub fn is_android_system_app(pkg: &str) -> bool {
-    const PREFIXES: [&str; 5] = ["com.android.", "org.lineageos.", "android.", "org.codeaurora.", "com.qualcomm."];
-    // Google's apps are not in the image: someone installed them (YouTube
-    // from Aurora Store), so they belong on the home. Only the services under
-    // them are nothing to open. Chrome has a name like Android's own
-    const SERVICES: [&str; 2] = ["com.google.android.gms", "com.google.android.gsf"];
-    SERVICES.contains(&pkg) || (pkg != "com.android.chrome" && PREFIXES.iter().any(|p| pkg.starts_with(p)))
-}
-
-fn android_apps_dir() -> Option<PathBuf> {
-    Some(Path::new(&std::env::var_os("HOME")?).join(".local/share/applications"))
-}
-
-/// Changes when an Android app is installed, updated or removed, whoever did it
-pub fn android_apps_stamp() -> Option<std::time::SystemTime> {
-    fs::metadata(android_apps_dir()?).ok()?.modified().ok()
-}
-
-pub fn android_apps() -> Vec<(String, String, Option<PathBuf>)> {
-    let mut out = Vec::new();
-    let Some(dir) = android_apps_dir() else { return out };
-    if let Ok(it) = fs::read_dir(dir) {
-        for e in it.flatten() {
-            let fname = e.file_name().to_string_lossy().to_string();
-            let Some(pkg) = fname.strip_prefix("waydroid.").and_then(|s| s.strip_suffix(".desktop")) else { continue };
-            // Android's own apps (its settings, contacts, gallery…) are not
-            // shown: only the apps the user installed (0.5.2 filled the home)
-            if is_android_system_app(pkg) {
-                continue;
-            }
-            let content = fs::read_to_string(e.path()).unwrap_or_default();
-            let name = content
-                .lines()
-                .find_map(|l| l.strip_prefix("Name="))
-                .unwrap_or(pkg)
-                .to_string();
-            let icon = content
-                .lines()
-                .find_map(|l| l.strip_prefix("Icon="))
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute() && p.exists());
-            out.push((pkg.to_string(), name, icon));
-        }
-    }
-    out.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
-    out
 }
 
 // ---------- Wi-Fi ----------
@@ -1922,15 +1676,6 @@ pub fn timezone_set() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn android_apps_someone_installed() {
-        for p in ["com.android.settings", "org.lineageos.eleven", "com.google.android.gms"] {
-            assert!(is_android_system_app(p), "{p}");
-        }
-        for p in ["com.aurora.store", "com.google.android.youtube", "com.android.chrome"] {
-            assert!(!is_android_system_app(p), "{p}");
-        }
-    }
 
     #[test]
     fn tablet_words() {
@@ -2038,51 +1783,5 @@ mod tests {
         assert!(!is_speaker_digital_pair(&max98937, "Master"));
         assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
         assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
-    }
-}
-
-/// Installa un APK in Waydroid. Se la sessione Android è spenta la avvia e aspetta
-/// che sia pronta (al primo avvio Waydroid scarica l'immagine Android).
-pub fn install_apk(path: &Path) -> Result<(), String> {
-    if !waydroid_installed() {
-        return Err(tr("The Android layer (Waydroid) is not installed on this build."));
-    }
-    #[cfg(feature = "native")]
-    {
-        if !crate::ctl_wl::android_ready() {
-            return Err(tr("Android is not set up yet: Settings > Android apps > Set up."));
-        }
-        // container and session, the session drawing in the shell's compositor
-        crate::ctl_wl::ensure_android();
-        // booted, not only running: an install sent while Android was
-        // still starting was lost (04/12, Aurora from Files)
-        let mut ready = false;
-        for _ in 0..210 {
-            if waydroid_running() && android_booted() {
-                ready = true;
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(2));
-        }
-        if !ready {
-            return Err(tr("Android didn't start in time. Open Settings > Android apps and try again."));
-        }
-    }
-    let out = Command::new("waydroid").args(["app", "install"]).arg(path).output().map_err(|e| e.to_string())?;
-    if out.status.success() {
-        // its home icon: the .desktop file Waydroid writes a moment later
-        if let (Some(home), Some(pkg)) = (std::env::var_os("HOME"), crate::apk::read(path).ok().map(|i| i.package)) {
-            let f = Path::new(&home).join(format!(".local/share/applications/waydroid.{pkg}.desktop"));
-            for _ in 0..30 {
-                if f.exists() {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-        Ok(())
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(if err.is_empty() { tr("Installation failed.") } else { err })
     }
 }

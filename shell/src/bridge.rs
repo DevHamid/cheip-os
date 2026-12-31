@@ -1,9 +1,10 @@
-//! Cheip Bridge (experimental): an Android app as one process of ours, with no
+//! Cheip Bridge: an Android app as one process of ours, with no
 //! second system behind it. The Android side is Android Translation Layer (ART
 //! and the Android calls on plain Linux, from Alpine): an app starts like a
 //! Linux app from the Store, in the same sandbox, and nothing runs when none
-//! is open. Off until switched on in Settings > Android apps; apps that need
-//! Google Play services or a call that is still missing do not start.
+//! is open. The engine comes with the first app (from the Store or an APK in
+//! Files); apps that need Google Play services or a call that is still
+//! missing do not start.
 //!
 //! Each app is "linux.bridge.<package>" for the shell, so its home, its
 //! permissions and its removal are those of the Store's Linux apps.
@@ -17,6 +18,45 @@ const ENGINE: &str = "/usr/bin/android-translation-layer";
 /// The engine is on the phone: the switch in Settings is on
 pub fn on() -> bool {
     Path::new(ENGINE).exists()
+}
+
+/// This Cheip OS came with a newer engine than the one on the phone
+fn stale() -> bool {
+    let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "armv7" };
+    match std::fs::read(format!("/usr/share/cheip/bridge/{arch}.list")) {
+        Ok(new) => std::fs::read("/var/lib/cheip/bridge.list").map(|old| old != new).unwrap_or(true),
+        Err(_) => false,
+    }
+}
+
+/// After an update of Cheip OS the engine follows, over Wi-Fi, when no app of
+/// it is open. Called once at start
+pub fn follow_update() {
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(180));
+        while on() && stale() {
+            #[cfg(feature = "native")]
+            let busy = crate::ctl_wl::app_pids().iter().any(|(a, _)| is(a));
+            #[cfg(not(feature = "native"))]
+            let busy = false;
+            if !busy && crate::system::wifi_connected() && ensure().is_ok() && !stale() {
+                eprintln!("bridge: engine updated");
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        }
+    });
+}
+
+/// The engine, downloaded when it is not there yet (minutes: never on the
+/// interface's thread)
+pub fn ensure() -> Result<(), String> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if !on() || stale() {
+        crate::system::helper(&["bridge", "add"]);
+    }
+    if on() { Ok(()) } else { Err(crate::i18n::tr("What Android apps need could not be downloaded. Check the Wi-Fi and try again")) }
 }
 
 pub fn is(id: &str) -> bool {
@@ -117,6 +157,7 @@ pub fn install(apk: &Path) -> Result<(), String> {
             }
         }
     }
+    let _ = std::fs::write(d.join("code"), info.version_code.to_string());
     // the name last: an app without one is not listed
     std::fs::write(d.join("name"), info.label.trim()).map_err(|e| e.to_string())
 }
@@ -143,6 +184,31 @@ pub fn installed_apps() -> Vec<(String, String, Option<PathBuf>)> {
 
 pub fn installed(package: &str) -> bool {
     dir(&shell_id(package)).is_some_and(|d| d.join("name").exists())
+}
+
+/// Every installed package with its versionCode, for the Store's updates
+pub fn versions() -> Vec<(String, u64)> {
+    installed_apps()
+        .into_iter()
+        .filter_map(|(id, ..)| {
+            let code = std::fs::read_to_string(dir(&id)?.join("code")).ok().and_then(|c| c.trim().parse().ok()).unwrap_or(0);
+            Some((id[PREFIX.len()..].to_string(), code))
+        })
+        .collect()
+}
+
+/// (name, bytes) of every app, the biggest first: its APK and its own home.
+/// Reads folders: on a thread
+pub fn sizes() -> Vec<(String, u64)> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(".local/share/cheip-apps");
+    let mut v: Vec<(String, u64)> = installed_apps().into_iter().map(|(id, name, _)| (name, dir(&id).map(|d| crate::files::dir_size(&d)).unwrap_or(0) + crate::files::dir_size(&home.join(&id)))).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v
+}
+
+/// Not opened yet since it came: its code is compiled at that start
+pub fn first_start(id: &str) -> bool {
+    is(id) && std::env::var_os("HOME").map(PathBuf::from).is_some_and(|h| !h.join(".local/share/cheip-apps").join(id).join(".cache").exists())
 }
 
 pub fn name(id: &str) -> Option<String> {

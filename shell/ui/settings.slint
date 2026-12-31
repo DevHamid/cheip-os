@@ -522,7 +522,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { current: root.wide && root.entry == "accounts"; icon: Icons.account-f; hue: 0; label: @tr("Accounts"); detail: @tr("Calendars on a server"); clicked => { root.entry = "accounts"; Settings.open-page("accounts"); } }
                     MainRow { current: root.wide && root.entry == "location"; last: true; icon: Icons.location-f; hue: 0; label: @tr("Location"); detail: @tr("GPS"); clicked => { root.entry = "location"; Settings.open-page("location"); } }
                     Rectangle { height: 14px; }
-                    MainRow { current: root.wide && root.entry == "android"; first: true; icon: Icons.android-f; hue: 1; label: @tr("Android apps"); detail: Sys.android-phase == "download" ? @tr("Downloading") : Sys.android-phase == "setup" ? @tr("Setting up") : Sys.android-phase == "starting" ? @tr("Starting") : Sys.android-running ? @tr("Running") : Sys.android-ready ? @tr("Suspended") : @tr("Not set up"); clicked => { root.entry = "android"; Settings.open-page("android"); } }
+                    MainRow { current: root.wide && root.entry == "android"; first: true; icon: Icons.android-f; hue: 1; label: @tr("Android apps"); detail: Sys.bridge-busy ? @tr("Installing…") : Sys.bridge-on ? @tr("Ready") : @tr("Added with the first app"); clicked => { root.entry = "android"; Settings.open-page("android"); } }
                     MainRow { current: root.wide && root.entry == "system"; icon: Icons.phone-device; hue: 1; label: @tr("System"); detail: @tr("Languages, time, reset"); clicked => { root.entry = "system"; Settings.open-page("system"); } }
                     MainRow { current: root.wide && root.entry == "update"; icon: Icons.update-f; hue: 1; label: @tr("System update"); detail: Sys.update-available ? @tr("Update available: ") + Sys.update-version : @tr("Cheip OS ") + Sys.version; clicked => { root.entry = "update"; Settings.open-page("update"); } }
                     MainRow { current: root.wide && root.entry == "about"; last: true; icon: Icons.info-f; hue: 1; label: Sys.tablet ? @tr("About tablet") : @tr("About phone"); detail: Sys.model; clicked => { root.entry = "about"; Settings.open-page("about"); } }
@@ -910,63 +910,39 @@ export component SettingsApp inherits Rectangle {
             max-frac: Settings.storage-rows.length > 0 ? max(0.0001, Settings.storage-top) : 1;
         }
         Header { text: @tr("Memory"); }
-        InfoItem { first: true; label: @tr("Memory (RAM)"); value: @tr("{} of {} MB in use", Sys.mem-used, Sys.mem-total); }
-        InfoItem { last: true; label: @tr("Android apps"); value: Sys.mem-android + " MB"; }
+        InfoItem { first: true; label: @tr("Memory (RAM)"); value: @tr("{} of {} MB in use", Sys.mem-used, Sys.mem-total); last: true; }
     }
 
     if root.live == "android": ap := Page {
         key: "android"; rest: root.pane-x; away: root.width;
         width: root.pane-w; pane: root.wide;
         title: @tr("Android apps");
-        property <string> ph: Sys.android-phase;
-        property <bool> busy: self.ph == "download" || self.ph == "setup" || self.ph == "starting" || self.ph == "stopping";
-        GroupItem {
-            first: true; last: true; height: ap.busy ? 214px : 190px;
-            Rectangle {
-                x: 20px; y: 20px; width: 56px; height: 56px; border-radius: 28px;
-                background: ap.ph == "running" ? Theme.primary-container : ap.ph == "failed" ? Theme.error-container : Theme.tertiary-container;
-                Icon { d: Icons.android-f; size: 30px; tint: ap.ph == "running" ? Theme.on-primary-container : ap.ph == "failed" ? Theme.on-error-container : Theme.on-tertiary-container; }
-            }
-            Text {
-                x: 92px; y: 22px; width: parent.width - 110px;
-                text: ap.ph == "download" ? @tr("Downloading") : ap.ph == "setup" ? @tr("Setting up") : ap.ph == "starting" ? @tr("Starting") : ap.ph == "stopping" ? @tr("Suspending") : ap.ph == "running" ? @tr("Running") : ap.ph == "suspended" ? @tr("Suspended") : ap.ph == "failed" ? @tr("Set up failed") : @tr("Not set up");
-                color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500;
-            }
-            Text { x: 92px; y: 54px; width: parent.width - 110px; height: 44px; text: Sys.android-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; overflow: elide; }
-            if ap.busy: Rectangle {
-                x: 20px; y: 112px; width: parent.width - 40px; height: 8px; border-radius: 4px; background: Theme.secondary-container; clip: true;
-                if Sys.android-progress >= 0: Rectangle {
-                    x: 0; width: parent.width * Sys.android-progress; border-radius: 4px; background: Theme.primary;
-                    animate width { duration: 600ms; easing: Theme.ease; }
-                }
-                if Sys.android-progress < 0: Rectangle {
-                    width: parent.width * 0.3; border-radius: 4px; background: Theme.primary;
-                    x: (mod(animation-tick() / 1ms, 1600) / 1600) * (parent.width * 1.3) - parent.width * 0.3;
-                }
-            }
-            PillButton {
-                x: 20px; y: ap.busy ? 140px : 116px;
-                label: ap.busy ? @tr("Please wait…") : ap.ph == "none" || ap.ph == "failed" ? @tr("Set up") : ap.ph == "running" ? @tr("Suspend") : @tr("Start");
-                solid: !ap.busy; active: ap.busy;
-                clicked => { Sys.android-toggle(); }
-            }
-        }
-        Rectangle { height: 12px; }
+        init => { Sys.android-old-check(); }
+        property <bool> sure: false;
         SwitchItem {
             first: true; last: true;
-            label: @tr("Ready at start");
-            detail: Sys.tablet ? @tr("Android starts by itself after the tablet turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy") : @tr("Android starts by itself after the phone turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy");
-            on: Sys.android-warm;
-            toggled(v) => { Sys.android-warm-set(v); }
-        }
-        Rectangle { height: 12px; }
-        SwitchItem {
-            first: true; last: true;
-            label: @tr("Cheip Bridge (experimental)");
-            detail: Sys.bridge-busy ? (Sys.bridge-on ? @tr("Installing…") : @tr("Removing…")) : @tr("Opens an Android app by itself, with no second system behind it. While it is on, the APK files you open in Files are installed with it. The first opening of each app takes about half a minute, and many apps do not work yet, above all the ones that need Google");
+            label: @tr("Cheip Bridge");
+            detail: Sys.bridge-busy ? (Sys.bridge-on ? @tr("Installing…") : @tr("Removing…")) : @tr("Opens Android apps like any other app, with nothing running when none is open. It is added by itself with the first app, from the Store or an APK in Files. An app gets ready at its first start, about half a minute. Apps that need Google's services may not work");
             enabled: !Sys.bridge-busy;
             on: Sys.bridge-on;
             toggled(v) => { Sys.bridge-set(v); }
+        }
+        if Sys.android-old-mb > 0: VerticalLayout {
+            Rectangle { height: 12px; }
+            InfoItem {
+                first: true; last: true;
+                label: @tr("The Android of before");
+                value: @tr("Up to 0.6.48 Android ran as a second system. It is not used any more: its files, with what its apps kept, still take {} MB. Apps and data do not move over by themselves", Sys.android-old-mb);
+            }
+            HorizontalLayout {
+                alignment: end; padding-top: 10px; spacing: 10px;
+                if ap.sure: PillButton { label: @tr("Keep"); active: true; clicked => { ap.sure = false; } }
+                PillButton {
+                    label: ap.sure ? @tr("Remove for good") : @tr("Remove");
+                    danger: ap.sure; active: !ap.sure;
+                    clicked => { if (ap.sure) { ap.sure = false; Sys.android-old-remove(); } else { ap.sure = true; } }
+                }
+            }
         }
     }
 

@@ -717,7 +717,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             }
             let n = catalog().len();
             v.push(nav("nav:apps_all", &trf("See all %1 apps", &[&n.to_string()]), "", i.get_apps()));
-            v.push(nav("nav:android", "Android apps", "Waydroid layer", i.get_android_f()));
+            v.push(nav("nav:android", "Android apps", "Cheip Bridge", i.get_android_f()));
             ("Apps".into(), v)
         }
         "apps_all" => {
@@ -1011,17 +1011,11 @@ fn compute_usage() -> Usage {
     let (used, total) = files::disk_usage(&home).or_else(|| files::disk_usage(std::path::Path::new("/"))).unwrap_or((0, 0));
     let mut items = Vec::new();
 
-    // Android apps: APK, data and media per app, from the helper
-    let names: std::collections::HashMap<String, String> = sys::android_apps().into_iter().map(|(p, n, _)| (p, n)).collect();
-    let apps: Vec<(String, u64)> = sys::helper_out(&["android", "du"])
-        .map(|o| files::parse_du_lines(&o))
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(p, _)| !sys::is_android_system_app(p))
-        .collect();
+    // Android apps: each one's APK and its own home
+    let apps = crate::bridge::sizes();
     let android: u64 = apps.iter().map(|a| a.1).sum();
     let detail = match apps.first() {
-        Some((p, b)) => trf("%1, the largest is %2 (%3)", &[&plural_apps(apps.len()), &names.get(p).cloned().unwrap_or_else(|| p.clone()), &files::human_size(*b)]),
+        Some((name, b)) => trf("%1, the largest is %2 (%3)", &[&plural_apps(apps.len()), name, &files::human_size(*b)]),
         None => "No Android apps installed".into(),
     };
     items.push(UsageItem("android", "Android apps", android, detail));
@@ -1046,9 +1040,6 @@ fn compute_usage() -> Usage {
     items.push(UsageItem("music", "Music", hu.music, tr("Songs and recordings")));
     items.push(UsageItem("docs", "Documents", hu.docs, tr("Documents and other files")));
     items.push(UsageItem("downloads", "Downloads", hu.downloads, tr("The Downloads folder")));
-    let images = files::dir_size(std::path::Path::new("/var/lib/waydroid/images"));
-    items.push(UsageItem("images", "Android system", images, tr("The Android system images")));
-
     // the rest of what is used: Cheip OS itself, caches, app data
     let known: u64 = items.iter().map(|i| i.2).sum();
     items.push(UsageItem("system", "System", used.saturating_sub(known), tr("Cheip OS, caches and app settings")));
@@ -1064,7 +1055,6 @@ fn demo_usage() -> Usage {
         UsageItem("music", "Music", 184 * M, tr("Songs and recordings")),
         UsageItem("docs", "Documents", 21 * M, tr("Documents and other files")),
         UsageItem("downloads", "Downloads", 58 * M, tr("The Downloads folder")),
-        UsageItem("images", "Android system", 880 * M, tr("The Android system images")),
         UsageItem("system", "System", 1129 * M, tr("Cheip OS, caches and app settings")),
     ];
     Usage { used: items.iter().map(|i| i.2).sum(), total: 6010 * M, items }
@@ -1090,7 +1080,6 @@ fn push_storage(ui: &AppWindow, mut u: Usage) {
                 "music" => (ic.get_music_f(), 3),
                 "docs" => (ic.get_doc_f(), 4),
                 "downloads" => (ic.get_download_f(), 5),
-                "images" => (ic.get_disk_f(), 6),
                 _ => (ic.get_phone_device_f(), 7),
             };
             let r = StorageRow { label: tr(i.1).into(), size: human_size(i.2).into(), detail: tr(&i.3).into(), frac, start, icon, hue };
@@ -1211,7 +1200,7 @@ const CUSTOM_INDEX: [(&str, &str, &str); 11] = [
     ("sound", "Sound & vibration", "volume ringtone ringer vibrate vibration silent mute sounds"),
     ("battery", "Battery", "charge charging level power percentage saver"),
     ("storage", "Storage", "disk space files memory free"),
-    ("android", "Android apps", "waydroid android apk"),
+    ("android", "Android apps", "android apk bridge"),
     ("update", "System update", "ota version update upgrade"),
     ("style", "Wallpaper & home", "labels names widget home theme dark light colors colour icons wallpaper grid background"),
     ("display", "Display & touch", "brightness adaptive screen timeout navigation buttons gestures hardware keys sleep rotate rotation night frame rate fps refresh hz smooth"),
@@ -1270,62 +1259,13 @@ fn perm_row(key: &str, label: &str, hint: &str, on: bool) -> crate::OptRow {
     crate::OptRow { key: key.into(), label: label.into(), hint: hint.into(), kind: 0, on, choices: slint::ModelRc::default(), sel: 0 }
 }
 
-/// What an Android app can be given, as Android names it to people
-const ANDROID_PERMS: [(&str, &str); 8] = [
-    ("cam", "Camera"),
-    ("mic", "Microphone"),
-    ("loc", "Location"),
-    ("contacts", "Contacts"),
-    ("files", "Photos and files"),
-    ("notif", "Notifications"),
-    ("phone", "Phone"),
-    ("sms", "SMS"),
-];
-
-/// The permissions of the app on the App info page. A Linux app: camera,
-/// microphone and network, kept by the sandbox it starts in. An Android
-/// app: what it asks for, read from Android (which has to be running) and
-/// switched there
-fn app_perms(ui: &AppWindow, id: &str, android: bool) {
+/// The permissions of the app on the App info page: camera, microphone and
+/// network, kept by the sandbox an outside app starts in
+fn app_perms(ui: &AppWindow, id: &str) {
     let set = ui.global::<Settings>();
-    if !android {
-        let rows: Vec<crate::OptRow> = crate::perms::of(id).into_iter().map(|(k, name, hint)| perm_row(k, name, hint, crate::perms::allowed(id, k))).collect();
-        set.set_info_perm_note(if rows.is_empty() { "" } else { "A change counts the next time the app starts" }.into());
-        set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
-        return;
-    }
-    set.set_info_perms(slint::ModelRc::default());
-    #[cfg(feature = "native")]
-    {
-        if !crate::system::android_booted() {
-            set.set_info_perm_note(crate::i18n::tr("Start Android (open any Android app) to see and change what this app may use").into());
-            return;
-        }
-        set.set_info_perm_note(crate::i18n::tr("Reading from Android…").into());
-        let pkg = id.to_string();
-        std::thread::spawn(move || {
-            let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
-            let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
-            let _ = slint::invoke_from_event_loop(move || {
-                let Some(ui) = crate::controller::ui_handle() else { return };
-                let set = ui.global::<Settings>();
-                // the page may show another app by now
-                if set.get_info_id().as_str() != pkg {
-                    return;
-                }
-                let Some(text) = text else {
-                    set.set_info_perm_note(crate::i18n::tr("Android did not answer. Open the app once and come back").into());
-                    return;
-                };
-                let has = |w: &str, k: &str| text.lines().any(|l| l.trim() == format!("{w} {k}"));
-                let rows: Vec<crate::OptRow> = ANDROID_PERMS.iter().filter(|(k, _)| has("req", k)).map(|(k, name)| perm_row(k, name, "", has("on", k))).collect();
-                set.set_info_perm_note(if rows.is_empty() { "This app asks for nothing" } else { "Network cannot be switched for one Android app" }.into());
-                set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
-            });
-        });
-    }
-    #[cfg(not(feature = "native"))]
-    set.set_info_perm_note("".into());
+    let rows: Vec<crate::OptRow> = crate::perms::of(id).into_iter().map(|(k, name, hint)| perm_row(k, name, hint, crate::perms::allowed(id, k))).collect();
+    set.set_info_perm_note(if rows.is_empty() { "" } else { "A change counts the next time the app starts" }.into());
+    set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
 }
 
 /// The name this device goes by: About, Bluetooth, the network
@@ -1352,28 +1292,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let Some(ui) = crate::controller::ui_handle() else { return };
         let set = ui.global::<Settings>();
         let id = set.get_info_id().to_string();
-        let android = set.get_info_android();
-        if !android {
-            crate::perms::set(&id, key.as_str(), on);
-            app_perms(&ui, &id, false);
-            return;
-        }
-        #[cfg(feature = "native")]
-        {
-            let key = key.to_string();
-            std::thread::spawn(move || {
-                let ok = crate::system::helper(&["android", "perm", &id, &key, if on { "on" } else { "off" }]);
-                let _ = slint::invoke_from_event_loop(move || {
-                    let Some(ui) = crate::controller::ui_handle() else { return };
-                    if !ok {
-                        toast(&ui, "Android did not change it");
-                    }
-                    if ui.global::<Settings>().get_info_id().as_str() == id {
-                        app_perms(&ui, &id, true);
-                    }
-                });
-            });
-        }
+        crate::perms::set(&id, key.as_str(), on);
+        app_perms(&ui, &id);
     });
     ui.global::<Settings>().on_name_done({
         let w = ui.as_weak();
@@ -1557,7 +1477,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             set.set_info_bridge(crate::bridge::is(id));
             set.set_info_kind((if android { "Android app" } else if id.starts_with("linux.") { "Linux app" } else { "System app" }).into());
             set.set_info_glyph(glyph(&ui, id));
-            app_perms(&ui, id, android);
+            app_perms(&ui, id);
             push_page(&ui, &s, "appinfo");
         } else if let Some(k) = key.strip_prefix("opt:") {
             // a list to choose from, as a sheet (was: tap to cycle)

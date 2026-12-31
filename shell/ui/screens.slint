@@ -601,7 +601,7 @@ component HeroItem inherits Rectangle {
         : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
         : root.kind == "calendar" ? (Cal.upcoming.length > 0 ? Cal.upcoming[0].title : @tr("No events"))
         : (Audio.active ? Audio.title : @tr("Nothing playing"));
-    property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "ram" ? @tr("of ") + (Sys.mem-total + Sys.swap-total) + @tr(" MB, Android ") + Sys.mem-android
+    property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "ram" ? @tr("of ") + (Sys.mem-total + Sys.swap-total) + " MB"
         : root.kind == "calendar" ? (Cal.upcoming.length > 0 ? Cal.upcoming[0].time : "") : root.kind == "music" ? (Audio.active ? Audio.sub : "") : "";
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? Sys.battery / 100 : -1;
     height: root.ring + 4px;
@@ -763,7 +763,7 @@ component WidgetTile inherits Rectangle {
         : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : @tr("None set"))
         : (root.has-note ? (Notes.notes[0].title != "" ? Notes.notes[0].title : Notes.notes[0].body) : @tr("No notes"));
     property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "music" ? (Audio.active ? Audio.sub : "")
-        : root.kind == "ram" ? @tr("System ") + max(0, Sys.mem-used - Sys.mem-android) + (Sys.mem-android > 0 ? ", Android " + Sys.mem-android : "") + ", swap " + Sys.swap-used
+        : root.kind == "ram" ? @tr("System ") + Sys.mem-used + ", swap " + Sys.swap-used
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
@@ -790,14 +790,12 @@ component WidgetTile inherits Rectangle {
         x: 14px; y: parent.height - (root.has-sub || root.height < 84px ? 10px : 24px); width: parent.width - 28px; height: root.has-sub || root.height < 84px ? 5px : 10px; border-radius: self.height / 2;
         background: root.tone == 3 ? Theme.secondary-container : root.ink.with-alpha(0.16); clip: true;
         if root.kind != "ram": Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : root.accent; animate width { duration: 400ms; easing: Theme.ease; } }
-        // memory: system, Android and swap side by side
+        // memory: RAM and swap side by side
         if root.kind == "ram": Rectangle {
             property <int> all: max(1, Sys.mem-total + Sys.swap-total);
-            property <length> a: parent.width * max(0, Sys.mem-used - Sys.mem-android) / self.all;
-            property <length> b: parent.width * min(Sys.mem-android, Sys.mem-used) / self.all;
+            property <length> a: parent.width * Sys.mem-used / self.all;
             Rectangle { x: 0; width: parent.a; background: Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
-            Rectangle { x: parent.a; width: parent.b; background: Theme.tertiary; animate x, width { duration: 400ms; easing: Theme.ease; } }
-            Rectangle { x: parent.a + parent.b; width: Sys.swap-used > 0 ? max(4px, parent.width * Sys.swap-used / parent.all) : 0px; background: Theme.tertiary; animate x, width { duration: 400ms; easing: Theme.ease; } }
+            Rectangle { x: parent.a; width: Sys.swap-used > 0 ? max(4px, parent.width * Sys.swap-used / parent.all) : 0px; background: Theme.tertiary; animate x, width { duration: 400ms; easing: Theme.ease; } }
         }
     }
 }
@@ -1718,7 +1716,7 @@ export component HomeScreen inherits Rectangle {
         root.wedit == "weather" ? [{ key: "w_sub_weather", name: @tr("Show the description"), icon: Icons.sun-f }]
         : root.wedit == "calendar" ? [{ key: "w_sub_calendar", name: @tr("Show the time of the event"), icon: Icons.calendar-f }]
         : root.wedit == "music" ? [{ key: "w_sub_music", name: @tr("Show the artist"), icon: Icons.music-f }]
-        : root.wedit == "ram" ? [{ key: "w_sub_ram", name: @tr("Show system, Android and swap"), icon: Icons.chip-f }, { key: "w_bar_ram", name: @tr("Show the bar"), icon: Icons.chip-f }]
+        : root.wedit == "ram" ? [{ key: "w_sub_ram", name: @tr("Show system and swap"), icon: Icons.chip-f }, { key: "w_bar_ram", name: @tr("Show the bar"), icon: Icons.chip-f }]
         : root.wedit == "bat" ? [{ key: "w_bar_bat", name: @tr("Show the bar"), icon: Icons.battery-f }]
         : root.wedit == "disk" ? [{ key: "w_bar_disk", name: @tr("Show the bar"), icon: Icons.storage-f }]
         : [];
@@ -2720,7 +2718,7 @@ export component SwitcherScreen inherits Rectangle {
         y: root.height * 0.42; width: root.width;
         text: @tr("No recent apps"); color: #ffffffcc; font-family: Theme.body; font-size: 16px; horizontal-alignment: center;
     }
-    // the memory bar: system, Android and swap over RAM plus swap, as the
+    // the memory bar: RAM in use and swap over RAM plus swap, as the
     // user wants it (a thin line marks where the RAM ends); it shrinks as soon
     // as an app is closed
     ram := Rectangle {
@@ -2728,8 +2726,6 @@ export component SwitcherScreen inherits Rectangle {
         x: 28px; width: root.width - 56px; height: 50px;
         y: root.height - root.bottom-pad - (root.n > 0 ? 138px : 96px);
         property <int> all: max(1, Sys.mem-total + Sys.swap-total);
-        property <int> andr: min(Sys.mem-android, Sys.mem-used);
-        property <int> sysmb: max(0, Sys.mem-used - self.andr);
         property <float> frac: min(1, (Sys.mem-used + Sys.swap-used) / self.all);
         property <color> tone: self.frac > 0.90 ? #ff6b5e : self.frac > 0.70 ? #f9c74f : Theme.primary;
         animate tone { duration: 400ms; }
@@ -2747,16 +2743,12 @@ export component SwitcherScreen inherits Rectangle {
         bar := Rectangle {
             y: 22px; height: 10px; border-radius: 5px; background: #ffffff2a; clip: true;
             s1 := Rectangle {
-                x: 0; height: parent.height; width: parent.width * ram.sysmb / ram.all; background: ram.tone;
+                x: 0; height: parent.height; width: parent.width * Sys.mem-used / ram.all; background: ram.tone;
                 animate width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
-            }
-            s2 := Rectangle {
-                x: s1.width; height: parent.height; width: parent.width * ram.andr / ram.all; background: ram.tone.mix(#9df0b4, 0.45);
-                animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
             }
             // the swap in its own colour, never thinner than a sliver when used
             Rectangle {
-                x: s1.width + s2.width; height: parent.height;
+                x: s1.width; height: parent.height;
                 width: Sys.swap-used > 0 ? max(3px, parent.width * Sys.swap-used / ram.all) : 0;
                 background: Theme.tertiary;
                 animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
@@ -2765,11 +2757,10 @@ export component SwitcherScreen inherits Rectangle {
         }
         HorizontalLayout {
             y: 38px; height: 12px; spacing: 12px; alignment: start;
-            for l[i] in [{ t: "System " + ram.sysmb + " MB", a: 1.0 }, { t: "Android " + ram.andr + " MB", a: 0.7 }]: HorizontalLayout {
+            HorizontalLayout {
                 spacing: 4px;
-                visible: i != 1 || ram.andr > 0;
-                Rectangle { width: 8px; height: 8px; y: 2px; border-radius: 4px; background: i == 1 ? ram.tone.mix(#9df0b4, 0.45) : i == 2 ? Theme.tertiary : ram.tone; }
-                Text { text: l.t; color: #ffffffb0; font-family: Theme.body; font-size: 11px; }
+                Rectangle { width: 8px; height: 8px; y: 2px; border-radius: 4px; background: ram.tone; }
+                Text { text: "RAM " + Sys.mem-used + " MB"; color: #ffffffb0; font-family: Theme.body; font-size: 11px; }
             }
         }
     }

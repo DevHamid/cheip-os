@@ -10,7 +10,7 @@ pkgrel=1
 _commit="230915d116f9fe195f6197cd8306bd5a5299923b"
 pkgdesc="A translation layer for running Android apps on a Linux system (nexumia-de Phosh fork)"
 url="https://github.com/nexumia-de/android_translation_layer"
-arch="aarch64 armv7 x86 x86_64"
+arch="aarch64 armv7"
 license="GPL-3.0-only"
 # libopensles-standalone is not strictly required but some Android applications depend on it
 depends="libopensles-standalone"

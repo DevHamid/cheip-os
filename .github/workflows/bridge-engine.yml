@@ -25,7 +25,6 @@ jobs:
         include:
           - { arch: aarch64, os: ubuntu-24.04-arm, platform: linux/arm64 }
           - { arch: armv7, os: ubuntu-24.04-arm, platform: linux/arm/v7 }
-          - { arch: x86, os: ubuntu-24.04, platform: linux/386 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 340
     steps:
@@ -40,10 +39,11 @@ jobs:
           docker run --rm --platform ${{ matrix.platform }} alpine:edge apk --print-arch || {
             echo "::notice::${{ matrix.arch }} through emulation"
             docker run --privileged --rm tonistiigi/binfmt --install arm; }
+      # linux32: on a 64-bit machine ART would take itself for a 64-bit build
       - name: Build
         run: |
           mkdir -p out cache
-          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" -v "$PWD/cache:/cache" alpine:edge sh /src/tools/bridge_build.sh
+          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" -v "$PWD/cache:/cache" alpine:edge ${{ matrix.arch == 'armv7' && 'linux32' || '' }} sh /src/tools/bridge_build.sh
       - uses: actions/cache/save@v4
         if: always()
         with:

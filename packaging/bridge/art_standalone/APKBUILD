@@ -10,7 +10,7 @@ pkgrel=1
 _commit="726860e0026668fefd0fa4fed81e1a2f419fe200"
 pkgdesc="A standalone version of Dalvik with Art build in (nexumia-de fork)"
 url="https://github.com/nexumia-de/art_standalone"
-arch="aarch64 armv7 x86 x86_64"
+arch="aarch64 armv7"
 license="Apache-2.0"
 depends="
 	java-cacerts
