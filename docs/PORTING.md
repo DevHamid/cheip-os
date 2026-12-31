@@ -115,6 +115,18 @@ image built this way is signed by you: it is for testing your port and
 gets no official updates. The official image for a device is built by this
 repository's release.
 
+What only your device needs goes into its own package
+(`cheip-device-<codename>`). The shared system calls on it in three places,
+and does nothing where a file or setting is not there:
+
+| What | When | For |
+|---|---|---|
+| `/usr/libexec/cheip/device-gpu` | before the shell starts, as root | a GPU that needs steps of its own before its driver loads |
+| `/usr/libexec/cheip/device-android start`, `stop`, `unfreeze`, `freeze` | before Android starts, after it stops, before it wakes, after it is put to sleep | modules, settings or services Android needs on this chip |
+| `CHEIP_HAPTIC_MS` in `/var/lib/cheip/shell.env` | every vibration | the shortest vibration, in ms (60 at most), a slow motor makes felt |
+
+The two programs should finish quickly: the shell and Android wait for them.
+
 Done when: the phone starts into the Cheip OS lock screen.
 
 Optional, once everything else works: [overclock for your device](OVERCLOCK.md) (the switch in Settings appears by itself when the kernel offers turbo speeds).

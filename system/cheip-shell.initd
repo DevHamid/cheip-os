@@ -287,6 +287,8 @@ start_pre() {
 	# GPU interface (after the GPU-to-screen test passed once): driver loaded
 	# before the shell, and the shell may write the display pipe registers
 	if ! lumia; then
+		# a phone whose GPU needs steps of its own has them in its device package
+		if [ -x /usr/libexec/cheip/device-gpu ]; then /usr/libexec/cheip/device-gpu; fi
 		# the kernel drives the panel: render node for the shell, no /dev/mem
 		chmod 666 /dev/dri/renderD* 2>/dev/null
 	elif [ ! -e /var/lib/cheip/gpu-ui-off ]; then
