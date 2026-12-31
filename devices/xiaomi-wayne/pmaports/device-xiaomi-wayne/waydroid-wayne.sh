@@ -179,4 +179,24 @@ if [ -r /proc/cmdline ]; then
 	add_lxc "lxc.mount.entry = $CMDLINE proc/cmdline none bind,create=file 0 0"
 fi
 
+# 6. Persist NetworkManager Wi-Fi profiles across rootfs reflashes.
+#    The rootfs on p61 is replaced by every system image flash, which wipes
+#    /etc/NetworkManager/system-connections and forgets every saved Wi-Fi
+#    network - the phone comes back with only "lo" and "Mobile data" in
+#    `nmcli con show`, so a normal user must re-enter the password after every
+#    update. The rootfs itself is ext4 rw (the dm="system none ro,...android-verity"
+#    the bootloader appends arrives mangled as _oot= and is ignored by the pmOS
+#    initramfs), so NM writes profiles fine - the problem is only that the
+#    directory is rebuilt from the image. Bind it onto a userdata-backed store
+#    so saved networks survive. Idempotent; NM reloads the keyfile dir on
+#    demand, so re-running after NM is up still picks up restored profiles.
+NM_CONN=/etc/NetworkManager/system-connections
+NM_STORE=$DATA/nm-system-connections
+if [ -d "$DATA" ]; then
+	mkdir -p "$NM_STORE"
+	chmod 700 "$NM_STORE"
+	mountpoint -q "$NM_CONN" || mount --bind "$NM_STORE" "$NM_CONN"
+	nmcli connection reload 2>/dev/null || true
+fi
+
 exit 0

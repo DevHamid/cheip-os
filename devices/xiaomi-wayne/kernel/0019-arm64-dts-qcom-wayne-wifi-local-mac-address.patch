@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DevHamid <devhamid@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 02:30:00 +0000
+Subject: [PATCH] arm64: dts: qcom: sdm660-xiaomi-wayne: give the Wi-Fi node its
+ MAC address
+
+The WCN3990 on this board does not report a usable MAC: ath10k logs
+"invalid MAC address; choosing random" at probe (ath10k_mac_register,
+mac.c:10000) because the firmware's WMI ready event carries an invalid
+address, so the interface comes up with a random per-boot MAC
+(addr_assign_type=3, e.g. 1e:91:95:56:ba:8a on one boot, a different
+address on the next). The QMI board MAC of this unit is
+94:87:e0:43:64:e3, read back over qrtr.
+
+ath10k reads the MAC from the device node via device_get_mac_address()
+(ath10k_core_probe_fw, core.c:3477), which honours the standard
+"local-mac-address" binding. Providing it here makes the interface keep
+the hardware MAC instead of a new random one every boot, so DHCP leases,
+router MAC filters and the connection profile stay stable.
+
+The value is unit-specific (the QMI board MAC of serial 884402d); this
+device port targets that unit.
+
+--- a/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
++++ b/arch/arm64/boot/dts/qcom/sdm660-xiaomi-wayne.dts
+@@ -21,3 +21,4 @@
+ &wifi {
+ 	vdd-3.3-ch1-supply = <&vreg_l19a_3p3>;
++	local-mac-address = <0x94 0x87 0xe0 0x43 0x64 0xe3>;
+ };
