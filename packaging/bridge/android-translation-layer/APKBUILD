@@ -1,0 +1,65 @@
+# Contributor: nexumia-de <https://github.com/nexumia-de>
+# Cheip Bridge: from https://github.com/nexumia-de/aports, for more processors
+# Based on Alpine's testing/android-translation-layer and upstream's
+# nightly APKBUILD (JDK 17 and -Ddownload_tool_deps=true for
+# tools/jni_upcall_gen). _commit and pkgver are updated by
+# scripts/update.sh.
+pkgname=android-translation-layer
+pkgver=0_git20261231012134
+pkgrel=1
+_commit="230915d116f9fe195f6197cd8306bd5a5299923b"
+pkgdesc="A translation layer for running Android apps on a Linux system (nexumia-de Phosh fork)"
+url="https://github.com/nexumia-de/android_translation_layer"
+arch="aarch64 armv7 x86 x86_64"
+license="GPL-3.0-only"
+# libopensles-standalone is not strictly required but some Android applications depend on it
+depends="libopensles-standalone"
+makedepends="
+	alsa-lib-dev
+	art_standalone-dev
+	bionic_translation-dev
+	ffmpeg-dev
+	fontconfig-dev
+	glib-dev
+	gstreamer-dev
+	gtk4-layer-shell-dev
+	gtk4.0-dev
+	java-common
+	libadwaita-dev
+	libandroidfw-dev
+	libgudev-dev
+	libportal-dev
+	libsecret-dev
+	maven
+	meson
+	openjdk17-jdk
+	openxr-dev
+	sqlite-dev
+	vulkan-loader-dev
+	webkit2gtk-6.0-dev
+	"
+# the player test plays a WAV file: wavparse and autoaudiosink
+checkdepends="gst-plugins-good"
+# maven downloads the Java libraries of tools/jni_upcall_gen
+# tests: run by their own CI; the player test wants a sound card
+options="net !check"
+source="android_translation_layer-$_commit.tar.gz::https://github.com/nexumia-de/android_translation_layer/archive/$_commit.tar.gz"
+builddir="$srcdir/android_translation_layer-$_commit"
+
+build() {
+	abuild-meson -Ddownload_tool_deps=true \
+		. output
+	meson compile -C output
+}
+
+check() {
+	meson test --print-errorlogs -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+ff55b599c2152c5d7c043f0af0b416c6f6e8c819f938fc1973ec081ef51be93f6202fd39b628fbbadcb52082b41a7952c7e42b22970b35052859e4a9647c48a5  android_translation_layer-230915d116f9fe195f6197cd8306bd5a5299923b.tar.gz
+"

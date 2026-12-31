@@ -1,0 +1,49 @@
+# Contributor: nexumia-de <https://github.com/nexumia-de>
+# Cheip Bridge: from https://github.com/nexumia-de/aports, for more processors
+# Alpine's testing/bionic_translation (alpinelinux/aports f35539597b0e),
+# built from the fork's phosh branch: upstream plus __register_atfork
+# and __strncat_chk, which DB Navigator's native libraries need. _commit
+# and pkgver are updated by scripts/update.sh.
+pkgname=bionic_translation
+pkgver=0_git20261222082646
+# rel-relative.patch: 32-bit apps lost every pointer table (GoldenBIOS, #357)
+pkgrel=1
+_commit="211b5bbcc7b172244c8c95408bb982382376a72a"
+pkgdesc="A set of libraries for loading bionic-linked .so files on musl/glibc (nexumia-de fork)"
+url="https://github.com/nexumia-de/bionic_translation"
+arch="aarch64 armv7 x86 x86_64"
+license="Apache-2.0"
+makedepends="
+	elfutils-dev
+	libbsd-dev
+	libunwind-dev
+	mesa-dev
+	meson
+	samurai
+	"
+checkdepends="bubblewrap"
+subpackages="$pkgname-dev"
+source="bionic_translation-$_commit.tar.gz::https://github.com/nexumia-de/bionic_translation/archive/$_commit.tar.gz
+	rel-relative.patch
+	"
+options="!check" # Tests require bubblewrap which can not run in CI/containerized environments
+builddir="$srcdir/bionic_translation-$_commit"
+
+build() {
+	abuild-meson \
+		. output
+	meson compile -C output
+}
+
+check() {
+	meson test --print-errorlogs -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+ab3f8d7b2860425f05cfacfdba86c0d5c478013e8ffc02cee9b7ee39d520edad1df36bf797b9289b22f05eb4372ba394a6400208284b606a8ece94efb68163cb  bionic_translation-211b5bbcc7b172244c8c95408bb982382376a72a.tar.gz
+cf74ca86ffb565fb183662ddd1e72275b9ee449a12e88f7ebc8db6133e84a4f9b28ddfa1be74490e720b3469ce95515bab68cc3654ca354055599f61b4a8fcef  rel-relative.patch
+"

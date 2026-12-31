@@ -1,0 +1,71 @@
+# The engine of Cheip Bridge (docs/CHEIP-BRIDGE.md) for every processor, then
+# the app test with it. From main or a round-* branch the packages go to a
+# release of their own; the list with their checksums (system/bridge/) is what
+# phones trust, and it is committed by hand after the test.
+name: Bridge engine
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - packaging/bridge/**
+      - tools/bridge_build.sh
+      - tools/bridge_engine_test.sh
+      - .github/workflows/bridge-engine.yml
+permissions:
+  contents: write
+concurrency:
+  group: bridge-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  engine:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: aarch64, os: ubuntu-24.04-arm, platform: linux/arm64 }
+          - { arch: armv7, os: ubuntu-24.04-arm, platform: linux/arm/v7 }
+          - { arch: x86, os: ubuntu-24.04, platform: linux/386 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: bridge-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: bridge-${{ matrix.arch }}-
+      - name: Can this machine run it?
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} alpine:edge apk --print-arch || {
+            echo "::notice::${{ matrix.arch }} through emulation"
+            docker run --privileged --rm tonistiigi/binfmt --install arm; }
+      - name: Build
+        run: |
+          mkdir -p out cache
+          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" -v "$PWD/cache:/cache" alpine:edge sh /src/tools/bridge_build.sh
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache
+          key: bridge-${{ matrix.arch }}-${{ github.run_id }}
+      - name: To the release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/round-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo chown -R "$USER" out
+          T=bridge-engine
+          gh release view $T >/dev/null 2>&1 || gh release create $T --prerelease --title "Cheip Bridge engine" --notes "Packages Cheip OS downloads when Android apps are switched on. Nothing to download by hand. Sources: packaging/bridge/ and the commits named there." || true
+          cd out/${{ matrix.arch }}
+          for f in *.apk; do
+            # one name for each build: a phone never gets another file under
+            # a name whose checksum it knows
+            h=$(sha256sum "$f" | cut -c1-64); n="${{ matrix.arch }}-$(echo $h | cut -c1-10)-$f"
+            cp "$f" "/tmp/$n"; gh release upload $T "/tmp/$n" --clobber
+            echo "LIST $h $n"
+          done
+      - name: Open the apps
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh
