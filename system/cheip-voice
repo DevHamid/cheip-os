@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 # Holds the CS-Voice PCM of the sound card open during a call. Opening the
 # front end starts the voice session on the ADSP (q6voice), hw_params runs
-# prepare on the SLIMbus back end. No samples move: the DSP carries the call
-# audio between the modem and the codec by itself. Usage: cheip-voice hw:0,4
+# prepare on the SLIMbus back end, and starting them connects the codec to
+# SLIMbus: without the start the call is silent both ways. No samples move:
+# the DSP carries the call audio between the modem and the codec by itself.
+# Usage: cheip-voice hw:0,4
 import ctypes
 import signal
 import sys
@@ -12,6 +14,20 @@ dev = (sys.argv[1] if len(sys.argv) > 1 else "hw:0,4").encode()
 asound = ctypes.CDLL("libasound.so.2")
 SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED = 2, 3
 held = []
+
+
+def start(h):
+    """Playback normally refuses to start, and stops, without samples: a stop
+    threshold at the boundary turns that off"""
+    sw, end = ctypes.c_void_p(), ctypes.c_ulong()
+    asound.snd_pcm_sw_params_malloc(ctypes.byref(sw))
+    err = (asound.snd_pcm_sw_params_current(h, sw)
+           or asound.snd_pcm_sw_params_get_boundary(sw, ctypes.byref(end))
+           or asound.snd_pcm_sw_params_set_stop_threshold(h, sw, end)
+           or asound.snd_pcm_sw_params(h, sw))
+    asound.snd_pcm_sw_params_free(sw)
+    return err or asound.snd_pcm_start(h)
+
 
 for stream in (0, 1):  # playback (downlink), capture (uplink)
     h = ctypes.c_void_p()
@@ -28,6 +44,10 @@ for stream in (0, 1):  # playback (downlink), capture (uplink)
                                     1, 8000, 0, 500000)
     if err:
         print(f"cheip-voice: params {stream}: {err}", file=sys.stderr)
+    else:
+        err = start(h)
+        if err:
+            print(f"cheip-voice: start {stream}: {err}", file=sys.stderr)
     held.append(h)
 
 if not held:
@@ -36,6 +56,7 @@ if not held:
 
 def bye(*_):
     for h in held:
+        asound.snd_pcm_drop(h)
         asound.snd_pcm_close(h)
     sys.exit(0)
 
