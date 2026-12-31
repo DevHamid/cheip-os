@@ -101,8 +101,21 @@ pub fn install(apk: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&part);
         return Err(e.to_string());
     }
-    if let Some(i) = icon_of(apk) {
-        let _ = i.save(d.join("icon.png"));
+    // as Android finds it; by the name of its file when that gives nothing
+    match crate::apk::icon(apk) {
+        Some(crate::apk_res::Icon::Svg(s)) => {
+            let _ = std::fs::remove_file(d.join("icon.png"));
+            let _ = std::fs::write(d.join("icon.svg"), s);
+        }
+        Some(crate::apk_res::Icon::Bitmap(i)) => {
+            let _ = std::fs::remove_file(d.join("icon.svg"));
+            let _ = i.save(d.join("icon.png"));
+        }
+        None => {
+            if let Some(i) = icon_of(apk) {
+                let _ = i.save(d.join("icon.png"));
+            }
+        }
     }
     // the name last: an app without one is not listed
     std::fs::write(d.join("name"), info.label.trim()).map_err(|e| e.to_string())
@@ -121,7 +134,7 @@ pub fn installed_apps() -> Vec<(String, String, Option<PathBuf>)> {
         .filter_map(|e| {
             let package = e.file_name().to_string_lossy().to_string();
             let name = std::fs::read_to_string(e.path().join("name")).ok()?;
-            valid(&package).then(|| (shell_id(&package), if name.is_empty() { package } else { name }, Some(e.path().join("icon.png")).filter(|p| p.exists())))
+            valid(&package).then(|| (shell_id(&package), if name.is_empty() { package } else { name }, ["icon.png", "icon.svg"].iter().map(|i| e.path().join(i)).find(|p| p.exists())))
         })
         .collect();
     v.sort();

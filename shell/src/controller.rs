@@ -4675,10 +4675,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                         let _ = slint::invoke_from_event_loop(crate::ctl_audio::follow_headphones);
                     }
                     on_bt = now;
-                    let linked = sys::bt_connected();
+                    let linked = sys::bt_links();
                     for _ in 0..5 {
                         std::thread::sleep(std::time::Duration::from_secs(3));
-                        if sys::bt_connected() != linked {
+                        if sys::bt_links() != linked {
                             // the audio profile comes up a moment after the link
                             std::thread::sleep(std::time::Duration::from_secs(3));
                             break;

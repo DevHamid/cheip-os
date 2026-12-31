@@ -1307,13 +1307,10 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
     }
     if crate::bridge::is(app) {
-        // its title bar holds the only Back button there is. Drawn by the CPU
-        // where memory is short: an app takes half of it (measured by zortald,
-        // #357), and a game still has the GPU
-        c.env("ATL_DISABLE_WINDOW_DECORATIONS", "0");
-        if crate::system::low_ram() {
-            c.env("GSK_RENDERER", "cairo");
-        }
+        // its title bar holds the only Back button there is. Drawn by the CPU:
+        // through GL the icons came out as noise and an app took 130 MB more
+        // (both measured by zortald, #357); a game still has the GPU
+        c.env("ATL_DISABLE_WINDOW_DECORATIONS", "0").env("GSK_RENDERER", "cairo");
     }
     // A Cheip app of its own draws through the compositor: the shell's own
     // screen settings (SLINT_BACKEND=linuxkms...) made it quit at once, which

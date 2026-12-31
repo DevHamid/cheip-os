@@ -324,6 +324,8 @@ struct State {
     seat: Seat<State>,
     wins: Vec<Win>,
     popups: Vec<(PopupSurface, u32)>,
+    /// The popups that took the input for themselves: menus and dropdowns
+    grabbed: Vec<PopupSurface>,
     next_id: u32,
     shown: Option<u32>,
     size: (i32, i32),
@@ -671,12 +673,15 @@ impl XdgShellHandler for State {
     fn popup_destroyed(&mut self, surface: PopupSurface) {
         if let Some(i) = self.popups.iter().position(|(p, _)| *p == surface) {
             let (_, id) = self.popups.remove(i);
+            self.grabbed.retain(|p| *p != surface);
             if let Some(w) = self.wins.iter_mut().find(|w| w.id == id) {
                 w.dirty = true;
             }
         }
     }
-    fn grab(&mut self, _: PopupSurface, _: wl_seat::WlSeat, _: Serial) {}
+    fn grab(&mut self, surface: PopupSurface, _: wl_seat::WlSeat, _: Serial) {
+        self.grabbed.push(surface);
+    }
     fn reposition_request(&mut self, surface: PopupSurface, positioner: PositionerState, token: u32) {
         let g = self.popup_geometry(&surface, &positioner);
         surface.with_pending_state(|s| s.geometry = g);
@@ -1602,8 +1607,10 @@ impl State {
             self.ti_seen = n;
         }
         // a menu or a dropdown open: no keyboard over it (GTK keeps the text
-        // field active behind its popovers, and the keyboard covered the list)
-        let want = self.text_active() && self.popups.is_empty();
+        // field active behind its popovers, and the keyboard covered the list).
+        // One that never asked for the input is a hint or a handle: Android
+        // apps keep one open all the time, and no keyboard came (zortald, #357)
+        let want = self.text_active() && self.grabbed.is_empty();
         if want != self.kb_wanted && std::env::var_os("CHEIP_WL_DEBUG").is_some() {
             eprintln!("text input: active {want}, focused instances {n}");
         }
@@ -1822,6 +1829,7 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 seat,
                 wins: Vec::new(),
                 popups: Vec::new(),
+                grabbed: Vec::new(),
                 next_id: 0,
                 shown: None,
                 size: (360, 612),
