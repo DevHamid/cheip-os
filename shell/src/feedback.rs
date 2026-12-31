@@ -208,6 +208,8 @@ mod imp {
                 .name("haptic".into())
                 .spawn(move || {
                     let mut motor: Option<crate::evdev_lite::Device> = None;
+                    // what this motor needs to get going (shell.env of the device package)
+                    let floor = std::env::var("CHEIP_HAPTIC_MS").ok().and_then(|v| v.parse::<u16>().ok()).unwrap_or(0).min(60);
                     while let Ok(mut ms) = rx.recv() {
                         // taps in a burst: one buzz for the newest
                         while let Ok(m) = rx.try_recv() {
@@ -217,7 +219,7 @@ mod imp {
                             motor = crate::evdev_lite::enumerate().into_iter().find(|d| d.has_rumble());
                         }
                         if let Some(d) = motor.as_mut() {
-                            if !d.rumble(ms) {
+                            if !d.rumble(ms.max(floor)) {
                                 motor = None;
                             }
                         }
