@@ -1,6 +1,7 @@
 //! Lettura e controllo dell'hardware via sysfs/procfs. Tutto best effort:
 //! sul PC di sviluppo i file mancano e si torna ai valori di riserva.
 
+use crate::i18n::tr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1351,14 +1352,14 @@ pub fn saver_words() -> String {
 pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
     if password.is_empty() {
         let out = Command::new("nmcli").args(["dev", "wifi", "connect", ssid]).output().map_err(|_| "NetworkManager not available".to_string())?;
-        return if out.status.success() { Ok(()) } else { Err("Connection failed".into()) };
+        return if out.status.success() { Ok(()) } else { Err(tr("Connection failed")) };
     }
     // The password never goes on a command line (every process can read
     // those in /proc): a keyfile only root can read, loaded by NetworkManager
     let _ = Command::new("nmcli").args(["connection", "delete", "id", ssid]).output();
     let uuid = fs::read_to_string("/proc/sys/kernel/random/uuid").map(|u| u.trim().to_string()).unwrap_or_default();
     if uuid.is_empty() {
-        return Err("Connection failed".into());
+        return Err(tr("Connection failed"));
     }
     let bytes: String = ssid.bytes().map(|b| format!("{b};")).collect();
     let psk: String = password.chars().filter(|c| *c != '\n' && *c != '\r').collect();
@@ -1374,19 +1375,19 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .map_err(|_| "Connection failed".to_string())?;
+            .map_err(|_| tr("Connection failed"))?;
         if let Some(mut i) = child.stdin.take() {
             let _ = write!(i, "{ssid_line}\n{uuid}\n{bytes}\n{psk}\n");
         }
-        let out = child.wait_with_output().map_err(|_| "Connection failed".to_string())?;
+        let out = child.wait_with_output().map_err(|_| tr("Connection failed"))?;
         if out.status.success() {
             return Ok(());
         }
         let err = String::from_utf8_lossy(&out.stderr).to_string();
         return if err.contains("Secrets were required") || err.contains("secrets") || err.contains("802-1X") {
-            Err("Wrong password".into())
+            Err(tr("Wrong password"))
         } else {
-            Err("Connection failed".into())
+            Err(tr("Connection failed"))
         };
     }
     let file = format!("/etc/NetworkManager/system-connections/cheip-{uuid}.nmconnection");
@@ -1403,8 +1404,8 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
             use std::os::unix::fs::OpenOptionsExt;
             o.mode(0o600);
         }
-        let mut f = o.open(&file).map_err(|_| "Connection failed".to_string())?;
-        f.write_all(body.as_bytes()).map_err(|_| "Connection failed".to_string())?;
+        let mut f = o.open(&file).map_err(|_| tr("Connection failed"))?;
+        f.write_all(body.as_bytes()).map_err(|_| tr("Connection failed"))?;
     }
     let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
     // some NetworkManager setups ask for the password again although the
@@ -1437,9 +1438,9 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         let _ = Command::new("nmcli").args(["connection", "delete", "uuid", &uuid]).output();
         let _ = fs::remove_file(&file);
         if err.contains("Secrets were required") || err.contains("secrets") || err.contains("802-1X") {
-            Err("Wrong password".into())
+            Err(tr("Wrong password"))
         } else {
-            Err("Connection failed".into())
+            Err(tr("Connection failed"))
         }
     }
 }
@@ -1741,7 +1742,7 @@ pub fn bt_pair(mac: &str) -> Result<(), String> {
     let _ = btctl(&["pairable", "on"]);
     let out = btctl(&["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac]);
     if !out.contains("Pairing successful") && !out.contains("AlreadyExists") && !btctl(&["info", mac]).contains("Paired: yes") {
-        return Err("Pairing failed: put the device in pairing mode".into());
+        return Err(tr("Pairing failed: put the device in pairing mode"));
     }
     let _ = btctl(&["trust", mac]);
     bt_connect(mac)
@@ -1753,7 +1754,7 @@ pub fn bt_connect(mac: &str) -> Result<(), String> {
         audio_route();
         Ok(())
     } else {
-        Err("Could not connect".into())
+        Err(tr("Could not connect"))
     }
 }
 
@@ -2003,12 +2004,12 @@ mod tests {
 /// che sia pronta (al primo avvio Waydroid scarica l'immagine Android).
 pub fn install_apk(path: &Path) -> Result<(), String> {
     if !waydroid_installed() {
-        return Err("The Android layer (Waydroid) is not installed on this build.".into());
+        return Err(tr("The Android layer (Waydroid) is not installed on this build."));
     }
     #[cfg(feature = "native")]
     {
         if !crate::ctl_wl::android_ready() {
-            return Err("Android is not set up yet: Settings > Android apps > Set up.".into());
+            return Err(tr("Android is not set up yet: Settings > Android apps > Set up."));
         }
         // container and session, the session drawing in the shell's compositor
         crate::ctl_wl::ensure_android();
@@ -2023,7 +2024,7 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
         if !ready {
-            return Err("Android didn't start in time. Open Settings > Android apps and try again.".into());
+            return Err(tr("Android didn't start in time. Open Settings > Android apps and try again."));
         }
     }
     let out = Command::new("waydroid").args(["app", "install"]).arg(path).output().map_err(|e| e.to_string())?;
@@ -2041,6 +2042,6 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
         Ok(())
     } else {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(if err.is_empty() { "Installation failed.".into() } else { err })
+        Err(if err.is_empty() { tr("Installation failed.") } else { err })
     }
 }

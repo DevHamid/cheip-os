@@ -261,7 +261,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         restore(&ui);
         save("detox_on", "0".into());
         let t = since.replace("Detox for ", "");
-        controller::toast(&ui, &if t.is_empty() || t.contains("just") { "Detox off".to_string() } else { format!("Detox off after {t}") });
+        controller::toast(&ui, &if t.is_empty() || t.contains("just") { crate::i18n::tr("Detox off") } else { crate::i18n::trf("Detox off after %1", &[&t]) });
     });
     d.on_open(|id| {
         let Some(ui) = controller::ui_handle() else { return };

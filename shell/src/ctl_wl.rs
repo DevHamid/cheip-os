@@ -274,7 +274,7 @@ fn android_launch(socket: String, pkg: String) {
         // first start of the day: Android boots in one to four minutes; the
         // app is launched once it is up (0.5.5 gave up after two minutes)
         let t = std::time::Instant::now();
-        let status = |text: &'static str| {
+        let status = |text: String| {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = crate::controller::ui_handle() {
                     ui.global::<Shell>().set_wl_status(text.into());
@@ -283,7 +283,7 @@ fn android_launch(socket: String, pkg: String) {
         };
         let mut booted = crate::system::android_booted();
         if !booted {
-            status("Starting Android. The first time today takes a minute or two");
+            status(crate::i18n::tr("Starting Android. The first time today takes a minute or two"));
         }
         while !booted && t.elapsed() < std::time::Duration::from_secs(480) {
             if WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str())) {
@@ -294,11 +294,11 @@ fn android_launch(socket: String, pkg: String) {
         }
         if !booted {
             WAITING.set(None);
-            status(crate::system::dev_str("Android did not start. Try again, or restart the phone"));
+            status(crate::i18n::tr(crate::system::dev_str("Android did not start. Try again, or restart the phone")));
             crate::controller::toast_any("Android did not start");
             return;
         }
-        status("Opening…");
+        status("Opening…".into());
         // once per Android: unused system apps off (memory)
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(40));
@@ -737,7 +737,7 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     }
     g.set_wl_app(true);
     g.set_wl_has_frame(false);
-    g.set_wl_status(if android && !android_session() { "Starting Android. The first time today takes a minute or two".into() } else { "Opening…".into() });
+    g.set_wl_status(if android && !android_session() { crate::i18n::tr("Starting Android. The first time today takes a minute or two").into() } else { "Opening…".into() });
     WL.with(|w| w.borrow_mut().android_shown = android);
     ANDROID_SHOWN.store(android, std::sync::atomic::Ordering::Relaxed);
     g.set_wl_kb(false);
@@ -1332,7 +1332,7 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
                             }
                             if g.get_app_open() && g.get_app_id().as_str() == app_s {
                                 g.set_wl_app(false);
-                                crate::controller::toast(&ui, &format!("Opened the built-in copy. {why}"));
+                                crate::controller::toast(&ui, &crate::i18n::trf("Opened the built-in copy. %1", &[&why]));
                             }
                             return;
                         }

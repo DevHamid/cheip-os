@@ -4062,6 +4062,738 @@ msgstr "Il microfono non ha registrato niente"
 msgid "Hold the microphone to record, let go to send"
 msgstr "Tieni premuto il microfono per registrare, lascia per inviare"
 
+#: shell/src/apk.rs:133
+msgid "File not found"
+msgstr "File non trovato"
+
+#: shell/src/apk.rs:137
+msgid "Not a valid APK file"
+msgstr "Non è un file APK valido"
+
+#: shell/src/apk.rs:154
+msgid "Missing AndroidManifest.xml"
+msgstr "Manca AndroidManifest.xml"
+
+#: shell/src/apk.rs:155
+msgid "Unreadable manifest"
+msgstr "Manifest illeggibile"
+
+#: shell/src/bridge.rs:91
+msgid "This app has a name Cheip OS cannot use."
+msgstr "Questa app ha un nome che Cheip OS non può usare."
+
+#: shell/src/bridge.rs:94 shell/src/ctl_files.rs:897
+msgid "This app has no code for this phone's processor."
+msgstr "Questa app non ha codice per il processore di questo telefono."
+
+#: shell/src/controller.rs:1395
+msgid "%1 MB so far"
+msgstr "%1 MB finora"
+
+#: shell/src/controller.rs:1464
+msgid "Downloading Android: %1"
+msgstr "Scarico Android: %1"
+
+#: shell/src/controller.rs:2533
+msgid "Now"
+msgstr "Adesso"
+
+#: shell/src/controller.rs:2533
+msgid "In %1 min"
+msgstr "Tra %1 min"
+
+#: shell/src/controller.rs:2533
+msgid "In %1 h"
+msgstr "Tra %1 h"
+
+#: shell/src/controller.rs:2533
+msgid "In %1 h %2 min"
+msgstr "Tra %1 h %2 min"
+
+#: shell/src/controller.rs:2534
+msgid "%1, at %2"
+msgstr "%1, alle %2"
+
+#: shell/src/ctl_clock.rs:401
+msgid "Time's up"
+msgstr "Tempo scaduto"
+
+#: shell/src/ctl_wl.rs:1335
+msgid "Opened the built-in copy. %1"
+msgstr "Aperta la copia interna. %1"
+
+#: shell/src/files.rs:211
+msgid "%1: not allowed here"
+msgstr "%1: qui non è consentito"
+
+#: shell/src/files.rs:218
+msgid "%1: a folder can't go inside itself"
+msgstr "%1: una cartella non può stare dentro sé stessa"
+
+#: shell/src/mail.rs:1101
+msgid "Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords"
+msgstr "Google ha rifiutato la password. Gmail vuole una password specifica per le app: myaccount.google.com/apppasswords"
+
+#: shell/src/mail.rs:1103
+msgid "The server refused the email or the password"
+msgstr "Il server ha rifiutato l'email o la password"
+
+#: shell/src/mail.rs:1106
+msgid "No connection to the mail server. Check Wi-Fi or data"
+msgstr "Nessuna connessione al server di posta. Controlla il Wi-Fi o i dati"
+
+#: shell/src/mail.rs:1109
+msgid "The mail server did not answer in time"
+msgstr "Il server di posta non ha risposto in tempo"
+
+#: shell/src/mail.rs:1113
+msgid "The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again"
+msgstr "La data di questo dispositivo sembra sbagliata, quindi non ci si può fidare del server di posta. Imposta data e ora in Impostazioni e riprova"
+
+#: shell/src/mail.rs:1116
+msgid "That server name is not the one on its certificate. Check the server settings"
+msgstr "Quel nome del server non è quello del suo certificato. Controlla le impostazioni del server"
+
+#: shell/src/mail.rs:1118
+msgid "The server's security certificate is not valid"
+msgstr "Il certificato di sicurezza del server non è valido"
+
+#: shell/src/mail.rs:1121
+msgid "The mail server did not take the connection. Check the server settings"
+msgstr "Il server di posta non ha accettato la connessione. Controlla le impostazioni del server"
+
+#: shell/src/mail.rs:1124
+msgid "Mail error: %1"
+msgstr "Errore di posta: %1"
+
+#: shell/src/controller.rs:814
+msgid "Screenshot saved"
+msgstr "Screenshot salvato"
+
+#: shell/src/controller.rs:814
+msgid "In Pictures, Screenshots"
+msgstr "In Pictures, Screenshots"
+
+#: shell/src/controller.rs:1441
+msgid "Set up. Open an Android app or the Store"
+msgstr "Configurato. Apri un'app Android o lo Store"
+
+#: shell/src/controller.rs:1444
+msgid "Set up failed. Check the Wi-Fi and tap Set up again"
+msgstr "Configurazione non riuscita. Controlla il Wi-Fi e tocca di nuovo Configura"
+
+#: shell/src/controller.rs:1611
+msgid "File transfer on: open Cheip OS on the computer"
+msgstr "Trasferimento file attivo: apri Cheip OS sul computer"
+
+#: shell/src/controller.rs:1611
+msgid "Charging. Tap to turn on File transfer"
+msgstr "In carica. Tocca per attivare Trasferimento file"
+
+#: shell/src/controller.rs:1612
+msgid "Connected to a computer"
+msgstr "Collegato a un computer"
+
+#: shell/src/controller.rs:1624
+msgid "Turning on file transfer…"
+msgstr "Attivo il trasferimento file…"
+
+#: shell/src/controller.rs:1624
+msgid "File transfer off"
+msgstr "Trasferimento file disattivato"
+
+#: shell/src/controller.rs:1631
+msgid "File transfer on: the computer sees the phone"
+msgstr "Trasferimento file attivo: il computer vede il telefono"
+
+#: shell/src/controller.rs:1631
+msgid "File transfer could not start. Try the cable again"
+msgstr "Il trasferimento file non è partito. Ricollega il cavo"
+
+#: shell/src/controller.rs:1828
+msgid "Battery Saver on: battery at %1%"
+msgstr "Risparmio energetico attivo: batteria al %1%"
+
+#: shell/src/controller.rs:1863 shell/src/controller.rs:1873
+msgid "Battery low"
+msgstr "Batteria scarica"
+
+#: shell/src/controller.rs:1873
+msgid "%1% left. Connect the charger."
+msgstr "Resta il %1%. Collega il caricatore."
+
+#: shell/src/controller.rs:2730
+msgid "Update ready. Open the Store to install it"
+msgstr "Aggiornamento pronto. Apri lo Store per installarlo"
+
+#: shell/src/controller.rs:2733
+msgid "%1 app updates"
+msgstr "%1 aggiornamenti di app"
+
+#: shell/src/controller.rs:2747
+msgid "Cheip OS %1 is ready to install"
+msgstr "Cheip OS %1 è pronto da installare"
+
+#: shell/src/controller.rs:2753
+msgid "Ready to install"
+msgstr "Pronto da installare"
+
+#: shell/src/controller.rs:3150
+msgid "Date and time set"
+msgstr "Data e ora impostate"
+
+#: shell/src/controller.rs:3150
+msgid "Could not set the time"
+msgstr "Non è stato possibile impostare l'ora"
+
+#: shell/src/controller.rs:3502
+msgid "Cheip Bridge could not be installed: check the connection"
+msgstr "Non è stato possibile installare Cheip Bridge: controlla la connessione"
+
+#: shell/src/controller.rs:3502
+msgid "Could not remove Cheip Bridge"
+msgstr "Non è stato possibile rimuovere Cheip Bridge"
+
+#: shell/src/controller.rs:3521
+msgid "Starting the download…"
+msgstr "Avvio il download…"
+
+#: shell/src/controller.rs:3535
+msgid "Starting, about a minute"
+msgstr "Avvio, circa un minuto"
+
+#: shell/src/controller.rs:3537 shell/src/controller.rs:3554
+msgid "Starting…"
+msgstr "Avvio…"
+
+#: shell/src/controller.rs:3539
+msgid "Suspending…"
+msgstr "Sospensione…"
+
+#: shell/src/controller.rs:3558
+msgid "Ready: Android apps open at once"
+msgstr "Pronto: le app Android si aprono subito"
+
+#: shell/src/controller.rs:3561 shell/src/ctl_wl.rs:297
+msgid "Android did not start. Try again, or restart the phone"
+msgstr "Android non è partito. Riprova, o riavvia il telefono"
+
+#: shell/src/controller.rs:1442
+msgid "Android is set up"
+msgstr "Android è configurato"
+
+#: shell/src/controller.rs:1445
+msgid "Android set up failed"
+msgstr "Configurazione di Android non riuscita"
+
+#: shell/src/controller.rs:3559
+msgid "Android is ready"
+msgstr "Android è pronto"
+
+#: shell/src/controller.rs:3562 shell/src/ctl_wl.rs:298
+msgid "Android did not start"
+msgstr "Android non è partito"
+
+#: shell/src/controller.rs:3567
+msgid "Android suspended"
+msgstr "Android sospeso"
+
+#: shell/src/ctl_audio.rs:264
+msgid "Playback stopped: %1"
+msgstr "Riproduzione interrotta: %1"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose files to send"
+msgstr "Scegli i file da inviare"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose a file to send"
+msgstr "Scegli un file da inviare"
+
+#: shell/src/ctl_browser.rs:196
+msgid "Save %1"
+msgstr "Salva %1"
+
+#: shell/src/ctl_browser.rs:210
+msgid "Download failed"
+msgstr "Download non riuscito"
+
+#: shell/src/ctl_browser.rs:211
+msgid "Download failed: %1"
+msgstr "Download non riuscito: %1"
+
+#: shell/src/ctl_browser.rs:214
+msgid "Download complete"
+msgstr "Download completato"
+
+#: shell/src/ctl_browser.rs:214 shell/src/ctl_browser.rs:215
+msgid "%1 is in %2"
+msgstr "%1 è in %2"
+
+#: shell/src/ctl_browser.rs:218
+msgid "Downloading, %1"
+msgstr "Download in corso, %1"
+
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:662
+msgid "Downloading %1"
+msgstr "Scarico %1"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite on: no ads, no trackers"
+msgstr "Lite attivo: niente pubblicità, niente tracker"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite off: full pages, slower"
+msgstr "Lite disattivato: pagine complete, più lente"
+
+#: shell/src/ctl_browser.rs:451
+msgid "%1 is on the home screen"
+msgstr "%1 è nella home"
+
+#: shell/src/ctl_camera.rs:251
+msgid "Camera not ready: %1"
+msgstr "Fotocamera non pronta: %1"
+
+#: shell/src/ctl_clock.rs:515
+msgid "Alarm set for %1"
+msgstr "La sveglia suona %1"
+
+#: shell/src/ctl_clock.rs:558
+msgid "Time zone: %1"
+msgstr "Fuso orario: %1"
+
+#: shell/src/ctl_clock.rs:712
+msgid "Snoozed for %1 minutes"
+msgstr "Posposta di %1 minuti"
+
+#: shell/src/ctl_comm.rs:379
+msgid "Missed call"
+msgstr "Chiamata persa"
+
+#: shell/src/ctl_comm.rs:571
+msgid "Not in the demo"
+msgstr "Non nella demo"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off"
+msgstr "Detox disattivato"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off after %1"
+msgstr "Detox disattivato dopo %1"
+
+#: shell/src/ctl_files.rs:165
+msgid "%1 (and %2 more problems)"
+msgstr "%1 (e altri %2 problemi)"
+
+#: shell/src/ctl_files.rs:729 shell/src/files.rs:256
+msgid "%1 already exists"
+msgstr "%1 esiste già"
+
+#: shell/src/ctl_files.rs:732
+msgid "Creating folder"
+msgstr "Creo la cartella"
+
+#: shell/src/ctl_files.rs:733
+msgid "Folder %1 created"
+msgstr "Cartella %1 creata"
+
+#: shell/src/ctl_files.rs:733
+msgid "Can't create %1"
+msgstr "Non è stato possibile creare %1"
+
+#: shell/src/ctl_files.rs:792
+msgid "Moving 1 item"
+msgstr "Sposto 1 elemento"
+
+#: shell/src/ctl_files.rs:792
+msgid "Moving %1 items"
+msgstr "Sposto %1 elementi"
+
+#: shell/src/ctl_files.rs:792
+msgid "Copying 1 item"
+msgstr "Copio 1 elemento"
+
+#: shell/src/ctl_files.rs:792
+msgid "Copying %1 items"
+msgstr "Copio %1 elementi"
+
+#: shell/src/ctl_files.rs:802
+msgid "1 item moved"
+msgstr "1 elemento spostato"
+
+#: shell/src/ctl_files.rs:802
+msgid "%1 items moved"
+msgstr "%1 elementi spostati"
+
+#: shell/src/ctl_files.rs:802
+msgid "1 item copied"
+msgstr "1 elemento copiato"
+
+#: shell/src/ctl_files.rs:802
+msgid "%1 items copied"
+msgstr "%1 elementi copiati"
+
+#: shell/src/ctl_files.rs:809
+msgid "Renaming"
+msgstr "Rinomino"
+
+#: shell/src/ctl_files.rs:810
+msgid "Renamed to %1"
+msgstr "Rinominato in %1"
+
+#: shell/src/ctl_files.rs:819
+msgid "Deleting 1 item"
+msgstr "Elimino 1 elemento"
+
+#: shell/src/ctl_files.rs:819
+msgid "Deleting %1 items"
+msgstr "Elimino %1 elementi"
+
+#: shell/src/ctl_files.rs:831
+msgid "Can't delete %1"
+msgstr "Non è stato possibile eliminare %1"
+
+#: shell/src/ctl_files.rs:834
+msgid "1 item deleted"
+msgstr "1 elemento eliminato"
+
+#: shell/src/ctl_files.rs:834
+msgid "%1 items deleted"
+msgstr "%1 elementi eliminati"
+
+#: shell/src/ctl_files.rs:890
+msgid "Version %1"
+msgstr "Versione %1"
+
+#: shell/src/ctl_files.rs:891
+msgid "No native code"
+msgstr "Nessun codice nativo"
+
+#: shell/src/ctl_files.rs:892
+msgid "%1 · Needs %2 · %3"
+msgstr "%1 · Richiede %2 · %3"
+
+#: shell/src/ctl_files.rs:897
+msgid "It will be installed with Cheip Bridge (experimental): it may not start."
+msgstr "Verrà installata con Cheip Bridge (sperimentale): potrebbe non avviarsi."
+
+#: shell/src/ctl_files.rs:897
+msgid "This app is not made for ARM processors, so it will not start on this phone."
+msgstr "Questa app non è fatta per i processori ARM, quindi non si avvia su questo telefono."
+
+#: shell/src/ctl_files.rs:897
+msgid "This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start."
+msgstr "Questa app ha solo codice a 64 bit. Questo telefono ha un processore a 32 bit, quindi non si avvia."
+
+#: shell/src/ctl_files.rs:897
+msgid "Android is set up the first time you install an app: keep Wi-Fi on."
+msgstr "Android si configura la prima volta che installi un'app: tieni acceso il Wi-Fi."
+
+#: shell/src/ctl_files.rs:918
+msgid "Already installed: this updates it and keeps its data"
+msgstr "Già installata: così la aggiorni e i dati restano"
+
+#: shell/src/ctl_files.rs:929
+msgid "Can't read this APK: %1"
+msgstr "Non è stato possibile leggere questo APK: %1"
+
+#: shell/src/ctl_files.rs:962 shell/src/ctl_files.rs:977
+msgid "%1 is installed. You'll find it on the home screen."
+msgstr "%1 è installata. La trovi nella home."
+
+#: shell/src/ctl_files.rs:969
+msgid "Starting Android, then installing. This can take a few minutes"
+msgstr "Avvio Android, poi installo. Può richiedere qualche minuto"
+
+#: shell/src/ctl_files.rs:976
+msgid "%1 is updated."
+msgstr "%1 è aggiornata."
+
+#: shell/src/ctl_mail.rs:427
+msgid "Moved to Trash"
+msgstr "Spostato nel cestino"
+
+#: shell/src/ctl_mail.rs:427
+msgid "Deleted"
+msgstr "Eliminato"
+
+#: shell/src/ctl_mail.rs:495
+msgid "Moved to %1"
+msgstr "Spostato in %1"
+
+#: shell/src/ctl_mail.rs:1021
+msgid "%1 new mails"
+msgstr "%1 nuove email"
+
+#: shell/src/ctl_settings.rs:135
+msgid "%1 disconnected"
+msgstr "%1 disconnesso"
+
+#: shell/src/ctl_settings.rs:139 shell/src/ctl_settings.rs:1959
+msgid "Connected to %1"
+msgstr "Connesso a %1"
+
+#: shell/src/ctl_settings.rs:684
+msgid "Tap to forget"
+msgstr "Tocca per dimenticare"
+
+#: shell/src/ctl_settings.rs:684
+msgid "Connected · tap to disconnect"
+msgstr "Connesso · tocca per disconnettere"
+
+#: shell/src/ctl_settings.rs:684
+msgid "Tap to connect"
+msgstr "Tocca per connettere"
+
+#: shell/src/ctl_settings.rs:701
+msgid "Pairing…"
+msgstr "Associazione…"
+
+#: shell/src/ctl_settings.rs:701
+msgid "Tap to pair"
+msgstr "Tocca per associare"
+
+#: shell/src/ctl_settings.rs:1399
+msgid "This device is now %1"
+msgstr "Questo dispositivo ora si chiama %1"
+
+#: shell/src/ctl_settings.rs:1489
+msgid "PIN set"
+msgstr "PIN impostato"
+
+#: shell/src/ctl_settings.rs:1489
+msgid "Pattern set"
+msgstr "Sequenza impostata"
+
+#: shell/src/ctl_settings.rs:1599
+msgid "%1 more taps to enable developer options"
+msgstr "Ancora %1 tocchi per attivare le opzioni sviluppatore"
+
+#: shell/src/ctl_settings.rs:1604
+msgid "Wi-Fi restarted"
+msgstr "Wi-Fi riavviato"
+
+#: shell/src/ctl_settings.rs:1622
+msgid "Restarting into Windows Phone"
+msgstr "Riavvio in Windows Phone"
+
+#: shell/src/ctl_settings.rs:1622
+msgid "Boot menu not found: set it up again from the installer page"
+msgstr "Menu di avvio non trovato: configuralo di nuovo dalla pagina di installazione"
+
+#: shell/src/ctl_settings.rs:1749
+msgid "Could not change the update channel"
+msgstr "Non è stato possibile cambiare il canale degli aggiornamenti"
+
+#: shell/src/ctl_settings.rs:1751
+msgid "Test updates on: check for updates"
+msgstr "Aggiornamenti di prova attivi: cerca aggiornamenti"
+
+#: shell/src/ctl_settings.rs:1753
+msgid "Back to stable updates"
+msgstr "Di nuovo sugli aggiornamenti stabili"
+
+#: shell/src/ctl_settings.rs:1779
+msgid "Deep sleep on from the next restart"
+msgstr "Sospensione profonda attiva dal prossimo riavvio"
+
+#: shell/src/ctl_settings.rs:1779
+msgid "Deep sleep off from the next restart"
+msgstr "Sospensione profonda disattivata dal prossimo riavvio"
+
+#: shell/src/ctl_settings.rs:1800
+msgid "Graphics overclock on from the next restart"
+msgstr "Overclock della grafica attivo dal prossimo riavvio"
+
+#: shell/src/ctl_settings.rs:1800
+msgid "Graphics overclock off from the next restart"
+msgstr "Overclock della grafica disattivato dal prossimo riavvio"
+
+#: shell/src/ctl_settings.rs:1831
+msgid "Overclock on: the faster steps are on the CPU slider"
+msgstr "Overclock attivo: i passi più veloci sono sul cursore della CPU"
+
+#: shell/src/ctl_settings.rs:1831
+msgid "Overclock off"
+msgstr "Overclock disattivato"
+
+#: shell/src/ctl_settings.rs:1952
+msgid "Connecting to %1…"
+msgstr "Connessione a %1…"
+
+#: shell/src/ctl_store.rs:129
+msgid "Waiting…"
+msgstr "In attesa…"
+
+#: shell/src/ctl_store.rs:409
+msgid "The Store needs the internet: connect to Wi-Fi"
+msgstr "Lo Store ha bisogno di internet: collegati al Wi-Fi"
+
+#: shell/src/ctl_store.rs:471
+msgid "Installing %1"
+msgstr "Installo %1"
+
+#: shell/src/ctl_store.rs:503
+msgid "Installed. Find it on the home screen"
+msgstr "Installata. La trovi nella home"
+
+#: shell/src/ctl_store.rs:504 shell/src/ctl_store.rs:753
+msgid "%1 installed"
+msgstr "%1 installata"
+
+#: shell/src/ctl_store.rs:506
+msgid "Install failed. Check the Wi-Fi and try again"
+msgstr "Installazione non riuscita. Controlla il Wi-Fi e riprova"
+
+#: shell/src/ctl_store.rs:507
+msgid "%1: install failed"
+msgstr "%1: installazione non riuscita"
+
+#: shell/src/ctl_store.rs:530 shell/src/ctl_store.rs:564 shell/src/ctl_store.rs:625
+msgid "%1 removed"
+msgstr "%1 rimossa"
+
+#: shell/src/ctl_store.rs:530 shell/src/ctl_store.rs:564
+msgid "Couldn't remove %1, try again"
+msgstr "Non è stato possibile rimuovere %1, riprova"
+
+#: shell/src/ctl_store.rs:551 shell/src/ctl_store.rs:591
+msgid "Removing %1"
+msgstr "Rimuovo %1"
+
+#: shell/src/ctl_store.rs:627
+msgid "Couldn't remove %1. Android isn't responding, try again"
+msgstr "Non è stato possibile rimuovere %1. Android non risponde, riprova"
+
+#: shell/src/ctl_store.rs:684
+msgid "Downloading %1 of %2"
+msgstr "Scaricati %1 di %2"
+
+#: shell/src/ctl_store.rs:700
+msgid "Download failed. Check the Wi-Fi and try again"
+msgstr "Download non riuscito. Controlla il Wi-Fi e riprova"
+
+#: shell/src/ctl_store.rs:701
+msgid "%1: download failed"
+msgstr "%1: download non riuscito"
+
+#: shell/src/ctl_store.rs:702
+msgid "Download failed, try again"
+msgstr "Download non riuscito, riprova"
+
+#: shell/src/ctl_store.rs:707
+msgid "Starting Android (the first time takes a few minutes)…"
+msgstr "Avvio Android (la prima volta ci vuole qualche minuto)…"
+
+#: shell/src/ctl_store.rs:731
+msgid "Android did not take the app. Try again"
+msgstr "Android non ha accettato l'app. Riprova"
+
+#: shell/src/ctl_store.rs:732
+msgid "%1 was not installed"
+msgstr "%1 non è stata installata"
+
+#: shell/src/ctl_store.rs:733
+msgid "Android did not take the app: try again in a minute"
+msgstr "Android non ha accettato l'app: riprova tra un minuto"
+
+#: shell/src/ctl_store.rs:749
+msgid "Updated"
+msgstr "Aggiornata"
+
+#: shell/src/ctl_store.rs:750
+msgid "%1 updated"
+msgstr "%1 aggiornata"
+
+#: shell/src/ctl_store.rs:752
+msgid "Installed. Tap Open in the Store or find it on the home screen"
+msgstr "Installata. Tocca Apri nello Store o cercala nella home"
+
+#: shell/src/ctl_store.rs:889
+msgid "Installed"
+msgstr "Installata"
+
+#: shell/src/ctl_store.rs:889
+msgid "Download failed: the app works anyway, try again later"
+msgstr "Download non riuscito: l'app funziona lo stesso, riprova più tardi"
+
+#: shell/src/ctl_store.rs:918 shell/src/ctl_store.rs:946
+msgid "%1 uninstalled. Get it again from the Store"
+msgstr "%1 disinstallata. La ritrovi nello Store"
+
+#: shell/src/ctl_store.rs:918
+msgid "%1 added to the home screen"
+msgstr "%1 aggiunta alla home"
+
+#: shell/src/ctl_store.rs:946
+msgid "%1 is back on the home screen"
+msgstr "%1 è di nuovo nella home"
+
+#: shell/src/ctl_store.rs:990
+msgid "Downloading the update"
+msgstr "Scarico l'aggiornamento"
+
+#: shell/src/ctl_store.rs:1008
+msgid "Android apps need Android: set it up in Settings, Android apps"
+msgstr "Le app Android hanno bisogno di Android: configuralo in Impostazioni, App Android"
+
+#: shell/src/ctl_store.rs:1057
+msgid "Updating %1 apps, one at a time"
+msgstr "Aggiorno %1 app, una alla volta"
+
+#: shell/src/ctl_store.rs:1085
+msgid "%1 has an update. Tap to update"
+msgstr "%1 ha un aggiornamento. Tocca per aggiornare"
+
+#: shell/src/ctl_store.rs:1085
+msgid "%1 apps can be updated: %2"
+msgstr "%1 app da aggiornare: %2"
+
+#: shell/src/ctl_wl.rs:286 shell/src/ctl_wl.rs:740
+msgid "Starting Android. The first time today takes a minute or two"
+msgstr "Avvio Android. La prima volta della giornata ci vuole un minuto o due"
+
+#: shell/src/files.rs:64
+msgid "System files can't be changed"
+msgstr "I file di sistema non si possono modificare"
+
+#: shell/src/files.rs:246
+msgid "Not allowed here"
+msgstr "Qui non è consentito"
+
+#: shell/src/system.rs:1355 shell/src/system.rs:1362 shell/src/system.rs:1378
+msgid "Connection failed"
+msgstr "Connessione non riuscita"
+
+#: shell/src/system.rs:1388 shell/src/system.rs:1441
+msgid "Wrong password"
+msgstr "Password sbagliata"
+
+#: shell/src/system.rs:1745
+msgid "Pairing failed: put the device in pairing mode"
+msgstr "Associazione non riuscita: metti il dispositivo in modalità di associazione"
+
+#: shell/src/system.rs:1757
+msgid "Could not connect"
+msgstr "Non è stato possibile connettersi"
+
+#: shell/src/system.rs:2007
+msgid "The Android layer (Waydroid) is not installed on this build."
+msgstr "Il livello Android (Waydroid) non è installato in questa versione."
+
+#: shell/src/system.rs:2012
+msgid "Android is not set up yet: Settings > Android apps > Set up."
+msgstr "Android non è ancora configurato: Impostazioni > App Android > Configura."
+
+#: shell/src/system.rs:2027
+msgid "Android didn't start in time. Open Settings > Android apps and try again."
+msgstr "Android non è partito in tempo. Apri Impostazioni > App Android e riprova."
+
+#: shell/src/system.rs:2045
+msgid "Installation failed."
+msgstr "Installazione non riuscita."
+
 #: shell/src/calsync.rs:71
 msgid "Wrong username or password"
 msgstr "Nome utente o password errati"

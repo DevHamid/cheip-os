@@ -130,11 +130,11 @@ pub fn parse_manifest(b: &[u8], info: &mut ApkInfo) -> Option<()> {
 
 pub fn read(path: &Path) -> Result<ApkInfo, String> {
     #[cfg(target_arch = "wasm32")]
-    let bytes: Vec<u8> = crate::vfs::find(path).and_then(|e| e.data).map(|d| d.to_vec()).ok_or_else(|| "File not found".to_string())?;
+    let bytes: Vec<u8> = crate::vfs::find(path).and_then(|e| e.data).map(|d| d.to_vec()).ok_or_else(|| crate::i18n::tr("File not found"))?;
     #[cfg(not(target_arch = "wasm32"))]
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let size = bytes.len() as u64;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| "Not a valid APK file".to_string())?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| crate::i18n::tr("Not a valid APK file"))?;
     let mut info = ApkInfo { size, ..Default::default() };
     let mut abis: Vec<String> = Vec::new();
     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(|n| n.to_string())).collect();
@@ -151,8 +151,8 @@ pub fn read(path: &Path) -> Result<ApkInfo, String> {
     }
     info.abis = abis;
     let mut buf = Vec::new();
-    zip.by_name("AndroidManifest.xml").map_err(|_| "Missing AndroidManifest.xml".to_string())?.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-    parse_manifest(&buf, &mut info).ok_or_else(|| "Unreadable manifest".to_string())?;
+    zip.by_name("AndroidManifest.xml").map_err(|_| crate::i18n::tr("Missing AndroidManifest.xml"))?.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    parse_manifest(&buf, &mut info).ok_or_else(|| crate::i18n::tr("Unreadable manifest"))?;
     if info.label.is_empty() {
         info.label = path.file_stem().map(|s| s.to_string_lossy().replace(['_', '-'], " ")).unwrap_or_default();
     }

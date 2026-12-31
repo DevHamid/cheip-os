@@ -376,7 +376,7 @@ fn end_call(ui: &AppWindow, st: &mut State) {
         if dir == "missed" {
             st.missed += 1;
             let who = name_or_number(st, &c.number);
-            crate::controller::post(ui, st, "phone", "Missed call", &who, crate::feedback::Sound::Notification);
+            crate::controller::post(ui, st, "phone", &crate::i18n::tr("Missed call"), &who, crate::feedback::Sound::Notification);
         }
     }
     show_call(ui, st);

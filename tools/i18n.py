@@ -117,7 +117,7 @@ def rust_strings(seen):
                     continue
                 seen.setdefault(t, []).append("%s:%d" % (os.path.relpath(f, ROOT), line))
         # toasts, quick setting tiles, system app names, device-word titles
-        for rx in (r'toast(?:_any)?\([^,()]*,?\s*"((?:[^"\\]|\\.)*)"', r'label: "((?:[^"\\]|\\.)*)", on:', r'^\s*\("[a-z0-9]+", "([A-Z][^"]*)", (?:true|false)\),', r'dev_text\("((?:[^"\\]|\\.)*)"\)'):
+        for rx in (r'toast(?:_any)?\([^,()"]*,?\s*"((?:[^"\\]|\\.)*)"', r'label: "((?:[^"\\]|\\.)*)", on:', r'^\s*\("[a-z0-9]+", "([A-Z][^"]*)", (?:true|false)\),', r'dev_text\("((?:[^"\\]|\\.)*)"\)'):
             for m in re.finditer(rx, src, re.M):
                 t = m.group(1)
                 if visible(t) and "{" not in t and "\n" not in t and ");" not in t:
