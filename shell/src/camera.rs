@@ -406,14 +406,27 @@ pub fn latest() -> Option<PathBuf> {
 /// The torch/flash LED (white:flash on the G8X), with its top brightness
 pub fn torch_led() -> Option<(PathBuf, u32)> {
     let rd = std::fs::read_dir("/sys/class/leds").ok()?;
+    let mut fallback: Option<(PathBuf, u32)> = None;
+    let mut rear: Option<(PathBuf, u32)> = None;
     for e in rd.flatten() {
         let n = e.file_name().to_string_lossy().to_lowercase();
         if n.contains("flash") || n.contains("torch") {
-            let max = std::fs::read_to_string(e.path().join("max_brightness")).ok()?.trim().parse().ok()?;
-            return Some((e.path(), max));
+            let Some(max) = std::fs::read_to_string(e.path().join("max_brightness"))
+                .ok()
+                .and_then(|s| s.trim().parse().ok())
+            else {
+                continue;
+            };
+            // Prefer the rear camera flash; front flash (flash_front) sorts
+            // first and used to win, lighting the wrong LED.
+            if n.contains("rear") {
+                rear = Some((e.path(), max));
+            } else if fallback.is_none() {
+                fallback = Some((e.path(), max));
+            }
         }
     }
-    None
+    rear.or(fallback)
 }
 
 pub fn set_torch(on: bool) {
@@ -667,10 +680,19 @@ mod real {
                 // a camera with its own ISP gives its full size as it is
                 return Self::try_size(cam, mw, mh, settle, light);
             }
-            // the software ISP leaves a few columns out at the edge: try the
-            // sensor's size less 8, then smaller steps
+            // The software ISP (libcamera's DebayerCpu) interpolates the
+            // 2x2 Bayer pattern keeping a 2x2-pixel border around the image,
+            // so the widest frame it can emit is (input - 4) wide and
+            // input tall, both rounded down to an even number
+            // (debayer_cpu.cpp, DebayerCpu::sizes: max = (input - 2*pattern)
+            // & ~(pattern-1); pattern = 2x2 for 10-bit Bayer, no top/bottom
+            // border). Ask the sensor's full size minus that border first;
+            // if a frame does not come (large buffers, slow debayer), step
+            // down to the sensor's binned native mode (mw/2 x mh/2, also
+            // minus the border), then a quarter.
             let mut last_err = String::new();
-            for (w, h) in [((mw - 8) & !3, mh & !1), ((mw - 16) & !3, (mh - 8) & !1), (mw / 2 & !3, mh / 2 & !1)] {
+            for (w, h) in [(mw, mh), (mw / 2, mh / 2), (mw / 4, mh / 4)] {
+                let (w, h) = ((w - 4) & !1, h & !1);
                 match Self::try_size(cam, w, h, settle, light) {
                     Ok(f) => return Ok(f),
                     Err(e) => last_err = e,

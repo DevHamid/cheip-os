@@ -606,34 +606,19 @@ fn show_hud(ui: &AppWindow, st: &mut State) {
 }
 
 fn volume_step(ui: &AppWindow, st: &mut State, dir: i32) {
+    // The volume keys always drive the media (default sink) volume, like a
+    // normal Linux phone; the ringer is set from the HUD or the settings
+    // panel. The hardware mixer follows media_volume (apply_volumes), so the
+    // keys reach the speaker no matter what is playing. The HUD shows the
+    // media bar and follows every step.
     let sys = ui.global::<Sys>();
-    let media = media_active(ui);
-    sys.set_media_active(media);
-    if media {
-        let v = (sys.get_media_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
-        sys.set_media_volume(v);
-        apply_volumes(ui);
-        show_hud(ui, st);
-        let _ = slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
-            remember("media_volume", format!("{:.3}", v));
-        });
-        return;
-    }
-    let v = (sys.get_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
-    sys.set_volume(v);
-    // Come su Android: a zero si passa in vibrazione, risalendo torna lo squillo
-    if v <= 0.001 && sys.get_ringer() == 0 {
-        sys.set_ringer(1);
-        crate::feedback::vibrate(120);
-    } else if v > 0.001 && dir > 0 && sys.get_ringer() != 0 {
-        sys.set_ringer(0);
-    }
-    let (r, vol) = (sys.get_ringer(), v);
+    sys.set_media_active(true);
+    let v = (sys.get_media_volume() + dir as f32 / 15.0).clamp(0.0, 1.0);
+    sys.set_media_volume(v);
     apply_volumes(ui);
     show_hud(ui, st);
     let _ = slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
-        remember("ringer", r.to_string());
-        remember("volume", format!("{:.3}", vol));
+        remember("media_volume", format!("{:.3}", v));
     });
 }
 
@@ -761,8 +746,10 @@ pub fn play_system(sound: crate::feedback::Sound, v: f32) {
     crate::feedback::play(sound, v / hw);
 }
 
-/// Music, radio, a video or an app with sound in front: the volume keys
-/// move the media volume and the panel shows its bar
+/// Something with sound is in front (music, radio, a video, an app with
+/// audio): while a lock/charge sound plays, the hardware is not lifted above
+/// the media level (see play_system). The volume keys themselves always drive
+/// the media volume (volume_step), regardless of this.
 fn media_active(ui: &AppWindow) -> bool {
     ui.global::<crate::Audio>().get_active() || ui.global::<Shell>().get_wl_app() || ui.global::<Files>().get_audio_active() || ui.global::<Files>().get_viewer() == "video"
 }
@@ -1337,9 +1324,15 @@ fn disk_usage() -> (String, f32) { (String::new(), 0.0) }
 #[cfg(feature = "native")]
 fn disk_usage() -> (String, f32) {
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    let path = std::ffi::CString::new("/").unwrap();
+    // Report the userdata/home filesystem, not the rootfs: statvfs("/") on
+    // the phone returns the ~5 GB rootfs image, hiding the real storage.
+    let home = std::env::var("HOME").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/home/cheip".into());
+    let mut path = std::ffi::CString::new(home.clone()).unwrap_or_default();
     if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
-        return (String::new(), 0.0);
+        path = std::ffi::CString::new("/").unwrap_or_default();
+        if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+            return (String::new(), 0.0);
+        }
     }
     let total = st.f_blocks as f64 * st.f_frsize as f64;
     let free = st.f_bavail as f64 * st.f_frsize as f64;
@@ -1501,6 +1494,15 @@ pub fn start_hw_thread() {
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
     });
+    // SIM slots on their own thread: the device helper runs qmicli, which
+    // can wait on D-Bus. Only on devices that have a helper (the others
+    // keep the single-SIM view and never pay for a reader).
+    if crate::system::has_sim_helper() {
+        let _ = std::thread::Builder::new().name("sim-slots".into()).spawn(|| loop {
+            let _ = std::panic::catch_unwind(crate::system::refresh_sim_slots);
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        });
+    }
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;
@@ -1896,6 +1898,37 @@ fn push_hw(ui: &AppWindow) {
     } else {
         s.set_cell_bars(0);
         s.set_cell_tech("".into());
+    }
+    // second SIM slot (Dual SIM): the slot that is not the primary/MM one,
+    // from the sim-status cache. Its own signal/tech only exist when the
+    // helper reports them; a missing helper or a second slot with no signal
+    // leaves the status bar single-SIM (cell2-has false).
+    let second = sys::sim_slots().and_then(|slots| {
+        if slots.len() < 2 {
+            return None;
+        }
+        slots
+            .into_iter()
+            .find(|sl| sl.gw != "primary" && !(sl.gw.is_empty() && sl.slot == 1))
+    });
+    match second {
+        Some(slot) if slot.card == "present" && slot.signal > 0 => {
+            s.set_cell2_has(true);
+            s.set_cell2_bars(((slot.signal.clamp(0, 100) + 12) / 25).min(4));
+            let t = slot.tech.to_lowercase();
+            s.set_cell2_tech(
+                if t.contains("lte") || t.contains("5g") { "4G" }
+                else if t.contains("hspa") || t.contains("umts") || t.contains("evdo") { "3G" }
+                else if t.contains("edge") || t.contains("gprs") || t.contains("gsm") { "2G" }
+                else { "" }
+                .into(),
+            );
+        }
+        _ => {
+            s.set_cell2_has(false);
+            s.set_cell2_bars(0);
+            s.set_cell2_tech("".into());
+        }
     }
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
