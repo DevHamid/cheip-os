@@ -88,7 +88,7 @@ fn bt_scan(ui: &AppWindow) {
 
 /// Runs a Bluetooth job off the UI thread, then reloads the device list and
 /// the page; `msg` is shown as a toast when the job returns one
-fn bt_job(ui: &AppWindow, job: impl FnOnce() -> Option<String> + Send + 'static) {
+pub fn bt_job(ui: &AppWindow, job: impl FnOnce() -> Option<String> + Send + 'static) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let msg = job();

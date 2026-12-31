@@ -744,9 +744,9 @@ case "${1:-}" in
 	btctl)
 		# BlueZ as root: the shell's user is not allowed to scan or pair over
 		# D-Bus, so "Pair new device" found nothing (03/12). Only bluetoothctl
-		# with the arguments the shell passes
+		# with the arguments the shell passes. timeout: BlueZ may never answer
 		shift
-		exec bluetoothctl "$@"
+		exec timeout 45 bluetoothctl "$@"
 		;;
 	modem)
 		# reprobe: ModemManager looks at the modem again (a SIM put in

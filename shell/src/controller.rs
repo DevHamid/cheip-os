@@ -1238,7 +1238,7 @@ pub struct Hw {
     pub wifi_connected: bool,
     pub wifi_level: i32,
     pub has_cell: bool,
-    pub bt_connected: bool,
+    pub bt_links: usize,
     pub diag: String,
     pub mem: (i32, i32),
     pub mem_android: i32,
@@ -1319,7 +1319,7 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
         wifi_connected: sys::wifi_connected(),
         wifi_level: if sys::wifi_connected() { sys::wifi_level() } else { 0 },
         has_cell: sys::has_cell(),
-        bt_connected: sys::bt_connected(),
+        bt_links: sys::bt_links(),
         diag: sys::diag_line(cpu),
         mem: (used, total),
         mem_android,
@@ -1888,7 +1888,12 @@ fn push_hw(ui: &AppWindow) {
         None => s.set_has_battery(false),
     }
     s.set_has_wifi(hw.has_wifi);
-    s.set_bt_connected(hw.bt_connected);
+    s.set_bt_connected(hw.bt_links > 0);
+    // headphones that connect by themselves: their row in Settings says so
+    static BT_LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if BT_LINKS.swap(hw.bt_links, std::sync::atomic::Ordering::Relaxed) != hw.bt_links {
+        crate::ctl_settings::bt_job(ui, || None);
+    }
     // bars from the modem's signal (0..100) and its access technology
     if let Some(m) = hw.modem.as_ref().filter(|m| m.present) {
         s.set_cell_bars(((m.signal.clamp(0, 100) + 12) / 25).min(4));
