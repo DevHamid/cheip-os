@@ -5422,3 +5422,30 @@ msgstr ""
 msgid "This phone has a 32-bit processor"
 msgstr ""
 
+#: shell/ui/share.slint:20
+msgid "Send with Bluetooth"
+msgstr ""
+
+#: shell/src/ctl_share.rs:58
+msgid "Select files, not folders"
+msgstr ""
+
+#: shell/src/ctl_share.rs:61
+msgid "Turn Bluetooth on first"
+msgstr ""
+
+#: shell/src/ctl_share.rs:70
+msgid "No paired device yet: Settings, Connected devices"
+msgstr ""
+
+#: shell/src/ctl_share.rs:102
+msgid "Sent with Bluetooth"
+msgstr ""
+
+#: shell/src/ctl_share.rs:103
+msgid "Not sent. Is its Bluetooth on, and did it accept?"
+msgstr ""
+
+#: shell/src/ctl_share.rs:104
+msgid "Only %1 of %2 files sent"
+msgstr ""
