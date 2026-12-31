@@ -17,6 +17,23 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
     v
 }
 
+/// The level where the kernel stops charging (100: no limit), 0 when the
+/// charger driver has no charge_control_end_threshold
+pub fn charge_limit() -> i32 {
+    // every power supply that carries the attribute, whichever driver it is
+    class_dirs("power_supply")
+        .into_iter()
+        .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
+        // qcom_battmgr reads 0 until a limit is set
+        .map_or(0, |v| if v == 0 { 100 } else { v })
+}
+
+/// Plugged in, but the limit keeps the charger off. `taking` is the battery's
+/// own "Charging"; drivers start again a few percent under the limit
+pub fn charge_held(plugged: bool, taking: bool, level: i32, limit: i32) -> bool {
+    plugged && !taking && (1..100).contains(&limit) && level >= limit - 5
+}
+
 /// (percentuale, in carica)
 pub fn battery() -> Option<(i32, bool)> {
     for d in class_dirs("power_supply") {
@@ -741,10 +758,22 @@ pub fn set_brightness(v: f32) {
 }
 
 fn torch_dir() -> Option<PathBuf> {
-    class_dirs("leds").into_iter().find(|d| {
+    // Prefer the rear camera flash: /sys/class/leds lists flash_front before
+    // flash_rear, so taking the first match lit the selfie LED from the quick
+    // settings tile (the camera app already prefers the rear one).
+    let mut fallback: Option<PathBuf> = None;
+    for d in class_dirs("leds") {
         let n = d.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
-        n.contains("torch") || n.contains("flash")
-    })
+        if n.contains("torch") || n.contains("flash") {
+            if n.contains("rear") {
+                return Some(d);
+            }
+            if fallback.is_none() {
+                fallback = Some(d);
+            }
+        }
+    }
+    fallback
 }
 
 pub fn set_torch(on: bool) {
@@ -847,6 +876,168 @@ pub fn helper_out(args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+/// One SIM slot as the modem firmware reports it, from the device's own
+/// slot helper (e.g. /usr/libexec/cheip/sim-slots). Some firmware knows
+/// both slots but answers QMI error 94 (NotSupported) to the slot-status
+/// message ModemManager's multi-SIM path is built on, so MM exposes only
+/// one (the primary GW). The shell shows the firmware view anyway: one
+/// row per slot, like Android does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SimSlot {
+    /// 1-based slot number as the modem numbers them
+    pub slot: u8,
+    /// the card state the firmware reports: "present", "absent", ...
+    pub card: String,
+    /// "primary" when this slot holds the primary GW session, "secondary"
+    /// for the other one, "" when the firmware did not say
+    pub gw: String,
+    /// this slot's own signal 0..100 and access tech ("lte", "gsm", ...),
+    /// 0/"" when the helper does not report per-slot radio data (the device
+    /// firmware answers QMI error 94, so MM exposes only the primary slot)
+    pub signal: i32,
+    pub tech: String,
+}
+
+/// The parsed slot-helper output, cached by the background thread.
+/// None while the helper is not installed: the shell then keeps the
+/// single-SIM view.
+static SIM_SLOTS: std::sync::Mutex<Option<Vec<SimSlot>>> = std::sync::Mutex::new(None);
+
+/// The device helper that reports one line per SIM slot. A device package
+/// installs it under this neutral name when its modem needs the slot view.
+const SIM_HELPERS: [&str; 1] = ["/usr/libexec/cheip/sim-slots"];
+
+/// True when the device ships a SIM slot helper.
+pub fn has_sim_helper() -> bool {
+    Path::new(SIM_HELPERS[0]).exists()
+}
+
+/// The SIM slots as last read by the background thread. Cheap (reads the
+/// cache); None when the device helper is missing or has not answered.
+pub fn sim_slots() -> Option<Vec<SimSlot>> {
+    SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Re-reads the SIM slots from the device helper. A no-op when the helper
+/// is not installed, so devices without it keep the single-SIM view. Runs
+/// on its own background thread: qmicli can wait on D-Bus.
+pub fn refresh_sim_slots() {
+    let slots = SIM_HELPERS
+        .iter()
+        .map(Path::new)
+        .find(|p| p.exists())
+        .and_then(|p| {
+            // bounded: the helper itself time-limits qmicli, this caps the
+            // whole thing so a wedged modem cannot stall the reader
+            Command::new("sh")
+                .arg("-c")
+                .arg(format!("timeout 8 {}", p.display()))
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                .map(|s| parse_sim_slots(&s))
+        });
+    *SIM_SLOTS.lock().unwrap_or_else(|e| e.into_inner()) = slots;
+}
+
+/// The active-SIM switch helper, installed by a device package under this
+/// neutral name. The shell uses it to move the UIM primary-GW provisioning
+/// session (the data + voice subscription) to the other populated USIM slot — the one operation
+/// this firmware honours (it answers QMI error 94 to the physical-slot
+/// messages ModemManager's multi-SIM path is built on).
+const SIM_SWITCH_HELPER: &str = "/usr/libexec/cheip/sim-switch";
+
+/// True when the active-SIM switch helper is installed on this device.
+pub fn has_sim_switch() -> bool {
+    Path::new(SIM_SWITCH_HELPER).exists()
+}
+
+/// True when a switch is currently possible (at least two present USIMs with
+/// a readable application). Read-only; runs the helper's can-switch mode.
+pub fn can_switch_sim() -> bool {
+    if !has_sim_switch() {
+        return false;
+    }
+    Command::new("sh")
+        .arg("-c")
+        .arg(format!("timeout 8 {SIM_SWITCH_HELPER} can-switch"))
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+/// Switch the active data/voice SIM to the given slot (1-based). Returns the
+/// helper's report on success (the new SIM status) or the failure message.
+/// This is the single modem write; it drops the data bearer, moves the UIM
+/// primary-GW provisioning session, reads it back, and re-establishes data.
+pub fn sim_switch_slot(slot: u8) -> Result<String, String> {
+    if !has_sim_switch() {
+        return Err("SIM switching is not available on this device".into());
+    }
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(format!("timeout 45 {SIM_SWITCH_HELPER} switch {slot} 2>&1"))
+        .output()
+        .map_err(|e| format!("could not run the SIM switch helper: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(text)
+    }
+}
+
+/// Parses the slot-helper text into one SimSlot per card the firmware
+/// reported. The prose (notes, the ModemManager echo) is ignored. The
+/// primary/secondary GW lines come before the slot blocks, so the GW is
+/// filled into the matching slot whatever the order.
+fn parse_sim_slots(s: &str) -> Vec<SimSlot> {
+    let mut slots: std::collections::BTreeMap<u8, SimSlot> = std::collections::BTreeMap::new();
+    let mut cur: Option<u8> = None;
+    for line in s.lines() {
+        let line = line.trim();
+        if let Some(n) = line.strip_prefix("slot [") {
+            cur = n.split(']').next().and_then(|n| n.parse().ok());
+            continue;
+        }
+        if let Some(state) = line.strip_prefix("card state :") {
+            if let Some(slot) = cur {
+                let e = slots.entry(slot).or_default();
+                e.slot = slot;
+                e.card = state.trim().to_string();
+            }
+            continue;
+        }
+        // per-slot radio data, when the helper reports it (the device firmware
+        // does not; the fields then stay 0/"" and the status bar stays single)
+        if let Some(slot) = cur {
+            if let Some(sig) = line.strip_prefix("  signal :") {
+                if let Some(e) = slots.get_mut(&slot) {
+                    e.signal = sig.trim().parse().unwrap_or(0);
+                }
+                continue;
+            }
+            if let Some(t) = line.strip_prefix("  tech :") {
+                if let Some(e) = slots.get_mut(&slot) {
+                    e.tech = t.trim().to_string();
+                }
+                continue;
+            }
+        }
+        let gw = line.strip_prefix("primary gw")
+            .map(|_| "primary")
+            .or_else(|| line.strip_prefix("secondary gw").map(|_| "secondary"));
+        if let Some(gw) = gw {
+            if let Some(n) = line.split("slot").nth(1).and_then(|n| n.trim().parse::<u8>().ok()) {
+                let e = slots.entry(n).or_default();
+                e.slot = n;
+                e.gw = gw.into();
+            }
+        }
+    }
+    slots.into_values().collect()
+}
+
 /// Android's keyboard on text fields: one setting inside Android, set once
 fn android_ime_once() {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -917,9 +1108,11 @@ pub fn radio(kind: &str, on: bool) {
             std::thread::spawn(move || {
                 run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
                 if on {
-                    // the mobile connection with the operator's APN, made once
-                    crate::modem::ensure_data_connection();
-                    run("nmcli", &["connection", "up", "Mobile data"]);
+                    // the mobile connection with the SIM's APN, made (or fixed)
+                    // once; then NetworkManager activates it, and when NM's
+                    // QMI bearer connect is refused the device helper applies
+                    // the modem's already-attached default bearer instead
+                    crate::modem::bring_data_up();
                 }
             });
         }
@@ -1124,6 +1317,55 @@ pub fn wifi_on() -> bool {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "enabled")
         .unwrap_or(true)
+}
+
+/// The hotspot's last-known state, read from NetworkManager. Cached for a
+/// few seconds: nmcli is slow to start (D-Bus), like wifi_level. `hotspot`
+/// clears the cache when it runs so the very next read is the new state.
+static HOTSPOT_LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static HOTSPOT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Is the Wi-Fi hotspot up? The AP connection we create, from `nmcli con show`
+pub fn hotspot_on() -> bool {
+    use std::sync::atomic::Ordering;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if now.saturating_sub(HOTSPOT_LAST.load(Ordering::Relaxed)) < 3 {
+        return HOTSPOT_ON.load(Ordering::Relaxed);
+    }
+    HOTSPOT_LAST.store(now, Ordering::Relaxed);
+    let on = Command::new("nmcli")
+        .args(["-t", "-f", "NAME,TYPE,STATE", "con", "show"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout).lines()
+                .any(|l| l.starts_with("cheip-hotspot:") && l.contains(":activated"))
+        })
+        .unwrap_or(false);
+    HOTSPOT_ON.store(on, Ordering::Relaxed);
+    on
+}
+
+/// Turn the Wi-Fi hotspot on or off. On: NetworkManager creates an AP on
+/// wlan0 and serves DHCP + NAT from the shared connection (needs dnsmasq,
+/// hostapd and iptables in the image). Blocking: run it off the UI thread.
+pub fn hotspot(on: bool) -> bool {
+    use std::sync::atomic::Ordering;
+    // the next status read must query NetworkManager again, not this cache
+    HOTSPOT_LAST.store(0, Ordering::Relaxed);
+    if on {
+        // a clean AP: drop any previous one, then add and activate
+        let _ = run("nmcli", &["con", "delete", "cheip-hotspot"]);
+        let added = run("nmcli", &[
+            "con", "add", "type", "wifi", "ifname", "wlan0",
+            "con-name", "cheip-hotspot", "autoconnect", "no",
+            "wifi.mode", "ap", "wifi.ssid", "cheip-phone",
+            "ipv4.method", "shared",
+        ]);
+        added && run("nmcli", &["con", "up", "cheip-hotspot"])
+    } else {
+        let _ = run("nmcli", &["con", "down", "cheip-hotspot"]);
+        run("nmcli", &["con", "delete", "cheip-hotspot"])
+    }
 }
 
 pub fn waydroid_installed() -> bool {
@@ -1946,6 +2188,38 @@ mod tests {
         assert_eq!(v[0], WifiNet { ssid: "Casa Casale".into(), signal: 82, secure: true, active: true });
         assert_eq!(v[2].ssid, "Bar:Centro");
         assert!(!v[2].secure);
+    }
+
+    #[test]
+    fn sim_slots_parse() {
+        // the sim-slots helper output: both slots present, MM exposes one
+        let s = "provisioning applications:\nprimary gw   : slot 1\nsecondary gw : slot 2\nslot [1]\n  card state : present\n  app type   : usim\n  app state  : ready\nslot [2]\n  card state : present\n  app type   : usim\n  app state  : ready\nsummary: slot 1 present\nsummary: slot 2 present\nmodemmanager :\n  sim-slots     : 1\n  primary-sim-slot : 0\n  modem state   : registered\n";
+        let v = parse_sim_slots(s);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0], SimSlot { slot: 1, card: "present".into(), gw: "primary".into(), signal: 0, tech: String::new() });
+        assert_eq!(v[1], SimSlot { slot: 2, card: "present".into(), gw: "secondary".into(), signal: 0, tech: String::new() });
+
+        // a single card (or the helper missing): still parses, one slot
+        let one = parse_sim_slots("slot [1]\n  card state : present\n");
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].slot, 1);
+        assert_eq!(one[0].card, "present");
+        assert!(one[0].gw.is_empty());
+
+        // an absent card and no answer: the caller falls back to single-SIM
+        let absent = parse_sim_slots("slot [1]\n  card state : absent\n");
+        assert_eq!(absent.len(), 1);
+        assert_eq!(absent[0].card, "absent");
+        assert!(parse_sim_slots("").is_empty());
+
+        // after a live switch the primary-GW session moved to slot 2: the
+        // slot table must follow, so the UI shows SIM 2 as the active one
+        let switched = parse_sim_slots(
+            "primary gw   : slot 2\nsecondary gw : slot 1\nslot [1]\n  card state : present\nslot [2]\n  card state : present\n",
+        );
+        assert_eq!(switched.len(), 2);
+        assert_eq!(switched[0], SimSlot { slot: 1, card: "present".into(), gw: "secondary".into(), signal: 0, tech: String::new() });
+        assert_eq!(switched[1], SimSlot { slot: 2, card: "present".into(), gw: "primary".into(), signal: 0, tech: String::new() });
     }
 
     #[test]

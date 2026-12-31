@@ -145,6 +145,52 @@ impl super::Surface for OpenGLSurface {
             pre_present_callback();
         }
 
+        // Cheip OS test (Xiaomi Mi 6X): wait for the GPU before the page flip. The DRM
+        // page_flip() in drmoutput.rs carries no in-fence, so the panel must
+        // never scan out a frame the GPU is still writing (small corrupted
+        // regions - glyphs are the last small draws - while a take_snapshot()
+        // screenshot stays clean). A fence with a bounded client wait keeps
+        // CPU/GPU overlap, unlike glFinish which serialises them.
+        // CHEIP_SKIA_NO_GLFINISH=1 skips the wait entirely.
+        if std::env::var_os("CHEIP_SKIA_NO_GLFINISH").is_none() {
+            const GL_SYNC_GPU_COMMANDS_COMPLETE: u32 = 0x9117;
+            const GL_SYNC_FLUSH_COMMANDS_BIT: u32 = 0x0001;
+            const GL_TIMEOUT_50MS_NS: u64 = 50_000_000;
+            let display = self.glutin_context.display();
+            let load = |name: &[u8]| -> *const std::ffi::c_void {
+                let cname = std::ffi::CStr::from_bytes_with_nul(name).unwrap();
+                display.get_proc_address(cname)
+            };
+            let fence_proc = load(b"glFenceSync\0");
+            let wait_proc = load(b"glClientWaitSync\0");
+            let delete_proc = load(b"glDeleteSync\0");
+            if !fence_proc.is_null() && !wait_proc.is_null() && !delete_proc.is_null() {
+                let fence_sync: unsafe extern "system" fn(u32, u32) -> *const std::ffi::c_void =
+                    unsafe { std::mem::transmute(fence_proc) };
+                let client_wait_sync: unsafe extern "system" fn(
+                    *const std::ffi::c_void,
+                    u32,
+                    u64,
+                ) -> u32 = unsafe { std::mem::transmute(wait_proc) };
+                let delete_sync: unsafe extern "system" fn(*const std::ffi::c_void) =
+                    unsafe { std::mem::transmute(delete_proc) };
+                unsafe {
+                    let sync = fence_sync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+                    if !sync.is_null() {
+                        client_wait_sync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_50MS_NS);
+                        delete_sync(sync);
+                    }
+                }
+            } else {
+                // Fallback: fence symbols unavailable, keep the #67 finish.
+                let proc = load(b"glFinish\0");
+                if !proc.is_null() {
+                    let finish: unsafe extern "system" fn() = unsafe { std::mem::transmute(proc) };
+                    unsafe { finish() };
+                }
+            }
+        }
+
         // Cheip OS: graphics memory full for a moment (Android or the browser
         // holding the carveout) used to end the shell ("out of memory" on
         // swap). Drop the GPU caches and skip the frame; give up only if it
@@ -240,6 +286,24 @@ impl super::Surface for OpenGLSurface {
         if self.ensure_context_current().is_ok() {
             self.gr_context.borrow_mut().free_gpu_resources();
         }
+    }
+
+    fn use_partial_rendering(&self) -> bool {
+        // Cheip OS: let Slint's partial renderer clip the frame to the dirty
+        // region and reuse the previous frame's pixels from the EGL/GBM back
+        // buffer (the age comes from glutin's buffer_age()). Without this the
+        // Skia Ganesh path repaints the whole 1080x2160 window on every frame:
+        // measured cpu 23.2 ms / interval 41.6 ms (~24 fps) on a 60 Hz Adreno 512 panel
+        // (Adreno 512), while the panel is 60 Hz. The clip keeps the GPU work
+        // proportional to what actually changed, and Slint's layer cache keeps
+        // static layers (status bar, background, buttons) from being
+        // re-rasterized at all.
+        //
+        // When the driver reports no buffer age (0), Slint falls back to a full
+        // redraw by itself, so this is safe on EGL stacks without
+        // EGL_EXT_buffer_age (it is a no-op there). CHEIP_SKIA_NO_PARTIAL=1
+        // restores the old full-window path for A/B measurement.
+        std::env::var_os("CHEIP_SKIA_NO_PARTIAL").is_none()
     }
 }
 
@@ -502,11 +566,20 @@ impl OpenGLSurface {
             );
         }
 
-        // Try to default to vsync and ignore if the driver doesn't support it.
+        // Cheip OS: on the linuxkms/GBM path the DRM page flip itself paces the
+        // panel and the adapter already defers the next frame while a flip is
+        // pending. Asking EGL to WAIT for vblank in swap_buffers as well cost
+        // one extra panel period per frame (measured 34.6 ms interval on the
+        // 60 Hz panel). Keep CHEIP_GL_VSYNC=1 to restore the old wait.
+        let swap_wait = std::env::var_os("CHEIP_GL_VSYNC").is_some();
         surface
             .set_swap_interval(
                 &context,
-                glutin::surface::SwapInterval::Wait(NonZeroU32::new(1).unwrap()),
+                if swap_wait {
+                    glutin::surface::SwapInterval::Wait(NonZeroU32::new(1).unwrap())
+                } else {
+                    glutin::surface::SwapInterval::DontWait
+                },
             )
             .ok();
 

@@ -283,6 +283,16 @@ impl MdpDisplay {
         Ok(d)
     }
 
+    /// Return to the gbm surface every held buffer older than the frame now
+    /// on screen. Always keeps the newest buffer: it is the one queued to (or
+    /// being scanned out by) the display pipe.
+    fn release_shown(&self, shown: u64) {
+        let mut held = self.held.borrow_mut();
+        while held.len() > 1 && held.get(1).map(|(s, _)| *s <= shown).unwrap_or(false) {
+            held.pop_front();
+        }
+    }
+
     fn read(&self, off: usize) -> u32 {
         unsafe { std::ptr::read_volatile(self.mdp.as_ptr().add(off) as *const u32) }
     }
@@ -337,6 +347,12 @@ impl SyncOpen for OpenOptions {
 
 impl super::Presenter for MdpDisplay {
     fn present(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        // Return buffers already off screen before asking for the new front
+        // buffer: each lock_front_buffer() takes a buffer from the same small
+        // gbm surface pool, so releasing only afterwards makes the lock the
+        // back-pressure. Only buffers older than the one on screen go back;
+        // the newest stays held (still queued or being scanned out).
+        self.release_shown(self.shown.load(Ordering::Acquire));
         let mut bo = unsafe {
             self.gbm_surface
                 .lock_front_buffer()
@@ -368,22 +384,17 @@ impl super::Presenter for MdpDisplay {
             }
             None => self.flip(job.addr, job.stride),
         }
-        let mut held = self.held.borrow_mut();
-        held.push_back((seq, bo));
-        // Give a buffer back once a newer frame is on screen. Keep at most
-        // three: if the GPU is behind, wait for it here (a light back-pressure)
-        let mut spins = 0;
-        loop {
-            let shown = self.shown.load(Ordering::Acquire);
-            while held.len() > 1 && held.get(1).map(|(s, _)| *s <= shown).unwrap_or(false) {
-                held.pop_front();
-            }
-            if held.len() <= 3 || spins > 300 {
-                break;
-            }
-            spins += 1;
-            std::thread::sleep(std::time::Duration::from_millis(1));
+        {
+            let mut held = self.held.borrow_mut();
+            held.push_back((seq, bo));
         }
+        // Give a buffer back once a newer frame is on screen. The flip thread
+        // coalesces to the newest frame and waits on its fence off this thread,
+        // so there is nothing to wait for here: a long sleep would only keep
+        // libinput from being dispatched (touch lag) without freeing a buffer
+        // any sooner. Releasing before the next lock_front_buffer() (top of
+        // present) is what lets that lock return without waiting.
+        self.release_shown(self.shown.load(Ordering::Acquire));
         Ok(())
     }
 }
