@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Cheip's interface looks for cameras and a flash once, when it starts; the real camera has to
+# wait for the sound. So before the interface starts, put up the parts that touch no camera
+# hardware: the virtual camera, an entry that stands in for the sensor, and the light switch.
+# Whatever goes wrong here, the phone starts as usual.
+H=$(dirname "$(readlink -f "$0")"); SYS=${SYS:-/sys}; PROC=${PROC:-/proc}
+say() { echo "lumia-cam: $*" >&2; }
+[ "$(uname -r)" = 6.16.12 ] && [ -e $PROC/device-tree/soc/camss@fda00000 ] || exit 0
+[ -d $SYS/module/imx214 ] && exit 0	# the real camera is there already
+load() { m=$1; shift; [ -d "$SYS/module/$(echo $m | tr - _)" ] || { if [ -e "$H/$m.ko" ]; then insmod "$H/$m.ko" "$@"; else modprobe $m "$@"; fi; } || { say "early: driver $m"; return 1; }; }
+load lumia-flash
+load mc && load videodev && load v4l2loopback devices=2 video_nr=10,11 card_label=Lumia830,Lumia830front exclusive_caps=0,0 max_buffers=4 ondemand=1 && load lumia-camhint
+udevadm settle -t 3 2>/dev/null
+exit 0
