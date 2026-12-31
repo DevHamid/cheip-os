@@ -1,0 +1,234 @@
+#!/bin/sh
+# wayne-modem-recover — boot-time self-heal for the wayne modem UIM state.
+#
+# WHY THIS EXISTS (root cause: devices/xiaomi-wayne/research/DUAL-SIM-ROOTCAUSE.md,
+# 2026-12-30 live evidence: research/dsds-secondary-session-2026-12-30.md):
+#   After an unclean shutdown/reset the MPSS.AT.3.1 SDM660 firmware can boot
+#   with its UIM provisioning sessions LOST: `qmicli --uim-get-card-status`
+#   then shows "Primary GW: session doesn't exist" and every USIM Application
+#   state as 'detected' (not 'ready'), ModemManager goes to state failed /
+#   sim-missing / power-off and never recovers on its own. The owner sees
+#   "SIM 1 - NO SIM CARD FOUND, SIM 2 - CARD PRESENT, NO MODEMMANAGER
+#   REGISTRATION". The modem is not broken — the host-side provisioning
+#   session is simply gone, and re-creating it (UIM Change Provisioning
+#   Session, 0x0038) plus a ModemManager restart restores registration.
+#
+#   This hook makes that self-heal: after the modem remoteproc is up it
+#   re-creates the missing primary-GW provisioning session (the one operation
+#   this firmware honours; UIM Get Slot Status is QMI error 94 NotSupported)
+#   and restarts ModemManager if MM is absent/failed/sim-missing. It is a
+#   one-shot per boot (guard flag in /run, tmpfs) and logs every decision to
+#   /var/log/wayne-modem-recover.log. It is a no-op on a healthy modem.
+#
+# OPTIONAL second session (true DSDS): if /var/lib/cheip/dsds-secondary
+# exists, the hook also re-creates the Secondary GW session on the other
+# populated USIM slot. The firmware accepts it (proven live 2026-12-30: both
+# USIMs then report 'ready'); without this marker the hook leaves the modem
+# single-active (primary only), which is the stock default.
+#
+# USAGE (run by /etc/local.d/wayne-modem-recover.start at boot; safe to run
+# by hand too — the /run guard makes it idempotent within a boot):
+#   wayne-modem-recover
+#
+# Exit codes:
+#   0 = healthy, or recovery attempted (provisioning/MM actions are logged;
+#       a refused provisioning change does NOT abort the hook — it still tries
+#       the ModemManager restart, which may recover registration by itself)
+#   1 = modem never answered over QMI (could not even read card status)
+#
+# Never loops: the guard flag + bounded waits below make every path terminate.
+
+LOG=/var/log/wayne-modem-recover.log
+FLAG=/run/wayne-modem-recover.done        # per-boot guard (tmpfs)
+DSDS_MARK=/var/lib/cheip/dsds-secondary   # legacy opt-in marker
+DSDS_OFF=/var/lib/cheip/dsds-off           # opt-out: keep the modem single-active
+QMI_DEV="${QMI_DEV:-qrtr://0}"
+T="${TIMEOUT:-15}"          # per-command timeout
+BOOT_WAIT="${BOOT_WAIT:-60}"  # max seconds to wait for the modem to answer
+REG_WAIT="${REG_WAIT:-90}"    # max seconds to wait for MM registration
+
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+# ---- one-shot guard ---------------------------------------------------------
+if [ -e "$FLAG" ]; then
+  log "guard: already ran this boot, skipping"
+  exit 0
+fi
+
+# ---- per-slot facts from UIM Get Card Status (the message this firmware
+# ---- answers; Get Slot Status is NotSupported). Same quote-free awk rule as
+# ---- wayne-sim-switch: no literal single quote inside the awk program.
+card_status() { timeout "$T" qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1; }
+
+parse_facts() {
+  awk -F "'" '
+    /^[[:space:]]*Primary GW:/ && /slot/   { print "primary=" $2 }
+    /^[[:space:]]*Secondary GW:/ && /slot/ { print "secondary=" $2 }
+    /^Slot \[[0-9]+\]:/ {
+        sub(/^.*\[/,"",$0); sub(/\].*/,"",$0)
+        slot=$0; aid=""; apptype=""; want=0
+    }
+    /^[[:space:]]*Card state:/    { print "slot=" slot " card=" $2 }
+    /^[[:space:]]*Application type:/ { apptype=$2 }
+    /^[[:space:]]*Application ID:/ { want=1 }
+    want==1 && /^[[:space:]]*[0-9A-Fa-f:]+[[:space:]]*$/ {
+        if (apptype ~ /^usim/ && aid=="") {
+            a=$1; gsub(/[[:space:]]/,"",a); gsub(/:/,"",a)
+            aid=a; print "slot=" slot " aid=" aid
+        }
+        want=0
+    }
+  '
+}
+
+# Load the facts into the globals below. Returns 0 on success (facts parsed,
+# even if the modem reports "no session"), non-zero if QMI was unreachable.
+primary=""; secondary=""
+slot1_card=""; slot1_aid=""; slot2_card=""; slot2_aid=""
+load_facts() {
+  primary=""; secondary=""
+  slot1_card=""; slot1_aid=""; slot2_card=""; slot2_aid=""
+  f=$(mktemp "${TMPDIR:-/tmp}/wayne-recover-facts.XXXXXX") || return 1
+  card_status | parse_facts > "$f"
+  while IFS= read -r line; do
+    case "$line" in
+      primary=*)   primary="${line#primary=}" ;;
+      secondary=*) secondary="${line#secondary=}" ;;
+      slot=1\ card=*) slot1_card="${line#slot=1 card=}" ;;
+      slot=1\ aid=*)  slot1_aid="${line#slot=1 aid=}" ;;
+      slot=2\ card=*) slot2_card="${line#slot=2 card=}" ;;
+      slot=2\ aid=*)  slot2_aid="${line#slot=2 aid=}" ;;
+    esac
+  done < "$f"
+  rm -f "$f"
+  [ -n "$slot1_card$slot2_card$primary" ]   # parsed something at all
+}
+
+slot_card() { case "$1" in 1) printf '%s' "$slot1_card";; 2) printf '%s' "$slot2_card";; esac; }
+slot_aid()  { case "$1" in 1) printf '%s' "$slot1_aid";;  2) printf '%s' "$slot2_aid";;  esac; }
+# a slot counts as usable when the card is present AND a USIM app AID was read
+slot_usim() { [ "$(slot_card "$1")" = "present" ] && [ -n "$(slot_aid "$1")" ]; }
+
+# ---- wait for the modem to answer over QMI (rproc up, qrtr/qmicli ready) ----
+i=0
+while [ "$i" -lt "$BOOT_WAIT" ]; do
+  if load_facts; then break; fi
+  sleep 5
+  i=$((i+5))
+done
+if [ -z "$slot1_card$slot2_card$primary" ]; then
+  log "ERROR: modem did not answer over QMI within ${BOOT_WAIT}s; cannot self-heal"
+  exit 1
+fi
+log "card status read: primary-gw='${primary:-none}', slots: 1=${slot1_card:-?}/${slot1_aid:+usim} 2=${slot2_card:-?}/${slot2_aid:+usim}"
+
+# ---- MM state ---------------------------------------------------------------
+mm_state() { mmcli -m any -K 2>/dev/null | sed -n 's/^modem\.generic\.state  *: *//p'; }
+mm_power() { mmcli -m any -K 2>/dev/null | sed -n 's/^modem\.generic\.power-state  *: *//p'; }
+mm_reason() { mmcli -m any -K 2>/dev/null | sed -n 's/^modem\.generic\.state-failed-reason  *: *//p'; }
+
+# MM is stuck when it is running but reports a dead/failed state, is powered
+# off/low, or is stuck on a sim-missing failure. 'absent' is handled by the
+# boot-wait below (MM is dbus-activated: the first mmcli call brings it up).
+mm_stuck() {
+  local st pwr rs
+  st=$(mm_state); pwr=$(mm_power); rs=$(mm_reason)
+  case "$st" in
+    failed) return 0 ;;
+    "") return 1 ;;   # absent: not "stuck", just not up (yet)
+  esac
+  case "$pwr" in
+    low|off) return 0 ;;
+  esac
+  case "$rs" in
+    *sim-missing*) return 0 ;;
+  esac
+  return 1
+}
+
+# ---- 1. re-create the missing primary-GW provisioning session --------------
+if [ -z "$primary" ]; then
+  # pick the slot to provision: prefer 1, else the other present slot
+  target=""
+  if slot_usim 1; then target=1; elif slot_usim 2; then target=2; fi
+  if [ -z "$target" ]; then
+    log "no Primary GW session AND no slot with a USIM; nothing to provision"
+  else
+    aid=$(slot_aid "$target")
+    log "no Primary GW session; activating primary-gw provisioning on slot $target"
+    out=$(timeout "$T" qmicli -d "$QMI_DEV" \
+        --uim-change-provisioning-session \
+        "session-type=primary-gw-provisioning,activate=yes,slot=$target,aid=$aid" 2>&1)
+    if printf '%s' "$out" | grep -q "Successfully changed provisioning session"; then
+      log "primary-gw provisioning re-created on slot $target (confirmed by firmware)"
+    else
+      log "ERROR: firmware refused primary-gw provisioning on slot $target: $out"
+    fi
+  fi
+elif slot_usim 1 || slot_usim 2; then
+  log "primary-gw session present (slot $primary); provisioning already healthy"
+fi
+
+# ---- 2. optional Secondary GW session (DSDS), if the owner opted in --------
+if [ ! -e "$DSDS_OFF" ] && [ -z "$secondary" ]; then
+  # the secondary is the populated slot that is not the primary
+  case "$primary" in
+    1) starget=2 ;;
+    2) starget=1 ;;
+    *) starget="" ;;
+  esac
+  if [ -n "$starget" ] && slot_usim "$starget"; then
+    said=$(slot_aid "$starget")
+    log "DSDS enabled; creating Secondary GW session on slot $starget"
+    sout=$(timeout "$T" qmicli -d "$QMI_DEV" \
+        --uim-change-provisioning-session \
+        "session-type=secondary-gw-provisioning,activate=yes,slot=$starget,aid=$said" 2>&1)
+    if printf '%s' "$sout" | grep -q "Successfully changed provisioning session"; then
+      log "secondary-gw provisioning created on slot $starget (DSDS)"
+    else
+      log "ERROR: firmware refused secondary-gw provisioning on slot $starget: $sout"
+    fi
+  fi
+elif [ ! -e "$DSDS_OFF" ] && [ -n "$secondary" ]; then
+  log "DSDS enabled and secondary-gw session already present (slot $secondary)"
+fi
+
+# ---- 3. restart ModemManager only if it is genuinely stuck ------------------
+# MM is dbus-activated, so the first mmcli call below starts it if it is not
+# running. Give it a short window to appear and see the modem before deciding
+# that a restart is needed (avoids restarting a service that was simply about
+# to start at boot).
+k=0
+while [ "$k" -lt 30 ] && [ -z "$(mm_state)" ]; do
+  mmcli -m any -K >/dev/null 2>&1   # ensure dbus activation is triggered
+  sleep 5; k=$((k+5))
+done
+if mm_stuck; then
+  log "ModemManager stuck (state='$(mm_state)' power='$(mm_power)' reason='$(mm_reason)'); restarting"
+  # The modemmanager OpenRC service does NOT supervise the dbus-activated
+  # daemon here (rc-service status reports 'stopped' while ModemManager runs,
+  # and 'restart' is a no-op that never kills the live pid — verified live
+  # 2026-12-30). The proven restart is: kill the process, then let dbus
+  # re-activate it when the first mmcli connects (also proven live: a fresh
+  # pid comes back and re-probes to 'registered' without touching the modem).
+  pkill -x ModemManager 2>/dev/null
+  j=0
+  while [ "$j" -lt "$REG_WAIT" ]; do
+    mmcli -m any -K >/dev/null 2>&1   # triggers dbus re-activation
+    st=$(mm_state)
+    case "$st" in
+      registered|connecting|connected|searching|enabled) break ;;
+    esac
+    sleep 5; j=$((j+5))
+  done
+  log "after MM restart: state='$(mm_state)' power='$(mm_power)'"
+elif [ -z "$(mm_state)" ]; then
+  log "ERROR: ModemManager still absent after ${k}s (dbus activation not taking); no modem visible"
+else
+  log "ModemManager state='$(mm_state)' power='$(mm_power)'; healthy, no restart"
+fi
+
+# ---- done -------------------------------------------------------------------
+touch "$FLAG"
+log "done (primary-gw='${primary:-none}' secondary='${secondary:-none}' mm='$(mm_state)')"
+exit 0

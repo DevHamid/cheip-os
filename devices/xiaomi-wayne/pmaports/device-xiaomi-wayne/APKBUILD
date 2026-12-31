@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-wayne
 pkgdesc="Xiaomi Mi 6X"
 pkgver=0.1
-pkgrel=32
+pkgrel=33
 url="https://cheipstudio.org"
 license="MIT"
 # strip every installed file: the venus .mdt is ELF-like with no sections and
@@ -96,8 +96,11 @@ source="deviceinfo
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
+	imx486.yaml
 	wayne-modem-watch
 	wayne-modem-watch.start
+	wayne-modem-recover
+	wayne-modem-recover.start
 	wayne-modem-modules.conf
 	waydroid-wayne.sh
 	waydroid-wayne.start
@@ -140,8 +143,11 @@ bf6b811663e78d007cb8a9afb714ccb27f8d74a20aca31068b6cca61ce06b1fb706113d3977d0ed9
 9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 199ca05a26d777a761c729889100c3d710061a00cd32b0252cfa30185df4757a19c73949077b62782b0a8467e18b6b2322e483fa56c596d3017d0056fa0c6b38  shell.env
+75d08165d1247d49652b7106ceef6810f5fd193073ea9cd5d31e52d2d0b305093a73f7e36a093450ad3a38c5078b372513cf763443c403a883a1e0a3215f0586  imx486.yaml
 a64b9b61a53f7aa78c6c6da07b66eb95710b0a7635b0cb4f302c027d2774cb159a5d3d4b78af4a332610b37e03afbecccf29b6f95191114d95306bb1771ec6d3  wayne-modem-watch
 4b112d1d058731534b81ba4a9a707a12daf7914ffad431570ce7238a368f7004a8b697e995cd2decefd33c265b0964bd96adb60056999d0575811736a18a1ddd  wayne-modem-watch.start
+7e97fd832989904daec23f54ce4a681f48278d0e9f98ce8fd91730366a2648d34817490195a33029851cfd7c47b18c3e6762512c0549156808280e7b4b7fbebb  wayne-modem-recover
+2ee41cbfb061310ce2971fc6f5b3cb3dc34786db700fd99282babcc636bd88750b723e48b37a7afb27c315276eb1574bf1f936c1f6e3d7f551d6d0d5d66c06c0  wayne-modem-recover.start
 43a8069038fda4a727c89d286e9748f619770d6e3eebbe10ff12807d72b1060d6eabdbbd2cd2bd1451dd161cd583fd10d8c23db226767052d9b4baf201ec7cc8  wayne-modem-modules.conf
 a31f518921c522118901552fc3c4105f8dcea6a338b42987fb0ff227c486e5d9cebe1ba8f53002beceb15af8cec3d8bdeb904b5c7ce7db6e08ee23d37b64b1ed  waydroid-wayne.sh
 e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f5a583222e47a03f425ebcb60ac3d8a430095d5a726fcd83f  waydroid-wayne.start
@@ -149,7 +155,7 @@ e2fdef0a0e0b08afc2e85c0b6c646a14aefbcf697d6e63e803ad38d0d0d1cb9366120e40884a923f
 f49ff2105083542774754f2cdac5f2cde5befcb3fb5da620cf99db836fb9a630b0a0b1c2c788f42ebefbf85ed760eeddb71b285d3a80451f085b47a6132fcfab  99-wayne-fb.rules
 c8ad9a290ce6ea08c9054dd363766287fa85452d033f43cb8d5052817e8098339de7a1289ab4da3183fb463beec8a1939910009d1d927fba4f4113e8242487e9  cheip-iio
 369d11297b4e586e1da60c5c5ca00c7721339c2e72f0acdb64590029fed4ea7258dd0b7d8d70f60371745d7ea43e6a64abcb12fb9680c2ccdebe12467a074973  wayne-sim-status
-4415bcf1a106f7c3b8b168dc2e93841037717aa92376617d53d9d29702a230da0e7dcee41ec80b04a5404bd7b16f26580333f8055f534e7e03785636f41000b8  wayne-sim-switch
+1499b2b37b696c45874e29f8d732ae12dbb53cc21d58bfacfcf49572083ed14780a37f47f8ecd62a51ccda4b6b18b664b8a40c2a2355edbeff1d09e728a14fe8  wayne-sim-switch
 39c94cdfad0a030db4207da55ba71d373fd0c96f63882959adde03bc734f23a689f242aa4c4f2eaad194a9931d0235154dd6aff3c2a7e433ddd857963ac0589a  wayne-data-up
 86ffcfe1ae8f9b9379c40da2c92a4dcc61d12d29595f9bdec44ba34bcbc21b3e949aed5d9d480a52dd4118996fe2e3a0f910a72d80c31f6bfae1e89d0d6416d2  cheip-sleep
 45818fac393b154181df5aa130749954313b1de56a5b68f6ce3e08ead0191451887f0518e86d49414dd040362d05d3a7fd4f143577171c02789bd0442c0f5bce  wayne-venus.start
@@ -241,7 +247,26 @@ package() {
 	# fresh boot stays on Skia. See shell.env and
 	# research/SKIA-GLYPH-ROOTCAUSE.md.
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# The rear main sensor's software-ISP tuning. The image's temp/libcamera
+	# ships tuning files per sensor name but has no imx486.yaml, so the
+	# 12 MP rear main falls back to uncalibrated.yaml, the only file of the
+	# softisp set without a Ccm algorithm - the main lens is the only one
+	# with an uncorrected color cast. Install ours under the same path the
+	# IPAProxy looks at (phone log 2026-12-30, see
+	# research/camera-quality-2026-12-30.md). Drop this file again when
+	# temp/libcamera starts shipping its own imx486.yaml, or apk will hit
+	# a file conflict on upgrade.
+	install -Dm644 "$srcdir"/imx486.yaml \
+		"$pkgdir"/usr/share/libcamera/ipa/softisp/imx486.yaml
 	install -Dm755 "$srcdir"/wayne-modem-watch "$pkgdir"/usr/libexec/cheip/wayne-modem-watch
+	# UIM self-heal: after an unclean shutdown the firmware can lose its UIM
+	# provisioning sessions (Primary GW "session doesn't exist", USIMs stuck at
+	# 'detected'), leaving ModemManager failed/sim-missing and the phone with
+	# no usable SIM. This one-shot hook re-creates the primary-GW session and
+	# restarts ModemManager if it is stuck; the /etc/local.d start script runs
+	# it at boot (see research/dsds-secondary-session-2026-12-30.md).
+	install -Dm755 "$srcdir"/wayne-modem-recover "$pkgdir"/usr/libexec/cheip/wayne-modem-recover
+	install -Dm755 "$srcdir"/wayne-modem-recover.start "$pkgdir"/etc/local.d/wayne-modem-recover.start
 	# suspend-to-idle for the shell's autosleep (shell/src/ctl_sleep.rs is
 	# gated on this file existing - without it the phone never even tries).
 	# Writes 'freeze' (explicit s2idle), arms the PM660 RTC alarm, uses

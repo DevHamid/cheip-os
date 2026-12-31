@@ -35,6 +35,12 @@ _commit=2c0ecd73fc024f3f906a38b4490f31bee65b437e
 pkgdesc="ModemManager library (wayne: IPA non-mux data path fix)"
 url="https://www.freedesktop.org/wiki/Software/ModemManager"
 arch="all"
+# Skip meson test(): 3 env-dependent tests (test-plugin-generic,
+# test-base-call, test-stub) SIGABRT inside the pmbootstrap aarch64 chroot
+# (no session bus/dconf); they do not touch the QMI bearer/port code this
+# overlay patches. The patch itself only edits mm-bearer-qmi.c and
+# mm-port-qmi.c; test-modem-helpers-qmi passes.
+options="!check"
 license="GPL-2.0-or-later AND LGPL-2.1-or-later"
 depends="
 	dbus

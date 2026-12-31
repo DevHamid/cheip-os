@@ -37,6 +37,34 @@ no() {
 
 [ ! -e /var/lib/cheip/no-sleep ] || no "switched off (/var/lib/cheip/no-sleep)"
 
+# s2idle is not proven on wayne yet: the 0.6.49 image shipped this helper
+# enabled and the phone vanished from USB about a minute after its first boot
+# while unattended (PC: "device not accepting address ... error -71" forever;
+# 2026-12-30). Until one RTC-woken cycle is verified on the device
+# (wayne-suspend-probe.sh --freeze 30 PASSes and writes the marker), refuse
+# automatic sleep instead of risking another hang.
+[ -e /var/lib/cheip/suspend-ok ] || no "suspend is not proven on this device yet - run wayne-suspend-probe.sh --freeze 30 first"
+
+# Just booted: the shell, Wi-Fi, the sensors and the charger drivers are still
+# starting. rolex learned that sleeping in the first minutes made the power
+# button slow and the phone hard to wake; wait 3 minutes of uptime.
+up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
+[ "$up" -ge 180 ] || no "just booted, waiting for 3 minutes of uptime"
+
+# On a USB cable: the gadget stays up for development/charging (this is the
+# guard the first wayne helper lacked - a suspended PHY took the gadget with it)
+led=0
+for u in /sys/class/udc/*; do
+	[ -r "$u/state" ] || continue
+	led=1
+	[ "$(cat "$u/state")" = "not attached" ] || no "USB is attached"
+done
+
+# An SSH session is open: do not sleep under the person at the other end
+if [ ! -e /var/lib/cheip/sleep-with-ssh ]; then
+	{ pgrep -f 'sshd-session.*@pts' || pgrep -f 'sshd: .*@pts'; } >/dev/null 2>&1 && no "an SSH session is open"
+fi
+
 # A wake-up event from here on makes the write further down fail
 count=$(timeout 5 cat /sys/power/wakeup_count) || no "a wake-up event is being handled"
 
@@ -50,7 +78,6 @@ done
 if [ ! -e /var/lib/cheip/sleep-plugged ]; then
 	charger=
 	for p in /sys/class/power_supply/*; do
-		[ "$(cat "$p/type" 2>/dev/null)" != Battery ] || continue
 		[ -r "$p/online" ] || continue
 		charger=1
 		[ "$(cat "$p/online" 2>/dev/null)" = 0 ] || no "plugged in"

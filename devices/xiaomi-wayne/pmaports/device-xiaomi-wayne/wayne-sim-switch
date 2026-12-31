@@ -51,11 +51,20 @@ card_status() { timeout "$T" qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1; }
 
 # Per-slot facts, one per line, from the GetCardStatus text. Field 2 with FS
 # set to the single quote pulls the quoted value (slot number, card state,
-# application type) without any quote-escaping in the awk program.
+# application type) straight out of qmicli's output.
+#
+# IMPORTANT: the awk program is passed to awk inside a single-quoted shell
+# string, so it must contain NO literal single quote. The earlier revision
+# matched /slot '/ to require a quoted slot; the embedded quote closed the
+# shell string mid-program, so the shell split the awk program and awk saw
+# the brace that followed as a FILE name -> "awk: {: No such file or
+# directory" on every shell (verified on busybox awk 1.38 and mawk). Matching
+# the label alone and guarding on $2 (empty when the line is "session doesn't
+# exist", i.e. there is no quoted value) is equivalent and quote-free.
 parse_facts() {
   awk -F "'" '
-    /^[[:space:]]*Primary GW:/ && /slot '/   { print "primary=" $2 }
-    /^[[:space:]]*Secondary GW:/ && /slot '/ { print "secondary=" $2 }
+    /^[[:space:]]*Primary GW:/   { if ($2 != "") print "primary=" $2 }
+    /^[[:space:]]*Secondary GW:/ { if ($2 != "") print "secondary=" $2 }
     /^Slot \[[0-9]+\]:/ {
         sub(/^.*\[/,"",$0); sub(/\].*/,"",$0)
         slot=$0; aid=""; apptype=""; want=0

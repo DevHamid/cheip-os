@@ -65,6 +65,26 @@ if [ -f "$MM/APKBUILD" ]; then
 	cp -r "$MM" "$PMA/main/modemmanager"
 fi
 
+# --- libcamera: wayne imx486/imx376 camera sensor helpers --------------------
+# pmaports temp/libcamera 99990.8.0-r1 has no CameraSensorHelper entry (and no
+# CameraSensorProperties entry) for the two Sony sensors wayne uses, so
+# IPASoftIsp logs "Failed to create camera sensor helper for imx486/imx376"
+# and the AGC treats the analogue gain CODE as the gain value: a requested 2x
+# gain is written as gain code 2 -> ~1.004x on these sensors, so the frame
+# stays dark and noisy. The overlay adds the imx486 (512/(512-code), 0..480)
+# and imx376 (1024/(1024-code), 0..960) gain models plus the static sensor
+# properties; pkgrel 100 beats pmaports' r1 of the same pkgver.
+# See pmaports/libcamera/README.md and research/camera-sensor-helper-2026-12-30.md.
+LC="$DEV/pmaports/libcamera"
+if [ -f "$LC/APKBUILD" ]; then
+	grep -q 'REGISTER_CAMERA_SENSOR_HELPER("imx486"' "$LC/wayne-sensor-helper.patch" \
+		|| { echo "wayne-sensor-helper.patch does not register imx486" >&2; exit 1; }
+	grep -q 'REGISTER_CAMERA_SENSOR_HELPER("imx376"' "$LC/wayne-sensor-helper.patch" \
+		|| { echo "wayne-sensor-helper.patch does not register imx376" >&2; exit 1; }
+	rm -rf "$PMA/temp/libcamera"
+	cp -r "$LC" "$PMA/temp/libcamera"
+fi
+
 # --- the initramfs: bounded stage-1 block probes and stage markers ----------
 # wayne runs the stock postmarketos-initramfs. Two patches in ../initramfs add
 # the wedge fix (a warm reboot could leave a block probe stuck in D state and
