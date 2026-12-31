@@ -1,0 +1,29 @@
+# Maintainer: ZarXD <ZarXD@users.noreply.github.com>
+pkgname=cheip-device-xiaomi-riva
+pkgver=0.1.0
+pkgrel=4
+pkgdesc="Cheip OS on Redmi 5A (riva): screen, audio, modem, LEDs, flash, touchkeys, sleep, GPU"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip openrc dtc python3 alsa-utils alsa-ucm-conf iio-sensor-proxy iio-sensor-proxy-openrc firmware-qcom-adreno-a300
+	libcamera libcamera-gstreamer libcamera-ipa"
+install="$pkgname.post-install $pkgname.post-upgrade"
+triggers="$pkgname.trigger=/boot:/boot/*:/usr/share/dtbs/*"
+source="riva-leds-dtb riva-charge-led riva-charge-led.rules riva-touchkeys riva-touchkeys.initd cheip-sleep shell.env riva-audio.start riva-modem.start riva-asound.conf"
+options="!check"
+
+package() {
+	install -Dm755 "$srcdir"/riva-leds-dtb "$pkgdir"/usr/libexec/cheip/riva-leds-dtb
+	install -Dm755 "$srcdir"/riva-charge-led "$pkgdir"/usr/libexec/cheip/riva-charge-led
+	install -Dm644 "$srcdir"/riva-charge-led.rules "$pkgdir"/usr/lib/udev/rules.d/90-riva-charge-led.rules
+	install -Dm755 "$srcdir"/riva-touchkeys "$pkgdir"/usr/libexec/cheip/riva-touchkeys
+	install -Dm755 "$srcdir"/riva-touchkeys.initd "$pkgdir"/etc/init.d/riva-touchkeys
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm755 "$srcdir"/riva-audio.start "$pkgdir"/etc/local.d/riva-audio.start
+	install -Dm755 "$srcdir"/riva-modem.start "$pkgdir"/etc/local.d/riva-modem.start
+	install -Dm644 "$srcdir"/riva-asound.conf "$pkgdir"/etc/alsa/conf.d/50-riva.conf
+}
+
+sha512sums="SKIP"

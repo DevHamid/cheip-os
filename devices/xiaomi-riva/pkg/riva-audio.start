@@ -1,0 +1,77 @@
+#!/bin/sh
+# Redmi 5A (riva): route the sound card (UCM), switch Speaker/Headphones on
+# jack, and switch to Earpiece (top speaker) automatically during voice calls
+# (when q6voiced opens VoiceMMode1 on pcm6p).
+i=0
+while [ $i -lt 15 ]; do
+	grep -q xiaomi-riva /proc/asound/cards 2>/dev/null && break
+	i=$((i + 1))
+	sleep 2
+done
+LOG=/var/log/cheip-riva-audio.txt
+alsaucm -c xiaomi-riva set _verb HiFi set _enadev Speaker > "$LOG" 2>&1 || true
+alsaucm -c xiaomi-riva set _verb HiFi set _enadev Headphones >> "$LOG" 2>&1 || true
+alsaucm -c xiaomi-riva set _verb HiFi set _enadev Mic1 >> "$LOG" 2>&1 || true
+
+jack_on() {
+	amixer -c 0 cget "iface=CARD,name=Headphone Jack" 2>/dev/null | grep -q "values=on"
+}
+
+route_idle() {
+	amixer -c 0 -q sset EAR_S ZERO 2>/dev/null
+	if jack_on; then
+		amixer -c 0 -q set Speaker off 2>/dev/null
+		amixer -c 0 -q set Headphones on 2>/dev/null
+	else
+		amixer -c 0 -q set Headphones off 2>/dev/null
+		amixer -c 0 -q set Speaker on 2>/dev/null
+	fi
+}
+
+route_call() {
+	if jack_on; then
+		amixer -c 0 -q sset EAR_S ZERO 2>/dev/null
+		amixer -c 0 -q set Speaker off 2>/dev/null
+		amixer -c 0 -q set Headphones on 2>/dev/null
+	else
+		amixer -c 0 -q set Headphones off 2>/dev/null
+		amixer -c 0 -q set Speaker off 2>/dev/null
+		amixer -c 0 -q sset "RX1 MIX1 INP1" RX1 2>/dev/null
+		amixer -c 0 -q sset "RDAC2 MUX" RX1 2>/dev/null
+		amixer -c 0 -q sset EAR_S Switch 2>/dev/null
+		amixer -c 0 -q sset "RX1 Digital" 84 2>/dev/null
+	fi
+}
+
+# Watch Headphone Jack plug/unplug
+(
+	route_idle
+	alsactl monitor hw:0 2>/dev/null | while read -r l; do
+		case "$l" in *"Headphone Jack"*)
+			if grep -q "RUNNING" /proc/asound/card0/pcm6p/sub0/status 2>/dev/null; then
+				route_call
+			else
+				route_idle
+			fi
+		;; esac
+	done
+) > /dev/null 2>&1 &
+
+# Watch VoiceMMode1 (hw:0,6) for active voice calls via q6voiced
+(
+	in_call=0
+	while sleep 1; do
+		if grep -q "RUNNING" /proc/asound/card0/pcm6p/sub0/status 2>/dev/null; then
+			if [ "$in_call" = 0 ]; then
+				in_call=1
+				route_call
+			fi
+		else
+			if [ "$in_call" = 1 ]; then
+				in_call=0
+				route_idle
+			fi
+		fi
+	done
+) > /dev/null 2>&1 &
+exit 0
