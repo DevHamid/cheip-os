@@ -1,0 +1,67 @@
+focus where the app asks
+
+gstreamer: a request got the controls an app had set before it had its buffers.
+Without a free buffer, two times out of three, the request was given up and the
+controls with it: a focus window set while the camera ran was lost. They go to
+the request once it has its buffers.
+
+camss: a small focus window on a blank wall has nothing sharp in it, and the
+scan ended far past infinity on the light around. The lens goes back to where it
+was then.
+
+Tested on a Lumia 950 XL: each of 10 windows, five in a row twice, started a scan;
+on a white ceiling it goes back to the position before.
+
+--- a/src/gstreamer/gstlibcamerasrc.cpp
++++ b/src/gstreamer/gstlibcamerasrc.cpp
+@@ -186,9 +186,6 @@
+ 	if (!request)
+ 		return -ENOMEM;
+ 
+-	/* Apply controls */
+-	controls_.applyControls(request);
+-
+ 	std::unique_ptr<RequestWrap> wrap =
+ 		std::make_unique<RequestWrap>(std::move(request));
+ 
+@@ -210,6 +207,15 @@
+ 		wrap->attachBuffer(srcpad, buffer);
+ 	}
+ 
++	/*
++	 * Apply controls. Not before the buffers are there: a request that is
++	 * given up for the lack of them would take the controls with it.
++	 */
++	{
++		GLibLocker locker(GST_OBJECT(src_));
++		controls_.applyControls(wrap->request_);
++	}
++
+ 	GST_TRACE_OBJECT(src_, "Requesting buffers");
+ 
+ 	{
+--- a/src/ipa/camss/algorithms/af.cpp
++++ b/src/ipa/camss/algorithms/af.cpp
+@@ -437,9 +437,19 @@
+ 	 * parking it at a random position.
+ 	 */
+ 	setScale();
+-	const bool ok = weight_ >= 1.0;
+-	if (ok)
+-		restPos_ = bestPosition();
++	bool ok = weight_ >= 1.0;
++	if (ok) {
++		const int32_t best = bestPosition();
++		/*
++		 * A small window on a blank wall has only the light around it
++		 * to go by, and that is most even far past infinity, where no
++		 * subject can be: the lens was better off before.
++		 */
++		if (!window_.isNull() && best < infinity_ - (macro_ - infinity_) / 16)
++			ok = false;
++		else
++			restPos_ = best;
++	}
+ 	moveTo(context, restPos_);
+ 	state_ = ok ? controls::AfStateFocused : controls::AfStateFailed;
+ 	found_ = ok;
