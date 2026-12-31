@@ -1014,11 +1014,11 @@ pub fn has_wifi() -> bool {
 }
 
 /// A mobile data interface exists
-/// A Bluetooth device connected: the kernel lists each link as hci0:N
-pub fn bt_connected() -> bool {
+/// Connected Bluetooth devices: the kernel lists each link as hci0:N
+pub fn bt_links() -> usize {
     std::fs::read_dir("/sys/class/bluetooth")
-        .map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().contains(':')))
-        .unwrap_or(false)
+        .map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().contains(':')).count())
+        .unwrap_or(0)
 }
 
 pub fn has_cell() -> bool {
@@ -1739,7 +1739,7 @@ pub fn bt_scan(secs: u32) {
 /// Pair (no PIN, like headphones and speakers), trust and connect
 pub fn bt_pair(mac: &str) -> Result<(), String> {
     let _ = btctl(&["pairable", "on"]);
-    let out = btctl(&["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac]);
+    let out = btctl(&["--agent", "NoInputNoOutput", "pair", mac]);
     if !out.contains("Pairing successful") && !out.contains("AlreadyExists") && !btctl(&["info", mac]).contains("Paired: yes") {
         return Err("Pairing failed: put the device in pairing mode".into());
     }
@@ -1747,8 +1747,10 @@ pub fn bt_pair(mac: &str) -> Result<(), String> {
     bt_connect(mac)
 }
 
+/// No --timeout: with it bluetoothctl stays until the end of it, also when
+/// the device answered at once
 pub fn bt_connect(mac: &str) -> Result<(), String> {
-    let out = btctl(&["--timeout", "20", "connect", mac]);
+    let out = btctl(&["connect", mac]);
     if out.contains("Connection successful") || btctl(&["info", mac]).contains("Connected: yes") {
         audio_route();
         Ok(())
