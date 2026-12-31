@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# lumia-cam: rear camera of the Lumia 830. Remove everything: /usr/local/lib/lumia-cam/undo.sh
+name="Lumia 830 camera"
+supervisor=supervise-daemon
+command=/usr/local/lib/lumia-cam/lumia-cam
+output_log=/var/log/lumia-cam.log
+error_log=/var/log/lumia-cam.log
+respawn_delay=10
+respawn_max=4
+respawn_period=900
+retry="TERM/12/KILL/5"
+
+depend() {
+	need localmount
+	after cheip-shell cheip-firmware bluealsa udev
+}
+
+start_pre() {
+	# keep the log small: only the last start is interesting
+	: > /var/log/lumia-cam.log
+}

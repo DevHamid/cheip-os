@@ -1,0 +1,28 @@
+{
+  "name": "Lumia 830",
+  "codename": "microsoft-tesla",
+  "arch": "armv7",
+  "pmos_device": "qcom-msm8226",
+  "status": "port",
+  "maintainer": "Naweed13",
+  "tested": "0.6.48",
+  "works": [
+    "display",
+    "touch",
+    "gpu",
+    "usb",
+    "charging",
+    "backlight"
+  ],
+  "missing": [
+    "camera",
+    "audio",
+    "wifi",
+    "bluetooth",
+    "rotation",
+    "modem",
+    "suspend"
+  ],
+  "install": "lumia-sd",
+  "notes": "What the official image does. Both cameras run on one RM-984 with the kernel patches and the service in this folder, but no release builds them yet, so camera stays under missing. The system itself is the one all Lumias share (kernel/, scripts/dtb-lumia.py, the web installer)."
+}
