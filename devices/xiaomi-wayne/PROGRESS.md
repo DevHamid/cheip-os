@@ -4,6 +4,42 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2026-12-31 — wifi: root cause of the random MAC is a missing local-mac-address; fix is kernel-side (not yet flashed)
+
+Read-only audit on the live phone (`kernel #3`, `wlan0` `addr_assign_type=3`,
+MAC `1e:91:95:56:ba:8a`) plus the upstream ath10k source (torvalds master:
+`drivers/net/wireless/ath/ath10k/{core,mac,wmi,snoc}.c`).
+
+- **Facts on the phone:** `wlan0` exists but comes up with a random MAC every
+  boot (`addr_assign_type=3`, `1e:91:95:56:ba:8a` this boot); `nmcli dev wifi
+  list` scans and sees the 5 home APs; `nmcli con show` lists only `lo` and
+  `Mobile data` (no Wi-Fi profile — the last dirty flash rebuilt
+  `/etc/NetworkManager/system-connections` from the image); `wpa_supplicant -u`
+  runs as the D-Bus-only service and does not own the radio (NM does, by
+  design — see `wayne-wifi-nm.sh`); `ath10k_snoc` firmware loads fine and once
+  recovered (`device successfully recovered` at t=1902 s).
+- **Root cause:** the wayne `&wifi` DT node has **no `local-mac-address`** (and
+  no `mac-address`) property. ath10k reads the MAC only from `local-mac-address`
+  (`ath10k_core_probe_fw`, `core.c:3477` `device_get_mac_address`) and from the
+  firmware's WMI-ready event (`wmi.c:5769-5770`, copied only if
+  `ar->mac_addr` is still zero); on this board the WMI-ready address is invalid,
+  so `ath10k_mac_register` (`mac.c:10000-10002`) logs
+  `invalid MAC address; choosing random` and `eth_random_addr`s it. The QMI
+  board MAC of this unit (serial 884402d) is `94:87:e0:43:64:e3`.
+- **Fix:** `kernel/0019-arm64-dts-qcom-wayne-wifi-local-mac-address.patch` adds
+  `local-mac-address = <0x94 0x87 0xe0 0x43 0x64 0xe3>` to the wayne `&wifi`
+  node (unit-specific: the board MAC of serial 884402d). `git apply --check`
+  clean against the post-0011/0017 file. The value is read by
+  `device_get_mac_address` before the WMI-ready event, so the (invalid)
+  firmware address no longer wins.
+- **Also:** `waydroid-wayne.sh` now binds `/etc/NetworkManager/system-connections`
+  onto a userdata-backed store, so a saved Wi-Fi network survives a rootfs
+  reflash instead of being forgotten on every update. (The parent expected this
+  bind to already be in main; it was never merged — added here.)
+- **Not yet verified:** a live association. Phone access this session was
+  read-only and no password could be typed, so `nmcli dev wifi connect` was not
+  run to completion; the MAC fix needs one boot + one connect on hardware.
+
 ## 2026-12-31 — mic: root cause is the missing internal bias current path; fix is kernel-side (not yet flashed)
 
 Read-only audit on the live phone (`kernel #3`, card `X6X`) plus the upstream

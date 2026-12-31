@@ -4,6 +4,23 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 31 December 2026 - Wi-Fi: the phone was getting a new MAC address on every boot; the fix is in
+
+`wlan0` was showing a different MAC address every time the phone started
+(`1e:91:95:56:ba:8a` one boot, something else the next), because the device
+tree never told the Wi-Fi driver which address to use. The driver logs
+"invalid MAC address; choosing random" and invents one — which breaks DHCP
+leases, MAC-filtered routers and anything that expects the phone's real
+address. The board's real MAC (`94:87:e0:43:64:e3`) is now given to the driver
+at boot via a kernel patch.
+
+Also, saved Wi-Fi passwords no longer vanish when the system partition is
+reflashed: the connection store now lives on the userdata partition.
+
+Neither is verified on hardware yet — the phone was read-only this session, so
+a real connect (which needs a password) wasn't attempted. Needs one boot plus
+one connect.
+
 ## 31 December 2026 - microphone: found why the mic records silence; the fix is in
 
 The phone's microphone never recorded anything — audio apps got a silent file,
