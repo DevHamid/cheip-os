@@ -2,7 +2,7 @@
 maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
 pkgname=cheip-device-xiaomi-angelican
 pkgver=0.1
-pkgrel=0
+pkgrel=1
 pkgdesc="Cheip OS: Xiaomi Redmi 9C NFC (xiaomi-angelican) device fixes and OpenRC helpers"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -13,14 +13,17 @@ install="$pkgname.post-install"
 source="
 	shell.env
 	angelican-cpu-governor.initd
+	angelican-touch-rebind.initd
 "
 
 package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm755 "$srcdir"/angelican-cpu-governor.initd "$pkgdir"/etc/init.d/angelican-cpu-governor
+	install -Dm755 "$srcdir"/angelican-touch-rebind.initd "$pkgdir"/etc/init.d/angelican-touch-rebind
 }
 
 sha512sums="
-3216abcecfca8b59cc97b8dd5adea802f6bd5bdb22e8926b25550c85eb9e9c6631260b10c6f273fa810908f614db938a627ba392028ecfe257736872d4e2083f  shell.env
-a0bf6a2e513c8e89be5e582bf7a9b5fcb510b26833602e385ea363b6f6c21556a212821e927a18dfac3398e2c99baf1aea293be26fc4238445d48f4e25c1b1fb  angelican-cpu-governor.initd
+d09c570eb2b2652a83d94e997182af3ee04d83c3796bbb545a94f250679c523d5a4bb1d1932e0ce21c54c306ae31f6125420c1bedf7ab71a47c94054c4b8f824  shell.env
+724f2caea22b710c0d13ffbe102165b05fc578501441e39883c9057c83aaa7f745e96e9648f175b2d3c8fed6003a63b8d047c5a8f9c9d5efdcf632437d8b87f4  angelican-cpu-governor.initd
+42b82b6d7916195ade5ab46776db9edab860afa339acc01da25f6224866e89d71a18fae9fee3fa3469a89c0d4cb478697c480373010f0a16f081e519620fc51c  angelican-touch-rebind.initd
 "

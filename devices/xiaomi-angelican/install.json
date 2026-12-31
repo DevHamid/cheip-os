@@ -1,21 +1,23 @@
 {
-  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The Cheip OS image has not been built or installed yet: only mainline test boot images have been flashed to boot and Android restored. These are the planned full-install steps and have not been run. File names match the release workflow output: boot.img and xiaomi-angelican.img.",
+  "_": "Install steps for the Xiaomi Redmi 9C NFC (M2006C3MNG, xiaomi-angelican). The Cheip OS image was built and installed for the v35 test (boots to the Cheip UI menu on 2026-12-31, touch works with the stock touch firmware); there is no tested release yet. boot.img must be the repacked image described in README.md and PROGRESS.md (v35), not the raw pmbootstrap boot.img. File names match the release workflow output: boot.img and xiaomi-angelican.img. Languages: en, es, ar.",
   "methods": {
     "fastboot": {
       "name": {
         "en": "Install to internal storage (fastboot)",
-        "es": "Instalar en memoria interna (fastboot)"
+        "es": "Instalar en memoria interna (fastboot)",
+        "ar": "التثبيت في الذاكرة الداخلية (fastboot)"
       },
       "summary": {
         "en": "Flashes the Cheip OS boot image to boot and the root filesystem to userdata. Android is replaced. Do not write to vendor, modem, nvram or bootloader partitions.",
-        "es": "Flashea la imagen de boot de Cheip OS en boot y el sistema de archivos en userdata. Android queda reemplazado. No escribas en vendor, modem, nvram ni en las particiones del gestor de arranque."
+        "es": "Flashea la imagen de boot de Cheip OS en boot y el sistema de archivos en userdata. Android queda reemplazado. No escribas en vendor, modem, nvram ni en las particiones del gestor de arranque.",
+        "ar": "يثبّت صورة إقلاع Cheip OS في قسم boot ونظام الملفات في قسم userdata. يتم استبدال Android. لا تكتب في أقسام vendor أو modem أو nvram أو bootloader."
       },
       "requirements": {
         "en": [
           "Xiaomi Redmi 9C NFC (M2006C3MNG, angelican)",
           "The bootloader unlocked (unlocking erases all data)",
           "The official MIUI fastboot ROM for your exact model on the computer to revert (V12.0.14.0.QCSEUXM for angelican_eea, MD5 045e97ab3c8fd2aac35eab67f7eb4568)",
-          "The Cheip OS images boot.img and xiaomi-angelican.img",
+          "The Cheip OS images boot.img and xiaomi-angelican.img (the repacked boot.img described in README.md)",
           "fastboot on the computer and a USB data cable",
           "Battery charged above 50%"
         ],
@@ -23,60 +25,78 @@
           "Xiaomi Redmi 9C NFC (M2006C3MNG, angelican)",
           "Bootloader desbloqueado (borra todos los datos)",
           "ROM fastboot oficial de MIUI para tu modelo exacto en el PC para volver (V12.0.14.0.QCSEUXM para angelican_eea, MD5 045e97ab3c8fd2aac35eab67f7eb4568)",
-          "Las imagenes de Cheip OS boot.img y xiaomi-angelican.img",
+          "Las imagenes de Cheip OS boot.img y xiaomi-angelican.img (el boot.img reempaquetado que describe README.md)",
           "fastboot en el PC y cable USB de datos",
           "Bateria por encima del 50 %"
+        ],
+        "ar": [
+          "Xiaomi Redmi 9C NFC (M2006C3MNG, angelican)",
+          "فك قفل Bootloader (فك القفل يمسح جميع البيانات)",
+          "ROM الرسمية لـ MIUI بصيغة fastboot للطراز نفسه على الحاسوب للرجوع إليها (V12.0.14.0.QCSEUXM لـ angelican_eea، MD5 045e97ab3c8fd2aac35eab67f7eb4568)",
+          "صورتا Cheip OS: boot.img و xiaomi-angelican.img (صورة boot.img المعاد تجميعها كما هو موضح في README.md)",
+          "fastboot على الحاسوب وكابل USB للبيانات",
+          "شحن البطارية فوق 50%"
         ]
       },
       "steps": [
         {
           "title": {
             "en": "Save the stock ROM",
-            "es": "Guardar el ROM stock"
+            "es": "Guardar el ROM stock",
+            "ar": "احفظ ROM الأصلي"
           },
           "body": {
             "en": "Download the official MIUI fastboot ROM for angelican_eea (V12.0.14.0.QCSEUXM) and check its MD5. Fastboot on this phone cannot read partitions (fastboot fetch fails), so this ROM is the only way back to Android and the source of the stock boot.img.",
-            "es": "Descarga el ROM fastboot oficial de MIUI para angelican_eea (V12.0.14.0.QCSEUXM) y comprueba su MD5. El fastboot de este telefono no puede leer particiones (fastboot fetch falla), asi que este ROM es la unica vuelta a Android y la fuente del boot.img stock."
+            "es": "Descarga el ROM fastboot oficial de MIUI para angelican_eea (V12.0.14.0.QCSEUXM) y comprueba su MD5. El fastboot de este telefono no puede leer particiones (fastboot fetch falla), asi que este ROM es la unica vuelta a Android y la fuente del boot.img stock.",
+            "ar": "نزّل ROM fastboot الرسمي لـ MIUI لإصدار angelican_eea (V12.0.14.0.QCSEUXM) وتحقق من MD5 الخاص به. لا يستطيع fastboot على هذا الهاتف قراءة الأقسام (يفشل fastboot fetch)، لذلك فإن هذا ROM هو الطريق الوحيد للرجوع إلى Android ومصدر boot.img الأصلي."
           }
         },
         {
           "title": {
             "en": "Start fastboot",
-            "es": "Entrar en fastboot"
+            "es": "Entrar en fastboot",
+            "ar": "ادخل إلى وضع fastboot"
           },
           "body": {
             "en": "Turn the phone off and hold Volume Down + Power until the fastboot screen shows. Connect the USB cable.",
-            "es": "Apaga el telefono y manten pulsados Volumen abajo + Encendido hasta que aparezca la pantalla de fastboot. Conecta el cable USB."
+            "es": "Apaga el telefono y manten pulsados Volumen abajo + Encendido hasta que aparezca la pantalla de fastboot. Conecta el cable USB.",
+            "ar": "أطفئ الهاتف واستمر بالضغط على خفض الصوت + الطاقة حتى تظهر شاشة fastboot. ثم صِل كابل USB."
           }
         },
         {
           "title": {
             "en": "Write the boot image",
-            "es": "Escribir la imagen de boot"
+            "es": "Escribir la imagen de boot",
+            "ar": "اكتب صورة الإقلاع"
           },
           "body": {
             "en": "Run `fastboot flash boot boot.img`.",
-            "es": "Ejecuta `fastboot flash boot boot.img`."
+            "es": "Ejecuta `fastboot flash boot boot.img`.",
+            "ar": "نفّذ `fastboot flash boot boot.img`."
           }
         },
         {
           "title": {
             "en": "Write the root filesystem",
-            "es": "Escribir el sistema de archivos"
+            "es": "Escribir el sistema de archivos",
+            "ar": "اكتب نظام الملفات الجذري"
           },
           "body": {
             "en": "Run `fastboot flash userdata xiaomi-angelican.img`. It takes a few minutes.",
-            "es": "Ejecuta `fastboot flash userdata xiaomi-angelican.img`. Tarda unos minutos."
+            "es": "Ejecuta `fastboot flash userdata xiaomi-angelican.img`. Tarda unos minutos.",
+            "ar": "نفّذ `fastboot flash userdata xiaomi-angelican.img`. يستغرق الأمر بضع دقائق."
           }
         },
         {
           "title": {
             "en": "Restart",
-            "es": "Reiniciar"
+            "es": "Reiniciar",
+            "ar": "أعد التشغيل"
           },
           "body": {
             "en": "Run `fastboot reboot`.",
-            "es": "Ejecuta `fastboot reboot`."
+            "es": "Ejecuta `fastboot reboot`.",
+            "ar": "نفّذ `fastboot reboot`."
           }
         }
       ],
@@ -92,7 +112,8 @@
       ],
       "revert": {
         "en": "Start fastboot (Volume Down + Power) and flash the stock MIUI fastboot ROM V12.0.14.0.QCSEUXM with MiFlash or the flash_all script from the ROM folder.",
-        "es": "Entra en fastboot (Volumen abajo + Encendido) y flashea el ROM fastboot stock de MIUI V12.0.14.0.QCSEUXM con MiFlash o con el script flash_all de la carpeta del ROM."
+        "es": "Entra en fastboot (Volumen abajo + Encendido) y flashea el ROM fastboot stock de MIUI V12.0.14.0.QCSEUXM con MiFlash o con el script flash_all de la carpeta del ROM.",
+        "ar": "ادخل إلى fastboot (خفض الصوت + الطاقة) وثبّت ROM الأصلي لـ MIUI بصيغة fastboot الإصدار V12.0.14.0.QCSEUXM باستخدام MiFlash أو سكربت flash_all الموجود في مجلد ROM."
       }
     }
   }

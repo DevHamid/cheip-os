@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+# The chipone-tddi driver probes from the built-in initramfs driver before
+# the root filesystem is mounted, so request_firmware("chipone_firmware.bin")
+# fails with -2 at about 5.6 s. Rebind the SPI device once /lib/firmware is
+# available so the driver loads the firmware and starts the touch device.
+description="Rebind chipone-tddi after rootfs mount to load touch firmware"
+
+depend() {
+	need localmount
+	after modules
+}
+
+rebind() {
+	drv=/sys/bus/spi/drivers/chipone-tddi
+	[ -d "$drv" ] || return 0
+	if [ -e "$drv/spi3.0" ]; then
+		echo spi3.0 > "$drv/unbind" 2>/dev/null
+		sleep 1
+	fi
+	if [ -e /sys/bus/spi/devices/spi3.0 ]; then
+		echo spi3.0 > "$drv/bind" 2>/dev/null
+	fi
+}
+
+start() {
+	ebegin "Rebinding chipone-tddi to load touch firmware"
+	rebind
+	eend 0
+}

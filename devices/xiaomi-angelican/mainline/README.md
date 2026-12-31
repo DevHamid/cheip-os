@@ -690,6 +690,36 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   pending or not ported. i2c6 has `ch-offset` now but stays disabled;
   the panel bias remains on the i2c-gpio bit-bang and the hardware bus was
   not tested.
-- Display and touch work on the mainline test kernel, not in Cheip OS:
-  there is no Cheip OS image, no Mesa/PowerVR userspace and no Cheip
-  shell yet. `display` and `touch` stay in `missing` in `device.json`.
+- Display and touch work in the mainline test kernel since v21j/v22 and in
+  Cheip OS since v35: `cheip-shell` reaches the UI menu on the ICNL9911C
+  panel with the Slint software renderer and touch works once the stock
+  touch firmware is loaded. Still missing: Mesa PowerVR userspace (GPU
+  rendering), cold-boot touch firmware load (the `angelican-touch-rebind`
+  service in `pkg/` rebinds `spi3.0` after rootfs mount; verified live,
+  cold boot pending) and a `build.sh` step for the repacked boot image.
+
+## v35 Cheip OS boot image (2026-12-31)
+
+- The pmbootstrap `boot.img` (kernel 11 501 583 B, ramdisk 9 494 708 B,
+  sha256 `661d0c42fc94f8269767e6e7917c14b1432a7f48dfebe506f8cca5d1001e8f79`)
+  does not boot on this LK.
+- Working recipe: `magiskboot unpack -n -h boot-mainline-v34.img` (keeps
+  the v34 header, kernel, DTB and AVB footer from the stock boot image),
+  replace `ramdisk.cpio` with the untouched pmOS initramfs, set the header
+  cmdline to `quiet splash plymouth.ignore-serial-consoles
+  plymouth.prefer-fbcon bootopt=64S3,32N2,64N2 buildvariant=user
+  pmos_boot_uuid=8caca4c2-d0bc-42ba-981c-0e72c2e52bcd
+  pmos_root_uuid=e0cc0d31-70bf-4a0f-b6bf-36a4361aadca
+  pmos_rootfsopts=defaults watchdog.handle_boot_enabled=1` and repack
+  with `magiskboot repack -n`. Output `boot-cheip-normal2.img`
+  67 108 864 B, sha256
+  `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`.
+- The DTS `bootargs` no longer sets `watchdog.handle_boot_enabled=0`
+  (removed in the DTS and patch 0001); the boot image header cmdline sets
+  `watchdog.handle_boot_enabled=1`.
+- Flashed to `boot` together with the pmbootstrap rootfs
+  `xiaomi-angelican.img` (sha256 `f2119f89...`) in `userdata`; the
+  phone reaches the Cheip UI menu on the Chipone ICNL9911C panel (720x1600)
+  with the Slint software renderer, touch works once the stock
+  `chipone_firmware.bin` is loaded, and USB networking/SSH work. See
+  `PROGRESS.md` (v35) for details and pending items.

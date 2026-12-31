@@ -1022,3 +1022,89 @@ version) to check what binds and what it reports.
   (sha256 `409930a4...`); verified `sys.boot_completed=1`,
   `ro.bootmode=normal`, model `M2006C3MNG`, Android 10 and `su -c id`
   root (`u:r:magisk:s0`). The phone stayed on Android afterwards.
+
+## v35: first Cheip OS image (pmbootstrap install, flash and UI boot) (2026-12-30/31)
+
+- Build: `pmbootstrap -y install --password cheip --add
+  cheip-device-xiaomi-angelican` (UI `cheip`, device
+  `xiaomi-angelican`); DONE 00:33:06Z. Export (`pmbootstrap export`,
+  01:33:20Z) produced `boot.img`, `initramfs`, `vmlinuz`, `dtbs/` and
+  `xiaomi-angelican.img`.
+- Rootfs `xiaomi-angelican.img`: 2 014 314 496 B, sha256
+  `f2119f897db0bf90f52e2b3359dde0e809706c2edf479e153bce588ac5f7d035`;
+  GPT with p1 EFI System 487M (boot: vmlinuz, initramfs, dtbs) and p2 Linux
+  root (ARM-64) 1.4G; 552 apk packages including
+  `cheip-device-xiaomi-angelican`, `cheip-shell`,
+  `postmarketos-ui-cheip`, `device-xiaomi-angelican` and
+  `linux-xiaomi-angelican-mainline`. Kernel `vmlinuz` 11 501 583 B,
+  sha256 `1f8d9e2e26d7822c82c654dbb1525de0f72d71c38b0cc84b9e0151e486a78ebc`;
+  untouched pmOS initramfs 9 494 708 B, sha256
+  `661d0c42fc94f8269767e6e7917c14b1432a7f48dfebe506f8cca5d1001e8f79`.
+- Raw pmbootstrap `boot.img` 21 067 776 B, sha256
+  `ae8baecb0a5802103f34409fb76ec308f1b4d53a10ba000b7493b26a64493022`
+  does not boot on this LK.
+- Working boot image: magiskboot `unpack -n -h boot-mainline-v34.img`
+  (keeps the v34 header, kernel, DTB and AVB footer), replace
+  `ramdisk.cpio` with the untouched pmOS initramfs, set the header
+  cmdline to `quiet splash plymouth.ignore-serial-consoles
+  plymouth.prefer-fbcon bootopt=64S3,32N2,64N2 buildvariant=user
+  pmos_boot_uuid=8caca4c2-d0bc-42ba-981c-0e72c2e52bcd
+  pmos_root_uuid=e0cc0d31-70bf-4a0f-b6bf-36a4361aadca
+  pmos_rootfsopts=defaults watchdog.handle_boot_enabled=1`, then
+  `repack -n`. Result `boot-cheip-normal2.img` 67 108 864 B, sha256
+  `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`.
+- Flash: `fastboot flash userdata xiaomi-angelican.img` (9 sparse chunks,
+  87.6 s, 00:35:23Z) and `fastboot flash boot boot-cheip-normal2.img`
+  (4.19 s, 00:40:23Z), reboot 00:40:27Z. Android 10 with Magisk on userdata
+  was replaced; the stock MIUI fastboot ROM restores it.
+- First boot: OpenRC default runlevel starts `networkmanager`,
+  `cheip-shell` (started 00:00:10) and `modemmanager` (initially started,
+  failed on later boots). USB gadget reports composite `1d6b:0104` (ACM
+  serial + NCM); the host gets 172.16.42.16/24 from the phone's DHCP server
+  (172.16.42.1) and SSH works as `cheip`. `cheip-shell` first ran on
+  `linuxkms-femtovg` + `renderer GPU` through llvmpipe (MESA ZINK
+  `VK_ERROR_INCOMPATIBLE_DRIVER`), then was switched to the Slint software
+  renderer. The Cheip UI menu is visible on the 720x1600 panel and the user
+  confirmed the menu and touch response on the phone.
+- Touch firmware: copy of the stock vendor file
+  `chipone-tddi-truly.bin` (62 012 B, sha256
+  `d0452b9b15dce423dc7b557d396d68848b7726ce9ecd802f13deb057f94ec86c`)
+  was placed on the rootfs at `/lib/firmware/chipone_firmware.bin` and
+  `/lib/firmware/chipone-tddi-truly.bin` (vendor blob not in the
+  repository). The driver writes firmware 0231 to SRAM, enters normal mode
+  and prints "Start device successfully"; `/dev/input/event2` delivers
+  events to libinput/`cheip-shell`. Cold boot: the driver probes from the
+  initramfs before rootfs mount and `request_firmware` fails `-2` at
+  about 5.602 s even with the file on rootfs. A live unbind/bind of
+  `spi3.0` fixed it immediately. New service `angelican-touch-rebind`
+  (`pkg/`, default runlevel, after `localmount`) does the rebind after
+  rootfs mount; verified live on 2026-12-31 (firmware 0231, "Start device
+  successfully"). Cold-boot run after reboot is pending.
+- Renderer: `pkg/shell.env` set to `SLINT_BACKEND=linuxkms-software`,
+  `CHEIP_RENDERER=software`, `SLINT_SCALE_FACTOR=2.0`. Shell log shows
+  "Using Software renderer", "backend linuxkms-software, renderer CPU",
+  "fps: fixed 60 (panel 60 Hz)". Idle `cheip-shell` used about 26 CPU
+  ticks per 6 s (about 4 % of one core); load average about 0.5; free
+  memory about 1.2 GB of 1.6 GB. The kernel `powervr` driver loads
+  `rogue_22.87.104.18_v1.fw` and exposes `renderD129`, but Mesa has no
+  PowerVR userspace driver (`pvr_dri.so` absent), so GL would use
+  llvmpipe.
+- Governor: `cheip-shell` writes `schedutil` every 10 s for 60 s after
+  start. New `angelican-cpu-governor` (default runlevel, after
+  `cheip-shell`) sets `performance` on cpu0-7 and re-applies it every
+  5 s for 24 rounds (120 s); moved from `boot` to `default`. Both
+  clusters report `performance` after a reboot.
+- Reboot test: the phone took about 6 minutes after reboot before SSH
+  answered (uptime about 394 s at the first successful SSH connection).
+  The software renderer and `performance` governor survived; touch
+  firmware load failed at boot until the rebind; `modemmanager` reports
+  `failed`, `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is
+  empty. The cause of the boot delay is not identified. Each SSH login
+  spawns another `gnome-keyring-daemon --daemonize --login`.
+- Pending: PowerVR GE8320 userspace (Mesa `pvr`), cold-boot check of
+  `angelican-touch-rebind`, a `build.sh` step that produces the repacked
+  boot image, boot time (about 6 min to SSH) and performance, swap/zram,
+  `modemmanager`/`polkit` failures.
+- Raw logs (outside the repository): `logs/v35-cheip/` (`ssh-ui-01..04`,
+  `ssh-touch-01`, `ssh-perf-01/02`, `ssh-boot-01/02`,
+  `ssh-reboot-01`, `debug-shell-01..07`).

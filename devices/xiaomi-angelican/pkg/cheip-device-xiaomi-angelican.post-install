@@ -1,5 +1,7 @@
 #!/bin/sh
-# Activar el governor de CPU al arranque (equivalente OpenRC de un ajuste de
-# device-xiaomi-angelican). No hay más unidades systemd upstream que portar.
-rc-update -q add angelican-cpu-governor boot 2>/dev/null || true
+# Enable the CPU governor and touch rebind services in the default runlevel
+# (OpenRC equivalent of a device-xiaomi-angelican unit; no upstream systemd
+# units to port).
+rc-update -q add angelican-cpu-governor default 2>/dev/null || true
+rc-update -q add angelican-touch-rebind default 2>/dev/null || true
 exit 0

@@ -154,3 +154,24 @@ Large dumps can make ADB drop for about a minute; wait and retry.
   stp-bt, sc7a20, the ALSA card, DSI 720x1600 and `devices_deferred`
   empty. The dmesg file holds filtered excerpts (consys, pinctrl, WFWD).
 - The phone was restored to Android 10 plus Magisk after the test.
+
+## v35-cheip (2026-12-31)
+
+- `v35-cheip/ssh-ui-01..04.txt`: OpenRC state, `cheip-shell` log,
+  `card2-DSI-1`, input devices, backlight and UI restart checks after the
+  first Cheip OS boot (rootfs sha256 `f2119f89...`, boot
+  `boot-cheip-normal2.img` sha256 `7042bc4a...`).
+- `v35-cheip/ssh-touch-01.txt`: `chipone-tddi` on `event2`, cold-boot
+  firmware request failure (`-2`) and firmware load after the `spi3.0`
+  rebind (firmware 0231, "Start device successfully").
+- `v35-cheip/ssh-perf-01.txt`, `ssh-perf-02.txt`: governor, load,
+  memory, top and renderer log (FemtoVG on llvmpipe before the switch,
+  software renderer after; governor performance).
+- `v35-cheip/ssh-boot-01.txt`, `ssh-boot-02.txt`: boot/runlevel checks and
+  UI/hardware state.
+- `v35-cheip/ssh-reboot-01.txt`: state after the reboot test (software
+  renderer, governor performance, touch firmware failed at boot,
+  `modemmanager` failed, load).
+- `v35-cheip/debug-shell-01..07.txt`: bring-up diagnostics (shell.env,
+  cheip-session, renderer markers, firmware files, SSH/doas checks).
+- Raw logs stay outside the repository (they contain device data).

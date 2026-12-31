@@ -1,27 +1,107 @@
 # Xiaomi Redmi 9C NFC (`xiaomi-angelican`)
 
-I started this port for my own Redmi 9C NFC, model M2006C3MNG. Android
-reports the device as `angelican`; I keep the folder name
+Port of Cheip OS to the Xiaomi Redmi 9C NFC, model M2006C3MNG. Android
+reports the device as `angelican`; the folder name is
 `xiaomi-angelican` to match the postmarketOS name. The phone has a
 MediaTek Helio G35 (MT6765G) with eight Cortex-A53 cores, a PowerVR GE8320
 GPU, 2 to 4 GB of RAM and a 720x1600 IPS LCD. The display and touch part is
 a Chipone ICNL9911C. The CPU is 64-bit, so the port is `aarch64`.
 
-Cheip OS does not run on the phone yet. I have not built a Cheip OS image,
-flashed one or seen the shell start. `device.json` has no `tested` version,
-`works` is empty and all 21 subsystems are in `missing`.
-
-The mainline test kernel does boot on the phone. Since v15 I can flash a test
-boot image and get a root shell over a USB ACM gadget console
-(`/dev/ttyGS0`); since v21j touch input works on the mainline test kernel,
-and since v24 the Chipone ICNL9911C panel shows the fbcon console with
-working backlight. That is kernel bring-up, not a Cheip OS install. The
-Cheip shell, DRM/KMS userspace and the apps are still missing.
+**Cheip OS boots on the phone.** Since v35 the Cheip OS image built with
+pmbootstrap reaches the Cheip UI menu on the mainline 7.4 kernel, and the
+touchscreen works once the stock touch firmware is loaded. `device.json`
+lists `display`, `touch` and `usb` in `works`; 18 subsystems remain in
+`missing` and there is no `tested` release yet (`status` is `port`).
 
 ## Where the port stands
 
-- Mainline test images v15 to v28 reach a root shell on the phone. The base
-  is [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
+- **v35 Cheip OS image (2026-12-31)**: built with
+  `pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`
+  (UI `cheip`, device `xiaomi-angelican`). The root filesystem
+  `xiaomi-angelican.img` is 2 014 314 496 B, sha256
+  `f2119f897db0bf90f52e2b3359dde0e809706c2edf479e153bce588ac5f7d035`
+  (GPT: 487 MiB boot FAT/ext2 partition with vmlinuz, initramfs and dtbs,
+  and a 1.4 GiB Linux root partition with 552 packages, including
+  `cheip-device-xiaomi-angelican`, `cheip-shell`,
+  `postmarketos-ui-cheip`, `device-xiaomi-angelican` and
+  `linux-xiaomi-angelican-mainline`). The kernel `vmlinuz` is
+  11 501 583 B, sha256
+  `1f8d9e2e26d7822c82c654dbb1525de0f72d71c38b0cc84b9e0151e486a78ebc`;
+  the untouched pmOS initramfs is 9 494 708 B, sha256
+  `661d0c42fc94f8269767e6e7917c14b1432a7f48dfebe506f8cca5d1001e8f79`.
+  Both were flashed with fastboot: `boot` and `userdata`. Android was
+  replaced; the stock MIUI fastboot ROM is the way back.
+- **Boot image recipe**: the raw pmbootstrap `boot.img` does not boot on
+  this LK. The working image is repacked from `boot-mainline-v34.img`
+  with magiskboot: unpack with `unpack -n -h`, replace
+  `ramdisk.cpio` with the untouched pmOS initramfs, set the header
+  cmdline to `quiet splash plymouth.ignore-serial-consoles
+  plymouth.prefer-fbcon bootopt=64S3,32N2,64N2 buildvariant=user
+  pmos_boot_uuid=8caca4c2-d0bc-42ba-981c-0e72c2e52bcd
+  pmos_root_uuid=e0cc0d31-70bf-4a0f-b6bf-36a4361aadca
+  pmos_rootfsopts=defaults watchdog.handle_boot_enabled=1` and repack.
+  The resulting `boot.img` is 67 108 864 B, sha256
+  `7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e`
+  (kernel, DTB, AVB footer and header from v34, ramdisk and cmdline as
+  above). `build.sh` does not produce this boot image yet.
+- **UI, display, touch and USB in Cheip OS**: `cheip-shell` starts on
+  `card2-DSI-1` (Chipone ICNL9911C panel, 720x1600) and the Cheip UI menu
+  is visible on the screen. `cheip-tddi` is registered as
+  `/dev/input/event2` and touch works once the firmware is loaded;
+  the user confirmed the menu and touch on the phone. USB is a composite
+  gadget (`1d6b:0104`, ACM serial + NCM); the host gets
+  172.16.42.16/24 from the phone's DHCP server and SSH works as `cheip`
+  at 172.16.42.1.
+- **Touch firmware**: the `chipone-tddi` driver requests
+  `chipone_firmware.bin`. The stock vendor file `chipone-tddi-truly.bin`
+  (62 012 B, sha256
+  `d0452b9b15dce423dc7b557d396d68848b7726ce9ecd802f13deb057f94ec86c`)
+  was copied on the root filesystem to `/lib/firmware/chipone_firmware.bin`
+  and `/lib/firmware/chipone-tddi-truly.bin`. With that file the driver
+  writes firmware 0231 (62 012 B) to SRAM, enters normal mode and prints
+  "Start device successfully"; events reach `cheip-shell` through
+  libinput. The vendor blob is not in this repository. At cold boot the
+  driver probes from the built-in initramfs before the root filesystem is
+  mounted and fails with `-2` at about 5.6 s; the
+  `angelican-touch-rebind` OpenRC service (in `pkg/`, default runlevel,
+  after `localmount`) unbinds and binds `spi3.0` once rootfs is mounted.
+  The service was verified live on the running phone (unbind/bind reloaded
+  firmware 0231 and "Start device successfully"); a cold-boot run after
+  reboot is pending.
+- **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-software`,
+  `CHEIP_RENDERER=software` and `SLINT_SCALE_FACTOR=2.0`. There is no
+  Mesa PowerVR userspace (`pvr_dri.so` is absent from Alpine mesa): the
+  kernel `powervr` driver loads the GE8320 rogue firmware
+  (`rogue_22.87.104.18_v1.fw`) and exposes `renderD129`, but GL would
+  fall back to `llvmpipe`. On the software renderer the shell log shows
+  "Using Software renderer", "backend linuxkms-software, renderer CPU",
+  "fps: fixed 60 (panel 60 Hz)"; idle use is about 26 CPU ticks per 6 s
+  (about 4 % of one core), load average about 0.5.
+- **CPU governor**: `pkg/angelican-cpu-governor.initd` runs from the
+  default runlevel after `cheip-shell`, sets `performance` on all eight
+  cores and re-applies it every 5 s for 24 rounds (120 s), because
+  `cheip-shell` writes `schedutil` for the first 60 s after start. Both
+  clusters report `performance` after a reboot.
+- **Reboot observations (v35)**: after the first reboot the phone took
+  about 6 minutes before SSH answered (uptime about 394 s at the first
+  successful SSH connection). The software renderer and the
+  `performance` governor survived the reboot. Before the
+  `angelican-touch-rebind` service, the touch firmware load failed at
+  boot (see above). `modemmanager` reports `failed` at boot, `polkit`
+  and `user.cheip` also failed earlier in the session;
+  `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is empty
+  with the swapfile service started. The cause of the boot delay is not
+  identified yet.
+- **Pending**: PowerVR GE8320 userspace (Mesa `pvr`) for GPU rendering;
+  cold-boot check of `angelican-touch-rebind`; `build.sh` step that
+  produces the repacked boot image; boot time (6 minutes to SSH) and
+  performance; swap/zram; `modemmanager` and `polkit` failures. Still
+  missing from `device.json`: gpu, storage, wifi, bluetooth, modem, calls,
+  sms, mobile-data, camera, microphone, audio, sensors, rotation, suspend,
+  charging, battery, fingerprint and waydroid.
+- Mainline test images v15 to v34 reach a root shell on the phone (kernel
+  bring-up before the Cheip OS image). The base is
+  [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
   commit `00bf501d5d6c2ba18a177b35226c5b0a870431f6` (Linux `7.4.0-rc7`)
   with the 13 dandelion patches. The v28 `Image` is 29 175 816 B, sha256
   `3bdc002bbbbdc3d77e853f60aacae8a0daaaf1b6acb1da2a8621b009ce0b1528`, and
@@ -37,27 +117,25 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   that `0005` replaces and `0008` to `0016` are the dandelion changes),
   the `APKBUILD` for `linux-xiaomi-angelican-mainline`, the config alias
   and `wrap-mtk-dtb.py`; `device/APKBUILD` depends on that kernel and
-  `deviceinfo_dtb` is `mediatek/mt6765-xiaomi-angelican`. `build.sh` now
-  builds the three packages with pmbootstrap (including
-  `linux-xiaomi-angelican-mainline-7.4.0-r0.apk`), and a test image
-  repacked from the package kernel and DTB booted on the phone (v34 in
-  `PROGRESS.md`: full hardware parity with v33 on one boot; the other
-  boot of the same image left CONNSYS not ready). No Cheip OS image has
-  been built or flashed yet.
-- What works in those test images: the USB gadget console and root shell,
-  CONSYS and Wi-Fi with the built-in firmware (`phy0` and `wlan0`
-  registered), PowerVR firmware loaded, `rtc0` from `mt6397-rtc`,
-  `reboot2 bootloader` reaching fastboot in 2.1 s through the RTC
-  reboot-mode, touch input on the Chipone TDDI on SPI3 since v21j
-  (multitouch events on `/dev/input/event2`, IRQ 15), and since v24 the
-  Chipone ICNL9911C panel: `mediatek-drm` card, `mediatekdrmfb` fb0 at
-  720x1600, fbcon text on the screen and backlight control
-  (`panel-icnl9911c`, 0 to 2047). Since v25 DCS readback works too:
-  0x04 (ID) returns the 3-byte payload `80 81 5d` and 0x0A (status)
+  `deviceinfo_dtb` is `mediatek/mt6765-xiaomi-angelican`. `build.sh`
+  builds the three packages with pmbootstrap and the fork mainline package
+  test v34 booted on the phone with full hardware parity with v33 on one of
+  two boots (the other boot left CONNSYS not ready; cause not
+  established).
+- What worked in the mainline test images before the Cheip OS image: the
+  USB gadget console and root shell, CONSYS and Wi-Fi with the built-in
+  firmware (`phy0` and `wlan0` registered), PowerVR firmware loaded,
+  `rtc0` from `mt6397-rtc`, `reboot2 bootloader` reaching fastboot in
+  2.1 s through the RTC reboot-mode, touch input on the Chipone TDDI on
+  SPI3 since v21j (multitouch events on `/dev/input/event2`, IRQ 15), and
+  since v24 the Chipone ICNL9911C panel: `mediatek-drm` card,
+  `mediatekdrmfb` fb0 at 720x1600, fbcon text on the screen and backlight
+  control (`panel-icnl9911c`, 0 to 2047). Since v25 DCS readback works
+  too: 0x04 (ID) returns the 3-byte payload `80 81 5d` and 0x0A (status)
   returns `0x9c`. Since v26 the panel driver checks 0x0A every 2 s and
   recovers the panel (reset, init table, brightness) when the check fails.
-- Touch: the ChipOne TDDI part on SPI3 works on the mainline test kernel
-  since v21j. The stock v1.3.17 vendor `chipone_tddi` driver (in
+- Touch bring-up: the ChipOne TDDI part on SPI3 works on the mainline test
+  kernel since v21j. The stock v1.3.17 vendor `chipone_tddi` driver (in
   `mainline/` as patch 0005) probes after the v18 GPIO descriptor fix and
   reads `hwid 991110`; the stock `chipone-tddi-truly.bin` (62 012 B,
   version 0231) is loaded to SRAM, the chip enters normal mode and the
@@ -74,18 +152,18 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   bias on i2c6 at 0x3e (enable GPIO168/173), 1.8 V LCM LDO on GPIO178 and
   backlight on GPIO154 plus DCS 0x51. `mediatek-drm` creates a card, fb0
   is `mediatekdrmfb` (720x1600), fbcon console text shows on the screen at
-  boot and brightness works through `/sys/class/backlight/panel-icnl9911c`.
-  v22/v23 stayed black: v22 used `enable-gpios` on `regulator-fixed`
-  (ignored), and v23 used `gpios` without `enable-active-high`, so
-  gpiolib-of kept GPIO178 active-low and physically low (LDO off). v24
-  adds `enable-active-high`. Since v25 patch 0004 fixes DCS readback on
-  MT6765 (DCS 0x37 set-maximum-return-size entry before each read,
-  four `readl()` RX words): 0x04 returns the long-response payload
-  `80 81 5d` and 0x0A returns `9c` (the stock ESD check value). The
-  stock `compare_id` expects `00 80 00` for 0x04; the driver only logs
-  the ID. Since v26 the driver polls 0x0A every 2 s while enabled and,
-  on a failed check or read error, resets the panel, re-sends the init
-  table and restores the backlight; the boolean parameter
+  boot and brightness works through
+  `/sys/class/backlight/panel-icnl9911c`. v22/v23 stayed black: v22 used
+  `enable-gpios` on `regulator-fixed` (ignored), and v23 used `gpios`
+  without `enable-active-high`, so gpiolib-of kept GPIO178 active-low and
+  physically low (LDO off). v24 adds `enable-active-high`. Since v25 patch
+  0004 fixes DCS readback on MT6765 (DCS 0x37 set-maximum-return-size entry
+  before each read, four `readl()` RX words): 0x04 returns the
+  long-response payload `80 81 5d` and 0x0A returns `9c` (the stock ESD
+  check value). The stock `compare_id` expects `00 80 00` for 0x04; the
+  driver only logs the ID. Since v26 the driver polls 0x0A every 2 s while
+  enabled and, on a failed check or read error, resets the panel, re-sends
+  the init table and restores the backlight; the boolean parameter
   `esd_force_fail` (readable and writable at
   `/sys/module/panel_chipone_icnl9911c/parameters/esd_force_fail`) makes
   the next check fail on purpose to test recovery.
@@ -114,21 +192,14 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   GCC 13.3.0 (`aarch64-linux-gnu-gcc`): `Image.gz-dtb` is 11 359 268 B,
   release `4.9.196-shironeko+`, no modules. The three patches in `kernel/`
   apply cleanly to that commit and the config passes `olddefconfig` without
-  changes. Earlier `build.sh` built the three downstream packages
-  (`linux-xiaomi-angelican`, `device-xiaomi-angelican` and
-  `cheip-device-xiaomi-angelican`) for aarch64 in pmbootstrap on WSL. I
-  did not run the image step or boot this kernel. It has no modern
-  DRM/KMS or Mesa driver for the GE8320, so it cannot run the Cheip shell
-  and stays as a reference for bring-up; `build.sh` now uses the mainline
-  kernel.
-- Root and logs on stock MIUI: I patched the stock boot image with Magisk
+  changes. It has no modern DRM/KMS or Mesa driver for the GE8320, so it
+  stays as a reference for bring-up; `build.sh` uses the mainline kernel.
+- Root and logs on stock MIUI: the stock boot image was patched with Magisk
   v31.1 (`new-boot.img`, 67 108 864 B, sha256
-  `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`;
-  the kernel still reports `4.9.190-perf-g726745c074e7`) and gave root to
-  the ADB shell from the Magisk app. Procedure in `magisk/README.md`. I
-  collected logcat, dmesg, dumpsys, pstore/`console-ramoops`, tombstones,
-  ANR, dropbox and Magisk state with root on the stock system; the summary
-  is in `logs/README.md`. The raw files (194 files, 22 MB) stay out of this
+  `409930a440f09b7a9c94ef5a9089708c1f6f569a90eb8fba15a912ebbb30212a`; the
+  kernel still reports `4.9.190-perf-g726745c074e7`) and ADB shell had
+  root. Procedure in `magisk/README.md`. The stock logs summary is in
+  `logs/README.md`; the raw files (194 files, 22 MB) stay out of this
   repository because they contain device data (Wi-Fi SSIDs, BSSIDs and
   similar).
 - Stock firmware: MIUI V12.0.14.0.QCSEUXM (Android 10, `angelican_eea`,
@@ -139,15 +210,18 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - Boot image layout from the stock `boot.img`: Android header v2, page
   2048, kernel at 0x40080000, ramdisk at 0x51B00000, second at 0x40F00000,
   tags/dtb at 0x47880000. Those offsets are in `device/deviceinfo`.
-- The bootloader is unlocked (`verifiedbootstate orange`). I did not touch
-  Waydroid or Android on this port.
+- The bootloader is unlocked (`verifiedbootstate orange`). Waydroid and
+  Android are not part of this port; flashing the Cheip OS rootfs image
+  replaced Android on the test phone.
 
 ## Files
 
-- `device.json`: status and what is tested. Nothing is tested for Cheip OS
-  yet, so `works` is empty and there is no `tested` field.
-- `install.json`: install steps for the web installer.
-- `PROGRESS.md`: record of v1 to v28: what I tried, what happened, what
+- `device.json`: status and what works. `works` is `display`, `touch`
+  and `usb`; 18 subsystems remain in `missing` and there is no `tested`
+  field yet.
+- `install.json`: install steps for the web installer (English, Spanish
+  and Arabic).
+- `PROGRESS.md`: record of v1 to v35: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
@@ -155,7 +229,8 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
 - `pkg/`: package `cheip-device-xiaomi-angelican` (`APKBUILD`,
-  `shell.env`, CPU governor init script and post-install).
+  `shell.env` with the software renderer, CPU governor init script,
+  touch rebind init script and post-install).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
   `angelican_defconfig` and its alias
   `config-xiaomi-angelican-mainline.aarch64`, seventeen patches (`0000`
@@ -165,11 +240,11 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
   LE commands, speaker on lineout, MMC HS400, DSI lane rate, MT6357 fuel
   gauge SoC, PowerVR MIPS page flush, STP firmware assert text and
   earlycon memcon), `APKBUILD`, `wrap-mtk-dtb.py`, `SHA256SUMS`
-  and notes in `README.md`. The compiled DTB is not committed to the
-  repository; the raw reference copy stays in this port folder.
+  and notes in `README.md`. The compiled DTB is not committed.
 - `magisk/README.md`: how the stock boot image was patched with Magisk v31.1
   and how ADB shell gets root, for collecting logs. Not part of the install.
-- `logs/README.md`: summary of the logs collected on the stock system.
+- `logs/README.md`: summary of the logs collected on the stock system and
+  the mainline/Cheip OS tests.
 - `build.sh`: downloads the pinned mainline kernel tarball to a temporary
   file and checks its SHA-512 before it uses it (a bad cached file is
   downloaded again), needs the PowerVR firmware
@@ -184,44 +259,52 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 
 ## Known issues
 
-- No Cheip OS image has been built, flashed or booted on the phone yet.
-  `works` is empty and all subsystems are in `missing`.
-- The Cheip shell needs DRM/KMS and a Mesa GPU driver. The mainline test
-  kernel has a mediatek-drm card since v22 and the Chipone ICNL9911C panel
-  shows fbcon and backlight since v24, but that is a kernel test image, not
-  a Cheip OS display/GPU stack: the PowerVR firmware loads but Mesa/PowerVR
-  userspace and the Cheip shell are still missing.
-- Touch works on the mainline test kernel since v21j and its driver is in
-  `mainline/` as patch 0005, but that is not a Cheip OS install: there is
-  still no Cheip OS image. `touch` stays in `missing` because Cheip OS
-  itself does not run on the phone.
-- DCS readback works on the mainline test kernel since v25 (patch 0004):
-  0x04 returns the long-response payload `80 81 5d` and 0x0A returns
-  `0x9c`. The stock `compare_id` expects `00 80 00` for 0x04 and I could
-  not confirm why this panel answers `80 81 5d`; the driver only logs the
-  ID and does not fail on it. Periodic ESD check (0x0A every 2 s) and
-  panel recovery work since v26 (patch 0003), tested with the
-  `esd_force_fail` hook; how the short video stop for each read looks on
-  the physical panel and a recovery after a real panel fault were not
-  checked yet.
+- GPU: PowerVR GE8320 userspace is missing (`pvr_dri.so` is not in Alpine
+  mesa). `gpu` stays in `missing`; the shell uses the Slint software
+  renderer. The kernel `powervr` driver and rogue firmware load and expose
+  `renderD129`.
+- Touch firmware at cold boot: the driver probes from the initramfs driver
+  before rootfs is mounted and `request_firmware("chipone_firmware.bin")`
+  fails with `-2` at about 5.6 s. The `angelican-touch-rebind` service
+  in `pkg/` unbinds and binds `spi3.0` after `localmount`; it was
+  verified live (firmware 0231, "Start device successfully"), cold-boot
+  run pending. The vendor firmware file
+  (`chipone-tddi-truly.bin`, sha256 `d0452b9b...`) is not distributed in
+  this repository and must be copied to
+  `/lib/firmware/chipone_firmware.bin` on the rootfs.
+- The raw pmbootstrap `boot.img` does not boot on this LK. The repacked
+  image recipe is in `PROGRESS.md` (v35) and `mainline/README.md`;
+  `build.sh` does not build it yet.
+- Reboot: the phone took about 6 minutes after reboot before SSH answered
+  (uptime about 394 s at the first SSH connection). The cause is not
+  identified. The software renderer and `performance` governor survived.
+  `modemmanager` reports `failed`; `polkit` and `user.cheip` failed
+  earlier; `postmarketos-zram-swap` is `stopped` and `/proc/swaps` is
+  empty.
+- DCS readback works since v25 (patch 0004): 0x04 returns the
+  long-response payload `80 81 5d` and 0x0A returns `0x9c`. The stock
+  `compare_id` expects `00 80 00` for 0x04 and the reason this panel
+  answers `80 81 5d` is not confirmed; the driver only logs the ID and
+  does not fail on it. Periodic ESD check (0x0A every 2 s) and panel
+  recovery work since v26 (patch 0003), tested with the `esd_force_fail`
+  hook; how the short video stop for each read looks on the physical panel
+  and a recovery after a real panel fault were not checked yet.
 - Charger, PMIC and GPIO nodes are copied from dandelion's DTS or taken from
   the live phone tree. On v26 they bind and report: BQ25601 charger, MT6357
   fuel gauge (status Full, 100 %, 4.446 V, 28.5 C), thermal zones, ALSA
   card 0 with the MT6357 codec, SC7A20 accelerometer and STK3335-X light
-  sensor (since v27, patch 0006, the driver uses the STK3335-X
-  integration-time tables and both ALS and proximity respond; the lux
-  scale is not calibrated). Still unchecked or missing: a real
-  charge/discharge, audio playback/capture, microphone, modem, calls, SMS,
-  mobile data, camera capture (hi1337/seninf/camsv register in v28cam, see
-  above; i2c6 stays disabled on the bit-bang for now), suspend,
-  fingerprint and Waydroid.
+  sensor (since v27 the ALS and proximity respond; the lux scale is not
+  calibrated). Still unchecked or missing: a real charge/discharge, audio
+  playback/capture, microphone, modem, calls, SMS, mobile data, camera
+  capture (hi1337/seninf/camsv register in v28cam; i2c6 stays disabled on
+  the bit-bang for now), suspend, fingerprint and Waydroid.
 - The downstream 4.9 kernel has no DRM/KMS or Mesa driver for the PowerVR
   GE8320, so it cannot run the Cheip shell.
 - Fastboot on this phone cannot read partitions (`fastboot fetch` fails), so
   the stock `boot.img` and the way back come only from the official MIUI
   fastboot ROM.
 - `fastboot boot` does not run the image on this LK. It accepts the command
-  but boots the flashed boot partition; I have to use `fastboot flash boot`.
+  but boots the flashed boot partition; `fastboot flash boot` must be used.
   A mainline boot image also needs an AVB vbmeta and footer copied from the
   stock boot image or LK loops at the Redmi logo.
 - If mainline hangs, the phone does not recover by itself. Hold Power for
@@ -238,10 +321,11 @@ Cheip shell, DRM/KMS userspace and the apps are still missing.
 
 ## Install
 
-I have not installed Cheip OS on the phone yet. The steps below are the ones
-I ran with the mainline test boot images. They are the base for the future
-Cheip OS install; the full install (`boot.img` and `xiaomi-angelican.img`
-to userdata, as in `install.json`) has not been run.
+The full Cheip OS install was run on the test phone: `boot.img` to
+`boot` and `xiaomi-angelican.img` to `userdata`, as in `install.json`.
+That replaced Android with Cheip OS and the phone booted to the UI menu
+(v35). It is a test build, not a release; `device.json` has no `tested`
+version.
 
 Before flashing anything, save the official MIUI fastboot ROM for
 `angelican_eea` (V12.0.14.0.QCSEUXM) and check its MD5
@@ -249,50 +333,43 @@ Before flashing anything, save the official MIUI fastboot ROM for
 partitions (`fastboot fetch` fails), so this ROM is the only backup and way
 back to Android.
 
-1. Unlock the bootloader. This erases all data. My phone already had the
-   bootloader unlocked.
+1. Unlock the bootloader. This erases all data. The test phone already had
+   the bootloader unlocked.
 2. Enter fastboot: turn the phone off, hold Volume Down and Power until the
    fastboot screen shows, then connect the USB cable. If Android is running
    with USB debugging, `adb reboot bootloader` also works. On Windows I had
    to attach the phone to WSL with `usbipd`; the native Windows fastboot
    did not see it.
-3. Flash a boot image from a computer with fastboot:
+3. Flash the Cheip OS images from a computer with fastboot:
 
    ```sh
    fastboot flash boot boot.img
+   fastboot flash userdata xiaomi-angelican.img
    fastboot reboot
    ```
 
-   `boot.img` is the image to test. The mainline test images v15 to v28
-   boot to the USB console (v24 brought up the panel and fbcon text on the
-   screen; v25 added DCS readback; v26 adds the periodic ESD check and
-   recovery; v28 adds the i2c channel offsets to the base DTS). I have not
-   flashed a Cheip OS `boot.img`.
+   Use the repacked `boot.img` described in `PROGRESS.md` (v35) and
+   `mainline/README.md`; the raw pmbootstrap `boot.img` does not boot.
+   The boot image contains the pmOS initramfs and the `pmos_boot_uuid` /
+   `pmos_root_uuid` of the flashed rootfs image.
 4. To go back to Android, enter fastboot again (if the screen is stuck on the
    Redmi logo, hold Power for about 15 seconds, then Volume Down and Power)
-   and flash the Magisk-patched stock boot image (`new-boot.img`, see
-   `magisk/README.md`):
-
-   ```sh
-   fastboot flash boot new-boot.img
-   fastboot reboot
-   ```
-
-   Or flash the stock MIUI fastboot ROM with MiFlash or the `flash_all`
-   script from the ROM folder.
+   and flash the stock MIUI fastboot ROM with MiFlash or the `flash_all`
+   script from the ROM folder. Flashing the Magisk-patched stock boot image
+   (`new-boot.img`, see `magisk/README.md`) plus the stock userdata
+   restores the rooted Android 10 as well.
 
 Risks:
 
 - The bootloader is unlocked and verified boot reports orange. A bad boot
   image can leave the phone stuck at the Redmi logo with no USB. It does not
   recover by itself; use the key combo.
-- `fastboot boot` does not run the image on this LK. I have to use
-  `fastboot flash boot`.
+- `fastboot boot` does not run the image on this LK. `fastboot flash boot`
+  must be used.
 - Do not write to vendor, modem, nvram, bootloader (lk/lk2), para, recovery
-  or super. The test steps only touched boot. The full Cheip OS install also
-  writes userdata, which erases Android and its data.
-- Unlocking erases all data, and writing userdata for Cheip OS erases it
-  again. Back up photos and files first.
+  or super. The test steps only touched boot and userdata.
+- Writing userdata erases Android and its data. Back up photos and files
+  first.
 
 `install.json` has the full Cheip OS steps with the backup and revert
 details.
@@ -339,4 +416,3 @@ as a reference; `build.sh` no longer builds it.
   the Redmi 9A (dandelion) port in this repository.
 - postmarketOS references: `linux-xiaomi-cereus` (same drvgen step) and
   `device-xiaomi-rosemary-downstream`.
-- Maintainer: [vicentolabs](https://github.com/vicentolabs).
