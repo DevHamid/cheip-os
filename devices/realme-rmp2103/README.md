@@ -144,9 +144,13 @@ I read these values from the tablet with root and adb.
 and mt6358 codec soundcard: card 0 `mt6768-sound` registers with 3 playback and
 4 capture PCM devices (patch 0013 lets the machine driver work without a
 cs35l41 speaker codec). It also probes the four Awinic aw881xx speaker amps on
-i2c6 0x34..0x37 (reset GPIO13 active low): all four return chip ID 0x1806, but
-the mainline aw88166 driver expects 0x2066, so the amps do not bind yet. No
-speaker output and no playback test yet (the tablet has no aplay/alsa-utils).
+i2c6 0x34..0x37 (reset GPIO13 active low): all four return chip ID 0x1806 and
+use the older AW881XX register map. Patch 0014 teaches the aw88166 driver that
+map and the old ACF sections; patch 0015 links all four amps with prefixes
+`amp0`..`amp3` and one `Speaker <- ampN DAC Output` route each. With the local
+`aw881xx_acf.bin` firmware (not committed) the four amps start with no errors in
+dmesg, the WDT register (0x42) is non-zero, and a 440 Hz tone from
+`tools/alsa-tono.c` plays on the speakers (confirmed by the user, boot E121j).
 
 ## What I tried
 
