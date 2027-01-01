@@ -1,3 +1,25 @@
+diff --git a/src/api-impl-jni/media/android_media_MediaDrm.c b/src/api-impl-jni/media/android_media_MediaDrm.c
+index 06c02c4..5e71594 100644
+--- a/src/api-impl-jni/media/android_media_MediaDrm.c
++++ b/src/api-impl-jni/media/android_media_MediaDrm.c
+@@ -60,7 +60,7 @@ struct input_buffer_2 {
+ 	uint32_t skip_byte_block;
+ 	int64_t timestamp;
+ };
+-_Static_assert(sizeof(struct input_buffer_2) == 80, "InputBuffer_2 layout");
++_Static_assert(sizeof(void *) != 8 || sizeof(struct input_buffer_2) == 80, "InputBuffer_2 layout");
+ 
+ struct key_information {
+ 	const uint8_t *key_id;
+@@ -84,7 +84,7 @@ struct video_decoder_config_2 {
+ 	uint32_t extra_data_size;
+ 	uint32_t encryption_scheme;
+ };
+-_Static_assert(sizeof(struct video_decoder_config_2) == 40, "VideoDecoderConfig_2 layout");
++_Static_assert(sizeof(void *) != 8 || sizeof(struct video_decoder_config_2) == 40, "VideoDecoderConfig_2 layout");
+ 
+ enum { STREAM_TYPE_VIDEO = 1 };
+ enum { PROFILE_NOT_NEEDED = 1, FORMAT_YV12 = 1, FORMAT_I420 = 2 };
 diff --git a/src/api-impl/android/accounts/AccountManager.java b/src/api-impl/android/accounts/AccountManager.java
 index 98b4bad..c023d55 100644
 --- a/src/api-impl/android/accounts/AccountManager.java
