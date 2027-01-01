@@ -1,0 +1,34 @@
+# Contributor: vicentolabs
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
+pkgname=device-xiaomi-angelican
+pkgdesc="Xiaomi Redmi 9C NFC"
+pkgver=0.1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-xiaomi-angelican-mainline
+	mkbootimg
+	postmarketos-base
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+2eaea918561f6ed5f205d938c90897aaeaa8a946ddf5e848c4a57403b485bd0f8539536446a0f6dc6c8a72ac7cefa384bf228b850224f57a822ba391c0c9629b  deviceinfo
+9c440fd2e452b646a758ca6348b4db339158deca6a1681c94711e087d9dfb3e8e04990404151243e6b8ad494ac1b44f8820e34a295845c39295f3a3e0a4b4f2e  kernel-cmdline.conf
+"

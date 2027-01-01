@@ -1,0 +1,271 @@
+diff --git a/drivers/iio/light/stk3310.c b/drivers/iio/light/stk3310.c
+index 0a16e32..05dd5ff 100644
+--- a/drivers/iio/light/stk3310.c
++++ b/drivers/iio/light/stk3310.c
+@@ -60,6 +60,8 @@
+ #define STK3311S34_CHIP_ID_VAL			0x1E
+ #define STK3311X_CHIP_ID_VAL			0x12
+ #define STK3335_CHIP_ID_VAL			0x51
++/* PDT_ID reported by the STK3335-X populated on angelican. */
++#define STK3335X_CHIP_ID_VAL			0x5F
+ #define STK36C61_CHIP_ID_VAL			0x95
+ #define STK3310_PSINT_EN			0x01
+ #define STK3310_PS_MAX_VAL			0xFFFF
+@@ -73,6 +75,12 @@
+ 	"0.023680 0.047360 0.094720 0.189440 0.378880 0.757760 1.515520 " \
+ 	"3.031040 6.062080"
+ 
++#define STK3335X_ALS_IT_AVAILABLE \
++	"0.025000 0.050000 0.100000 0.200000 0.400000 0.800000 1.600000"
++
++#define STK3335X_PS_IT_AVAILABLE \
++	"0.000096 0.000192 0.000384 0.000768 0.001540 0.003070 0.006140"
++
+ #define STK3310_REGFIELD(name)						    \
+ 	do {								    \
+ 		data->reg_##name =					    \
+@@ -111,6 +119,7 @@ static const u8 stk3310_chip_ids[] = {
+ 	STK3311X_CHIP_ID_VAL,
+ 	STK3311_CHIP_ID_VAL,
+ 	STK3335_CHIP_ID_VAL,
++	STK3335X_CHIP_ID_VAL,
+ 	STK36C61_CHIP_ID_VAL,
+ };
+ 
+@@ -134,11 +143,31 @@ static const int stk3310_it_table[][2] = {
+ 	{0, 757760},	{1, 515520},	{3, 31040},	{6, 62080},
+ };
+ 
++/*
++ * STK3335-X integration times (datasheet v1.2).  IT_ALS[3:0] values 0..6
++ * select 25 ms to 1600 ms and IT_PS[3:0] values 0..6 select 96 us to
++ * 6.14 ms; the remaining values are reserved and leave the ALS data
++ * register at zero.
++ */
++static const int stk3335x_als_it_table[][2] = {
++	{0, 25000},	{0, 50000},	{0, 100000},	{0, 200000},
++	{0, 400000},	{0, 800000},	{1, 600000},
++};
++
++static const int stk3335x_ps_it_table[][2] = {
++	{0, 96},	{0, 192},	{0, 384},	{0, 768},
++	{0, 1540},	{0, 3070},	{0, 6140},
++};
++
+ struct stk3310_data {
+ 	struct i2c_client *client;
+ 	struct mutex lock;
+ 	u64 timestamp;
+ 	struct regmap *regmap;
++	const int (*als_it_table)[2];
++	const int (*ps_it_table)[2];
++	unsigned int als_it_table_size;
++	unsigned int ps_it_table_size;
+ 	struct regmap_field *reg_state;
+ 	struct regmap_field *reg_als_gain;
+ 	struct regmap_field *reg_ps_gain;
+@@ -252,18 +281,47 @@ struct stk3310_chip_info {
+ 	const char *name;
+ 	const struct iio_chan_spec *channels __counted_by_ptr(num_channels);
+ 	unsigned int num_channels;
++	const int (*als_it_table)[2];
++	const int (*ps_it_table)[2];
++	unsigned int als_it_table_size;
++	unsigned int ps_it_table_size;
++	const struct iio_info *info;
+ };
+ 
++static const struct iio_info stk3310_info;
++static const struct iio_info stk3335_info;
++
+ static const struct stk3310_chip_info stk3310_chip_info = {
+ 	.name = STK3310_DRIVER_NAME,
+ 	.channels = stk3310_channels,
+ 	.num_channels = ARRAY_SIZE(stk3310_channels),
++	.als_it_table = stk3310_it_table,
++	.ps_it_table = stk3310_it_table,
++	.als_it_table_size = ARRAY_SIZE(stk3310_it_table),
++	.ps_it_table_size = ARRAY_SIZE(stk3310_it_table),
++	.info = &stk3310_info,
+ };
+ 
+ static const struct stk3310_chip_info stk36c61_chip_info = {
+ 	.name = "stk36c61",
+ 	.channels = stk36c61_channels,
+ 	.num_channels = ARRAY_SIZE(stk36c61_channels),
++	.als_it_table = stk3310_it_table,
++	.ps_it_table = stk3310_it_table,
++	.als_it_table_size = ARRAY_SIZE(stk3310_it_table),
++	.ps_it_table_size = ARRAY_SIZE(stk3310_it_table),
++	.info = &stk3310_info,
++};
++
++static const struct stk3310_chip_info stk3335_chip_info = {
++	.name = STK3310_DRIVER_NAME,
++	.channels = stk3310_channels,
++	.num_channels = ARRAY_SIZE(stk3310_channels),
++	.als_it_table = stk3335x_als_it_table,
++	.ps_it_table = stk3335x_ps_it_table,
++	.als_it_table_size = ARRAY_SIZE(stk3335x_als_it_table),
++	.ps_it_table_size = ARRAY_SIZE(stk3335x_ps_it_table),
++	.info = &stk3335_info,
+ };
+ 
+ static IIO_CONST_ATTR(in_illuminance_scale_available, STK3310_SCALE_AVAILABLE);
+@@ -288,6 +346,26 @@ static const struct attribute_group stk3310_attribute_group = {
+ 	.attrs = stk3310_attributes
+ };
+ 
++static IIO_CONST_ATTR_NAMED(stk3335_als_it_available,
++			    in_illuminance_integration_time_available,
++			    STK3335X_ALS_IT_AVAILABLE);
++
++static IIO_CONST_ATTR_NAMED(stk3335_ps_it_available,
++			    in_proximity_integration_time_available,
++			    STK3335X_PS_IT_AVAILABLE);
++
++static struct attribute *stk3335_attributes[] = {
++	&iio_const_attr_in_illuminance_scale_available.dev_attr.attr,
++	&iio_const_attr_in_proximity_scale_available.dev_attr.attr,
++	&iio_const_attr_stk3335_als_it_available.dev_attr.attr,
++	&iio_const_attr_stk3335_ps_it_available.dev_attr.attr,
++	NULL,
++};
++
++static const struct attribute_group stk3335_attribute_group = {
++	.attrs = stk3335_attributes
++};
++
+ static int stk3310_check_chip_id(const u8 chip_id)
+ {
+ 	for (int i = 0; i < ARRAY_SIZE(stk3310_chip_ids); i++) {
+@@ -459,15 +537,23 @@ static int stk3310_read_raw(struct iio_dev *indio_dev,
+ 		mutex_unlock(&data->lock);
+ 		return IIO_VAL_INT;
+ 	case IIO_CHAN_INFO_INT_TIME:
+-		if (chan->type == IIO_PROXIMITY)
++		if (chan->type == IIO_PROXIMITY) {
+ 			ret = regmap_field_read(data->reg_ps_it, &index);
+-		else
++			if (ret < 0)
++				return ret;
++			if (index >= data->ps_it_table_size)
++				return -EINVAL;
++			*val = data->ps_it_table[index][0];
++			*val2 = data->ps_it_table[index][1];
++		} else {
+ 			ret = regmap_field_read(data->reg_als_it, &index);
+-		if (ret < 0)
+-			return ret;
+-
+-		*val = stk3310_it_table[index][0];
+-		*val2 = stk3310_it_table[index][1];
++			if (ret < 0)
++				return ret;
++			if (index >= data->als_it_table_size)
++				return -EINVAL;
++			*val = data->als_it_table[index][0];
++			*val2 = data->als_it_table[index][1];
++		}
+ 		return IIO_VAL_INT_PLUS_MICRO;
+ 	case IIO_CHAN_INFO_SCALE:
+ 		if (chan->type == IIO_PROXIMITY)
+@@ -501,9 +587,14 @@ static int stk3310_write_raw(struct iio_dev *indio_dev,
+ 
+ 	switch (mask) {
+ 	case IIO_CHAN_INFO_INT_TIME:
+-		index = stk3310_get_index(stk3310_it_table,
+-					  ARRAY_SIZE(stk3310_it_table),
+-					  val, val2);
++		if (chan->type == IIO_PROXIMITY)
++			index = stk3310_get_index(data->ps_it_table,
++						  data->ps_it_table_size,
++						  val, val2);
++		else
++			index = stk3310_get_index(data->als_it_table,
++						  data->als_it_table_size,
++						  val, val2);
+ 		if (index < 0)
+ 			return -EINVAL;
+ 		mutex_lock(&data->lock);
+@@ -545,6 +636,8 @@ static int stk3310_read_avail(struct iio_dev *indio_dev,
+ 			      const int **vals, int *type, int *length,
+ 			      long mask)
+ {
++	struct stk3310_data *data = iio_priv(indio_dev);
++
+ 	switch (mask) {
+ 	case IIO_CHAN_INFO_SCALE:
+ 		*vals = (const int *)stk3310_scale_table;
+@@ -552,8 +645,13 @@ static int stk3310_read_avail(struct iio_dev *indio_dev,
+ 		*type = IIO_VAL_INT_PLUS_MICRO;
+ 		return IIO_AVAIL_LIST;
+ 	case IIO_CHAN_INFO_INT_TIME:
+-		*vals = (const int *)stk3310_it_table;
+-		*length = 2 * ARRAY_SIZE(stk3310_it_table);
++		if (chan->type == IIO_PROXIMITY) {
++			*vals = (const int *)data->ps_it_table;
++			*length = 2 * data->ps_it_table_size;
++		} else {
++			*vals = (const int *)data->als_it_table;
++			*length = 2 * data->als_it_table_size;
++		}
+ 		*type = IIO_VAL_INT_PLUS_MICRO;
+ 		return IIO_AVAIL_LIST;
+ 	default:
+@@ -572,6 +670,17 @@ static const struct iio_info stk3310_info = {
+ 	.write_event_config	= stk3310_write_event_config,
+ };
+ 
++static const struct iio_info stk3335_info = {
++	.read_raw		= stk3310_read_raw,
++	.write_raw		= stk3310_write_raw,
++	.read_avail		= stk3310_read_avail,
++	.attrs			= &stk3335_attribute_group,
++	.read_event_value	= stk3310_read_event,
++	.write_event_value	= stk3310_write_event,
++	.read_event_config	= stk3310_read_event_config,
++	.write_event_config	= stk3310_write_event_config,
++};
++
+ static int stk3310_set_state(struct stk3310_data *data, u8 state)
+ {
+ 	int ret;
+@@ -741,6 +850,10 @@ static int stk3310_probe(struct i2c_client *client)
+ 
+ 	data = iio_priv(indio_dev);
+ 	data->client = client;
++	data->als_it_table = chip_info->als_it_table;
++	data->als_it_table_size = chip_info->als_it_table_size;
++	data->ps_it_table = chip_info->ps_it_table;
++	data->ps_it_table_size = chip_info->ps_it_table_size;
+ 	i2c_set_clientdata(client, indio_dev);
+ 
+ 	device_property_read_u32(&client->dev, "proximity-near-level",
+@@ -752,7 +865,7 @@ static int stk3310_probe(struct i2c_client *client)
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	indio_dev->info = &stk3310_info;
++	indio_dev->info = chip_info->info;
+ 	indio_dev->name = chip_info->name;
+ 	indio_dev->modes = INDIO_DIRECT_MODE;
+ 	indio_dev->channels = chip_info->channels;
+@@ -865,7 +978,7 @@ static const struct i2c_device_id stk3310_i2c_id[] = {
+ 	{ .name = "stk3013", .driver_data = (kernel_ulong_t)&stk3310_chip_info },
+ 	{ .name = "stk3310", .driver_data = (kernel_ulong_t)&stk3310_chip_info },
+ 	{ .name = "stk3311", .driver_data = (kernel_ulong_t)&stk3310_chip_info },
+-	{ .name = "stk3335", .driver_data = (kernel_ulong_t)&stk3310_chip_info },
++	{ .name = "stk3335", .driver_data = (kernel_ulong_t)&stk3335_chip_info },
+ 	{ .name = "stk36c61", .driver_data = (kernel_ulong_t)&stk36c61_chip_info },
+ 	{ }
+ };
+@@ -883,7 +996,7 @@ static const struct of_device_id stk3310_of_match[] = {
+ 	{ .compatible = "sensortek,stk3013", .data = &stk3310_chip_info },
+ 	{ .compatible = "sensortek,stk3310", .data = &stk3310_chip_info },
+ 	{ .compatible = "sensortek,stk3311", .data = &stk3310_chip_info },
+-	{ .compatible = "sensortek,stk3335", .data = &stk3310_chip_info },
++	{ .compatible = "sensortek,stk3335", .data = &stk3335_chip_info },
+ 	{ .compatible = "sensortek,stk36c61", .data = &stk36c61_chip_info },
+ 	{ }
+ };

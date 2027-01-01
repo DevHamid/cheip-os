@@ -1,0 +1,28 @@
+# Device fixes for Cheip OS on the Xiaomi Redmi 9C NFC (M2006C3MNG / xiaomi-angelican)
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
+pkgname=cheip-device-xiaomi-angelican
+pkgver=0.1
+pkgrel=3
+pkgdesc="Cheip OS: Xiaomi Redmi 9C NFC (xiaomi-angelican) device fixes and OpenRC helpers"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip"
+options="!check"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="
+	shell.env
+	angelican-cpu-governor.initd
+	cheip-device-xiaomi-angelican.post-upgrade
+"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm755 "$srcdir"/angelican-cpu-governor.initd "$pkgdir"/etc/init.d/angelican-cpu-governor
+}
+
+sha512sums="
+d09c570eb2b2652a83d94e997182af3ee04d83c3796bbb545a94f250679c523d5a4bb1d1932e0ce21c54c306ae31f6125420c1bedf7ab71a47c94054c4b8f824  shell.env
+724f2caea22b710c0d13ffbe102165b05fc578501441e39883c9057c83aaa7f745e96e9648f175b2d3c8fed6003a63b8d047c5a8f9c9d5efdcf632437d8b87f4  angelican-cpu-governor.initd
+d910af46e65b5e944987f0653b8bdaef30b3e2ee11c03d7c6a65568f4a1d1561376102560bdc8fdb290aa56df25c73bad0709755c8abab8bc3fca3e68a7ddda1  cheip-device-xiaomi-angelican.post-upgrade
+"
