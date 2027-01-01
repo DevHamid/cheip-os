@@ -810,7 +810,7 @@ pub fn radio(kind: &str, on: bool) {
             // through the helper (root): rfkill and the BlueZ adapter power
             let on = on;
             std::thread::spawn(move || {
-                helper(&["bt", if on { "on" } else { "off" }]);
+                helper(&["bt", if on { "on" } else { "off" }, &dev_text("Cheip phone")]);
             });
         }
         "all" => {
