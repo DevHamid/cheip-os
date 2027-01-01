@@ -24,7 +24,7 @@ jobs:
           cat /src/kernel/config-msm8226-pmos /src/kernel/cheip-audio.config > .config
           M="make ARCH=arm LLVM=1 -j$(nproc)"
           $M -s olddefconfig; # the whole kernel: only it knows every symbol a module asks for
-          $M zImage modules > /tmp/k.log 2>&1 || { grep -nE "error" /tmp/k.log | head -n 20; tail -n 20 /tmp/k.log; exit 1; }
+          $M zImage modules > /tmp/k.log 2>&1 || { grep -nE -B6 "\*\*\*|: error:|not found" /tmp/k.log | grep -vE "^[0-9]+-  (CC|AR|LD|AS|HOSTCC)" | head -n 50 | cut -c1-240; exit 1; }
           # the same symbols, with the same checksums, as on a phone
           awk -F'\t' 'NR==FNR {a[$2]=$1; next} $2 in a {n++; if (a[$2]!=$1) {d++; if (d<11) print "   other checksum: " $2}} END {print "symbols of the phone here: " n ", with another checksum: " d+0}' /src/kernel/ssd/Module.symvers.phone Module.symvers
           mkdir -p /tmp/o
