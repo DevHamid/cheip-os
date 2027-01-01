@@ -41,7 +41,17 @@ PHONES = [
     {"name": "Lumia 830", "price": "€129", "note": "With a 32 GB card", "url": "https://cheipstudio-cmyk.github.io/cheip-os/#shop"},
 ]
 REPO = "https://f-droid.org/repo"
-MAX_SDK = 33  # LineageOS 20 in Waydroid
+MAX_SDK = 33  # phones up to 0.6.48 run Android 13 in Waydroid; Cheip Bridge has no limit of its own
+
+
+def build(versions, abi):
+    """The newest build of an app for a processor: its code, or none at all"""
+    ok = [v for v in versions if (not v.get("nativecode") or abi in v["nativecode"]) and int(v.get("minSdkVersion", "1")) <= MAX_SDK]
+    return max(ok, key=lambda v: v["versionCode"]) if ok else None
+
+
+def fields(v):
+    return {"version": v.get("versionName", ""), "code": v["versionCode"], "size": v.get("size", 0), "apk": f"{REPO}/{v['apkName']}", "sha256": v.get("hash", "")}
 
 
 def text(v, lang="en-US"):
@@ -128,18 +138,10 @@ def main(out):
         if not a:
             print("missing", pkg, file=sys.stderr)
             continue
-        ok = []
-        for v in pkgs.get(pkg, []):
-            nc = v.get("nativecode") or []
-            if nc and "armeabi-v7a" not in nc:
-                continue
-            if int(v.get("minSdkVersion", "1")) > MAX_SDK:
-                continue
-            ok.append(v)
-        if not ok:
+        v, v64 = build(pkgs.get(pkg, []), "armeabi-v7a"), build(pkgs.get(pkg, []), "arm64-v8a")
+        if not v:
             print("no 32-bit build", pkg, file=sys.stderr)
             continue
-        v = max(ok, key=lambda v: v["versionCode"])
         loc = a.get("localized", {}).get("en-US", {})
         icon = a.get("icon") or ""
         items.append({
@@ -147,11 +149,9 @@ def main(out):
             "name": loc.get("name") or a.get("name") or pkg,
             "summary": loc.get("summary") or a.get("summary") or "",
             "category": cat,
-            "version": v.get("versionName", ""),
-            "code": v["versionCode"],
-            "size": v.get("size", 0),
-            "apk": f"{REPO}/{v['apkName']}",
-            "sha256": v.get("hash", ""),
+            **fields(v),
+            # 64-bit phones: their own file (Cheip Bridge has no 32-bit side there)
+            **({"arm64": fields(v64)} if v64 and v64["versionCode"] != v["versionCode"] else {}),
             "icon": small_icon(pkg, f"{REPO}/icons-640/{icon}", out) if icon else "",
             "description": plain(loc.get("description") or a.get("description") or ""),
             "author": a.get("authorName") or "",

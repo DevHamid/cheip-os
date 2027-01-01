@@ -278,6 +278,55 @@
    ]
   },
   {
+   "id": "microsoft-cityman",
+   "name": "Lumia 950 XL",
+   "maker": "Lumia",
+   "status": "testing",
+   "maintainer": "Pathansan",
+   "folder": "microsoft-cityman",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "battery",
+    "usb",
+    "storage",
+    "bluetooth",
+    "charging",
+    "rotation",
+    "audio",
+    "modem",
+    "camera",
+    "suspend"
+   ],
+   "missing": [
+    "gps"
+   ]
+  },
+  {
+   "id": "microsoft-makepeace",
+   "name": "Microsoft Lumia 640 XL",
+   "maker": "Microsoft",
+   "status": "testing",
+   "maintainer": "nildeveloper",
+   "folder": "microsoft-makepeace",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "usb"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "flashlight",
+    "gps",
+    "nfc",
+    "suspend"
+   ]
+  },
+  {
    "id": "microsoft-moneypenny-lte",
    "name": "Lumia 636",
    "maker": "Lumia",
@@ -316,6 +365,31 @@
     "ambient-light",
     "camera-front",
     "flash"
+   ]
+  },
+  {
+   "id": "microsoft-tesla",
+   "name": "Lumia 830",
+   "maker": "Lumia",
+   "status": "testing",
+   "maintainer": "Naweed13",
+   "folder": "microsoft-tesla",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "usb",
+    "charging",
+    "backlight"
+   ],
+   "missing": [
+    "camera",
+    "audio",
+    "wifi",
+    "bluetooth",
+    "rotation",
+    "modem",
+    "suspend"
    ]
   },
   {
@@ -584,13 +658,13 @@
     "touch",
     "gpu",
     "rotation",
-    "usb"
+    "usb",
+    "audio"
    ],
    "missing": [
     "charging",
     "wifi",
     "bluetooth",
-    "audio",
     "camera",
     "suspend"
    ]
@@ -1064,6 +1138,40 @@
     "modem",
     "fingerprint",
     "fm-radio"
+   ]
+  },
+  {
+   "id": "xiaomi-riva",
+   "name": "Xiaomi Redmi 5A",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "ZarXD",
+   "folder": "xiaomi-riva",
+   "works": [
+    "display",
+    "touch",
+    "touch-keys",
+    "usb",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "audio-speaker",
+    "headphone-jack",
+    "charging",
+    "battery",
+    "flashlight",
+    "notification-led",
+    "vibration",
+    "gpu",
+    "gpu-ui",
+    "modem",
+    "sms",
+    "mobile-data",
+    "suspend"
+   ],
+   "missing": [
+    "camera",
+    "proximity"
    ]
   },
   {

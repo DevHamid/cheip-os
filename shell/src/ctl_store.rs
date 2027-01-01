@@ -44,6 +44,32 @@ struct App {
     /// Android versionCode of the catalog's APK (updates: newer than installed)
     #[serde(default)]
     code: u64,
+    /// the file for 64-bit phones, when it is another one
+    #[serde(default)]
+    arm64: Option<Build>,
+}
+
+#[derive(Deserialize, Clone)]
+struct Build {
+    version: String,
+    code: u64,
+    size: u64,
+    apk: String,
+    sha256: String,
+}
+
+impl App {
+    /// With the file for this phone's processor
+    fn here(mut self) -> App {
+        if let (true, Some(b)) = (cfg!(target_arch = "aarch64"), self.arm64.take()) {
+            self.version = b.version;
+            self.code = b.code;
+            self.size = b.size;
+            self.apk = b.apk;
+            self.sha256 = b.sha256;
+        }
+        self
+    }
 }
 
 #[derive(Deserialize, Clone, Default)]
@@ -354,7 +380,7 @@ fn refresh(ui: &AppWindow) {
     let online = crate::perms::allowed("store", "net");
     std::thread::spawn(move || {
         let cat: Option<Catalog> = if !online { None } else { ureq::get(CATALOG).timeout(std::time::Duration::from_secs(20)).call().ok().and_then(|r| r.into_json().ok()) };
-        let Some(cat) = cat else {
+        let Some(mut cat) = cat else {
             with_ui(|ui| {
                 let g = ui.global::<StoreG>();
                 g.set_loading(false);
@@ -362,6 +388,7 @@ fn refresh(ui: &AppWindow) {
             });
             return;
         };
+        cat.apps = std::mem::take(&mut cat.apps).into_iter().map(App::here).collect();
         // icons, cached on the card
         let mut icons: Vec<(String, PathBuf)> = Vec::new();
         for a in &cat.apps {
