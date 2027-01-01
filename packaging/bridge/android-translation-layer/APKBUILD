@@ -58,7 +58,8 @@ builddir="$srcdir/android_translation_layer-$_commit"
 build() {
 	abuild-meson -Ddownload_tool_deps=true \
 		. output
-	meson compile -C output
+	# every error at once, not the first only
+	meson compile -C output --ninja-args=-k0
 }
 
 check() {
@@ -71,5 +72,5 @@ package() {
 
 sha512sums="
 ff55b599c2152c5d7c043f0af0b416c6f6e8c819f938fc1973ec081ef51be93f6202fd39b628fbbadcb52082b41a7952c7e42b22970b35052859e4a9647c48a5  android_translation_layer-230915d116f9fe195f6197cd8306bd5a5299923b.tar.gz
-519329d32d51c6453aedfaab8531708c27fba8a38eb60a25e6fcd07dc0c2cb5fbbaacec8579212c62d84d4fbf0ba22bcb92f5815c596d0cd16005abb37e03b20  cheip.patch
+7dd89979cea25fb3cf3b30b3dc25f1d6ce2d84447d56688638e0bd7731459b2102076d157ef6266e78927ec26c37f12831c36c3a94a051e3c6f4f70eea6d3948  cheip.patch
 "

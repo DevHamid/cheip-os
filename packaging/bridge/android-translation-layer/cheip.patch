@@ -296,3 +296,34 @@ index 4c3b997..4502bce 100644
  	'android/security/KeyStoreException.java',
  	'android/security/NetworkSecurityPolicy.java',
  	'android/security/keystore/AndroidKeyStore.java',
+diff --git a/src/libandroid/native_window.c b/src/libandroid/native_window.c
+index 43b8058..e3caaaa 100644
+--- a/src/libandroid/native_window.c
++++ b/src/libandroid/native_window.c
+@@ -454,7 +454,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+ 	if (ret == VK_SUCCESS) {
+ 		if (!vk_surface_native_windows)
+ 			vk_surface_native_windows = g_hash_table_new(NULL, NULL);
+-		g_hash_table_insert(vk_surface_native_windows, *pSurface, pCreateInfo->window);
++		g_hash_table_insert(vk_surface_native_windows, (gpointer)(uintptr_t)*pSurface, pCreateInfo->window);
+ 	}
+ 	return ret;
+ }
+@@ -462,7 +462,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+ void bionic_vkDestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface, const VkAllocationCallbacks *pAllocator)
+ {
+ 	if (vk_surface_native_windows)
+-		g_hash_table_remove(vk_surface_native_windows, surface);
++		g_hash_table_remove(vk_surface_native_windows, (gpointer)(uintptr_t)surface);
+ 	vkDestroySurfaceKHR(instance, surface, pAllocator);
+ }
+ 
+@@ -485,7 +485,7 @@ VkResult bionic_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physi
+ {
+ 	VkResult res = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, pSurfaceCapabilities);
+ 	if (res == VK_SUCCESS && pSurfaceCapabilities && vk_surface_native_windows) {
+-		struct ANativeWindow *native_window = g_hash_table_lookup(vk_surface_native_windows, surface);
++		struct ANativeWindow *native_window = g_hash_table_lookup(vk_surface_native_windows, (gpointer)(uintptr_t)surface);
+ 		if (native_window) {
+ 			pSurfaceCapabilities->currentExtent.width = ANativeWindow_getWidth(native_window);
+ 			pSurfaceCapabilities->currentExtent.height = ANativeWindow_getHeight(native_window);
