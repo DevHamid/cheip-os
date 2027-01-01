@@ -556,6 +556,71 @@ fn nm_prop(prop: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Fingerprint of the "Mobile data" profile as NetworkManager reports it:
+/// identity plus the settings the shell writes (APN, credentials, IP method).
+/// Any edit the owner makes (Settings UI or nmcli) changes one of these, so a
+/// stored fingerprint no longer matches and we stop touching the profile.
+/// connection.timestamp is deliberately absent: activating the profile must
+/// not look like an edit.
+fn data_profile_fingerprint() -> Option<String> {
+    let out = Command::new("nmcli")
+        .args([
+            "-s",
+            "-t",
+            "-f",
+            "connection.uuid,gsm.apn,gsm.username,gsm.password,ipv4.method,ipv4.addresses",
+            "connection",
+            "show",
+            "Mobile data",
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    if text.trim().is_empty() {
+        return None;
+    }
+    // FNV-1a 64: stable across runs and builds, no extra dependency.
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in text.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    Some(format!("{h:016x}"))
+}
+
+/// Where the "this profile was created by the shell" mark lives: the shell's
+/// own state directory next to data.json (the owner's home). The keyfiles
+/// under /etc/NetworkManager are root-only, so the mark is kept here and
+/// checked against the profile fingerprint instead.
+fn data_profile_marker() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
+    Some(base.join(".local/share/cheip/mobile-data-owned"))
+}
+
+/// True only when we created the profile and it has not changed since:
+/// the mark exists and still matches what NetworkManager reports.
+fn data_profile_owned() -> bool {
+    match (
+        data_profile_marker().and_then(|p| std::fs::read_to_string(p).ok()),
+        data_profile_fingerprint(),
+    ) {
+        (Some(saved), Some(now)) => saved.trim() == now,
+        _ => false,
+    }
+}
+
+fn mark_data_profile_owned() {
+    if let (Some(path), Some(fp)) = (data_profile_marker(), data_profile_fingerprint()) {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, format!("{fp}\n"));
+    }
+}
+
 /// Mobile data: NetworkManager needs a mobile connection with the operator's
 /// APN. Made once, from the SIM's own initial bearer (the APN/user/password
 /// the modem attached with) and, only when the SIM does not carry one, from
@@ -584,7 +649,13 @@ pub fn ensure_data_connection() -> bool {
         .unwrap_or(false);
     let nm = |args: &[&str]| Command::new("nmcli").args(args).output().map(|o| o.status.success()).unwrap_or(false);
     if have {
-        // the profile exists: fix a wrong APN (or missing user/password) in
+        // The profile exists. Only touch it when we made it and nobody has
+        // edited it since (mark matches the current settings): an APN typed
+        // by hand in Settings must never be replaced.
+        if !data_profile_owned() {
+            return true;
+        }
+        // ours, untouched: fix a wrong APN (or missing user/password) in
         // place instead of returning early — the old code did nothing and the
         // wrong "internet" APN never became the card's www.xlgprs.net.
         // NetworkManager reapplies a modified profile on the next activation,
@@ -598,12 +669,14 @@ pub fn ensure_data_connection() -> bool {
                 a.extend(["gsm.password", pass.as_str()]);
             }
             nm(&a);
+            mark_data_profile_owned();
         } else if !user.is_empty() && nm_prop("gsm.username") != user {
             let mut a = vec!["connection", "modify", "Mobile data", "gsm.username", user.as_str()];
             if !pass.is_empty() {
                 a.extend(["gsm.password", pass.as_str()]);
             }
             nm(&a);
+            mark_data_profile_owned();
         }
         true
     } else {
@@ -620,7 +693,13 @@ pub fn ensure_data_connection() -> bool {
             args.push("gsm.password");
             args.push(&pass);
         }
-        nm(&args)
+        let made = nm(&args);
+        if made {
+            // remember that this profile is ours, so a later run may fix its
+            // APN only as long as nobody edits it
+            mark_data_profile_owned();
+        }
+        made
     }
 }
 
