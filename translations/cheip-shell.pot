@@ -594,7 +594,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: shell/ui/files.slint:751 shell/src/ctl_files.rs:958 shell/src/ctl_store.rs:593
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:958 shell/src/ctl_store.rs:696
 msgid "Updating…"
 msgstr ""
 
@@ -2246,7 +2246,7 @@ msgstr ""
 msgid "Cheip Bridge"
 msgstr ""
 
-#: shell/ui/settings.slint:925 shell/src/ctl_store.rs:497
+#: shell/ui/settings.slint:925 shell/src/ctl_store.rs:574
 msgid "Removing…"
 msgstr ""
 
@@ -3418,7 +3418,7 @@ msgstr ""
 msgid "Updates of Cheip OS, Android"
 msgstr ""
 
-#: shell/src/calendar.rs shell/src/controller.rs:3517 shell/src/ctl_store.rs:932
+#: shell/src/calendar.rs shell/src/controller.rs:3517 shell/src/ctl_store.rs:1043
 msgid "App updates"
 msgstr ""
 
@@ -4026,12 +4026,16 @@ msgstr ""
 msgid "What Android apps need could not be downloaded. Check the Wi-Fi and try again"
 msgstr ""
 
-#: shell/src/bridge.rs:131
+#: shell/src/bridge.rs:138
 msgid "This app has a name Cheip OS cannot use."
 msgstr ""
 
-#: shell/src/bridge.rs:134 shell/src/ctl_files.rs:907
+#: shell/src/bridge.rs:141 shell/src/ctl_files.rs:907
 msgid "This app has no code for this phone's processor."
+msgstr ""
+
+#: shell/src/bridge.rs:328
+msgid "Installed by %1. Find it on the home screen"
 msgstr ""
 
 #: shell/src/calsync.rs:71
@@ -4206,7 +4210,7 @@ msgstr ""
 msgid "Installed, restart to finish"
 msgstr ""
 
-#: shell/src/controller.rs:2637 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:416
+#: shell/src/controller.rs:2637 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
 msgid "Downloading…"
 msgstr ""
 
@@ -4454,7 +4458,7 @@ msgstr ""
 msgid "Checking for updates"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:847
+#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:954
 msgid "Updating with Cheip OS"
 msgstr ""
 
@@ -4522,7 +4526,7 @@ msgstr ""
 msgid "Downloading, %1"
 msgstr ""
 
-#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:543
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:639
 msgid "Downloading %1"
 msgstr ""
 
@@ -5758,115 +5762,139 @@ msgstr ""
 msgid "No paired device yet: Settings, Connected devices"
 msgstr ""
 
-#: shell/src/ctl_store.rs:92
+#: shell/src/ctl_store.rs:81
+msgid "Messages and calls, from WhatsApp's own site"
+msgstr ""
+
+#: shell/src/ctl_store.rs:82
+msgid "Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."
+msgstr ""
+
+#: shell/src/ctl_store.rs:90
+msgid "From Google Play, through Aurora Store"
+msgstr ""
+
+#: shell/src/ctl_store.rs:91
+msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
+msgstr ""
+
+#: shell/src/ctl_store.rs:168
 msgid "Waiting…"
 msgstr ""
 
-#: shell/src/ctl_store.rs:361
+#: shell/src/ctl_store.rs:437
 msgid "The Store needs the internet: connect to Wi-Fi"
 msgstr ""
 
-#: shell/src/ctl_store.rs:417
+#: shell/src/ctl_store.rs:494
 msgid "Installing %1"
 msgstr ""
 
-#: shell/src/ctl_store.rs:449
+#: shell/src/ctl_store.rs:526
 msgid "Installed. Find it on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:450 shell/src/ctl_store.rs:610
+#: shell/src/ctl_store.rs:527 shell/src/ctl_store.rs:717
 msgid "%1 installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:452
+#: shell/src/ctl_store.rs:529
 msgid "Install failed. Check the Wi-Fi and try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:453
+#: shell/src/ctl_store.rs:530
 msgid "%1: install failed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:476 shell/src/ctl_store.rs:511
+#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "%1 removed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:476 shell/src/ctl_store.rs:511
+#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "Couldn't remove %1, try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:498
+#: shell/src/ctl_store.rs:575
 msgid "Removing %1"
 msgstr ""
 
-#: shell/src/ctl_store.rs:565
+#: shell/src/ctl_store.rs:612
+msgid "Aurora Store first: then tap Install on %1 again"
+msgstr ""
+
+#: shell/src/ctl_store.rs:668
 msgid "Downloading %1 of %2"
 msgstr ""
 
-#: shell/src/ctl_store.rs:581
+#: shell/src/ctl_store.rs:684
 msgid "Download failed. Check the Wi-Fi and try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:582
+#: shell/src/ctl_store.rs:685
 msgid "%1: download failed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:583
+#: shell/src/ctl_store.rs:686
 msgid "Download failed, try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:691
 msgid "Getting the phone ready for Android apps…"
 msgstr ""
 
-#: shell/src/ctl_store.rs:602
+#: shell/src/ctl_store.rs:701
+msgid "The download was not the app. Try again later"
+msgstr ""
+
+#: shell/src/ctl_store.rs:709
 msgid "%1 was not installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:606
+#: shell/src/ctl_store.rs:713
 msgid "Updated"
 msgstr ""
 
-#: shell/src/ctl_store.rs:607
+#: shell/src/ctl_store.rs:714
 msgid "%1 updated"
 msgstr ""
 
-#: shell/src/ctl_store.rs:609
+#: shell/src/ctl_store.rs:716
 msgid "Installed. Tap Open in the Store or find it on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:746
+#: shell/src/ctl_store.rs:853
 msgid "Installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:746
+#: shell/src/ctl_store.rs:853
 msgid "Download failed: the app works anyway, try again later"
 msgstr ""
 
-#: shell/src/ctl_store.rs:775 shell/src/ctl_store.rs:803
+#: shell/src/ctl_store.rs:882 shell/src/ctl_store.rs:910
 msgid "%1 uninstalled. Get it again from the Store"
 msgstr ""
 
-#: shell/src/ctl_store.rs:775
+#: shell/src/ctl_store.rs:882
 msgid "%1 added to the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:803
+#: shell/src/ctl_store.rs:910
 msgid "%1 is back on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:847
+#: shell/src/ctl_store.rs:954
 msgid "Downloading the update"
 msgstr ""
 
-#: shell/src/ctl_store.rs:907
+#: shell/src/ctl_store.rs:1018
 msgid "Updating %1 apps, one at a time"
 msgstr ""
 
-#: shell/src/ctl_store.rs:931
+#: shell/src/ctl_store.rs:1042
 msgid "%1 has an update. Tap to update"
 msgstr ""
 
-#: shell/src/ctl_store.rs:931
+#: shell/src/ctl_store.rs:1042
 msgid "%1 apps can be updated: %2"
 msgstr ""
 
@@ -5878,11 +5906,11 @@ msgstr ""
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr ""
 
-#: shell/src/ctl_wl.rs:558
+#: shell/src/ctl_wl.rs:559
 msgid "Getting it ready. Only the first time takes this long"
 msgstr ""
 
-#: shell/src/ctl_wl.rs:1002
+#: shell/src/ctl_wl.rs:1007
 msgid "Opened the built-in copy. %1"
 msgstr ""
 

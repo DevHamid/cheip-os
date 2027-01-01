@@ -241,6 +241,7 @@ pub fn start(ui: &AppWindow) {
         send_shown(|_| if android { ToWl::Key(1) } else { ToWl::Chord(vec![56], 105) });
     });
     g.on_wl_size(|w, h| {
+        crate::bridge::SIZE.store((w.round() as u32) << 16 | (h.round() as u32 & 0xffff), Ordering::Relaxed);
         send(ToWl::Size { w: w.round() as i32, h: h.round() as i32 });
     });
     g.on_wl_pip(|w, h| send(ToWl::Pip { w: w.round() as i32, h: h.round() as i32 }));
@@ -946,10 +947,13 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
     }
     if crate::bridge::is(app) {
-        // its title bar holds the only Back button there is. Drawn by the CPU:
-        // through GL the icons came out as noise and an app took 130 MB more
-        // (both measured by zortald, #357); a game still has the GPU
-        c.env("ATL_DISABLE_WINDOW_DECORATIONS", "0").env("GSK_RENDERER", "cairo");
+        // the whole screen for the app: no title bar of a computer, Back is the
+        // phone's own (on_wl_back). Drawn by the CPU: through GL the icons
+        // came out as noise and an app took 130 MB more (both measured by
+        // zortald, #357); a game still has the GPU
+        c.env("ATL_DISABLE_WINDOW_DECORATIONS", "1").env("ATL_NAVIGATION", "buttons").env("GSK_RENDERER", "cairo");
+        // in the phone's language (Ydnerr, #579)
+        c.env("ATL_APP_LANGUAGE", crate::i18n::current());
     }
     // A Cheip app of its own draws through the compositor: the shell's own
     // screen settings (SLINT_BACKEND=linuxkms...) made it quit at once, which
@@ -972,6 +976,7 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     match c.spawn() {
         Ok(mut child) => {
             PIDS.lock().unwrap_or_else(|e| e.into_inner()).push((app.to_string(), child.id()));
+            crate::bridge::watch_store(app);
             // An app that dies at start must not leave "Opening…" on
             // screen: back to the home, after a few seconds
             let app_s = app.to_string();

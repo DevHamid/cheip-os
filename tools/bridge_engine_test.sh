@@ -5,21 +5,30 @@
 # them, TAP = opened but closed by a tap, SHUT = no window. Arguments: other
 # packages
 set -eu
-[ $# -gt 0 ] || set -- org.happysanta.gd org.schabi.newpipe com.uberspot.a2048 jwtc.android.chess \
-	com.simplemobiletools.calculator org.scoutant.blokish org.secuso.privacyfriendlydicer \
-	org.billthefarmer.editor org.billthefarmer.tuner com.xmission.trevin.android.todo org.fdroid.fdroid \
-	com.aurora.store org.tasks net.gsantner.markor de.danoeh.antennapod org.videolan.vlc \
-	com.fsck.k9 app.comaps.fdroid
+if [ $# = 0 ]; then
+	# the Store's own list, then some more
+	set -- $(sed -n 's/^    ("\([a-zA-Z0-9_.]*\)", .*/\1/p' /src/scripts/store-catalog.py) jwtc.android.chess \
+		org.scoutant.blokish org.secuso.privacyfriendlydicer org.billthefarmer.editor org.billthefarmer.tuner \
+		com.xmission.trevin.android.todo net.gsantner.markor app.comaps.fdroid org.fossify.calculator org.fossify.notes \
+		com.ichi2.anki org.mozilla.fennec_fdroid com.junkfood.seal me.zhanghai.android.files
+fi
 A=$(apk --print-arch)
 case $A in aarch64) ABI=arm64-v8a ;; armv7) ABI=armeabi-v7a ;; *) ABI=$A ;; esac
 M=https://dl-cdn.alpinelinux.org/alpine/edge
-printf '%s\n' "$M/main" "$M/community" "@t $M/testing" > /etc/apk/repositories
+printf '%s\n' "$M/main" "$M/community" > /etc/apk/repositories
 apk update -q
-apk add -q bash bubblewrap sway grim jq curl dbus font-dejavu mesa-dri-gallium mesa-egl mesa-gles adwaita-icon-theme procps imagemagick imagemagick-jpeg unzip wlrctl@t
+apk add -q bash bubblewrap sway grim jq curl dbus font-dejavu mesa-dri-gallium mesa-egl mesa-gles adwaita-icon-theme procps imagemagick imagemagick-jpeg unzip build-base pkgconf wayland-dev libxkbcommon-dev linux-headers
 # --allow-untrusted: files built a minute ago on this very machine, with a
 # throwaway key. Phones get them signed with the Cheip OS key
 apk add --allow-untrusted /out/$A/*.apk | tail -n 1
 E=/usr/bin/android-translation-layer; test -x $E
+# one pointer that stays for the whole run (the engine's own tool): wlrctl
+# makes a new one each time and GTK never saw the clicks
+mkdir -p /tmp/wp && for x in wlr-virtual-pointer-unstable-v1 virtual-keyboard-unstable-v1; do
+	wayland-scanner client-header /src/tools/bridge/$x.xml /tmp/wp/$x-client-protocol.h
+	wayland-scanner private-code /src/tools/bridge/$x.xml /tmp/wp/$x-protocol.c
+done
+cc -O2 -I/tmp/wp -o /usr/bin/wl-pointer /src/tools/bridge/wl-pointer.c /tmp/wp/*.c $(pkg-config --cflags --libs wayland-client xkbcommon)
 adduser -D cheip
 for p in "$@"; do
 	J=$(curl -fsS "https://f-droid.org/api/v1/packages/$p") || { echo "NONE $p: not on F-Droid"; continue; }
@@ -34,6 +43,14 @@ for p in "$@"; do
 	su cheip -c "mkdir -p ~/bridge/$p ~/own/$p/.local/share"
 	mv /tmp/dl/$p/app.apk /home/cheip/bridge/$p/app.apk; chmod 644 /home/cheip/bridge/$p/app.apk
 done
+# WhatsApp from its own site, the way ctl_store.rs finds it. Not kept anywhere
+U=$(curl -fsSL -A 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' https://www.whatsapp.com/android/ | sed 's/&amp;/\&/g; s#\\/#/#g; s/\\u0026/\&/g' | tr "\"'" '\n\n' | grep -m1 -E '^https://[a-z0-9.-]+\.(whatsapp\.net|whatsapp\.com|fbcdn\.net)/[^?]*\.apk(\?|$)' || true)
+if [ -n "$U" ]; then
+	su cheip -c "mkdir -p ~/bridge/com.whatsapp ~/own/com.whatsapp/.local/share"
+	curl -fsSL "$U" -o /home/cheip/bridge/com.whatsapp/app.apk && ls -la /home/cheip/bridge/com.whatsapp/ || rm -rf /home/cheip/bridge/com.whatsapp
+else
+	echo "NONE com.whatsapp: no link in its page"
+fi
 cat > /home/cheip/run.sh <<'R'
 #!/bin/bash
 E=/usr/bin/android-translation-layer
@@ -43,7 +60,7 @@ printf 'output HEADLESS-1 resolution 720x1280 scale 2\nxwayland disable\ndefault
 sway -c ~/sway.conf > /tmp/sway.log 2>&1 &
 sleep 3
 export WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls -d wayland-? | head -n 1) SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.* | head -n 1)
-export GDK_BACKEND=wayland GTK_A11Y=none NO_AT_BRIDGE=1 ATL_DISABLE_WINDOW_DECORATIONS=0 GSK_RENDERER=cairo
+export GDK_BACKEND=wayland GTK_A11Y=none NO_AT_BRIDGE=1 ATL_DISABLE_WINDOW_DECORATIONS=1 ATL_NAVIGATION=buttons GSK_RENDERER=cairo
 ids() { swaymsg -t get_tree | jq -r '.. | .app_id? // empty'; }
 now() { cut -d' ' -f1 /proc/uptime | tr -d .; }
 box() { local pkg=$1; shift; exec bwrap --die-with-parent --dev-bind / / --bind ~/own/$pkg ~ --ro-bind ~/bridge/$pkg ~/bridge/$pkg -- "$@"; }
@@ -64,16 +81,17 @@ for d in ~/bridge/*/; do
 	if [ -z "$id" ] || ! kill -0 $p 2>/dev/null; then
 		echo "SHUT $pkg: prepared in $c s; $(why)"
 	else
-		pss=$(for a in $(pgrep -f "translation-layer /home"); do awk '/^Pss:/ {print $2}' /proc/$a/smaps_rollup 2>/dev/null; done | sort -n | tail -n 1)
+		pss=$(ps -o rss= -C android-translation-layer -C main-thread 2>/dev/null | sort -n | tail -n 1); [ -n "$pss" ] || pss=$(for a in $(pgrep -f "translation-layer /home"); do awk '/^VmRSS:/ {print $2}' /proc/$a/status 2>/dev/null; done | sort -n | tail -n 1)
 		grim /tmp/$pkg.png
 		at=
 		for xy in "180 600" "180 560" "300 600" "180 480" "330 70" "30 70" "180 320" "90 320" "270 320" "180 200" "330 600" "60 600"; do
 			set -- $xy
-			wlrctl pointer move -2000 -2000; wlrctl pointer move $1 $2; wlrctl pointer click left; sleep 1.2
+			wl-pointer -s 360x640 tap $1 $2 wait 900
 			[ -n "$(ids)" ] && kill -0 $p 2>/dev/null || { at="$xy"; break; }
 		done
+		[ -n "$at" ] || { grim /tmp/$pkg-after.png; wl-pointer -s 360x640 swipe 180 500 180 200 300 wait 500 key Escape wait 1000; kill -0 $p 2>/dev/null || at="a swipe or Back"; }
 		if [ -n "$at" ]; then echo "TAP  $pkg: '$id' in $t/10 s, $((${pss:-0} / 1024)) MB, closed at $at; $(why)"
-		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB"; grim /tmp/$pkg-after.png; fi
+		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB"; fi
 	fi
 	pkill -f 'translation-layer /home'; kill $p 2>/dev/null; sleep 1.5
 done

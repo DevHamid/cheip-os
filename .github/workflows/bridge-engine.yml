@@ -10,6 +10,7 @@ on:
       - packaging/bridge/**
       - tools/bridge_build.sh
       - tools/bridge_engine_test.sh
+      - tools/bridge/**
       - .github/workflows/bridge-engine.yml
 permissions:
   contents: write
@@ -69,3 +70,4 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh
+      - tools/bridge/**

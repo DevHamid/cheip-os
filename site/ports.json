@@ -162,7 +162,7 @@
    "id": "google-bonito",
    "name": "Google Pixel 3a XL",
    "maker": "Google",
-   "status": "testing",
+   "status": "ready",
    "maintainer": "mas-ony",
    "folder": "google-bonito",
    "works": [

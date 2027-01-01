@@ -594,7 +594,7 @@ msgstr "Nessuna anteprima per questo tipo di file"
 msgid "Open"
 msgstr "Apri"
 
-#: shell/ui/files.slint:751 shell/src/ctl_files.rs:958 shell/src/ctl_store.rs:593
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:958 shell/src/ctl_store.rs:696
 msgid "Updating…"
 msgstr "Aggiornamento…"
 
@@ -2246,7 +2246,7 @@ msgstr "{} di {} MB in uso"
 msgid "Cheip Bridge"
 msgstr "Cheip Bridge"
 
-#: shell/ui/settings.slint:925 shell/src/ctl_store.rs:497
+#: shell/ui/settings.slint:925 shell/src/ctl_store.rs:574
 msgid "Removing…"
 msgstr "Rimozione…"
 
@@ -3418,7 +3418,7 @@ msgstr "Sistema e aggiornamenti"
 msgid "Updates of Cheip OS, Android"
 msgstr "Aggiornamenti di Cheip OS, Android"
 
-#: shell/src/calendar.rs shell/src/controller.rs:3517 shell/src/ctl_store.rs:932
+#: shell/src/calendar.rs shell/src/controller.rs:3517 shell/src/ctl_store.rs:1043
 msgid "App updates"
 msgstr "Aggiornamenti delle app"
 
@@ -4026,13 +4026,17 @@ msgstr "Manifest illeggibile"
 msgid "What Android apps need could not be downloaded. Check the Wi-Fi and try again"
 msgstr "Non sono riuscito a scaricare quello che serve alle app Android. Controlla il Wi-Fi e riprova"
 
-#: shell/src/bridge.rs:131
+#: shell/src/bridge.rs:138
 msgid "This app has a name Cheip OS cannot use."
 msgstr "Questa app ha un nome che Cheip OS non può usare."
 
-#: shell/src/bridge.rs:134 shell/src/ctl_files.rs:907
+#: shell/src/bridge.rs:141 shell/src/ctl_files.rs:907
 msgid "This app has no code for this phone's processor."
 msgstr "Questa app non ha codice per il processore di questo telefono."
+
+#: shell/src/bridge.rs:328
+msgid "Installed by %1. Find it on the home screen"
+msgstr "Installata da %1. La trovi nella home"
 
 #: shell/src/calsync.rs:71
 msgid "Wrong username or password"
@@ -4206,7 +4210,7 @@ msgstr "Server non raggiungibile"
 msgid "Installed, restart to finish"
 msgstr "Installato, riavvia per finire"
 
-#: shell/src/controller.rs:2637 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:416
+#: shell/src/controller.rs:2637 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
 msgid "Downloading…"
 msgstr "Download…"
 
@@ -4454,7 +4458,7 @@ msgstr "Cerco le canzoni"
 msgid "Checking for updates"
 msgstr "Cerco aggiornamenti"
 
-#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:847
+#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:954
 msgid "Updating with Cheip OS"
 msgstr "Si aggiorna con Cheip OS"
 
@@ -4522,7 +4526,7 @@ msgstr "%1 è in %2"
 msgid "Downloading, %1"
 msgstr "Download in corso, %1"
 
-#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:543
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:639
 msgid "Downloading %1"
 msgstr "Scarico %1"
 
@@ -5758,115 +5762,139 @@ msgstr "Prima attiva il Bluetooth"
 msgid "No paired device yet: Settings, Connected devices"
 msgstr "Ancora nessun dispositivo abbinato: Impostazioni, Dispositivi connessi"
 
-#: shell/src/ctl_store.rs:92
+#: shell/src/ctl_store.rs:81
+msgid "Messages and calls, from WhatsApp's own site"
+msgstr "Messaggi e chiamate, dal sito di WhatsApp"
+
+#: shell/src/ctl_store.rs:82
+msgid "Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."
+msgstr "Si scarica da whatsapp.com, non da Cheip OS. Non è software libero. Potrebbe chiederti di collegarlo al WhatsApp di un altro telefono invece di dargli un numero. Le chiamate e le notifiche ad app chiusa potrebbero non funzionare."
+
+#: shell/src/ctl_store.rs:90
+msgid "From Google Play, through Aurora Store"
+msgstr "Da Google Play, tramite Aurora Store"
+
+#: shell/src/ctl_store.rs:91
+msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
+msgstr "Instagram la dà solo su Google Play: Aurora Store, gratis e senza account Google, la prende da lì. Installa apre la sua pagina in Aurora Store: tocca Installa anche lì e l'app arriva nella home."
+
+#: shell/src/ctl_store.rs:168
 msgid "Waiting…"
 msgstr "In attesa…"
 
-#: shell/src/ctl_store.rs:361
+#: shell/src/ctl_store.rs:437
 msgid "The Store needs the internet: connect to Wi-Fi"
 msgstr "Lo Store ha bisogno di internet: collegati al Wi-Fi"
 
-#: shell/src/ctl_store.rs:417
+#: shell/src/ctl_store.rs:494
 msgid "Installing %1"
 msgstr "Installo %1"
 
-#: shell/src/ctl_store.rs:449
+#: shell/src/ctl_store.rs:526
 msgid "Installed. Find it on the home screen"
 msgstr "Installata. La trovi nella home"
 
-#: shell/src/ctl_store.rs:450 shell/src/ctl_store.rs:610
+#: shell/src/ctl_store.rs:527 shell/src/ctl_store.rs:717
 msgid "%1 installed"
 msgstr "%1 installata"
 
-#: shell/src/ctl_store.rs:452
+#: shell/src/ctl_store.rs:529
 msgid "Install failed. Check the Wi-Fi and try again"
 msgstr "Installazione non riuscita. Controlla il Wi-Fi e riprova"
 
-#: shell/src/ctl_store.rs:453
+#: shell/src/ctl_store.rs:530
 msgid "%1: install failed"
 msgstr "%1: installazione non riuscita"
 
-#: shell/src/ctl_store.rs:476 shell/src/ctl_store.rs:511
+#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "%1 removed"
 msgstr "%1 rimossa"
 
-#: shell/src/ctl_store.rs:476 shell/src/ctl_store.rs:511
+#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "Couldn't remove %1, try again"
 msgstr "Non è stato possibile rimuovere %1, riprova"
 
-#: shell/src/ctl_store.rs:498
+#: shell/src/ctl_store.rs:575
 msgid "Removing %1"
 msgstr "Rimuovo %1"
 
-#: shell/src/ctl_store.rs:565
+#: shell/src/ctl_store.rs:612
+msgid "Aurora Store first: then tap Install on %1 again"
+msgstr "Prima serve Aurora Store: poi tocca di nuovo Installa su %1"
+
+#: shell/src/ctl_store.rs:668
 msgid "Downloading %1 of %2"
 msgstr "Scaricati %1 di %2"
 
-#: shell/src/ctl_store.rs:581
+#: shell/src/ctl_store.rs:684
 msgid "Download failed. Check the Wi-Fi and try again"
 msgstr "Download non riuscito. Controlla il Wi-Fi e riprova"
 
-#: shell/src/ctl_store.rs:582
+#: shell/src/ctl_store.rs:685
 msgid "%1: download failed"
 msgstr "%1: download non riuscito"
 
-#: shell/src/ctl_store.rs:583
+#: shell/src/ctl_store.rs:686
 msgid "Download failed, try again"
 msgstr "Download non riuscito, riprova"
 
-#: shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:691
 msgid "Getting the phone ready for Android apps…"
 msgstr "Preparo il telefono per le app Android…"
 
-#: shell/src/ctl_store.rs:602
+#: shell/src/ctl_store.rs:701
+msgid "The download was not the app. Try again later"
+msgstr "Il file scaricato non era l'app. Riprova più tardi"
+
+#: shell/src/ctl_store.rs:709
 msgid "%1 was not installed"
 msgstr "%1 non è stata installata"
 
-#: shell/src/ctl_store.rs:606
+#: shell/src/ctl_store.rs:713
 msgid "Updated"
 msgstr "Aggiornata"
 
-#: shell/src/ctl_store.rs:607
+#: shell/src/ctl_store.rs:714
 msgid "%1 updated"
 msgstr "%1 aggiornata"
 
-#: shell/src/ctl_store.rs:609
+#: shell/src/ctl_store.rs:716
 msgid "Installed. Tap Open in the Store or find it on the home screen"
 msgstr "Installata. Tocca Apri nello Store o cercala nella home"
 
-#: shell/src/ctl_store.rs:746
+#: shell/src/ctl_store.rs:853
 msgid "Installed"
 msgstr "Installata"
 
-#: shell/src/ctl_store.rs:746
+#: shell/src/ctl_store.rs:853
 msgid "Download failed: the app works anyway, try again later"
 msgstr "Download non riuscito: l'app funziona lo stesso, riprova più tardi"
 
-#: shell/src/ctl_store.rs:775 shell/src/ctl_store.rs:803
+#: shell/src/ctl_store.rs:882 shell/src/ctl_store.rs:910
 msgid "%1 uninstalled. Get it again from the Store"
 msgstr "%1 disinstallata. La ritrovi nello Store"
 
-#: shell/src/ctl_store.rs:775
+#: shell/src/ctl_store.rs:882
 msgid "%1 added to the home screen"
 msgstr "%1 aggiunta alla home"
 
-#: shell/src/ctl_store.rs:803
+#: shell/src/ctl_store.rs:910
 msgid "%1 is back on the home screen"
 msgstr "%1 è di nuovo nella home"
 
-#: shell/src/ctl_store.rs:847
+#: shell/src/ctl_store.rs:954
 msgid "Downloading the update"
 msgstr "Scarico l'aggiornamento"
 
-#: shell/src/ctl_store.rs:907
+#: shell/src/ctl_store.rs:1018
 msgid "Updating %1 apps, one at a time"
 msgstr "Aggiorno %1 app, una alla volta"
 
-#: shell/src/ctl_store.rs:931
+#: shell/src/ctl_store.rs:1042
 msgid "%1 has an update. Tap to update"
 msgstr "%1 ha un aggiornamento. Tocca per aggiornare"
 
-#: shell/src/ctl_store.rs:931
+#: shell/src/ctl_store.rs:1042
 msgid "%1 apps can be updated: %2"
 msgstr "%1 app da aggiornare: %2"
 
@@ -5878,11 +5906,11 @@ msgstr "Nessuna connessione al servizio meteo. Mostro l'ultima previsione"
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
 msgstr "Ancora nessun segnale GPS. Prova all'aperto o vicino a una finestra, poi tocca di nuovo"
 
-#: shell/src/ctl_wl.rs:558
+#: shell/src/ctl_wl.rs:559
 msgid "Getting it ready. Only the first time takes this long"
 msgstr "La preparo. Ci mette così solo la prima volta"
 
-#: shell/src/ctl_wl.rs:1002
+#: shell/src/ctl_wl.rs:1007
 msgid "Opened the built-in copy. %1"
 msgstr "Aperta la copia interna. %1"
 

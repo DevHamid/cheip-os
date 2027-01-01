@@ -1399,16 +1399,14 @@ fn main() {
         set.invoke_open_page("style".into());
         ctx.advance(700);
         ctx.shot("settings-style");
-        ui.global::<Sys>().set_android_ready(false);
-        ui.global::<Sys>().set_android_state("Not set up yet. Set up downloads Android for the apps, about 600 MB over Wi-Fi".into());
         set.invoke_open_page("android".into());
         ctx.advance(700);
         ctx.shot("settings-android");
-        ui.global::<Sys>().set_android_state("Downloading Android: 212 of 598 MB".into());
-        ui.global::<Sys>().set_android_phase("download".into());
-        ui.global::<Sys>().set_android_progress(212.0 / 598.0);
+        // a phone that had Android as a second system before 0.6.49
+        ui.global::<Sys>().set_bridge_on(true);
+        ui.global::<Sys>().set_android_old_mb(1480);
         ctx.advance(300);
-        ctx.shot("settings-android-download");
+        ctx.shot("settings-android-old");
         shell.invoke_close_app();
         ctx.advance(800);
         cheip_shell::ctl_store::push(&ui);

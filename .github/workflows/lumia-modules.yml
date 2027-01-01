@@ -1,0 +1,47 @@
+# The Lumias' own kernel modules (calls: kernel/q6voice; the modem's memory:
+# kernel/ssd) from their source, against the kernel phones have. The .ko of
+# kernel/prebuilt come from here, never from a pull request: the run prints
+# them, with their checksums and whether their symbols are the kernel's.
+name: Lumia modules
+on:
+  workflow_dispatch:
+  push:
+    paths: [kernel/q6voice/**, kernel/ssd/**, .github/workflows/lumia-modules.yml]
+permissions:
+  contents: read
+jobs:
+  modules:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/m.sh <<'S'
+          set -eu
+          apk add -q bash bc bison flex clang lld llvm make perl openssl-dev elfutils-dev linux-headers musl-dev gcc findutils diffutils patch tar xz curl kmod python3 gmp-dev mpc1-dev mpfr-dev
+          cd /tmp; curl -fsSL https://github.com/msm8226-mainline/linux/archive/refs/tags/v6.16.12-msm8226-u2.tar.gz | tar xz; cd linux-*
+          for p in /src/kernel/0*.patch; do patch -N -s -p1 -i $p || true; done
+          cat /src/kernel/config-msm8226-pmos /src/kernel/cheip-audio.config > .config
+          M="make ARCH=arm LLVM=1 -j$(nproc)"
+          $M -s olddefconfig; $M -s modules_prepare
+          cp /src/kernel/ssd/Module.symvers.phone Module.symvers
+          mkdir -p /tmp/o
+          for d in q6voice ssd; do
+            rm -rf /tmp/$d; cp -r /src/kernel/$d /tmp/$d
+            $M M=/tmp/$d modules 2>&1 | grep -vE "^  (CC|LD|MODPOST)" || true
+            for k in /tmp/$d/*.ko; do llvm-strip -g $k; cp $k /tmp/o/; done
+          done
+          cd /tmp/o
+          for k in *.ko; do
+            old=/src/kernel/prebuilt/6.16.12/$k
+            echo "== $k $(modinfo -F vermagic $k)"
+            if [ -f $old ]; then
+              echo "   before: $(modinfo -F vermagic $old)"
+              modprobe --dump-modversions $k | sort -k2 > /tmp/a; modprobe --dump-modversions $old | sort -k2 > /tmp/b
+              cmp -s /tmp/a /tmp/b && echo "   the same $(wc -l < /tmp/a) symbols" || diff /tmp/b /tmp/a | head -n 20
+            fi
+            sha256sum $k
+          done
+          tar -cJf - *.ko | base64 -w 3000 | sed 's/^/KO /'
+          S
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src:ro" -v /tmp/m.sh:/m.sh:ro alpine:edge linux32 sh /m.sh

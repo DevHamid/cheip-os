@@ -126,6 +126,13 @@ fn icon_of(apk: &Path) -> Option<image::DynamicImage> {
 /// Copy the APK in, with its name and icon: it is on the home from then on.
 /// Again on an app that is there: an update, its data stays
 pub fn install(apk: &Path) -> Result<(), String> {
+    install_set(apk, &[], "")
+}
+
+/// The same for an app in several files, as Google Play gives them (the
+/// language, the processor and the screen on their own), and for one that an
+/// app store in here installed (`from`: which, and when)
+fn install_set(apk: &Path, splits: &[PathBuf], from: &str) -> Result<(), String> {
     let info = crate::apk::read(apk)?;
     if !valid(&info.package) {
         return Err(crate::i18n::tr("This app has a name Cheip OS cannot use."));
@@ -141,6 +148,14 @@ pub fn install(apk: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&part);
         return Err(e.to_string());
     }
+    let parts = d.join("splits");
+    let _ = std::fs::remove_dir_all(&parts);
+    if !splits.is_empty() {
+        std::fs::create_dir_all(&parts).map_err(|e| e.to_string())?;
+        for s in splits {
+            std::fs::copy(s, parts.join(s.file_name().unwrap_or_default())).map_err(|e| e.to_string())?;
+        }
+    }
     // as Android finds it; by the name of its file when that gives nothing
     match crate::apk::icon(apk) {
         Some(crate::apk_res::Icon::Svg(s)) => {
@@ -152,12 +167,13 @@ pub fn install(apk: &Path) -> Result<(), String> {
             let _ = i.save(d.join("icon.png"));
         }
         None => {
-            if let Some(i) = icon_of(apk) {
+            if let Some(i) = icon_of(apk).or_else(|| splits.iter().find_map(|s| icon_of(s))) {
                 let _ = i.save(d.join("icon.png"));
             }
         }
     }
     let _ = std::fs::write(d.join("code"), info.version_code.to_string());
+    let _ = if from.is_empty() { std::fs::remove_file(d.join("from")) } else { std::fs::write(d.join("from"), from) };
     // the name last: an app without one is not listed
     std::fs::write(d.join("name"), info.label.trim()).map_err(|e| e.to_string())
 }
@@ -217,8 +233,128 @@ pub fn name(id: &str) -> Option<String> {
 
 /// The command that opens it. Its data goes in the app's own home
 pub fn command(id: &str) -> Option<Vec<String>> {
-    let apk = dir(id)?.join("app.apk");
-    (on() && apk.exists()).then(|| vec![ENGINE.to_string(), apk.to_string_lossy().to_string()])
+    let d = dir(id)?;
+    let apk = d.join("app.apk");
+    if !on() || !apk.exists() {
+        return None;
+    }
+    let mut v = vec![ENGINE.to_string()];
+    if let Some(u) = LINK.lock().unwrap_or_else(|e| e.into_inner()).take_if(|l| l.0 == id) {
+        v.push(format!("--uri={}", u.1));
+    }
+    // the size from the first moment: an app that starts in a bigger window
+    // chooses its layout for tablets (F-Droid)
+    let size = SIZE.load(std::sync::atomic::Ordering::Relaxed);
+    if size > 0 {
+        v.extend(["-w".to_string(), (size >> 16).to_string(), "-h".to_string(), (size & 0xffff).to_string()]);
+    }
+    v.push(apk.to_string_lossy().to_string());
+    let mut parts: Vec<String> = std::fs::read_dir(d.join("splits")).into_iter().flatten().flatten().map(|e| e.path().to_string_lossy().to_string()).collect();
+    parts.sort();
+    v.extend(parts);
+    Some(v)
+}
+
+/// The room an app has on screen: width << 16 | height
+pub static SIZE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// A link the app opens with at its next start: (shell id, link)
+pub static LINK: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+
+/// The app stores that may put apps on the home: F-Droid, Aurora Store...
+/// They install in their own folder, each app is taken from there. Any other
+/// app that tries it stays with itself
+const STORES: [&str; 6] = ["org.fdroid.fdroid", "org.fdroid.basic", "com.aurora.store", "com.looker.droidify", "com.machiav3lli.fdroid", "dev.imranr.obtainium.fdroid"];
+
+fn store_folder(store: &str) -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share/cheip-apps").join(shell_id(store)).join(".local/share/android_translation_layer/_installed_apks_"))
+}
+
+/// While an app store is open: what it installs comes on the home as an app
+/// of its own, what it removes goes. Ends with the store
+#[cfg(feature = "native")]
+pub fn watch_store(id: &str) {
+    let Some(store) = id.strip_prefix(PREFIX).and_then(|p| STORES.iter().find(|s| **s == p)).copied() else { return };
+    let id = id.to_string();
+    std::thread::spawn(move || {
+        let Some(folder) = store_folder(store) else { return };
+        let mut before: Vec<(String, u64, u64)> = Vec::new();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let open = crate::ctl_wl::app_pids().iter().any(|(a, _)| *a == id);
+            let now = apks_in(&folder);
+            for (package, size, time) in &now {
+                // twice the same: it is whole
+                let whole = before.contains(&(package.clone(), *size, *time));
+                let from = format!("{store} {time}");
+                if package == store || !whole || from_of(package).as_deref() == Some(from.as_str()) {
+                    continue;
+                }
+                let apk = folder.join(format!("{package}.apk"));
+                let mut parts: Vec<PathBuf> = std::fs::read_dir(folder.join(format!("{package}.apk.splits"))).into_iter().flatten().flatten().map(|e| e.path()).collect();
+                parts.sort();
+                match install_set(&apk, &parts, &from) {
+                    Ok(()) => installed_by(store, package),
+                    Err(e) => {
+                        eprintln!("bridge: {package} from {store}: {e}");
+                        crate::controller::toast_any(&e);
+                        // not again and again: until the file changes
+                        if let Some(d) = dir(&shell_id(package)).filter(|d| d.exists()) {
+                            let _ = std::fs::write(d.join("from"), &from);
+                        }
+                    }
+                }
+            }
+            // gone in the store (it asked there): gone here
+            if open && folder.is_dir() && installed(store) {
+                for (gone, _) in versions() {
+                    if from_of(&gone).is_some_and(|f| f.split(' ').next() == Some(store)) && !folder.join(format!("{gone}.apk")).exists() {
+                        crate::ctl_store::uninstall_bridge(&shell_id(&gone));
+                    }
+                }
+            }
+            if !open && before == now {
+                return;
+            }
+            before = now;
+        }
+    });
+}
+
+#[cfg(feature = "native")]
+fn installed_by(store: &str, package: &str) {
+    let id = shell_id(package);
+    let (app, by) = (name(&id).unwrap_or_default(), name(&shell_id(store)).unwrap_or_default());
+    crate::controller::work_notif(&id, "store", &app, &crate::i18n::trf("Installed by %1. Find it on the home screen", &[&by]), None);
+    let _ = slint::invoke_from_event_loop(|| {
+        let (Some(ui), Some(st)) = (crate::controller::ui_handle(), crate::controller::shared()) else { return };
+        if let Ok(s) = st.try_borrow() {
+            crate::controller::push_apps(&ui, &s);
+        };
+    });
+}
+
+/// Who installed it and when, for one that came from an app store in here
+fn from_of(package: &str) -> Option<String> {
+    std::fs::read_to_string(dir(&shell_id(package))?.join("from")).ok()
+}
+
+/// The APKs of a folder: (package, size, when it changed)
+fn apks_in(folder: &Path) -> Vec<(String, u64, u64)> {
+    let mut v: Vec<_> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let package = e.file_name().to_string_lossy().strip_suffix(".apk").filter(|p| valid(p))?.to_string();
+            // a link could lead out of the app's folder
+            let m = std::fs::symlink_metadata(e.path()).ok().filter(|m| m.is_file())?;
+            let time = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+            Some((package, m.len(), time))
+        })
+        .collect();
+    v.sort();
+    v
 }
 
 /// The APK's folder as the app sees it: to read, not to change
@@ -239,6 +375,13 @@ pub fn matches_app_id(lower: &str) -> Option<String> {
 
 /// The app's files here; its own home goes with the Store apps' ones
 pub fn forget(id: &str) -> bool {
+    // the app store it came from sees it go too, and does not bring it back
+    if let Some((package, store)) = id.strip_prefix(PREFIX).and_then(|p| Some((p, from_of(p)?))) {
+        if let Some(f) = store.split(' ').next().filter(|s| STORES.contains(s)).and_then(store_folder) {
+            let _ = std::fs::remove_file(f.join(format!("{package}.apk")));
+            let _ = std::fs::remove_dir_all(f.join(format!("{package}.apk.splits")));
+        }
+    }
     dir(id).is_some_and(|d| std::fs::remove_dir_all(&d).is_ok() || !d.exists())
 }
 
@@ -254,6 +397,20 @@ mod tests {
         }
         assert!(is("linux.bridge.org.a.b") && !is("linux.amberol"));
         assert!(dir("linux.bridge.../x").is_none());
+    }
+
+    #[test]
+    fn what_a_store_installed() {
+        let d = std::env::temp_dir().join("cheip-bridge-test");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("a.b.apk.splits")).unwrap();
+        for n in ["a.b.apk", "x.apk", "note.txt"] {
+            std::fs::write(d.join(n), "x").unwrap();
+        }
+        let _ = std::os::unix::fs::symlink("/etc/passwd", d.join("c.d.apk"));
+        let v = apks_in(&d);
+        assert_eq!(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["a.b"]);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

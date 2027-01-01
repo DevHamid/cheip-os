@@ -49,13 +49,63 @@ struct App {
     arm64: Option<Build>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Default)]
 struct Build {
     version: String,
     code: u64,
     size: u64,
     apk: String,
     sha256: String,
+}
+
+/// Apps that are not on F-Droid and that nobody but their maker may hand out:
+/// WhatsApp from its own site, Instagram Lite (no download of its own) from
+/// Google Play through Aurora Store. Nothing of them is on our site
+fn from_makers() -> Vec<App> {
+    let app = |id: &str, name: &str, category: &str, summary: String, description: String, apk: &str, license: &str| App {
+        id: id.into(),
+        name: name.into(),
+        category: category.into(),
+        summary,
+        description,
+        apk: apk.into(),
+        author: "Meta".into(),
+        license: license.into(),
+        ..Default::default()
+    };
+    vec![
+        app(
+            "com.whatsapp",
+            "WhatsApp",
+            "Chat",
+            tr("Messages and calls, from WhatsApp's own site"),
+            tr("Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."),
+            WHATSAPP,
+            "",
+        ),
+        app(
+            "com.instagram.lite",
+            "Instagram Lite",
+            "Social",
+            tr("From Google Play, through Aurora Store"),
+            tr("Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."),
+            PLAY,
+            "",
+        ),
+    ]
+}
+
+const WHATSAPP: &str = "https://www.whatsapp.com/android/";
+const PLAY: &str = "market://details?id=";
+const AURORA: &str = "com.aurora.store";
+
+/// The address of the APK in WhatsApp's download page: it changes at every
+/// visit. Only from their own servers
+fn whatsapp_apk(page: &str) -> Option<String> {
+    page.split(['"', '\'']).map(|u| u.replace("&amp;", "&").replace("\\/", "/").replace("\\u0026", "&")).find(|u| {
+        let host = u.strip_prefix("https://").and_then(|r| r.split(['/', '?']).next()).unwrap_or("");
+        (host.ends_with(".whatsapp.net") || host.ends_with(".whatsapp.com") || host.ends_with(".fbcdn.net")) && u.split('?').next().is_some_and(|p| p.ends_with(".apk"))
+    })
 }
 
 impl App {
@@ -180,7 +230,7 @@ pub fn push(ui: &AppWindow) {
                     summary: a.summary.clone().into(),
                     category: a.category.clone().into(),
                     version: a.version.clone().into(),
-                    size: size_text(a.size).into(),
+                    size: if a.size > 0 { size_text(a.size) } else { String::new() }.into(),
                     has_icon: icon.is_some(),
                     icon: icon.unwrap_or_default(),
                     action: action.into(),
@@ -388,7 +438,7 @@ fn refresh(ui: &AppWindow) {
             });
             return;
         };
-        cat.apps = std::mem::take(&mut cat.apps).into_iter().map(App::here).collect();
+        cat.apps = std::mem::take(&mut cat.apps).into_iter().map(App::here).chain(from_makers()).collect();
         // icons, cached on the card
         let mut icons: Vec<(String, PathBuf)> = Vec::new();
         for a in &cat.apps {
@@ -554,6 +604,25 @@ pub fn uninstall_linux(id: &str) {
     });
 }
 
+/// An app only Google Play has: its page in Aurora Store, which comes first
+/// when it is not on the phone
+fn from_play(ui: &AppWindow, app: &App, aurora: bool) {
+    if !aurora {
+        if let Some(a) = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == AURORA).cloned()) {
+            controller::toast(ui, &trf("Aurora Store first: then tap Install on %1 again", &[&app.name]));
+            install(a);
+        }
+        return;
+    }
+    let id = crate::bridge::shell_id(AURORA);
+    // already open: it takes the page at its start only
+    #[cfg(feature = "native")]
+    crate::ctl_wl::kill_app(&id);
+    *crate::bridge::LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some((id.clone(), format!("{PLAY}{}", app.id)));
+    let w = ui.window().size().to_logical(ui.window().scale_factor());
+    ui.global::<crate::Shell>().invoke_open_app(id.into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+}
+
 fn install(app: App) {
     enqueue(app);
 }
@@ -570,7 +639,14 @@ fn install_blocking(app: App) {
         controller::toast_any(&trf("Downloading %1", &[&name]));
         let path = dir().join(format!("{id}.apk"));
         let ok = (|| -> Option<()> {
-            let r = ureq::get(&app.apk).timeout(std::time::Duration::from_secs(600)).call().ok()?;
+            let url = if app.apk == WHATSAPP {
+                // the page for phones has the link, asked as a browser does
+                let page = ureq::get(WHATSAPP).set("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36").timeout(std::time::Duration::from_secs(30)).call().ok()?.into_string().ok()?;
+                whatsapp_apk(&page)?
+            } else {
+                app.apk.clone()
+            };
+            let r = ureq::get(&url).timeout(std::time::Duration::from_secs(600)).call().ok()?;
             let total = r.header("Content-Length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(app.size.max(1));
             let mut rd = r.into_reader();
             let mut f = std::fs::File::create(&path).ok()?;
@@ -620,6 +696,10 @@ fn install_blocking(app: App) {
             let verb = tr(if updating { "Updating…" } else { "Installing…" });
             set_busy(&id, Some((verb.clone(), 0.95)));
             note(&verb, Some(0.95));
+            // what came must be the app that was asked for
+            if crate::apk::read(&path)?.package != app.id {
+                return Err(tr("The download was not the app. Try again later"));
+            }
             crate::bridge::install(&path)
         });
         let _ = std::fs::remove_file(&path);
@@ -891,6 +971,10 @@ pub fn wire(ui: &AppWindow) {
         let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
         let Some(app) = app else { return };
         let inst = installed();
+        if app.apk == PLAY && !inst.contains_key(&app.id) {
+            from_play(&ui, &app, inst.contains_key(AURORA));
+            return;
+        }
         if has_update(&app, &inst) {
             install(app);
             return;
@@ -984,4 +1068,17 @@ pub fn wire(ui: &AppWindow) {
         let Some(ui) = w.upgrade() else { return };
         open_detail(&ui, id.as_str());
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_link_in_whatsapps_page() {
+        let page = r#"<a href="https://evil.example/WhatsApp.apk">x</a><a href="https://scontent.whatsapp.net/v/t61/WhatsApp.apk?ccb=1&amp;oh=2">Download</a>"#;
+        assert_eq!(whatsapp_apk(page).as_deref(), Some("https://scontent.whatsapp.net/v/t61/WhatsApp.apk?ccb=1&oh=2"));
+        assert_eq!(whatsapp_apk(r#"{"url":"https:\/\/scontent.whatsapp.net\/a.apk?x=1\u0026y=2"}"#).as_deref(), Some("https://scontent.whatsapp.net/a.apk?x=1&y=2"));
+        assert_eq!(whatsapp_apk(r#""https://whatsapp.net.evil.example/a.apk""#), None);
+    }
 }
