@@ -33,13 +33,18 @@ makedepends="
 	libsecret-dev
 	maven
 	meson
-	openjdk17-jdk
 	openxr-dev
 	sqlite-dev
 	vulkan-loader-dev
 	webkit2gtk-6.0-dev
 	"
 # the player test plays a WAV file: wavparse and autoaudiosink
+# Java 17 is not built for 32-bit ARM: tools/bridge_build.sh puts the 64-bit
+# one in place there, the machine runs both
+case "$CARCH" in
+	armv7) ;;
+	*) makedepends="$makedepends openjdk17-jdk" ;;
+esac
 checkdepends="gst-plugins-good"
 # maven downloads the Java libraries of tools/jni_upcall_gen
 # tests: run by their own CI; the player test wants a sound card

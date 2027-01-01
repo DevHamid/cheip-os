@@ -14,6 +14,21 @@ T=https://dl-cdn.alpinelinux.org/alpine/edge/testing
 echo $T >> /etc/apk/repositories
 apk update -q --allow-untrusted
 rm -rf /tmp/bridge && cp -r /src/packaging/bridge /tmp/bridge
+# Java 17 for the engine's own build, on 32-bit ARM the one of the 64-bit
+# system under it: its loader, its libraries in a folder of their own
+java17() {
+	[ "$A" = armv7 ] || return 0
+	mkdir -p /a64/etc/apk/keys
+	cp /usr/share/apk/keys/aarch64/* /a64/etc/apk/keys/
+	apk add -q --root /a64 --arch aarch64 --initdb -X https://dl-cdn.alpinelinux.org/alpine/edge/main -X https://dl-cdn.alpinelinux.org/alpine/edge/community openjdk17-jdk
+	ln -sf /a64/lib/ld-musl-aarch64.so.1 /lib/ld-musl-aarch64.so.1
+	echo /a64/lib:/a64/usr/lib:/a64/usr/local/lib > /etc/ld-musl-aarch64.path
+	mkdir -p /usr/lib/jvm && cp -r /a64/usr/lib/jvm/java-17-openjdk /usr/lib/jvm/
+	# links that lead out of the folder (certificates, configuration)
+	rm -rf /usr/lib/jvm/java-17-openjdk/lib/security/cacerts; cp -L /a64/etc/ssl/certs/java/cacerts /usr/lib/jvm/java-17-openjdk/lib/security/cacerts 2>/dev/null || true
+	export JAVA_HOME=/usr/lib/jvm/java-17-openjdk PATH=/usr/lib/jvm/java-17-openjdk/bin:$PATH
+	java -version 2>&1 | head -n 1
+}
 before=""
 for p in bionic_translation art_standalone libopensles-standalone android-translation-layer; do
 	cd /tmp/bridge/$p
@@ -25,6 +40,7 @@ for p in bionic_translation art_standalone libopensles-standalone android-transl
 		tar -xf /cache/$A/$p-$k.tar -C /tmp/repo/bridge/$A
 	else
 		echo "== $p: building"
+		[ $p != android-translation-layer ] || java17
 		mkdir -p /tmp/one && rm -rf /tmp/one/*
 		if ! REPODEST=/tmp/one abuild -F -r > /out/$A/$p.log 2>&1; then
 			grep -nE "error:|Error |ERROR|undefined|FAILED|not found" /out/$A/$p.log | head -n 40
