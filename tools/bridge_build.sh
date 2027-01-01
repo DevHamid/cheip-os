@@ -32,9 +32,12 @@ java17() {
 before=""
 for p in bionic_translation art_standalone libopensles-standalone android-translation-layer; do
 	cd /tmp/bridge/$p
-	# what it is built from: its own folder and that of the ones before it
-	before="$before$(cat * | sha256sum | cut -c1-16)"
-	k=$(echo "$before" | sha256sum | cut -c1-16)
+	# what it is built from: its own folder, and the commits of the ones before
+	# it (a small patch in one of those does not ask for ART again)
+	k=$(echo "$before$(cat * | sha256sum)" | sha256sum | cut -c1-16)
+	before="$before$(sed -n 's/^_commit=//p' APKBUILD)"
+	# ART built before 1 January under another name, from the same folder
+	[ $p != art_standalone ] || [ -f /cache/$A/$p-$k.tar ] || [ ! -f /cache/$A/$p-*.tar ] || [ -f /cache/$A/moved ] || { mv /cache/$A/$p-*.tar /cache/$A/$p-$k.tar; touch /cache/$A/moved; }
 	if [ -f /cache/$A/$p-$k.tar ]; then
 		echo "== $p: as last time"
 		tar -xf /cache/$A/$p-$k.tar -C /tmp/repo/bridge/$A

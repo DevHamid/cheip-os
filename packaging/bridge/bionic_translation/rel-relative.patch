@@ -1,3 +1,65 @@
+diff --git a/libc/libc-chk.c b/libc/libc-chk.c
+index d39c869..13e4296 100644
+--- a/libc/libc-chk.c
++++ b/libc/libc-chk.c
+@@ -189,12 +189,15 @@ void bionic___FD_SET_chk(int fd, fd_set *set)
+ 	FD_SET(fd, set);
+ }
+ 
++/* the stream: stdout and stderr are bionic's own */
++size_t bionic_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream);
++
+ size_t bionic___fwrite_chk(const void *__restrict buf, size_t size, size_t count, FILE *__restrict stream, size_t buf_size)
+ {
+ 	size_t total;
+ 	if (__builtin_expect(__builtin_mul_overflow(size, count, &total), 0)) {
+ 		// overflow: trigger the error path in fwrite
+-		return fwrite(buf, size, count, stream);
++		return bionic_fwrite(buf, size, count, stream);
+ 	}
+ 
+ 	if (__builtin_expect(total > buf_size, 0)) {
+@@ -202,7 +205,39 @@ size_t bionic___fwrite_chk(const void *__restrict buf, size_t size, size_t count
+ 		abort();
+ 	}
+ 
+-	return fwrite(buf, size, count, stream);
++	return bionic_fwrite(buf, size, count, stream);
++}
++
++size_t bionic___fread_chk(void *__restrict buf, size_t size, size_t count, FILE *__restrict stream, size_t buf_size)
++{
++	size_t total;
++	if (__builtin_expect(__builtin_mul_overflow(size, count, &total), 0)) {
++		// overflow: trigger the error path in fread
++		return fread(buf, size, count, stream);
++	}
++
++	if (__builtin_expect(total > buf_size, 0)) {
++		fprintf(stderr, "*** fread write overflow detected ***\n");
++		abort();
++	}
++
++	return fread(buf, size, count, stream);
++}
++
++size_t bionic___strlcat_chk(char *dst, const char *src, size_t size, size_t dst_len)
++{
++	if (__builtin_expect(size > dst_len, 0)) {
++		fprintf(stderr, "strlcat: prevented write past end of buffer\n");
++		abort();
++	}
++	size_t have = strnlen(dst, size);
++	size_t add = strlen(src);
++	if (have < size) {
++		size_t n = add < size - have - 1 ? add : size - have - 1;
++		memcpy(dst + have, src, n);
++		dst[have + n] = '\0';
++	}
++	return have + add;
+ }
+ 
+ size_t bionic___strlen_chk(const char *s, size_t s_len)
 diff --git a/linker/linker.c b/linker/linker.c
 index 1307b91..d7f6b06 100644
 --- a/linker/linker.c

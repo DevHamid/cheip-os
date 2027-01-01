@@ -48,3 +48,251 @@ index a720904..ce551bd 100644
  		return db;
  	}
  
+diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
+index 659a1c9..24687c0 100644
+--- a/src/api-impl/android/content/pm/PackageManager.java
++++ b/src/api-impl/android/content/pm/PackageManager.java
+@@ -1617,7 +1617,7 @@ public class PackageManager {
+ 	 * information about all of the known permission groups.
+ 	 */
+ 	public List<PermissionGroupInfo> getAllPermissionGroups(int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -2688,7 +2688,7 @@ public class PackageManager {
+ 	 */
+ 	public List<ResolveInfo> queryIntentContentProvidersAsUser(
+ 	    Intent intent, int flags, int userId) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -2704,7 +2704,7 @@ public class PackageManager {
+ 	 * @see #GET_RESOLVED_FILTER
+ 	 */
+ 	public List<ResolveInfo> queryIntentContentProviders(Intent intent, int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -3579,7 +3579,7 @@ public class PackageManager {
+ 	 * @see #GET_SIGNATURES
+ 	 */
+ 	public List<PackageInfo> getPreferredPackages(int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+diff --git a/src/api-impl/android/provider/DocumentsProvider.java b/src/api-impl/android/provider/DocumentsProvider.java
+new file mode 100644
+index 0000000..bffaffa
+--- /dev/null
++++ b/src/api-impl/android/provider/DocumentsProvider.java
+@@ -0,0 +1,63 @@
++package android.provider;
++
++import android.content.ContentProvider;
++import android.content.ContentValues;
++import android.content.res.AssetFileDescriptor;
++import android.database.Cursor;
++import android.graphics.Point;
++import android.net.Uri;
++import android.os.CancellationSignal;
++import android.os.ParcelFileDescriptor;
++import java.io.FileNotFoundException;
++
++/* an app's own files offered to other apps: the class is there so that the
++ * app starts, nobody asks it for anything */
++public abstract class DocumentsProvider extends ContentProvider {
++	public String createDocument(String parentDocumentId, String mimeType, String displayName) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Create not supported");
++	}
++	public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Rename not supported");
++	}
++	public void deleteDocument(String documentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Delete not supported");
++	}
++	public String copyDocument(String sourceDocumentId, String targetParentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Copy not supported");
++	}
++	public String moveDocument(String sourceDocumentId, String sourceParentDocumentId, String targetParentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Move not supported");
++	}
++	public void removeDocument(String documentId, String parentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Remove not supported");
++	}
++	public boolean isChildDocument(String parentDocumentId, String documentId) { return false; }
++	public void revokeDocumentPermission(String documentId) {}
++	public String getDocumentType(String documentId) throws FileNotFoundException { return null; }
++
++	public abstract Cursor queryRoots(String[] projection) throws FileNotFoundException;
++	public abstract Cursor queryDocument(String documentId, String[] projection) throws FileNotFoundException;
++	public abstract Cursor queryChildDocuments(String parentDocumentId, String[] projection, String sortOrder) throws FileNotFoundException;
++	public abstract ParcelFileDescriptor openDocument(String documentId, String mode, CancellationSignal signal) throws FileNotFoundException;
++
++	public Cursor queryRecentDocuments(String rootId, String[] projection) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Recent not supported");
++	}
++	public Cursor querySearchDocuments(String rootId, String query, String[] projection) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Search not supported");
++	}
++	public AssetFileDescriptor openDocumentThumbnail(String documentId, Point sizeHint, CancellationSignal signal) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Thumbnails not supported");
++	}
++
++	@Override
++	public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) { return null; }
++	@Override
++	public String getType(Uri uri) { return null; }
++	@Override
++	public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException("Insert not supported"); }
++	@Override
++	public int delete(Uri uri, String selection, String[] selectionArgs) { throw new UnsupportedOperationException("Delete not supported"); }
++	@Override
++	public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { throw new UnsupportedOperationException("Update not supported"); }
++}
+diff --git a/src/api-impl/android/security/KeyPairGeneratorSpec.java b/src/api-impl/android/security/KeyPairGeneratorSpec.java
+new file mode 100644
+index 0000000..8a07007
+--- /dev/null
++++ b/src/api-impl/android/security/KeyPairGeneratorSpec.java
+@@ -0,0 +1,89 @@
++package android.security;
++
++import android.content.Context;
++import android.security.keystore.KeyGenParameterSpec;
++import android.security.keystore.KeyProperties;
++import java.math.BigInteger;
++import java.security.NoSuchAlgorithmException;
++import java.security.spec.AlgorithmParameterSpec;
++import java.util.Date;
++import javax.security.auth.x500.X500Principal;
++
++/* before API 23; its keys may do everything a key of their kind can */
++@Deprecated
++public final class KeyPairGeneratorSpec implements AlgorithmParameterSpec {
++	private final Builder b;
++
++	private KeyPairGeneratorSpec(Builder b) {
++		this.b = b;
++	}
++
++	public Context getContext() { return b.context; }
++	public String getKeystoreAlias() { return b.alias; }
++	public String getKeyType() { return b.type; }
++	public int getKeySize() { return b.size; }
++	public AlgorithmParameterSpec getAlgorithmParameterSpec() { return b.params; }
++	public X500Principal getSubjectDN() { return b.subject; }
++	public BigInteger getSerialNumber() { return b.serial; }
++	public Date getStartDate() { return b.start; }
++	public Date getEndDate() { return b.end; }
++	public boolean isEncryptionRequired() { return b.encryption; }
++
++	/** What AndroidKeyStoreKeyPairGenerator works with */
++	public KeyGenParameterSpec toKeyGenParameterSpec() {
++		KeyGenParameterSpec.Builder k = new KeyGenParameterSpec.Builder(b.alias,
++		    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT | KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
++			.setDigests("NONE", "MD5", "SHA-1", "SHA-224", "SHA-256", "SHA-384", "SHA-512")
++			.setEncryptionPaddings("NoPadding", "PKCS1Padding", "OAEPPadding")
++			.setSignaturePaddings("PKCS1", "PSS")
++			.setBlockModes("ECB")
++			.setRandomizedEncryptionRequired(false);
++		if (b.size > 0)
++			k.setKeySize(b.size);
++		if (b.params != null)
++			k.setAlgorithmParameterSpec(b.params);
++		if (b.subject != null)
++			k.setCertificateSubject(b.subject);
++		if (b.serial != null)
++			k.setCertificateSerialNumber(b.serial);
++		if (b.start != null)
++			k.setCertificateNotBefore(b.start);
++		if (b.end != null)
++			k.setCertificateNotAfter(b.end);
++		return k.build();
++	}
++
++	@Deprecated
++	public static final class Builder {
++		private final Context context;
++		private String alias;
++		private String type;
++		private int size = -1;
++		private AlgorithmParameterSpec params;
++		private X500Principal subject;
++		private BigInteger serial;
++		private Date start;
++		private Date end;
++		private boolean encryption;
++
++		public Builder(Context context) {
++			if (context == null)
++				throw new NullPointerException("context == null");
++			this.context = context;
++		}
++
++		public Builder setAlias(String alias) { this.alias = alias; return this; }
++		public Builder setKeyType(String type) throws NoSuchAlgorithmException { this.type = type; return this; }
++		public Builder setKeySize(int size) { this.size = size; return this; }
++		public Builder setAlgorithmParameterSpec(AlgorithmParameterSpec params) { this.params = params; return this; }
++		public Builder setSubject(X500Principal subject) { this.subject = subject; return this; }
++		public Builder setSerialNumber(BigInteger serial) { this.serial = serial; return this; }
++		public Builder setStartDate(Date start) { this.start = start; return this; }
++		public Builder setEndDate(Date end) { this.end = end; return this; }
++		public Builder setEncryptionRequired() { encryption = true; return this; }
++
++		public KeyPairGeneratorSpec build() {
++			return new KeyPairGeneratorSpec(this);
++		}
++	}
++}
+diff --git a/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java b/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
+index e927bbb..eebb58a 100644
+--- a/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
++++ b/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
+@@ -37,6 +37,8 @@ public class AndroidKeyStoreKeyPairGenerator extends KeyPairGeneratorSpi {
+ 
+ 	@Override
+ 	public void initialize(AlgorithmParameterSpec params, SecureRandom random) throws InvalidAlgorithmParameterException {
++		if (params instanceof android.security.KeyPairGeneratorSpec)
++			params = ((android.security.KeyPairGeneratorSpec)params).toKeyGenParameterSpec();
+ 		if (!(params instanceof KeyGenParameterSpec))
+ 			throw new InvalidAlgorithmParameterException("KeyGenParameterSpec required");
+ 		this.spec = (KeyGenParameterSpec)params;
+diff --git a/src/api-impl/android/view/WindowManager.java b/src/api-impl/android/view/WindowManager.java
+index 6380240..183cb10 100644
+--- a/src/api-impl/android/view/WindowManager.java
++++ b/src/api-impl/android/view/WindowManager.java
+@@ -46,6 +46,8 @@ public interface WindowManager {
+ 		public float verticalMargin;
+ 		public float buttonBrightness = -1;
+ 		public int screenOrientation = -1;
++		public int preferredDisplayModeId;
++		public float preferredRefreshRate;
+ 		public int systemUiVisibility;
+ 		private CharSequence mTitle = "";
+ 
+diff --git a/src/api-impl/meson.build b/src/api-impl/meson.build
+index 4c3b997..4502bce 100644
+--- a/src/api-impl/meson.build
++++ b/src/api-impl/meson.build
+@@ -643,11 +643,13 @@ srcs = [
+ 	'android/provider/Contacts.java',
+ 	'android/provider/ContactsContract.java',
+ 	'android/provider/DocumentsContract.java',
++	'android/provider/DocumentsProvider.java',
+ 	'android/provider/MediaStore.java',
+ 	'android/provider/Settings.java',
+ 	'android/provider/Telephony.java',
+ 	'android/provider/UserDictionary.java',
+ 	'android/security/KeyChainAliasCallback.java',
++	'android/security/KeyPairGeneratorSpec.java',
+ 	'android/security/KeyStoreException.java',
+ 	'android/security/NetworkSecurityPolicy.java',
+ 	'android/security/keystore/AndroidKeyStore.java',

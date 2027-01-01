@@ -89,9 +89,9 @@ for d in ~/bridge/*/; do
 			wl-pointer -s 360x640 tap $1 $2 wait 900
 			[ -n "$(ids)" ] && kill -0 $p 2>/dev/null || { at="$xy"; break; }
 		done
-		[ -n "$at" ] || { grim /tmp/$pkg-after.png; wl-pointer -s 360x640 swipe 180 500 180 200 300 wait 500 key Escape wait 1000; kill -0 $p 2>/dev/null || at="a swipe or Back"; }
+		[ -n "$at" ] || { grim /tmp/$pkg-after.png; wl-pointer -s 360x640 swipe 180 500 180 200 300 wait 500; kill -0 $p 2>/dev/null || at="a swipe"; wl-pointer -s 360x640 key Escape wait 1000 2>/dev/null; kill -0 $p 2>/dev/null && back= || back=", Back leaves it"; }
 		if [ -n "$at" ]; then echo "TAP  $pkg: '$id' in $t/10 s, $((${pss:-0} / 1024)) MB, closed at $at; $(why)"
-		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB"; fi
+		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB$back"; fi
 	fi
 	pkill -f 'translation-layer /home'; kill $p 2>/dev/null; sleep 1.5
 done
@@ -100,5 +100,5 @@ R
 chmod +x /home/cheip/run.sh; chown -R cheip:cheip /home/cheip
 su cheip -c 'dbus-run-session ~/run.sh' 2>&1 | tee /out/result.txt || true
 for f in /tmp/*.png; do [ -s "$f" ] || continue; echo "PIC $(basename $f .png) $(magick $f -resize 240x -quality 50 jpg:- | base64 -w 0)"; done
-for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | head -n 14 | cut -c1-220; done
+for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
 grep -q "^OPEN" /out/result.txt
