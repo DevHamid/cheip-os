@@ -1,7 +1,7 @@
 # Maintainer: ZarXD <ZarXD@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-riva
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Cheip OS on Redmi 5A (riva): screen, audio, modem, LEDs, flash, touchkeys, sleep, GPU"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -10,13 +10,14 @@ depends="cheip-shell postmarketos-ui-cheip openrc dtc python3 alsa-utils alsa-uc
 	libcamera libcamera-gstreamer libcamera-ipa"
 install="$pkgname.post-install $pkgname.post-upgrade"
 triggers="$pkgname.trigger=/boot:/boot/*:/usr/share/dtbs/*"
-source="riva-leds-dtb riva-charge-led riva-charge-led.rules riva-touchkeys riva-touchkeys.initd cheip-sleep shell.env riva-audio.start riva-modem.start riva-asound.conf"
+source="riva-leds-dtb riva-charge-led riva-charge-led.rules riva-accel.rules riva-touchkeys riva-touchkeys.initd cheip-sleep shell.env riva-audio.start riva-modem.start riva-asound.conf"
 options="!check"
 
 package() {
 	install -Dm755 "$srcdir"/riva-leds-dtb "$pkgdir"/usr/libexec/cheip/riva-leds-dtb
 	install -Dm755 "$srcdir"/riva-charge-led "$pkgdir"/usr/libexec/cheip/riva-charge-led
 	install -Dm644 "$srcdir"/riva-charge-led.rules "$pkgdir"/usr/lib/udev/rules.d/90-riva-charge-led.rules
+	install -Dm644 "$srcdir"/riva-accel.rules "$pkgdir"/usr/lib/udev/rules.d/61-riva-accel.rules
 	install -Dm755 "$srcdir"/riva-touchkeys "$pkgdir"/usr/libexec/cheip/riva-touchkeys
 	install -Dm755 "$srcdir"/riva-touchkeys.initd "$pkgdir"/etc/init.d/riva-touchkeys
 	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep

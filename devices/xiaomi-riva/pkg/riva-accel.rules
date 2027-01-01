@@ -1,0 +1,2 @@
+# Redmi 5A (xiaomi-riva): override swapped X/Y kernel mount matrix on qcom-smgr-accel
+SUBSYSTEM=="iio", ATTR{name}=="qcom-smgr-accel", ENV{ACCEL_MOUNT_MATRIX}="1, 0, 0; 0, 1, 0; 0, 0, 1"
