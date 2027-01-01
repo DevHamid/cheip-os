@@ -11,7 +11,7 @@ use crate::controller::{remember, shared, ui_handle};
 use crate::{AppWindow, Shell, Sys};
 use slint::ComponentHandle;
 
-/// Wanted rotation from the sensor, degrees (0, 90, 270)
+/// Wanted rotation from the sensor, degrees (0, 90, 180, 270)
 static WANTED: AtomicU32 = AtomicU32::new(0);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The search for a sensor that counts: an older one still asleep ends itself
@@ -96,8 +96,10 @@ fn roll(x: f32, y: f32, z: f32, mounted: bool) -> Option<f32> {
 
 /// How the phone is held, from one reading: None when flat or unsure.
 /// `mounted`: the device tree says how the chip sits, so the axes follow the
-/// standard and x > 0 is the right edge up
-fn orientation(x: f32, y: f32, z: f32, mounted: bool) -> Option<u32> {
+/// standard and x > 0 is the right edge up.
+/// `tablet`: a tablet turns upside down too, where `mounted`. Without a matrix
+/// the kernel writes identity, which does not say which way y points
+fn orientation(x: f32, y: f32, z: f32, mounted: bool, tablet: bool) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());
     // flat on the table: nothing to decide
     if ax.max(ay) < z.abs() * 0.55 {
@@ -108,8 +110,8 @@ fn orientation(x: f32, y: f32, z: f32, mounted: bool) -> Option<u32> {
         return Some(if (x > 0.0) != mounted { 270 } else { 90 });
     }
     if ay > ax * 1.6 {
-        // upside down stays upright, like Android
-        return Some(0);
+        // upside down stays upright on a phone, like Android
+        return Some(if mounted && tablet && y < 0.0 { 180 } else { 0 });
     }
     None
 }
@@ -153,11 +155,12 @@ fn follow_proxy() {
         let Some(c) = conn.as_mut() else { continue };
         let o = match c.get("AccelerometerOrientation") {
             Some(Val::Str(s)) => {
-                if logged < 5 && rotation(&s) != last {
+                let turned = rotation(&s, crate::system::TABLET.load(Ordering::Relaxed));
+                if logged < 5 && turned != last {
                     eprintln!("rotate: proxy says {s}");
                     logged += 1;
                 }
-                rotation(&s)
+                turned
             }
             Some(_) => None,
             None => {
@@ -224,7 +227,7 @@ fn start_sensor() {
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
             let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
             let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
-            let o = orientation(x, y, z, mounted);
+            let o = orientation(x, y, z, mounted, crate::system::TABLET.load(Ordering::Relaxed));
             if logged < 5 && o.is_some() && o != last {
                 eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");
                 logged += 1;
@@ -321,14 +324,26 @@ fn tick() {
     turn(&ui, want);
 }
 
-/// Degrees the interface is turned now (0, 90, 270)
+/// Degrees the interface is turned now (0, 90, 180, 270)
 pub fn current() -> u32 {
     NOW.with(|n| n.get())
 }
 
-/// The rotate button: portrait to landscape and back, whatever the sensor says
+/// Where the rotate button goes: portrait to landscape and back. With
+/// auto-rotate on, back to upside down when a tablet is held that way
+fn by_hand(now: u32, sensor: u32, auto: bool) -> u32 {
+    match (now % 180, sensor) {
+        (0, _) => 90,
+        // only with auto-rotate on: the sensor thread stores once more after it stops
+        (_, 180) if auto => 180,
+        _ => 0,
+    }
+}
+
+/// The rotate button: portrait to landscape and back
 pub fn rotate_by_hand(ui: &AppWindow) {
-    hold(ui, if current() == 0 { 90 } else { 0 }, false);
+    let auto = ui.global::<Sys>().get_auto_rotate();
+    hold(ui, by_hand(current(), WANTED.load(Ordering::Relaxed), auto), false);
 }
 
 /// A video in full screen lies on its side, however the phone is held, and
@@ -393,7 +408,7 @@ pub fn apply(ui: &AppWindow, on: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{chip, orientation, roll, IDENTITY};
+    use super::{by_hand, chip, orientation, roll, IDENTITY};
 
     #[test]
     fn matrix_of_st_accel_is_read() {
@@ -412,12 +427,17 @@ mod tests {
     #[test]
     fn sides_follow_the_mount_matrix() {
         // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
-        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
-        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true, false), Some(90));
+        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true, false), Some(270));
+        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true, false), Some(0));
         // no mount matrix: as on the Lumia 735
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
-        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false, false), Some(270));
+        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true, false), None);
+        // upside down: a tablet turns, a phone stays upright
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, true), Some(180));
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, false), Some(0));
+        // no matrix: y could point either way, a tablet stays upright
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, false, true), Some(0));
     }
 
     #[test]
@@ -427,5 +447,23 @@ mod tests {
         for (x, mounted) in [(-s, true), (s, false)] {
             assert!((roll(x, c, 0.0, mounted).unwrap() - 10.0).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn the_rotate_button_returns_to_upside_down() {
+        assert_eq!(by_hand(0, 0, true), 90);
+        assert_eq!(by_hand(90, 0, true), 0);
+        assert_eq!(by_hand(180, 180, true), 90);
+        assert_eq!(by_hand(90, 180, true), 180);
+        // auto-rotate off, with what the sensor stored while stopping
+        assert_eq!(by_hand(90, 180, false), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn proxy_bottom_up_turns_only_a_tablet() {
+        use crate::sensorproxy::rotation;
+        assert_eq!(rotation("bottom-up", true), Some(180));
+        assert_eq!(rotation("bottom-up", false), Some(0));
     }
 }
