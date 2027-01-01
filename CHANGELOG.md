@@ -5,7 +5,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 ## 0.6.49
 - Android apps the new way: Cheip Bridge opens each one by itself, on the whole screen, with the phone's own Back. Install from the Store or from an APK in Files, remove from the home like any other app
 - What Android apps need is downloaded with the first one. Apps made for Google's services may not work, and the first start of each app takes about half a minute
-- F-Droid and Aurora Store put the apps they install on the home. WhatsApp (from its own site) and Instagram Lite (from Google Play, through Aurora Store) are in the Store
+- F-Droid and Aurora Store put the apps they install on the home. Instagram Lite (from Google Play, through Aurora Store) is in the Store, and on 64-bit phones WhatsApp (from its own site)
 - Waydroid, the second Android system, is gone. Its apps and their data do not move over: what it left on the phone can be removed in Settings > Android apps
 - Lumia 830: Wi-Fi, microphones, sound in calls, light and distance sensor, and a modem that starts by itself with SIM and LTE. The cameras work with the build in its own folder
 - Lumia 735 and its family: two switches to try, SIM, calls and mobile data (Settings > Network) and Deep sleep (Settings > System). Both off until you turn them on

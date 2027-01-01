@@ -73,7 +73,7 @@ fn from_makers() -> Vec<App> {
         license: license.into(),
         ..Default::default()
     };
-    vec![
+    let all = vec![
         app(
             "com.whatsapp",
             "WhatsApp",
@@ -92,7 +92,9 @@ fn from_makers() -> Vec<App> {
             PLAY,
             "",
         ),
-    ]
+    ];
+    // WhatsApp's file for 32-bit processors still closes at its start
+    all.into_iter().filter(|a| !(cfg!(target_arch = "arm") && a.id == "com.whatsapp")).collect()
 }
 
 const WHATSAPP: &str = "https://www.whatsapp.com/android/?lang=en";
