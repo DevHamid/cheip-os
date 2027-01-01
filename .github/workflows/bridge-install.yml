@@ -39,3 +39,16 @@ jobs:
             sh /src/system/cheip-helper bridge del
             ! test -e /usr/bin/android-translation-layer
             echo "installed and removed"'
+      # a phone that had Bridge before 0.6.49 has the engine of Alpine's testing,
+      # named with a repository tag that goes away: the new one goes over it
+      - name: Over the engine of 0.6.48, 64 bits
+        run: |
+          A=${A:-aarch64}; P=${P:-linux/arm64}
+          docker run --rm --platform $P -e A=$A -v "$PWD:/src:ro" alpine:edge sh -euc '
+            echo "@cheip-bridge https://dl-cdn.alpinelinux.org/alpine/edge/testing" >> /etc/apk/repositories
+            apk update -q; apk add -q android-translation-layer@cheip-bridge; apk info -v | grep -E "translation|art_stand"; cat /etc/apk/world
+            install -Dm644 /src/system/bridge/$A.list /usr/share/cheip/bridge/$A.list
+            mkdir -p /var/lib/cheip /var/log
+            s=$(date +%s); timeout 900 sh /src/system/cheip-helper bridge add || echo "FAILED with $?"
+            echo "took $(( $(date +%s) - s )) s"; tail -n 60 /var/log/cheip-bridge.txt; cat /etc/apk/world
+            cmp /src/system/bridge/$A.list /var/lib/cheip/bridge.list'
