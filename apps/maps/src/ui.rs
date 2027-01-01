@@ -619,7 +619,9 @@ fn ask_route(ui: &Win, quiet: bool) {
                         refresh(&ui, false);
                     }
                     if m.get_navigating() {
-                        if let Some(me) = st().borrow().me {
+                        // out of the borrow before guide(), which writes there
+                        let me = st().borrow().me;
+                        if let Some(me) = me {
                             guide(&ui, me);
                         }
                     }
