@@ -169,7 +169,7 @@ fn play_uri(ui: &AppWindow, what: Now, uri: &str, local: Option<&Path>) {
     let ok = PLAYER.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_none() {
-            *p = Player::new(64, |_, _, _| {}).ok();
+            *p = Player::new(64, |_| {}).ok();
         }
         let Some(pl) = p.as_mut() else { return false };
         match local {

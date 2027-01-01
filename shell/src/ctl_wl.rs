@@ -1227,7 +1227,7 @@ pub fn key(ui: &AppWindow, t: &str) -> bool {
 
 /// App buffers as GL textures in the shell's own context (zero copy):
 /// EGL_EXT_image_dma_buf_import + GL_OES_EGL_image
-mod gpu {
+pub(crate) mod gpu {
     use std::cell::RefCell;
     use std::num::NonZeroU32;
     use std::os::fd::{AsRawFd, OwnedFd};
@@ -1258,7 +1258,7 @@ mod gpu {
         get_error: unsafe extern "C" fn() -> u32,
     }
 
-    fn sym(lib: &std::ffi::CStr, name: &std::ffi::CStr) -> usize {
+    pub(crate) fn sym(lib: &std::ffi::CStr, name: &std::ffi::CStr) -> usize {
         unsafe {
             let h = libc::dlopen(lib.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL);
             if h.is_null() {
