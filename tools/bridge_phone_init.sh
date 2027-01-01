@@ -3,7 +3,7 @@
 # the shell does, its first start included, and what it wrote is printed
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
-mkdir -p /dev/pts /dev/shm; mount -t devpts pts /dev/pts; mount -t tmpfs shm /dev/shm; mount -t tmpfs tmp /tmp; mount -t tmpfs run /run
+mount -o remount,rw /; mkdir -p /dev/pts /dev/shm; mount -t devpts pts /dev/pts; mount -t tmpfs shm /dev/shm; mount -t tmpfs tmp /tmp; mount -t tmpfs run /run
 chmod 1777 /tmp /dev/shm; chmod 666 /dev/null /dev/zero /dev/full /dev/random /dev/urandom /dev/tty /dev/ptmx; chmod 755 /dev /dev/pts; ls -la /dev/null; mount | grep ' /dev '; ip link set lo up 2>/dev/null
 modprobe zram 2>/dev/null && { echo 1400M > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0; echo 180 > /proc/sys/vm/swappiness; }
 echo 8192 > /proc/sys/vm/min_free_kbytes
