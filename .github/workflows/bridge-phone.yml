@@ -1,0 +1,31 @@
+# Android apps on a machine like the Lumia 735: see tools/bridge_phone_test.sh
+name: Bridge phone
+on:
+  push:
+    branches: ['round-*']
+    paths: [tools/bridge_phone_*.sh, .github/workflows/bridge-phone.yml]
+  workflow_dispatch:
+    inputs:
+      apps: { description: packages, default: 'org.fossify.gallery com.beemdevelopment.aegis org.schabi.newpipe' }
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine of system/bridge/armv7.list
+        run: |
+          docker run --rm --platform linux/arm/v7 alpine:edge true || { echo "::error::no 32-bit programs on this machine, run it again"; exit 1; }
+          mkdir -p out/armv7
+          while read -r sum name rest; do
+            curl -fsSL --retry 3 -o "out/armv7/$name" "https://github.com/$GITHUB_REPOSITORY/releases/download/bridge-engine/$name"
+            echo "$sum  out/armv7/$name" | sha256sum -c -
+          done < system/bridge/armv7.list
+          sudo apt-get update -q >/dev/null; sudo apt-get install -qy qemu-system-arm e2fsprogs >/dev/null
+      - name: Open them
+        env:
+          APPS: ${{ inputs.apps || 'org.fossify.gallery com.beemdevelopment.aegis org.schabi.newpipe' }}
+        run: bash tools/bridge_phone_test.sh $APPS

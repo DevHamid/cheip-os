@@ -44,7 +44,9 @@ for p in "$@"; do
 	mv /tmp/dl/$p/app.apk /home/cheip/bridge/$p/app.apk; chmod 644 /home/cheip/bridge/$p/app.apk
 done
 # WhatsApp from its own site, the way ctl_store.rs finds it. Not kept anywhere
+U=
 for ua in 'Mozilla/5.0 (compatible)' curl/8; do
+	[ -z "${NO_RUN:-}" ] || break
 	curl -sSL -A "$ua" -o /tmp/wa.html -w "whatsapp.com: %{http_code}, %{size_download} bytes\n" 'https://www.whatsapp.com/android/?lang=en' || true
 	U=$(sed 's/&amp;/\&/g; s#\\/#/#g; s/\\u0026/\&/g' /tmp/wa.html | tr "\"'" '\n\n' | grep -m1 -E '^https://[a-z0-9.-]+\.(whatsapp\.net|whatsapp\.com|fbcdn\.net)/[^?]*\.apk(\?|$)' || true)
 	[ -z "$U" ] || break
@@ -55,6 +57,8 @@ if [ -n "$U" ]; then
 else
 	echo "NONE com.whatsapp: no link in its page"
 fi
+# bridge_phone_test.sh: only the apps and the engine, they open elsewhere
+[ -z "${NO_RUN:-}" ] || exit 0
 cat > /home/cheip/run.sh <<'R'
 #!/bin/bash
 E=/usr/bin/android-translation-layer
