@@ -70,4 +70,3 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh
-      - tools/bridge/**
