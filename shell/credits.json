@@ -228,7 +228,7 @@
     },
     {
       "who": "vicentolabs",
-      "did": "Galaxy Tab S3 and realme Pad ports, Galaxy Tab S3 port, realme Pad camera, systemd in the interface package",
+      "did": "Galaxy Tab S3 and realme Pad ports, Galaxy Tab S3 port, realme Pad camera, systemd in the interface package, Redmi Note 8 Pro and Redmi 9C NFC ports",
       "apps": []
     },
     {
@@ -300,6 +300,16 @@
       "apps": [
         "camera"
       ]
+    },
+    {
+      "who": "darkonline",
+      "did": "Redmi Note 8 Pro: the Linux port it runs on, and its maintainer",
+      "apps": []
+    },
+    {
+      "who": "PedrinSEP",
+      "did": "Redmi Note 8 Pro work",
+      "apps": []
     }
   ]
 }

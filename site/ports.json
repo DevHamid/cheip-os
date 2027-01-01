@@ -1033,6 +1033,48 @@
    ]
   },
   {
+   "id": "xiaomi-begonia",
+   "name": "Xiaomi Redmi Note 8 Pro",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "darkonline",
+   "folder": "xiaomi-begonia",
+   "works": [
+    "display",
+    "wifi",
+    "bluetooth",
+    "flashlight",
+    "usb",
+    "storage",
+    "touch"
+   ],
+   "missing": [
+    "gpu",
+    "battery",
+    "charging",
+    "suspend",
+    "audio",
+    "headphone-jack",
+    "sensors",
+    "rotation",
+    "vibration",
+    "buttons",
+    "cpufreq",
+    "infrared",
+    "nfc",
+    "fm-radio",
+    "gps",
+    "modem",
+    "sms",
+    "mobile-data",
+    "calls",
+    "camera-rear",
+    "camera-front",
+    "fingerprint",
+    "video-decode"
+   ]
+  },
+  {
    "id": "xiaomi-beryllium",
    "name": "Xiaomi Poco F1",
    "maker": "Xiaomi",

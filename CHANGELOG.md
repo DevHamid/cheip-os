@@ -20,7 +20,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Maps: labels in the phone's language, and the position no longer gets lost between two apps. Radio: favourite stations
 - Mouse: the right button goes back, a click wakes the screen
 - Notifications and pop-ups in the phone's language. New: Indonesian
-- New ports in testing: Lumia 950 XL, Lumia 640 XL, Redmi 5A. Galaxy S8: a third of the power with the screen off
+- New ports in testing: Lumia 950 XL, Lumia 640 XL, Redmi 5A, Redmi Note 8 Pro, Redmi 9C NFC. Galaxy S8: a third of the power with the screen off
 
 ## 0.6.48
 - Quick settings grow down from under the status bar, which stays in its place: no second bar, no black panel, a round lower edge and the wallpaper's own colours
