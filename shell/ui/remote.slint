@@ -179,7 +179,7 @@ component Round inherits Rectangle {
     in property <color> ink: Theme.on-surface;
     border-radius: ta.pressed ? self.height * 0.3 : self.height / 2;
     background: ta.pressed ? root.fill.darker(0.12) : root.fill;
-    animate border-radius { duration: 300ms; easing: spring(0.35); }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
     Icon { d: root.icon; size: root.height * 0.42; tint: root.ink; }
     ta := TouchArea {
         pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }

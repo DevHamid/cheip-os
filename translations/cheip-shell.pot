@@ -594,7 +594,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:697
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:699
 msgid "Updating…"
 msgstr ""
 
@@ -1779,7 +1779,7 @@ msgid "Accessibility"
 msgstr ""
 
 #: shell/ui/settings.slint:519 shell/src/ctl_settings.rs:791
-msgid "Remove animations"
+msgid "Reduce animations"
 msgstr ""
 
 #: shell/ui/settings.slint:521
@@ -2262,7 +2262,7 @@ msgstr ""
 msgid "Cheip Bridge"
 msgstr ""
 
-#: shell/ui/settings.slint:949 shell/src/ctl_store.rs:574
+#: shell/ui/settings.slint:949 shell/src/ctl_store.rs:576
 msgid "Removing…"
 msgstr ""
 
@@ -3430,7 +3430,7 @@ msgstr ""
 msgid "Updates of Cheip OS, Android"
 msgstr ""
 
-#: shell/src/calendar.rs shell/src/controller.rs:3556 shell/src/ctl_store.rs:1044
+#: shell/src/calendar.rs shell/src/controller.rs:3555 shell/src/ctl_store.rs:1046
 msgid "App updates"
 msgstr ""
 
@@ -4222,7 +4222,7 @@ msgstr ""
 msgid "Installed, restart to finish"
 msgstr ""
 
-#: shell/src/controller.rs:2676 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
+#: shell/src/controller.rs:2676 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:495
 msgid "Downloading…"
 msgstr ""
 
@@ -4230,31 +4230,31 @@ msgstr ""
 msgid "Install failed, try again"
 msgstr ""
 
-#: shell/src/controller.rs:3033
+#: shell/src/controller.rs:3032
 msgid "Date and time set"
 msgstr ""
 
-#: shell/src/controller.rs:3033
+#: shell/src/controller.rs:3032
 msgid "Could not set the time"
 msgstr ""
 
-#: shell/src/controller.rs:3177
+#: shell/src/controller.rs:3176
 msgid "Tap Check to look for updates"
 msgstr ""
 
-#: shell/src/controller.rs:3371
+#: shell/src/controller.rs:3370
 msgid "Cheip Bridge could not be installed: check the connection"
 msgstr ""
 
-#: shell/src/controller.rs:3371
+#: shell/src/controller.rs:3370
 msgid "Could not remove Cheip Bridge"
 msgstr ""
 
-#: shell/src/controller.rs:4048
+#: shell/src/controller.rs:4047
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr ""
 
-#: shell/src/controller.rs:4048
+#: shell/src/controller.rs:4047
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr ""
 
@@ -4274,27 +4274,27 @@ msgstr ""
 msgid "Apps updated. The screen comes back in a moment"
 msgstr ""
 
-#: shell/src/controller.rs:2860
+#: shell/src/controller.rs:2859
 msgid "The screen comes back in a moment with the new size"
 msgstr ""
 
-#: shell/src/controller.rs:3392
+#: shell/src/controller.rs:3391
 msgid "Removing the old Android"
 msgstr ""
 
-#: shell/src/controller.rs:3395
+#: shell/src/controller.rs:3394
 msgid "The old Android is gone"
 msgstr ""
 
-#: shell/src/controller.rs:3655
+#: shell/src/controller.rs:3654
 msgid "Three at most: take one off first"
 msgstr ""
 
-#: shell/src/controller.rs:3710
+#: shell/src/controller.rs:3709
 msgid "Add the app from the Store first"
 msgstr ""
 
-#: shell/src/controller.rs:4028
+#: shell/src/controller.rs:4027
 msgid "Give the event a title"
 msgstr ""
 
@@ -4470,7 +4470,7 @@ msgstr ""
 msgid "Checking for updates"
 msgstr ""
 
-#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:955
+#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:957
 msgid "Updating with Cheip OS"
 msgstr ""
 
@@ -4538,7 +4538,7 @@ msgstr ""
 msgid "Downloading, %1"
 msgstr ""
 
-#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:639
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:641
 msgid "Downloading %1"
 msgstr ""
 
@@ -5234,8 +5234,8 @@ msgstr ""
 msgid "Sunset and sunrise where the Weather app shows you"
 msgstr ""
 
-#: shell/src/ctl_settings.rs:791 shell/src/ctl_settings.rs:791
-msgid "Instant transitions, smoother on this phone"
+#: shell/src/ctl_settings.rs:791
+msgid "Every movement takes half the time"
 msgstr ""
 
 #: shell/src/ctl_settings.rs:794
@@ -5834,123 +5834,123 @@ msgstr ""
 msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
 msgstr ""
 
-#: shell/src/ctl_store.rs:168
+#: shell/src/ctl_store.rs:170
 msgid "Waiting…"
 msgstr ""
 
-#: shell/src/ctl_store.rs:437
+#: shell/src/ctl_store.rs:439
 msgid "The Store needs the internet: connect to Wi-Fi"
 msgstr ""
 
-#: shell/src/ctl_store.rs:494
+#: shell/src/ctl_store.rs:496
 msgid "Installing %1"
 msgstr ""
 
-#: shell/src/ctl_store.rs:526
+#: shell/src/ctl_store.rs:528
 msgid "Installed. Find it on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:527 shell/src/ctl_store.rs:718
+#: shell/src/ctl_store.rs:529 shell/src/ctl_store.rs:720
 msgid "%1 installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:529
+#: shell/src/ctl_store.rs:531
 msgid "Install failed. Check the Wi-Fi and try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:530
+#: shell/src/ctl_store.rs:532
 msgid "%1: install failed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
 msgid "%1 removed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
 msgid "Couldn't remove %1, try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:575
+#: shell/src/ctl_store.rs:577
 msgid "Removing %1"
 msgstr ""
 
-#: shell/src/ctl_store.rs:612
+#: shell/src/ctl_store.rs:614
 msgid "Aurora Store first: then tap Install on %1 again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:669
+#: shell/src/ctl_store.rs:671
 msgid "Downloading %1 of %2"
 msgstr ""
 
-#: shell/src/ctl_store.rs:685
+#: shell/src/ctl_store.rs:687
 msgid "Download failed. Check the Wi-Fi and try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:686
+#: shell/src/ctl_store.rs:688
 msgid "%1: download failed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:687
+#: shell/src/ctl_store.rs:689
 msgid "Download failed, try again"
 msgstr ""
 
-#: shell/src/ctl_store.rs:692
+#: shell/src/ctl_store.rs:694
 msgid "Getting the phone ready for Android apps…"
 msgstr ""
 
-#: shell/src/ctl_store.rs:702
+#: shell/src/ctl_store.rs:704
 msgid "The download was not the app. Try again later"
 msgstr ""
 
-#: shell/src/ctl_store.rs:710
+#: shell/src/ctl_store.rs:712
 msgid "%1 was not installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:714
+#: shell/src/ctl_store.rs:716
 msgid "Updated"
 msgstr ""
 
-#: shell/src/ctl_store.rs:715
+#: shell/src/ctl_store.rs:717
 msgid "%1 updated"
 msgstr ""
 
-#: shell/src/ctl_store.rs:717
+#: shell/src/ctl_store.rs:719
 msgid "Installed. Tap Open in the Store or find it on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:854
+#: shell/src/ctl_store.rs:856
 msgid "Installed"
 msgstr ""
 
-#: shell/src/ctl_store.rs:854
+#: shell/src/ctl_store.rs:856
 msgid "Download failed: the app works anyway, try again later"
 msgstr ""
 
-#: shell/src/ctl_store.rs:883 shell/src/ctl_store.rs:911
+#: shell/src/ctl_store.rs:885 shell/src/ctl_store.rs:913
 msgid "%1 uninstalled. Get it again from the Store"
 msgstr ""
 
-#: shell/src/ctl_store.rs:883
+#: shell/src/ctl_store.rs:885
 msgid "%1 added to the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:911
+#: shell/src/ctl_store.rs:913
 msgid "%1 is back on the home screen"
 msgstr ""
 
-#: shell/src/ctl_store.rs:955
+#: shell/src/ctl_store.rs:957
 msgid "Downloading the update"
 msgstr ""
 
-#: shell/src/ctl_store.rs:1019
+#: shell/src/ctl_store.rs:1021
 msgid "Updating %1 apps, one at a time"
 msgstr ""
 
-#: shell/src/ctl_store.rs:1043
+#: shell/src/ctl_store.rs:1045
 msgid "%1 has an update. Tap to update"
 msgstr ""
 
-#: shell/src/ctl_store.rs:1043
+#: shell/src/ctl_store.rs:1045
 msgid "%1 apps can be updated: %2"
 msgstr ""
 

@@ -98,7 +98,7 @@ component GenRow inherits GroupItem {
     if root.item.kind == 5: Rectangle {
         x: parent.width - 48px; width: 24px; height: 24px; border-radius: 12px;
         border-width: 2px; border-color: root.item.on ? Theme.primary : Theme.on-surface-variant;
-        Rectangle { width: root.item.on ? 12px : 0px; height: self.width; border-radius: self.width / 2; background: Theme.primary; animate width { duration: 260ms; easing: spring(0.35); } }
+        Rectangle { width: root.item.on ? 12px : 0px; height: self.width; border-radius: self.width / 2; background: Theme.primary; animate width { duration: 260ms * Theme.pace; easing: spring(0.35); } }
     }
     if root.item.kind == 4: Slider {
         x: 16px; y: 46px; width: parent.width - 32px;
@@ -178,7 +178,7 @@ component RadioRow inherits GroupItem {
     Rectangle {
         x: parent.width - 48px; width: 24px; height: 24px; border-radius: 12px;
         border-width: 2px; border-color: root.on ? Theme.primary : Theme.on-surface-variant;
-        Rectangle { width: root.on ? 12px : 0px; height: self.width; border-radius: self.width / 2; background: Theme.primary; animate width { duration: 260ms; easing: spring(0.35); } }
+        Rectangle { width: root.on ? 12px : 0px; height: self.width; border-radius: self.width / 2; background: Theme.primary; animate width { duration: 260ms * Theme.pace; easing: spring(0.35); } }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -263,7 +263,7 @@ component StorageItem inherits GroupItem {
         Rectangle {
             x: 0; border-radius: 4px; background: StoragePalette.tint(root.item.hue);
             width: root.item.frac <= 0 ? 0px : max(8px, parent.width * min(1, root.item.frac / root.max-frac));
-            animate width { duration: 500ms; easing: Theme.ease; }
+            animate width { duration: 500ms * Theme.pace; easing: Theme.ease; }
         }
     }
     dl := Text {
@@ -516,7 +516,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { current: root.wide && root.entry == "sound"; first: true; icon: Sys.ringer == 0 ? Icons.speaker-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); hue: 2; label: @tr("Sound & vibration"); detail: (Sys.ringer == 0 ? @tr("Ring") : (Sys.ringer == 1 ? @tr("Vibrate") : @tr("Silent"))) + @tr(" · Volume ") + round(Sys.volume * 100) + "%"; clicked => { root.entry = "sound"; Settings.open-page("sound"); } }
                     MainRow { current: root.wide && root.entry == "display"; icon: Icons.brightness; hue: 2; label: @tr("Display & touch"); detail: @tr("Brightness, navigation, screen timeout"); clicked => { root.entry = "display"; Settings.open-page("display"); } }
                     MainRow { current: root.wide && root.entry == "style"; icon: Icons.palette-f; hue: 2; label: @tr("Wallpaper & home"); detail: @tr("Style, app names, widget, icons"); clicked => { root.entry = "style"; Settings.open-page("style"); } }
-                    MainRow { current: root.wide && root.entry == "a11y"; last: true; icon: Icons.a11y; hue: 2; label: @tr("Accessibility"); detail: @tr("Remove animations"); clicked => { root.entry = "a11y"; Settings.open-page("a11y"); } }
+                    MainRow { current: root.wide && root.entry == "a11y"; last: true; icon: Icons.a11y; hue: 2; label: @tr("Accessibility"); detail: @tr("Reduce animations"); clicked => { root.entry = "a11y"; Settings.open-page("a11y"); } }
                     Rectangle { height: 14px; }
                     MainRow { current: root.wide && root.entry == "security"; first: true; icon: Icons.lock-f; hue: 0; label: @tr("Security & lock screen"); detail: @tr("PIN, pattern, lock screen shortcuts"); clicked => { root.entry = "security"; Settings.open-page("security"); } }
                     MainRow { current: root.wide && root.entry == "accounts"; icon: Icons.account-f; hue: 0; label: @tr("Accounts"); detail: @tr("Calendars on a server"); clicked => { root.entry = "accounts"; Settings.open-page("accounts"); } }
@@ -575,7 +575,7 @@ export component SettingsApp inherits Rectangle {
         title: @tr("Internet");
         Rectangle {
             height: 72px; border-radius: 36px; background: Sys.wifi-on ? Theme.primary-container : Theme.container-high;
-            animate background { duration: 240ms; }
+            animate background { duration: 240ms * Theme.pace; }
             Text { x: 24px; height: parent.height; text: @tr("Use Wi-Fi"); color: Sys.wifi-on ? Theme.on-primary-container : Theme.on-surface; font-family: Theme.body; font-size: 19px; font-weight: 500; vertical-alignment: center; }
             Switch { x: parent.width - 76px; on: Sys.wifi-on; toggled(v) => { Sys.toggle("wifi"); if (v) { Settings.wifi-scan(); } } }
         }
@@ -595,8 +595,8 @@ export component SettingsApp inherits Rectangle {
             first: i == 0; last: i == Settings.networks.length - 1;
             height: !Sys.wifi-on ? 0px : root.pw-ssid == n.ssid ? 184px : 68px;
             opacity: Sys.wifi-on ? 1 : 0;
-            animate height { duration: 420ms; easing: spring(0.3); }
-            animate opacity { duration: 200ms; }
+            animate height { duration: 420ms * Theme.pace; easing: spring(0.3); }
+            animate opacity { duration: 200ms * Theme.pace; }
             clip: true;
             Rectangle {
                 x: 14px; y: 12px; width: 44px; height: 44px; border-radius: 22px;
@@ -641,8 +641,8 @@ export component SettingsApp inherits Rectangle {
                 property <bool> on: Sys.ringer == i;
                 border-radius: self.on ? 24px : (rm.pressed ? 14px : 18px);
                 background: self.on ? Theme.primary : Theme.container-high;
-                animate border-radius { duration: 360ms; easing: spring(0.3); }
-                animate background { duration: 200ms; }
+                animate border-radius { duration: 360ms * Theme.pace; easing: spring(0.3); }
+                animate background { duration: 200ms * Theme.pace; }
                 // icon and label centred in the tile, whatever its width
                 Icon { x: (parent.width - 24px) / 2; y: parent.height / 2 - 26px; d: m.ic; size: 24px; tint: Sys.ringer == i ? Theme.on-primary : Theme.on-surface-variant; }
                 Text { x: 4px; y: parent.height / 2 + 4px; width: parent.width - 8px; text: m.t; horizontal-alignment: center; overflow: elide; color: Sys.ringer == i ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
@@ -780,14 +780,14 @@ export component SettingsApp inherits Rectangle {
                 Rectangle {
                     x: 0; width: parent.width * max(0, Sys.battery) / 100; border-radius: 8px;
                     background: Sys.charging ? Theme.primary : Sys.battery <= Sys.low-warn ? Theme.error : Sys.eco-on ? Theme.tertiary : Theme.primary;
-                    animate width { duration: 600ms; easing: Theme.ease; }
+                    animate width { duration: 600ms * Theme.pace; easing: Theme.ease; }
                 }
             }
         }
         Header { text: @tr("Since last charge"); }
         GroupItem {
             first: true; last: true; height: 84px + max(1, Sys.bat-apps.length) * 52px;
-            Text { x: 20px; y: 14px; width: parent.width - 40px; height: 48px; opacity: Sys.bat-ready ? 1 : 0; animate opacity { duration: 260ms; } text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; wrap: word-wrap; vertical-alignment: top; }
+            Text { x: 20px; y: 14px; width: parent.width - 40px; height: 48px; opacity: Sys.bat-ready ? 1 : 0; animate opacity { duration: 260ms * Theme.pace; } text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; wrap: word-wrap; vertical-alignment: top; }
             // loading: a turning wheel, then the list fades in
             if !Sys.bat-ready: Rectangle {
                 x: (parent.width - 32px) / 2; y: 90px; width: 32px; height: 32px;
@@ -796,7 +796,7 @@ export component SettingsApp inherits Rectangle {
             if Sys.bat-ready && Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: Sys.tablet ? @tr("Use the tablet on battery for a while to see the apps here") : @tr("Use the phone on battery for a while to see the apps here"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
             for b[i] in Sys.bat-apps: Rectangle {
                 opacity: Sys.bat-ready ? 1 : 0;
-                animate opacity { duration: 300ms; delay: i * 40ms; }
+                animate opacity { duration: 300ms * Theme.pace; delay: i * 40ms * Theme.pace; }
                 x: 16px; y: 74px + i * 52px; width: parent.width - 32px; height: 46px;
                 Rectangle {
                     x: 0; width: 36px; height: 36px; y: 5px; border-radius: 18px; background: Theme.primary-container;
@@ -1001,7 +1001,7 @@ export component SettingsApp inherits Rectangle {
                 background: Theme.primary.with-alpha(0.2);
                 Rectangle {
                     x: 0; width: parent.width * max(0.03, Sys.update-progress); border-radius: 4px; background: Theme.primary;
-                    animate width { duration: 250ms; }
+                    animate width { duration: 250ms * Theme.pace; }
                 }
             }
         }
@@ -1196,7 +1196,7 @@ export component SettingsApp inherits Rectangle {
                 x: 4px + i * (parent.tw + 8px); y: 4px; width: parent.tw; height: Sys.tablet ? 84px : 124px;
                 border-radius: i == Style.wallpaper ? 28px : 16px; clip: true;
                 border-width: i == Style.wallpaper ? 3px : 0px; border-color: Theme.primary;
-                animate border-radius { duration: 380ms; easing: spring(0.3); }
+                animate border-radius { duration: 380ms * Theme.pace; easing: spring(0.3); }
                 Image { width: parent.width; height: parent.height; source: w; image-fit: cover; }
                 TouchArea { clicked => { Style.set-wallpaper(i); } }
             }
@@ -1208,7 +1208,7 @@ export component SettingsApp inherits Rectangle {
                 x: 4px + i * 76px; y: 4px; width: 68px; height: 68px;
                 border-radius: s.selected ? 22px : 34px;
                 background: Theme.container-high;
-                animate border-radius { duration: 380ms; easing: spring(0.3); }
+                animate border-radius { duration: 380ms * Theme.pace; easing: spring(0.3); }
                 Rectangle {
                     width: 52px; height: 52px; border-radius: 26px; clip: true;
                     Rectangle { x: 0; y: 0; width: 52px; height: 26px; background: s.primary; }
@@ -1251,12 +1251,12 @@ export component SettingsApp inherits Rectangle {
             for sh[i] in [Shapes.circle, Shapes.squircle, Shapes.cookie, Shapes.clover, Shapes.sunny]: Rectangle {
                 border-radius: 20px;
                 background: Style.icon-shape == i ? Theme.secondary-container : Theme.container-high;
-                animate background { duration: 200ms; }
+                animate background { duration: 200ms * Theme.pace; }
                 Path {
                     width: 40px; height: 40px; commands: sh; viewbox-width: 100; viewbox-height: 100;
                     fill: Style.icon-shape == i ? Theme.primary : Theme.on-surface-variant;
                     transform-rotation: Style.icon-shape == i ? 0deg : -30deg;
-                    animate transform-rotation { duration: 500ms; easing: spring(0.4); }
+                    animate transform-rotation { duration: 500ms * Theme.pace; easing: spring(0.4); }
                 }
                 TouchArea { clicked => { Style.set-icon-shape(i); } }
             }
@@ -1285,14 +1285,14 @@ export component SettingsApp inherits Rectangle {
     // Phone and Messages always stay (calls and messages arrive)
     Rectangle {
         background: #000000.with-alpha(Sys.standby-sheet ? 0.5 : 0);
-        animate background { duration: 200ms; }
+        animate background { duration: 200ms * Theme.pace; }
         visible: Sys.standby-sheet || self.background.alpha > 0.01;
         TouchArea { clicked => { Sys.standby-sheet = false; } }
     }
     Rectangle {
         property <length> sh: min(root.height * 0.8, 150px + Sys.standby-apps.length * 56px);
         y: Sys.standby-sheet ? root.height - self.sh : root.height + 8px;
-        animate y { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+        animate y { duration: 340ms * Theme.pace; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
         visible: self.y < root.height;
         height: self.sh; width: root.width;
         border-top-left-radius: 28px; border-top-right-radius: 28px;
@@ -1376,14 +1376,14 @@ export component SettingsApp inherits Rectangle {
     // Choice sheet: the options of a list row, the current one marked
     Rectangle {
         background: #000000.with-alpha(Settings.choice-open ? 0.45 : 0);
-        animate background { duration: 200ms; }
+        animate background { duration: 200ms * Theme.pace; }
         visible: Settings.choice-open || self.background.alpha > 0.01;
         TouchArea { clicked => { Settings.choice-open = false; } }
     }
     Rectangle {
         property <length> sh: min(root.height * 0.75, 96px + Settings.choice-items.length * 56px);
         y: Settings.choice-open ? root.height - self.sh : root.height + 8px;
-        animate y { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+        animate y { duration: 340ms * Theme.pace; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
         visible: self.y < root.height;
         height: self.sh; width: root.width;
         border-top-left-radius: 28px; border-top-right-radius: 28px;

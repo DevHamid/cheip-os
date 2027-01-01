@@ -788,7 +788,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             ("Night Light".into(), v)
         }
         "a11y" => ("Accessibility".into(), vec![
-            sw("p:noanim", "Remove animations", crate::system::dev_str("Instant transitions, smoother on this phone"), pb(st, "noanim", false)),
+            sw("p:noanim", "Reduce animations", "Every movement takes half the time", pb(st, "noanim", false)),
         ]),
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
@@ -1795,7 +1795,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     crate::controller::set_h24(on);
                 }
                 if k == "noanim" {
-                    crate::controller::set_lite_pref(&ui, on);
+                    crate::controller::set_reduce_animations(&ui, on);
                 }
                 if k == "labels" {
                     ui.global::<Style>().set_labels(on);

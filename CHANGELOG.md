@@ -15,6 +15,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 - An app that starts to play pauses the one that was playing, and music moves to headphones that connect
 - A video goes on in a small window when you leave its app
 - Files: send and receive with Bluetooth, and a video uses the phone's video chip where there is one
+- Reduce animations (Settings > Accessibility) makes every movement take half the time. Before it took some of them away
 - Battery: stop charging at 80, 85, 90 or 95 percent, on phones whose charger can (Settings > Battery)
 - A tablet turns upside down too. Maps no longer closes when a new way is found while driving
 - Bluetooth: headphones pair and connect sooner, half the slider is half their volume, and the Browser plays on them too

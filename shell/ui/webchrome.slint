@@ -24,7 +24,7 @@ export component WebBar inherits Rectangle {
     Rectangle {
         x: 0; y: 0; height: 2px; width: parent.width * (WebG.loading ? max(0.05, WebG.progress) : 0);
         background: Theme.primary;
-        animate width { duration: 250ms; easing: Theme.ease; }
+        animate width { duration: 250ms * Theme.pace; easing: Theme.ease; }
     }
     BarButton { x: 4px; y: 8px; icon: Icons.back; enabled: WebG.can-back; clicked => { WebG.back(); } }
     // the address pill
@@ -114,7 +114,7 @@ export component WebTop inherits Rectangle {
         Rectangle {
             x: 0; y: parent.height - 2px; height: 2px; width: parent.width * (WebG.loading ? max(0.05, WebG.progress) : 0);
             background: Theme.primary;
-            animate width { duration: 250ms; easing: Theme.ease; }
+            animate width { duration: 250ms * Theme.pace; easing: Theme.ease; }
         }
     }
 }

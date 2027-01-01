@@ -594,7 +594,7 @@ msgstr "Nessuna anteprima per questo tipo di file"
 msgid "Open"
 msgstr "Apri"
 
-#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:697
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:699
 msgid "Updating…"
 msgstr "Aggiornamento…"
 
@@ -1779,8 +1779,8 @@ msgid "Accessibility"
 msgstr "Accessibilità"
 
 #: shell/ui/settings.slint:519 shell/src/ctl_settings.rs:791
-msgid "Remove animations"
-msgstr "Togli le animazioni"
+msgid "Reduce animations"
+msgstr "Riduci animazioni"
 
 #: shell/ui/settings.slint:521
 msgid "Security & lock screen"
@@ -2262,7 +2262,7 @@ msgstr "{} di {} MB in uso"
 msgid "Cheip Bridge"
 msgstr "Cheip Bridge"
 
-#: shell/ui/settings.slint:949 shell/src/ctl_store.rs:574
+#: shell/ui/settings.slint:949 shell/src/ctl_store.rs:576
 msgid "Removing…"
 msgstr "Rimozione…"
 
@@ -3430,7 +3430,7 @@ msgstr "Sistema e aggiornamenti"
 msgid "Updates of Cheip OS, Android"
 msgstr "Aggiornamenti di Cheip OS, Android"
 
-#: shell/src/calendar.rs shell/src/controller.rs:3556 shell/src/ctl_store.rs:1044
+#: shell/src/calendar.rs shell/src/controller.rs:3555 shell/src/ctl_store.rs:1046
 msgid "App updates"
 msgstr "Aggiornamenti delle app"
 
@@ -4222,7 +4222,7 @@ msgstr "Server non raggiungibile"
 msgid "Installed, restart to finish"
 msgstr "Installato, riavvia per finire"
 
-#: shell/src/controller.rs:2676 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
+#: shell/src/controller.rs:2676 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:495
 msgid "Downloading…"
 msgstr "Download…"
 
@@ -4230,31 +4230,31 @@ msgstr "Download…"
 msgid "Install failed, try again"
 msgstr "Installazione non riuscita, riprova"
 
-#: shell/src/controller.rs:3033
+#: shell/src/controller.rs:3032
 msgid "Date and time set"
 msgstr "Data e ora impostate"
 
-#: shell/src/controller.rs:3033
+#: shell/src/controller.rs:3032
 msgid "Could not set the time"
 msgstr "Non è stato possibile impostare l'ora"
 
-#: shell/src/controller.rs:3177
+#: shell/src/controller.rs:3176
 msgid "Tap Check to look for updates"
 msgstr "Tocca Controlla per cercare aggiornamenti"
 
-#: shell/src/controller.rs:3371
+#: shell/src/controller.rs:3370
 msgid "Cheip Bridge could not be installed: check the connection"
 msgstr "Non è stato possibile installare Cheip Bridge: controlla la connessione"
 
-#: shell/src/controller.rs:3371
+#: shell/src/controller.rs:3370
 msgid "Could not remove Cheip Bridge"
 msgstr "Non è stato possibile rimuovere Cheip Bridge"
 
-#: shell/src/controller.rs:4048
+#: shell/src/controller.rs:4047
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr "Il calendario di un account mostra solo gli ultimi 90 giorni. L'evento resta su questo telefono"
 
-#: shell/src/controller.rs:4048
+#: shell/src/controller.rs:4047
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr "Questo calendario non si può più modificare. L'evento resta su questo telefono"
 
@@ -4274,27 +4274,27 @@ msgstr "In carica: risparmio energetico spento"
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "App aggiornate. Lo schermo torna tra un attimo"
 
-#: shell/src/controller.rs:2860
+#: shell/src/controller.rs:2859
 msgid "The screen comes back in a moment with the new size"
 msgstr "Lo schermo torna tra un attimo con la nuova dimensione"
 
-#: shell/src/controller.rs:3392
+#: shell/src/controller.rs:3391
 msgid "Removing the old Android"
 msgstr "Elimino il vecchio Android"
 
-#: shell/src/controller.rs:3395
+#: shell/src/controller.rs:3394
 msgid "The old Android is gone"
 msgstr "Il vecchio Android non c'è più"
 
-#: shell/src/controller.rs:3655
+#: shell/src/controller.rs:3654
 msgid "Three at most: take one off first"
 msgstr "Al massimo tre: prima togline una"
 
-#: shell/src/controller.rs:3710
+#: shell/src/controller.rs:3709
 msgid "Add the app from the Store first"
 msgstr "Prima aggiungi l'app dallo Store"
 
-#: shell/src/controller.rs:4028
+#: shell/src/controller.rs:4027
 msgid "Give the event a title"
 msgstr "Dai un titolo all'evento"
 
@@ -4470,7 +4470,7 @@ msgstr "Cerco le canzoni"
 msgid "Checking for updates"
 msgstr "Cerco aggiornamenti"
 
-#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:955
+#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:957
 msgid "Updating with Cheip OS"
 msgstr "Si aggiorna con Cheip OS"
 
@@ -4538,7 +4538,7 @@ msgstr "%1 è in %2"
 msgid "Downloading, %1"
 msgstr "Download in corso, %1"
 
-#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:639
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:641
 msgid "Downloading %1"
 msgstr "Scarico %1"
 
@@ -5234,9 +5234,9 @@ msgstr "Si accende da sola"
 msgid "Sunset and sunrise where the Weather app shows you"
 msgstr "Tramonto e alba del luogo mostrato nell'app Meteo"
 
-#: shell/src/ctl_settings.rs:791 shell/src/ctl_settings.rs:791
-msgid "Instant transitions, smoother on this phone"
-msgstr "Passaggi istantanei, più fluido su questo telefono"
+#: shell/src/ctl_settings.rs:791
+msgid "Every movement takes half the time"
+msgstr "Ogni movimento dura la metà"
 
 #: shell/src/ctl_settings.rs:794
 msgid "Device unlock"
@@ -5834,123 +5834,123 @@ msgstr "Da Google Play, tramite Aurora Store"
 msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
 msgstr "Instagram la dà solo su Google Play: Aurora Store, gratis e senza account Google, la prende da lì. Installa apre la sua pagina in Aurora Store: tocca Installa anche lì e l'app arriva nella home."
 
-#: shell/src/ctl_store.rs:168
+#: shell/src/ctl_store.rs:170
 msgid "Waiting…"
 msgstr "In attesa…"
 
-#: shell/src/ctl_store.rs:437
+#: shell/src/ctl_store.rs:439
 msgid "The Store needs the internet: connect to Wi-Fi"
 msgstr "Lo Store ha bisogno di internet: collegati al Wi-Fi"
 
-#: shell/src/ctl_store.rs:494
+#: shell/src/ctl_store.rs:496
 msgid "Installing %1"
 msgstr "Installo %1"
 
-#: shell/src/ctl_store.rs:526
+#: shell/src/ctl_store.rs:528
 msgid "Installed. Find it on the home screen"
 msgstr "Installata. La trovi nella home"
 
-#: shell/src/ctl_store.rs:527 shell/src/ctl_store.rs:718
+#: shell/src/ctl_store.rs:529 shell/src/ctl_store.rs:720
 msgid "%1 installed"
 msgstr "%1 installata"
 
-#: shell/src/ctl_store.rs:529
+#: shell/src/ctl_store.rs:531
 msgid "Install failed. Check the Wi-Fi and try again"
 msgstr "Installazione non riuscita. Controlla il Wi-Fi e riprova"
 
-#: shell/src/ctl_store.rs:530
+#: shell/src/ctl_store.rs:532
 msgid "%1: install failed"
 msgstr "%1: installazione non riuscita"
 
-#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
 msgid "%1 removed"
 msgstr "%1 rimossa"
 
-#: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
 msgid "Couldn't remove %1, try again"
 msgstr "Non è stato possibile rimuovere %1, riprova"
 
-#: shell/src/ctl_store.rs:575
+#: shell/src/ctl_store.rs:577
 msgid "Removing %1"
 msgstr "Rimuovo %1"
 
-#: shell/src/ctl_store.rs:612
+#: shell/src/ctl_store.rs:614
 msgid "Aurora Store first: then tap Install on %1 again"
 msgstr "Prima serve Aurora Store: poi tocca di nuovo Installa su %1"
 
-#: shell/src/ctl_store.rs:669
+#: shell/src/ctl_store.rs:671
 msgid "Downloading %1 of %2"
 msgstr "Scaricati %1 di %2"
 
-#: shell/src/ctl_store.rs:685
+#: shell/src/ctl_store.rs:687
 msgid "Download failed. Check the Wi-Fi and try again"
 msgstr "Download non riuscito. Controlla il Wi-Fi e riprova"
 
-#: shell/src/ctl_store.rs:686
+#: shell/src/ctl_store.rs:688
 msgid "%1: download failed"
 msgstr "%1: download non riuscito"
 
-#: shell/src/ctl_store.rs:687
+#: shell/src/ctl_store.rs:689
 msgid "Download failed, try again"
 msgstr "Download non riuscito, riprova"
 
-#: shell/src/ctl_store.rs:692
+#: shell/src/ctl_store.rs:694
 msgid "Getting the phone ready for Android apps…"
 msgstr "Preparo il telefono per le app Android…"
 
-#: shell/src/ctl_store.rs:702
+#: shell/src/ctl_store.rs:704
 msgid "The download was not the app. Try again later"
 msgstr "Il file scaricato non era l'app. Riprova più tardi"
 
-#: shell/src/ctl_store.rs:710
+#: shell/src/ctl_store.rs:712
 msgid "%1 was not installed"
 msgstr "%1 non è stata installata"
 
-#: shell/src/ctl_store.rs:714
+#: shell/src/ctl_store.rs:716
 msgid "Updated"
 msgstr "Aggiornata"
 
-#: shell/src/ctl_store.rs:715
+#: shell/src/ctl_store.rs:717
 msgid "%1 updated"
 msgstr "%1 aggiornata"
 
-#: shell/src/ctl_store.rs:717
+#: shell/src/ctl_store.rs:719
 msgid "Installed. Tap Open in the Store or find it on the home screen"
 msgstr "Installata. Tocca Apri nello Store o cercala nella home"
 
-#: shell/src/ctl_store.rs:854
+#: shell/src/ctl_store.rs:856
 msgid "Installed"
 msgstr "Installata"
 
-#: shell/src/ctl_store.rs:854
+#: shell/src/ctl_store.rs:856
 msgid "Download failed: the app works anyway, try again later"
 msgstr "Download non riuscito: l'app funziona lo stesso, riprova più tardi"
 
-#: shell/src/ctl_store.rs:883 shell/src/ctl_store.rs:911
+#: shell/src/ctl_store.rs:885 shell/src/ctl_store.rs:913
 msgid "%1 uninstalled. Get it again from the Store"
 msgstr "%1 disinstallata. La ritrovi nello Store"
 
-#: shell/src/ctl_store.rs:883
+#: shell/src/ctl_store.rs:885
 msgid "%1 added to the home screen"
 msgstr "%1 aggiunta alla home"
 
-#: shell/src/ctl_store.rs:911
+#: shell/src/ctl_store.rs:913
 msgid "%1 is back on the home screen"
 msgstr "%1 è di nuovo nella home"
 
-#: shell/src/ctl_store.rs:955
+#: shell/src/ctl_store.rs:957
 msgid "Downloading the update"
 msgstr "Scarico l'aggiornamento"
 
-#: shell/src/ctl_store.rs:1019
+#: shell/src/ctl_store.rs:1021
 msgid "Updating %1 apps, one at a time"
 msgstr "Aggiorno %1 app, una alla volta"
 
-#: shell/src/ctl_store.rs:1043
+#: shell/src/ctl_store.rs:1045
 msgid "%1 has an update. Tap to update"
 msgstr "%1 ha un aggiornamento. Tocca per aggiornare"
 
-#: shell/src/ctl_store.rs:1043
+#: shell/src/ctl_store.rs:1045
 msgid "%1 apps can be updated: %2"
 msgstr "%1 app da aggiornare: %2"
 

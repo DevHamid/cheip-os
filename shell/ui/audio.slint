@@ -116,7 +116,7 @@ export component NowFull inherits Rectangle {
         Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: pv.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
             Icon { d: Icons.prev; size: 28px; tint: Theme.on-surface; } pv := TouchArea { clicked => { Audio.prev(); } } }
         Rectangle { width: 88px; height: 88px; border-radius: Audio.playing ? 28px : 44px; background: bp.pressed ? Theme.primary.darker(0.15) : Theme.primary;
-            animate border-radius { duration: 350ms; easing: spring(0.3); }
+            animate border-radius { duration: 350ms * Theme.pace; easing: spring(0.3); }
             Icon { d: Audio.playing ? Icons.pause : Icons.play; size: 40px; tint: Theme.on-primary; } bp := TouchArea { clicked => { Audio.toggle(); } } }
         Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: nn.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
             Icon { d: Icons.next; size: 28px; tint: Theme.on-surface; } nn := TouchArea { clicked => { Audio.next(); } } }
@@ -170,7 +170,7 @@ export component MusicApp inherits Rectangle {
         Rectangle {
             x: (parent.width - 170px) / 2; y: 372px; width: 170px; height: 52px; border-radius: lg.pressed ? 18px : 26px;
             background: lg.pressed ? Theme.primary.darker(0.1) : Theme.primary;
-            animate border-radius { duration: 200ms; easing: spring(0.4); }
+            animate border-radius { duration: 200ms * Theme.pace; easing: spring(0.4); }
             HorizontalLayout { alignment: center; spacing: 8px;
                 Icon { d: Icons.refresh; size: 20px; tint: Theme.on-primary; y: 16px; }
                 Text { text: @tr("Look again"); color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; vertical-alignment: center; } }

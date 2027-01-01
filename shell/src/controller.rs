@@ -2797,11 +2797,10 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
     }
 }
 
-/// Lite rendering: forced on with software rendering, or chosen in Accessibility
-pub fn set_lite_pref(ui: &AppWindow, on: bool) {
-    let software = std::env::var("SLINT_BACKEND").map(|b| b.contains("software")).unwrap_or(false)
-        || std::env::var("CHEIP_RENDERER").map(|r| r == "software").unwrap_or(false);
-    ui.global::<Theme>().set_lite(on || software);
+/// Settings > Accessibility > Reduce animations: each in half its time, none
+/// taken away
+pub fn set_reduce_animations(ui: &AppWindow, on: bool) {
+    ui.global::<Theme>().set_pace(if on { 0.5 } else { 1.0 });
 }
 
 /// Display size: small, default, large. A step of this screen's own scale
@@ -4263,7 +4262,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let timeout = s.store.data.prefs.get("screen_timeout").and_then(|v| v.parse().ok()).unwrap_or(1);
         ui.global::<Sys>().set_screen_timeout(timeout);
         if s.store.data.prefs.get("noanim").map(|v| v == "1").unwrap_or(false) {
-            set_lite_pref(ui, true);
+            set_reduce_animations(ui, true);
         }
         ui.global::<Style>().set_labels(s.store.data.prefs.get("labels").map(|v| v == "1").unwrap_or(false));
         // Battery Saver as the system left it (it survives a reboot)

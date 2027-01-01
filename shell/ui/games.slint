@@ -46,7 +46,7 @@ export component TwentyApp inherits Rectangle {
         x: root.land ? root.rx : root.width - 64px - 2 * 82px + 6px; width: 76px; horizontal-alignment: center;
         y: (Games.tw-gain-gen > 0 ? 92px : 104px) + (root.land ? 66px : 0px);
         opacity: Games.tw-gain-gen > 0 ? 1 : 0;
-        animate y, opacity { duration: 260ms; easing: ease-out; }
+        animate y, opacity { duration: 260ms * Theme.pace; easing: ease-out; }
         text: "+" + Games.tw-gain; color: Theme.primary; font-family: Theme.display; font-size: 18px; font-weight: 700;
     }
     AppGear { x: root.width - 54px; y: 40px; app: "2048"; }
@@ -68,13 +68,13 @@ export component TwentyApp inherits Rectangle {
         // the tiles slide to their place, merged ones pop, new ones grow
         for t in Games.tw: Rectangle {
             x: root.gap + t.c * (root.ts + root.gap); y: root.gap + t.r * (root.ts + root.gap);
-            animate x, y { duration: 115ms; easing: ease-out; }
+            animate x, y { duration: 115ms * Theme.pace; easing: ease-out; }
             width: root.ts; height: root.ts; border-radius: 16px;
             visible: t.v > 0;
             opacity: t.show ? 1 : 0;
-            animate opacity { duration: 90ms; delay: 70ms; }
+            animate opacity { duration: 90ms * Theme.pace; delay: 70ms * Theme.pace; }
             transform-scale: t.fresh ? 0.1 : t.pop ? 1.14 : 1;
-            animate transform-scale { duration: 140ms; easing: ease-out; }
+            animate transform-scale { duration: 140ms * Theme.pace; easing: ease-out; }
             background: t.v == 2 ? Theme.surface-bright
                 : t.v == 4 ? Theme.secondary-container
                 : t.v == 8 ? Theme.tertiary-container
@@ -154,7 +154,7 @@ export component TowerApp inherits Rectangle {
     property <length> ground: root.height - (root.land ? 40px : 170px);
     // the view follows the tower up
     property <float> cam: max(0, Games.tower-score - (root.land ? max(3, floor((root.ground - 100px) / root.bh)) : 7));
-    animate cam { duration: 380ms; easing: ease-out; }
+    animate cam { duration: 380ms * Theme.pace; easing: ease-out; }
     pure function level-y(l: int) -> length { return root.ground - (l + 1) * root.bh + root.cam * root.bh; }
 
     TouchArea {
@@ -170,15 +170,15 @@ export component TowerApp inherits Rectangle {
             x: Games.tower-cur.x * root.u - 4px; width: Games.tower-cur.w * root.u + 8px; height: root.bh + 8px;
             border-radius: 6px; border-width: 3px; border-color: #ffffff;
             opacity: Games.tower-perfect-gen > 0 ? 0.9 : 0;
-            animate opacity { duration: 320ms; }
+            animate opacity { duration: 320ms * Theme.pace; }
         }
         // the cut-off piece falls
         if Games.tower-cut-show: TowerPiece {
             b: Games.tower-cut; u: root.u; bh: root.bh;
             y: root.level-y(Games.tower-cut.level) + (Games.tower-cut-fall ? 460px : 0px);
             opacity: Games.tower-cut-fall ? 0 : 1;
-            animate y { duration: 700ms; easing: ease-in; }
-            animate opacity { duration: 700ms; easing: ease-in; }
+            animate y { duration: 700ms * Theme.pace; easing: ease-in; }
+            animate opacity { duration: 700ms * Theme.pace; easing: ease-in; }
         }
     }
     StatusBar { y: 0; width: parent.width; }
