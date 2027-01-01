@@ -145,7 +145,7 @@
     },
     {
       "who": "Ydnerr",
-      "did": "Xiaomi Redmi 4A port, player card for the music of every app, Android's windows, notification light, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, Skia on 64-bit phones, sound and background fixes, full screen for apps and videos that keep the screen on, builds with the new compiler, music that pauses when another app plays, videos in a small window, files sent with Bluetooth, headphones that pair and connect sooner, Indonesian, Android apps in the phone's language",
+      "did": "Xiaomi Redmi 4A port with Wi-Fi and GPS, player card for the music of every app, Android's windows, notification light, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, Skia on 64-bit phones, sound and background fixes, full screen for apps and videos that keep the screen on, builds with the new compiler, music that pauses when another app plays, videos in a small window, files sent and received with Bluetooth, headphones that pair and connect sooner, Indonesian, Android apps in the phone's language",
       "apps": [
         "code",
         "files"
@@ -296,9 +296,11 @@
     },
     {
       "who": "felipecrs",
-      "did": "Auto-rotate with the sensor's own orientation, preview of small camera sensors",
+      "did": "Auto-rotate with the sensor's own orientation, tablets that turn upside down too, battery protection, video drawn by the graphics chip, preview of small camera sensors",
       "apps": [
-        "camera"
+        "camera",
+        "files",
+        "settings"
       ]
     },
     {
@@ -309,6 +311,11 @@
     {
       "who": "PedrinSEP",
       "did": "Redmi Note 8 Pro work",
+      "apps": []
+    },
+    {
+      "who": "jeffreylai-999",
+      "did": "OnePlus 5T port",
       "apps": []
     }
   ]

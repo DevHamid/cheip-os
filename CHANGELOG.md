@@ -14,13 +14,15 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Phone: the call screen closes in time. Messages: a received text is stored once. The signal comes back after flight mode
 - An app that starts to play pauses the one that was playing, and music moves to headphones that connect
 - A video goes on in a small window when you leave its app
-- Files: send with Bluetooth
+- Files: send and receive with Bluetooth, and a video uses the phone's video chip where there is one
+- Battery: stop charging at 80, 85, 90 or 95 percent, on phones whose charger can (Settings > Battery)
+- A tablet turns upside down too. Maps no longer closes when a new way is found while driving
 - Bluetooth: headphones pair and connect sooner, half the slider is half their volume, and the Browser plays on them too
 - A black style with the wallpaper's colours (Settings > Wallpaper & home)
 - Maps: labels in the phone's language, and the position no longer gets lost between two apps. Radio: favourite stations
 - Mouse: the right button goes back, a click wakes the screen
 - Notifications and pop-ups in the phone's language. New: Indonesian
-- New ports in testing: Lumia 950 XL, Lumia 640 XL, Redmi 5A, Redmi Note 8 Pro, Redmi 9C NFC. Galaxy S8: a third of the power with the screen off
+- New ports in testing: Lumia 950 XL, Lumia 640 XL, Redmi 5A, Redmi Note 8 Pro, Redmi 9C NFC, OnePlus 5T. Redmi 4A: Wi-Fi and GPS. Galaxy S8: a third of the power with the screen off
 
 ## 0.6.48
 - Quick settings grow down from under the status bar, which stays in its place: no second bar, no black panel, a round lower edge and the wallpaper's own colours
