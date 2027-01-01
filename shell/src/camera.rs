@@ -3,7 +3,8 @@
 //! turned on the board), the picture is turned upright here before it goes
 //! to the interface, to the photo or to the video file.
 //!
-//! Preview: 1280x960 frames, turned, to an appsink in RGBA.
+//! Preview: 1280x960 frames (less from a smaller sensor), turned, to an
+//! appsink in RGBA.
 //! Photo: the preview stops, the camera runs once more at the sensor's full
 //! size for a few frames (the exposure settles), the last one is saved as
 //! JPEG in ~/Pictures.
@@ -316,6 +317,16 @@ fn max_size(_dev: &Path) -> Option<(u32, u32)> {
     None
 }
 
+/// The preview's size: 1280x960, or what a smaller sensor gives (the software
+/// ISP leaves a few columns out at the edge, and scales nothing up)
+#[cfg(any(feature = "native", test))]
+fn preview_size((w, h): (u32, u32)) -> (u32, u32) {
+    if w == 0 {
+        return (1280, 960);
+    }
+    (((w - 8) & !3).min(1280), (h & !1).min(960))
+}
+
 /// videoflip method for `deg` clockwise, then a left-right mirror
 pub fn flip_method(deg: u32, mirror: bool) -> &'static str {
     match (deg % 360, mirror) {
@@ -539,7 +550,9 @@ mod real {
             let pipe = gst::Pipeline::new();
             let src = source(cam)?;
             let caps = make("capsfilter")?;
-            caps.set_property("caps", rgba_caps(1280, 960));
+            // a CHEIP_CAMERA_DEV node is scaled by its own pipeline
+            let (w, h) = if cam.dev.is_some() { (1280, 960) } else { super::preview_size(cam.max) };
+            caps.set_property("caps", rgba_caps(w, h));
             let sink = appsink(move |w, h, data| {
                 let (w, h, data) = turn(w, h, data, rot, mirror);
                 let (zw, zh, zdata) = super::apply_zoom_rgba(w, h, data, super::zoom());
@@ -732,7 +745,7 @@ mod real {
 
 #[cfg(test)]
 mod tests {
-    use super::{turn, turned};
+    use super::{preview_size, turn, turned};
     use image::imageops::{flip_horizontal, rotate180, rotate270, rotate90};
 
     #[test]
@@ -740,6 +753,16 @@ mod tests {
         // the Pixel 3a XL: rear 90 and front 270, both upside down (#265)
         assert_eq!((turned(90, 180), turned(270, 180)), (270, 90));
         assert_eq!((turned(90, 0), turned(0, 450)), (90, 90));
+    }
+
+    #[test]
+    fn a_small_sensor_gets_a_small_preview() {
+        assert_eq!(preview_size((0, 0)), (1280, 960));
+        assert_eq!(preview_size((4032, 3024)), (1280, 960));
+        // as wide as the preview, so the edge columns are still missing
+        assert_eq!(preview_size((1280, 960)), (1272, 960));
+        // a VGA sensor
+        assert_eq!(preview_size((640, 480)), (632, 480));
     }
 
     #[test]

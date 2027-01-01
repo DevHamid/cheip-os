@@ -20,7 +20,7 @@ pub fn apply_from(ui: &AppWindow, st: &State) {
     let g = ui.global::<Style>();
     // source() reads the scheme (AMOLED takes the Lumia colours)
     g.set_scheme(c.scheme);
-    crate::style::apply(ui, is_dark(c.theme_mode) || c.scheme == crate::style::AMOLED, c.wallpaper, c.palette, c.scheme);
+    crate::style::apply(ui, is_dark(c.theme_mode) || crate::style::is_black(c.scheme), c.wallpaper, c.palette, c.scheme);
     g.set_theme_mode(c.theme_mode);
     g.set_wallpaper(c.wallpaper);
     g.set_palette(c.palette);
@@ -30,7 +30,7 @@ pub fn apply_from(ui: &AppWindow, st: &State) {
 }
 
 fn sync_dark_toggle(ui: &AppWindow, st: &mut State) {
-    let dark = is_dark(st.store.data.style.theme_mode) || st.store.data.style.scheme == crate::style::AMOLED;
+    let dark = is_dark(st.store.data.style.theme_mode) || crate::style::is_black(st.store.data.style.scheme);
     if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "dark") {
         t.on = dark;
     }

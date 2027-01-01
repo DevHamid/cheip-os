@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Remote, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, NumberRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather, AppOpts, Pick, SimG, MailG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
-import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
+import { CalendarApp, NotesApp, CameraApp, PipView, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
 import { MessagesApp } from "messages.slint";
 import { BrowserApp } from "browser.slint";
@@ -81,7 +81,7 @@ component NavKey inherits Rectangle {
     Rectangle {
         width: nta.pressed ? 56px : 36px; height: 32px; border-radius: 16px;
         background: nta.pressed ? root.tint.with-alpha(0.16) : transparent;
-        animate width { duration: 180ms; easing: ease-out; }
+        animate width { duration: 180ms * Theme.pace; easing: ease-out; }
     }
     // Indietro: freccia con estremi arrotondati
     if root.kind == 0: Path {
@@ -96,15 +96,15 @@ component NavKey inherits Rectangle {
         width: 22px; height: 22px;
         transform-rotation: nta.pressed ? 90deg : 0deg;
         transform-scale: nta.pressed ? 1.12 : 1;
-        animate transform-rotation { duration: 420ms; easing: spring(0.45); }
-        animate transform-scale { duration: 260ms; easing: spring(0.5); }
+        animate transform-rotation { duration: 420ms * Theme.pace; easing: spring(0.45); }
+        animate transform-scale { duration: 260ms * Theme.pace; easing: spring(0.5); }
         Path {
             width: 19px; height: 19px;
             viewbox-width: 100; viewbox-height: 100;
             commands: "M100.00 50.00 L99.70 52.17 L98.86 54.27 L97.57 56.26 L96.02 58.11 L94.40 59.84 L92.90 61.50 L91.68 63.14 L90.84 64.86 L90.38 66.73 L90.25 68.77 L90.34 71.00 L90.47 73.36 L90.47 75.78 L90.17 78.13 L89.47 80.29 L88.30 82.14 L86.68 83.61 L84.68 84.68 L82.42 85.38 L80.04 85.80 L77.68 86.08 L75.48 86.38 L73.48 86.86 L71.73 87.64 L70.18 88.77 L68.77 90.25 L67.40 92.02 L65.98 93.91 L64.43 95.76 L62.69 97.37 L60.77 98.57 L58.68 99.24 L56.49 99.33 L54.27 98.86 L52.09 97.94 L50.00 96.73 L48.02 95.43 L46.13 94.25 L44.30 93.33 L42.45 92.80 L40.54 92.67 L38.50 92.90 L36.32 93.37 L34.02 93.91 L31.64 94.33 L29.27 94.45 L27.03 94.13 L25.00 93.30 L23.27 91.96 L21.87 90.17 L20.79 88.07 L19.96 85.80 L19.28 83.53 L18.59 81.41 L17.78 79.53 L16.71 77.93 L15.32 76.61 L13.62 75.48 L11.64 74.43 L9.53 73.36 L7.44 72.16 L5.55 70.73 L4.04 69.04 L3.02 67.10 L2.55 64.96 L2.63 62.69 L3.16 60.38 L3.98 58.11 L4.91 55.94 L5.75 53.87 L6.33 51.91 L6.54 50.00 L6.33 48.09 L5.75 46.13 L4.91 44.06 L3.98 41.89 L3.16 39.62 L2.63 37.31 L2.55 35.04 L3.02 32.90 L4.04 30.96 L5.55 29.27 L7.44 27.84 L9.53 26.64 L11.64 25.57 L13.62 24.52 L15.32 23.39 L16.71 22.07 L17.78 20.47 L18.59 18.59 L19.28 16.47 L19.96 14.20 L20.79 11.93 L21.87 9.83 L23.27 8.04 L25.00 6.70 L27.03 5.87 L29.27 5.55 L31.64 5.67 L34.02 6.09 L36.32 6.63 L38.50 7.10 L40.54 7.33 L42.45 7.20 L44.30 6.67 L46.13 5.75 L48.02 4.57 L50.00 3.27 L52.09 2.06 L54.27 1.14 L56.49 0.67 L58.68 0.76 L60.77 1.43 L62.69 2.63 L64.43 4.24 L65.98 6.09 L67.40 7.98 L68.77 9.75 L70.18 11.23 L71.73 12.36 L73.48 13.14 L75.48 13.62 L77.68 13.92 L80.04 14.20 L82.42 14.62 L84.68 15.32 L86.68 16.39 L88.30 17.86 L89.47 19.71 L90.17 21.87 L90.47 24.22 L90.47 26.64 L90.34 29.00 L90.25 31.23 L90.38 33.27 L90.84 35.14 L91.68 36.86 L92.90 38.50 L94.40 40.16 L96.02 41.89 L97.57 43.74 L98.86 45.73 L99.70 47.83 Z";
             stroke: root.tint; stroke-width: 2.2px;
             fill: nta.pressed ? root.tint : root.tint.with-alpha(0);
-            animate fill { duration: 160ms; easing: ease-out; }
+            animate fill { duration: 160ms * Theme.pace; easing: ease-out; }
         }
     }
     // Recenti: due schede sovrapposte
@@ -184,8 +184,8 @@ export component AppWindow inherits Window {
     transform-rotation: Shell.rot-from * 1deg;
     transform-scale: Shell.rot-scale;
     cache-rendering-hint: Shell.rotating;
-    animate transform-rotation { duration: Shell.rot-snap ? 0ms : 360ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
-    animate transform-scale { duration: Shell.rot-snap ? 0ms : 360ms; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+    animate transform-rotation { duration: Shell.rot-snap ? 0ms : 360ms * Theme.pace; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
+    animate transform-scale { duration: Shell.rot-snap ? 0ms : 360ms * Theme.pace; easing: cubic-bezier(0.2, 0.0, 0.0, 1.0); }
     home := HomeScreen {
         width: root.width; height: root.height; inset: root.bottom-h; inset-r: root.side-w;
         shown: Shell.screen == ScreenId.home && !Shell.app-open;
@@ -226,7 +226,7 @@ export component AppWindow inherits Window {
         // one continuous movement from the swipe to the switcher
         y: 0;
         opacity: Shell.screen == ScreenId.switcher ? 1 : 0;
-        animate opacity { duration: 280ms; easing: Theme.ease; }
+        animate opacity { duration: 280ms * Theme.pace; easing: Theme.ease; }
         // Hidden: skip the whole subtree (otherwise every item is still
         // walked and bounds-tested each frame)
         visible: root.awake && self.opacity > 0.01 && !root.under-controls;
@@ -252,9 +252,9 @@ export component AppWindow inherits Window {
         // Closing gesture: follows the finger 1:1, and on release everything
         // (size and height) glides from where the finger left it: no jump
         property <float> dp: root.drag-p;
-        animate dp { duration: root.dragging ? 0ms : 460ms; easing: Theme.glide; }
+        animate dp { duration: root.dragging ? 0ms : 460ms * Theme.pace; easing: Theme.glide; }
         property <length> lift: Shell.close-drag;
-        animate lift { duration: root.dragging ? 0ms : 460ms; easing: Theme.glide; }
+        animate lift { duration: root.dragging ? 0ms : 460ms * Theme.pace; easing: Theme.glide; }
         property <length> card-w: root.width * (1 - 0.42 * self.dp);
         property <length> card-h: root.height * (1 - 0.42 * self.dp);
         property <length> to-x: (root.width - self.card-w) / 2;
@@ -285,7 +285,7 @@ export component AppWindow inherits Window {
         property <bool> splash: self.moving && !self.use-shot;
         // fades out over the live app once it has grown (a short crossfade)
         property <float> splash-a: self.splash ? 1 : 0;
-        animate splash-a { duration: self.splash ? 0ms : 160ms; easing: Theme.ease; }
+        animate splash-a { duration: self.splash ? 0ms : 160ms * Theme.pace; easing: Theme.ease; }
         if host.splash-a > 0.01 && !host.use-shot: Rectangle {
             z: 1;
             opacity: host.splash-a;
@@ -427,11 +427,16 @@ export component AppWindow inherits Window {
         : Shell.app-id == "maps" && !root.dragging && host.t > 0.999 && !(Maps.searching || Maps.gps-ask || AppOpts.open)
             ? (Maps.dark ? #f1f1f3 : #22252a)
             : Theme.on-surface;
-    animate bar-fg { duration: 220ms; easing: Theme.ease; }
+    animate bar-fg { duration: 220ms * Theme.pace; easing: Theme.ease; }
     if root.awake && Shell.screen == ScreenId.home && !controls-slide.visible && !root.web-full && !(DetoxG.active && !Shell.app-open): StatusBar {
         // (beside the three buttons of a turned phone: the battery was under them)
         system: true; y: 0; x: 0; width: root.width - (Shell.app-open ? root.side-w : 0px);
         fg: rotwrap.bar-fg;
+    }
+
+    if Shell.pip && root.awake: PipView {
+        room-w: root.width - root.side-w;
+        room-h: root.height - max(root.bottom-h, 24px);
     }
 
     // Bordo alto: i Controlli scendono seguendo il dito
@@ -747,8 +752,8 @@ export component AppWindow inherits Window {
         x: 8px; width: root.width - 16px; height: 80px;
         y: Shell.headsup-shown && Shell.screen != ScreenId.lock ? 8px - self.lift : -110px;
         transform-scale: Shell.headsup-shown ? 1 : 0.9;
-        animate y { duration: self.lift > 0px ? 0ms : (Theme.lite ? 260ms : 380ms); easing: Theme.lite ? ease-out : spring(0.3); }
-        animate transform-scale { duration: Theme.lite ? 0ms : 380ms; easing: spring(0.3); }
+        animate y { duration: self.lift > 0px ? 0ms : (Theme.lite ? 260ms * Theme.pace : 380ms * Theme.pace); easing: Theme.lite ? ease-out : spring(0.3); }
+        animate transform-scale { duration: Theme.lite ? 0ms : 380ms * Theme.pace; easing: spring(0.3); }
         visible: Shell.headsup-shown || self.y > -105px;
         border-radius: 28px; background: Theme.container-high;
         drop-shadow-blur: (Theme.lite || Theme.flat) ? 0px : 18px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000050;
@@ -797,7 +802,7 @@ export component AppWindow inherits Window {
         x: (root.width - self.width) / 2;
         y: self.shown ? 8px : -40px;
         opacity: self.shown ? 1 : 0;
-        animate y, opacity { duration: Theme.lite ? 0ms : 320ms; easing: spring(0.3); }
+        animate y, opacity { duration: Theme.lite ? 0ms : 320ms * Theme.pace; easing: spring(0.3); }
         height: qcol.preferred-height + 28px;
         border-radius: 28px; background: Theme.container-high;
         drop-shadow-blur: (Theme.lite || Theme.flat) ? 0px : 18px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000050;
@@ -856,7 +861,7 @@ export component AppWindow inherits Window {
         background: #ffffff;
         opacity: Shell.shot-flash ? 0.7 : 0;
         visible: self.opacity > 0.01;
-        animate opacity { duration: Shell.shot-flash ? 40ms : 260ms; }
+        animate opacity { duration: Shell.shot-flash ? 40ms * Theme.pace : 260ms * Theme.pace; }
     }
 
     // the SIM asks for its PIN: over everything but a call (emergency calls
@@ -886,9 +891,9 @@ export component AppWindow inherits Window {
         x: (root.width - self.width) / 2;
         // above the dock on the home, above the gesture bar in apps
         y: Shell.toast-shown ? root.height - (Shell.app-open || Shell.screen != ScreenId.home ? 96px : 212px) - self.height : root.height + 20px;
-        animate y { duration: 380ms; easing: spring(0.3); }
+        animate y { duration: 380ms * Theme.pace; easing: spring(0.3); }
         opacity: Shell.toast-shown ? 1 : 0;
-        animate opacity { duration: 220ms; }
+        animate opacity { duration: 220ms * Theme.pace; }
         visible: self.y < root.height;
         border-radius: min(22px, self.height / 2);
         background: #1c2321f2;
@@ -927,7 +932,7 @@ export component AppWindow inherits Window {
         x: Shell.volume-hud ? root.width - self.width - 16px : root.width + 10px;
         y: root.height * 0.2;
         width: self.two ? 136px : 64px; height: 340px;
-        animate x { duration: 360ms; easing: spring(0.3); }
+        animate x { duration: 360ms * Theme.pace; easing: spring(0.3); }
         visible: self.x < root.width;
         // ring mode: ring, vibrate, silent (media keeps playing)
         Rectangle {
@@ -938,7 +943,7 @@ export component AppWindow inherits Window {
                 width: 48px; height: 48px; border-radius: rt.pressed ? 14px : 24px;
                 background: Sys.ringer == 2 ? Theme.container-highest : Theme.primary;
                 animate background { duration: Theme.fast; }
-                animate border-radius { duration: 320ms; easing: spring(0.3); }
+                animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
                 Icon { d: Sys.ringer == 0 ? Icons.bell-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); tint: Sys.ringer == 2 ? Theme.on-surface : Theme.on-primary; size: 24px; }
                 rt := TouchArea { clicked => { Shell.hud-touch(); Sys.set-ringer(mod(Sys.ringer + 1, 3)); } }
             }
@@ -955,7 +960,7 @@ export component AppWindow inherits Window {
                     height: max(48px, parent.height * Sys.media-volume);
                     border-radius: 24px;
                     background: Theme.tertiary;
-                    animate height { duration: 140ms; }
+                    animate height { duration: 140ms * Theme.pace; }
                     Icon { y: parent.height - 36px; d: Sys.media-volume < 0.01 ? Icons.mute-f : Icons.music-f; size: 22px; tint: Theme.on-tertiary; }
                 }
                 TouchArea {
@@ -980,7 +985,7 @@ export component AppWindow inherits Window {
                     height: max(48px, parent.height * (Sys.ringer == 0 ? hud.level : 0));
                     border-radius: 24px;
                     background: Sys.ringer == 2 ? Theme.outline : Theme.primary;
-                    animate height { duration: 140ms; }
+                    animate height { duration: 140ms * Theme.pace; }
                     Icon { y: parent.height - 36px; d: Sys.ringer != 0 || hud.level < 0.01 ? Icons.bell-off-f : Icons.bell-f; size: 22px; tint: Theme.on-primary; }
                 }
                 TouchArea {
@@ -1064,7 +1069,7 @@ export component AppWindow inherits Window {
         background: #000000;
         opacity: 0;
         init => { self.opacity = 1; }
-        animate opacity { duration: 260ms; easing: Theme.ease; }
+        animate opacity { duration: 260ms * Theme.pace; easing: Theme.ease; }
         TouchArea { }
         CheipLoader { x: (parent.width - 64px) / 2; y: parent.height / 2 - 60px; size: 64px; tint: #9ef2e0; }
         Text {
@@ -1115,8 +1120,8 @@ export component AppWindow inherits Window {
             fill: Theme.primary-container;
             transform-scale: parent.grown ? 1 : 0.2;
             transform-rotation: parent.grown ? 30deg : 0deg;
-            animate transform-scale { duration: 700ms; easing: spring(0.35); }
-            animate transform-rotation { duration: 1800ms; easing: Theme.decel; }
+            animate transform-scale { duration: 700ms * Theme.pace; easing: spring(0.35); }
+            animate transform-rotation { duration: 1800ms * Theme.pace; easing: Theme.decel; }
         }
         Icon { d: Icons.bolt-f; size: 72px; tint: Theme.on-primary-container; }
         Text {
@@ -1138,7 +1143,7 @@ export component AppWindow inherits Window {
     // Night Light: an amber layer over everything, touches go through
     if Sys.night-alpha > 0.001 && !Shell.capturing: Rectangle {
         background: #ffa64d.with-alpha(Sys.night-alpha);
-        animate background { duration: 1200ms; easing: Theme.ease; }
+        animate background { duration: 1200ms * Theme.pace; easing: Theme.ease; }
     }
     }
 }

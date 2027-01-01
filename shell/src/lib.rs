@@ -1,6 +1,7 @@
 slint::include_modules!();
 
 pub mod apk;
+pub mod apk_res;
 pub mod appinfo;
 pub mod credits;
 pub mod night;
@@ -74,6 +75,8 @@ pub mod media;
 pub mod modem;
 pub mod voice;
 pub mod player;
+#[cfg(feature = "native")]
+mod video_gpu;
 pub mod i18n;
 pub mod perms;
 pub mod store;
@@ -117,6 +120,8 @@ pub mod ctl_mpris {
 }
 #[cfg(feature = "native")]
 pub mod mpris;
+#[cfg(feature = "native")]
+pub mod obex;
 pub mod sensorproxy;
 pub mod system;
 pub mod update;

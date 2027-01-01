@@ -60,7 +60,9 @@ pub fn protected(p: &Path) -> bool {
     rel.components().any(|x| x.as_os_str().to_string_lossy().starts_with('.'))
 }
 
-pub const PROTECTED_MSG: &str = "System files can't be changed";
+pub fn protected_msg() -> String {
+    crate::i18n::tr("System files can't be changed")
+}
 
 pub fn kind_of(name: &str, is_dir: bool) -> Kind {
     if is_dir {
@@ -206,14 +208,14 @@ fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
 pub fn transfer(src: &Path, dir: &Path, cut: bool) -> Result<PathBuf, String> {
     let name = src.file_name().map(|n| n.to_string_lossy().to_string()).ok_or("No name")?;
     if !allowed(src) || !allowed(dir) {
-        return Err(format!("{name}: not allowed here"));
+        return Err(crate::i18n::trf("%1: not allowed here", &[&name]));
     }
     if protected(dir) || (cut && protected(src)) {
-        return Err(format!("{name}: {}", PROTECTED_MSG.to_lowercase()));
+        return Err(format!("{name}: {}", protected_msg().to_lowercase()));
     }
     let (cs, cd) = (src.canonicalize().map_err(|e| e.to_string())?, dir.canonicalize().map_err(|e| e.to_string())?);
     if cd.starts_with(&cs) {
-        return Err(format!("{name}: a folder can't go inside itself"));
+        return Err(crate::i18n::trf("%1: a folder can't go inside itself", &[&name]));
     }
     if cut && cs.parent() == Some(cd.as_path()) {
         return Ok(cs);
@@ -238,20 +240,20 @@ pub fn transfer(src: &Path, dir: &Path, cut: bool) -> Result<PathBuf, String> {
 /// A new name in the same folder
 pub fn rename(p: &Path, new_name: &str) -> Result<PathBuf, String> {
     if !valid_name(new_name) {
-        return Err("That name can't be used".into());
+        return Err(crate::i18n::tr("That name can't be used"));
     }
     if !allowed(p) || p.canonicalize().ok() == home().canonicalize().ok() {
-        return Err("Not allowed here".into());
+        return Err(crate::i18n::tr("Not allowed here"));
     }
     if protected(p) || new_name.trim().starts_with('.') {
-        return Err(PROTECTED_MSG.into());
+        return Err(protected_msg());
     }
     let dst = p.with_file_name(new_name.trim());
     if dst == p {
         return Ok(dst);
     }
     if dst.exists() {
-        return Err(format!("{} already exists", new_name.trim()));
+        return Err(crate::i18n::trf("%1 already exists", &[new_name.trim()]));
     }
     fs::rename(p, &dst).map_err(|e| e.to_string())?;
     Ok(dst)

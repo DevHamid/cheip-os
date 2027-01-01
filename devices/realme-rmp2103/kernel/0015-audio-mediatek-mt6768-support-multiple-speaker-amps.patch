@@ -1,0 +1,167 @@
+ASoC: mediatek: mt6768: support several speaker amps with unique prefixes
+
+What: parse all phandles of mediatek,speaker-codec (up to 8), keep the
+single bit for backwards compatibility and link every amp node as a codec
+of the I2S3 and I2S0 DAIs (aw88166-aif when the node is awinic,aw88166).
+Give each amp its own DAPM/control prefix (amp0, amp1, ...) through
+snd_soc_codec_conf and add one Speaker sink route per amp
+("Speaker" <- "ampN DAC Output" for aw88166, "ampN SPK" otherwise).
+
+Why: the realme Pad RMP2103 has four aw88166 amps on i2c6. With one codec
+per DAI the card failed on duplicate controls/widgets; with unique prefixes
+the card mt6768-sound registers, the route Speaker <- ampN DAC Output
+reaches all four amps, and the ALSA tone plays on the speakers.
+
+diff --git a/sound/soc/mediatek/mt6768/mt6768-mt6358.c b/sound/soc/mediatek/mt6768/mt6768-mt6358.c
+--- a/sound/soc/mediatek/mt6768/mt6768-mt6358.c
++++ b/sound/soc/mediatek/mt6768/mt6768-mt6358.c
+@@ -326,9 +326,13 @@
+ static int mt6768_mt6358_dev_probe(struct platform_device *pdev)
+ {
+ 	struct snd_soc_card *card = &mt6768_mt6358_card;
+-	struct device_node *platform_node, *codec_node, *speaker_node;
++	struct device_node *platform_node, *codec_node;
++	struct device_node *speaker_nodes[8];
++	const char *speaker_dai_name = "cs35l41-pcm";
++	const char *speaker_route_source = "SPK";
+ 	struct mt6768_mt6358_priv *priv;
+ 	struct snd_soc_dai_link *dai_link;
++	int num_speakers = 0;
+ 	int ret, i;
+ 
+ 	card->dev = &pdev->dev;
+@@ -348,33 +352,77 @@
+ 		goto out_platform;
+ 	}
+ 
+-	speaker_node = of_parse_phandle(pdev->dev.of_node,
+-					"mediatek,speaker-codec", 0);
+-	if (!speaker_node) {
++	for (i = 0; i < ARRAY_SIZE(speaker_nodes); i++) {
++		struct of_phandle_args args;
++		int err;
++
++		err = of_parse_phandle_with_args(pdev->dev.of_node,
++						"mediatek,speaker-codec",
++						"#sound-dai-cells", i, &args);
++		if (err)
++			break;
++		speaker_nodes[num_speakers++] = args.np;
++	}
++	if (!num_speakers) {
+ 		struct device_node *child = of_get_child_by_name(pdev->dev.of_node,
+ 								 "mediatek,speaker-codec");
+ 		if (child) {
+-			speaker_node = of_parse_phandle(child, "sound-dai", 0);
++			struct device_node *np = of_parse_phandle(child, "sound-dai", 0);
++
+ 			of_node_put(child);
++			if (np)
++				speaker_nodes[num_speakers++] = np;
+ 		}
+ 	}
++	if (num_speakers &&
++	    of_device_is_compatible(speaker_nodes[0], "awinic,aw88166")) {
++		speaker_dai_name = "aw88166-aif";
++		speaker_route_source = "DAC Output";
++	}
+ 
+-	if (speaker_node) {
++	if (num_speakers) {
+ 		const struct snd_soc_dapm_route *base = card->dapm_routes;
+ 		struct snd_soc_dapm_route *routes;
++		struct snd_soc_codec_conf *conf;
+ 		int num = card->num_dapm_routes;
+ 
+-		routes = devm_kcalloc(&pdev->dev, num + 1, sizeof(*routes),
+-				      GFP_KERNEL);
++		routes = devm_kcalloc(&pdev->dev, num + num_speakers,
++				      sizeof(*routes), GFP_KERNEL);
+ 		if (!routes) {
+ 			ret = -ENOMEM;
+ 			goto out_codec;
+ 		}
+ 		memcpy(routes, base, num * sizeof(*routes));
+-		routes[num].sink = "Speaker";
+-		routes[num].source = "SPK";
++		for (i = 0; i < num_speakers; i++) {
++			char *src = devm_kasprintf(&pdev->dev, GFP_KERNEL,
++						   "amp%d %s", i, speaker_route_source);
++			if (!src) {
++				ret = -ENOMEM;
++				goto out_codec;
++			}
++			routes[num + i].sink = "Speaker";
++			routes[num + i].source = src;
++		}
+ 		card->dapm_routes = routes;
+-		card->num_dapm_routes = num + 1;
++		card->num_dapm_routes = num + num_speakers;
++
++		conf = devm_kcalloc(&pdev->dev, num_speakers, sizeof(*conf),
++				    GFP_KERNEL);
++		if (!conf) {
++			ret = -ENOMEM;
++			goto out_codec;
++		}
++		for (i = 0; i < num_speakers; i++) {
++			conf[i].dlc.of_node = speaker_nodes[i];
++			conf[i].name_prefix = devm_kasprintf(&pdev->dev, GFP_KERNEL,
++							     "amp%d", i);
++			if (!conf[i].name_prefix) {
++				ret = -ENOMEM;
++				goto out_codec;
++			}
++		}
++		card->codec_conf = conf;
++		card->num_configs = num_speakers;
+ 	}
+ 
+ 	for_each_card_prelinks(card, i, dai_link) {
+@@ -384,18 +432,24 @@
+ 		if (strcmp(dai_link->name, "Primary Codec") == 0)
+ 			dai_link->codecs->of_node = codec_node;
+ 
+-		if (strcmp(dai_link->name, "I2S3") == 0) {
+-			if (speaker_node) {
+-				dai_link->codecs->of_node = speaker_node;
+-			} else {
+-				dai_link->codecs = &snd_soc_dummy_dlc;
+-				dai_link->num_codecs = 1;
+-			}
+-		}
+-
+-		if (strcmp(dai_link->name, "I2S0") == 0) {
+-			if (speaker_node) {
+-				dai_link->codecs->of_node = speaker_node;
++		if (strcmp(dai_link->name, "I2S3") == 0 ||
++		    strcmp(dai_link->name, "I2S0") == 0) {
++			if (num_speakers) {
++				struct snd_soc_dai_link_component *codecs;
++				int j;
++
++				codecs = devm_kcalloc(&pdev->dev, num_speakers,
++						      sizeof(*codecs), GFP_KERNEL);
++				if (!codecs) {
++					ret = -ENOMEM;
++					goto out_codec;
++				}
++				for (j = 0; j < num_speakers; j++) {
++					codecs[j].of_node = speaker_nodes[j];
++					codecs[j].dai_name = speaker_dai_name;
++				}
++				dai_link->codecs = codecs;
++				dai_link->num_codecs = num_speakers;
+ 			} else {
+ 				dai_link->codecs = &snd_soc_dummy_dlc;
+ 				dai_link->num_codecs = 1;
+@@ -414,7 +468,8 @@
+ 	ret = devm_snd_soc_register_card(&pdev->dev, card);
+ 
+ out_codec:
+-	of_node_put(speaker_node);
++	for (i = 0; i < num_speakers; i++)
++		of_node_put(speaker_nodes[i]);
+ 	of_node_put(codec_node);
+ out_platform:
+ 	of_node_put(platform_node);

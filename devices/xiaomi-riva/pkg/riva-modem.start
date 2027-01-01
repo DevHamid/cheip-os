@@ -1,0 +1,20 @@
+#!/bin/sh
+# Redmi 5A (riva): open bam-dmux QMI DPM data port so wwan0 appears and
+# ModemManager registers the Qualcomm MSM8917 modem on boot.
+(
+	i=0
+	while [ $i -lt 30 ]; do
+		qmicli --silent -d qrtr://0 --dms-noop >/dev/null 2>&1 && break
+		i=$((i + 1))
+		sleep 2
+	done
+	LOG=/var/log/cheip-riva-modem.txt
+	qmicli -d qrtr://0 --dpm-open-port="hw-data-ep-type=bam-dmux,hw-data-ep-iface-number=0,hw-data-rx-id=1,hw-data-tx-id=1" > "$LOG" 2>&1 || true
+	qmicli -d qrtr://0 --dms-set-operating-mode=online >> "$LOG" 2>&1 || true
+	sleep 2
+	udevadm trigger --subsystem-match=net --subsystem-match=wwan 2>/dev/null || true
+	udevadm settle 2>/dev/null || true
+	rc-service polkit start >> "$LOG" 2>&1 || true
+	rc-service modemmanager restart >> "$LOG" 2>&1 || true
+) > /dev/null 2>&1 &
+exit 0

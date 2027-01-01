@@ -1,0 +1,29 @@
+# Two small programs for the sound of the Lumia 950 XL: cityman-sound (the
+# service of the loudspeaker and calls) and cityman-acdbtool (reads the tuning
+# from the phone's own Windows files). Apart from the settings package, which is
+# "noarch" so that the release can build it.
+pkgname=cityman-tools
+pkgver=0.1
+pkgrel=0
+pkgdesc="Cheip OS: sound programs for the Lumia 950 XL"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="aarch64"
+license="GPL-3.0-or-later AND Apache-2.0"
+makedepends="alsa-lib-dev linux-headers"
+options="!check"
+source="
+	cityman-acdbtool.c
+	cityman-sound.c
+"
+builddir="$srcdir"
+
+build() {
+	${CC:-cc} $CPPFLAGS $CFLAGS -o cityman-acdbtool cityman-acdbtool.c $LDFLAGS -lm
+	${CC:-cc} $CPPFLAGS $CFLAGS -o cityman-sound cityman-sound.c $LDFLAGS -lasound -lpthread
+}
+
+package() {
+	install -Dm755 -t "$pkgdir"/usr/libexec/cheip cityman-acdbtool cityman-sound
+}
+
+sha512sums="SKIP"

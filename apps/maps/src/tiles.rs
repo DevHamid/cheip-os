@@ -12,6 +12,14 @@ pub struct Key {
     pub x: u32,
     pub y: u32,
     pub dark: bool,
+    /// language of the labels, two letters
+    pub lang: [u8; 2],
+}
+
+impl Key {
+    pub fn lang_str(&self) -> &str {
+        std::str::from_utf8(&self.lang).unwrap_or("en")
+    }
 }
 
 pub struct Done {
@@ -67,7 +75,7 @@ impl Tiles {
                     let sz = key.z.min(max);
                     let sh = key.z - sz;
                     if let Some(data) = net::tile(&url, sz, key.x >> sh, key.y >> sh) {
-                        if let Some((rgba, labels)) = render::draw(&data, key.z, key.x, key.y, sz, key.dark) {
+                        if let Some((rgba, labels)) = render::draw(&data, key.z, key.x, key.y, sz, key.dark, key.lang_str()) {
                             out.pixels = Some(slint::SharedPixelBuffer::clone_from_slice(&rgba, render::PX, render::PX));
                             out.labels = labels;
                         }

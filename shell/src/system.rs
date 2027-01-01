@@ -1,6 +1,7 @@
 //! Lettura e controllo dell'hardware via sysfs/procfs. Tutto best effort:
 //! sul PC di sviluppo i file mancano e si torna ai valori di riserva.
 
+use crate::i18n::tr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,6 +16,22 @@ fn class_dirs(class: &str) -> Vec<PathBuf> {
         .unwrap_or_default();
     v.sort();
     v
+}
+
+/// The level where the kernel stops charging (100: no limit), 0 when the
+/// charger driver has no charge_control_end_threshold
+pub fn charge_limit() -> i32 {
+    class_dirs("power_supply")
+        .iter()
+        .find_map(|d| read_trim(d.join("charge_control_end_threshold"))?.parse().ok())
+        // qcom_battmgr reads 0 until a limit is set
+        .map_or(0, |v| if v == 0 { 100 } else { v })
+}
+
+/// Plugged in, but the limit keeps the charger off. `taking` is the battery's
+/// own "Charging"; drivers start again a few percent under the limit
+pub fn charge_held(plugged: bool, taking: bool, level: i32, limit: i32) -> bool {
+    plugged && !taking && (1..100).contains(&limit) && level >= limit - 5
 }
 
 /// (percentuale, in carica)
@@ -521,126 +538,6 @@ pub fn memory() -> (i32, i32) {
     (((total - avail) / 1024) as i32, (total / 1024) as i32)
 }
 
-/// RAM Android really holds, in MB: the anonymous memory of the container's
-/// cgroup (what the kernel charges to it). Adding up every process's RSS
-/// counted the shared Android libraries once per process, so Android looked
-/// as big as all the RAM and the recent apps said "System 1 MB" (05/12)
-pub fn android_memory() -> i32 {
-    let mut cg_path: Option<String> = None;
-    if let Ok(it) = fs::read_dir("/proc") {
-        for e in it.flatten() {
-            let name = e.file_name();
-            let Some(pid) = name.to_str() else { continue };
-            if !pid.bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let comm = fs::read_to_string(e.path().join("comm")).unwrap_or_default();
-            if comm.trim() != "system_server" {
-                continue;
-            }
-            let cg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-            if let Some(path) = cg.lines().find_map(|l| l.strip_prefix("0::")) {
-                // the container's own group: the first part of the path with
-                // "lxc" or "waydroid" in it, not the process's subgroup
-                let mut acc = String::new();
-                for part in path.split('/').filter(|p| !p.is_empty()) {
-                    acc.push('/');
-                    acc.push_str(part);
-                    if part.contains("lxc") || part.contains("waydroid") {
-                        break;
-                    }
-                }
-                cg_path = Some(acc);
-            }
-            break;
-        }
-    }
-    let Some(cg) = cg_path else { return 0 };
-    let stat = fs::read_to_string(format!("/sys/fs/cgroup{cg}/memory.stat")).unwrap_or_default();
-    let get = |k: &str| -> i64 {
-        stat.lines().find(|l| l.split_whitespace().next() == Some(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap_or(0)
-    };
-    let mb = ((get("anon") + get("shmem") + get("kernel")) / 1048576) as i32;
-    if mb > 0 {
-        return mb;
-    }
-    // the container's group has no memory controller (lxc could not enable
-    // it on the phone, 05/12): add up each Android process's proportional
-    // share instead (PSS: shared pages split between the processes using them)
-    let mut kb: i64 = 0;
-    if let Ok(it) = fs::read_dir("/proc") {
-        for e in it.flatten() {
-            let name = e.file_name();
-            let Some(pid) = name.to_str() else { continue };
-            if !pid.bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let pcg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-            if !pcg.contains("waydroid") {
-                continue;
-            }
-            let r = fs::read_to_string(e.path().join("smaps_rollup")).unwrap_or_default();
-            if let Some(v) = r.lines().find(|l| l.starts_with("Pss:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<i64>().ok()) {
-                kb += v;
-            }
-        }
-    }
-    (kb / 1024) as i32
-}
-
-/// Android asleep with no app open: push the memory of its processes into
-/// the compressed swap (MADV_PAGEOUT through process_madvise). The container's
-/// group has no memory controller on the phone, so "memory.reclaim" on it did
-/// nothing and a sleeping Android kept 300 MB (05/12). Returns the MB asked
-#[cfg(feature = "native")]
-pub fn page_out_android() -> i64 {
-    const MADV_PAGEOUT: libc::c_int = 21;
-    let mut asked: i64 = 0;
-    let Ok(it) = fs::read_dir("/proc") else { return 0 };
-    for e in it.flatten() {
-        let name = e.file_name();
-        let Some(pid) = name.to_str() else { continue };
-        let Ok(pid_n) = pid.parse::<libc::c_int>() else { continue };
-        let cg = fs::read_to_string(e.path().join("cgroup")).unwrap_or_default();
-        if !cg.contains("waydroid") {
-            continue;
-        }
-        let maps = fs::read_to_string(e.path().join("maps")).unwrap_or_default();
-        // private writable memory with no file behind it: heaps, stacks,
-        // the Java heap ([anon:dalvik-...])
-        let mut iov: Vec<libc::iovec> = Vec::new();
-        for l in maps.lines() {
-            let f: Vec<&str> = l.split_whitespace().collect();
-            if f.len() < 5 || !f[1].starts_with("rw") || !f[1].ends_with('p') {
-                continue;
-            }
-            if f.len() >= 6 && !(f[5].starts_with("[heap") || f[5].starts_with("[anon") || f[5].starts_with("[stack")) {
-                continue;
-            }
-            let Some((a, b)) = f[0].split_once('-') else { continue };
-            let (Ok(a), Ok(b)) = (usize::from_str_radix(a, 16), usize::from_str_radix(b, 16)) else { continue };
-            if b > a {
-                asked += (b - a) as i64;
-                iov.push(libc::iovec { iov_base: a as *mut libc::c_void, iov_len: b - a });
-            }
-        }
-        if iov.is_empty() {
-            continue;
-        }
-        unsafe {
-            let fd = libc::syscall(libc::SYS_pidfd_open, pid_n, 0) as libc::c_int;
-            if fd < 0 {
-                continue;
-            }
-            for chunk in iov.chunks(512) {
-                libc::syscall(libc::SYS_process_madvise, fd, chunk.as_ptr(), chunk.len(), MADV_PAGEOUT, 0);
-            }
-            libc::close(fd);
-        }
-    }
-    asked / 1048576
-}
-
 pub fn model() -> String {
     read_trim("/proc/device-tree/model").unwrap_or_else(|| "Development PC".into())
 }
@@ -690,13 +587,44 @@ pub fn brightness() -> Option<f32> {
     Some(if max > 0.0 { cur / max } else { 1.0 })
 }
 
+/// What the light was asked for while the display was off, by file
+#[cfg(feature = "device")]
+static LIGHT_LATER: std::sync::Mutex<std::collections::BTreeMap<&str, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Writes a file of the screen's light. A display that is off takes nothing,
+/// and the failed write leaves the Pixel 3a XL's panel driver in the wrong
+/// mode for its next start: then it waits until the display is back
+fn set_light(file: &'static str, value: String) {
+    #[cfg(feature = "device")]
+    if i_slint_backend_linuxkms::display_is_off() {
+        LIGHT_LATER.lock().unwrap_or_else(|e| e.into_inner()).insert(file, value);
+        return;
+    }
+    if let Some(d) = backlight_dir() {
+        let _ = fs::write(d.join(file), value);
+    }
+}
+
+/// The display is back, with its first picture on it
+#[cfg(feature = "device")]
+pub fn light_back() {
+    let later = std::mem::take(&mut *LIGHT_LATER.lock().unwrap_or_else(|e| e.into_inner()));
+    for (file, value) in later {
+        set_light(file, value);
+    }
+}
+
 /// Spegne o riaccende il pannello (bl_power: 0 acceso, 4 spento)
 pub fn set_screen(on: bool) {
     if on {
         notif_light(false);
     }
-    if let Some(d) = backlight_dir() {
-        let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });
+    set_light("bl_power", if on { "0" } else { "4" }.into());
+    // The whole display only where the device's shell.env asks for it: not
+    // every panel and touchscreen comes back from that
+    #[cfg(feature = "device")]
+    if std::env::var_os("CHEIP_DISPLAY_OFF").is_some() {
+        i_slint_backend_linuxkms::set_display(on);
     }
     set_key_lights(on);
 }
@@ -732,11 +660,9 @@ pub fn notif_light(on: bool) {
 }
 
 pub fn set_brightness(v: f32) {
-    if let Some(d) = backlight_dir() {
-        if let Some(max) = read_trim(d.join("max_brightness")).and_then(|m| m.parse::<f32>().ok()) {
-            let val = ((v.clamp(0.02, 1.0)) * max).round() as i64;
-            let _ = fs::write(d.join("brightness"), val.to_string());
-        }
+    if let Some(max) = backlight_dir().and_then(|d| read_trim(d.join("max_brightness"))).and_then(|m| m.parse::<f32>().ok()) {
+        let val = ((v.clamp(0.02, 1.0)) * max).round() as i64;
+        set_light("brightness", val.to_string());
     }
 }
 
@@ -839,66 +765,23 @@ pub fn has_windows_boot() -> bool {
         .unwrap_or(false))
 }
 
-/// The helper's output (Android queries): None when it failed
+/// A Lumia of the 735's family (Snapdragon 400): its modem and its sleep are
+/// switched on in Settings, still being tried
+pub fn lumia_400() -> bool {
+    static IS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *IS.get_or_init(|| {
+        let c = fs::read("/proc/device-tree/compatible").unwrap_or_default();
+        let c = String::from_utf8_lossy(&c);
+        c.contains("microsoft,") && (c.contains("qcom,msm8926") || c.contains("qcom,msm8226"))
+    })
+}
+
+/// The helper's output: None when it failed
 pub fn helper_out(args: &[&str]) -> Option<String> {
     let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
     full.extend_from_slice(args);
     let o = Command::new("doas").args(&full).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
-/// Android's keyboard on text fields: one setting inside Android, set once
-fn android_ime_once() {
-    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let Some(home) = std::env::var_os("HOME") else { return };
-    let flag = PathBuf::from(home).join(".local/state/cheip-android-ime");
-    if flag.exists() {
-        return;
-    }
-    std::thread::spawn(move || {
-        if helper(&["android", "ime"]) {
-            let _ = fs::write(flag, "1");
-        }
-    });
-}
-
-/// Android has finished booting. Its processes are visible in our /proc:
-/// system_server plus the System UI or the launcher means the boot is done.
-/// No root, no Python, cheap enough to ask every few seconds. If the
-/// container hides them, the helper asks Android itself
-pub fn android_booted() -> bool {
-    let mut server = false;
-    let mut ui = false;
-    if let Ok(rd) = fs::read_dir("/proc") {
-        for e in rd.flatten() {
-            let name = e.file_name();
-            if !name.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
-                continue;
-            }
-            let Ok(c) = fs::read(e.path().join("cmdline")) else { continue };
-            let first = c.split(|b| *b == 0).next().unwrap_or(&[]);
-            match first {
-                b"system_server" => server = true,
-                b"com.android.systemui" | b"com.android.launcher3" => ui = true,
-                _ => {}
-            }
-            if server && ui {
-                android_ime_once();
-                return true;
-            }
-        }
-    }
-    // system_server is up but the UI is not visible to us: ask Android.
-    // Nothing visible at all (a /proc that hides other users): ask Android
-    // one time in four
-    static ASKED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    if server || ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4 == 3 {
-        return helper(&["android", "booted"]);
-    }
-    false
 }
 
 pub fn radio(kind: &str, on: bool) {
@@ -1014,11 +897,11 @@ pub fn has_wifi() -> bool {
 }
 
 /// A mobile data interface exists
-/// A Bluetooth device connected: the kernel lists each link as hci0:N
-pub fn bt_connected() -> bool {
+/// Connected Bluetooth devices: the kernel lists each link as hci0:N
+pub fn bt_links() -> usize {
     std::fs::read_dir("/sys/class/bluetooth")
-        .map(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().contains(':')))
-        .unwrap_or(false)
+        .map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().contains(':')).count())
+        .unwrap_or(0)
 }
 
 pub fn has_cell() -> bool {
@@ -1124,78 +1007,6 @@ pub fn wifi_on() -> bool {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "enabled")
         .unwrap_or(true)
-}
-
-pub fn waydroid_installed() -> bool {
-    Path::new("/usr/bin/waydroid").exists()
-}
-
-/// The Android container is up. No "waydroid status": that is a Python
-/// program and every call took a whole core for a second (lag spikes every
-/// 30 s). The container shows up as an lxc process or cgroup instead
-pub fn waydroid_running() -> bool {
-    if Path::new("/sys/fs/cgroup/lxc.payload.waydroid").exists() || Path::new("/sys/fs/cgroup/lxc/waydroid").exists() {
-        return true;
-    }
-    fs::read_dir("/proc").map(|rd| rd.flatten().any(|e| {
-        let n = e.file_name();
-        n.to_string_lossy().bytes().all(|b| b.is_ascii_digit())
-            && fs::read(e.path().join("cmdline")).map(|c| {
-                let c = String::from_utf8_lossy(&c);
-                c.contains("lxc-start") && c.contains("waydroid")
-            }).unwrap_or(false)
-    })).unwrap_or(false)
-}
-
-/// App Android installate: Waydroid crea un .desktop per ognuna.
-/// (pacchetto, nome, percorso icona)
-/// Packages that come with the Android image (LineageOS for Waydroid)
-pub fn is_android_system_app(pkg: &str) -> bool {
-    const PREFIXES: [&str; 5] = ["com.android.", "org.lineageos.", "android.", "org.codeaurora.", "com.qualcomm."];
-    // Google's apps are not in the image: someone installed them (YouTube
-    // from Aurora Store), so they belong on the home. Only the services under
-    // them are nothing to open. Chrome has a name like Android's own
-    const SERVICES: [&str; 2] = ["com.google.android.gms", "com.google.android.gsf"];
-    SERVICES.contains(&pkg) || (pkg != "com.android.chrome" && PREFIXES.iter().any(|p| pkg.starts_with(p)))
-}
-
-fn android_apps_dir() -> Option<PathBuf> {
-    Some(Path::new(&std::env::var_os("HOME")?).join(".local/share/applications"))
-}
-
-/// Changes when an Android app is installed, updated or removed, whoever did it
-pub fn android_apps_stamp() -> Option<std::time::SystemTime> {
-    fs::metadata(android_apps_dir()?).ok()?.modified().ok()
-}
-
-pub fn android_apps() -> Vec<(String, String, Option<PathBuf>)> {
-    let mut out = Vec::new();
-    let Some(dir) = android_apps_dir() else { return out };
-    if let Ok(it) = fs::read_dir(dir) {
-        for e in it.flatten() {
-            let fname = e.file_name().to_string_lossy().to_string();
-            let Some(pkg) = fname.strip_prefix("waydroid.").and_then(|s| s.strip_suffix(".desktop")) else { continue };
-            // Android's own apps (its settings, contacts, gallery…) are not
-            // shown: only the apps the user installed (0.5.2 filled the home)
-            if is_android_system_app(pkg) {
-                continue;
-            }
-            let content = fs::read_to_string(e.path()).unwrap_or_default();
-            let name = content
-                .lines()
-                .find_map(|l| l.strip_prefix("Name="))
-                .unwrap_or(pkg)
-                .to_string();
-            let icon = content
-                .lines()
-                .find_map(|l| l.strip_prefix("Icon="))
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute() && p.exists());
-            out.push((pkg.to_string(), name, icon));
-        }
-    }
-    out.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
-    out
 }
 
 // ---------- Wi-Fi ----------
@@ -1351,14 +1162,14 @@ pub fn saver_words() -> String {
 pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
     if password.is_empty() {
         let out = Command::new("nmcli").args(["dev", "wifi", "connect", ssid]).output().map_err(|_| "NetworkManager not available".to_string())?;
-        return if out.status.success() { Ok(()) } else { Err("Connection failed".into()) };
+        return if out.status.success() { Ok(()) } else { Err(tr("Connection failed")) };
     }
     // The password never goes on a command line (every process can read
     // those in /proc): a keyfile only root can read, loaded by NetworkManager
     let _ = Command::new("nmcli").args(["connection", "delete", "id", ssid]).output();
     let uuid = fs::read_to_string("/proc/sys/kernel/random/uuid").map(|u| u.trim().to_string()).unwrap_or_default();
     if uuid.is_empty() {
-        return Err("Connection failed".into());
+        return Err(tr("Connection failed"));
     }
     let bytes: String = ssid.bytes().map(|b| format!("{b};")).collect();
     let psk: String = password.chars().filter(|c| *c != '\n' && *c != '\r').collect();
@@ -1374,19 +1185,19 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .map_err(|_| "Connection failed".to_string())?;
+            .map_err(|_| tr("Connection failed"))?;
         if let Some(mut i) = child.stdin.take() {
             let _ = write!(i, "{ssid_line}\n{uuid}\n{bytes}\n{psk}\n");
         }
-        let out = child.wait_with_output().map_err(|_| "Connection failed".to_string())?;
+        let out = child.wait_with_output().map_err(|_| tr("Connection failed"))?;
         if out.status.success() {
             return Ok(());
         }
         let err = String::from_utf8_lossy(&out.stderr).to_string();
         return if err.contains("Secrets were required") || err.contains("secrets") || err.contains("802-1X") {
-            Err("Wrong password".into())
+            Err(tr("Wrong password"))
         } else {
-            Err("Connection failed".into())
+            Err(tr("Connection failed"))
         };
     }
     let file = format!("/etc/NetworkManager/system-connections/cheip-{uuid}.nmconnection");
@@ -1403,8 +1214,8 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
             use std::os::unix::fs::OpenOptionsExt;
             o.mode(0o600);
         }
-        let mut f = o.open(&file).map_err(|_| "Connection failed".to_string())?;
-        f.write_all(body.as_bytes()).map_err(|_| "Connection failed".to_string())?;
+        let mut f = o.open(&file).map_err(|_| tr("Connection failed"))?;
+        f.write_all(body.as_bytes()).map_err(|_| tr("Connection failed"))?;
     }
     let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
     // some NetworkManager setups ask for the password again although the
@@ -1437,9 +1248,9 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         let _ = Command::new("nmcli").args(["connection", "delete", "uuid", &uuid]).output();
         let _ = fs::remove_file(&file);
         if err.contains("Secrets were required") || err.contains("secrets") || err.contains("802-1X") {
-            Err("Wrong password".into())
+            Err(tr("Wrong password"))
         } else {
-            Err("Connection failed".into())
+            Err(tr("Connection failed"))
         }
     }
 }
@@ -1534,8 +1345,14 @@ pub fn volume() -> Option<f32> {
             }
         }
     }
-    let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
+    let out = Command::new("amixer").args([curve(&ctl), "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Bluetooth headphones have a volume curve of their own. With the one of amixer on top (-M),
+/// half the slider was 30% of their volume
+fn curve(ctl: &str) -> &'static str {
+    if ctl.contains("A2DP") { "-R" } else { "-M" }
 }
 
 /// All simple mixer control names reported by `amixer scontrols`
@@ -1682,7 +1499,7 @@ pub fn set_volume(v: f32) {
         run("amixer", &["-q", "set", "Speaker", step]);
         return;
     }
-    run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
+    run("amixer", &["-q", curve(&ctl), "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
 }
 
 // ---------- Bluetooth ----------
@@ -1730,30 +1547,35 @@ pub fn bt_devices() -> Vec<BtDev> {
     v
 }
 
-pub fn bt_scan(secs: u32) {
+/// A round of everything, then headphones only. Between two rounds of everything BlueZ waits
+/// 5 s, and a radio that can't do both at once looks for headphones for 5 s of each round
+pub fn bt_scan() {
     let _ = btctl(&["pairable", "on"]);
-    let t = secs.to_string();
-    let _ = btctl(&["--timeout", &t, "scan", "on"]);
+    for (what, secs) in [("on", "11"), ("bredr", "21")] {
+        let _ = btctl(&["--timeout", secs, "scan", what]);
+    }
 }
 
 /// Pair (no PIN, like headphones and speakers), trust and connect
 pub fn bt_pair(mac: &str) -> Result<(), String> {
     let _ = btctl(&["pairable", "on"]);
-    let out = btctl(&["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac]);
+    let out = btctl(&["--agent", "NoInputNoOutput", "pair", mac]);
     if !out.contains("Pairing successful") && !out.contains("AlreadyExists") && !btctl(&["info", mac]).contains("Paired: yes") {
-        return Err("Pairing failed: put the device in pairing mode".into());
+        return Err(tr("Pairing failed: put the device in pairing mode"));
     }
     let _ = btctl(&["trust", mac]);
     bt_connect(mac)
 }
 
+/// No --timeout: with it bluetoothctl stays until the end of it, also when
+/// the device answered at once
 pub fn bt_connect(mac: &str) -> Result<(), String> {
-    let out = btctl(&["--timeout", "20", "connect", mac]);
+    let out = btctl(&["connect", mac]);
     if out.contains("Connection successful") || btctl(&["info", mac]).contains("Connected: yes") {
         audio_route();
         Ok(())
     } else {
-        Err("Could not connect".into())
+        Err(tr("Could not connect"))
     }
 }
 
@@ -1881,15 +1703,6 @@ pub fn timezone_set() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn android_apps_someone_installed() {
-        for p in ["com.android.settings", "org.lineageos.eleven", "com.google.android.gms"] {
-            assert!(is_android_system_app(p), "{p}");
-        }
-        for p in ["com.aurora.store", "com.google.android.youtube", "com.android.chrome"] {
-            assert!(!is_android_system_app(p), "{p}");
-        }
-    }
 
     #[test]
     fn tablet_words() {
@@ -1921,6 +1734,7 @@ mod tests {
         assert!(asound_mark(Some("11:22:33:44:55:66")).ends_with("11:22:33:44:55:66"));
         assert!(!asound_mark(None).contains("Bluetooth"));
         assert_eq!(pick_control(&["Mic".into(), "JBL A2DP".into()]).as_deref(), Some("JBL A2DP"));
+        assert_eq!((curve("JBL A2DP"), curve("Master")), ("-R", "-M"));
         assert_eq!(pick_control(&["ADC1".into(), "RX1 Digital".into(), "RX4 Digital".into()]).as_deref(), Some("RX4 Digital"));
         assert_eq!(parse_db("Mono: 104 [-20.00dB]"), Some(-20.0));
         assert_eq!(level_to_db(0.0), -84);
@@ -1997,50 +1811,13 @@ mod tests {
         assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
         assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
     }
-}
 
-/// Installa un APK in Waydroid. Se la sessione Android è spenta la avvia e aspetta
-/// che sia pronta (al primo avvio Waydroid scarica l'immagine Android).
-pub fn install_apk(path: &Path) -> Result<(), String> {
-    if !waydroid_installed() {
-        return Err("The Android layer (Waydroid) is not installed on this build.".into());
-    }
-    #[cfg(feature = "native")]
-    {
-        if !crate::ctl_wl::android_ready() {
-            return Err("Android is not set up yet: Settings > Android apps > Set up.".into());
-        }
-        // container and session, the session drawing in the shell's compositor
-        crate::ctl_wl::ensure_android();
-        // booted, not only running: an install sent while Android was
-        // still starting was lost (04/12, Aurora from Files)
-        let mut ready = false;
-        for _ in 0..210 {
-            if waydroid_running() && android_booted() {
-                ready = true;
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(2));
-        }
-        if !ready {
-            return Err("Android didn't start in time. Open Settings > Android apps and try again.".into());
-        }
-    }
-    let out = Command::new("waydroid").args(["app", "install"]).arg(path).output().map_err(|e| e.to_string())?;
-    if out.status.success() {
-        // its home icon: the .desktop file Waydroid writes a moment later
-        if let (Some(home), Some(pkg)) = (std::env::var_os("HOME"), crate::apk::read(path).ok().map(|i| i.package)) {
-            let f = Path::new(&home).join(format!(".local/share/applications/waydroid.{pkg}.desktop"));
-            for _ in 0..30 {
-                if f.exists() {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-        Ok(())
-    } else {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(if err.is_empty() { "Installation failed.".into() } else { err })
+    #[test]
+    fn charge_held_only_by_a_limit() {
+        use super::charge_held;
+        assert!(charge_held(true, false, 80, 80) && charge_held(true, false, 100, 80) && charge_held(true, false, 76, 80));
+        // Off, no setting, unplugged, really charging, or far below the limit
+        assert!(!charge_held(true, false, 100, 100) && !charge_held(true, false, 100, 0));
+        assert!(!charge_held(false, false, 80, 80) && !charge_held(true, true, 79, 80) && !charge_held(true, false, 40, 80));
     }
 }

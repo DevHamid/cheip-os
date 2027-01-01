@@ -1,0 +1,87 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lumia 830 camera: load the drivers, connect the camera parts, run the service.
+# Started late and in the background; if anything is missing it stops and changes nothing else.
+# "lumia-cam front" runs the front camera's service: it waits until the drivers are up. Without
+# the front camera the rear one works as before.
+H=$(dirname "$(readlink -f "$0")"); PATH=$H/bin:$PATH; SYS=${SYS:-/sys}; PROC=${PROC:-/proc}; DEV=${DEV:-/dev}
+say() { echo "lumia-cam: $*" >&2; }
+die() { say "$*"; exit 1; }
+DATA=${LUMIA_CAM_DATA:-/var/lib/lumia-cam}
+# a driver next to this script, or the kernel's own
+drv() { m=$1; shift; [ -d "$SYS/module/$(echo $m | tr - _)" ] && return; if [ -e "$H/$m.ko" ]; then insmod "$H/$m.ko" "$@"; else modprobe $m "$@"; fi; }
+# nice -10: the interface runs at -6; a camera that does not get its turn misses every second picture
+[ "$(uname -r)" = 6.16.12 ] || die "made for kernel 6.16.12, this is $(uname -r)"
+[ -e $PROC/device-tree/soc/camss@fda00000 ] || die "the camera startup file is not active"
+R=${RUN:-/run/lumia-cam}; TURN=0	# how the front camera sits in the phone: 0 to 3, see lumia-camd
+
+if [ "$1" = front ]; then
+	# the rear service says where it is; the devices must be there too, the note may be an old one
+	there() { [ -s $R/front ] && read -r V SD < $R/front && [ -e "$V" ] && [ -e "$SD" ]; }
+	n=0; while ! there && [ $n -lt 400 ]; do sleep 2; n=$((n + 2)); done
+	there || die "no front camera"
+	exec nice -n -10 "$H/lumia-camd-front" "$V" "$SD" /dev/video11 $TURN
+fi
+mkdir -p $R; rm -f $R/front
+
+# sound first: both use the phone's start-up phase, and sound matters more
+n=0; while ! grep -q '\[' $PROC/asound/cards 2>/dev/null && [ $n -lt 120 ]; do sleep 2; n=$((n + 2)); done
+say "starting after $n s, sound: $(grep -c '\[' $PROC/asound/cards 2>/dev/null) card(s)"
+
+# Nokia's parts, once, from the Windows on this phone; without them: no focus, plain colours
+if ! [ -e $DATA/lens.bin ] && ! [ -e $DATA/tried ]; then
+	mkdir -p $DATA; timeout 60 "$H/lumia-cam-import" >&2; touch $DATA/tried
+fi
+
+# the light hangs on the same bus: off while its driver is exchanged
+L=$SYS/class/leds/white:flash/brightness; [ -e $L ] && echo 0 > $L
+if ! [ -e $SYS/module/i2c_qcom_cci/parameters/rstart ]; then
+	[ -e "$H/i2c-qcom-cci.ko" ] || die "this kernel's i2c-qcom-cci has no rstart"
+	rmmod i2c-qcom-cci 2>/dev/null
+	insmod "$H/i2c-qcom-cci.ko" || { modprobe i2c-qcom-cci; die "camera bus driver"; }
+	sleep 1
+fi
+for m in mc videodev v4l2-async v4l2-fwnode v4l2-cci videobuf2-common videobuf2-memops videobuf2-dma-contig videobuf2-v4l2 qcom-camss; do
+	# the picture unit needs a faster clock than Linux works out, and all of its write buffer: the screen comes first at the memory
+	p=; [ $m = qcom-camss ] && p="vfe_min=130000000 ub=1535"
+	drv $m $p || die "driver $m"
+done
+# the real sensor takes over from the entry put up by lumia-cam-early
+[ -d $SYS/module/lumia_camhint ] && rmmod lumia_camhint
+drv imx214 xclk=19200000 mpy=80 max_width=2048 || die "driver imx214"
+drv v4l2loopback devices=2 video_nr=10,11 card_label=Lumia830,Lumia830front exclusive_caps=0,0 max_buffers=4 ondemand=1 || die "driver v4l2loopback"
+drv lumia-flash || say "no light"
+modprobe i2c-dev 2>/dev/null
+
+M=; n=0
+while [ -z "$M" ] && [ $n -lt 10 ]; do
+	for d in $DEV/media*; do media-ctl -d "$d" -p 2>/dev/null | grep -q msm_csiphy0 && M=$d; done
+	[ -n "$M" ] || { sleep 1; n=$((n + 1)); }
+done
+[ -n "$M" ] || die "the camera system did not start"
+C=$(media-ctl -d "$M" -p | sed -n 's/^- entity [0-9]*: \(imx214 [^(]*[^ (]\) *(.*/\1/p' | head -1)
+[ -n "$C" ] || die "the sensor did not answer"
+SD=$(media-ctl -d "$M" -e "$C"); V=$(media-ctl -d "$M" -e msm_vfe0_video0)
+
+F=SRGGB10_1X10/2048x1536; P=
+media-ctl -d "$M" -r
+media-ctl -d "$M" -l '"msm_csiphy0":1->"msm_csid0":0[1],"msm_csid0":1->"msm_ispif0":0[1],"msm_ispif0":1->"msm_vfe0_rdi0":0[1]' || die "links"
+media-ctl -d "$M" -V "\"$C\":0[fmt:$F field:none]" || die "sensor format"
+for e in msm_csiphy0:0 msm_csiphy0:1 msm_csid0:0 msm_csid0:1 msm_ispif0:0 msm_ispif0:1 msm_vfe0_rdi0:0 msm_vfe0_rdi0:1; do
+	media-ctl -d "$M" -V "\"${e%:*}\":${e#*:}[fmt:$F field:none]" || die "format at $e"
+	P="$P $(media-ctl -d "$M" -e "${e%:*}"):${e#*:}"
+done
+export LUMIA_CAM_PATH="$SD:0$P"	# the service changes the size there, for photos with every pixel
+
+front() {
+	drv lumia-front || { say "front camera: no answer"; return; }
+	FS=$(media-ctl -d "$M" -e lumia-front); FV=$(media-ctl -d "$M" -e msm_vfe0_video1); f=SGRBG10_1X10/1296x736
+	[ -n "$FS" ] && [ -n "$FV" ] || { say "front camera: not there"; return; }
+	media-ctl -d "$M" -l '"msm_csiphy1":1->"msm_csid1":0[1],"msm_csid1":1->"msm_ispif1":0[1],"msm_ispif1":1->"msm_vfe0_rdi1":0[1]' || { say "front camera: links"; return; }
+	for e in msm_csiphy1:0 msm_csiphy1:1 msm_csid1:0 msm_csid1:1 msm_ispif1:0 msm_ispif1:1 msm_vfe0_rdi1:0 msm_vfe0_rdi1:1; do
+		media-ctl -d "$M" -V "\"${e%:*}\":${e#*:}[fmt:$f field:none]" || { say "front camera: format at $e"; return; }
+	done
+	echo "$FV $FS" > $R/front
+}
+front
+exec nice -n -10 "$H/lumia-camd" "$V" "$SD" /dev/video10 "$SYS/bus/i2c/devices/${C##* }/power/control" python3 "$H/lens.py"

@@ -30,6 +30,7 @@ A 2017 flagship on Linux 7.4. Cheip OS starts by itself from Samsung's bootloade
 | ✅ | Cameras | rear S5K2L2 and front S5K3H1, 30 frames per second through libcamera's software ISP; rear autofocus |
 | ✅ | Sensors | accelerometer, light, proximity and pressure behind the BCM4774 hub |
 | ✅ | Battery, charging, USB network, Power key | |
+| ✅ | Screen off | 0.6 W from the battery with Wi-Fi connected (it was 1.75 W); no deep sleep yet |
 | ✅ | Wireless charging | Qi at 5 V, 0.9 A in, 0.6 A when the battery is at 38 °C; no 9 V fast mode |
 | ☑️ | Vibration, video decoder, USB-C DisplayPort, notification light, Home key under the screen | have drivers, not tried through Cheip OS |
 | ☑️ | Auto-rotate, adaptive brightness | the shell gets the sensors, the result is not checked |
@@ -119,6 +120,11 @@ DisplayPort, sensor hub, vibration, both cameras.
   (0084).
 - **No scan of the I2C buses.** The shell probes every address 40 s after its start. Here that is minutes of bus timeouts
   next to the PMIC and the charger: `s8-fix-helper` turns it off after every update.
+
+- **Three things stayed on with the screen off**, 1.1 W together: the panel, because `bl_power` only dimmed it (0091,
+  0.43 W); the UFS storage and its link, always active unless its runtime power management is turned on (`90-s8.rules`,
+  0.34 W); Wi-Fi power save, never reached in `cheip-helper` (`s8-fix-helper`, 0.27 W). The PMIC measures the power of
+  each of its rails (S2MPS17 registers 0xa2 to 0xa4), which is how they were found.
 
 Samsung's bootloader wants a table with a device tree (DTBH) in every boot image. `boot/mkdtbh.py` makes one with no more
 than it looks for; the kernel uses its own device tree.

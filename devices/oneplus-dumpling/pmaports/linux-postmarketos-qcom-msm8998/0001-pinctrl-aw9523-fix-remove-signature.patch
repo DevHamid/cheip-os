@@ -1,0 +1,40 @@
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Subject: pinctrl: aw9523: fix remove() signature for Linux 6.1
+
+The msm8998-mainline 6.1 branch carries this driver from a pre-6.1
+tree where i2c_driver.remove returned int. In 6.1 the .remove
+callback is void, and GCC 14+ rejects the incompatible pointer
+type with -Wincompatible-pointer-types. Change aw9523_remove to
+return void and drop the now-invalid return values.
+
+--- a/drivers/pinctrl/pinctrl-aw9523.c
++++ b/drivers/pinctrl/pinctrl-aw9523.c
+@@ -1069,13 +1069,13 @@
+ 	return ret;
+ }
+ 
+-static int aw9523_remove(struct i2c_client *client)
++static void aw9523_remove(struct i2c_client *client)
+ {
+ 	struct aw9523 *awi = i2c_get_clientdata(client);
+ 	int ret;
+ 
+ 	if (!awi)
+-		return 0;
++		return;
+ 
+ 	/*
+ 	 * If the chip VIO is connected to a regulator that we can turn
+@@ -1090,11 +1090,10 @@
+ 		ret = aw9523_hw_init(awi);
+ 		mutex_unlock(&awi->i2c_lock);
+ 		if (ret)
+-			return ret;
++			return;
+ 	}
+ 
+ 	mutex_destroy(&awi->i2c_lock);
+-	return 0;
+ }
+ 
+ static const struct i2c_device_id aw9523_i2c_id_table[] = {

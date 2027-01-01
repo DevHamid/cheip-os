@@ -1,0 +1,13 @@
+#!/usr/sbin/nft -f
+# Android (Waydroid) behind the firewall of postmarketOS: it drops what it does
+# not know, the DHCP requests of Android too, and Android had no address. The
+# same rules as the package waydroid-nftrules, which leaves them switched off.
+table inet filter {
+	chain input {
+		iifname "waydroid0" accept comment "Android"
+	}
+	chain forward {
+		iifname "waydroid0" accept comment "Android to the network"
+		oifname "waydroid0" ct state { established, related } accept comment "answers to Android"
+	}
+}

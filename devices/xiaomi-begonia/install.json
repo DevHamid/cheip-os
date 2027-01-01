@@ -1,0 +1,79 @@
+{
+  "_": "Install steps for the Xiaomi Redmi Note 8 Pro (begonia), run on the phone with Cheip OS 0.6.46. The stock bootloader starts the boot image directly; Cheip OS goes to userdata. Android is replaced. Needs MIUI 12.5 (Android 11) on the phone before installing and vbmeta.img from the MIUI fastboot ROM of your region. Back up files and the unique partitions first: nvram, nvdata, nvcfg, persist, proinfo, protect1, protect2.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)"
+      },
+      "summary": {
+        "en": "Replaces Android. The boot image goes to boot, signature verification is disabled through vbmeta, and Cheip OS goes to userdata. If fastboot cannot write vbmeta (USB error 22), write a flags-3 vbmeta in BROM mode with mtkclient before rebooting."
+      },
+      "requirements": {
+        "en": [
+          "Xiaomi Redmi Note 8 Pro (begonia). Not Redmi Note 7 (lavender) or Redmi Note 8 (ginkgo)",
+          "MIUI 12.5 (Android 11) on the phone before installing",
+          "The bootloader unlocked (Mi Unlock or mtkclient). Never relock it",
+          "vbmeta.img from the official MIUI fastboot ROM of your region",
+          "A USB data cable and fastboot on the computer",
+          "Battery charged to at least 50%",
+          "A backup: everything on the phone is erased. Also back up nvram, nvdata, nvcfg, persist, proinfo, protect1 and protect2 (IMEI, MAC addresses, calibration)"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Start fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Down + Power until the FASTBOOT bunny appears. Connect the cable and check `fastboot getvar product`: it must say `begonia`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the system image"
+          },
+          "body": {
+            "en": "Run `fastboot flash userdata xiaomi-begonia.img`. Wait a few minutes and do not write to any other partition."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image"
+          },
+          "body": {
+            "en": "Run `fastboot flash boot boot.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Disable signature verification"
+          },
+          "body": {
+            "en": "Run `fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img` with the vbmeta.img from the MIUI fastboot ROM. Without this the phone boot loops. If this fails with USB error 22, do not reboot: write vbmeta with flags 3 using mtkclient in BROM mode instead."
+          }
+        },
+        {
+          "title": {
+            "en": "Restart"
+          },
+          "body": {
+            "en": "Run `fastboot reboot`. The first boot takes 2 to 3 minutes; the screen stays black with the backlight on. Never relock the bootloader."
+          }
+        }
+      ],
+      "flash": [
+        {
+          "partition": "userdata",
+          "file": "xiaomi-begonia.img"
+        },
+        {
+          "partition": "boot",
+          "file": "boot.img"
+        }
+      ],
+      "revert": {
+        "en": "Flash the official MIUI fastboot ROM with MiFlash in clean all mode (not clean all and lock), or run flash_all.sh / flash_all.bat (not flash_all_lock)."
+      }
+    }
+  }
+}

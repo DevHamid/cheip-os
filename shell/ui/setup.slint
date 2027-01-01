@@ -26,7 +26,7 @@ component Dial inherits Rectangle {
     Rectangle {
         x: root.c + root.rr * sin(root.selected * 30deg) - 23px; y: root.c - root.rr * cos(root.selected * 30deg) - 23px;
         width: 46px; height: 46px; border-radius: 23px; background: Theme.primary;
-        animate x, y { duration: 320ms; easing: spring(0.3); }
+        animate x, y { duration: 320ms * Theme.pace; easing: spring(0.3); }
     }
     for l[i] in root.labels: Rectangle {
         x: root.c + root.rr * sin(i * 30deg) - 23px; y: root.c - root.rr * cos(i * 30deg) - 23px;
@@ -60,7 +60,7 @@ component BigButton inherits Rectangle {
     height: 56px; width: t.preferred-width + 48px;
     border-radius: ta.pressed ? 16px : 28px;
     background: root.solid ? Theme.primary : Theme.container-highest;
-    animate border-radius { duration: 300ms; easing: spring(0.35); }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
     t := Text { text: root.label; color: root.solid ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -80,7 +80,7 @@ export component SetupScreen inherits Rectangle {
         for i in 4: Rectangle {
             width: i == root.dot ? 28px : 8px; height: 8px; border-radius: 4px;
             background: i <= root.dot ? Theme.primary : Theme.container-highest;
-            animate width { duration: 300ms; easing: spring(0.35); }
+            animate width { duration: 300ms * Theme.pace; easing: spring(0.35); }
         }
     }
 
@@ -178,7 +178,7 @@ export component SetupScreen inherits Rectangle {
                 width: 44px; height: 44px;
                 border-radius: 22px;
                 background: i + 1 == Setup.day ? Theme.primary : (dta.pressed ? Theme.container-highest : transparent);
-                animate background { duration: 150ms; }
+                animate background { duration: 150ms * Theme.pace; }
                 Text { text: i + 1; color: i + 1 == Setup.day ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; }
                 dta := TouchArea { clicked => { Setup.day = i + 1; } }
             }

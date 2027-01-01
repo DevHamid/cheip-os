@@ -1,0 +1,72 @@
+ASoC: qcom: q6asm-dai: start over at each prepare
+
+Sound stopped once did not come back until the program closed the card:
+after a seek or an underrun every write failed with "Error queuing
+playback buffer -11", many times a second.
+
+ALSA sets appl_ptr back to 0 each time a stream is prepared, but the
+driver kept its queue_ptr. The number of periods to queue is their
+difference, unsigned, so it queued hundreds of millions of them, until
+the channel to the DSP was full. The place where the DSP is (hw_ptr, dsp_buf)
+was not set back either.
+
+These are three commits of Linux 7.4. The 7.3 series has them too, 7.1 and 7.2
+never got them:
+
+54e89fab723d ("ASoC: qcom: q6asm: Reset PCM positions when preparing a stream")
+  Michael McAllister <me@michaelmcallister.org>
+222d04cf55bc ("ASoC: qcom: q6asm-dai: wrap the position of a full ring to 0")
+  Vladyslav Tymoshchuk <tvlad744@gmail.com>
+4c15e549b7ad ("ASoC: qcom: q6asm-dai: reject compress rings larger than the DMA buffer")
+  Julius Bairaktaris <julius@bairaktaris.de>
+
+Tested on xiaomi-rolex with 7.1.3.
+
+--- a/sound/soc/qcom/qdsp6/q6asm-dai.c
++++ b/sound/soc/qcom/qdsp6/q6asm-dai.c
+@@ -243,6 +243,9 @@
+ 		prtd->state = Q6ASM_STREAM_STOPPED;
+ 	}
+ 
++	/* ALSA resets appl_ptr for every prepare, including xrun recovery. */
++	prtd->queue_ptr = 0;
++
+ 	ret = q6asm_map_memory_regions(substream->stream, prtd->audio_client,
+ 				       prtd->phys,
+ 				       (prtd->pcm_size / prtd->periods),
+@@ -485,11 +488,10 @@
+ 	struct q6asm_dai_rtd *prtd = runtime->private_data;
+ 	snd_pcm_uframes_t ptr;
+ 
+-	ptr = q6asm_get_hw_pointer(prtd->audio_client, substream->stream) * runtime->period_size;
+-	if (ptr)
+-		return ptr - 1;
++	/* a full lap of period buffers is the start of the ring again */
++	ptr = q6asm_get_hw_pointer(prtd->audio_client, substream->stream) % runtime->periods;
+ 
+-	return 0;
++	return ptr * runtime->period_size;
+ }
+ 
+ static int q6asm_dai_hw_params(struct snd_soc_component *component,
+@@ -898,6 +900,9 @@
+ 		return -EINVAL;
+ 	}
+ 
++	if (runtime->buffer_size > prtd->dma_buffer.bytes)
++		return -EINVAL;
++
+ 	prtd->periods = runtime->fragments;
+ 	prtd->pcm_count = runtime->fragment_size;
+ 	prtd->pcm_size = runtime->fragments * runtime->fragment_size;
+--- a/sound/soc/qcom/qdsp6/q6asm.c
++++ b/sound/soc/qcom/qdsp6/q6asm.c
+@@ -514,6 +514,8 @@
+ 
+ 
+ 	ac->port[dir].buf = buf;
++	ac->port[dir].dsp_buf = 0;
++	atomic_set(&ac->port[dir].hw_ptr, 0);
+ 
+ 	buf[0].phys = phys;
+ 	buf[0].size = period_sz;

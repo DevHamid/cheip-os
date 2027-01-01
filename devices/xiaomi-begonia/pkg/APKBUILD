@@ -1,0 +1,60 @@
+# DRAFT - Xiaomi Redmi Note 8 Pro (begonia) package for Cheip OS.
+# NOT BUILT OR TESTED YET. Chat with Buffy before any real build/flash.
+# systemd model (A8, Buffy 11-MENSAJES ronda 2): followed xiaomi-beryllium /
+# oneplus-lemonade. begonia units are installed with device-specific names
+# (cheip-session-begonia / cheip-pre-begonia) so they do not clash with the
+# generic /usr/libexec/cheip/cheip-session shipped by cheip-shell.
+# NOTE: no virtual/conflict/subpackage declarations here, on purpose.
+# Maintainer: darkonline <1619372+darkonline@users.noreply.github.com>
+# Co-maintainer: vicentolabs <vicentolabs@users.noreply.github.com>
+pkgname=cheip-device-xiaomi-begonia
+pkgver=0.1.0
+pkgrel=12
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 8 Pro (begonia): shell environment and device settings"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+# e2fsprogs-extra provides debugfs for read-only MIUI partition import.
+# PipeWire (not PulseAudio): begonia-support requires
+# postmarketos-base-ui-audio-backend-pipewire; session launcher follows
+# oneplus-lemonade (pipewire + pipewire-pulse + wireplumber user services).
+# libcamera: the shell Camera app uses GStreamer libcamerasrc.
+# sources/packages/libcamera adds the CAMSV pipeline, the five sensors
+# and the software ISP tuning (libcamera-ipa: s5kgw1.yaml etc.).
+# begonia-support (OK de Buffy, ronda 28): UCM2 mt6785, units and helpers.
+# begonia-support-firmware is NOT a dependency: on CI that subpackage is
+# empty (no blobs) and begonia-import-firmware.service copies tfa98xx.cnt
+# from the phone vendor partition on first boot.
+depends="cheip-shell postmarketos-ui-cheip e2fsprogs-extra postmarketos-base-ui-audio-backend-pipewire
+	libcamera libcamera-gstreamer libcamera-ipa begonia-support"
+source="shell.env cheip-shell.service begonia-import-firmware.service cheip-session-begonia cheip-pre-begonia 90-cheip-begonia.rules begonia-import-firmware.sh"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir/shell.env" "$pkgdir/var/lib/cheip/shell.env"
+	install -Dm644 "$srcdir/cheip-shell.service" "$pkgdir/usr/lib/systemd/system/cheip-shell.service"
+	install -Dm644 "$srcdir/begonia-import-firmware.service" "$pkgdir/usr/lib/systemd/system/begonia-import-firmware.service"
+	install -Dm755 "$srcdir/cheip-session-begonia" "$pkgdir/usr/libexec/cheip/cheip-session-begonia"
+	install -Dm755 "$srcdir/cheip-pre-begonia" "$pkgdir/usr/libexec/cheip/cheip-pre-begonia"
+	install -Dm644 "$srcdir/90-cheip-begonia.rules" "$pkgdir/usr/lib/udev/rules.d/90-cheip-begonia.rules"
+	install -Dm755 "$srcdir/begonia-import-firmware.sh" "$pkgdir/usr/libexec/cheip/begonia-import-firmware.sh"
+	# Enable deterministically (xiaomi-sky pattern): [Install] alone relies on
+	# presets/enable at build time, which may not run; symlinks always ship.
+	mkdir -p "$pkgdir/usr/lib/systemd/system/graphical.target.wants" \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+	ln -s ../cheip-shell.service \
+		"$pkgdir/usr/lib/systemd/system/graphical.target.wants/cheip-shell.service"
+	ln -s ../begonia-import-firmware.service \
+		"$pkgdir/usr/lib/systemd/system/multi-user.target.wants/begonia-import-firmware.service"
+}
+
+
+sha512sums="
+baaf1fbad9b43585c345d921511c847064428a42d65bf98fe33b2c7ff33acd205ab914474841b31a6b84a318fb688c56b54b137216483d88225fa5e85ca2e191  shell.env
+e8a6bbdef12b222ded71e3f1c0c36de1099c5af9cb174bdd3117fabffb86406464750527b00f9df77f3f957e8fa00f4c916fe1747fb9593e6c0c77422f561928  cheip-shell.service
+12d2239de3987138a78284d432a068b2bf284f719998c5158154d899593f20a5d345851ed7722692f3431fcbcb76b8344f1cace9212e8069ccb4861cbf54e3e6  begonia-import-firmware.service
+732cdc8f49bb68d700c6b0ed88d1b7ee7b2e883ec669c44d8118cada76d1c739ad93b857abb3aac46bb78c3d002d08cf401ed3ed5fcbefd8300d7b9deb7e116a  cheip-session-begonia
+db594c12b9d3721d1212769c7d3988274aa70e107966da6c8fa7c2198ce7b5319f6ac9012d4aa3d3aad72b62b177fb6514a2be9b23367d42c98c0bee0815fa8a  cheip-pre-begonia
+0428ebf8dadc3f5a011d2fee350cf7026c980d5bc0435af3af7a86d257bfb2d05fafe2954dd25cdedc96e56271c7e1d666e1dc6422e3771e591dc2b79c7e8eb9  90-cheip-begonia.rules
+d3e49de7de2906f3659e3042367016f5d38fd0858c21b8f903106a44d65bb5f63876ebed24a1d8e2d00b000d3ee5c7b766b70d77dc3ad43218d195244e1567dc  begonia-import-firmware.sh
+"

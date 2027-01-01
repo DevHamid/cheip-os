@@ -1,0 +1,443 @@
+Subject: [PATCH] media: i2c: imx214: 19.2 MHz clock, whole-sensor modes, focus
+
+The Lumia 830 feeds the sensor with 19.2 MHz and wakes it slower. New: 2048x1536
+(2x2 binning) and 4096x3072, which see the whole sensor, a link speed that can be
+set (mpy), and the lens as V4L2_CID_FOCUS_ABSOLUTE through the sensor's standard
+SMIA registers. V4L2_CID_HBLANK can be changed: with longer lines the sensor can
+expose for more than 1.6 seconds. A new mode starts with its own timing.
+
+Tested on a Lumia 830 (RM-984): 2048x1536 in daily use, with autofocus. 4096x3072
+for photos.
+
+--- a/drivers/media/i2c/imx214.c
++++ b/drivers/media/i2c/imx214.c
+@@ -41,10 +41,11 @@
+ #define IMX214_REG_FRM_LENGTH_LINES	CCI_REG16(0x0340)
+ #define IMX214_VTS_MAX			0xffff
+ 
+-#define IMX214_VBLANK_MIN		890
++#define IMX214_VBLANK_MIN		90
+ 
+-/* HBLANK control - read only */
++/* HBLANK control */
+ #define IMX214_PPL_DEFAULT		5008
++#define IMX214_PPL_MAX			0xfff8
+ 
+ /* Exposure control */
+ #define IMX214_REG_EXPOSURE		CCI_REG16(0x0202)
+@@ -242,7 +243,44 @@
+ 	IMX214_TEST_PATTERN_SOLID_COLOR,
+ 	IMX214_TEST_PATTERN_GREY_COLOR,
+ 	IMX214_TEST_PATTERN_PN9,
++};
++
++/* cheip_: Lumia 830 bring-up. Speed = xclk / 3 * mpy per lane; 2 lanes halve the pixel clock */
++static unsigned int cheip_xclk = 19200000;
++module_param_named(xclk, cheip_xclk, uint, 0444);
++static unsigned int cheip_focus_ctl = 0x0201; /* what the lens chip of this phone expects */
++module_param_named(focus_ctl, cheip_focus_ctl, uint, 0644);
++static unsigned int cheip_max_width = 4096; /* larger sizes are not offered */
++module_param_named(max_width, cheip_max_width, uint, 0444);
++static unsigned int cheip_mpy = 75;
++static unsigned int cheip_lanes = 4;
++static struct v4l2_ctrl *cheip_pixel_rate;
++static s64 cheip_link_freq[1] = { IMX214_DEFAULT_LINK_FREQ };
++
++static int cheip_set(const char *val, const struct kernel_param *kp)
++{
++	unsigned int v;
++	int ret = kstrtouint(val, 0, &v);
++
++	if (ret)
++		return ret;
++	if (kp->arg == &cheip_mpy ? (v < 54 || v > 200 ||
++				       cheip_xclk / 3 * v > 1200000000) : (v != 2 && v != 4))
++		return -EINVAL;
++	*(unsigned int *)kp->arg = v;
++	cheip_link_freq[0] = (s64)(cheip_xclk / 6) * cheip_mpy;
++	if (cheip_pixel_rate)
++		v4l2_ctrl_s_ctrl_int64(cheip_pixel_rate,
++				       (s64)(cheip_xclk / 30) * cheip_mpy * cheip_lanes);
++	return 0;
++}
++
++static const struct kernel_param_ops cheip_ops = {
++	.set = cheip_set,
++	.get = param_get_uint,
+ };
++module_param_cb(mpy, &cheip_ops, &cheip_mpy, 0644);
++module_param_cb(lanes, &cheip_ops, &cheip_lanes, 0644);
+ 
+ struct imx214 {
+ 	struct device *dev;
+@@ -396,6 +434,132 @@
+ 	{ CCI_REG8(0xAE21), 0x5C },
+ };
+ 
++static const struct cci_reg_sequence mode_4096x3072[] = {
++	{ IMX214_REG_HDR_MODE, IMX214_HDR_MODE_OFF },
++	{ IMX214_REG_HDR_RES_REDUCTION, IMX214_HDR_RES_REDU_THROUGH },
++	{ IMX214_REG_EXPOSURE_RATIO, 1 },
++	{ IMX214_REG_X_ADD_STA, 56 },
++	{ IMX214_REG_Y_ADD_STA, 24 },
++	{ IMX214_REG_X_ADD_END, 4151 },
++	{ IMX214_REG_Y_ADD_END, 3095 },
++	{ IMX214_REG_X_EVEN_INC, 1 },
++	{ IMX214_REG_X_ODD_INC, 1 },
++	{ IMX214_REG_Y_EVEN_INC, 1 },
++	{ IMX214_REG_Y_ODD_INC, 1 },
++	{ IMX214_REG_BINNING_MODE, IMX214_BINNING_NONE },
++	{ IMX214_REG_BINNING_TYPE, 0 },
++	{ IMX214_REG_BINNING_WEIGHTING, IMX214_BINNING_AVERAGE },
++	{ CCI_REG8(0x3000), 0x35 },
++	{ CCI_REG8(0x3054), 0x01 },
++	{ CCI_REG8(0x305C), 0x11 },
++
++	{ IMX214_REG_CSI_DATA_FORMAT, IMX214_CSI_DATA_FORMAT_RAW10 },
++	{ IMX214_REG_X_OUTPUT_SIZE, 4096 },
++	{ IMX214_REG_Y_OUTPUT_SIZE, 3072 },
++	{ IMX214_REG_SCALE_MODE, IMX214_SCALE_NONE },
++	{ IMX214_REG_SCALE_M, 2 },
++	{ IMX214_REG_DIG_CROP_X_OFFSET, 0 },
++	{ IMX214_REG_DIG_CROP_Y_OFFSET, 0 },
++	{ IMX214_REG_DIG_CROP_WIDTH, 4096 },
++	{ IMX214_REG_DIG_CROP_HEIGHT, 3072 },
++
++	{ IMX214_REG_VTPXCK_DIV, 5 },
++	{ IMX214_REG_VTSYCK_DIV, 2 },
++	{ IMX214_REG_PREPLLCK_VT_DIV, 3 },
++	{ IMX214_REG_PLL_VT_MPY, 150 },
++	{ IMX214_REG_OPPXCK_DIV, 10 },
++	{ IMX214_REG_OPSYCK_DIV, 1 },
++	{ IMX214_REG_PLL_MULT_DRIV, IMX214_PLL_SINGLE },
++
++	{ IMX214_REG_REQ_LINK_BIT_RATE, IMX214_LINK_BIT_RATE_MBPS(4800) },
++
++	{ CCI_REG8(0x3A03), 0x09 },
++	{ CCI_REG8(0x3A04), 0x50 },
++	{ CCI_REG8(0x3A05), 0x01 },
++
++	{ IMX214_REG_SING_DEF_CORR_EN, IMX214_SING_DEF_CORR_ON },
++	{ IMX214_REG_NML_NR_EN, IMX214_NML_NR_OFF },
++
++	{ CCI_REG8(0x30B4), 0x00 },
++
++	{ CCI_REG8(0x3A02), 0xFF },
++
++	{ CCI_REG8(0x3011), 0x00 },
++	{ IMX214_REG_STATS_OUT_EN, IMX214_STATS_OUT_ON },
++
++	{ IMX214_REG_SHORT_EXPOSURE, 500 },
++
++	{ CCI_REG8(0x4170), 0x00 },
++	{ CCI_REG8(0x4171), 0x10 },
++	{ CCI_REG8(0x4176), 0x00 },
++	{ CCI_REG8(0x4177), 0x3C },
++	{ CCI_REG8(0xAE20), 0x04 },
++	{ CCI_REG8(0xAE21), 0x5C },
++};
++
++static const struct cci_reg_sequence mode_2048x1536[] = {
++	{ IMX214_REG_HDR_MODE, IMX214_HDR_MODE_OFF },
++	{ IMX214_REG_HDR_RES_REDUCTION, IMX214_HDR_RES_REDU_THROUGH },
++	{ IMX214_REG_EXPOSURE_RATIO, 1 },
++	{ IMX214_REG_X_ADD_STA, 56 },
++	{ IMX214_REG_Y_ADD_STA, 24 },
++	{ IMX214_REG_X_ADD_END, 4151 },
++	{ IMX214_REG_Y_ADD_END, 3095 },
++	{ IMX214_REG_X_EVEN_INC, 1 },
++	{ IMX214_REG_X_ODD_INC, 1 },
++	{ IMX214_REG_Y_EVEN_INC, 1 },
++	{ IMX214_REG_Y_ODD_INC, 1 },
++	{ IMX214_REG_BINNING_MODE, IMX214_BINNING_ENABLE },
++	{ IMX214_REG_BINNING_TYPE, 0x22 },
++	{ IMX214_REG_BINNING_WEIGHTING, IMX214_BINNING_BAYER },
++	{ CCI_REG8(0x3000), 0x35 },
++	{ CCI_REG8(0x3054), 0x01 },
++	{ CCI_REG8(0x305C), 0x11 },
++
++	{ IMX214_REG_CSI_DATA_FORMAT, IMX214_CSI_DATA_FORMAT_RAW10 },
++	{ IMX214_REG_X_OUTPUT_SIZE, 2048 },
++	{ IMX214_REG_Y_OUTPUT_SIZE, 1536 },
++	{ IMX214_REG_SCALE_MODE, IMX214_SCALE_NONE },
++	{ IMX214_REG_SCALE_M, 2 },
++	{ IMX214_REG_DIG_CROP_X_OFFSET, 0 },
++	{ IMX214_REG_DIG_CROP_Y_OFFSET, 0 },
++	{ IMX214_REG_DIG_CROP_WIDTH, 2048 },
++	{ IMX214_REG_DIG_CROP_HEIGHT, 1536 },
++
++	{ IMX214_REG_VTPXCK_DIV, 5 },
++	{ IMX214_REG_VTSYCK_DIV, 2 },
++	{ IMX214_REG_PREPLLCK_VT_DIV, 3 },
++	{ IMX214_REG_PLL_VT_MPY, 150 },
++	{ IMX214_REG_OPPXCK_DIV, 10 },
++	{ IMX214_REG_OPSYCK_DIV, 1 },
++	{ IMX214_REG_PLL_MULT_DRIV, IMX214_PLL_SINGLE },
++
++	{ IMX214_REG_REQ_LINK_BIT_RATE, IMX214_LINK_BIT_RATE_MBPS(4800) },
++
++	{ CCI_REG8(0x3A03), 0x09 },
++	{ CCI_REG8(0x3A04), 0x50 },
++	{ CCI_REG8(0x3A05), 0x01 },
++
++	{ IMX214_REG_SING_DEF_CORR_EN, IMX214_SING_DEF_CORR_ON },
++	{ IMX214_REG_NML_NR_EN, IMX214_NML_NR_OFF },
++
++	{ CCI_REG8(0x30B4), 0x00 },
++
++	{ CCI_REG8(0x3A02), 0xFF },
++
++	{ CCI_REG8(0x3011), 0x00 },
++	{ IMX214_REG_STATS_OUT_EN, IMX214_STATS_OUT_ON },
++
++	{ IMX214_REG_SHORT_EXPOSURE, 500 },
++
++	{ CCI_REG8(0x4170), 0x00 },
++	{ CCI_REG8(0x4171), 0x10 },
++	{ CCI_REG8(0x4176), 0x00 },
++	{ CCI_REG8(0x4177), 0x3C },
++	{ CCI_REG8(0xAE20), 0x04 },
++	{ CCI_REG8(0xAE21), 0x5C },
++};
++
+ static const struct cci_reg_sequence mode_table_common[] = {
+ 	/* software reset */
+ 
+@@ -519,10 +683,26 @@
+ 
+ 	/* V-timing */
+ 	unsigned int vts_def;
++	unsigned int ppl; /* 0: IMX214_PPL_DEFAULT */
+ 
+ 	unsigned int num_of_regs;
+ 	const struct cci_reg_sequence *reg_table;
+ } imx214_modes[] = {
++	{
++		.width = 4096,
++		.height = 3072,
++		.vts_def = 3194,
++		.ppl = 8000,
++		.num_of_regs = ARRAY_SIZE(mode_4096x3072),
++		.reg_table = mode_4096x3072,
++	},
++	{
++		.width = 2048,
++		.height = 1536,
++		.vts_def = 1648,
++		.num_of_regs = ARRAY_SIZE(mode_2048x1536),
++		.reg_table = mode_2048x1536,
++	},
+ 	{
+ 		.width = 4096,
+ 		.height = 2304,
+@@ -567,7 +747,8 @@
+ 	}
+ 
+ 	gpiod_set_value_cansleep(imx214->enable_gpio, 1);
+-	usleep_range(12000, 15000);
++	msleep(50);
++	dev_info(imx214->dev, "cheip: awake, clock %lu Hz\n", clk_get_rate(imx214->xclk));
+ 
+ 	return 0;
+ }
+@@ -639,13 +820,15 @@
+ 	if (fse->code != code)
+ 		return -EINVAL;
+ 
+-	if (fse->index >= ARRAY_SIZE(imx214_modes))
+-		return -EINVAL;
++	for (unsigned int i = 0, n = 0; i < ARRAY_SIZE(imx214_modes); i++) {
++		if (imx214_modes[i].width > cheip_max_width || n++ != fse->index)
++			continue;
++		fse->min_width = fse->max_width = imx214_modes[i].width;
++		fse->min_height = fse->max_height = imx214_modes[i].height;
++		return 0;
++	}
+ 
+-	fse->min_width = fse->max_width = imx214_modes[fse->index].width;
+-	fse->min_height = fse->max_height = imx214_modes[fse->index].height;
+-
+-	return 0;
++	return -EINVAL;
+ }
+ 
+ #ifdef CONFIG_VIDEO_ADV_DEBUG
+@@ -721,14 +904,15 @@
+ 					 exposure_max, imx214->exposure->step,
+ 					 exposure_def);
+ 
+-		/*
+-		 * Currently PPL is fixed to IMX214_PPL_DEFAULT, so hblank
+-		 * depends on mode->width only, and is not changeable in any
+-		 * way other than changing the mode.
+-		 */
+-		hblank = IMX214_PPL_DEFAULT - mode->width;
+-		__v4l2_ctrl_modify_range(imx214->hblank, hblank, hblank, 1,
++		/* Longer lines are for exposures of more than 1.6 seconds */
++		hblank = (mode->ppl ?: IMX214_PPL_DEFAULT) - mode->width;
++		__v4l2_ctrl_modify_range(imx214->hblank, hblank,
++					 IMX214_PPL_MAX - mode->width, 8,
+ 					 hblank);
++
++		/* A new mode starts with its own timing */
++		__v4l2_ctrl_s_ctrl(imx214->hblank, hblank);
++		__v4l2_ctrl_s_ctrl(imx214->vblank, mode->vts_def - mode->height);
+ 	}
+ 
+ 	return 0;
+@@ -813,6 +997,11 @@
+ 					 exposure_def);
+ 	}
+ 
++	if (ctrl->id == V4L2_CID_HBLANK) {
++		state = v4l2_subdev_get_locked_active_state(&imx214->sd);
++		format = v4l2_subdev_state_get_format(state, 0);
++	}
++
+ 	/*
+ 	 * Applying V4L2 control value only happens
+ 	 * when power is up for streaming
+@@ -821,6 +1010,25 @@
+ 		return 0;
+ 
+ 	switch (ctrl->id) {
++	case V4L2_CID_FOCUS_ABSOLUTE:
++		/* SMIA focus_change, focus_change_control: the sensor drives the lens */
++		cci_write(imx214->regmap, CCI_REG16(0x0d80), ctrl->val, &ret);
++		cci_write(imx214->regmap, CCI_REG16(0x0d82), cheip_focus_ctl, &ret);
++		if (!ret) {
++			u64 want = 0, now = 0, at = 0;
++			int n = 0;
++
++			/* bit 0 of the control register stays set while the lens moves */
++			do {
++				usleep_range(1000, 1500);
++				cci_read(imx214->regmap, CCI_REG16(0x0d82), &now, NULL);
++			} while ((now & 1) && ++n < 60);
++			cci_read(imx214->regmap, CCI_REG16(0x0d80), &want, NULL);
++			cci_read(imx214->regmap, CCI_REG16(0x0d8c), &at, NULL);
++			dev_dbg(imx214->dev, "cheip: focus set %d ctl 0x%x, reads %llu, ctl 0x%llx after %d ms, position %llu\n",
++				 ctrl->val, cheip_focus_ctl, want, now, n, at);
++		}
++		break;
+ 	case V4L2_CID_ANALOGUE_GAIN:
+ 		cci_write(imx214->regmap, IMX214_REG_ANALOG_GAIN,
+ 			  ctrl->val, &ret);
+@@ -842,6 +1050,10 @@
+ 		cci_write(imx214->regmap, IMX214_REG_FRM_LENGTH_LINES,
+ 			  format->height + ctrl->val, &ret);
+ 		break;
++	case V4L2_CID_HBLANK:
++		cci_write(imx214->regmap, IMX214_REG_LINE_LENGTH_PCK,
++			  format->width + ctrl->val, &ret);
++		break;
+ 	case V4L2_CID_TEST_PATTERN:
+ 		cci_write(imx214->regmap, IMX214_REG_TEST_PATTERN,
+ 			  imx214_test_pattern_val[ctrl->val], &ret);
+@@ -877,9 +1089,7 @@
+ 
+ static int imx214_ctrls_init(struct imx214 *imx214)
+ {
+-	static const s64 link_freq[] = {
+-		IMX214_DEFAULT_LINK_FREQ
+-	};
++	s64 *link_freq = cheip_link_freq;
+ 	static const struct v4l2_area unit_size = {
+ 		.width = 1120,
+ 		.height = 1120,
+@@ -896,18 +1106,20 @@
+ 		return ret;
+ 
+ 	ctrl_hdlr = &imx214->ctrls;
+-	ret = v4l2_ctrl_handler_init(&imx214->ctrls, 13);
++	ret = v4l2_ctrl_handler_init(&imx214->ctrls, 14);
+ 	if (ret)
+ 		return ret;
+ 
+ 	imx214->pixel_rate = v4l2_ctrl_new_std(ctrl_hdlr, NULL,
+ 					       V4L2_CID_PIXEL_RATE, 0,
+ 					       IMX214_DEFAULT_PIXEL_RATE, 1,
+-					       IMX214_DEFAULT_PIXEL_RATE);
++					       (s64)(cheip_xclk / 30) * cheip_mpy * cheip_lanes);
++	cheip_pixel_rate = imx214->pixel_rate;
++	cheip_link_freq[0] = (s64)(cheip_xclk / 6) * cheip_mpy;
+ 
+ 	imx214->link_freq = v4l2_ctrl_new_int_menu(ctrl_hdlr, NULL,
+ 						   V4L2_CID_LINK_FREQ,
+-						   ARRAY_SIZE(link_freq) - 1,
++						   0,
+ 						   0, link_freq);
+ 	if (imx214->link_freq)
+ 		imx214->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+@@ -929,12 +1141,11 @@
+ 					   IMX214_VTS_MAX - mode->height, 2,
+ 					   mode->vts_def - mode->height);
+ 
+-	hblank = IMX214_PPL_DEFAULT - mode->width;
++	hblank = (mode->ppl ?: IMX214_PPL_DEFAULT) - mode->width;
+ 	imx214->hblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx214_ctrl_ops,
+-					   V4L2_CID_HBLANK, hblank, hblank,
+-					   1, hblank);
+-	if (imx214->hblank)
+-		imx214->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
++					   V4L2_CID_HBLANK, hblank,
++					   IMX214_PPL_MAX - mode->width, 8,
++					   hblank);
+ 
+ 	exposure_max = mode->vts_def - IMX214_EXPOSURE_OFFSET;
+ 	exposure_def = min(exposure_max, IMX214_EXPOSURE_DEFAULT);
+@@ -945,6 +1156,9 @@
+ 					     IMX214_EXPOSURE_STEP,
+ 					     exposure_def);
+ 
++	v4l2_ctrl_new_std(ctrl_hdlr, &imx214_ctrl_ops, V4L2_CID_FOCUS_ABSOLUTE,
++			  0, 1023, 1, 0);
++
+ 	v4l2_ctrl_new_std(ctrl_hdlr, &imx214_ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
+ 			  IMX214_ANA_GAIN_MIN, IMX214_ANA_GAIN_MAX,
+ 			  IMX214_ANA_GAIN_STEP, IMX214_ANA_GAIN_DEFAULT);
+@@ -1021,6 +1235,7 @@
+ 	}
+ 
+ 	ret = cci_write(imx214->regmap, IMX214_REG_CSI_LANE_MODE,
++			cheip_lanes == 2 ? IMX214_CSI_2_LANE_MODE :
+ 			IMX214_CSI_4_LANE_MODE, NULL);
+ 	if (ret) {
+ 		dev_err(imx214->dev, "failed to configure lanes\n");
+@@ -1037,6 +1252,18 @@
+ 		dev_err(imx214->dev, "could not sent mode table %d\n", ret);
+ 		return ret;
+ 	}
++
++	ret = 0;
++	cci_write(imx214->regmap, IMX214_REG_EXCK_FREQ, cheip_xclk / 1000 * 256 / 1000, &ret);
++	cci_write(imx214->regmap, IMX214_REG_LINE_LENGTH_PCK,
++		  mode->ppl ?: IMX214_PPL_DEFAULT, &ret);
++	cci_write(imx214->regmap, IMX214_REG_PLL_VT_MPY, cheip_mpy, &ret);
++	cci_write(imx214->regmap, IMX214_REG_VTPXCK_DIV, cheip_lanes == 2 ? 10 : 5, &ret);
++	cci_write(imx214->regmap, IMX214_REG_REQ_LINK_BIT_RATE,
++		  IMX214_LINK_BIT_RATE_MBPS(cheip_xclk / 3000 * cheip_mpy / 1000 * cheip_lanes), &ret);
++	if (ret)
++		return ret;
++	dev_info(imx214->dev, "cheip: mpy %u, %u lanes\n", cheip_mpy, cheip_lanes);
+ 
+ 	usleep_range(10000, 10500);
+ 
+@@ -1276,7 +1503,7 @@
+ 		return dev_err_probe(dev, PTR_ERR(imx214->xclk),
+ 				     "failed to get xclk\n");
+ 
+-	ret = clk_set_rate(imx214->xclk, IMX214_DEFAULT_CLK_FREQ);
++	ret = clk_set_rate(imx214->xclk, cheip_xclk);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret,
+ 				     "failed to set xclk frequency\n");
+@@ -1366,6 +1593,8 @@
+ 	struct v4l2_subdev *sd = i2c_get_clientdata(client);
+ 	struct imx214 *imx214 = to_imx214(sd);
+ 
++	cheip_pixel_rate = NULL;
++
+ 	v4l2_async_unregister_subdev(&imx214->sd);
+ 	v4l2_subdev_cleanup(sd);
+ 	media_entity_cleanup(&imx214->sd.entity);

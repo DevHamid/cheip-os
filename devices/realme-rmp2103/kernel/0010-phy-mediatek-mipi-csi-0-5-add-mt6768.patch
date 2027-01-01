@@ -1,0 +1,19 @@
+phy: mediatek: mipi-csi-0-5: add MT6768 compatible
+
+What: match "mediatek,mt6768-csi-rx" in phy-mtk-mipi-csi-0-5.
+Why: MT6768 has the same MIPI CSI-2 D-PHY block (CSI0/1/2 at
+0x11c10000/0x11c12000/0x11c14000) controlled by this driver. Add the
+compatible so the three PHY nodes in mt6768.dtsi probe (E120).
+
+diff --git a/drivers/phy/mediatek/phy-mtk-mipi-csi-0-5.c b/drivers/phy/mediatek/phy-mtk-mipi-csi-0-5.c
+index 506cc7c6f..71519d6f1 100644
+--- a/drivers/phy/mediatek/phy-mtk-mipi-csi-0-5.c
++++ b/drivers/phy/mediatek/phy-mtk-mipi-csi-0-5.c
+@@ -276,6 +276,7 @@ static int mtk_mipi_cdphy_probe(struct platform_device *pdev)
+ 
+ static const struct of_device_id mtk_mipi_cdphy_of_match[] = {
+ 	{ .compatible = "mediatek,mt8365-csi-rx" },
++	{ .compatible = "mediatek,mt6768-csi-rx" },
+ 	{ /* sentinel */},
+ };
+ MODULE_DEVICE_TABLE(of, mtk_mipi_cdphy_of_match);

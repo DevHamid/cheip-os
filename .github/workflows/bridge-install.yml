@@ -1,0 +1,41 @@
+# What a phone does when Android apps are switched on: cheip-helper downloads
+# the packages of system/bridge/<arch>.list from the release, checks them and
+# installs them on the same Alpine the phones have; then away again
+name: Bridge install
+on:
+  push:
+    branches: [main, 'round-*']
+    paths:
+      - system/bridge/**
+      - .github/workflows/bridge-install.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The packages of the lists are in the release
+        run: |
+          for l in system/bridge/*.list; do
+            echo "== $l"
+            while read -r sum name; do
+              curl -fsSL --retry 3 -o /tmp/f "https://github.com/$GITHUB_REPOSITORY/releases/download/bridge-engine/$name"
+              echo "$sum  /tmp/f" | sha256sum -c - && echo "$name"
+            done < "$l"
+          done
+      - name: Add and remove, 64 bits
+        run: |
+          docker run --rm -v "$PWD:/src:ro" alpine:edge sh -euc '
+            install -Dm644 /src/system/bridge/aarch64.list /usr/share/cheip/bridge/aarch64.list
+            mkdir -p /var/lib/cheip /var/log
+            sh /src/system/cheip-helper bridge add || { tail -n 40 /var/log/cheip-bridge.txt; exit 1; }
+            test -x /usr/bin/android-translation-layer
+            cmp /src/system/bridge/aarch64.list /var/lib/cheip/bridge.list
+            ! ldd /usr/bin/android-translation-layer 2>&1 | grep -i "not found\|Error loading"
+            sh /src/system/cheip-helper bridge del
+            ! test -e /usr/bin/android-translation-layer
+            echo "installed and removed"'

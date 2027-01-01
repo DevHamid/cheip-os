@@ -1,0 +1,80 @@
+Subject: [PATCH] i2c: qcom-cci: read a register with a repeated start
+
+The driver ended the write that names the register with a stop. The lens chip of the
+Lumia 830 forgets the register then and answers rubbish. Both halves now go into one
+queue run; parameter rstart=0 brings the old way back.
+
+Tested on a Lumia 830 (RM-984) with the sensors, the lens chip and the light on the
+bus. Not tested on other phones that use this driver.
+
+--- a/drivers/i2c/busses/i2c-qcom-cci.c
++++ b/drivers/i2c/busses/i2c-qcom-cci.c
+@@ -78,6 +78,7 @@
+ #define CCI_I2C_REPORT		8
+ #define CCI_I2C_WRITE		9
+ #define CCI_I2C_READ		10
++#define CCI_I2C_WRITE_DISABLE_P	11	/* write, no STOP */
+ 
+ #define CCI_I2C_REPORT_IRQ_EN	BIT(8)
+ 
+@@ -104,6 +105,10 @@
+ 	u16 trdhld;
+ 	u16 tsp; /* pulse width of spikes suppressed by the input filter */
+ };
++
++/* name a register and read it in one transfer (repeated START) */
++static bool cheip_rstart = true;
++module_param_named(rstart, cheip_rstart, bool, 0644);
+ 
+ struct cci;
+ 
+@@ -332,7 +337,8 @@
+ }
+ 
+ static int cci_i2c_read(struct cci *cci, u16 master,
+-			u16 addr, u8 *buf, u16 len)
++			u16 addr, u8 *buf, u16 len,
++			const u8 *wbuf, u16 wlen)
+ {
+ 	u32 val, words_read, words_exp;
+ 	u8 queue = QUEUE_1;
+@@ -349,6 +355,16 @@
+ 
+ 	val = CCI_I2C_SET_PARAM | (addr & 0x7f) << 4;
+ 	writel(val, cci->base + CCI_I2C_Mm_Qn_LOAD_DATA(master, queue));
++
++	if (wlen) {
++		u8 load[12] = { CCI_I2C_WRITE_DISABLE_P | wlen << 4 };
++
++		memcpy(load + 1, wbuf, wlen);
++		for (i = 0; i < wlen + 1; i += 4)
++			writel(load[i] | load[i + 1] << 8 | load[i + 2] << 16 |
++			       (u32)load[i + 3] << 24,
++			       cci->base + CCI_I2C_Mm_Qn_LOAD_DATA(master, queue));
++	}
+ 
+ 	val = CCI_I2C_READ | len << 4;
+ 	writel(val, cci->base + CCI_I2C_Mm_Qn_LOAD_DATA(master, queue));
+@@ -433,10 +449,20 @@
+ 		goto err;
+ 
+ 	for (i = 0; i < num; i++) {
+-		if (msgs[i].flags & I2C_M_RD)
++		if (cheip_rstart && i + 1 < num &&
++		    !(msgs[i].flags & I2C_M_RD) &&
++		    (msgs[i + 1].flags & I2C_M_RD) &&
++		    msgs[i].addr == msgs[i + 1].addr &&
++		    msgs[i].len && msgs[i].len <= 10) {
+ 			ret = cci_i2c_read(cci, cci_master->master,
+-					   msgs[i].addr, msgs[i].buf,
++					   msgs[i].addr, msgs[i + 1].buf,
++					   msgs[i + 1].len, msgs[i].buf,
+ 					   msgs[i].len);
++			i++;
++		} else if (msgs[i].flags & I2C_M_RD)
++			ret = cci_i2c_read(cci, cci_master->master,
++					   msgs[i].addr, msgs[i].buf,
++					   msgs[i].len, NULL, 0);
+ 		else
+ 			ret = cci_i2c_write(cci, cci_master->master,
+ 					    msgs[i].addr, msgs[i].buf,

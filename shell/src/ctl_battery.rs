@@ -154,7 +154,7 @@ pub fn push(ui: &crate::AppWindow) {
         .collect();
     let sys = ui.global::<Sys>();
     let ago = (chrono::Local::now().timestamp() - since).max(0) as u64;
-    sys.set_screen_on_time(if sys.get_charging() { crate::i18n::tr("Charging now").into() } else { crate::i18n::trf("Screen on %1 in the %2 since unplugged", &[&dur(screen), &dur(ago)]).into() });
+    sys.set_screen_on_time(if sys.get_charge_held() && sys.get_charging() { crate::i18n::tr("Not charging").into() } else if sys.get_charging() { crate::i18n::tr("Charging now").into() } else { crate::i18n::trf("Screen on %1 in the %2 since unplugged", &[&dur(screen), &dur(ago)]).into() });
     sys.set_bat_apps(crate::controller::model(rows));
     sys.set_bat_ready(true);
 }

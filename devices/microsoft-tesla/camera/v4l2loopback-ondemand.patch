@@ -1,0 +1,342 @@
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -206,6 +206,33 @@
+ 		V4L2LOOPBACK_DEFAULT_MAX_OPENERS) "]");
+ 
+ static int devices = -1;
++/* Lumia 830: the viewer picks one of two sizes, always RGBA; the writer is woken by the
++ * client usage event, reads the size chosen (G_FMT) and only then starts to write. */
++static bool ondemand;
++module_param(ondemand, bool, 0444);
++MODULE_PARM_DESC(ondemand, "viewers choose between the sizes below; the writer follows");
++static const struct {
++	u32 width, height;
++} ondemand_sizes[][2] = {	/* live view and photo: the first device is the rear camera, others the front */
++	{ { 1280, 960 }, { 1440, 1920 } },
++	{ { 1280, 960 }, { 720, 960 } },
++};
++static unsigned int ondemand_made;
++
++static void ondemand_fix(struct v4l2_pix_format *pix, unsigned int cam)
++{
++	const bool full = pix->width == ondemand_sizes[cam][1].width &&
++			  pix->height == ondemand_sizes[cam][1].height;
++
++	memset(pix, 0, sizeof(*pix));
++	pix->width = ondemand_sizes[cam][full].width;
++	pix->height = ondemand_sizes[cam][full].height;
++	pix->pixelformat = V4L2_PIX_FMT_RGBA32;
++	pix->field = V4L2_FIELD_NONE;
++	pix->bytesperline = pix->width * 4;
++	pix->sizeimage = pix->bytesperline * pix->height;
++	pix->colorspace = V4L2_COLORSPACE_SRGB;
++}
+ module_param(devices, int, 0);
+ MODULE_PARM_DESC(devices, "how many devices should be created");
+ 
+@@ -332,6 +359,8 @@
+ };
+ 
+ struct v4l2_loopback_device {
++	unsigned int cam; /* ondemand: which sizes */
++	u32 held; /* ondemand: buffers a viewer is looking at right now */
+ 	struct v4l2_device v4l2_dev;
+ 	struct v4l2_ctrl_handler ctrl_handler;
+ 	struct video_device *vdev;
+@@ -415,6 +444,7 @@
+ 			   * REQBUFS */
+ 	s64 read_position; /* sequence number of the next 'captured' frame */
+ 	unsigned int reread_count;
++	u32 queued, held; /* ondemand: buffers this viewer gave us, and those it has */
+ 	enum v4l2l_io_method io_method;
+ 
+ 	struct v4l2_fh fh;
+@@ -937,6 +967,16 @@
+ {
+ 	struct v4l2_loopback_device *dev = v4l2loopback_getdevice(file);
+ 	struct v4l2_loopback_opener *opener = v4l2l_f_to_opener(file, fh);
++
++	if (ondemand) {
++		if (argp->index >= ARRAY_SIZE(ondemand_sizes[0]) ||
++		    argp->pixel_format != V4L2_PIX_FMT_RGBA32)
++			return -EINVAL;
++		argp->type = V4L2_FRMSIZE_TYPE_DISCRETE;
++		argp->discrete.width = ondemand_sizes[dev->cam][argp->index].width;
++		argp->discrete.height = ondemand_sizes[dev->cam][argp->index].height;
++		return 0;
++	}
+ 
+ 	/* there can be only one... */
+ 	if (argp->index)
+@@ -1024,6 +1064,15 @@
+ 	if (argp->index)
+ 		return -EINVAL;
+ 
++	if (ondemand) {
++		if (argp->pixel_format != V4L2_PIX_FMT_RGBA32)
++			return -EINVAL;
++		argp->type = V4L2_FRMIVAL_TYPE_DISCRETE;
++		argp->discrete.numerator = 1;
++		argp->discrete.denominator = 30;
++		return 0;
++	}
++
+ 	if (dev->keep_format || has_other_owners(opener, dev)) {
+ 		/* keep_format also locks the frame rate */
+ 		if (argp->width != dev->pix_format.width ||
+@@ -1068,6 +1117,15 @@
+ 	if (check_buffer_capability(dev, opener, f->type) < 0)
+ 		return -EINVAL;
+ 
++	if (ondemand) {
++		if (f->index)
++			return -EINVAL;
++		f->flags = 0;
++		strscpy(f->description, "RGBA", sizeof(f->description));
++		f->pixelformat = V4L2_PIX_FMT_RGBA32;
++		return 0;
++	}
++
+ 	if (!(f->index < FORMATS))
+ 		return -EINVAL;
+ 	/* TODO: Support 6.14 V4L2_FMTDESC_FLAG_ENUM_ALL */
+@@ -1099,6 +1157,13 @@
+ 
+ 	if (check_buffer_capability(dev, opener, f->type) < 0)
+ 		return -EINVAL;
++	if (ondemand) {
++		/* the writer takes what the viewer chose */
++		if (V4L2_TYPE_IS_OUTPUT(f->type))
++			f->fmt.pix = dev->pix_format;
++		ondemand_fix(&f->fmt.pix, dev->cam);
++		return 0;
++	}
+ 	if (v4l2l_fill_format(f, dev->min_width, dev->max_width,
+ 			      dev->min_height, dev->max_height) != 0)
+ 		return -EINVAL;
+@@ -1134,6 +1199,13 @@
+ 		/* must free buffers before format can be set */
+ 		return -EBUSY;
+ 
++	if (ondemand && V4L2_TYPE_IS_CAPTURE(f->type) &&
++	    (dev->format_tokens & V4L2L_TOKEN_CAPTURE) &&
++	    !pix_format_eq(&dev->pix_format, &f->fmt.pix, 0) &&
++	    !wait_event_timeout(dev->read_event,
++				dev->format_tokens & V4L2L_TOKEN_OUTPUT, 2 * HZ))
++		return -EBUSY;
++
+ 	result = mutex_lock_killable(&dev->image_mutex);
+ 	if (result < 0)
+ 		return result;
+@@ -1150,6 +1222,10 @@
+ 		fourcc2str(f->fmt.pix.pixelformat, buf), f->fmt.pix.width,
+ 		f->fmt.pix.height, f->fmt.pix.sizeimage);
+ 	changed = !pix_format_eq(&dev->pix_format, &f->fmt.pix, 0);
++	if (ondemand && changed && !has_no_owners(dev)) {
++		result = -EBUSY;
++		goto exit_s_fmt_unlock;
++	}
+ 	if (changed || has_no_owners(dev)) {
+ 		result = allocate_buffers(dev, &f->fmt.pix);
+ 		if (result < 0)
+@@ -1879,6 +1955,14 @@
+ 		dprintkrw("QBUF(CAPTURE, index=%u) -> " BUFFER_DEBUG_FMT_STR,
+ 			  index, BUFFER_DEBUG_FMT_ARGS(buf));
+ 		set_queued(buf->flags);
++		if (ondemand) {
++			spin_lock_bh(&dev->lock);
++			opener->queued |= BIT(index);
++			opener->held &= ~BIT(index);
++			dev->held &= ~BIT(index);
++			spin_unlock_bh(&dev->lock);
++			wake_up_all(&dev->read_event);
++		}
+ 		break;
+ 	case V4L2_BUF_TYPE_VIDEO_OUTPUT:
+ 		dprintkrw("QBUF(OUTPUT, index=%u) -> " BUFFER_DEBUG_FMT_STR,
+@@ -1924,13 +2008,71 @@
+ 	}
+ 	buf->type = type;
+ 	return 0;
++}
++
++/* ondemand: a viewer that was held up must never get a buffer it has not queued. The newest
++ * picture in a buffer it did queue, or -1; called with dev->lock held */
++static s64 ondemand_newest(struct v4l2_loopback_device *dev,
++			   struct v4l2_loopback_opener *opener)
++{
++	s64 p, first = max3((s64)0, opener->read_position,
++			    dev->write_position - (s64)dev->used_buffer_count);
++
++	for (p = dev->write_position - 1; p >= first; p--)
++		if (opener->queued &
++		    BIT(dev->bufpos2index[v4l2l_mod64(p, dev->used_buffer_count)]))
++			return p;
++	return -1;
+ }
+ 
++static int ondemand_take(struct v4l2_loopback_device *dev,
++			 struct v4l2_loopback_opener *opener)
++{
++	s64 p;
++	int index = -EAGAIN;
++
++	mutex_lock(&dev->image_mutex);
++	spin_lock_bh(&dev->lock);
++	p = dev->image && dev->used_buffer_count ? ondemand_newest(dev, opener) : -1;
++	if (p >= 0) {
++		index = dev->bufpos2index[v4l2l_mod64(p, dev->used_buffer_count)];
++		opener->read_position = p + 1;
++		opener->queued &= ~BIT(index);
++		opener->held |= BIT(index);
++		dev->held |= BIT(index);
++	}
++	spin_unlock_bh(&dev->lock);
++	mutex_unlock(&dev->image_mutex);
++	return index;
++}
++
++static void ondemand_forget(struct v4l2_loopback_device *dev,
++			    struct v4l2_loopback_opener *opener)
++{
++	spin_lock_bh(&dev->lock);
++	dev->held &= ~opener->held;
++	opener->held = opener->queued = 0;
++	spin_unlock_bh(&dev->lock);
++}
++
++static bool ondemand_stream(struct v4l2_loopback_opener *opener)
++{
++	return ondemand && opener->io_method == V4L2L_IO_MMAP &&
++	       (opener->format_token & V4L2L_TOKEN_CAPTURE);
++}
++
+ static int can_read(struct v4l2_loopback_device *dev,
+ 		    struct v4l2_loopback_opener *opener)
+ {
+ 	int ret;
+ 
++	if (ondemand_stream(opener)) {
++		spin_lock_bh(&dev->lock);
++		ret = dev->used_buffer_count && ondemand_newest(dev, opener) >= 0;
++		spin_unlock_bh(&dev->lock);
++		return ret;
++	}
++
+ 	spin_lock_bh(&dev->lock);
+ 	check_timers(dev);
+ 	ret = dev->write_position > opener->read_position ||
+@@ -2021,7 +2163,20 @@
+ 
+ 	switch (type) {
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE:
+-		index = get_capture_buffer(file);
++		if (ondemand_stream(opener)) {
++			while ((index = ondemand_take(dev, opener)) == -EAGAIN) {
++				if (file->f_flags & O_NONBLOCK)
++					return -EAGAIN;
++				if (wait_event_interruptible(dev->read_event,
++							     can_read(dev, opener) ||
++							     !opener->stream_token))
++					return -ERESTARTSYS;
++				if (!opener->stream_token)
++					return -EINVAL;
++			}
++		} else {
++			index = get_capture_buffer(file);
++		}
+ 		if (index < 0)
+ 			return index;
+ 		*buf = dev->buffers[index].buffer;
+@@ -2072,8 +2227,15 @@
+ 
+ 	switch (type) {
+ 	case V4L2_BUF_TYPE_VIDEO_CAPTURE:
+-		if (has_output_token(dev->stream_tokens) && !dev->keep_format)
++		if (has_output_token(dev->stream_tokens) && !dev->keep_format &&
++		    !ondemand)
+ 			return -EIO;
++		if (ondemand && (dev->stream_tokens & token)) {
++			spin_lock_bh(&dev->lock);
++			opener->read_position = dev->write_position;
++			opener->reread_count = dev->reread_count;
++			spin_unlock_bh(&dev->lock);
++		}
+ 		if (dev->stream_tokens & token) {
+ 			acquire_token(dev, opener, stream, token);
+ 			client_usage_queue_event(dev->vdev);
+@@ -2098,6 +2260,8 @@
+ 	struct v4l2_loopback_opener *opener = v4l2l_f_to_opener(file, fh);
+ 	u32 token = token_from_type(type);
+ 
++	if (ondemand && type == V4L2_BUF_TYPE_VIDEO_CAPTURE)
++		ondemand_forget(dev, opener);
+ 	/* short-circuit when using timeout buffer set */
+ 	if (opener->format_token & V4L2L_TOKEN_TIMEOUT)
+ 		return 0;
+@@ -2122,6 +2286,7 @@
+ 		if (opener->stream_token & token) {
+ 			release_token(dev, opener, stream);
+ 			client_usage_queue_event(dev->vdev);
++			wake_up_all(&dev->read_event);
+ 		}
+ 		return 0;
+ 	default:
+@@ -2380,6 +2545,8 @@
+ 	int result = 0;
+ 	dprintk("close() -> dev@%p with image@%p\n", dev,
+ 		dev ? dev->image : NULL);
++	if (ondemand)
++		ondemand_forget(dev, opener);
+ 
+ 	if (opener->format_token) {
+ 		struct v4l2_requestbuffers reqbuf = {
+@@ -2406,6 +2573,9 @@
+ 		mutex_unlock(&dev->image_mutex);
+ 	}
+ 
++	if (ondemand)
++		wake_up_all(&dev->read_event);	/* a waiting viewer may go on */
++
+ 	if (atomic_dec_and_test(&dev->open_count)) {
+ 		timer_delete_sync(&dev->sustain_timer);
+ 		timer_delete_sync(&dev->timeout_timer);
+@@ -2517,6 +2687,21 @@
+ 		return -EINVAL;
+ 	}
+ 	index = v4l2l_mod64(dev->write_position, dev->used_buffer_count);
++	if (ondemand) {	/* not into the picture someone is looking at */
++		u32 k;
++
++		spin_lock_bh(&dev->lock);
++		for (k = 0; k < dev->used_buffer_count; k++) {
++			int i = v4l2l_mod64(dev->write_position + k,
++					    dev->used_buffer_count);
++
++			if (!(dev->held & BIT(i))) {
++				index = i;
++				break;
++			}
++		}
++		spin_unlock_bh(&dev->lock);
++	}
+ 	get_buffer(&dev->buffers[index]);
+ 	mutex_unlock(&dev->image_mutex);
+ 
+@@ -2841,6 +3026,8 @@
+ 	dev = kzalloc(sizeof(*dev), GFP_KERNEL);
+ 	if (!dev)
+ 		return -ENOMEM;
++
++	dev->cam = min_t(unsigned int, ondemand_made, ARRAY_SIZE(ondemand_sizes) - 1);
+ 
+ 	/* allocate id, if @id >= 0, we're requesting that specific id */
+ 	if (nr >= 0) {
+@@ -2857,6 +3044,7 @@
+ 	/* register new device */
+ 	MARK();
+ 	nr = err;
++	ondemand_made++;
+ 
+ 	if (conf && conf->card_label[0]) {
+ 		snprintf(dev->card_label, sizeof(dev->card_label), "%s",

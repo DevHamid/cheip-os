@@ -10,6 +10,36 @@ i2c2 0x20 and gc08a3 on i2c4 0x31), and mt6768.dtsi gives i2c2/i2c3/i2c4
 their AP channel offset (mediatek,ch-offset = 0x100), matching the stock
 dtbo (ch_offset_default).
 
+Since E120 mt6768.dtsi also adds the three MIPI CSI-2 D-PHY nodes
+(CSI0/1/2 at 0x11c10000/0x11c12000/0x11c14000, four lanes) used by the
+camera receiver.
+
+Since E120b mt6768.dtsi adds the seninf node (seninf@1a040000, 4 inputs,
+4 MUX, 8 CAM mux) and the board DTS wires cam0 (hi846) to CSI0/port 0 and
+cam1 (gc08a3) to CSI1/port 1, with MediaTek's physical lane order on the
+seninf side (clock lane 2, data lanes 1/3/0/4). The Makefile hunk builds
+this board DTB.
+
+
+Since E120c mt6768.dtsi adds camsv0/camsv1 (0x1a050000/0x1a051000)
+and the board DTS links seninf outputs port 4/5 (MUX0/MUX1) to
+them.
+
+
+Since E121a the board DTS enables the MT6768 AFE (audio-controller),
+the mt6358 codec (Avdd from mt6358_vaud28) and the "sound" node for the
+mt6768-mt6358 machine driver.
+diff --git a/arch/arm64/boot/dts/mediatek/Makefile b/arch/arm64/boot/dts/mediatek/Makefile
+index e8b2a6e6b..f4991dd41 100644
+--- a/arch/arm64/boot/dts/mediatek/Makefile
++++ b/arch/arm64/boot/dts/mediatek/Makefile
+@@ -193,3 +193,6 @@ DTC_FLAGS_mt7988a-bananapi-bpi-r4-2g5 := -@
+ DTC_FLAGS_mt7988a-bananapi-bpi-r4-pro-4e := -@
+ DTC_FLAGS_mt7988a-bananapi-bpi-r4-pro-8x := -@
+ DTC_FLAGS_mt8395-radxa-nio-12l := -@
++
++# realme Pad (RMP2103)
++dtb-$(CONFIG_ARCH_MEDIATEK) += mt6768-realme-rmp2103.dtb
 diff --git a/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103-lk-compat.dtsi b/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103-lk-compat.dtsi
 new file mode 100755
 index 000000000..b658a986e
@@ -200,10 +230,10 @@ index 000000000..b658a986e
 +};
 diff --git a/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts b/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts
 new file mode 100755
-index 000000000..9069e67f3
+index 000000000..82439fc7b
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6768-realme-rmp2103.dts
-@@ -0,0 +1,770 @@
+@@ -0,0 +1,856 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +/*
 + * realme Pad - RMP2103 (MediaTek MT8786 / MT6768 family)
@@ -441,15 +471,48 @@ index 000000000..9069e67f3
 +	};
 +};
 +
-+/* Speaker amplifiers: four addresses each for the aw881xx and aw883xx families.
-+ * Only one pair is fitted on any given unit. TODO: find out which. */
++/* E121c: amplificadores de altavoz. Android enlaza aw881xx_smartpa en
++ * i2c6 0x34..0x37 (4 amps, TDM de 4 canales, reset compartido GPIO13).
++ * Se prueban con el driver mainline aw88166; el probe lee el chip ID y
++ * dice si el chip real es aw88166 (0x2066) u otro. */
 +&i2c6 {
 +	status = "okay";
 +
 +	speaker-amp@34 {
-+		compatible = "awinic,aw881xx";		/* TODO: map to aw88261/aw88399 */
++		compatible = "awinic,aw88166";
 +		reg = <0x34>;
-+		status = "disabled";
++		status = "okay";
++		reset-gpios = <&pio 13 GPIO_ACTIVE_LOW>;
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <0>;
++		firmware-name = "aw881xx_acf.bin";
++	};
++
++	speaker-amp@35 {
++		compatible = "awinic,aw88166";
++		reg = <0x35>;
++		status = "okay";
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <1>;
++		firmware-name = "aw881xx_acf.bin";
++	};
++
++	speaker-amp@36 {
++		compatible = "awinic,aw88166";
++		reg = <0x36>;
++		status = "okay";
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <2>;
++		firmware-name = "aw881xx_acf.bin";
++	};
++
++	speaker-amp@37 {
++		compatible = "awinic,aw88166";
++		reg = <0x37>;
++		status = "okay";
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <3>;
++		firmware-name = "aw881xx_acf.bin";
 +	};
 +};
 +
@@ -484,6 +547,7 @@ index 000000000..9069e67f3
 +
 +		port {
 +			hi846_out: endpoint {
++				remote-endpoint = <&seninf_in0_ep>;
 +				clock-lanes = <0>;
 +				data-lanes = <1 2 3 4>;
 +				link-frequencies = /bits/ 64 <80000000 200000000>;
@@ -514,12 +578,49 @@ index 000000000..9069e67f3
 +
 +		port {
 +			gc08a3_out: endpoint {
++				remote-endpoint = <&seninf_in1_ep>;
 +				clock-lanes = <0>;
 +				data-lanes = <1 2 3 4>;
 +				link-frequencies = /bits/ 64 <336000000 207000000>;
 +			};
 +		};
 +	};
++};
++
++/* E120: seninf inputs. cam0 -> CSI0 (port 0), cam1 -> CSI1 (port 1).
++ * The seninf side describes the MediaTek physical lane map (clock on
++ * lane 2, data on 1/3/0/4 -> MIPI_RX_CON24 = 0xc9); the sensors keep
++ * their own logical lanes.
++ */
++&seninf_in0_ep {
++	remote-endpoint = <&hi846_out>;
++	clock-lanes = <2>;
++	data-lanes = <1 3 0 4>;
++};
++
++&seninf_in1_ep {
++	remote-endpoint = <&gc08a3_out>;
++	clock-lanes = <2>;
++	data-lanes = <1 3 0 4>;
++};
++
++/* E120c: seninf outputs. port@4 (MUX0) -> CAM2 -> camsv0 and
++ * port@5 (MUX1) -> CAM3 -> camsv1; the routing is in TOP_CAM_MUX_CTRL.
++ */
++&seninf_out0_ep {
++	remote-endpoint = <&camsv0_in_ep>;
++};
++
++&seninf_out1_ep {
++	remote-endpoint = <&camsv1_in_ep>;
++};
++
++&camsv0_in_ep {
++	remote-endpoint = <&seninf_out0_ep>;
++};
++
++&camsv1_in_ep {
++	remote-endpoint = <&seninf_out1_ep>;
 +};
 +
 +/* eMMC, taken from the realme C3 board with the same SoC and PMIC. */
@@ -834,9 +935,24 @@ index 000000000..9069e67f3
 +	interrupts-extended = <&pio 144 IRQ_TYPE_LEVEL_HIGH>;
 +};
 +
-+/* Codec de audio mt6358: no se usa aun, desactivado. */
++/* E121a: audio basico. AFE de MT6768 + codec mt6358, soundcard del
++ * machine driver mt6768-mt6358. Los amplificadores aw881xx de i2c6
++ * todavia no estan enlazados (I2S0/I2S3 van con codec dummy). */
++&afe {
++	status = "okay";
++};
++
 +&mt6358codec {
-+	status = "disabled";
++	Avdd-supply = <&mt6358_vaud28_reg>;
++	status = "okay";
++};
++
++/ {
++	sound {
++		compatible = "mediatek,mt6768-sound";
++		mediatek,platform = <&afe>;
++		mediatek,audio-codec = <&mt6358codec>;
++	};
 +};
 +
 +
@@ -975,7 +1091,7 @@ index 000000000..9069e67f3
 +	status = "okay";
 +};
 diff --git a/arch/arm64/boot/dts/mediatek/mt6768.dtsi b/arch/arm64/boot/dts/mediatek/mt6768.dtsi
-index ec6e1309c..887e46485 100644
+index ec6e1309c..8023c4225 100644
 --- a/arch/arm64/boot/dts/mediatek/mt6768.dtsi
 +++ b/arch/arm64/boot/dts/mediatek/mt6768.dtsi
 @@ -1425,7 +1425,7 @@ psci {
@@ -1012,3 +1128,155 @@ index ec6e1309c..887e46485 100644
  			clocks = <&infracfg_ao CLK_INFRA_I2C_AP>,
  				 <&infracfg_ao CLK_INFRA_AP_DMA>;
  			clock-names = "main", "dma";
+@@ -2196,6 +2200,31 @@ mipi_rx_csi2b: syscon@11c15000 {
+ 			#clock-cells = <1>;
+ 		};
+ 
++		/* E120: MIPI CSI-2 D-PHYs; each pair A/B is 0x2000. */
++		mipi_csi0: phy@11c10000 {
++			compatible = "mediatek,mt6768-csi-rx";
++			reg = <0 0x11c10000 0 0x2000>;
++			num-lanes = <4>;
++			phy-type = <PHY_TYPE_DPHY>;
++			#phy-cells = <0>;
++		};
++
++		mipi_csi1: phy@11c12000 {
++			compatible = "mediatek,mt6768-csi-rx";
++			reg = <0 0x11c12000 0 0x2000>;
++			num-lanes = <4>;
++			phy-type = <PHY_TYPE_DPHY>;
++			#phy-cells = <0>;
++		};
++
++		mipi_csi2: phy@11c14000 {
++			compatible = "mediatek,mt6768-csi-rx";
++			reg = <0 0x11c14000 0 0x2000>;
++			num-lanes = <4>;
++			phy-type = <PHY_TYPE_DPHY>;
++			#phy-cells = <0>;
++		};
++
+ 		mipi_tx0: dsi-phy@11c80000 {
+ 			compatible = "mediatek,mt6768-mipi-tx", "mediatek,mt8183-mipi-tx";
+ 			reg = <0 0x11c80000 0 0x1000>;
+@@ -2709,6 +2738,119 @@ larb3: memory-controller@1a002000 {
+ 			mediatek,larb-id = <3>;
+ 			mediatek,smi = <&smi_common>;
+ 		};
++
++		/* E120: MIPI CSI-2 receiver (4 inputs, 4 MUX, 8 CAM mux). */
++		seninf: seninf@1a040000 {
++			compatible = "mediatek,mt6768-seninf";
++			reg = <0 0x1a040000 0 0xa000>;
++			clocks = <&camsys CLK_CAM_SENINF>,
++				 <&topckgen CLK_TOP_SENINF_SEL>;
++			clock-names = "camsys", "top_mux";
++			power-domains = <&spm MT6768_POWER_DOMAIN_CAM>;
++			phys = <&mipi_csi0>, <&mipi_csi1>, <&mipi_csi2>;
++			phy-names = "csi0", "csi1", "csi2";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					seninf_in0_ep: endpoint {
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++					seninf_in1_ep: endpoint {
++					};
++				};
++
++				port@2 {
++					reg = <2>;
++					seninf_in2_ep: endpoint {
++					};
++				};
++
++				port@3 {
++					reg = <3>;
++					seninf_in3_ep: endpoint {
++					};
++				};
++
++				port@4 {
++					reg = <4>;
++					seninf_out0_ep: endpoint {
++					};
++				};
++
++				port@5 {
++					reg = <5>;
++					seninf_out1_ep: endpoint {
++					};
++				};
++			};
++		};
++
++		/* E120c: CAMSV pass-through engines on SENINF CAM2/CAM3.
++		 * Registers use the ISP5 layout: top base+0x510, IMGO
++		 * base+0x20, TG base+0x220.
++		 */
++		camsv0: camsv@1a050000 {
++			compatible = "mediatek,mt6768-camsv";
++			reg = <0 0x1a050510 0 0x40>,
++			      <0 0x1a050020 0 0x28>,
++			      <0 0x1a050220 0 0x90>;
++			interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_LOW>;
++			clocks = <&camsys CLK_CAM_CAM>,
++				 <&camsys CLK_CAMTG>,
++				 <&camsys CLK_CAMSV0>;
++			clock-names = "cam", "camtg", "camsv";
++			iommus = <&iommu M4U_PORT_CAM_IMGO>,
++				 <&iommu M4U_PORT_CAM_SOC0>,
++				 <&iommu M4U_PORT_CAM_SOC1>,
++				 <&iommu M4U_PORT_CAM_SOC2>;
++			power-domains = <&spm MT6768_POWER_DOMAIN_CAM>;
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					camsv0_in_ep: endpoint {
++					};
++				};
++			};
++		};
++
++		camsv1: camsv@1a051000 {
++			compatible = "mediatek,mt6768-camsv";
++			reg = <0 0x1a051510 0 0x40>,
++			      <0 0x1a051020 0 0x28>,
++			      <0 0x1a051220 0 0x90>;
++			interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_LOW>;
++			clocks = <&camsys CLK_CAM_CAM>,
++				 <&camsys CLK_CAMTG>,
++				 <&camsys CLK_CAMSV1>;
++			clock-names = "cam", "camtg", "camsv";
++			iommus = <&iommu M4U_PORT_CAM_IMGO>,
++				 <&iommu M4U_PORT_CAM_SOC0>,
++				 <&iommu M4U_PORT_CAM_SOC1>,
++				 <&iommu M4U_PORT_CAM_SOC2>;
++			power-domains = <&spm MT6768_POWER_DOMAIN_CAM>;
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++					camsv1_in_ep: endpoint {
++					};
++				};
++			};
++		};
+ 	};
+ 
+ 	thermal_zones: thermal-zones {

@@ -1,13 +1,28 @@
 #!/bin/sh
-# cheip-shell asks cheip-helper to probe every address of every I2C bus 40 s
+# Two fixes to cheip-helper for the S8. Run after every package change (apk
+# hook) and at boot; each one is made only where it is still missing.
+#
+# 1. cheip-shell asks cheip-helper to probe every address of every I2C bus 40 s
 # after its start (a report for finding sensors). On the S8 those buses carry
 # the PMIC, the charger, the touchscreen and the cameras: minutes of bus
 # timeouts in the kernel log, and touches lag meanwhile. Answer without doing
-# it. Run after every package change (apk hook) and at boot.
+# it.
+#
+# 2. "cpu-apply" and "ui" are best-effort sysfs writes, but the script runs
+# under "set -e": on the S8 a missing settings file and a refused write to
+# cpufreq/boost ended them early, so with the screen off Wi-Fi power save was
+# never switched on (~0.27 W). Let them go on after a failed step.
 H=/usr/libexec/cheip/cheip-helper
 [ -f $H ] || exit 0
-grep -q 'S8: no I2C scan' $H && exit 0
 T=$(mktemp) || exit 1
-awk '{print} /^\ti2cscan\)$/ {print "\t\texit 0 # S8: no I2C scan (s8-fix-helper)"}' $H > "$T"
-grep -q 'S8: no I2C scan' "$T" && sh -n "$T" && cat "$T" > $H
+scan=1 err=1
+grep -q 'S8: no I2C scan' $H && scan=0
+grep -q 'S8: best effort' $H && err=0
+awk -v scan=$scan -v err=$err '
+{print}
+scan && /^\ti2cscan\)$/ {print "\t\texit 0 # S8: no I2C scan (s8-fix-helper)"}
+err && /^\t(cpu-apply|ui)\)$/ {print "\t\tset +e # S8: best effort (s8-fix-helper)"}
+' $H > "$T"
+[ -s "$T" ] && sh -n "$T" && ! cmp -s "$T" $H && cat "$T" > $H
 rm -f "$T"
+exit 0

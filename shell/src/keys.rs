@@ -16,6 +16,8 @@ pub enum Key {
     /// Hardware Menu / recent apps key (KEY_MENU, KEY_APPSELECT): the app
     /// switcher, as the recents button
     Recents,
+    /// A mouse button other than Back: wakes the screen, nothing while it is on
+    Wake,
 }
 
 /// Power held right now (the keys sit on two input devices: the combo for a
@@ -125,6 +127,24 @@ impl ThreeFingerSwipe {
     }
 }
 
+/// A mouse has no gesture strip under the thumb: its right button and the
+/// side one go back, the others wake the screen. Codes from
+/// linux/input-event-codes.h, BTN_LEFT (0x110) to BTN_TASK (0x117)
+#[cfg(feature = "native")]
+fn mouse_button(kind: u16, code: u16, value: i32) -> Option<Key> {
+    const BTN_RIGHT: u16 = 0x111;
+    const BTN_SIDE: u16 = 0x113;
+    const BTN_BACK: u16 = 0x116;
+    if kind != crate::evdev_lite::EV_KEY || value != 1 {
+        return None;
+    }
+    match code {
+        BTN_RIGHT | BTN_SIDE | BTN_BACK => Some(Key::Back),
+        0x110..=0x117 => Some(Key::Wake),
+        _ => None,
+    }
+}
+
 #[cfg(feature = "native")]
 pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
     use crate::evdev_lite::{enumerate, EV_KEY, KEY_A, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
@@ -145,6 +165,9 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
                     let Ok(events) = dev.read_events() else { return };
                     touch_activity();
                     for ev in events {
+                        if let Some(key) = mouse_button(ev.kind, ev.code, ev.value) {
+                            on_touch(key);
+                        }
                         if swipe.feed(ev.kind, ev.code, ev.value, mono_ms()) {
                             on_touch(Key::Screenshot);
                         }
@@ -231,7 +254,7 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(_on_key: F) {}
 
 #[cfg(test)]
 mod tests {
-    use super::ThreeFingerSwipe;
+    use super::{mouse_button, Key, ThreeFingerSwipe};
     const EV_SYN: u16 = 0x00;
     const EV_KEY: u16 = 0x01;
     const EV_ABS: u16 = 0x03;
@@ -294,6 +317,20 @@ mod tests {
         assert!(!s.feed(EV_KEY, 330, 0, 4000));
         assert!(!touch_down(&mut s, &[(7, 400), (8, 400), (9, 400)], 4100));
         assert!(touch_move(&mut s, &[650, 650, 650], 4150));
+    }
+
+    #[test]
+    fn mouse_buttons_go_back_or_wake() {
+        for code in [0x111, 0x113, 0x116] {
+            assert_eq!(mouse_button(EV_KEY, code, 1), Some(Key::Back));
+        }
+        for code in [0x110, 0x112, 0x115] {
+            assert_eq!(mouse_button(EV_KEY, code, 1), Some(Key::Wake));
+        }
+        // the release, a finger (BTN_TOUCH) and a movement are not a click
+        assert_eq!(mouse_button(EV_KEY, 0x111, 0), None);
+        assert_eq!(mouse_button(EV_KEY, 330, 1), None);
+        assert_eq!(mouse_button(EV_ABS, 0x111, 1), None);
     }
 
     #[test]

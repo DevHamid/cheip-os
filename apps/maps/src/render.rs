@@ -142,8 +142,14 @@ fn place_kind(class: &str) -> Option<i32> {
     })
 }
 
-fn name(f: &Feature) -> String {
-    for k in ["name:it", "name", "name:latin", "name_int"] {
+/// The fields a label is taken from, best first: the phone's language (the
+/// tiles write it `name:xx` or `name_xx`), then the local name
+fn name_keys(lang: &str) -> [String; 5] {
+    [format!("name:{lang}"), format!("name_{lang}"), "name".into(), "name:latin".into(), "name_int".into()]
+}
+
+fn name(f: &Feature, lang: &str) -> String {
+    for k in &name_keys(lang) {
         let n = f.str(k);
         if !n.is_empty() {
             return n.to_string();
@@ -154,7 +160,7 @@ fn name(f: &Feature) -> String {
 
 /// Draws the tile `z/x/y` from the vector data of `src_z/src_x/src_y` (the
 /// same tile, or a bigger one when zoomed in past the data's last level)
-pub fn draw(data: &[u8], z: u32, x: u32, y: u32, src_z: u32, dark: bool) -> Option<(Vec<u8>, Vec<Label>)> {
+pub fn draw(data: &[u8], z: u32, x: u32, y: u32, src_z: u32, dark: bool, lang: &str) -> Option<(Vec<u8>, Vec<Label>)> {
     let look = if dark { &DARK } else { &LIGHT };
     let layers = mvt::read(data, &wanted);
     let mut px = Pixmap::new(PX, PX)?;
@@ -307,7 +313,7 @@ pub fn draw(data: &[u8], z: u32, x: u32, y: u32, src_z: u32, dark: bool) -> Opti
             }
             let Some(&p) = f.parts.first().and_then(|p| p.first()) else { continue };
             let (fx, fy) = to_tile(l, p);
-            let n = name(f);
+            let n = name(f, lang);
             if inside(fx, fy) && !n.is_empty() {
                 labels.push(Label { x: fx, y: fy, text: n, kind });
             }
@@ -316,7 +322,7 @@ pub fn draw(data: &[u8], z: u32, x: u32, y: u32, src_z: u32, dark: bool) -> Opti
     if zf >= 15.0 {
         if let Some(l) = by("transportation_name") {
             for f in &l.features {
-                let n = name(f);
+                let n = name(f, lang);
                 if n.is_empty() {
                     continue;
                 }
@@ -335,7 +341,7 @@ pub fn draw(data: &[u8], z: u32, x: u32, y: u32, src_z: u32, dark: bool) -> Opti
                 if f.num("rank") > 20.0 {
                     continue;
                 }
-                let n = name(f);
+                let n = name(f, lang);
                 let Some(&p) = f.parts.first().and_then(|p| p.first()) else { continue };
                 let (fx, fy) = to_tile(l, p);
                 if inside(fx, fy) && !n.is_empty() {
@@ -357,5 +363,15 @@ impl SolidColor for Paint<'_> {
             tiny_skia::Shader::SolidColor(c) => *c,
             _ => Color::WHITE,
         }
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    #[test]
+    fn labels_follow_the_language_then_the_local_name() {
+        let k = super::name_keys("en");
+        assert_eq!(k[..3], ["name:en", "name_en", "name"]);
+        assert!(!k.iter().any(|k| k.ends_with("it")));
     }
 }

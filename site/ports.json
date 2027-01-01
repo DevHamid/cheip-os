@@ -162,7 +162,7 @@
    "id": "google-bonito",
    "name": "Google Pixel 3a XL",
    "maker": "Google",
-   "status": "testing",
+   "status": "ready",
    "maintainer": "mas-ony",
    "folder": "google-bonito",
    "works": [
@@ -278,6 +278,55 @@
    ]
   },
   {
+   "id": "microsoft-cityman",
+   "name": "Lumia 950 XL",
+   "maker": "Lumia",
+   "status": "testing",
+   "maintainer": "Pathansan",
+   "folder": "microsoft-cityman",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "battery",
+    "usb",
+    "storage",
+    "bluetooth",
+    "charging",
+    "rotation",
+    "audio",
+    "modem",
+    "camera",
+    "suspend"
+   ],
+   "missing": [
+    "gps"
+   ]
+  },
+  {
+   "id": "microsoft-makepeace",
+   "name": "Microsoft Lumia 640 XL",
+   "maker": "Microsoft",
+   "status": "testing",
+   "maintainer": "nildeveloper",
+   "folder": "microsoft-makepeace",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "usb"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "flashlight",
+    "gps",
+    "nfc",
+    "suspend"
+   ]
+  },
+  {
    "id": "microsoft-moneypenny-lte",
    "name": "Lumia 636",
    "maker": "Lumia",
@@ -316,6 +365,31 @@
     "ambient-light",
     "camera-front",
     "flash"
+   ]
+  },
+  {
+   "id": "microsoft-tesla",
+   "name": "Lumia 830",
+   "maker": "Lumia",
+   "status": "testing",
+   "maintainer": "Naweed13",
+   "folder": "microsoft-tesla",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "usb",
+    "charging",
+    "backlight"
+   ],
+   "missing": [
+    "camera",
+    "audio",
+    "wifi",
+    "bluetooth",
+    "rotation",
+    "modem",
+    "suspend"
    ]
   },
   {
@@ -584,13 +658,13 @@
     "touch",
     "gpu",
     "rotation",
-    "usb"
+    "usb",
+    "audio"
    ],
    "missing": [
     "charging",
     "wifi",
     "bluetooth",
-    "audio",
     "camera",
     "suspend"
    ]
@@ -926,6 +1000,81 @@
    ]
   },
   {
+   "id": "xiaomi-angelican",
+   "name": "Xiaomi Redmi 9C NFC",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "vicentolabs",
+   "folder": "xiaomi-angelican",
+   "works": [
+    "display",
+    "touch",
+    "usb",
+    "wifi",
+    "bluetooth"
+   ],
+   "missing": [
+    "gpu",
+    "storage",
+    "modem",
+    "calls",
+    "sms",
+    "mobile-data",
+    "camera",
+    "microphone",
+    "audio",
+    "sensors",
+    "rotation",
+    "suspend",
+    "charging",
+    "battery",
+    "fingerprint",
+    "waydroid"
+   ]
+  },
+  {
+   "id": "xiaomi-begonia",
+   "name": "Xiaomi Redmi Note 8 Pro",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "darkonline",
+   "folder": "xiaomi-begonia",
+   "works": [
+    "display",
+    "wifi",
+    "bluetooth",
+    "flashlight",
+    "usb",
+    "storage",
+    "touch"
+   ],
+   "missing": [
+    "gpu",
+    "battery",
+    "charging",
+    "suspend",
+    "audio",
+    "headphone-jack",
+    "sensors",
+    "rotation",
+    "vibration",
+    "buttons",
+    "cpufreq",
+    "infrared",
+    "nfc",
+    "fm-radio",
+    "gps",
+    "modem",
+    "sms",
+    "mobile-data",
+    "calls",
+    "camera-rear",
+    "camera-front",
+    "fingerprint",
+    "video-decode"
+   ]
+  },
+  {
    "id": "xiaomi-beryllium",
    "name": "Xiaomi Poco F1",
    "maker": "Xiaomi",
@@ -1064,6 +1213,40 @@
     "modem",
     "fingerprint",
     "fm-radio"
+   ]
+  },
+  {
+   "id": "xiaomi-riva",
+   "name": "Xiaomi Redmi 5A",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "ZarXD",
+   "folder": "xiaomi-riva",
+   "works": [
+    "display",
+    "touch",
+    "touch-keys",
+    "usb",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "audio-speaker",
+    "headphone-jack",
+    "charging",
+    "battery",
+    "flashlight",
+    "notification-led",
+    "vibration",
+    "gpu",
+    "gpu-ui",
+    "modem",
+    "sms",
+    "mobile-data",
+    "suspend"
+   ],
+   "missing": [
+    "camera",
+    "proximity"
    ]
   },
   {

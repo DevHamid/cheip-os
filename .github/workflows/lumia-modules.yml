@@ -1,0 +1,49 @@
+# The Lumias' own kernel modules (calls: kernel/q6voice; the modem's memory:
+# kernel/ssd) from their source, against the kernel phones have. The .ko of
+# kernel/prebuilt come from here, never from a pull request: the run prints
+# them, with their checksums and whether their symbols are the kernel's.
+name: Lumia modules
+on:
+  workflow_dispatch:
+  push:
+    paths: [kernel/q6voice/**, kernel/ssd/**, .github/workflows/lumia-modules.yml]
+permissions:
+  contents: read
+jobs:
+  modules:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/m.sh <<'S'
+          set -eu
+          apk add -q bash bc bison flex clang lld llvm make perl openssl openssl-dev elfutils-dev linux-headers musl-dev gcc findutils diffutils patch tar xz curl kmod python3 gmp-dev mpc1-dev mpfr-dev
+          cd /tmp; curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors -o k.tgz https://github.com/msm8226-mainline/linux/archive/refs/tags/v6.16.12-msm8226-u2.tar.gz; tar xzf k.tgz; cd linux-*
+          for p in /src/kernel/0*.patch; do patch -N -s -p1 -i $p || true; done
+          cat /src/kernel/config-msm8226-pmos /src/kernel/cheip-audio.config > .config
+          M="make ARCH=arm LLVM=1 -j$(nproc)"
+          $M -s olddefconfig; # the whole kernel: only it knows every symbol a module asks for
+          $M zImage modules > /tmp/k.log 2>&1 || { grep -nE -B6 "\*\*\*|: error:|not found" /tmp/k.log | grep -vE "^[0-9]+-  (CC|AR|LD|AS|HOSTCC)" | head -n 50 | cut -c1-240; exit 1; }
+          # the same symbols, with the same checksums, as on a phone
+          awk -F'\t' 'NR==FNR {a[$2]=$1; next} $2 in a {n++; if (a[$2]!=$1) {d++; if (d<11) print "   other checksum: " $2}} END {print "symbols of the phone here: " n ", with another checksum: " d+0}' /src/kernel/ssd/Module.symvers.phone Module.symvers
+          mkdir -p /tmp/o
+          for d in q6voice ssd; do
+            rm -rf /tmp/$d; cp -r /src/kernel/$d /tmp/$d
+            $M M=/tmp/$d modules 2>&1 | tee /tmp/log | grep -E "error|Error|undefined" | head -n 20 || true; tail -n 8 /tmp/log
+            for k in /tmp/$d/*.ko; do llvm-strip -g $k; cp $k /tmp/o/; done
+          done
+          cd /tmp/o
+          for k in *.ko; do
+            old=/src/kernel/prebuilt/6.16.12/$k
+            echo "== $k $(modinfo -F vermagic $k)"
+            if [ -f $old ]; then
+              echo "   before: $(modinfo -F vermagic $old)"
+              modprobe --dump-modversions $k | sort -k2 > /tmp/a; modprobe --dump-modversions $old | sort -k2 > /tmp/b
+              cmp -s /tmp/a /tmp/b && echo "   the same $(wc -l < /tmp/a) symbols" || diff /tmp/b /tmp/a | head -n 20
+            fi
+            sha256sum $k
+          done
+          tar -cJf - *.ko | base64 -w 3000 | sed 's/^/KO /'
+          S
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src:ro" -v /tmp/m.sh:/m.sh:ro alpine:edge linux32 sh /m.sh

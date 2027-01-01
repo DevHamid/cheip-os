@@ -6,10 +6,12 @@ pkgname=cheip-device-realme-rmp2103
 pkgver=0.1.0
 pkgrel=0
 pkgdesc="realme Pad RMP2103 (MT8786): device specific settings for Cheip OS"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
 depends=""
 makedepends=""
+options="!check"
 source=""
 
 package() {
