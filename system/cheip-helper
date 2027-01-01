@@ -471,12 +471,14 @@ case "${1:-}" in
 				fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
 				# Modems that expose QMI over QRTR only (sdm660/sdm670/
-				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0
-				# directly. qmicli -p spawns qmi-proxy, which is not in
-				# this image ("Couldn't spawn the qmi-proxy"): with -p
-				# the session never started and the GPS never moved.
+				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0.
+				# Over QRTR a client lives in the process that made it,
+				# so the CID of --loc-start means nothing to the next
+				# qmicli unless qmi-proxy holds it. Without qmi-proxy
+				# in the image -p cannot even start ("Couldn't spawn
+				# the qmi-proxy"): then directly
 				P=-p
-				[ -n "$Q" ] || { Q=qrtr://0; P=; }
+				[ -n "$Q" ] || { Q=qrtr://0; [ -x /usr/libexec/qmi-proxy ] || P=; }
 				command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
 				(
 					if timeout 15 qmicli $P -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
@@ -492,6 +494,15 @@ case "${1:-}" in
 					# so GGA/RMC never arrived for the shell: turn on the
 					# sentences it reads
 					timeout 15 qmicli $P -d "$Q" --loc-set-nmea-types='gga|rmc|gsv|gsa|vtg' >/dev/null 2>&1
+					# the proxy closes QRTR, and forgets the CID, as soon as
+					# no qmicli is connected: one stays open from before
+					# --loc-start until the reading ends
+					if [ "$P$Q" = -pqrtr://0 ]; then
+						qmicli -p -d "$Q" --loc-follow-nmea >/dev/null 2>&1 &
+						HOLD=$!
+						trap 'kill $HOLD 2>/dev/null' EXIT
+						sleep 2
+					fi
 					CID=$(timeout 15 qmicli $P -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
 					[ -n "$CID" ] || exit 1
 					echo "$CID" > "$D/cid"
