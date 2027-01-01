@@ -31,6 +31,7 @@ docker run --name cloud --platform linux/arm/v7 -e NO_RUN=1 -v "$PWD:/src:ro" -v
 	K=$(ls /lib/modules | head -n 1); echo "features=\"base ext4 virtio\"" > /etc/mkinitfs/mkinitfs.conf
 	mkinitfs -o /boot/init.img $K' sh "$@"
 docker run --name phone --platform linux/arm/v7 -v "$PWD:/src:ro" -v /tmp/vm:/vm:ro lumia /bin/sh -c '
+	: > /etc/fstab; printf "#!/bin/sh\n" > /usr/sbin/mkinitfs; [ ! -e /usr/bin/mkinitfs ] || cp /usr/sbin/mkinitfs /usr/bin/mkinitfs
 	echo "nameserver 1.1.1.1" > /etc/resolv.conf 2>/dev/null
 	V="musl gtk4.0 glib mesa-gl mesa-gles mesa-egl libdrm wayland-libs-client ffmpeg-libavcodec ffmpeg-libavcodec62 icu-libs libstdc++ bubblewrap pango cairo webkit2gtk-6.0 openssl libcrypto3 sqlite-libs"
 	echo "== the phone, as installed"; cat /etc/os-release | head -n 4; cat /etc/apk/repositories; apk info -v 2>/dev/null | sort > /before; grep -cE . /before
@@ -38,7 +39,7 @@ docker run --name phone --platform linux/arm/v7 -v "$PWD:/src:ro" -v /tmp/vm:/vm
 	apk info -v 2>/dev/null | sort > /updated
 	echo "== the engine"; mkdir -p /var/lib/cheip; /usr/libexec/cheip/cheip-helper bridge add; echo "code $?"; tail -n 60 /var/log/cheip-bridge.txt
 	apk info -v 2>/dev/null | sort > /after; echo "== changed by it"; diff /updated /after | grep "^[<>]" | head -n 80
-	echo "== what it needs"; for f in $(apk info -qL android-translation-layer art_standalone bionic_translation libopensles-standalone libandroidfw | grep -E "\.so|/bin/"); do ldd /$f 2>&1 | grep -E "not found|Error" | sed "s#^#$f: #"; done | sort | uniq -c | sort -rn | head -n 40
+	echo "== versions"; for p in $V; do grep "^$p-[0-9]" /after; done
 	cp /src/tools/bridge_phone_init.sh /vm-init; chmod 755 /vm-init; mkdir -p /cloud; grep 10000 /etc/passwd'
 docker export phone | sudo tar -x -C /tmp/vm/root
 sudo mkdir -p /tmp/vm/root/cloud; docker export cloud | sudo tar -x -C /tmp/vm/root/cloud

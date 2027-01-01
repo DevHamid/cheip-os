@@ -2,7 +2,7 @@
 # The first process of bridge_phone_test.sh's machine: each app is opened as
 # the shell does, its first start included, and what it wrote is printed
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root
-mount -o remount,rw /
+mount -o remount,rw /dev/vda /
 mount -t proc proc /proc 2>/dev/null; mount -t sysfs sys /sys 2>/dev/null; mount -t devtmpfs dev /dev 2>/dev/null
 mkdir -p /dev/pts /dev/shm; mount -t devpts pts /dev/pts; mount -t tmpfs shm /dev/shm; mount -t tmpfs tmp /tmp; mount -t tmpfs run /run
 chmod 1777 /tmp /dev/shm; chmod 666 /dev/null /dev/zero /dev/full /dev/random /dev/urandom /dev/tty /dev/ptmx; chmod 755 /dev /dev/pts; ip link set lo up 2>/dev/null
