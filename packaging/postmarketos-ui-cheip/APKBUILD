@@ -14,7 +14,7 @@ depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant webkit2gt
 install="$pkgname.post-install"
 # Repository OTA firmato e chiave pubblica per verificarlo
 source="cheip-os.rsa.pub"
-options="!check pmb:support-systemd"
+options="!check pmb:default-openrc pmb:support-openrc pmb:support-systemd"
 
 package() {
 	install -Dm644 "$srcdir"/cheip-os.rsa.pub "$pkgdir"/etc/apk/keys/cheip-os.rsa.pub
