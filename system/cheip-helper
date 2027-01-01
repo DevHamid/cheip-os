@@ -462,6 +462,13 @@ case "${1:-}" in
 				mkdir -p "$D"; chmod 755 "$D"
 				touch "$D/wanted"
 				if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then exit 0; fi
+				# a receiver that wants more help than this (the time, the
+				# orbits): its device ships its own part, for the same files
+				if [ -x /usr/libexec/cheip/cheip-gps ]; then
+					/usr/libexec/cheip/cheip-gps </dev/null >/dev/null 2>&1 &
+					echo $! > "$D/pid"
+					exit 0
+				fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
 				# Modems that expose QMI over QRTR only (sdm660/sdm670/
 				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0
