@@ -4,6 +4,30 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — Bluetooth and frames on the live phone: radio brings up on toggle; frame file reads cpu 11.3 ms / interval 27.1 ms
+
+- **Bluetooth (same boot, integ/all-0648):** `rfkill list bluetooth` showed
+  `Soft blocked: yes`, `hciconfig hci0` DOWN at `0A:84:40:2D:7C:40`, and the
+  shell prefs (`/home/cheip/.local/share/cheip/data.json`) hold `"t_bt": "0"`.
+  The shell's startup re-apply (`controller.rs`: saved `t_bt` -> `radio("bluetooth", on)`)
+  therefore runs `cheip-helper bt off` after the boot hook's unblock.
+  Running `/usr/libexec/cheip/cheip-helper bt on` as root brought it up:
+  `Soft blocked: no`, `hciconfig hci0` `UP RUNNING`, `bluetoothctl show`
+  `Powered: yes`, address unchanged `0A:84:40:2D:7C:40`. So the radio and the
+  helper path are fine; it is the saved toggle (off) being honoured.
+  Note: the helper exits 1 on `bt on` when `/var/lib/cheip/devname` is absent
+  (`[ -s ... ] && bluetoothctl system-alias` is the last command); callers
+  ignore the status.
+- **Frames:** `/run/user/10000/cheip-frames.txt` reads
+  `skia frames: cpu 11.3 ms, interval 27.1 ms` (~37 fps). Shell environment:
+  `SLINT_BACKEND=linuxkms-skia-opengl`, `CHEIP_RENDERER=gpu`,
+  `SLINT_SCALE_FACTOR=3.0000`, no `CHEIP_SKIA_NO_PARTIAL` (partial rendering
+  path enabled). This is the shell compositor budget, separate from the
+  camera soft-ISP debayer (28.4 ms/frame, previous entry).
+- **Still open:** who saves `t_bt=0` on a fresh setup (the toggle works once
+  set), and where the ~15 ms gap between cpu 11.3 ms and interval 27.1 ms is
+  spent (present/page-flip wait vs. buffer release).
+
 ## 2027-01-01 — camera stills: software debayer 28 ms/frame, grey-world AWB without gains curve, measured stills
 
 Log and still pull on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648).
