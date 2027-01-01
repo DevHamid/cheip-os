@@ -106,7 +106,7 @@ R
 chmod +x /home/cheip/run.sh; chown -R cheip:cheip /home/cheip
 su cheip -c 'dbus-run-session ~/run.sh' 2>&1 | tee /out/result.txt || true
 for f in /tmp/*.png; do [ -s "$f" ] || continue; echo "PIC $(basename $f .png) $(magick $f -resize 240x -quality 50 jpg:- | base64 -w 0)"; done
-for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; grep -n -B25 -m1 "Fatal signal" /tmp/$p.log | cut -c1-200; grep -A60 "Fatal signal" /tmp/$p.log | grep -vE "^     ?x[0-9]|pstate" | head -n 40 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
+for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; grep -n -B30 -m1 "Fatal signal" /tmp/$p.log | cut -c1-200; grep -A60 "Fatal signal" /tmp/$p.log | grep -vE "^     ?x[0-9]|pstate" | head -n 40 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
 # what the apps' own libraries ask for and nobody has
 for l in $(apk info -qL $(apk info | grep -E "^(android-translation-layer|bionic_translation|art_standalone|libopensles-standalone|mesa-gles|mesa-egl|musl|zlib|libvulkan|vulkan-loader)$") | grep "\.so"); do nm -D --defined-only /$l 2>/dev/null | awk '{print $NF}'; done | sed 's/@.*//; s/^bionic_//' | sort -u > /tmp/have
 for d in /home/cheip/bridge/*/; do
@@ -114,6 +114,8 @@ for d in /home/cheip/bridge/*/; do
 	nm -D --defined-only /tmp/so/* 2>/dev/null | awk 'NF==3{print $3}' | sed 's/@.*//' | sort -u | cat - /tmp/have | sort -u > /tmp/all
 	m=$(nm -D --undefined-only /tmp/so/* 2>/dev/null | awk '$1=="U"{print $2}' | sed 's/@.*//' | sort -u | comm -23 - /tmp/all | tr '\n' ' ')
 	[ -z "$m" ] || echo "MISS $p: $m" | cut -c1-1500
+	w=$(nm -D --undefined-only /tmp/so/* 2>/dev/null | awk '$1=="w"{print $2}' | sed 's/@.*//' | sort -u | comm -23 - /tmp/all | tr '\n' ' ')
+	[ -z "$w" ] || echo "WEAK $p: $w" | cut -c1-700
 	rm -rf /tmp/so
 done
 # an engine that opens less than half of them is not one for phones
