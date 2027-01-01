@@ -1,3 +1,246 @@
+diff --git a/libc/libc-32bit.c b/libc/libc-32bit.c
+new file mode 100644
+index 0000000..ffb7bdf
+--- /dev/null
++++ b/libc/libc-32bit.c
+@@ -0,0 +1,213 @@
++/* 32-bit Android libraries on a musl with 64-bit times and sizes: everything
++ * here has a struct or an argument of another size on the two sides. Without
++ * it stat64() writes past the end of what the caller has on its stack, and a
++ * wait with a time limit gets a limit made of its own bits. */
++#ifndef __LP64__
++#define _GNU_SOURCE
++#include <errno.h>
++#include <fcntl.h>
++#include <ftw.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/resource.h>
++#include <sys/sendfile.h>
++#include <sys/stat.h>
++#include <sys/statvfs.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "libc-32bit.h"
++
++const char *bionic_override_path(const char *path, char **to_free);
++
++struct bionic_stat {
++	unsigned long long st_dev;
++	unsigned int pad0;
++	unsigned long __st_ino;
++	unsigned int st_mode;
++	unsigned int st_nlink;
++	unsigned int st_uid;
++	unsigned int st_gid;
++	unsigned long long st_rdev;
++	unsigned int pad3;
++	long long st_size;
++	unsigned long st_blksize;
++	unsigned long long st_blocks;
++	struct bionic_timespec st_atim;
++	struct bionic_timespec st_mtim;
++	struct bionic_timespec st_ctim;
++	unsigned long long st_ino;
++};
++#ifdef __arm__
++_Static_assert(sizeof(struct bionic_stat) == 104, "struct stat of bionic on arm");
++#endif
++
++static struct bionic_timespec to_bionic(struct timespec t)
++{
++	return (struct bionic_timespec){.tv_sec = (int32_t)t.tv_sec, .tv_nsec = t.tv_nsec};
++}
++
++static int stat_done(int ret, const struct stat *native, struct bionic_stat *buf)
++{
++	if (ret == 0)
++		*buf = (struct bionic_stat){
++			.st_dev = native->st_dev,
++			.__st_ino = native->st_ino,
++			.st_mode = native->st_mode,
++			.st_nlink = native->st_nlink,
++			.st_uid = native->st_uid,
++			.st_gid = native->st_gid,
++			.st_rdev = native->st_rdev,
++			.st_size = native->st_size,
++			.st_blksize = native->st_blksize,
++			.st_blocks = native->st_blocks,
++			.st_atim = to_bionic(native->st_atim),
++			.st_mtim = to_bionic(native->st_mtim),
++			.st_ctim = to_bionic(native->st_ctim),
++			.st_ino = native->st_ino,
++		};
++	return ret;
++}
++
++int bionic_fstatat(int dirfd, const char *pathname, struct bionic_stat *buf, int flags)
++{
++	struct stat native;
++	char *to_free = NULL;
++	/* overrides are for absolute paths */
++	int ret = fstatat(dirfd, pathname[0] == '/' ? bionic_override_path(pathname, &to_free) : pathname, &native, flags);
++
++	free(to_free);
++	return stat_done(ret, &native, buf);
++}
++
++int bionic_stat(const char *path, struct bionic_stat *buf) { return bionic_fstatat(AT_FDCWD, path, buf, 0); }
++int bionic_lstat(const char *path, struct bionic_stat *buf) { return bionic_fstatat(AT_FDCWD, path, buf, AT_SYMLINK_NOFOLLOW); }
++
++int bionic_fstat(int fd, struct bionic_stat *buf)
++{
++	struct stat native;
++	return stat_done(fstat(fd, &native), &native, buf);
++}
++
++int bionic_stat64(const char *path, struct bionic_stat *buf) { return bionic_stat(path, buf); }
++int bionic_lstat64(const char *path, struct bionic_stat *buf) { return bionic_lstat(path, buf); }
++int bionic_fstat64(int fd, struct bionic_stat *buf) { return bionic_fstat(fd, buf); }
++int bionic_fstatat64(int dirfd, const char *path, struct bionic_stat *buf, int flags) { return bionic_fstatat(dirfd, path, buf, flags); }
++
++static __thread int (*ftw_fn)(const char *, const struct bionic_stat *, int);
++static __thread int (*nftw_fn)(const char *, const struct bionic_stat *, int, struct FTW *);
++
++static int ftw_call(const char *path, const struct stat *native, int type)
++{
++	struct bionic_stat buf;
++	stat_done(0, native, &buf);
++	return ftw_fn(path, &buf, type);
++}
++
++static int nftw_call(const char *path, const struct stat *native, int type, struct FTW *ftw)
++{
++	struct bionic_stat buf;
++	stat_done(0, native, &buf);
++	return nftw_fn(path, &buf, type, ftw);
++}
++
++int bionic_ftw(const char *path, int (*fn)(const char *, const struct bionic_stat *, int), int descriptors)
++{
++	ftw_fn = fn;
++	return ftw(path, ftw_call, descriptors);
++}
++
++int bionic_nftw(const char *path, int (*fn)(const char *, const struct bionic_stat *, int, struct FTW *), int descriptors, int flag)
++{
++	nftw_fn = fn;
++	return nftw(path, nftw_call, descriptors, flag);
++}
++
++int bionic_ftw64(const char *path, int (*fn)(const char *, const struct bionic_stat *, int), int descriptors) { return bionic_ftw(path, fn, descriptors); }
++int bionic_nftw64(const char *path, int (*fn)(const char *, const struct bionic_stat *, int, struct FTW *), int descriptors, int flag) { return bionic_nftw(path, fn, descriptors, flag); }
++
++struct bionic_statvfs {
++	unsigned long f_bsize, f_frsize;
++	uint64_t f_blocks, f_bfree, f_bavail, f_files, f_ffree, f_favail;
++	unsigned long f_fsid, f_flag, f_namemax;
++};
++
++static int statvfs_done(int ret, const struct statvfs *v, struct bionic_statvfs *buf)
++{
++	if (ret == 0)
++		*buf = (struct bionic_statvfs){v->f_bsize, v->f_frsize, v->f_blocks, v->f_bfree, v->f_bavail, v->f_files, v->f_ffree, v->f_favail, v->f_fsid, v->f_flag, v->f_namemax};
++	return ret;
++}
++
++int bionic_statvfs(const char *path, struct bionic_statvfs *buf)
++{
++	struct statvfs v;
++	char *to_free;
++	int ret = statvfs(bionic_override_path(path, &to_free), &v);
++	free(to_free);
++	return statvfs_done(ret, &v, buf);
++}
++
++int bionic_fstatvfs(int fd, struct bionic_statvfs *buf)
++{
++	struct statvfs v;
++	return statvfs_done(fstatvfs(fd, &v), &v, buf);
++}
++
++int bionic_statvfs64(const char *path, struct bionic_statvfs *buf) { return bionic_statvfs(path, buf); }
++int bionic_fstatvfs64(int fd, struct bionic_statvfs *buf) { return bionic_fstatvfs(fd, buf); }
++
++struct bionic_rlimit {
++	unsigned long rlim_cur, rlim_max;
++};
++
++int bionic_getrlimit(int resource, struct bionic_rlimit *limit)
++{
++	struct rlimit r;
++	int ret = getrlimit(resource, &r);
++	if (ret == 0) {
++		limit->rlim_cur = r.rlim_cur > 0xffffffffULL ? 0xffffffffUL : (unsigned long)r.rlim_cur;
++		limit->rlim_max = r.rlim_max > 0xffffffffULL ? 0xffffffffUL : (unsigned long)r.rlim_max;
++	}
++	return ret;
++}
++
++int bionic_setrlimit(int resource, const struct bionic_rlimit *limit)
++{
++	struct rlimit r = {
++		.rlim_cur = limit->rlim_cur == 0xffffffffUL ? RLIM_INFINITY : limit->rlim_cur,
++		.rlim_max = limit->rlim_max == 0xffffffffUL ? RLIM_INFINITY : limit->rlim_max,
++	};
++	return setrlimit(resource, &r);
++}
++
++ssize_t bionic_sendfile(int out, int in, int32_t *offset, size_t count)
++{
++	off_t o = offset ? *offset : 0;
++	ssize_t ret = sendfile(out, in, offset ? &o : NULL, count);
++	if (offset)
++		*offset = (int32_t)o;
++	return ret;
++}
++
++int bionic_fallocate(int fd, int mode, int32_t offset, int32_t length) { return fallocate(fd, mode, offset, length); }
++int bionic_fallocate64(int fd, int mode, int64_t offset, int64_t length) { return fallocate(fd, mode, offset, length); }
++int bionic_posix_fadvise(int fd, int32_t offset, int32_t length, int advice) { return posix_fadvise(fd, offset, length, advice); }
++int bionic_posix_fadvise64(int fd, int64_t offset, int64_t length, int advice) { return posix_fadvise(fd, offset, length, advice); }
++int bionic_lockf(int fd, int cmd, int32_t length) { return lockf(fd, cmd, length); }
++int bionic_lockf64(int fd, int cmd, int64_t length) { return lockf(fd, cmd, length); }
++
++/* <time64.h>, which only 32-bit Android has */
++struct tm *bionic_localtime64(const int64_t *t) { time_t v = *t; return localtime(&v); }
++struct tm *bionic_localtime64_r(const int64_t *t, struct tm *tm) { time_t v = *t; return localtime_r(&v, tm); }
++struct tm *bionic_gmtime64(const int64_t *t) { time_t v = *t; return gmtime(&v); }
++struct tm *bionic_gmtime64_r(const int64_t *t, struct tm *tm) { time_t v = *t; return gmtime_r(&v, tm); }
++int64_t bionic_mktime64(struct tm *tm) { return mktime(tm); }
++int64_t bionic_timegm64(struct tm *tm) { return timegm(tm); }
++int64_t bionic_timelocal64(struct tm *tm) { return mktime(tm); }
++char *bionic_asctime64(const struct tm *tm) { return asctime(tm); }
++char *bionic_asctime64_r(const struct tm *tm, char *buf) { return asctime_r(tm, buf); }
++char *bionic_ctime64(const int64_t *t) { time_t v = *t; return ctime(&v); }
++char *bionic_ctime64_r(const int64_t *t, char *buf) { time_t v = *t; return ctime_r(&v, buf); }
++#endif
+diff --git a/libc/libc-32bit.h b/libc/libc-32bit.h
+new file mode 100644
+index 0000000..0b95586
+--- /dev/null
++++ b/libc/libc-32bit.h
+@@ -0,0 +1,18 @@
++#pragma once
++#include <stdint.h>
++#include <time.h>
++
++/* struct timespec as Android's libraries have it: 32-bit ones with a 32-bit time */
++#ifdef __LP64__
++#define bionic_timespec timespec
++#else
++struct bionic_timespec {
++	int32_t tv_sec;
++	long tv_nsec;
++};
++#endif
++
++static inline struct timespec native_timespec(const struct bionic_timespec *t)
++{
++	return (struct timespec){.tv_sec = t->tv_sec, .tv_nsec = t->tv_nsec};
++}
 diff --git a/libc/libc-chk.c b/libc/libc-chk.c
 index d39c869..13e4296 100644
 --- a/libc/libc-chk.c
@@ -107,10 +350,74 @@ index 25e4efb..8d9f338 100644
  	return bionic_fpclassify(e);
  }
 diff --git a/libc/libc-musl.c b/libc/libc-musl.c
-index 584be8e..c94920e 100644
+index 584be8e..9d51ad9 100644
 --- a/libc/libc-musl.c
 +++ b/libc/libc-musl.c
-@@ -774,3 +774,18 @@ int bionic___cxa_thread_atexit_impl(void (*func)(void *), void *obj, void *dso_s
+@@ -17,6 +17,7 @@
+ #include <sys/sendfile.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
++#include <sys/statvfs.h>
+ #include <sys/vfs.h>
+ #include <unistd.h>
+ #include <wchar.h>
+@@ -51,7 +52,7 @@ char *bionic___strcat_chk(char *restrict dst, const char *restrict src)
+ 
+ #ifndef __LP64__
+ 
+-typedef uint32_t off32_t;
++typedef int32_t off32_t;
+ 
+ void * bionic_mmap(void *address, size_t length, int protect, int flags, int filedes, off32_t offset)
+ {
+@@ -115,6 +116,7 @@ const char *bionic_override_path(const char *path, char **to_free);
+ 
+ /* since these are always 64bit on musl, the *64 versions don't necessarily exist */
+ 
++#ifdef __LP64__
+ int bionic_stat64(const char *filename, struct stat *buf)
+ {
+ 	char *to_free;
+@@ -147,6 +149,7 @@ int bionic_fstatat64(int dirfd, const char *pathname, struct stat *buf, int flag
+ 	free(to_free);
+ 	return ret;
+ }
++#endif
+ 
+ ssize_t bionic_sendfile64(int out_fd, int in_fd, off_t *offset, size_t count)
+ {
+@@ -157,10 +160,12 @@ int bionic_statfs64(const char *file, struct statfs *buf)
+ {
+ 	return statfs(file, buf);
+ }
+-int bionic_statvfs64(const char *file, struct statfs *buf)
++#ifdef __LP64__
++int bionic_statvfs64(const char *file, struct statvfs *buf)
+ {
+-	return statfs(file, buf);
++	return statvfs(file, buf);
+ }
++#endif
+ 
+ void * bionic_mmap64(void *address, size_t length, int protect, int flags, int filedes, off_t offset)
+ {
+@@ -253,6 +258,7 @@ int bionic_ftruncate64(int id, off_t length)
+ 	return ftruncate(id, length);
+ }
+ 
++#ifdef __LP64__
+ int bionic_ftw64(const char *filename, int (*fn)(const char *, const struct stat *, int), int descriptors)
+ {
+ 	return ftw(filename, fn, descriptors);
+@@ -262,6 +268,7 @@ int bionic_nftw64(const char *filename, int (*fn)(const char *, const struct sta
+ {
+ 	return nftw(filename, fn, descriptors, flag);
+ }
++#endif
+ 
+ off_t bionic_ftello64(FILE *stream)
+ {
+@@ -774,3 +781,18 @@ int bionic___cxa_thread_atexit_impl(void (*func)(void *), void *obj, void *dso_s
  }
  
  #endif
@@ -923,10 +1230,98 @@ index 0000000..1eb2d58
 +}
 +#endif
 diff --git a/libc/libc.c b/libc/libc.c
-index 112daec..846916c 100644
+index 112daec..f0198a4 100644
 --- a/libc/libc.c
 +++ b/libc/libc.c
-@@ -351,15 +351,18 @@ int bionic_sigaction(int sig, const struct bionic_sigaction *restrict act, struc
+@@ -1,4 +1,5 @@
+ #include "../wrapper/verbose.h"
++#include "libc-32bit.h"
+ #include <assert.h>
+ #include <dirent.h>
+ #include <errno.h>
+@@ -129,63 +130,8 @@ bionic___get_h_errno(void)
+ 
+ const char *bionic_override_path(const char *path, char **to_free);
+ 
+-// this doesn't seem to be needed for 64bit glibc or musl
+-// 32bit glibc seems to work without as well but it doesn't hurt
+-#ifndef __LP64__
+-typedef uint32_t bionic_time_t;
+-
+-struct bionic_timespec {
+-	bionic_time_t tv_sec;
+-	long tv_nsec;
+-};
+-
+-struct bionic_stat {
+-	unsigned long long st_dev;
+-	unsigned int pad0;
+-	unsigned long __st_ino;
+-	unsigned int st_mode;
+-	int st_nlink;
+-	int st_uid;
+-	int st_gid;
+-	unsigned long long st_rdev;
+-	unsigned int pad3;
+-	long long st_size;
+-	unsigned long st_blksize;
+-	unsigned long long st_blocks;
+-	struct bionic_timespec st_atim;
+-	struct bionic_timespec st_mtim;
+-	struct bionic_timespec st_ctim;
+-	unsigned long long st_ino;
+-};
+-
+-int bionic_stat(const char *restrict path, struct bionic_stat *restrict buf)
+-{
+-	verbose("%s", path);
+-	struct stat native_stat;
+-	char *to_free;
+-
+-	int ret = stat(bionic_override_path(path, &to_free), &native_stat);
+-	free(to_free);
+-	*buf = (struct bionic_stat) {
+-		.st_dev = native_stat.st_dev,
+-		.st_ino = native_stat.st_ino,
+-		.st_mode = native_stat.st_mode,
+-		.st_nlink = native_stat.st_nlink,
+-		.st_uid = native_stat.st_uid,
+-		.st_gid = native_stat.st_gid,
+-		.st_rdev = native_stat.st_rdev,
+-		.st_blksize = native_stat.st_blksize,
+-		.st_blocks = native_stat.st_blocks,
+-		.st_atim.tv_sec = (bionic_time_t)native_stat.st_atim.tv_sec,
+-		.st_atim.tv_nsec = native_stat.st_atim.tv_nsec,
+-		.st_mtim.tv_sec = (bionic_time_t)native_stat.st_mtim.tv_sec,
+-		.st_mtim.tv_nsec = native_stat.st_mtim.tv_nsec,
+-		.st_ctim.tv_sec = (bionic_time_t)native_stat.st_ctim.tv_sec,
+-		.st_ctim.tv_nsec = native_stat.st_ctim.tv_nsec,
+-	};
+-	return ret;
+-}
+-#else
++/* 32 bits: libc-32bit.c */
++#ifdef __LP64__
+ int bionic_stat(const char *restrict path, struct stat *restrict buf)
+ {
+ 	verbose("%s", path);
+@@ -195,7 +141,6 @@ int bionic_stat(const char *restrict path, struct stat *restrict buf)
+ 	free(to_free);
+ 	return ret;
+ }
+-#endif
+ 
+ int bionic_lstat(const char *restrict path, struct stat *restrict buf)
+ {
+@@ -223,6 +168,7 @@ int bionic_fstatat(int dirfd, const char *pathname, void *buf, int flags)
+ 	free(to_free);
+ 	return ret;
+ }
++#endif
+ 
+ static void
+ glibc_dirent_to_bionic_dirent(const struct dirent *de, struct bionic_dirent *bde)
+@@ -351,15 +297,18 @@ int bionic_sigaction(int sig, const struct bionic_sigaction *restrict act, struc
  	return ret;
  }
  
@@ -946,6 +1341,15 @@ index 112daec..846916c 100644
  
  void bionic___assert2(const char *file, int line, const char *function, const char *failed_expression)
  {
+@@ -447,7 +396,7 @@ int bionic_clock_gettime(clockid_t clockid, struct bionic_timespec *bionic_tp)
+ {
+ 	struct timespec tp;
+ 	int ret = clock_gettime(clockid, &tp);
+-	bionic_tp->tv_sec = (bionic_time_t)tp.tv_sec;
++	bionic_tp->tv_sec = (int32_t)tp.tv_sec;
+ 	bionic_tp->tv_nsec = tp.tv_nsec;
+ 	return ret;
+ }
 diff --git a/linker/linker.c b/linker/linker.c
 index 1307b91..d7f6b06 100644
 --- a/linker/linker.c
@@ -964,30 +1368,48 @@ index 1307b91..d7f6b06 100644
  		case R_GENERIC_TLS_DTPMOD:
  			*((ElfW(Addr) *)reloc) = si->tls_slot_id;
 diff --git a/meson.build b/meson.build
-index d741726..3d1d084 100644
+index d741726..c2777e3 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -118,6 +118,7 @@ c_bio = shared_library('c_bio',
+@@ -118,6 +118,8 @@ c_bio = shared_library('c_bio',
  		'libc/libc-signal.c',
  		'libc/libc-stdio.c',
  		'libc/libc-sha1.c',
 +		'libc/libc-softfp.c',
++		'libc/libc-32bit.c',
  		'libc/libc-open-overrides.c',
  	],
  	soversion: 0, # we're shimming a stable ABI; this should never need to change
 diff --git a/pthread_wrapper/libpthread.c b/pthread_wrapper/libpthread.c
-index 3463283..7e2f394 100644
+index 3463283..9f88783 100644
 --- a/pthread_wrapper/libpthread.c
 +++ b/pthread_wrapper/libpthread.c
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,9 @@
  #include <errno.h>
  #include <sys/mman.h>
  #include <setjmp.h>
 +#include <sys/syscall.h>
++
++#include "../libc/libc-32bit.h"
  
  // when __GLIBC__ (or some glibc specific symbol) is not defined, we're assuming musl; can't check to be sure because 🤡
  
-@@ -355,6 +356,19 @@ int bionic_pthread_attr_init(bionic_attr_t *attr)
+@@ -264,11 +267,12 @@ int bionic_sem_trywait(bionic_sem_t *sem)
+ 	return sem_trywait(sem->glibc);
+ }
+ 
+-int bionic_sem_timedwait(bionic_sem_t *sem, const struct timespec *abs_timeout)
++int bionic_sem_timedwait(bionic_sem_t *sem, const struct bionic_timespec *abs_timeout)
+ {
+ 	assert(sem && abs_timeout);
+ 	INIT_IF_NOT_MAPPED(sem, default_sem_init);
+-	return sem_timedwait(sem->glibc, abs_timeout);
++	struct timespec until = native_timespec(abs_timeout);
++	return sem_timedwait(sem->glibc, &until);
+ }
+ 
+ /* ---------------------------------------------------------------------------------------------- *
+@@ -355,6 +359,19 @@ int bionic_pthread_attr_init(bionic_attr_t *attr)
  	return pthread_attr_init(attr->glibc);
  }
  
@@ -1007,3 +1429,74 @@ index 3463283..7e2f394 100644
  int bionic_pthread_getattr_np(bionic_pthread_t thread, bionic_attr_t *attr)
  {
  	assert(thread && attr);
+@@ -678,7 +695,9 @@ bionic_pthread_cond_wait(bionic_cond_t *cond, bionic_mutex_t *mutex) {
+ 	return pthread_cond_wait(cond->glibc, mutex->glibc);
+ }
+ 
+-int bionic_pthread_cond_clockwait(bionic_cond_t *cond, bionic_mutex_t *mutex, clockid_t clock_id, const struct timespec *abs_timeout) {
++int bionic_pthread_cond_clockwait(bionic_cond_t *cond, bionic_mutex_t *mutex, clockid_t clock_id, const struct bionic_timespec *abs_timeout_bionic) {
++	struct timespec until = abs_timeout_bionic ? native_timespec(abs_timeout_bionic) : (struct timespec){0};
++	const struct timespec *abs_timeout = abs_timeout_bionic ? &until : NULL;
+ 	assert(cond && mutex);
+ 	INIT_IF_NOT_MAPPED(cond, default_pthread_cond_init);
+ 	INIT_IF_NOT_MAPPED(mutex, default_pthread_mutex_init);
+@@ -698,7 +717,15 @@ int bionic_pthread_cond_clockwait(bionic_cond_t *cond, bionic_mutex_t *mutex, cl
+ #endif
+ }
+ 
+-int bionic_pthread_cond_timedwait(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct timespec *abs_timeout)
++int bionic_pthread_mutex_timedlock(bionic_mutex_t *mutex, const struct bionic_timespec *abs_timeout)
++{
++	assert(mutex && abs_timeout);
++	INIT_IF_NOT_MAPPED(mutex, default_pthread_mutex_init);
++	struct timespec until = native_timespec(abs_timeout);
++	return pthread_mutex_timedlock(mutex->glibc, &until);
++}
++
++static int cond_timedwait(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct timespec *abs_timeout)
+ {
+ 	assert(cond && mutex);
+ 	INIT_IF_NOT_MAPPED(cond, default_pthread_cond_init);
+@@ -706,7 +733,15 @@ int bionic_pthread_cond_timedwait(bionic_cond_t *cond, bionic_mutex_t *mutex, co
+ 	return pthread_cond_timedwait(cond->glibc, mutex->glibc, abs_timeout);
+ }
+ 
+-int bionic_pthread_cond_timedwait_relative_np(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct timespec *reltime)
++int bionic_pthread_cond_timedwait(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct bionic_timespec *abs_timeout)
++{
++	if (!abs_timeout)
++		return cond_timedwait(cond, mutex, NULL);
++	struct timespec until = native_timespec(abs_timeout);
++	return cond_timedwait(cond, mutex, &until);
++}
++
++int bionic_pthread_cond_timedwait_relative_np(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct bionic_timespec *reltime)
+ {
+ 	assert(cond && mutex && reltime);
+ 	struct timespec tv;
+@@ -717,10 +752,10 @@ int bionic_pthread_cond_timedwait_relative_np(bionic_cond_t *cond, bionic_mutex_
+ 		++tv.tv_sec;
+ 		tv.tv_nsec -= 1000000000;
+ 	}
+-	return bionic_pthread_cond_timedwait(cond, mutex, &tv);
++	return cond_timedwait(cond, mutex, &tv);
+ }
+ 
+-int bionic_pthread_cond_timedwait_monotonic_np(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct timespec *abstime)
++int bionic_pthread_cond_timedwait_monotonic_np(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct bionic_timespec *abstime)
+ {
+ 	assert(cond && mutex && abstime);
+ 	struct timespec tv;
+@@ -731,10 +766,10 @@ int bionic_pthread_cond_timedwait_monotonic_np(bionic_cond_t *cond, bionic_mutex
+ 		++tv.tv_sec;
+ 		tv.tv_nsec -= 1000000000;
+ 	}
+-	return bionic_pthread_cond_timedwait(cond, mutex, &tv);
++	return cond_timedwait(cond, mutex, &tv);
+ }
+ 
+-int bionic_pthread_cond_timedwait_monotonic(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct timespec *abstime)
++int bionic_pthread_cond_timedwait_monotonic(bionic_cond_t *cond, bionic_mutex_t *mutex, const struct bionic_timespec *abstime)
+ {
+ 	return bionic_pthread_cond_timedwait_monotonic_np(cond, mutex, abstime);
+ }

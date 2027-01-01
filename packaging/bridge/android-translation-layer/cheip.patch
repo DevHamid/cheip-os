@@ -936,6 +936,72 @@ index 4c3b997..5b4eb5d 100644
  	'android/widget/Scroller.java',
  	'android/widget/ScrollView.java',
  	'android/widget/SectionIndexer.java',
+diff --git a/src/libandroid/asset_manager.c b/src/libandroid/asset_manager.c
+index 40910e9..f5b740b 100644
+--- a/src/libandroid/asset_manager.c
++++ b/src/libandroid/asset_manager.c
+@@ -14,6 +14,9 @@
+ #include "../api-impl-jni/defines.h"
+ #include "../api-impl-jni/util.h"
+ 
++/* off_t of Android: 32 bits on 32-bit machines, where the one of musl has 64 */
++typedef long bionic_off_t;
++
+ struct AAssetDir {
+ 	struct AssetDir *asset_dir;
+ 	size_t curr_index;
+@@ -21,9 +24,22 @@ struct AAssetDir {
+ 
+ #define ASSET_DIR "assets/"
+ 
+-int AAsset_openFileDescriptor(struct Asset *asset, off_t *out_start, off_t *out_length)
++int AAsset_openFileDescriptor(struct Asset *asset, bionic_off_t *out_start, bionic_off_t *out_length)
++{
++	off_t start = 0, length = 0;
++	int fd = Asset_openFileDescriptor(asset, &start, &length);
++	*out_start = start;
++	*out_length = length;
++	return fd;
++}
++
++int AAsset_openFileDescriptor64(struct Asset *asset, off64_t *out_start, off64_t *out_length)
+ {
+-	return Asset_openFileDescriptor(asset, out_start, out_length);
++	off_t start = 0, length = 0;
++	int fd = Asset_openFileDescriptor(asset, &start, &length);
++	*out_start = start;
++	*out_length = length;
++	return fd;
+ }
+ 
+ struct Asset *AAssetManager_open(struct AssetManager *asset_manager, const char *file_name, int mode)
+@@ -49,7 +65,7 @@ off64_t AAsset_getLength64(struct Asset *asset)
+ 	return Asset_getLength(asset);
+ }
+ 
+-off_t AAsset_getLength(struct Asset *asset)
++bionic_off_t AAsset_getLength(struct Asset *asset)
+ {
+ 	return Asset_getLength(asset);
+ }
+@@ -59,7 +75,7 @@ int AAsset_read(struct Asset *asset, void *buf, size_t count)
+ 	return Asset_read(asset, buf, count);
+ }
+ 
+-off_t AAsset_seek(struct Asset *asset, off_t offset, int whence)
++bionic_off_t AAsset_seek(struct Asset *asset, bionic_off_t offset, int whence)
+ {
+ 	return Asset_seek(asset, offset, whence);
+ }
+@@ -69,7 +85,7 @@ off64_t AAsset_seek64(struct Asset *asset, off64_t offset, int whence)
+ 	return Asset_seek(asset, offset, whence);
+ }
+ 
+-off_t AAsset_getRemainingLength(struct Asset *asset)
++bionic_off_t AAsset_getRemainingLength(struct Asset *asset)
+ {
+ 	return Asset_getRemainingLength(asset);
+ }
 diff --git a/src/libandroid/egl.c b/src/libandroid/egl.c
 index a4a9055..fae1919 100644
 --- a/src/libandroid/egl.c
@@ -1008,7 +1074,7 @@ index 5d26815..a6ce4a1 100644
  	if (motion_event) {
  		return motion_event->y;
 diff --git a/src/libandroid/media.c b/src/libandroid/media.c
-index 477ddc3..5fb95fd 100644
+index 477ddc3..176c595 100644
 --- a/src/libandroid/media.c
 +++ b/src/libandroid/media.c
 @@ -4,6 +4,13 @@
@@ -1034,6 +1100,24 @@ index 477ddc3..5fb95fd 100644
  /**
   * The provided string is copied into the format.
   */
+@@ -315,7 +322,7 @@ ssize_t AMediaCodec_dequeueInputBuffer(AMediaCodec *x, int64_t timeoutUs)
+  * Send the specified buffer to the codec for processing.
+  */
+ media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *,
+-                                            size_t idx, off_t offset, size_t size, uint64_t time, uint32_t flags)
++                                            size_t idx, long offset /* off_t of Android */, size_t size, uint64_t time, uint32_t flags)
+ {
+ 	return -1;
+ }
+@@ -324,7 +331,7 @@ media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *,
+  * Send the specified buffer to the codec for processing.
+  */
+ media_status_t AMediaCodec_queueSecureInputBuffer(AMediaCodec *,
+-                                                  size_t idx, off_t offset, AMediaCodecCryptoInfo *, uint64_t time, uint32_t flags)
++                                                  size_t idx, long offset /* off_t of Android */, AMediaCodecCryptoInfo *, uint64_t time, uint32_t flags)
+ {
+ 	return -1;
+ }
 diff --git a/src/libandroid/native_window.c b/src/libandroid/native_window.c
 index 43b8058..ea84d05 100644
 --- a/src/libandroid/native_window.c
