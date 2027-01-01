@@ -4,6 +4,16 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 1 January 2027 - Bluetooth works when the switch is on; frames now read 11 ms of work for a 27 ms frame
+
+- The Bluetooth radio was off because the phone's saved switch for it is
+  "off" (`t_bt=0`), and the shell re-applies that at start, overriding the
+  boot-time unblock. Turning it on through the helper (what the switch does)
+  brought it up immediately: unblocked, powered, adapter UP at the same
+  address. No radio fault — the switch state is what keeps it off.
+- The shell's frame file on the phone reads `cpu 11.3 ms, interval 27.1 ms`
+  (about 37 fps) with the GPU Skia renderer and partial rendering enabled.
+
 ## 1 January 2027 - camera: what the phone's own log says about the grainy / black-and-white photos
 
 - The camera runs through the software image pipeline: the sensor data is
