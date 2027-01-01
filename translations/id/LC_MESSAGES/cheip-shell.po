@@ -1500,7 +1500,7 @@ msgstr "Tampilkan artis"
 
 #: shell/ui/screens.slint:1719
 msgid "Show system and swap"
-msgstr ""
+msgstr "Tampilkan sistem dan swap"
 
 #: shell/ui/screens.slint:1719 shell/ui/screens.slint:1720 shell/ui/screens.slint:1721
 msgid "Show the bar"
@@ -1808,11 +1808,11 @@ msgstr "Aplikasi Android"
 
 #: shell/ui/settings.slint:525
 msgid "Ready"
-msgstr ""
+msgstr "Siap"
 
 #: shell/ui/settings.slint:525
 msgid "Added with the first app"
-msgstr ""
+msgstr "Ditambahkan bersama aplikasi pertama"
 
 #: shell/ui/settings.slint:526 shell/src/calendar.rs shell/src/ctl_settings.rs:987
 msgid "System"
@@ -2244,7 +2244,7 @@ msgstr "{} dari {} MB terpakai"
 
 #: shell/ui/settings.slint:924 shell/src/ctl_settings.rs:723
 msgid "Cheip Bridge"
-msgstr ""
+msgstr "Cheip Bridge"
 
 #: shell/ui/settings.slint:925 shell/src/ctl_store.rs:574
 msgid "Removing…"
@@ -2252,19 +2252,19 @@ msgstr "Menghapus…"
 
 #: shell/ui/settings.slint:925
 msgid "Opens Android apps like any other app, with nothing running when none is open. It is added by itself with the first app, from the Store or an APK in Files. An app gets ready at its first start, about half a minute. Apps that need Google's services may not work"
-msgstr ""
+msgstr "Membuka aplikasi Android seperti aplikasi lainnya, dan tidak ada yang berjalan saat semuanya ditutup. Ditambahkan otomatis bersama aplikasi pertama, dari Store atau dari APK di aplikasi File. Tiap aplikasi disiapkan saat pertama dibuka, sekitar setengah menit. Aplikasi yang butuh layanan Google mungkin tidak berfungsi"
 
 #: shell/ui/settings.slint:934
 msgid "The Android of before"
-msgstr ""
+msgstr "Android yang lama"
 
 #: shell/ui/settings.slint:935
 msgid "Up to 0.6.48 Android ran as a second system. It is not used any more: its files, with what its apps kept, still take {} MB. Apps and data do not move over by themselves"
-msgstr ""
+msgstr "Sampai versi 0.6.48 Android berjalan sebagai sistem kedua. Sekarang tidak dipakai lagi: filenya, termasuk data aplikasinya, masih memakan {} MB. Aplikasi dan datanya tidak berpindah sendiri"
 
 #: shell/ui/settings.slint:941
 msgid "Remove for good"
-msgstr ""
+msgstr "Hapus permanen"
 
 #: shell/ui/settings.slint:968
 msgid "Download and install"
@@ -2396,11 +2396,11 @@ msgstr "Hitam di mana-mana, termasuk wallpaper, dengan warna khas Lumia"
 
 #: shell/ui/settings.slint:1215
 msgid "Wallpaper black"
-msgstr ""
+msgstr "Hitam dengan wallpaper"
 
 #: shell/ui/settings.slint:1215
 msgid "Black everywhere, with the colours of your wallpaper"
-msgstr ""
+msgstr "Hitam di mana-mana, dengan warna dari wallpaper Anda"
 
 #: shell/ui/settings.slint:1222
 msgid "Theme"
@@ -2512,7 +2512,7 @@ msgstr "Layar utama Anda hampir siap"
 
 #: shell/ui/share.slint:20
 msgid "Send with Bluetooth"
-msgstr ""
+msgstr "Kirim lewat Bluetooth"
 
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
@@ -4008,35 +4008,35 @@ msgstr "Tahan mikrofon untuk merekam, lepas untuk mengirim"
 
 #: shell/src/apk.rs:133
 msgid "File not found"
-msgstr ""
+msgstr "File tidak ditemukan"
 
 #: shell/src/apk.rs:137
 msgid "Not a valid APK file"
-msgstr ""
+msgstr "Bukan file APK yang valid"
 
 #: shell/src/apk.rs:154
 msgid "Missing AndroidManifest.xml"
-msgstr ""
+msgstr "AndroidManifest.xml tidak ada"
 
 #: shell/src/apk.rs:155
 msgid "Unreadable manifest"
-msgstr ""
+msgstr "Manifest tidak dapat dibaca"
 
 #: shell/src/bridge.rs:59
 msgid "What Android apps need could not be downloaded. Check the Wi-Fi and try again"
-msgstr ""
+msgstr "Yang dibutuhkan aplikasi Android tidak dapat didownload. Periksa Wi-Fi lalu coba lagi"
 
 #: shell/src/bridge.rs:138
 msgid "This app has a name Cheip OS cannot use."
-msgstr ""
+msgstr "Nama aplikasi ini tidak dapat digunakan di Cheip OS."
 
 #: shell/src/bridge.rs:141 shell/src/ctl_files.rs:907
 msgid "This app has no code for this phone's processor."
-msgstr ""
+msgstr "Aplikasi ini tidak punya kode untuk prosesor ponsel ini."
 
 #: shell/src/bridge.rs:328
 msgid "Installed by %1. Find it on the home screen"
-msgstr ""
+msgstr "Diinstal oleh %1. Aplikasinya ada di layar utama"
 
 #: shell/src/calsync.rs:71
 msgid "Wrong username or password"
@@ -4112,51 +4112,51 @@ msgstr "Di ponsel ini"
 
 #: shell/src/controller.rs:875
 msgid "Screenshot saved"
-msgstr ""
+msgstr "Screenshot disimpan"
 
 #: shell/src/controller.rs:875
 msgid "In Pictures, Screenshots"
-msgstr ""
+msgstr "Di Pictures, Screenshots"
 
 #: shell/src/controller.rs:1489
 msgid "File transfer on: open Cheip OS on the computer"
-msgstr ""
+msgstr "Transfer file aktif: buka Cheip OS di komputer"
 
 #: shell/src/controller.rs:1489
 msgid "Charging. Tap to turn on File transfer"
-msgstr ""
+msgstr "Mengisi daya. Ketuk untuk mengaktifkan Transfer file"
 
 #: shell/src/controller.rs:1490
 msgid "Connected to a computer"
-msgstr ""
+msgstr "Terhubung ke komputer"
 
 #: shell/src/controller.rs:1502
 msgid "Turning on file transfer…"
-msgstr ""
+msgstr "Mengaktifkan transfer file…"
 
 #: shell/src/controller.rs:1502
 msgid "File transfer off"
-msgstr ""
+msgstr "Transfer file nonaktif"
 
 #: shell/src/controller.rs:1509
 msgid "File transfer on: the computer sees the phone"
-msgstr ""
+msgstr "Transfer file aktif: ponsel terlihat di komputer"
 
 #: shell/src/controller.rs:1509
 msgid "File transfer could not start. Try the cable again"
-msgstr ""
+msgstr "Transfer file tidak dapat dimulai. Coba colokkan lagi kabelnya"
 
 #: shell/src/controller.rs:1706
 msgid "Battery Saver on: battery at %1%"
-msgstr ""
+msgstr "Penghemat Baterai aktif: baterai %1%"
 
 #: shell/src/controller.rs:1741 shell/src/controller.rs:1751
 msgid "Battery low"
-msgstr ""
+msgstr "Baterai lemah"
 
 #: shell/src/controller.rs:1751
 msgid "%1% left. Connect the charger."
-msgstr ""
+msgstr "Tersisa %1%. Colokkan pengisi daya."
 
 #: shell/src/controller.rs:2291
 msgid "All day"
@@ -4164,23 +4164,23 @@ msgstr "Seharian"
 
 #: shell/src/controller.rs:2376
 msgid "Now"
-msgstr ""
+msgstr "Sekarang"
 
 #: shell/src/controller.rs:2376
 msgid "In %1 min"
-msgstr ""
+msgstr "%1 menit lagi"
 
 #: shell/src/controller.rs:2376
 msgid "In %1 h"
-msgstr ""
+msgstr "%1 jam lagi"
 
 #: shell/src/controller.rs:2376
 msgid "In %1 h %2 min"
-msgstr ""
+msgstr "%1 jam %2 menit lagi"
 
 #: shell/src/controller.rs:2377
 msgid "%1, at %2"
-msgstr ""
+msgstr "%1, pukul %2"
 
 #: shell/src/controller.rs:2550 shell/src/controller.rs:2569 shell/src/controller.rs:2608
 msgid "You're up to date"
@@ -4188,19 +4188,19 @@ msgstr "Sudah versi terbaru"
 
 #: shell/src/controller.rs:2579
 msgid "Update ready. Open the Store to install it"
-msgstr ""
+msgstr "Update siap. Buka Store untuk menginstalnya"
 
 #: shell/src/controller.rs:2582
 msgid "%1 app updates"
-msgstr ""
+msgstr "%1 update aplikasi"
 
 #: shell/src/controller.rs:2596
 msgid "Cheip OS %1 is ready to install"
-msgstr ""
+msgstr "Cheip OS %1 siap diinstal"
 
 #: shell/src/controller.rs:2602
 msgid "Ready to install"
-msgstr ""
+msgstr "Siap diinstal"
 
 #: shell/src/controller.rs:2610
 msgid "Server unreachable"
@@ -4220,11 +4220,11 @@ msgstr "Instalasi gagal, coba lagi"
 
 #: shell/src/controller.rs:2994
 msgid "Date and time set"
-msgstr ""
+msgstr "Tanggal dan waktu disetel"
 
 #: shell/src/controller.rs:2994
 msgid "Could not set the time"
-msgstr ""
+msgstr "Waktu tidak dapat disetel"
 
 #: shell/src/controller.rs:3138
 msgid "Tap Check to look for updates"
@@ -4232,11 +4232,11 @@ msgstr "Ketuk Periksa untuk mencari update"
 
 #: shell/src/controller.rs:3332
 msgid "Cheip Bridge could not be installed: check the connection"
-msgstr ""
+msgstr "Cheip Bridge tidak dapat diinstal: periksa koneksinya"
 
 #: shell/src/controller.rs:3332
 msgid "Could not remove Cheip Bridge"
-msgstr ""
+msgstr "Cheip Bridge tidak dapat dihapus"
 
 #: shell/src/controller.rs:4008
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
@@ -4268,11 +4268,11 @@ msgstr "Layar kembali sebentar lagi dengan ukuran baru"
 
 #: shell/src/controller.rs:3353
 msgid "Removing the old Android"
-msgstr ""
+msgstr "Menghapus Android yang lama"
 
 #: shell/src/controller.rs:3356
 msgid "The old Android is gone"
-msgstr ""
+msgstr "Android yang lama sudah dihapus"
 
 #: shell/src/controller.rs:3616
 msgid "Three at most: take one off first"
@@ -4464,7 +4464,7 @@ msgstr "Diupdate bersama Cheip OS"
 
 #: shell/src/ctl_audio.rs:336
 msgid "Playback stopped: %1"
-msgstr ""
+msgstr "Pemutaran berhenti: %1"
 
 #: shell/src/ctl_audio.rs:519
 msgid "No stations found. Check the connection"
@@ -4496,51 +4496,51 @@ msgstr "Layar menyala %1 dalam %2 sejak pengisi daya dicabut"
 
 #: shell/src/ctl_browser.rs:177
 msgid "Choose files to send"
-msgstr ""
+msgstr "Pilih file untuk dikirim"
 
 #: shell/src/ctl_browser.rs:177
 msgid "Choose a file to send"
-msgstr ""
+msgstr "Pilih satu file untuk dikirim"
 
 #: shell/src/ctl_browser.rs:196
 msgid "Save %1"
-msgstr ""
+msgstr "Simpan %1"
 
 #: shell/src/ctl_browser.rs:210
 msgid "Download failed"
-msgstr ""
+msgstr "Download gagal"
 
 #: shell/src/ctl_browser.rs:211
 msgid "Download failed: %1"
-msgstr ""
+msgstr "Download gagal: %1"
 
 #: shell/src/ctl_browser.rs:214
 msgid "Download complete"
-msgstr ""
+msgstr "Download selesai"
 
 #: shell/src/ctl_browser.rs:214 shell/src/ctl_browser.rs:215 shell/src/i18n.rs:82
 msgid "%1 is in %2"
-msgstr ""
+msgstr "%1 ada di %2"
 
 #: shell/src/ctl_browser.rs:218
 msgid "Downloading, %1"
-msgstr ""
+msgstr "Mendownload, %1"
 
 #: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:639
 msgid "Downloading %1"
-msgstr ""
+msgstr "Mendownload %1"
 
 #: shell/src/ctl_browser.rs:357
 msgid "Lite on: no ads, no trackers"
-msgstr ""
+msgstr "Lite aktif: tanpa iklan, tanpa pelacak"
 
 #: shell/src/ctl_browser.rs:357
 msgid "Lite off: full pages, slower"
-msgstr ""
+msgstr "Lite nonaktif: halaman lengkap, lebih lambat"
 
 #: shell/src/ctl_browser.rs:451
 msgid "%1 is on the home screen"
-msgstr ""
+msgstr "%1 ada di layar utama"
 
 #: shell/src/ctl_browser.rs:378
 msgid "Removed from bookmarks"
@@ -4676,7 +4676,7 @@ msgstr "Kamera dinonaktifkan untuk aplikasi ini di Setelan > Aplikasi"
 
 #: shell/src/ctl_camera.rs:251
 msgid "Camera not ready: %1"
-msgstr ""
+msgstr "Kamera belum siap: %1"
 
 #: shell/src/ctl_camera.rs:284
 msgid "Video recording is not available"
@@ -4692,19 +4692,19 @@ msgstr "Kamera berhenti"
 
 #: shell/src/ctl_clock.rs:401
 msgid "Time's up"
-msgstr ""
+msgstr "Waktu habis"
 
 #: shell/src/ctl_clock.rs:515
 msgid "Alarm set for %1"
-msgstr ""
+msgstr "Alarm akan berbunyi %1"
 
 #: shell/src/ctl_clock.rs:558
 msgid "Time zone: %1"
-msgstr ""
+msgstr "Zona waktu: %1"
 
 #: shell/src/ctl_clock.rs:712
 msgid "Snoozed for %1 minutes"
-msgstr ""
+msgstr "Ditunda %1 menit"
 
 #: shell/src/ctl_code.rs:23
 msgid "Open a folder"
@@ -4724,7 +4724,7 @@ msgstr "Keluar"
 
 #: shell/src/ctl_comm.rs:417
 msgid "Missed call"
-msgstr ""
+msgstr "Panggilan tak terjawab"
 
 #: shell/src/ctl_comm.rs:600
 msgid "Number moved from %1"
@@ -4796,11 +4796,11 @@ msgstr "Kunci SIM dibuka"
 
 #: shell/src/ctl_detox.rs:264
 msgid "Detox off"
-msgstr ""
+msgstr "Detox nonaktif"
 
 #: shell/src/ctl_detox.rs:264
 msgid "Detox off after %1"
-msgstr ""
+msgstr "Detox nonaktif setelah %1"
 
 #: shell/src/ctl_detox.rs:233
 msgid "Up to 3 apps: remove one first"
@@ -4812,7 +4812,7 @@ msgstr "Detox aktif. Untuk keluar, tahan tombol di bawah"
 
 #: shell/src/ctl_files.rs:167
 msgid "%1 (and %2 more problems)"
-msgstr ""
+msgstr "%1 (dan %2 masalah lain)"
 
 #: shell/src/ctl_files.rs:730 shell/src/files.rs:243
 msgid "That name can't be used"
@@ -4820,131 +4820,131 @@ msgstr "Nama itu tidak dapat digunakan"
 
 #: shell/src/ctl_files.rs:734 shell/src/files.rs:256
 msgid "%1 already exists"
-msgstr ""
+msgstr "%1 sudah ada"
 
 #: shell/src/ctl_files.rs:737
 msgid "Creating folder"
-msgstr ""
+msgstr "Membuat folder"
 
 #: shell/src/ctl_files.rs:738
 msgid "Folder %1 created"
-msgstr ""
+msgstr "Folder %1 dibuat"
 
 #: shell/src/ctl_files.rs:738
 msgid "Can't create %1"
-msgstr ""
+msgstr "%1 tidak dapat dibuat"
 
 #: shell/src/ctl_files.rs:797
 msgid "Moving 1 item"
-msgstr ""
+msgstr "Memindahkan 1 item"
 
 #: shell/src/ctl_files.rs:797
 msgid "Moving %1 items"
-msgstr ""
+msgstr "Memindahkan %1 item"
 
 #: shell/src/ctl_files.rs:797
 msgid "Copying 1 item"
-msgstr ""
+msgstr "Menyalin 1 item"
 
 #: shell/src/ctl_files.rs:797
 msgid "Copying %1 items"
-msgstr ""
+msgstr "Menyalin %1 item"
 
 #: shell/src/ctl_files.rs:807
 msgid "1 item moved"
-msgstr ""
+msgstr "1 item dipindahkan"
 
 #: shell/src/ctl_files.rs:807
 msgid "%1 items moved"
-msgstr ""
+msgstr "%1 item dipindahkan"
 
 #: shell/src/ctl_files.rs:807
 msgid "1 item copied"
-msgstr ""
+msgstr "1 item disalin"
 
 #: shell/src/ctl_files.rs:807
 msgid "%1 items copied"
-msgstr ""
+msgstr "%1 item disalin"
 
 #: shell/src/ctl_files.rs:814
 msgid "Renaming"
-msgstr ""
+msgstr "Mengganti nama"
 
 #: shell/src/ctl_files.rs:815
 msgid "Renamed to %1"
-msgstr ""
+msgstr "Nama diganti jadi %1"
 
 #: shell/src/ctl_files.rs:830
 msgid "Deleting 1 item"
-msgstr ""
+msgstr "Menghapus 1 item"
 
 #: shell/src/ctl_files.rs:830
 msgid "Deleting %1 items"
-msgstr ""
+msgstr "Menghapus %1 item"
 
 #: shell/src/ctl_files.rs:842
 msgid "Can't delete %1"
-msgstr ""
+msgstr "%1 tidak dapat dihapus"
 
 #: shell/src/ctl_files.rs:845
 msgid "1 item deleted"
-msgstr ""
+msgstr "1 item dihapus"
 
 #: shell/src/ctl_files.rs:845
 msgid "%1 items deleted"
-msgstr ""
+msgstr "%1 item dihapus"
 
 #: shell/src/ctl_files.rs:901
 msgid "Version %1"
-msgstr ""
+msgstr "Versi %1"
 
 #: shell/src/ctl_files.rs:902
 msgid "No native code"
-msgstr ""
+msgstr "Tanpa kode native"
 
 #: shell/src/ctl_files.rs:903
 msgid "%1 · Needs %2 · %3"
-msgstr ""
+msgstr "%1 · Perlu %2 · %3"
 
 #: shell/src/ctl_files.rs:907
 msgid "What Android apps need is downloaded with the first one: keep Wi-Fi on. An app made for Google's services may not start."
-msgstr ""
+msgstr "Yang dibutuhkan aplikasi Android didownload bersama aplikasi pertama: biarkan Wi-Fi aktif. Aplikasi yang dibuat untuk layanan Google mungkin tidak dapat dibuka."
 
 #: shell/src/ctl_files.rs:907
 msgid "An app made for Google's services may not start."
-msgstr ""
+msgstr "Aplikasi yang dibuat untuk layanan Google mungkin tidak dapat dibuka."
 
 #: shell/src/ctl_files.rs:920
 msgid "Already installed: this updates it and keeps its data"
-msgstr ""
+msgstr "Sudah terinstal: ini mengupdatenya, datanya tetap ada"
 
 #: shell/src/ctl_files.rs:931
 msgid "Can't read this APK: %1"
-msgstr ""
+msgstr "APK ini tidak dapat dibaca: %1"
 
 #: shell/src/ctl_files.rs:964 shell/src/ctl_files.rs:975
 msgid "%1 is installed. You'll find it on the home screen."
-msgstr ""
+msgstr "%1 sudah terinstal. Aplikasinya ada di layar utama."
 
 #: shell/src/ctl_files.rs:974
 msgid "%1 is updated."
-msgstr ""
+msgstr "%1 sudah diupdate."
 
 #: shell/src/ctl_mail.rs:427
 msgid "Moved to Trash"
-msgstr ""
+msgstr "Dipindahkan ke sampah"
 
 #: shell/src/ctl_mail.rs:427
 msgid "Deleted"
-msgstr ""
+msgstr "Dihapus"
 
 #: shell/src/ctl_mail.rs:495
 msgid "Moved to %1"
-msgstr ""
+msgstr "Dipindahkan ke %1"
 
 #: shell/src/ctl_mail.rs:1021
 msgid "%1 new mails"
-msgstr ""
+msgstr "%1 email baru"
 
 #: shell/src/ctl_mail.rs:599
 msgid "Write at least one address in To"
@@ -4984,11 +4984,11 @@ msgstr "%1 jaringan"
 
 #: shell/src/ctl_settings.rs:135
 msgid "%1 disconnected"
-msgstr ""
+msgstr "%1 terputus"
 
 #: shell/src/ctl_settings.rs:139 shell/src/ctl_settings.rs:1896
 msgid "Connected to %1"
-msgstr ""
+msgstr "Terhubung ke %1"
 
 #: shell/src/ctl_settings.rs:332
 msgid "%1 now, top %2"
@@ -5068,11 +5068,11 @@ msgstr "Tidak ada sinyal"
 
 #: shell/src/ctl_settings.rs:672
 msgid "SIM, calls and mobile data (testing)"
-msgstr ""
+msgstr "SIM, panggilan, dan data seluler (uji coba)"
 
 #: shell/src/ctl_settings.rs:672
 msgid "Starts the phone's modem. From the next restart; the first time it may need two. With the modem on the phone does not go into deep sleep yet"
-msgstr ""
+msgstr "Menjalankan modem ponsel. Berlaku setelah dimulai ulang; pertama kali mungkin perlu dua kali. Selama modem aktif, ponsel belum bisa tidur lelap"
 
 #: shell/src/ctl_settings.rs:677
 msgid "Headphones, speakers and cars"
@@ -5088,15 +5088,15 @@ msgstr "Tidak ada perangkat tersambung"
 
 #: shell/src/ctl_settings.rs:687
 msgid "Tap to forget"
-msgstr ""
+msgstr "Ketuk untuk melupakan"
 
 #: shell/src/ctl_settings.rs:687
 msgid "Connected · tap to disconnect"
-msgstr ""
+msgstr "Terhubung · ketuk untuk memutuskan"
 
 #: shell/src/ctl_settings.rs:687
 msgid "Tap to connect"
-msgstr ""
+msgstr "Ketuk untuk menghubungkan"
 
 #: shell/src/ctl_settings.rs:699
 msgid "Forget a device"
@@ -5108,11 +5108,11 @@ msgstr "Perangkat yang tersedia"
 
 #: shell/src/ctl_settings.rs:704
 msgid "Pairing…"
-msgstr ""
+msgstr "Menyambungkan…"
 
 #: shell/src/ctl_settings.rs:704
 msgid "Tap to pair"
-msgstr ""
+msgstr "Ketuk untuk menyambungkan"
 
 #: shell/src/ctl_settings.rs:707
 msgid "Searching…"
@@ -5168,11 +5168,11 @@ msgstr "Menyenyapkan panggilan dan peringatan"
 
 #: shell/src/ctl_settings.rs:740
 msgid "Wake the screen"
-msgstr ""
+msgstr "Nyalakan layar"
 
 #: shell/src/ctl_settings.rs:740
 msgid "A new message or a missed call turns the screen on for a few seconds"
-msgstr ""
+msgstr "Pesan baru atau panggilan tak terjawab menyalakan layar selama beberapa detik"
 
 #: shell/src/ctl_settings.rs:743
 msgid "Notification light"
@@ -5444,11 +5444,11 @@ msgstr "Belum tersedia di ponsel ini"
 
 #: shell/src/ctl_settings.rs:904
 msgid "Deep sleep (testing)"
-msgstr ""
+msgstr "Tidur lelap (uji coba)"
 
 #: shell/src/ctl_settings.rs:904
 msgid "With the screen off and no cable the phone stops almost completely: it wakes with the power key, the charger and alarms. From the next restart"
-msgstr ""
+msgstr "Saat layar mati dan tidak ada kabel, ponsel berhenti hampir sepenuhnya: bangunnya dengan tombol daya, pengisi daya, atau alarm. Berlaku setelah dimulai ulang"
 
 #: shell/src/ctl_settings.rs:906 shell/src/ctl_settings.rs:908 shell/src/ctl_settings.rs:910
 msgid "Deep sleep"
@@ -5648,23 +5648,23 @@ msgstr "%1 tersedia"
 
 #: shell/src/ctl_settings.rs:1327
 msgid "This device is now %1"
-msgstr ""
+msgstr "Nama perangkat ini sekarang %1"
 
 #: shell/src/ctl_settings.rs:1417
 msgid "PIN set"
-msgstr ""
+msgstr "PIN disetel"
 
 #: shell/src/ctl_settings.rs:1417
 msgid "Pattern set"
-msgstr ""
+msgstr "Pola disetel"
 
 #: shell/src/ctl_settings.rs:1527
 msgid "%1 more taps to enable developer options"
-msgstr ""
+msgstr "%1 ketukan lagi untuk mengaktifkan opsi developer"
 
 #: shell/src/ctl_settings.rs:1532
 msgid "Wi-Fi restarted"
-msgstr ""
+msgstr "Wi-Fi sudah dimulai ulang"
 
 #: shell/src/ctl_settings.rs:1532 shell/src/ctl_settings.rs:1532
 msgid "Wi-Fi did not come back: restart the phone"
@@ -5672,51 +5672,51 @@ msgstr "Wi-Fi tidak kembali: mulai ulang ponsel"
 
 #: shell/src/ctl_settings.rs:1550
 msgid "Restarting into Windows Phone"
-msgstr ""
+msgstr "Memulai ulang ke Windows Phone"
 
 #: shell/src/ctl_settings.rs:1550
 msgid "Boot menu not found: set it up again from the installer page"
-msgstr ""
+msgstr "Menu boot tidak ditemukan: siapkan lagi dari halaman penginstalan"
 
 #: shell/src/ctl_settings.rs:1677
 msgid "Could not change the update channel"
-msgstr ""
+msgstr "Channel update tidak dapat diganti"
 
 #: shell/src/ctl_settings.rs:1679
 msgid "Test updates on: check for updates"
-msgstr ""
+msgstr "Update uji coba aktif: periksa update"
 
 #: shell/src/ctl_settings.rs:1681
 msgid "Back to stable updates"
-msgstr ""
+msgstr "Kembali ke update stabil"
 
 #: shell/src/ctl_settings.rs:1707
 msgid "Deep sleep on from the next restart"
-msgstr ""
+msgstr "Tidur lelap aktif setelah mulai ulang berikutnya"
 
 #: shell/src/ctl_settings.rs:1707
 msgid "Deep sleep off from the next restart"
-msgstr ""
+msgstr "Tidur lelap nonaktif setelah mulai ulang berikutnya"
 
 #: shell/src/ctl_settings.rs:1737
 msgid "Graphics overclock on from the next restart"
-msgstr ""
+msgstr "Overclock grafis aktif setelah mulai ulang berikutnya"
 
 #: shell/src/ctl_settings.rs:1737
 msgid "Graphics overclock off from the next restart"
-msgstr ""
+msgstr "Overclock grafis nonaktif setelah mulai ulang berikutnya"
 
 #: shell/src/ctl_settings.rs:1768
 msgid "Overclock on: the faster steps are on the CPU slider"
-msgstr ""
+msgstr "Overclock aktif: tingkat yang lebih cepat ada di slider CPU"
 
 #: shell/src/ctl_settings.rs:1768
 msgid "Overclock off"
-msgstr ""
+msgstr "Overclock nonaktif"
 
 #: shell/src/ctl_settings.rs:1889
 msgid "Connecting to %1…"
-msgstr ""
+msgstr "Menghubungkan ke %1…"
 
 #: shell/src/ctl_settings.rs:639
 msgid "Screen lock: swipe"
@@ -5748,7 +5748,7 @@ msgstr "Semua data dihapus"
 
 #: shell/src/ctl_settings.rs:1715
 msgid "Restart the phone to finish"
-msgstr ""
+msgstr "Mulai ulang ponsel untuk menyelesaikan"
 
 #: shell/src/ctl_settings.rs:1278
 msgid "Cheip phone"
@@ -5760,163 +5760,163 @@ msgstr "Keamanan & privasi"
 
 #: shell/src/ctl_share.rs:88
 msgid "Sent with Bluetooth"
-msgstr ""
+msgstr "Terkirim lewat Bluetooth"
 
 #: shell/src/ctl_share.rs:89
 msgid "Not sent. Is its Bluetooth on, and did it accept?"
-msgstr ""
+msgstr "Tidak terkirim. Apakah Bluetooth di sana aktif, dan filenya diterima?"
 
 #: shell/src/ctl_share.rs:90
 msgid "Only %1 of %2 files sent"
-msgstr ""
+msgstr "Hanya %1 dari %2 file yang terkirim"
 
 #: shell/src/ctl_share.rs:44
 msgid "Select files, not folders"
-msgstr ""
+msgstr "Pilih file, bukan folder"
 
 #: shell/src/ctl_share.rs:47
 msgid "Turn Bluetooth on first"
-msgstr ""
+msgstr "Aktifkan Bluetooth dulu"
 
 #: shell/src/ctl_share.rs:56
 msgid "No paired device yet: Settings, Connected devices"
-msgstr ""
+msgstr "Belum ada perangkat tersambung: Setelan, Perangkat terhubung"
 
 #: shell/src/ctl_store.rs:81
 msgid "Messages and calls, from WhatsApp's own site"
-msgstr ""
+msgstr "Pesan dan panggilan, dari situs WhatsApp sendiri"
 
 #: shell/src/ctl_store.rs:82
 msgid "Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."
-msgstr ""
+msgstr "Didownload dari whatsapp.com, bukan dari Cheip OS. Ini bukan software bebas. WhatsApp mungkin minta ditautkan ke WhatsApp di ponsel lain, bukan didaftarkan dengan nomor. Panggilan dan notifikasi saat aplikasinya ditutup mungkin tidak berfungsi."
 
 #: shell/src/ctl_store.rs:90
 msgid "From Google Play, through Aurora Store"
-msgstr ""
+msgstr "Dari Google Play, lewat Aurora Store"
 
 #: shell/src/ctl_store.rs:91
 msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
-msgstr ""
+msgstr "Instagram hanya menyediakan aplikasi ini di Google Play: Aurora Store, yang gratis dan tidak butuh akun Google, mengambilnya dari sana. Instal membuka halamannya di Aurora Store: ketuk Instal di sana, lalu aplikasinya muncul di layar utama."
 
 #: shell/src/ctl_store.rs:168
 msgid "Waiting…"
-msgstr ""
+msgstr "Menunggu…"
 
 #: shell/src/ctl_store.rs:437
 msgid "The Store needs the internet: connect to Wi-Fi"
-msgstr ""
+msgstr "Store membutuhkan internet: hubungkan ke Wi-Fi"
 
 #: shell/src/ctl_store.rs:494
 msgid "Installing %1"
-msgstr ""
+msgstr "Menginstal %1"
 
 #: shell/src/ctl_store.rs:526
 msgid "Installed. Find it on the home screen"
-msgstr ""
+msgstr "Terinstal. Aplikasinya ada di layar utama"
 
 #: shell/src/ctl_store.rs:527 shell/src/ctl_store.rs:717
 msgid "%1 installed"
-msgstr ""
+msgstr "%1 terinstal"
 
 #: shell/src/ctl_store.rs:529
 msgid "Install failed. Check the Wi-Fi and try again"
-msgstr ""
+msgstr "Instalasi gagal. Periksa Wi-Fi lalu coba lagi"
 
 #: shell/src/ctl_store.rs:530
 msgid "%1: install failed"
-msgstr ""
+msgstr "%1: instalasi gagal"
 
 #: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "%1 removed"
-msgstr ""
+msgstr "%1 dihapus"
 
 #: shell/src/ctl_store.rs:553 shell/src/ctl_store.rs:588
 msgid "Couldn't remove %1, try again"
-msgstr ""
+msgstr "%1 tidak dapat dihapus, coba lagi"
 
 #: shell/src/ctl_store.rs:575
 msgid "Removing %1"
-msgstr ""
+msgstr "Menghapus %1"
 
 #: shell/src/ctl_store.rs:612
 msgid "Aurora Store first: then tap Install on %1 again"
-msgstr ""
+msgstr "Aurora Store dulu: setelah itu ketuk Instal di %1 lagi"
 
 #: shell/src/ctl_store.rs:668
 msgid "Downloading %1 of %2"
-msgstr ""
+msgstr "Mendownload %1 dari %2"
 
 #: shell/src/ctl_store.rs:684
 msgid "Download failed. Check the Wi-Fi and try again"
-msgstr ""
+msgstr "Download gagal. Periksa Wi-Fi lalu coba lagi"
 
 #: shell/src/ctl_store.rs:685
 msgid "%1: download failed"
-msgstr ""
+msgstr "%1: download gagal"
 
 #: shell/src/ctl_store.rs:686
 msgid "Download failed, try again"
-msgstr ""
+msgstr "Download gagal, coba lagi"
 
 #: shell/src/ctl_store.rs:691
 msgid "Getting the phone ready for Android apps…"
-msgstr ""
+msgstr "Menyiapkan ponsel untuk aplikasi Android…"
 
 #: shell/src/ctl_store.rs:701
 msgid "The download was not the app. Try again later"
-msgstr ""
+msgstr "Yang terdownload bukan aplikasinya. Coba lagi nanti"
 
 #: shell/src/ctl_store.rs:709
 msgid "%1 was not installed"
-msgstr ""
+msgstr "%1 tidak terinstal"
 
 #: shell/src/ctl_store.rs:713
 msgid "Updated"
-msgstr ""
+msgstr "Sudah diupdate"
 
 #: shell/src/ctl_store.rs:714
 msgid "%1 updated"
-msgstr ""
+msgstr "%1 sudah diupdate"
 
 #: shell/src/ctl_store.rs:716
 msgid "Installed. Tap Open in the Store or find it on the home screen"
-msgstr ""
+msgstr "Terinstal. Ketuk Buka di Store, atau cari di layar utama"
 
 #: shell/src/ctl_store.rs:853
 msgid "Installed"
-msgstr ""
+msgstr "Terinstal"
 
 #: shell/src/ctl_store.rs:853
 msgid "Download failed: the app works anyway, try again later"
-msgstr ""
+msgstr "Download gagal: aplikasinya tetap dapat digunakan, coba lagi nanti"
 
 #: shell/src/ctl_store.rs:882 shell/src/ctl_store.rs:910
 msgid "%1 uninstalled. Get it again from the Store"
-msgstr ""
+msgstr "%1 di-uninstal. Aplikasinya masih ada di Store"
 
 #: shell/src/ctl_store.rs:882
 msgid "%1 added to the home screen"
-msgstr ""
+msgstr "%1 ditambahkan ke layar utama"
 
 #: shell/src/ctl_store.rs:910
 msgid "%1 is back on the home screen"
-msgstr ""
+msgstr "%1 kembali ada di layar utama"
 
 #: shell/src/ctl_store.rs:954
 msgid "Downloading the update"
-msgstr ""
+msgstr "Mendownload update"
 
 #: shell/src/ctl_store.rs:1018
 msgid "Updating %1 apps, one at a time"
-msgstr ""
+msgstr "Mengupdate %1 aplikasi, satu per satu"
 
 #: shell/src/ctl_store.rs:1042
 msgid "%1 has an update. Tap to update"
-msgstr ""
+msgstr "%1 punya update. Ketuk untuk mengupdate"
 
 #: shell/src/ctl_store.rs:1042
 msgid "%1 apps can be updated: %2"
-msgstr ""
+msgstr "%1 aplikasi dapat diupdate: %2"
 
 #: shell/src/ctl_weather.rs:211
 msgid "No connection to the weather service. Showing the last forecast"
@@ -5928,27 +5928,27 @@ msgstr "Belum ada sinyal GPS. Coba di luar ruangan atau dekat jendela, lalu ketu
 
 #: shell/src/ctl_wl.rs:559
 msgid "Getting it ready. Only the first time takes this long"
-msgstr ""
+msgstr "Sedang disiapkan. Hanya pertama kali yang butuh waktu lama"
 
 #: shell/src/ctl_wl.rs:1007
 msgid "Opened the built-in copy. %1"
-msgstr ""
+msgstr "Yang dibuka salinan bawaannya. %1"
 
 #: shell/src/files.rs:64
 msgid "System files can't be changed"
-msgstr ""
+msgstr "File sistem tidak dapat diubah"
 
 #: shell/src/files.rs:211
 msgid "%1: not allowed here"
-msgstr ""
+msgstr "%1: tidak diizinkan di sini"
 
 #: shell/src/files.rs:218
 msgid "%1: a folder can't go inside itself"
-msgstr ""
+msgstr "%1: folder tidak dapat dimasukkan ke dalam dirinya sendiri"
 
 #: shell/src/files.rs:246
 msgid "Not allowed here"
-msgstr ""
+msgstr "Tidak diizinkan di sini"
 
 #: shell/src/lib.rs:172
 msgid "Sesto Calende"
@@ -5960,39 +5960,39 @@ msgstr "Umumnya cerah"
 
 #: shell/src/mail.rs:1101
 msgid "Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords"
-msgstr ""
+msgstr "Google menolak sandinya. Gmail memerlukan sandi aplikasi: myaccount.google.com/apppasswords"
 
 #: shell/src/mail.rs:1103
 msgid "The server refused the email or the password"
-msgstr ""
+msgstr "Server menolak email atau sandinya"
 
 #: shell/src/mail.rs:1106
 msgid "No connection to the mail server. Check Wi-Fi or data"
-msgstr ""
+msgstr "Tidak ada koneksi ke server email. Periksa Wi-Fi atau data"
 
 #: shell/src/mail.rs:1109
 msgid "The mail server did not answer in time"
-msgstr ""
+msgstr "Server email tidak menjawab tepat waktu"
 
 #: shell/src/mail.rs:1113
 msgid "The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again"
-msgstr ""
+msgstr "Tanggal di perangkat ini sepertinya salah, jadi server email tidak dapat dipercaya. Atur tanggal dan waktu di Setelan, lalu coba lagi"
 
 #: shell/src/mail.rs:1116
 msgid "That server name is not the one on its certificate. Check the server settings"
-msgstr ""
+msgstr "Nama server itu tidak sama dengan yang ada di sertifikatnya. Periksa setelan server"
 
 #: shell/src/mail.rs:1118
 msgid "The server's security certificate is not valid"
-msgstr ""
+msgstr "Sertifikat keamanan server tidak valid"
 
 #: shell/src/mail.rs:1121
 msgid "The mail server did not take the connection. Check the server settings"
-msgstr ""
+msgstr "Server email tidak menerima koneksi. Periksa setelan server"
 
 #: shell/src/mail.rs:1124
 msgid "Mail error: %1"
-msgstr ""
+msgstr "Error email: %1"
 
 #: shell/src/system.rs:1143
 msgid "%1 of %2 cores, up to %3"
@@ -6000,19 +6000,19 @@ msgstr "%1 dari %2 core, hingga %3"
 
 #: shell/src/system.rs:1149 shell/src/system.rs:1156 shell/src/system.rs:1172
 msgid "Connection failed"
-msgstr ""
+msgstr "Koneksi gagal"
 
 #: shell/src/system.rs:1182 shell/src/system.rs:1235
 msgid "Wrong password"
-msgstr ""
+msgstr "Sandi salah"
 
 #: shell/src/system.rs:1548
 msgid "Pairing failed: put the device in pairing mode"
-msgstr ""
+msgstr "Penyambungan gagal: aktifkan mode pairing di perangkatnya"
 
 #: shell/src/system.rs:1562
 msgid "Could not connect"
-msgstr ""
+msgstr "Tidak dapat terhubung"
 
 #: shell/src/system.rs:1695
 msgid "restart the phone"
