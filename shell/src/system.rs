@@ -962,9 +962,11 @@ pub fn radio(kind: &str, on: bool) {
             std::thread::spawn(move || {
                 run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
                 if on {
-                    // the mobile connection with the operator's APN, made once
-                    crate::modem::ensure_data_connection();
-                    run("nmcli", &["connection", "up", "Mobile data"]);
+                    // the mobile connection with the SIM's APN, made (or fixed)
+                    // once; then NetworkManager activates it, and when NM's
+                    // QMI bearer connect is refused the device helper applies
+                    // the modem's already-attached default bearer instead
+                    crate::modem::bring_data_up();
                 }
             });
         }
