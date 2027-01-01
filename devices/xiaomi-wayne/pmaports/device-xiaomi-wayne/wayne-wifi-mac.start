@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run the wlan0 MAC fix at boot (see wayne-wifi-mac.sh for the evidence).
+# The hook waits (bounded) for wlan0 and looks the address up from the
+# modem/phone itself, so it never blocks the rest of local.d for long.
+setsid /usr/libexec/wayne-wifi-mac.sh >/dev/null 2>&1 &
+exit 0
