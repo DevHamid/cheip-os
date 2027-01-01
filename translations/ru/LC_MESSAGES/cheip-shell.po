@@ -1822,7 +1822,7 @@ msgstr "Система"
 msgid "Languages, time, reset"
 msgstr "Языки, время, сброс"
 
-#: shell/ui/settings.slint:527 shell/ui/settings.slint:976 shell/src/controller.rs:2631
+#: shell/ui/settings.slint:527 shell/ui/settings.slint:976 shell/src/controller.rs:2635
 msgid "System update"
 msgstr "Обновление системы"
 
@@ -2525,10 +2525,6 @@ msgstr "Готовлю всё"
 #: shell/ui/setup.slint:242
 msgid "Your home is almost here"
 msgstr "Главный экран почти готов"
-
-#: shell/ui/share.slint:20
-msgid "Send with Bluetooth"
-msgstr ""
 
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
@@ -3434,11 +3430,11 @@ msgstr ""
 msgid "Updates of Cheip OS, Android"
 msgstr ""
 
-#: shell/src/calendar.rs shell/src/controller.rs:3552 shell/src/ctl_store.rs:1044
+#: shell/src/calendar.rs shell/src/controller.rs:3556 shell/src/ctl_store.rs:1044
 msgid "App updates"
 msgstr ""
 
-#: shell/src/calendar.rs apps/maps/src/ui.rs:749 shell/src/ctl_clock.rs:201
+#: shell/src/calendar.rs apps/maps/src/ui.rs:751 shell/src/ctl_clock.rs:201
 msgid "In"
 msgstr "Через"
 
@@ -3562,43 +3558,43 @@ msgstr "Копия в «Загрузках»"
 msgid "Waiting for your position: turn on the location and step outside"
 msgstr "Жду ваше положение: включите геолокацию и выйдите на улицу"
 
-#: apps/maps/src/ui.rs:629
+#: apps/maps/src/ui.rs:631
 msgid "No way found between these two points"
 msgstr "Пути между этими точками не нашлось"
 
-#: apps/maps/src/ui.rs:629
+#: apps/maps/src/ui.rs:631
 msgid "Directions are not available now. Check the connection"
 msgstr "Маршрут сейчас недоступен. Проверьте связь"
 
-#: apps/maps/src/ui.rs:690
+#: apps/maps/src/ui.rs:692
 msgid "Finding a new way…"
 msgstr "Ищу новый путь…"
 
-#: apps/maps/src/ui.rs:693
+#: apps/maps/src/ui.rs:695
 msgid "Recalculating"
 msgstr "Пересчитываю"
 
-#: apps/maps/src/ui.rs:719 apps/maps/src/ui.rs:724 apps/maps/src/ui.rs:728
+#: apps/maps/src/ui.rs:721 apps/maps/src/ui.rs:726 apps/maps/src/ui.rs:730
 msgid "You have arrived"
 msgstr "Вы на месте"
 
-#: apps/maps/src/ui.rs:874
+#: apps/maps/src/ui.rs:876
 msgid "Network is turned off for Maps in Settings > Apps"
 msgstr "Картам запрещена сеть в «Настройки → Приложения»"
 
-#: apps/maps/src/ui.rs:942
+#: apps/maps/src/ui.rs:944
 msgid "Finding your position. Outdoors it takes less"
 msgstr "Ищу ваше положение. На улице выйдет быстрее"
 
-#: apps/maps/src/ui.rs:990 apps/maps/src/ui.rs:1074
+#: apps/maps/src/ui.rs:992 apps/maps/src/ui.rs:1076
 msgid "Search is not available now. Check the connection"
 msgstr "Поиск сейчас недоступен. Проверьте связь"
 
-#: apps/maps/src/ui.rs:1070
+#: apps/maps/src/ui.rs:1072
 msgid "Nothing of this kind nearby"
 msgstr "Ничего такого рядом нет"
 
-#: apps/maps/src/ui.rs:1124
+#: apps/maps/src/ui.rs:1126
 msgid "Dropped pin"
 msgstr "Метка"
 
@@ -3978,7 +3974,7 @@ msgstr "Это видео не воспроизвести"
 msgid "This file cannot be played"
 msgstr "Этот файл не воспроизвести"
 
-#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:43
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
 msgid "%1 files"
 msgstr "%1 файлов"
 
@@ -4174,91 +4170,91 @@ msgstr ""
 msgid "%1% left. Connect the charger."
 msgstr ""
 
-#: shell/src/controller.rs:2326
+#: shell/src/controller.rs:2330
 msgid "All day"
 msgstr ""
 
-#: shell/src/controller.rs:2411
+#: shell/src/controller.rs:2415
 msgid "Now"
 msgstr ""
 
-#: shell/src/controller.rs:2411
+#: shell/src/controller.rs:2415
 msgid "In %1 min"
 msgstr ""
 
-#: shell/src/controller.rs:2411
+#: shell/src/controller.rs:2415
 msgid "In %1 h"
 msgstr ""
 
-#: shell/src/controller.rs:2411
+#: shell/src/controller.rs:2415
 msgid "In %1 h %2 min"
 msgstr ""
 
-#: shell/src/controller.rs:2412
+#: shell/src/controller.rs:2416
 msgid "%1, at %2"
 msgstr ""
 
-#: shell/src/controller.rs:2585 shell/src/controller.rs:2604 shell/src/controller.rs:2643
+#: shell/src/controller.rs:2589 shell/src/controller.rs:2608 shell/src/controller.rs:2647
 msgid "You're up to date"
 msgstr "Всё обновлено"
 
-#: shell/src/controller.rs:2614
+#: shell/src/controller.rs:2618
 msgid "Update ready. Open the Store to install it"
 msgstr ""
 
-#: shell/src/controller.rs:2617
+#: shell/src/controller.rs:2621
 msgid "%1 app updates"
 msgstr ""
 
-#: shell/src/controller.rs:2631
+#: shell/src/controller.rs:2635
 msgid "Cheip OS %1 is ready to install"
 msgstr ""
 
-#: shell/src/controller.rs:2637
+#: shell/src/controller.rs:2641
 msgid "Ready to install"
 msgstr ""
 
-#: shell/src/controller.rs:2645
+#: shell/src/controller.rs:2649
 msgid "Server unreachable"
 msgstr "Сервер недоступен"
 
-#: shell/src/controller.rs:2669 shell/src/controller.rs:2736
+#: shell/src/controller.rs:2673 shell/src/controller.rs:2740
 msgid "Installed, restart to finish"
 msgstr "Установлено, перезагрузите для завершения"
 
-#: shell/src/controller.rs:2672 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
+#: shell/src/controller.rs:2676 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:493
 msgid "Downloading…"
 msgstr "Скачиваю…"
 
-#: shell/src/controller.rs:2738
+#: shell/src/controller.rs:2742
 msgid "Install failed, try again"
 msgstr "Не удалось установить, попробуйте ещё раз"
 
-#: shell/src/controller.rs:3029
+#: shell/src/controller.rs:3033
 msgid "Date and time set"
 msgstr ""
 
-#: shell/src/controller.rs:3029
+#: shell/src/controller.rs:3033
 msgid "Could not set the time"
 msgstr ""
 
-#: shell/src/controller.rs:3173
+#: shell/src/controller.rs:3177
 msgid "Tap Check to look for updates"
 msgstr "Нажмите «Проверить», чтобы найти обновления"
 
-#: shell/src/controller.rs:3367
+#: shell/src/controller.rs:3371
 msgid "Cheip Bridge could not be installed: check the connection"
 msgstr ""
 
-#: shell/src/controller.rs:3367
+#: shell/src/controller.rs:3371
 msgid "Could not remove Cheip Bridge"
 msgstr ""
 
-#: shell/src/controller.rs:4044
+#: shell/src/controller.rs:4048
 msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
 msgstr ""
 
-#: shell/src/controller.rs:4044
+#: shell/src/controller.rs:4048
 msgid "This calendar cannot be changed any more. The event is kept on this phone"
 msgstr ""
 
@@ -4274,31 +4270,31 @@ msgstr "Снимок экрана не сохранился"
 msgid "Charging: Battery Saver off"
 msgstr "Зарядка: экономия выключена"
 
-#: shell/src/controller.rs:2723
+#: shell/src/controller.rs:2727
 msgid "Apps updated. The screen comes back in a moment"
 msgstr "Приложения обновлены. Экран вернётся через миг"
 
-#: shell/src/controller.rs:2856
+#: shell/src/controller.rs:2860
 msgid "The screen comes back in a moment with the new size"
 msgstr "Экран вернётся через миг с новым размером"
 
-#: shell/src/controller.rs:3388
+#: shell/src/controller.rs:3392
 msgid "Removing the old Android"
 msgstr ""
 
-#: shell/src/controller.rs:3391
+#: shell/src/controller.rs:3395
 msgid "The old Android is gone"
 msgstr ""
 
-#: shell/src/controller.rs:3651
+#: shell/src/controller.rs:3655
 msgid "Three at most: take one off first"
 msgstr "Больше трёх нельзя: сначала уберите один"
 
-#: shell/src/controller.rs:3706
+#: shell/src/controller.rs:3710
 msgid "Add the app from the Store first"
 msgstr "Сначала поставьте приложение из магазина"
 
-#: shell/src/controller.rs:4024
+#: shell/src/controller.rs:4028
 msgid "Give the event a title"
 msgstr "Дайте событию название"
 
@@ -5778,27 +5774,47 @@ msgstr "Телефон Cheip"
 msgid "Security & privacy"
 msgstr "Защита и личные данные"
 
-#: shell/src/ctl_share.rs:88
-msgid "Sent with Bluetooth"
-msgstr ""
-
-#: shell/src/ctl_share.rs:89
-msgid "Not sent. Is its Bluetooth on, and did it accept?"
+#: shell/src/ctl_share.rs:63
+msgid "Send with Bluetooth"
 msgstr ""
 
 #: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr ""
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr ""
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr ""
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
+msgstr ""
+
+#: shell/src/ctl_share.rs:146
+msgid "Sent with Bluetooth"
+msgstr ""
+
+#: shell/src/ctl_share.rs:147
+msgid "Not sent. Is its Bluetooth on, and did it accept?"
+msgstr ""
+
+#: shell/src/ctl_share.rs:148
 msgid "Only %1 of %2 files sent"
 msgstr ""
 
-#: shell/src/ctl_share.rs:44
+#: shell/src/ctl_share.rs:48
 msgid "Select files, not folders"
 msgstr ""
 
-#: shell/src/ctl_share.rs:47
+#: shell/src/ctl_share.rs:51
 msgid "Turn Bluetooth on first"
 msgstr ""
 
-#: shell/src/ctl_share.rs:56
+#: shell/src/ctl_share.rs:60
 msgid "No paired device yet: Settings, Connected devices"
 msgstr ""
 
