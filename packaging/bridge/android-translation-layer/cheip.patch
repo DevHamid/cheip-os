@@ -624,10 +624,10 @@ index 659a1c9..24687c0 100644
  
  	/**
 diff --git a/src/api-impl/android/os/Process.java b/src/api-impl/android/os/Process.java
-index 375711f..8a088cf 100644
+index 375711f..ef5687d 100644
 --- a/src/api-impl/android/os/Process.java
 +++ b/src/api-impl/android/os/Process.java
-@@ -674,6 +674,36 @@ public class Process {
+@@ -674,6 +674,33 @@ public class Process {
  	 */
  	public static final native void setArgV0(String text);
  
@@ -642,17 +642,14 @@ index 375711f..8a088cf 100644
 +	/** The same command again, once this process is gone. @hide */
 +	public static void startAgain() {
 +		restart = false;
-+		try (java.io.FileInputStream in = new java.io.FileInputStream("/proc/self/cmdline")) {
-+			java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
-+			byte[] buffer = new byte[4096];
-+			for (int n; (n = in.read(buffer)) > 0;)
-+				all.write(buffer, 0, n);
++		try {
 +			java.util.ArrayList<String> command = new java.util.ArrayList<>();
 +			command.add("/bin/sh");
 +			command.add("-c");
 +			command.add("sleep 1; exec \"$@\"");
 +			command.add("sh");
-+			for (String argument : all.toString("UTF-8").split("\0"))
++			command.add(new java.io.File("/proc/self/exe").getCanonicalPath());
++			for (String argument : String.valueOf(System.getenv("ATL_COMMAND")).split("\u001f"))
 +				command.add(argument);
 +			new ProcessBuilder(command).inheritIO().start();
 +			System.out.println("starting the app again");
@@ -664,7 +661,7 @@ index 375711f..8a088cf 100644
  	/**
  	 * Kill the process with the given PID.
  	 * Note that, though this API allows us to request to
-@@ -688,6 +718,8 @@ public class Process {
+@@ -688,6 +715,8 @@ public class Process {
  	public static final void killProcess(int pid) {
  		if (pid == Process.myPid()) {
  			System.out.println("the app called killProcess on itself");
@@ -1118,3 +1115,20 @@ index 509e1cd..61ff30a 100644
  {
  	return 1;
  }
+diff --git a/src/main-executable/main.c b/src/main-executable/main.c
+index b2cc786..279e82b 100644
+--- a/src/main-executable/main.c
++++ b/src/main-executable/main.c
+@@ -2760,6 +2760,12 @@ int main(int argc, char **argv)
+ 	callback_data->install_ask = FALSE;
+ 	/* a copy: set_argv0 overwrites the command line once the app is known */
+ 	callback_data->prgname = g_strdup(argv[0]);
++	/* the same for an app that starts itself again (android.os.Process.startAgain) */
++	GString *command = g_string_new(NULL);
++	for (int i = 1; i < argc; i++)
++		g_string_append_printf(command, "%s%s", i > 1 ? "\x1f" : "", argv[i]);
++	setenv("ATL_COMMAND", command->str, 1);
++	g_string_free(command, TRUE);
+ 	remember_argv_area(argc, argv);
+ 	callback_data->extra_jvm_options = NULL;
+ 	callback_data->extra_string_keys = NULL;

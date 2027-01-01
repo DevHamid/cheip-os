@@ -44,7 +44,7 @@ for p in "$@"; do
 	mv /tmp/dl/$p/app.apk /home/cheip/bridge/$p/app.apk; chmod 644 /home/cheip/bridge/$p/app.apk
 done
 # WhatsApp from its own site, the way ctl_store.rs finds it. Not kept anywhere
-for ua in 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' 'Mozilla/5.0 (compatible)' curl/8; do
+for ua in 'Mozilla/5.0 (compatible)' curl/8; do
 	curl -sSL -A "$ua" -o /tmp/wa.html -w "whatsapp.com: %{http_code}, %{size_download} bytes\n" 'https://www.whatsapp.com/android/?lang=en' || true
 	U=$(sed 's/&amp;/\&/g; s#\\/#/#g; s/\\u0026/\&/g' /tmp/wa.html | tr "\"'" '\n\n' | grep -m1 -E '^https://[a-z0-9.-]+\.(whatsapp\.net|whatsapp\.com|fbcdn\.net)/[^?]*\.apk(\?|$)' || true)
 	[ -z "$U" ] || break
@@ -106,6 +106,15 @@ R
 chmod +x /home/cheip/run.sh; chown -R cheip:cheip /home/cheip
 su cheip -c 'dbus-run-session ~/run.sh' 2>&1 | tee /out/result.txt || true
 for f in /tmp/*.png; do [ -s "$f" ] || continue; echo "PIC $(basename $f .png) $(magick $f -resize 240x -quality 50 jpg:- | base64 -w 0)"; done
-for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
+for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; grep -n -B25 -m1 "Fatal signal" /tmp/$p.log | cut -c1-200; grep -A60 "Fatal signal" /tmp/$p.log | grep -vE "^     ?x[0-9]|pstate" | head -n 40 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
+# what the apps' own libraries ask for and nobody has
+for l in $(apk info -qL $(apk info | grep -E "^(android-translation-layer|bionic_translation|art_standalone|libopensles-standalone|mesa-gles|mesa-egl|musl|zlib|libvulkan|vulkan-loader)$") | grep "\.so"); do nm -D --defined-only /$l 2>/dev/null | awk '{print $NF}'; done | sed 's/@.*//; s/^bionic_//' | sort -u > /tmp/have
+for d in /home/cheip/bridge/*/; do
+	p=$(basename $d); mkdir -p /tmp/so; (cd /tmp/so && unzip -qoj $d/app.apk "lib/$ABI/*" 2>/dev/null || true); find /home/cheip/own/$p -name '*.so' -size +1k -exec cp -n {} /tmp/so/ \; 2>/dev/null || true
+	nm -D --defined-only /tmp/so/* 2>/dev/null | awk 'NF==3{print $3}' | sed 's/@.*//' | sort -u | cat - /tmp/have | sort -u > /tmp/all
+	m=$(nm -D --undefined-only /tmp/so/* 2>/dev/null | awk '$1=="U"{print $2}' | sed 's/@.*//' | sort -u | comm -23 - /tmp/all | tr '\n' ' ')
+	[ -z "$m" ] || echo "MISS $p: $m" | cut -c1-1500
+	rm -rf /tmp/so
+done
 # an engine that opens less than half of them is not one for phones
 n=$(grep -c "^OPEN" /out/result.txt); echo "$n open"; [ $n -ge 15 ]

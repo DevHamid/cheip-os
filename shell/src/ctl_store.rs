@@ -640,9 +640,9 @@ fn install_blocking(app: App) {
         let path = dir().join(format!("{id}.apk"));
         let ok = (|| -> Option<()> {
             let url = if app.apk == WHATSAPP {
-                // the page has the link, asked as a computer's browser does:
-                // a phone is sent to Google Play
-                let page = ureq::get(WHATSAPP).set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36").timeout(std::time::Duration::from_secs(30)).call().ok()?.into_string().ok()?;
+                // the page has the link. A name that looks like a real browser
+                // without all it sends gets an error, a phone goes to Google Play
+                let page = ureq::get(WHATSAPP).set("User-Agent", "Mozilla/5.0 (compatible)").timeout(std::time::Duration::from_secs(30)).call().ok()?.into_string().ok()?;
                 whatsapp_apk(&page)?
             } else {
                 app.apk.clone()

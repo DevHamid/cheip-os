@@ -975,3 +975,35 @@ index d741726..3d1d084 100644
  		'libc/libc-open-overrides.c',
  	],
  	soversion: 0, # we're shimming a stable ABI; this should never need to change
+diff --git a/pthread_wrapper/libpthread.c b/pthread_wrapper/libpthread.c
+index 3463283..7e2f394 100644
+--- a/pthread_wrapper/libpthread.c
++++ b/pthread_wrapper/libpthread.c
+@@ -10,6 +10,7 @@
+ #include <errno.h>
+ #include <sys/mman.h>
+ #include <setjmp.h>
++#include <sys/syscall.h>
+ 
+ // when __GLIBC__ (or some glibc specific symbol) is not defined, we're assuming musl; can't check to be sure because 🤡
+ 
+@@ -355,6 +356,19 @@ int bionic_pthread_attr_init(bionic_attr_t *attr)
+ 	return pthread_attr_init(attr->glibc);
+ }
+ 
++/* musl has the number of a thread in its struct pthread, after four pointers on
++ * the ARMs; checked with the calling thread before it is believed for another */
++pid_t bionic_pthread_gettid_np(bionic_pthread_t thread)
++{
++	pid_t self = syscall(SYS_gettid);
++	if ((pthread_t)thread == pthread_self())
++		return self;
++	const size_t offset = 4 * sizeof(void *);
++	if (*(const int *)((const char *)pthread_self() + offset) != self)
++		return -1;
++	return *(const int *)((const char *)thread + offset);
++}
++
+ int bionic_pthread_getattr_np(bionic_pthread_t thread, bionic_attr_t *attr)
+ {
+ 	assert(thread && attr);

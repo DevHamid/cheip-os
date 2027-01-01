@@ -602,6 +602,45 @@ index bfbb463a..19e81b4a 100644
      return (1 / (jfloat) NativeConverter_getMaxBytesPerChar(env, NULL, handle));
  }
  
+diff --git a/libcore/ojluni/src/main/native/NativeThread.c b/libcore/ojluni/src/main/native/NativeThread.c
+index 42870b85..fb5dd9f0 100644
+--- a/libcore/ojluni/src/main/native/NativeThread.c
++++ b/libcore/ojluni/src/main/native/NativeThread.c
+@@ -33,7 +33,7 @@
+ #include <nativehelper/JNIHelp.h>
+ 
+ #ifndef __SIGRTMIN
+-#define __SIGRTMIN 32
++#define __SIGRTMIN 34  // musl keeps 32, 33 and 34 for itself and refuses a handler for them
+ #endif
+ 
+ #ifdef __linux__
+diff --git a/libcore/ojluni/src/main/native/linux_close.cpp b/libcore/ojluni/src/main/native/linux_close.cpp
+index fa0c5b4a..b9012194 100644
+--- a/libcore/ojluni/src/main/native/linux_close.cpp
++++ b/libcore/ojluni/src/main/native/linux_close.cpp
+@@ -41,7 +41,7 @@
+ #include <nativehelper/AsynchronousCloseMonitor.h>
+ 
+ #ifndef __SIGRTMIN
+-#define __SIGRTMIN 32
++#define __SIGRTMIN 34  // musl keeps 32, 33 and 34 for itself and refuses a handler for them
+ #endif
+ 
+ extern "C" {
+diff --git a/libnativehelper/AsynchronousCloseMonitor.cpp b/libnativehelper/AsynchronousCloseMonitor.cpp
+index 0d25e482..a2b0c363 100644
+--- a/libnativehelper/AsynchronousCloseMonitor.cpp
++++ b/libnativehelper/AsynchronousCloseMonitor.cpp
+@@ -26,7 +26,7 @@
+ #include <mutex>
+ 
+ #ifndef __SIGRTMIN
+-#define __SIGRTMIN 32
++#define __SIGRTMIN 34  // musl keeps 32, 33 and 34 for itself and refuses a handler for them
+ #endif
+ 
+ /**
 diff --git a/libnativehelper/include/nativehelper/jni.h b/libnativehelper/include/nativehelper/jni.h
 index 1c2fb0cd..dd8298f2 100644
 --- a/libnativehelper/include/nativehelper/jni.h
