@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes rootcause-cpufreq <hermes@lkgeek.local>
+Date: Sat, 26 Dec 2026 18:40:00 +0000
+Subject: [PATCH] clk: qcom: sdm660 osm: give the FSM its 200 MHz block clock on
+ the no-TZ path
+
+On Xiaomi Mi 6X (wayne, SDM660) neither cluster moves at any requested
+frequency: a PMU cycle count puts pwrcl at ~1379 MHz and perfcl at ~599 MHz
+at the 300 MHz floor and at the table top alike (CPUFREQ.md, 2026-12-25).
+Neither rate exists in any OPP, so no cpufreq path produced them: both
+clusters are still on the parent they booted on, and the OSM sequencer has
+never taken a transition.
+
+The sequencer - the FSM that reprograms the cluster PLL, the GFMUX and the
+APCS RCG - runs on its own clock, osm_clk_src, which lives in the APCS
+"common" window (0x179d1000, CFG_RCGR 0x130 / CMD_RCGR 0x12c). This driver
+never touches it, and the DT has carried the window all along
+(sdm660.dtsi reg-names "apcs_common", patch 0004). Downstream programs it to
+200 MHz before starting the FSM, and so does the lavender port
+(devices/xiaomi-lavender/kernel/0010-clk-qcom-sdm660-cpu-osm-cprh.patch,
+clk_osm_setup_apcs_osm_clk()). On the no-TZ path nothing else does it, because
+it is part of what TrustZone normally sets up - and wayne is the no-TZ board
+(patch 0005).
+
+So the FSM has its microcode (patch 0004 loads seq_instr) and its enable bit,
+but no clock to execute on: every DCVS_PERF_STATE_DESIRED_REG write lands and
+no transition is ever taken. That is the whole "the clusters ignore cpufreq"
+symptom, and it is symmetric across both clusters because the clock is shared.
+
+Map apcs_common and set osm_clk_src to 200 MHz (src_sel 1, divider 2 =
+GPLL0/3) before any cluster is enabled, and log the value that was there:
+if the boot cfg already reads 200 MHz the write is skipped and this patch is
+a no-op, which makes the next boot's dmesg decide the question instead of
+another sysfs reading. The window is ioremapped, not requested, so a shared
+apcs_common node cannot make probe fail.
+
+Not built or run on hardware. This is the rank-1 cause from
+research/CPUFREQ-OSM-ROOTCAUSE.md; the two other real defects it lists (the
+desired/current reporting and the two perfcl OPP rows with no LUT row) are
+already fixed by patch 0021.
+
+Signed-off-by: Hermes rootcause-cpufreq <hermes@lkgeek.local>
+---
+diff --git a/drivers/clk/qcom/clk-cpu-osm-sdm660.c b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+index a1ca12f..270a86d 100644
+--- a/drivers/clk/qcom/clk-cpu-osm-sdm660.c
++++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+@@ -62,6 +62,17 @@
+ /* Budget for one FSM transition (PLL relock + RCG update + APM). */
+ #define OSM_TRANSITION_TIMEOUT_US	2000
+ 
++/* APCS block that owns the OSM's own clock source (osm_clk_src): the command
++ * and config RCG registers live at 0x12c/0x130 of the "apcs_common" window.
++ */
++#define APCS_COMMON_OSM_CMD_RCGR	0x12C
++#define APCS_COMMON_OSM_CFG_RCGR	0x130
++#define APCS_RCG_UPDATE_BIT		BIT(0)
++#define APCS_RCG_SRC_SEL_SHIFT		8
++#define APCS_RCG_SRC_SEL_MASK		GENMASK(10, 8)
++/* src_sel = 1, divider = 2: GPLL0 (600 MHz) / 3 = 200 MHz. */
++#define APCS_OSM_CFG_200MHZ		((1 << APCS_RCG_SRC_SEL_SHIFT) | 2)
++
+ /* Each cluster has its own OSM register window: pwrcl at +0, perfcl one
+  * window further. */
+ #define OSM_CORE_TABLE_SIZE		0x2000
+@@ -1153,10 +1164,53 @@ struct clk_osm_cpucc {
+ 	struct clk_hw_onecell_data onecell;
+ };
+ 
++/*
++ * The OSM sequencer - the FSM that actually reprograms the cluster PLL, the
++ * GFMUX and the APCS RCG - runs on its own clock, osm_clk_src, which lives in
++ * the APCS "common" window and not in the OSM one. Downstream sets it to
++ * 200 MHz before the FSM is started; on the no-TZ path nothing else does,
++ * because programming it is part of what TrustZone normally does. If it is
++ * left gated or at a slow rate every DCVS_PERF_STATE_DESIRED_REG write still
++ * lands, but no transition is ever taken, which looks exactly like "the
++ * clusters ignore cpufreq": both stay on the parent they booted on.
++ */
++static void clk_osm_setup_apcs_osm_clk(struct platform_device *pdev,
++				       void __iomem *apcs_common)
++{
++	u32 cfg, cmd;
++	int ret;
++
++	cfg = readl_relaxed(apcs_common + APCS_COMMON_OSM_CFG_RCGR);
++	dev_info(&pdev->dev, "apcs osm_clk_src boot cfg=0x%08x\n", cfg);
++
++	if ((cfg & (APCS_RCG_SRC_SEL_MASK | 0x1f)) == APCS_OSM_CFG_200MHZ)
++		return;
++
++	writel_relaxed(APCS_OSM_CFG_200MHZ,
++		       apcs_common + APCS_COMMON_OSM_CFG_RCGR);
++	cmd = readl_relaxed(apcs_common + APCS_COMMON_OSM_CMD_RCGR);
++	writel_relaxed(cmd | APCS_RCG_UPDATE_BIT,
++		       apcs_common + APCS_COMMON_OSM_CMD_RCGR);
++
++	ret = readl_relaxed_poll_timeout(apcs_common + APCS_COMMON_OSM_CMD_RCGR,
++					 cmd, !(cmd & APCS_RCG_UPDATE_BIT),
++					 1, 100);
++	if (ret)
++		dev_warn(&pdev->dev,
++			 "apcs osm_clk_src update timed out (cmd=0x%08x)\n",
++			 cmd);
++	else
++		dev_info(&pdev->dev,
++			 "apcs osm_clk_src set to 200 MHz (cfg=0x%08x)\n",
++			 readl_relaxed(apcs_common + APCS_COMMON_OSM_CFG_RCGR));
++}
++
+ static int clk_osm_probe(struct platform_device *pdev)
+ {
+ 	struct clk_osm_cpucc *cc;
+ 	void __iomem *osm_base;
++	void __iomem *apcs_common;
++	struct resource *res;
+ 	u32 l_val_base[2] = {}, apcs_pll_user_ctl[2] = {};
+ 	u32 apcs_cfg_rcgr[2] = {}, apcs_cmd_rcgr[2] = {};
+ 	u32 apcs_itm_present[2] = {};
+@@ -1180,6 +1234,24 @@ static int clk_osm_probe(struct platform_device *pdev)
+ 	if (IS_ERR(osm_base))
+ 		return PTR_ERR(osm_base);
+ 
++	/* Give the OSM sequencer its clock before anything is enabled: on the
++	 * no-TZ path the bootloader may well have left osm_clk_src gated or
++	 * slow, and an FSM with no clock takes no transitions at all. Mapped
++	 * with devm_ioremap(), not request_mem_region(), like the efuse
++	 * windows: apcs_common is shared, not owned by this driver.
++	 */
++	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "apcs_common");
++	if (!res)
++		dev_warn(&pdev->dev,
++			 "no apcs_common window: osm_clk_src left as the bootloader set it\n");
++	else {
++		apcs_common = devm_ioremap(&pdev->dev, res->start,
++					   resource_size(res));
++		if (!apcs_common)
++			return -ENOMEM;
++		clk_osm_setup_apcs_osm_clk(pdev, apcs_common);
++	}
++
+ 	/* <pwrcl_val perfcl_val> 2-cell DT arrays, same layout as downstream's
+ 	 * qcom,l-val-base etc.
+ 	 */

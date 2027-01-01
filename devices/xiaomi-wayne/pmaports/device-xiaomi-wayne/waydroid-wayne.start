@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run waydroid-wayne.sh at boot, before anything can start the container.
+#
+# Why this file exists: the device package installed waydroid-wayne.sh but
+# nothing called it, so the settings it carries (gralloc=gbm/egl=mesa,
+# cgroup:mixed, /data on the userdata partition) only ever existed on the phone
+# where they had been typed by hand. A system flash puts the rootfs back and
+# they are gone.
+#
+# /etc/local.d is what this image actually runs: /sbin/init is busybox and the
+# services come from OpenRC (rcS), so the /etc/init.d/local service executes
+# every /etc/local.d/*.start at boot. The shell starts Android on demand much
+# later, so configuring the files here is early enough.
+[ -x /usr/libexec/waydroid-wayne.sh ] && /usr/libexec/waydroid-wayne.sh
+exit 0

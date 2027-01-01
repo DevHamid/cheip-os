@@ -1,0 +1,6 @@
+# The shell runs as the phone's user (cheip, group video), not root, and turns
+# the panel off/on through /sys/class/graphics/fb*/blank. The kernel creates
+# those attributes root-only, so the group cannot write them. Group-scoped on
+# purpose: never world-writable. udev rules are additive, so this coexists with
+# the shared 90-cheip.rules and ships from the device package itself.
+ACTION=="add", SUBSYSTEM=="graphics", KERNEL=="fb*", RUN+="/bin/chgrp video /sys/class/graphics/%k/blank", RUN+="/bin/chmod g+w /sys/class/graphics/%k/blank"

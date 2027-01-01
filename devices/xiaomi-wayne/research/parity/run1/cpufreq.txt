@@ -1,0 +1,2 @@
+policy0 drv=cpufreq-dt cur=595200 max=1824000 steps=21
+policy1 drv=cpufreq-dt cur=2342400 max=2342400 steps=28

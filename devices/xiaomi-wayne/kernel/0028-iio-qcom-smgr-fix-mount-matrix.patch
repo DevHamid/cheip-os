@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes rotfix <hermes@lkgeek.local>
+Date: Sun, 28 Dec 2026 12:00:00 +0000
+Subject: [PATCH] iio: common: qcom_smgr: fix the mount matrix (improper
+ rotation mirrored auto-rotate)
+
+The SMGR accelerometer mount matrix was written as
+[0 -1 0; -1 0 0; 0 0 1], whose determinant is -1.  A mount matrix must be
+a proper rotation (det = +1): the sensor is a rigid body bolted to the
+board, so a mirror transform is impossible and produces a reflected
+device frame.  The shell (shell/src/ctl_rotate.rs) reads in_mount_matrix,
+applies it to the raw sample, and picks 90 vs 270 from the sign of the
+resulting x.  The reflected frame flips that sign, so rotating the phone
+left turned the UI the wrong way (and vice versa).
+
+The same matrix also flipped z: a phone lying face up read a negative z
+("face down") because the SMGR frame is north-east-DOWN while the panel
+device frame wants z out of the screen toward the viewer.
+
+Fix both with the proper rotation [0 1 0; 1 0 0; 0 0 -1]: the 90 degree
+pair swap the ADSP reports plus the z sign flip.  det = +1, and the flat
+face-up sample (x 0.17, y 0.39, z -9.56) now maps to (0.39, 0.17, 9.56):
+z positive out of the screen as the standard requires, and the in-plane
+component that decides 90 vs 270 has the correct sign.
+
+Applies to the accel, gyro and magnetometer alike (all three share
+qcom_smgr_iio_mount_matrix).
+
+diff --git a/drivers/iio/common/qcom_smgr/qcom_smgr.c b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+index c816984..d886b4d 100644
+--- a/drivers/iio/common/qcom_smgr/qcom_smgr.c
++++ b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+@@ -476,12 +476,34 @@ const struct iio_info qcom_smgr_iio_info = {
+ };
+ EXPORT_SYMBOL_GPL(qcom_smgr_iio_info);
+ 
+-/* SMGR reports values for 3-axis sensors in north-east-down coordinates */
++/*
++ * SMGR reports values for 3-axis sensors in north-east-down coordinates
++ * (x = north, y = east, z = down).  The screen's natural orientation is
++ * portrait, so the sensor's x/y lie in the screen plane and z points into
++ * the panel.
++ *
++ * The IIO mount matrix maps the sensor frame to the device frame of the
++ * panel, where x is right, y is up and z points out of the screen toward
++ * the viewer.  On wayne (Mi 6X) the ADSP axes are swapped relative to the
++ * panel (x_sensor = up the screen, y_sensor = right of the screen), and
++ * z_sensor = -z_panel because the sensor frame is north-east-DOWN.
++ *
++ * The matrix
++ *     [ 0  1  0 ]
++ *     [ 1  0  0 ]
++ *     [ 0  0 -1 ]
++ * is that swap plus the z flip: a proper rotation (det = +1).  It was
++ * previously written as [0 -1 0; -1 0 0; 0 0 1], whose determinant is -1:
++ * an improper (mirror) transform.  A mirror in the x/y plane reverses the
++ * sign of the in-plane component that decides 90 vs 270, so rotating the
++ * phone left turned the UI the wrong way.  The z sign was also wrong: a
++ * phone lying face up read a negative z, i.e. "face down".
++ */
+ static const struct iio_mount_matrix qcom_smgr_iio_mount_matrix = {
+ 	.rotation = {
+-		"0", "-1", "0",
+-		"-1", "0", "0",
+-		"0", "0", "1"
++		"0", "1", "0",
++		"1", "0", "0",
++		"0", "0", "-1"
+ 	}
+ };
+ 
+-- 
+2.39.2

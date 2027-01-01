@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Fake media-ctl for exercising cam-bringup.sh without hardware.
+
+Models the /dev/media0 graph camss creates on SDM660, exactly as
+drivers/media/platform/qcom/camss creates it in 7.2.15-sdm660:
+  * sensor links come from the DT endpoints (one csiphy each),
+  * every csiphy->csid, csid->ispif and ispif->vfe RDI link exists,
+  * vfe line -> video node links are IMMUTABLE|ENABLED.
+State lives in $HARNESS_STATE (json) so successive calls see each other.
+"""
+import json
+import os
+import re
+import sys
+
+STATE = os.environ.get("HARNESS_STATE", "/tmp/harness-state.json")
+MODES = {  # imx486 only has these two; the driver clamps everything else
+    "imx486 3-0010": [(4032, 3016), (2016, 1508)],
+    "imx376 2-001a": [(2592, 1940), (5184, 3880)],
+    "imx376 3-001a": [(2592, 1940), (5184, 3880)],
+}
+
+
+def build(default_enabled):
+    ents = []  # (name, npads, devnode or None, fmt per pad)
+    for i in range(3):
+        ents.append(("msm_csiphy%d" % i, 2, "/dev/v4l-subdev%d" % i, ["", ""]))
+    for i in range(4):
+        ents.append(("msm_csid%d" % i, 2, "/dev/v4l-subdev%d" % (10 + i), ["", ""]))
+    for i in range(4):
+        ents.append(("msm_ispif%d" % i, 2, "/dev/v4l-subdev%d" % (20 + i), ["", ""]))
+    v = 30
+    for vfe in range(2):
+        for line in range(3):
+            ents.append(("msm_vfe%d_rdi%d" % (vfe, line), 2,
+                         "/dev/v4l-subdev%d" % v, ["", ""]))
+            v += 1
+        ents.append(("msm_vfe%d_pix" % vfe, 2, "/dev/v4l-subdev%d" % v, ["", ""]))
+        v += 1
+    v = 0
+    for vfe in range(2):
+        for line in range(4):
+            ents.append(("msm_vfe%d_video%d" % (vfe, line), 1,
+                         "/dev/video%d" % v, [""]))
+            v += 1
+    for name in MODES:
+        ents.append((name, 1, "/dev/v4l-subdev%d" % (60 + len(ents)), [""]))
+
+    links = []  # (src, spad, dst, dpad, flags)
+    for sens, phy in (("imx376 2-001a", 0), ("imx486 3-0010", 1),
+                      ("imx376 3-001a", 2)):
+        links.append([sens, 0, "msm_csiphy%d" % phy, 0, default_enabled])
+    for i in range(3):
+        for j in range(4):
+            links.append(["msm_csiphy%d" % i, 1, "msm_csid%d" % j, 0,
+                          default_enabled])
+    for i in range(4):
+        for j in range(4):
+            links.append(["msm_csid%d" % i, 1, "msm_ispif%d" % j, 0,
+                          default_enabled])
+    for i in range(4):
+        for vfe in range(2):
+            for line in range(3):
+                links.append(["msm_ispif%d" % i, 1,
+                              "msm_vfe%d_rdi%d" % (vfe, line), 0,
+                              default_enabled])
+    for vfe in range(2):
+        for line in range(4):
+            ent = "msm_vfe%d_pix" % vfe if line == 3 else \
+                  "msm_vfe%d_rdi%d" % (vfe, line)
+            links.append([ent, 1, "msm_vfe%d_video%d" % (vfe, line), 0, 2])
+    return ents, links
+
+
+def load():
+    if os.path.exists(STATE):
+        with open(STATE) as f:
+            return json.load(f)
+    # first call: default_enabled=1 models the "all links on" boot state
+    ents, links = build(1 if os.environ.get("HARNESS_BOOT", "on") == "on" else 0)
+    ents = [{"name": n, "npads": p, "dev": d, "fmt": list(f)}
+            for (n, p, d, f) in ents]
+    links = [{"src": s, "sp": sp, "dst": d, "dp": dp, "flags": fl}
+             for (s, sp, d, dp, fl) in links]
+    st = {"ents": ents, "links": links}
+    save(st)
+    return st
+
+
+def save(st):
+    with open(STATE, "w") as f:
+        json.dump(st, f)
+
+
+def clamp(name, w, h):
+    modes = MODES.get(name)
+    if not modes:
+        return w, h
+    return min(modes, key=lambda m: abs(m[0] - w) + abs(m[1] - h))
+
+
+def print_topology(st):
+    out = []
+    for idx, e in enumerate(st["ents"], 1):
+        nlinks = sum(1 for l in st["links"] if l["src"] == e["name"]
+                     or l["dst"] == e["name"])
+        out.append("- entity %d: %s (%d pads, %d links)" %
+                   (idx, e["name"], e["npads"], nlinks))
+        out.append("             type V4L2 subdev subtype Unknown flags 0")
+        out.append("             device node name %s" % e["dev"])
+        for p in range(e["npads"]):
+            sink = p == 0 and e["npads"] > 1
+            out.append("\tpad%d: %s" % (p, "Sink" if sink else "Source"))
+            if e["fmt"][p]:
+                out.append("\t\t[fmt:%s field:none]" % e["fmt"][p])
+            for l in st["links"]:
+                if l["dst"] == e["name"] and l["dp"] == p:
+                    out.append('\t\t<- "%s":%d %s' %
+                               (l["src"], l["sp"],
+                                "[ENABLED]" if l["flags"] & 1 else "[]"))
+                if l["src"] == e["name"] and l["sp"] == p:
+                    tag = "[ENABLED]" if l["flags"] & 1 else "[]"
+                    if l["flags"] & 2:
+                        tag = "[ENABLED][IMMUTABLE]"
+                    out.append('\t\t-> "%s":%d %s' % (l["dst"], l["dp"], tag))
+        out.append("")
+    print("\n".join(out))
+
+
+def main(argv):
+    st = load()
+    if "-p" in argv or "--print-topology" in argv:
+        print_topology(st)
+        return 0
+    if "--set-v4l2" in argv:
+        spec = argv[argv.index("--set-v4l2") + 1]
+        m = re.match(r'"(.+)":(\d+)\[fmt:([^/]+)/(\d+)x(\d+)\]', spec)
+        if not m:
+            sys.stderr.write("bad --set-v4l2 %r\n" % spec)
+            return 1
+        name, pad, code, w, h = m.group(1), int(m.group(2)), m.group(3), \
+            int(m.group(4)), int(m.group(5))
+        ent = next((e for e in st["ents"] if e["name"] == name), None)
+        if ent is None:
+            sys.stderr.write("no entity %s\n" % name)
+            return 1
+        if pad >= ent["npads"]:
+            sys.stderr.write("entity %s has no pad %d\n" % (name, pad))
+            return 1
+        w, h = clamp(name, w, h)
+        ent["fmt"][pad] = "%s/%dx%d" % (code, w, h)
+        if name in MODES:  # sensor pads always report the clamped mode
+            ent["fmt"][0] = "%s/%dx%d" % (code, w, h)
+        save(st)
+        return 0
+    if "--link" in argv:
+        spec = argv[argv.index("--link") + 1]
+        m = re.match(r'"(.+)":(\d+)->"(.+)":(\d+)\[(\d)\]', spec)
+        if not m:
+            sys.stderr.write("bad --link %r\n" % spec)
+            return 1
+        src, sp, dst, dp, on = m.group(1), int(m.group(2)), m.group(3), \
+            int(m.group(4)), int(m.group(5))
+        for l in st["links"]:
+            if (l["src"], l["sp"], l["dst"], l["dp"]) == (src, sp, dst, dp):
+                if l["flags"] & 2:
+                    sys.stderr.write("link is immutable\n")
+                    return 1
+                l["flags"] = (l["flags"] & ~1) | on
+                save(st)
+                return 0
+        sys.stderr.write("no such link %r\n" % spec)
+        return 1
+    sys.stderr.write("unsupported: %s\n" % " ".join(argv))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,57 @@
+device.model	PASS	Xiaomi Mi 6X
+device.soc	PASS	xiaomi,wayne qcom,sdm660 
+device.kernel	PASS	7.2.15-sdm660
+device.ram	PASS	3594 MiB
+device.storage	FAIL	no mmcblk0
+device.cmdline	PASS	no cpuidle.off
+wifi.iface	PASS	wlan0
+wifi.scan	PASS	1 SSIDs seen
+wifi.regdom	PASS	country 00: DFS-UNSET
+fw.load	WARN	2 firmware load failures (see fw-load-failures.txt)
+bt.adapter	PASS	hci0 
+cell.modem_fw	PASS	modem remoteproc running
+cell.mm	FAIL	ModemManager running but no modem (rmtfs/tqftpserv/qrtr?)
+cell.data_dev	FAIL	no mobile-data netdev (IPA 2.6L not working)
+volte	MANUAL	VoLTE needs IMS registration; compare Android (baseline HAS_VOLTE_FEATURE=); no open IMS stack is known for this device (inference)
+nfc	SKIP	N/A: this phone has no NFC hardware (owner-confirmed)
+charge.supply	PASS	charger supply registered
+charge.online	PASS	charger online
+charge.typec	WARN	no typec class
+usb.udc	PASS	udc: a800000.usb 
+battery.node	PASS	qcom-battery cap=7% status=Charging v=3662588uV i=-142578uA temp=388
+battery.sane	PASS	capacity/voltage in plausible range
+battery.health	WARN	charge_full/charge_full_design not exposed (Android shows health %)
+audio.cards	FAIL	no ALSA cards (QDSP6/APR/LPI/codec/machine driver missing?)
+vibra.node	PASS	input force-feedback device present
+touch.device	FAIL	no touchscreen input device
+touch.multitouch	MANUAL	run: libinput debug-events (or evtest), touch 5 fingers + edges + corners; every point must track
+display.conn	PASS	card1-DSI-1 1080x2160
+display.backlight	PASS	backlight 2048/4095
+display.colour	MANUAL	show full-screen R,G,B,W,K fills + gradient; compare with Android side by side. Burn-in/ghosting needs a human
+camera.sensor	FAIL	CAMSS up but no sensor entity (CCI/sensor driver/DT)
+camera.capture	SKIP	needs --active and libcamera 'cam'
+camera.quality	MANUAL	compare focus, exposure, colour and flicker against Android photos of the same scene
+flash.rear	FAIL	no rear flash/torch LED (see leds.txt)
+flash.front	FAIL	no front flash LED found (see leds.txt; set FRONT_LED=name if named differently)
+buttons.devices	PASS	N: Name="pm8941_pwrkey";N: Name="pm8941_resin";N: Name="gpio-keys";
+buttons.press	MANUAL	run evtest; press POWER, VOL+, VOL-: expect KEY_POWER(116) KEY_VOLUMEUP(115) KEY_VOLUMEDOWN(114)
+sensor.light	FAIL	no ambient light IIO sensor
+sensor.proximity	FAIL	no proximity IIO sensor
+sensor.light_prox_manual	MANUAL	cover the top of the screen: proximity must change; shine a light: illuminance must rise
+sensor.accel	FAIL	no accelerometer IIO device
+sensor.gyro	FAIL	no gyroscope IIO device
+sensor.compass	FAIL	no magnetometer IIO device
+bio.fingerprint	FAIL	fingerprint sensor exists (owner-confirmed) but no driver/reader bound. Android props: run android-baseline.sh
+bio.face_camera	FAIL	face unlock needs the front camera working first (camera.sensor not PASS)
+bio.face_stack	FAIL	no face-auth stack (howdy + PAM) installed
+bio.face	MANUAL	enroll a face, lock, unlock; also test photo-spoof rejection. Android's 2D face unlock and a PAM face stack are not security-equivalent (inference)
+gpu.node	WARN	render node but errors: [    1.586115] msm_dpu c901000.display-controller: [drm:adreno_request_fw [msm]] failed to load a530_pm4.fw (will try again later)
+gpu.mesa	PASS	Mesa freedreno renderer
+cpu.freq	PASS	2 policies with multiple OPPs
+cpu.idle	PASS	deeper idle states entered (cpuidle.txt)
+thermal.zones	PASS	12 zones (Android: )
+suspend.avail	PASS	mem sleep: [s2idle]
+suspend.cycle	SKIP	use --suspend (risky)
+rtc	PASS	rtc0 present
+dmesg.errors	PASS	0 error-level lines
+probe.deferred	PASS	no deferred probes (or debugfs not mounted)

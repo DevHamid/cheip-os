@@ -1,0 +1,188 @@
+===== capture run: pipeline starts, no frame, halt timeout  [capture-run5.out]
+=== links: exactly one path on
+link commands: 5
+non-immutable enabled links: 3
+  msm_csid1:1|msm_ispif1:0|1
+  msm_csiphy1:1|msm_csid1:0|1
+  msm_ispif1:1|msm_vfe0_rdi0:0|1
+
+=== formats: ask, then propagate what the sensor really reports
+sensor reports: SRGGB10_1X10/4032x3016  -> v4l2 fourcc pRAA
+
+=== media topology (after)
+  msm_csiphy1        SRGGB10_1X10/4032x3016
+  msm_csiphy1        SRGGB10_1X10/4032x3016
+  msm_csid1          SRGGB10_1X10/4032x3016
+  msm_csid1          SRGGB10_1X10/4032x3016
+  msm_csid1          SRGGB10_1X10/4032x3016
+  msm_csid1          SRGGB10_1X10/4032x3016
+  msm_csid1          SRGGB10_1X10/4032x3016
+  msm_ispif1         SRGGB10_1X10/4032x3016
+  msm_ispif1         SRGGB10_1X10/4032x3016
+  msm_vfe0_rdi0      SRGGB10_1X10/4032x3016
+  msm_vfe0_rdi0      SRGGB10_1X10/4032x3016
+  imx486 1-0010      SRGGB10_1X10/4032x3016
+
+=== capture
+v4l2-ctl rc=143 (4032x3016 pRAA)
+Terminated
+[  805.945998] qcom-camss ca00020.camss: VFE halt timeout
+
+=== result
+total 72
+-rw-r--r--    1 root     root          3977 Dec 25 00:46 cam-l.txt
+-rw-r--r--    1 root     root            11 Dec 25 00:47 capture.txt
+-rw-r--r--    1 root     root          6474 Dec 25 00:46 dmesg-cam.txt
+-rw-r--r--    1 root     root          1050 Dec 25 00:47 dmesg-capture.txt
+-rw-r--r--    1 root     root          1824 Dec 25 00:46 edges-after-links.txt
+-rw-r--r--    1 root     root          1824 Dec 25 00:46 edges-boot.txt
+-rw-r--r--    1 root     root          1824 Dec 25 00:46 edges-now.txt
+-rw-r--r--    1 root     root           388 Dec 25 00:46 fmt-video-before.txt
+-rw-r--r--    1 root     root           368 Dec 25 00:39 fmt-video.txt
+-rw-r--r--    1 root     root             0 Dec 25 00:46 frame.raw
+-rw-r--r--    1 root     root           175 Dec 25 00:46 links.cmds
+-rw-r--r--    1 root     root         11493 Dec 25 00:46 media-ctl-after.txt
+-rw-r--r--    1 root     root         11493 Dec 25 00:46 media-ctl-boot.txt
+-rw-r--r--    1 root     root           110 Dec 25 00:46 path.txt
+NO FRAME: /tmp/cam/frame.raw missing or empty (rc=143)
+
+===== VFE0 5 s stream with ISR dynamic debug  [probe-stream-dbg.out]
+== stream 5 s
+rc=143 bytes=0
+Terminated
+== status0 histogram
+    154 status0 = 0x00000000
+      2 status0 = 0x80000000
+      2 status0 = 0x00000020
+== status1 histogram
+    116 status1 = 0x20000000
+     30 status1 = 0x00000200
+      9 status1 = 0x20000200
+      2 status1 = 0x00000000
+      1 status1 = 0x20000210
+== other camss lines
+[ 1856.017200] qcom-camss ca00020.camss: CSID:1 HW Version = 5.0.0
+[ 1856.022202] qcom-camss ca00020.camss: msm_vfe0_video0: format is (4032x3016 pRAA little-endian (0x41415270)/1p field:1), trying (4032x3016 pRAA little-endian (0x41415270)/1p field:1)
+[ 1860.914173] qcom-camss ca00020.camss: VFE halt timeout
+== total dbg lines
+158
+
+===== VFE1 8 s stream with ISR dynamic debug  [stream-vfe1.out]
+== stream 8 s from /dev/video3
+rc=143 bytes=0
+Terminated
+== status histograms
+    383 status0 = 0x00000000
+      2 status0 = 0x00000020
+      1 status0 = 0x80000000
+    218 status1 = 0x20000000
+    153 status1 = 0x00000200
+     13 status1 = 0x20000200
+      1 status1 = 0x20000210
+      1 status1 = 0x00000000
+== camss errors
+[ 2085.647979] qcom-camss ca00020.camss: msm_vfe1_video0: format is (4032x3016 pRAA little-endian (0x41415270)/1p field:1), trying (4032x3016 pRAA little-endian (0x41415270)/1p field:1)
+[ 2093.570141] qcom-camss ca00020.camss: VFE halt timeout
+
+===== interrupt counts around a 6 s stream  [probe-irq.out]
+== interrupts before (camss/cci/ispif/csid/csiphy)
+ 123:        800          0          0          0          0          0          0          0  GICv3      327 Edge      ca0c000.cci
+ 137:          0          0          0          0          0          0          0          0  GICv3      110 Edge      ca00020.camss_msm_csiphy0
+ 138:          0          0          0          0          0          0          0          0  GICv3      111 Edge      ca00020.camss_msm_csiphy1
+ 139:          0          0          0          0          0          0          0          0  GICv3      112 Edge      ca00020.camss_msm_csiphy2
+ 140:     284550          0          0          0          0          0          0          0  GICv3      346 Edge      ca00020.camss_msm_vfe0
+ 141:          3          0          0          0          0          0          0          0  GICv3      347 Edge      ca00020.camss_msm_vfe1
+ 142:          1          0          0          0          0          0          0          0  GICv3      328 Edge      ca00020.camss_msm_csid0
+ 143:          3          0          0          0          0          0          0          0  GICv3      329 Edge      ca00020.camss_msm_csid1
+ 144:          0          0          0          0          0          0          0          0  GICv3      330 Edge      ca00020.camss_msm_csid2
+ 145:          0          0          0          0          0          0          0          0  GICv3      331 Edge      ca00020.camss_msm_csid3
+ 146:       1806          0          0          0          0          0          0          0  GICv3      341 Edge      ca00020.camss_msm_ispif
+== clk rates (camss) before
+  camss_csi0_ahb     rate=             en=
+  camss_csi0phy      rate=             en=
+  camss_csid         rate=             en=
+  camss_ispif_ahb    rate=             en=
+  camss_vfe0_ahb     rate=             en=
+  camss_vfe0         rate=             en=
+== start one-frame capture in background
+== interrupts during
+ 123:        922          0          0          0          0          0          0          0  GICv3      327 Edge      ca0c000.cci
+ 137:          0          0          0          0          0          0          0          0  GICv3      110 Edge      ca00020.camss_msm_csiphy0
+ 138:          0          0          0          0          0          0          0          0  GICv3      111 Edge      ca00020.camss_msm_csiphy1
+ 139:          0          0          0          0          0          0          0          0  GICv3      112 Edge      ca00020.camss_msm_csiphy2
+ 140:     287854          0          0          0          0          0          0          0  GICv3      346 Edge      ca00020.camss_msm_vfe0
+ 141:          4          0          0          0          0          0          0          0  GICv3      347 Edge      ca00020.camss_msm_vfe1
+ 142:          1          0          0          0          0          0          0          0  GICv3      328 Edge      ca00020.camss_msm_csid0
+ 143:          4          0          0          0          0          0          0          0  GICv3      329 Edge      ca00020.camss_msm_csid1
+ 144:          0          0          0          0          0          0          0          0  GICv3      330 Edge      ca00020.camss_msm_csid2
+ 145:          0          0          0          0          0          0          0          0  GICv3      331 Edge      ca00020.camss_msm_csid3
+ 146:       1986          0          0          0          0          0          0          0  GICv3      341 Edge      ca00020.camss_msm_ispif
+== clk rates (camss) during
+  camss_csi0_ahb     rate=             en=
+  camss_csi0phy      rate=             en=
+  camss_csid         rate=             en=
+  camss_ispif_ahb    rate=             en=
+  camss_vfe0_ahb     rate=             en=
+  camss_vfe0         rate=             en=
+
+===== DT facts: 3 camss power domains, sensor endpoint  [probe-dt.out]
+758952f7bed142524e903d621aa7780916843ea171ded6eb4b1c95ede82567e4  /tmp/ph-dbgk.319513.sh
+== camss power-domains (u32 cells)
+  570425344   67108864  570425344   83886080
+  570425344   50331648
+== sensor node DT props
+assigned-clock-rates assigned-clocks clock-frequency clocks compatible name orientation pinctrl-0 pinctrl-names port reg reset-gpios rotation vana-supply vcore-supply vio-supply 
+-- link-frequencies
+od: /proc/device-tree/soc@0/cci@ca0c000/i2c-bus@1/camera@10/link-frequencies: No such file or directory
+-- data-lanes
+od: /proc/device-tree/soc@0/cci@ca0c000/i2c-bus@1/camera@10/data-lanes: No such file or directory
+-- clocks
+  570425344 1392508928
+-- clock-names
+/tmp/ph-dbgk.319513.sh: line 7: can't open /proc/device-tree/soc@0/cci@ca0c000/i2c-bus@1/camera@10/clock-names: no such file
+
+-- clock-frequency
+    3567105
+-- supplies
+vana-supply
+vcore-supply
+vio-supply
+-- camss ports
+#address-cells #size-cells name port@0 port@1 port@2 
+== subdev17 controls
+
+User Controls
+
+                       exposure 0x00980911 (int)    : min=4 max=3058 step=1 default=2660 value=2660 flags=has-min-max
+                horizontal_flip 0x00980914 (bool)   : default=1 value=0 flags=modify-layout, has-min-max
+                  vertical_flip 0x00980915 (bool)   : default=1 value=0 flags=modify-layout, has-min-max
+
+Camera Controls
+
+             camera_orientation 0x009a0922 (menu)   : min=0 max=2 default=1 value=1 (Back) flags=read-only, has-min-max
+         camera_sensor_rotation 0x009a0923 (int)    : min=270 max=270 step=1 default=270 value=270 flags=read-only, has-min-max
+
+Image Source Controls
+
+              vertical_blanking 0x009e0901 (int)    : min=52 max=62509 step=1 default=52 value=52 flags=has-min-max
+            horizontal_blanking 0x009e0902 (int)    : min=160 max=160 step=1 default=160 value=160 flags=read-only, has-min-max
+                  analogue_gain 0x009e0903 (int)    : min=0 max=480 step=1 default=0 value=0 flags=has-min-max
+
+Image Processing Controls
+
+                 link_frequency 0x009f0901 (intmenu): min=0 max=1 default=0 value=0 (492000000 0x1d535300) flags=read-only, has-min-max
+                     pixel_rate 0x009f0902 (int64)  : min=386000000 max=386000000 step=1 default=386000000 value=386000000 flags=read-only, has-min-max
+                   test_pattern 0x009f0903 (menu)   : min=0 max=4 default=0 value=0 (Disabled) flags=has-min-max
+                   digital_gain 0x009f0905 (int)    : min=0 max=4096 step=1 default=1024 value=1024 flags=has-min-max
+== regulator state
+cam_imx376_avdd disabled 2800000
+cam_imx376_dvdd disabled 1350000
+cam_imx376_vaf disabled 2800000
+cam_imx486_dvdd disabled 1200000
+cam_imx486_avdd disabled 2800000
+cam_imx486_vaf disabled 2800000
+== all cam regulators
+79
+/sys/class/regulator/regulator.0/name
+/sys/class/regulator/regulator.1/name
+/sys/class/regulator/regulator.10/name

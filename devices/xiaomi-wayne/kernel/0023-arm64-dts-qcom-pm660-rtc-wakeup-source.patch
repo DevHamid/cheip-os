@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes rtc-wakeup <hermes@lkgeek.local>
+Date: Sat, 26 Dec 2026 18:55:24 +0000
+Subject: [PATCH] arm64: dts: qcom: pm660: mark the PM660 RTC as a wakeup
+ source
+
+The PM660 RTC (rtc@6000, compatible "qcom,pm8941-rtc") is the only RTC in
+the Xiaomi Mi 6X (wayne) device tree: pm660l.dtsi has no RTC node and the
+board files add none, so it is the device behind /dev/rtc0, with its alarm
+at 0x6100 on SPMI IRQ 0x61 (edge rising). The node carries no
+wakeup-source property, so nothing in the description tells the PMIC RTC
+that its alarm may bring the system back from suspend.
+
+That is the open risk in devices/xiaomi-wayne/research/suspend-standby-audit.md
+section 3 and in the suspend harness notes: tools arm
+/sys/class/rtc/rtc0/wakealarm and then write "mem" to /sys/power/state, and
+on an image without a wakeup-capable RTC the alarm never fires as a wake
+event.
+
+Add the generic wakeup-source property (Documentation/devicetree/bindings/
+rtc/rtc.yaml). It describes the PMIC alarm block, not any one board's
+wiring, so it belongs in pm660.dtsi and is inherited by every sdm630/
+sdm636/sdm660 board that includes it. Nothing else changes: the node stays
+enabled by default, the interrupt stays edge rising, and no board overrides
+it.
+
+If the rtc-pm8xxx in the build tree calls device_init_wakeup()
+unconditionally, the property is a runtime no-op there; it is still the
+documented ABI and is what a driver that gates on it (and
+/sys/class/rtc/rtc0/device/power/wakeup) needs to see.
+
+Offline checks: git apply --check against v7.2.15-sdm660 in a fresh
+git-init'd tree, and tools/device_check.py on the device folder. NOT built,
+NOT booted: needs a kernel build plus one RTC-woken suspend cycle to confirm
+the phone resumes from "mem".
+---
+ arch/arm64/boot/dts/qcom/pm660.dtsi | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/pm660.dtsi b/arch/arm64/boot/dts/qcom/pm660.dtsi
+index 6eb13250c..186427fe5 100644
+--- a/arch/arm64/boot/dts/qcom/pm660.dtsi
++++ b/arch/arm64/boot/dts/qcom/pm660.dtsi
+@@ -46,6 +46,7 @@ rtc@6000 {
+ 			reg = <0x6000>, <0x6100>;
+ 			reg-names = "rtc", "alarm";
+ 			interrupts = <0x0 0x61 0x1 IRQ_TYPE_EDGE_RISING>;
++			wakeup-source;
+ 		};
+ 
+ 		pon: pon@800 {
+-- 
+2.47.3
+

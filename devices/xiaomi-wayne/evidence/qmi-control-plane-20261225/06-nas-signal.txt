@@ -1,0 +1,15 @@
+[qrtr://0] Successfully got signal strength
+Current:
+	Network 'lte': '-74 dBm'
+RSSI:
+	Network 'lte': '-74 dBm'
+ECIO:
+	Network 'lte': '-2.5 dBm'
+IO: '-106 dBm'
+SINR (8): '9.0 dB'
+RSRQ:
+	Network 'lte': '-15 dB'
+SNR:
+	Network 'lte': '2.6 dB'
+RSRP:
+	Network 'lte': '-107 dBm'
