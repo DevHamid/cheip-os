@@ -1000,6 +1000,39 @@
    ]
   },
   {
+   "id": "xiaomi-angelican",
+   "name": "Xiaomi Redmi 9C NFC",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "vicentolabs",
+   "folder": "xiaomi-angelican",
+   "works": [
+    "display",
+    "touch",
+    "usb",
+    "wifi",
+    "bluetooth"
+   ],
+   "missing": [
+    "gpu",
+    "storage",
+    "modem",
+    "calls",
+    "sms",
+    "mobile-data",
+    "camera",
+    "microphone",
+    "audio",
+    "sensors",
+    "rotation",
+    "suspend",
+    "charging",
+    "battery",
+    "fingerprint",
+    "waydroid"
+   ]
+  },
+  {
    "id": "xiaomi-beryllium",
    "name": "Xiaomi Poco F1",
    "maker": "Xiaomi",
