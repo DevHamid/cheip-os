@@ -4,6 +4,18 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 1 January 2027 - camera: what the phone's own log says about the grainy / black-and-white photos
+
+- The camera runs through the software image pipeline: the sensor data is
+  debayered in software at about 28 ms per frame (the same cost as the slow
+  frames), and the colour balancing (auto white balance) is only the simplest
+  "grey world" mode, with no gains curve and no colour-correction offsets in
+  the tuning files — the phone log warns about both.
+- The photos taken today were measured: one is neutral grey (104/104/98 per
+  channel, i.e. no colour at all), another is strongly green (75/127/75). So
+  "grainy and black-and-white" is confirmed, and the next fix belongs in the
+  camera tuning / software ISP, not in the JPEG saver.
+
 ## 1 January 2027 - the phone had lost its mobile signal and the self-repair skipped it
 
 - Mobile data and the SIM were really down after the last start: the modem
