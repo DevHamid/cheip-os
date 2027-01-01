@@ -28,7 +28,7 @@ jobs:
           mkdir -p /tmp/o
           for d in q6voice ssd; do
             rm -rf /tmp/$d; cp -r /src/kernel/$d /tmp/$d
-            $M M=/tmp/$d modules 2>&1 | grep -vE "^  (CC|LD|MODPOST)" || true
+            $M M=/tmp/$d modules 2>&1 | tee /tmp/log | grep -E "error|Error|undefined" | head -n 20 || true; tail -n 8 /tmp/log
             for k in /tmp/$d/*.ko; do llvm-strip -g $k; cp $k /tmp/o/; done
           done
           cd /tmp/o

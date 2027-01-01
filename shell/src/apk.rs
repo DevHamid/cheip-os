@@ -169,7 +169,6 @@ pub fn read(path: &Path) -> Result<ApkInfo, String> {
 }
 
 /// The app's icon, the way Android looks for it
-#[cfg(not(target_arch = "wasm32"))]
 pub fn icon(path: &Path) -> Option<crate::apk_res::Icon> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
     let (mut man, mut arsc) = (Vec::new(), Vec::new());
