@@ -9,7 +9,7 @@ pkgver=0_git20261222082646
 # rel-relative.patch: 32-bit apps lost every pointer table (GoldenBIOS, #357),
 # float and double for 32-bit libraries (libc-softfp.c, made by tools/bridge/softfp.py),
 # and a few calls Firefox and Telegram X ask for
-pkgrel=5
+pkgrel=6
 _commit="211b5bbcc7b172244c8c95408bb982382376a72a"
 pkgdesc="A set of libraries for loading bionic-linked .so files on musl/glibc (nexumia-de fork)"
 url="https://github.com/nexumia-de/bionic_translation"
@@ -47,5 +47,5 @@ package() {
 
 sha512sums="
 ab3f8d7b2860425f05cfacfdba86c0d5c478013e8ffc02cee9b7ee39d520edad1df36bf797b9289b22f05eb4372ba394a6400208284b606a8ece94efb68163cb  bionic_translation-211b5bbcc7b172244c8c95408bb982382376a72a.tar.gz
-dc74829bd4f0964147bba09a961bf2ccd5e29c2357849e7a79d70fbc7202778d865ade9ee3bf03e594ac9e910cfc101ad1fe9af2b49b4d7f550f610c4da11f89  rel-relative.patch
+2b778d3d7edcae6ff630bd19873f95b649d94e85ca801afd1db5d11e142b57f2ae033c49526293ada17213ff1236a1b6b5cabad1f82ad981958d624391511641  rel-relative.patch
 "

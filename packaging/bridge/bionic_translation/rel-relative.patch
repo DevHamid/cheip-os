@@ -350,7 +350,7 @@ index 25e4efb..8d9f338 100644
  	return bionic_fpclassify(e);
  }
 diff --git a/libc/libc-musl.c b/libc/libc-musl.c
-index 584be8e..9d51ad9 100644
+index 584be8e..81b91eb 100644
 --- a/libc/libc-musl.c
 +++ b/libc/libc-musl.c
 @@ -17,6 +17,7 @@
@@ -417,7 +417,7 @@ index 584be8e..9d51ad9 100644
  
  off_t bionic_ftello64(FILE *stream)
  {
-@@ -774,3 +781,18 @@ int bionic___cxa_thread_atexit_impl(void (*func)(void *), void *obj, void *dso_s
+@@ -774,3 +781,136 @@ int bionic___cxa_thread_atexit_impl(void (*func)(void *), void *obj, void *dso_s
  }
  
  #endif
@@ -436,6 +436,124 @@ index 584be8e..9d51ad9 100644
 +	return mmap(address, length, protect, flags, filedes, (off_t)pages * 4096);
 +}
 +#endif
++
++/* in bionic and not in musl */
++void bionic_arc4random_buf(void *buf, size_t size)
++{
++	unsigned char *at = buf;
++	while (size) {
++		size_t part = size > 256 ? 256 : size;
++		if (getentropy(at, part))
++			abort();
++		at += part;
++		size -= part;
++	}
++}
++
++uint32_t bionic_arc4random(void)
++{
++	uint32_t r;
++	bionic_arc4random_buf(&r, sizeof(r));
++	return r;
++}
++
++uint32_t bionic_arc4random_uniform(uint32_t upper_bound)
++{
++	if (upper_bound < 2)
++		return 0;
++	uint32_t r, min = -upper_bound % upper_bound;
++	do
++		r = bionic_arc4random();
++	while (r < min);
++	return r % upper_bound;
++}
++
++extern char *__progname;
++
++const char *bionic_getprogname(void)
++{
++	return __progname;
++}
++
++void bionic_setprogname(const char *name) {}
++
++int bionic_mkstemp64(char *path)
++{
++	return mkstemp(path);
++}
++
++int bionic_mkostemp64(char *path, int flags)
++{
++	return mkostemp(path, flags);
++}
++
++int bionic_openat64(int dirfd, const char *path, int flags, ...)
++{
++	int mode = 0;
++	if (OPEN_NEEDS_MODE(flags)) {
++		va_list arg;
++		va_start(arg, flags);
++		mode = va_arg(arg, int);
++		va_end(arg);
++	}
++	return openat(dirfd, path, flags, mode);
++}
++
++struct funopen_cookie {
++	void *cookie;
++	int (*read)(void *, char *, int);
++	int (*write)(void *, const char *, int);
++	long (*seek)(void *, long, int);
++	int (*close)(void *);
++};
++
++static ssize_t funopen_read(void *c, char *buf, size_t size)
++{
++	struct funopen_cookie *f = c;
++	return f->read(f->cookie, buf, size > INT32_MAX ? INT32_MAX : (int)size);
++}
++
++static ssize_t funopen_write(void *c, const char *buf, size_t size)
++{
++	struct funopen_cookie *f = c;
++	return f->write(f->cookie, buf, size > INT32_MAX ? INT32_MAX : (int)size);
++}
++
++static int funopen_seek(void *c, off_t *offset, int whence)
++{
++	struct funopen_cookie *f = c;
++	long at = f->seek(f->cookie, (long)*offset, whence);
++	if (at < 0)
++		return -1;
++	*offset = at;
++	return 0;
++}
++
++static int funopen_close(void *c)
++{
++	struct funopen_cookie *f = c;
++	int ret = f->close ? f->close(f->cookie) : 0;
++	free(f);
++	return ret;
++}
++
++/* fpos_t is a long in bionic */
++FILE *bionic_funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)(void *, const char *, int), long (*seek)(void *, long, int), int (*close)(void *))
++{
++	struct funopen_cookie *f = malloc(sizeof(*f));
++	if (!f)
++		return NULL;
++	*f = (struct funopen_cookie){(void *)cookie, read, write, seek, close};
++	FILE *file = fopencookie(f, read && write ? "r+" : write ? "w" : "r", (cookie_io_functions_t){
++		.read = read ? funopen_read : NULL,
++		.write = write ? funopen_write : NULL,
++		.seek = seek ? funopen_seek : NULL,
++		.close = funopen_close,
++	});
++	if (!file)
++		free(f);
++	return file;
++}
 diff --git a/libc/libc-softfp.c b/libc/libc-softfp.c
 new file mode 100644
 index 0000000..1eb2d58

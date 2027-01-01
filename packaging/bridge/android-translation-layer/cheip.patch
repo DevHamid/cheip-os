@@ -1,3 +1,15 @@
+diff --git a/meson.build b/meson.build
+index de76d5e..611174c 100644
+--- a/meson.build
++++ b/meson.build
+@@ -219,6 +219,7 @@ libandroid_so = shared_library('android', [
+                                           	'src/libandroid/sensor.c',
+                                           	'src/libandroid/sharedmem.c',
+                                           	'src/libandroid/trace.c',
++                                          	'src/libandroid/unsupported.c',
+                                           ],
+                                           include_directories: shared_includes_dir,
+                                           install: true,
 diff --git a/src/api-impl-jni/accounts/android_accounts_AccountManager.c b/src/api-impl-jni/accounts/android_accounts_AccountManager.c
 index fccdb5c..84120d9 100644
 --- a/src/api-impl-jni/accounts/android_accounts_AccountManager.c
@@ -1003,7 +1015,7 @@ index 40910e9..f5b740b 100644
  	return Asset_getRemainingLength(asset);
  }
 diff --git a/src/libandroid/egl.c b/src/libandroid/egl.c
-index a4a9055..fae1919 100644
+index a4a9055..0d22e70 100644
 --- a/src/libandroid/egl.c
 +++ b/src/libandroid/egl.c
 @@ -1,3 +1,5 @@
@@ -1028,6 +1040,20 @@ index a4a9055..fae1919 100644
  	return eglGetProcAddress(procname);
  }
  
+@@ -1119,3 +1130,13 @@ void bionic_glBindFramebuffer(GLenum target, GLuint framebuffer)
+ 	}
+ 	return glBindFramebuffer(target, atl_surface->back_buffer->gl_framebuffer);
+ }
++
++/* an extension: some libraries are linked to it, Android's libGLESv2 has it under its own name */
++void bionic_glEGLImageTargetTexture2DOES(GLenum target, void *image)
++{
++	static void (*function)(GLenum, void *);
++	if (!function)
++		function = (void (*)(GLenum, void *))eglGetProcAddress("glEGLImageTargetTexture2DOES");
++	if (function)
++		function(target, image);
++}
 diff --git a/src/libandroid/input.c b/src/libandroid/input.c
 index 5d26815..a6ce4a1 100644
 --- a/src/libandroid/input.c
@@ -1199,11 +1225,112 @@ index 509e1cd..61ff30a 100644
  {
  	return 1;
  }
+diff --git a/src/libandroid/unsupported.c b/src/libandroid/unsupported.c
+new file mode 100644
+index 0000000..87a0d8f
+--- /dev/null
++++ b/src/libandroid/unsupported.c
+@@ -0,0 +1,75 @@
++/* Parts of the NDK that have nothing behind them here. They answer "not
++ * supported", as a phone without the hardware does, so that libraries which
++ * only ask (Firefox's libxul.so) can be linked. */
++#include <errno.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <sys/types.h>
++
++#define AMEDIA_ERROR_UNSUPPORTED -10002
++#define NOTHING(name) int name(void) { return AMEDIA_ERROR_UNSUPPORTED; }
++
++/* camera and video frames in hardware buffers */
++int AImageReader_new(int32_t width, int32_t height, int32_t format, int32_t images, void **reader)
++{
++	*reader = NULL;
++	return AMEDIA_ERROR_UNSUPPORTED;
++}
++
++int AImageReader_newWithUsage(int32_t width, int32_t height, int32_t format, uint64_t usage, int32_t images, void **reader)
++{
++	*reader = NULL;
++	return AMEDIA_ERROR_UNSUPPORTED;
++}
++
++void AImageReader_delete(void *reader) {}
++NOTHING(AImageReader_acquireLatestImage)
++NOTHING(AImageReader_acquireLatestImageAsync)
++NOTHING(AImageReader_acquireNextImage)
++NOTHING(AImageReader_acquireNextImageAsync)
++NOTHING(AImageReader_getWindow)
++NOTHING(AImageReader_setBufferRemovedListener)
++NOTHING(AImageReader_setImageListener)
++void AImage_delete(void *image) {}
++void AImage_deleteAsync(void *image, int fence) {}
++NOTHING(AImage_getHardwareBuffer)
++NOTHING(AImage_getTimestamp)
++NOTHING(AImage_getWidth)
++NOTHING(AImage_getHeight)
++NOTHING(AImage_getPlaneData)
++NOTHING(AImage_getPlaneRowStride)
++NOTHING(AImage_getPlanePixelStride)
++
++/* films with copy protection */
++bool AMediaDrm_isCryptoSchemeSupported(const uint8_t *uuid, const char *mime) { return false; }
++void *AMediaDrm_createByUUID(const uint8_t *uuid) { return NULL; }
++void AMediaDrm_release(void *drm) {}
++NOTHING(AMediaDrm_closeSession)
++NOTHING(AMediaDrm_getKeyRequest)
++NOTHING(AMediaDrm_getProvisionRequest)
++NOTHING(AMediaDrm_openSession)
++NOTHING(AMediaDrm_provideKeyResponse)
++NOTHING(AMediaDrm_provideProvisionResponse)
++NOTHING(AMediaDrm_setOnEventListener)
++NOTHING(AMediaDrm_setPropertyByteArray)
++NOTHING(AMediaDrm_setPropertyString)
++bool AMediaCrypto_isCryptoSchemeSupported(const uint8_t *uuid) { return false; }
++void *AMediaCrypto_new(const uint8_t *uuid, const void *data, size_t size) { return NULL; }
++void AMediaCrypto_delete(void *crypto) {}
++
++/* windows and buffers handed to another process */
++void *ANativeWindow_toSurface(void *env, void *window) { return NULL; }
++int AHardwareBuffer_sendHandleToUnixSocket(const void *buffer, int socket) { return -ENOSYS; }
++int AHardwareBuffer_recvHandleFromUnixSocket(int socket, void **buffer)
++{
++	*buffer = NULL;
++	return -ENOSYS;
++}
++
++/* libsync */
++int sync_merge(const char *name, int fd1, int fd2)
++{
++	errno = ENOTTY;
++	return -1;
++}
 diff --git a/src/main-executable/main.c b/src/main-executable/main.c
-index b2cc786..279e82b 100644
+index b2cc786..000f90d 100644
 --- a/src/main-executable/main.c
 +++ b/src/main-executable/main.c
-@@ -2760,6 +2760,12 @@ int main(int argc, char **argv)
+@@ -2111,6 +2111,19 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
+ 	put_framework_on_boot_class_path(dex_install_dir, api_impl_jar);
+ 	JNIEnv *env = create_vm(api_impl_jar, apk_classpath, framework_res_apk, test_runner_jar, api_impl_natives_dir, app_lib_dir, d->sdk_int, d->extra_jvm_options);
+ 
++	if (!d->sdk_int) {
++		/* the level Java has from the app's own minimum, for native code too: WhatsApp ends itself
++		 * when ro.build.version.sdk is lower */
++		jclass version_class = (*env)->FindClass(env, "android/os/Build$VERSION");
++		if (version_class) {
++			char level[12];
++			snprintf(level, sizeof(level), "%d", (*env)->GetStaticIntField(env, version_class, (*env)->GetStaticFieldID(env, version_class, "SDK_INT", "I")));
++			setenv("BIONIC_SDK_INT", level, 1);
++		} else {
++			(*env)->ExceptionClear(env);
++		}
++	}
++
+ 	free(app_lib_dir);
+ 
+ 	if (d->compile_only)
+@@ -2760,6 +2773,12 @@ int main(int argc, char **argv)
  	callback_data->install_ask = FALSE;
  	/* a copy: set_argv0 overwrites the command line once the app is known */
  	callback_data->prgname = g_strdup(argv[0]);
