@@ -278,11 +278,59 @@ static MANUAL: AtomicU32 = AtomicU32::new(u32::MAX);
 /// ... or, for a full screen, until the phone is held that way
 static UNTIL_HELD: AtomicBool = AtomicBool::new(false);
 
+/// Put the interface on `deg` at once, without the turn animation: used for
+/// the first frame at start and when the screen wakes up.
+fn snap(ui: &AppWindow, deg: u32) {
+    if NOW.with(|n| n.replace(deg)) == deg {
+        return;
+    }
+    #[cfg(feature = "device")]
+    i_slint_backend_linuxkms::set_runtime_rotation(deg);
+    let sh = ui.global::<Shell>();
+    sh.set_landscape(deg == 90 || deg == 270);
+    sh.set_rotating(false);
+    sh.set_rot_snap(false);
+    sh.set_rot_from(0.0);
+    sh.set_rot_scale(1.0);
+    ui.window().request_redraw();
+    eprintln!("rotate: screen at {deg}° (direct)");
+}
+
+/// At start: read the sensor once and set the first side before the first frame
+pub fn initial(ui: &AppWindow) {
+    let Some(dir) = accel_dir() else { return };
+    let m = mount_matrix(&dir);
+    let mounted = dir.join("in_mount_matrix").exists() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let (Some(rx), Some(ry), Some(rz)) = (read(&dir, "x"), read(&dir, "y"), read(&dir, "z")) else { return };
+    let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
+    let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
+    let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
+    let Some(o) = orientation(x, y, z, mounted) else { return };
+    WANTED.store(o, Ordering::Relaxed);
+    if allowed(ui) {
+        snap(ui, o);
+    }
+}
+
+/// The screen came back on: snap to the known side before the first frame
+pub fn on_wake(ui: &AppWindow) {
+    if !ui.global::<Sys>().get_auto_rotate() || !allowed(ui) {
+        return;
+    }
+    snap(ui, WANTED.load(Ordering::Relaxed));
+}
+
 /// Called often on the UI thread: follow the sensor when allowed
 fn tick() {
     let Some(ui) = ui_handle() else { return };
     let on = ui.global::<Sys>().get_auto_rotate();
-    SCREEN_ON.store(!ui.global::<Shell>().get_screen_off(), Ordering::Relaxed);
+    let off = ui.global::<Shell>().get_screen_off();
+    SCREEN_ON.store(!off, Ordering::Relaxed);
+    // While the screen is off keep the side it had: the next wake-up starts
+    // already horizontal instead of showing a vertical frame and turning.
+    if off {
+        return;
+    }
     let ok = allowed(&ui);
     let held = WANTED.load(Ordering::Relaxed);
     let mut manual = MANUAL.load(Ordering::Relaxed);

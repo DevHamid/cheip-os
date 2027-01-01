@@ -696,7 +696,29 @@ pub fn set_screen(on: bool) {
         notif_light(false);
     }
     if let Some(d) = backlight_dir() {
-        let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });
+        if on {
+            let _ = fs::write(d.join("bl_power"), "0");
+        } else {
+            // Short fade to black (about 120 ms) before switching the panel
+            // off: the backlight dims while the last frame is still shown.
+            let max = read_trim(d.join("max_brightness")).and_then(|m| m.parse::<i64>().ok()).unwrap_or(4095).max(1);
+            let cur = read_trim(d.join("brightness")).and_then(|b| b.parse::<i64>().ok()).unwrap_or(max).clamp(0, max);
+            if cur > 0 {
+                const STEPS: i64 = 12;
+                for i in 1..=STEPS {
+                    // ease-out: larger steps first, softer tail into black
+                    let t = i as f32 / STEPS as f32;
+                    let v = ((cur as f32) * (1.0 - t).powf(1.5)).round() as i64;
+                    let _ = fs::write(d.join("brightness"), v.max(0).to_string());
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+            let _ = fs::write(d.join("bl_power"), "4");
+            // Keep the chosen level for the next wake-up.
+            if cur > 0 {
+                let _ = fs::write(d.join("brightness"), cur.to_string());
+            }
+        }
     }
     set_key_lights(on);
 }

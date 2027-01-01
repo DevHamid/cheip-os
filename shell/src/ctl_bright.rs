@@ -14,7 +14,11 @@ thread_local! {
 }
 
 fn iio_dir() -> Option<std::path::PathBuf> {
-    std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).find(|p| p.join("in_illuminance_input").exists() || p.join("in_illuminance_raw").exists())
+    use std::sync::OnceLock;
+    static CACHED: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
+    CACHED.get_or_init(|| {
+        std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).find(|p| p.join("in_illuminance_input").exists() || p.join("in_illuminance_raw").exists())
+    }).clone()
 }
 
 /// Lux from IIO, else from iio-sensor-proxy (a DSP's light sensor)

@@ -292,6 +292,9 @@ export global Shell {
     in-out property <bool> gbar-pass: false;
     // Boot animation (off in the web demo screenshots)
     in-out property <bool> show-splash: true;
+    // Set by the Rust side after the first frame is on screen, so the
+    // animation never finishes while the GPU renderer is still starting
+    in-out property <bool> splash-go: false;
     in-out property <ScreenId> screen: ScreenId.lock;
     // Power key: screen black (AMOLED pixels off) and touches ignored
     in property <bool> screen-off: false;

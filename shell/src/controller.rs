@@ -555,6 +555,7 @@ pub fn wake_screen() {
     s.screen_off = false;
     crate::keys::touch_activity();
     ui.global::<Shell>().set_screen_off(false);
+    crate::ctl_rotate::on_wake(&ui);
     if s.live {
         sys::set_screen(true);
         std::thread::spawn(|| {
@@ -688,6 +689,35 @@ fn sys_set_volume(v: f32) {
                 return;
             }
             sys::set_volume(f32::from_bits(w));
+            done = w;
+        }
+    });
+}
+
+/// Set the backlight in the background: writing the sysfs backlight node
+/// (an I2C transaction on this tablet) on every slider step blocked the
+/// UI thread and made the brightness slider lag. Only the latest value is
+/// written, by one worker at a time.
+fn sys_set_brightness(v: f32) {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    static WANT: AtomicU32 = AtomicU32::new(0);
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    WANT.store(v.to_bits(), Ordering::Relaxed);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    crate::bg(|| {
+        let mut done = u32::MAX;
+        loop {
+            let w = WANT.load(Ordering::Relaxed);
+            if w == done {
+                BUSY.store(false, Ordering::SeqCst);
+                if WANT.load(Ordering::Relaxed) != done && !BUSY.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                return;
+            }
+            sys::set_brightness(f32::from_bits(w));
             done = w;
         }
     });
@@ -935,9 +965,13 @@ pub fn on_key(k: crate::keys::Key) {
             let g = ui.global::<Shell>();
             if s.screen_off {
                 g.set_controls_open(false);
+                g.set_controls_drag(0.0);
                 g.set_screen(ScreenId::Lock);
             }
             g.set_screen_off(s.screen_off);
+            if !s.screen_off {
+                crate::ctl_rotate::on_wake(&ui);
+            }
             g.set_power_menu(false);
             // the lock tick when the screen goes off; the unlock tick plays on
             // the real unlock (swipe or PIN), not when the screen wakes
@@ -3433,7 +3467,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_brightness_changed(with!(ui, st, |_ui, s, v| {
         if s.live {
-            sys::set_brightness(v);
+            sys_set_brightness(v);
         }
         drop(s);
         crate::ctl_bright::user_moved(v);
@@ -3454,7 +3488,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     sysg.on_reboot_now(with!(ui, st, |ui, s| {
         ui.global::<Shell>().set_powering("reboot".into());
         if s.live {
-            std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(1600));
+                sys::helper(&["power", "reboot"]);
+            });
         }
     }));
     #[cfg(feature = "native")]
@@ -4108,7 +4145,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 if let Some(ui) = ui_handle() {
                     ui.global::<Shell>().set_powering(how.into());
                 }
-                std::thread::spawn(move || { sys::helper(&["power", how]); });
+                std::thread::spawn(move || {
+                    // Leave time for the Cheip OS shutdown animation to show
+                    std::thread::sleep(std::time::Duration::from_millis(1600));
+                    sys::helper(&["power", how]);
+                });
             }
             "screenshot" => {
                 // Wait briefly for the dimmed power-menu overlay to clear before snapping.
@@ -4122,7 +4163,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
     });
     shell.on_unlock(with!(ui, st, |ui, _s| {
-        ui.global::<Shell>().set_screen(ScreenId::Home);
+        let g = ui.global::<Shell>();
+        g.set_controls_open(false);
+        g.set_controls_drag(0.0);
+        g.set_screen(ScreenId::Home);
         if ui.global::<Sys>().get_snd_lock() && ui.global::<Sys>().get_ringer() == 0 {
             play_system(crate::feedback::Sound::Unlock, 0.4);
         }
@@ -4513,6 +4557,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let rot = pf("autorotate").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_rotate(rot);
         if rot && s.live {
+            crate::ctl_rotate::initial(ui);
             crate::ctl_rotate::apply(ui, true);
         }
         let ab = pf("autobright").map(|v| v > 0.5).unwrap_or(false);
@@ -4528,7 +4573,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if let Some(b) = pf("brightness") {
             sysg.set_brightness(b);
             if s.live {
-                sys::set_brightness(b);
+                sys_set_brightness(b);
             }
         }
         let saved: Vec<(String, bool)> = ["dnd", "bt", "dati", "airplane", "gps"]

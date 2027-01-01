@@ -5,7 +5,8 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
@@ -363,15 +364,31 @@ pub fn start(ui: &AppWindow) {
     }
     // Frame pacing: the compositor hears that a frame was drawn right after
     // the renderer drew it. Renderers without notifiers (software) answer at
-    // once as before
+    // once as before. The same notifier starts the Cheip OS boot animation
+    // after the first real frame, so the GPU renderer's startup does not eat it.
+    let splash_weak = ui.as_weak();
+    let first_frame = Arc::new(AtomicBool::new(false));
     let installed = ui
         .window()
-        .set_rendering_notifier(|state, _| {
-            if matches!(state, slint::RenderingState::AfterRendering) && PRESENT_PENDING.with(|p| p.replace(false)) {
-                presented();
+        .set_rendering_notifier(move |state, _| {
+            if matches!(state, slint::RenderingState::AfterRendering) {
+                if !first_frame.swap(true, Ordering::Relaxed) {
+                    let w = splash_weak.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = w.upgrade() {
+                            ui.global::<Shell>().set_splash_go(true);
+                        }
+                    });
+                }
+                if PRESENT_PENDING.with(|p| p.replace(false)) {
+                    presented();
+                }
             }
         })
         .is_ok();
+    if !installed {
+        ui.global::<Shell>().set_splash_go(true);
+    }
     PACED.store(installed, Ordering::Relaxed);
     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
         *s = Some(h.socket.clone());
