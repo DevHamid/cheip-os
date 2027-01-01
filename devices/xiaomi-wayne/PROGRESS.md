@@ -4,6 +4,41 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — wifi MAC: no per-unit board MAC in the shared DT; taken from the phone at start
+
+Maintainer review on PR #407 (comment 8274255262): `kernel/0025` put this
+phone's own board MAC (`94:87:e0:43:64:e3`) in the shared `&wifi` node, so
+every Mi 6X would get the same address, and the three
+`sdm660-mainline-research*.zip` archives were still in the diff.
+
+- **Removed:** `kernel/0025-arm64-dts-qcom-xiaomi-wayne-add-wifi-board-mac.patch`
+  (no DT value at all now) and the three research zips. The later DTS patch
+  (0027) still applies with an offset: its hunk context does not include the
+  removed `&wifi` lines.
+- **Added:** `wayne-wifi-mac.sh` + `wayne-wifi-mac.start` (installed to
+  `/usr/libexec/wayne-wifi-mac.sh` and `/etc/local.d/wayne-wifi-mac.start`,
+  APKBUILD sources + sha512sums + install updated). At start it:
+  1. uses `/var/lib/cheip/wlan-mac` if present (cached value);
+  2. else asks the modem for the unit's factory board MAC
+     (`qmicli -d qrtr://0 --dms-get-mac-address=wlan`, 8 s timeout) and
+     caches it;
+  3. else derives a locally-administered address from the eMMC serial +
+     `/etc/machine-id` chars 5-8 (wayne-bt-addr.sh uses chars 1-4, so the
+     two radios never share an address). This one is not the factory MAC.
+  It applies `ip link set dev wlan0 address <mac>`. mac80211 answers EBUSY
+  while the netdev is administratively up, so on failure it does
+  down → set → up **only when carrier is 0**; a connected link is never
+  brought down (WCN3990 one down/up after association is unrecoverable).
+- **Verified live on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648),
+  2027-01-01:** `qmicli --dms-get-mac-address=wlan` → `94:87:E0:43:64:E3`;
+  script cached it, `ip link show wlan0` read back
+  `94:87:e0:43:64:e3` (was a random address); after the down/up
+  `iw dev wlan0 scan` (root) listed 12 SSIDs and the AP list included the
+  home networks. Derived fallback also exercised earlier the same day:
+  `0a:84:40:2d:d0:c9` from serial `0x0884402d` + machine-id chars 5-8.
+- **Not yet verified:** a full boot with the package installed (the hook was
+  run on the live phone by hand; next CI image carries it).
+
 ## 2026-12-31 — wifi: root cause of the random MAC is a missing local-mac-address; fix is kernel-side (not yet flashed)
 
 Read-only audit on the live phone (`kernel #3`, `wlan0` `addr_assign_type=3`,

@@ -93,6 +93,8 @@ source="deviceinfo
 	wayne-bt-profile.start
 	ucm2/Xiaomi/wayne/wayne.conf
 	ucm2/Xiaomi/wayne/HiFi.conf
+	wayne-wifi-mac.sh
+	wayne-wifi-mac.start
 	wayne-wifi-nm.sh
 	wayne-wifi-nm.start
 	shell.env
@@ -140,6 +142,8 @@ a4095adceebdbb23902c67ec9a4b100cbdfab0d367778c6f5c6aedadad88081dedac29f2d9984468
 b26c08c805e934e5ad9fe029951539d71d91b5ce0f0a183203435d0d852e993ca83c836d4ce285eb27e547dfb8054ee687dc29c23f2862e9e08de823efe0bbbe  wayne-bt-addr.start
 51560ee91a1f69bf0e0b74d254ac07b89310d8efe252d09af1f649dac0455ae8308a885625935851b63dfba5e390b063c11da0b17e5268e7457cbbb7633f45bd  wayne-bt-profile.sh
 012e7a3d2d2d4c971f5fabc1059bd0deba99b43864107c35280c24f9e22ed2dff2df012e30b297eac495cd0a448b484ffb785f5876b29440c7acff7bed1fc72f  wayne-bt-profile.start
+429ace6757dd729413b8f2dd55031b7d307cca158a46666ab793c2ef190638a003aa367c5de17920ecddae4ce246a206d591eab95810b49069cf0f775bb65665  wayne-wifi-mac.sh
+9eb9d861fcfa646b23309976956dfdb69be181d17445dd2a51cc6e7c05e310b5b285e278592a2d765d6f01482afe5e58473f55f3927a4c989892143007b695de  wayne-wifi-mac.start
 9f916122114cd28919dc5abe21452cad85a91b704c00a2b7794495005876ee9d71dd74624c0bb1bcf4eed1ce254fd9f4d0748b060f3766ec4c0e6397d30f4953  wayne-wifi-nm.sh
 63d5d8c554a220749ab02f78801196d760f16666e7d1231342fa109a46d83d96a69333d979bfab9b443da48d800b33c52467c3490514995f8f617bb08e343552  wayne-wifi-nm.start
 199ca05a26d777a761c729889100c3d710061a00cd32b0252cfa30185df4757a19c73949077b62782b0a8467e18b6b2322e483fa56c596d3017d0056fa0c6b38  shell.env
@@ -306,6 +310,13 @@ package() {
 		"$pkgdir"/usr/libexec/wayne-bt-profile.sh
 	install -Dm755 "$srcdir"/wayne-bt-profile.start \
 		"$pkgdir"/etc/local.d/wayne-bt-profile.start
+	# Give wlan0 a stable per-unit MAC: read from the modem when it answers
+	# (the phone's own board MAC), else derived from the serial. No per-unit
+	# value in the shared device tree.
+	install -Dm755 "$srcdir"/wayne-wifi-mac.sh \
+		"$pkgdir"/usr/libexec/wayne-wifi-mac.sh
+	install -Dm755 "$srcdir"/wayne-wifi-mac.start \
+		"$pkgdir"/etc/local.d/wayne-wifi-mac.start
 	# One owner for wlan0: NetworkManager gets the credentials the standalone
 	# supplicant was using, and the supplicant stops holding the device.
 	install -Dm755 "$srcdir"/wayne-wifi-nm.sh \

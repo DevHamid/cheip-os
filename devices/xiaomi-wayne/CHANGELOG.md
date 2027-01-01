@@ -4,6 +4,19 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 1 January 2027 - Wi-Fi: the start script gives the phone its own address, without writing one address into the software for every phone
+
+- The Wi-Fi address used to be copied into the shared device tree — one
+  phone's address (`94:87:e0:...`) for every Mi 6X. That is gone: nothing in
+  the shared image now names a single phone's address.
+- Instead, a small start helper asks the phone's own modem for its factory
+  Wi-Fi address and remembers it; if the modem does not answer yet, it makes
+  a stable address from the phone's serial number (different from the
+  Bluetooth one). It was run on the phone today: the Wi-Fi address read back
+  as `94:87:e0:43:64:e3` and a scan still found the nearby networks.
+- The three large research zip files are also out of the change, so the
+  review can read the diff.
+
 ## 31 December 2026 - Wi-Fi: the phone was getting a new MAC address on every boot; the fix is in
 
 `wlan0` was showing a different MAC address every time the phone started
