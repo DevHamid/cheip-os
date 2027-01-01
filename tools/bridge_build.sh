@@ -47,7 +47,7 @@ for p in bionic_translation art_standalone libopensles-standalone android-transl
 		[ $p != android-translation-layer ] || java17
 		mkdir -p /tmp/one && rm -rf /tmp/one/*
 		if ! REPODEST=/tmp/one abuild -F -r > /out/$A/$p.log 2>&1; then
-			grep -nE "error:|Error |ERROR|undefined|FAILED|not found" /out/$A/$p.log | head -n 40
+			grep -nE "error:|Error |ERROR|undefined reference|multiple definition|FAILED|not found" /out/$A/$p.log | head -n 40
 			tail -n 60 /out/$A/$p.log
 			exit 1
 		fi

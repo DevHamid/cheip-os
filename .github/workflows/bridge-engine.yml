@@ -91,6 +91,7 @@ jobs:
     if: github.repository == 'cheipstudio-cmyk/cheip-os'
     strategy:
       max-parallel: 1
+      fail-fast: true
       matrix:
         arch: [armv7]
         platform: [linux/arm/v7]

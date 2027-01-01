@@ -922,6 +922,30 @@ index 0000000..1eb2d58
 +	fn_(c, a, b);
 +}
 +#endif
+diff --git a/libc/libc.c b/libc/libc.c
+index 112daec..846916c 100644
+--- a/libc/libc.c
++++ b/libc/libc.c
+@@ -351,15 +351,18 @@ int bionic_sigaction(int sig, const struct bionic_sigaction *restrict act, struc
+ 	return ret;
+ }
+ 
++/* 32-bit ARM: in libc-softfp.c */
++#if !(defined(__arm__) && defined(__ARM_PCS_VFP))
+ int bionic___isfinitef(float f)
+ {
+ 	return isfinite(f);
+ }
+ 
+-int bionic___isfinite(float f)
++int bionic___isfinite(double f)
+ {
+ 	return isfinite(f);
+ }
++#endif
+ 
+ void bionic___assert2(const char *file, int line, const char *function, const char *failed_expression)
+ {
 diff --git a/linker/linker.c b/linker/linker.c
 index 1307b91..d7f6b06 100644
 --- a/linker/linker.c
