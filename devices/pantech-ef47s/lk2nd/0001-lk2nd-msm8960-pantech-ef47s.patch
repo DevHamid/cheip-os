@@ -1,0 +1,106 @@
+diff --git a/lk2nd/device/dts/msm8960/bundle.dts b/lk2nd/device/dts/msm8960/bundle.dts
+index 4544675..2682ac2 100644
+--- a/lk2nd/device/dts/msm8960/bundle.dts
++++ b/lk2nd/device/dts/msm8960/bundle.dts
+@@ -251,4 +251,24 @@
+ 		lk2nd,dtb-files = "msm8960-sony-huashan";
+ 		lk2nd,match-bootloader = "s1";
+ 	};
++	pantech-ef47s {
++		model = "Pantech Sky Vega Racer 2 (IM-A830S)";
++		compatible = "pantech,ef47s";
++		lk2nd,match-cmdline = "*lk2nd*";
++		lk2nd,dtb-files = "qcom-msm8960-pantech-ef47s";
++		lk2nd,single-key-navigation;
++
++		gpio-keys {
++			compatible = "gpio-keys";
++
++			volume-up {
++				lk2nd,code = <KEY_VOLUMEUP>;
++				gpios = <&pmic 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
++			volume-down {
++				lk2nd,code = <KEY_VOLUMEDOWN>;
++				gpios = <&pmic 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
++		};
++	};
+ };
+diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
+index 28ab377..18b1066 100644
+--- a/lk2nd/device/menu/menu.c
++++ b/lk2nd/device/menu/menu.c
+@@ -99,6 +99,11 @@ static uint16_t wait_key(void)
+ 	while (!(keycode = lk2nd_boot_pressed_key()))
+ 		thread_sleep(1);
+ 
++#ifdef CHEIP_FASTBOOT_WINDOW
++	extern volatile int cheip_fastboot_seen;
++	cheip_fastboot_seen = 1;
++#endif
++
+ 	press_start = current_time();
+ 
+ 	while (lk2nd_keys_pressed(keycode)) {
+@@ -109,7 +114,7 @@ static uint16_t wait_key(void)
+ 			return KEY_POWER;
+ 	}
+ 
+-	if (lk2nd_dev.single_key)
++	if (lk2nd_dev.single_key && keycode != KEY_VOLUMEUP && keycode != KEY_VOLUMEDOWN)
+ 		keycode = KEY_VOLUMEDOWN;
+ 
+ 	/* A small debounce delay */
+diff --git a/lk2nd/project/base.mk b/lk2nd/project/base.mk
+index 1e3eaf1..8433e08 100644
+--- a/lk2nd/project/base.mk
++++ b/lk2nd/project/base.mk
+@@ -80,3 +80,7 @@ include $(if $(filter msm8660 msm8960, $(TARGET)), lk2nd/project/msm8x60-late.mk
+ ifeq ($(EMMC_BOOT), 1)
+ MODULES += lk2nd/boot
+ endif
++
++ifneq ($(CHEIP_FASTBOOT_WINDOW),)
++DEFINES += CHEIP_FASTBOOT_WINDOW=$(CHEIP_FASTBOOT_WINDOW)
++endif
+diff --git a/target/msm8960/atags.c b/target/msm8960/atags.c
+index 8ac045c..f50635f 100644
+--- a/target/msm8960/atags.c
++++ b/target/msm8960/atags.c
+@@ -246,5 +246,5 @@ void *target_get_scratch_address(void)
+ 
+ unsigned target_get_max_flash_size(void)
+ {
+-	return (SIZE_768M);
++	return (0x0fe00000); /* EF47S safe RAM bank 0x90000000-0x9fdfffff -> ramoops @ 0x9fd80000 */
+ }
+diff --git a/target/msm8960/init.c b/target/msm8960/init.c
+index 9df721e..3ca6629 100644
+--- a/target/msm8960/init.c
++++ b/target/msm8960/init.c
+@@ -143,6 +143,24 @@ void target_init(void)
+ 	default:
+ 		dprintf(CRITICAL,"Keyboard is not supported for platform: %d\n",platform_id);
+ 	};
++#else
++	/*
++	 * Ground PM8921 keypad matrix row 0 (PM_GPIO(9)) so volume keys on
++	 * PM_GPIO(1)/PM_GPIO(2) (e.g. Pantech IM-A830S / ef47s) pull low.
++	 */
++	{
++		struct pm8921_gpio kp_row0 = {
++			.direction = PM_GPIO_DIR_OUT,
++			.output_buffer = 0,
++			.output_value = 0,
++			.pull = PM_GPIO_PULL_NO,
++			.vin_sel = 2,
++			.out_strength = PM_GPIO_STRENGTH_HIGH,
++			.function = PM_GPIO_FUNC_NORMAL,
++			.inv_int_pol = 0,
++		};
++		pm8921_gpio_config(PM_GPIO(9), &kp_row0);
++	}
+ #endif
+ 
+ 	if ((platform_id == MSM8960) || (platform_id == MSM8960AB) ||
