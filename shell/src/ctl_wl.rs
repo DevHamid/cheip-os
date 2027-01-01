@@ -954,6 +954,13 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         c.env("ATL_DISABLE_WINDOW_DECORATIONS", "1").env("ATL_NAVIGATION", "buttons").env("GSK_RENDERER", "cairo");
         // in the phone's language (Ydnerr, #579)
         c.env("ATL_APP_LANGUAGE", crate::i18n::current());
+        if let Some((_, own)) = homes(app) {
+            crate::bridge::tidy(&own);
+            // it did not open the usual way once (below): all by the CPU
+            if own.join(SAFE).exists() {
+                c.env("GDK_DISABLE", "gl,vulkan").env("LIBGL_ALWAYS_SOFTWARE", "1").env_remove("CHEIP_WL_GPU");
+            }
+        }
     }
     // A Cheip app of its own draws through the compositor: the shell's own
     // screen settings (SLINT_BACKEND=linuxkms...) made it quit at once, which
@@ -982,11 +989,15 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
             let app_s = app.to_string();
             std::thread::spawn(move || {
                 let t = std::time::Instant::now();
-                let quick = match child.wait() {
-                    Ok(_) => t.elapsed() < std::time::Duration::from_secs(30),
-                    Err(_) => false,
-                };
+                let end = child.wait();
+                let quick = end.is_ok() && t.elapsed() < std::time::Duration::from_secs(30);
+                // (an app we closed is no longer in the list)
+                let ours = app_pids().iter().any(|(_, p)| *p == child.id());
                 forget_ended(child.id());
+                if ours && crate::bridge::is(&app_s) && end.is_ok_and(|s| !s.success()) {
+                    android_ended(app_s, quick);
+                    return;
+                }
                 if quick {
                     eprintln!("wayland: {app_s} closed at start");
                     let _ = slint::invoke_from_event_loop(move || {
@@ -1019,6 +1030,48 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
             eprintln!("wayland: {prog}: {e}");
         }
     }
+}
+
+/// In an Android app's own home: it is drawn by the CPU alone
+const SAFE: &str = ".cheip-safe";
+
+/// An Android app ended with an error. When it never opened it gets a second
+/// try from a clean start, with nothing of the GPU; when that fails too, what
+/// it wrote goes to Downloads, where it can be read and sent
+fn android_ended(app: String, quick: bool) {
+    let _ = slint::invoke_from_event_loop(move || {
+        let Some(ui) = crate::controller::ui_handle() else { return };
+        let g = ui.global::<Shell>();
+        let opened = WL.with(|w| w.borrow().windows.contains_key(&app));
+        let front = g.get_app_open() && g.get_app_id().as_str() == app;
+        eprintln!("wayland: {app} ended with an error (window: {opened})");
+        if opened && !quick {
+            return;
+        }
+        let Some((home, own)) = homes(&app) else { return };
+        let safe = own.join(SAFE);
+        if front && !safe.exists() {
+            let _ = std::fs::copy(app_log(&app), own.join("first-try.txt"));
+            let _ = std::fs::remove_dir_all(own.join(".cache/art"));
+            if std::fs::write(&safe, "").is_ok() {
+                WL.with(|w| { w.borrow_mut().windows.remove(&app); });
+                open(&ui, &app);
+                return;
+            }
+        }
+        let _ = std::fs::remove_file(&safe);
+        let name = crate::bridge::name(&app).unwrap_or_else(|| app.clone());
+        let file = format!("{}.log.txt", app.trim_start_matches("linux.bridge."));
+        let mut text = std::fs::read_to_string(own.join("first-try.txt")).unwrap_or_default();
+        text.push_str("\n== second try, without the GPU\n");
+        text.push_str(&String::from_utf8_lossy(&std::fs::read(app_log(&app)).unwrap_or_default()));
+        let _ = std::fs::create_dir_all(home.join("Downloads"));
+        let _ = std::fs::write(home.join("Downloads").join(&file), text);
+        crate::controller::toast(&ui, &crate::i18n::trf("%1 closed by itself. The reason is in Files > Downloads, %2", &[&name, &file]));
+        if front {
+            g.invoke_close_app();
+        }
+    });
 }
 
 /// Close an outside app for real (from the recent apps): its processes are

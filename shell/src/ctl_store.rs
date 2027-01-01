@@ -689,13 +689,29 @@ fn install_blocking(app: App) {
             with_ui(|ui| ui.global::<StoreG>().set_state(tr("Download failed, try again").into()));
             return;
         }
-        if !crate::bridge::on() {
-            // the first Android app brings what they all need
-            let text = tr("Getting the phone ready for Android apps…");
-            set_busy(&id, Some((text.clone(), 0.75)));
-            note(&text, Some(0.75));
-        }
-        let res = crate::bridge::ensure().and_then(|_| {
+        let ready = std::sync::atomic::AtomicBool::new(false);
+        let res = std::thread::scope(|th| {
+            if !crate::bridge::on() || crate::bridge::stale() {
+                // the first Android app brings what they all need, and so does
+                // the first one after an update of it
+                th.spawn(|| {
+                    let text = tr("Getting the phone ready for Android apps…");
+                    let (mut top, mut said) = (0.0f32, -1.0f32);
+                    while !ready.load(std::sync::atomic::Ordering::Relaxed) {
+                        top = top.max(crate::bridge::progress());
+                        if top > said + 0.02 {
+                            said = top;
+                            set_busy(&id, Some((text.clone(), 0.7 + top * 0.22)));
+                            note(&text, Some(0.7 + top * 0.22));
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    }
+                });
+            }
+            let r = crate::bridge::ensure();
+            ready.store(true, std::sync::atomic::Ordering::Relaxed);
+            r
+        }).and_then(|_| {
             let verb = tr(if updating { "Updating…" } else { "Installing…" });
             set_busy(&id, Some((verb.clone(), 0.95)));
             note(&verb, Some(0.95));

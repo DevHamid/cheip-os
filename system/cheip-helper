@@ -372,7 +372,16 @@ case "${1:-}" in
 				sed -i '/^@cheip-bridge /d' $F
 				rm -rf $C && mkdir -p $C
 				ok=1
-				while read -r sum name; do
+				# the Android base, compiled once and shared: without it each
+				# app made its own, half a minute and 68 MB at its first start
+				bridge_base() {
+					rm -rf /usr/lib/java/dex/art/oat
+					for t in $C/*.tar.xz; do
+						[ -f "$t" ] || continue
+						mkdir -p /usr/lib/java/dex/art/oat && xz -dc "$t" | tar -x -C /usr/lib/java/dex/art/oat >> $L 2>&1 || { rm -rf /usr/lib/java/dex/art/oat; return 1; }
+					done
+				}
+				while read -r sum name size; do
 					case "$name" in ''|*[!A-Za-z0-9._+-]*) ok=0; break ;; esac
 					for try in 1 2 3; do
 						wget -q -T 30 -O "$C/$name" "https://github.com/cheipstudio-cmyk/cheip-os/releases/download/bridge-engine/$name" 2>>$L
@@ -385,7 +394,7 @@ case "${1:-}" in
 					for try in 1 2 3; do
 						# untrusted for apk only: every file was just checked
 						# against the list this signed build brought
-						nice -n 10 apk add --allow-untrusted $C/*.apk >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && { cp "$B" /var/lib/cheip/bridge.list; rm -rf $C; exit 0; }
+						nice -n 10 apk add --allow-untrusted $C/*.apk >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && bridge_base && { cp "$B" /var/lib/cheip/bridge.list; rm -rf $C; exit 0; }
 						apk update >> $L 2>&1
 						sleep 5
 					done
@@ -398,7 +407,7 @@ case "${1:-}" in
 			del)
 				apk del android-translation-layer art_standalone bionic_translation libopensles-standalone >> $L 2>&1
 				sed -i '/^@cheip-bridge /d' $F
-				rm -f /var/lib/cheip/bridge.list
+				rm -rf /var/lib/cheip/bridge.list /usr/lib/java/dex/art/oat
 				;;
 			*) echo "uso: bridge add|del" >&2; exit 2 ;;
 		esac
