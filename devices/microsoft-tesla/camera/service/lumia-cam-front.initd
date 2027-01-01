@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# lumia-cam: front camera of the Lumia 830; the rear camera's service brings up the drivers. Remove everything: /usr/local/lib/lumia-cam/undo.sh
+name="Lumia 830 front camera"
+supervisor=supervise-daemon
+command=/usr/local/lib/lumia-cam/lumia-cam
+command_args=front
+output_log=/var/log/lumia-cam-front.log
+error_log=/var/log/lumia-cam-front.log
+respawn_delay=10
+respawn_max=4
+respawn_period=900
+retry="TERM/12/KILL/5"
+
+depend() {
+	need localmount
+	after cheip-shell cheip-firmware bluealsa udev lumia-cam
+}
+
+start_pre() {
+	# keep the log small: only the last start is interesting
+	: > /var/log/lumia-cam-front.log
+}

@@ -252,7 +252,7 @@ export component FilesApp inherits Rectangle {
             Thumb {
                 x: e.selected ? 8px : 0px; y: self.x;
                 width: parent.width - 2 * self.x; height: self.width; item: e; radius: e.selected ? 16px : 10px;
-                animate x, radius { duration: 200ms; easing: Theme.ease; }
+                animate x, radius { duration: 200ms * Theme.pace; easing: Theme.ease; }
             }
             if e.selected: Rectangle {
                 x: 6px; y: 6px; width: 26px; height: 26px; border-radius: 13px; background: Theme.primary;
@@ -283,7 +283,7 @@ export component FilesApp inherits Rectangle {
                 x: e.selected ? 8px : 0px; y: self.x;
                 width: parent.width - 2 * self.x; height: root.cell2 * 9 / 16 - 2 * self.x;
                 item: e; radius: e.selected ? 16px : 12px;
-                animate x, radius { duration: 200ms; easing: Theme.ease; }
+                animate x, radius { duration: 200ms * Theme.pace; easing: Theme.ease; }
             }
             Rectangle {
                 x: (parent.width - 36px) / 2; y: (root.cell2 * 9 / 16 - 36px) / 2; width: 36px; height: 36px; border-radius: 18px; background: #000000a0;
@@ -349,13 +349,16 @@ export component FilesApp inherits Rectangle {
                 { label: @tr("Copy"), icon: Icons.copy, on: true },
                 { label: @tr("Move"), icon: Icons.forward, on: true },
                 { label: @tr("Rename"), icon: Icons.edit, on: Files.sel-count == 1 },
+                { label: @tr("Share"), icon: Icons.share, on: true },
                 { label: @tr("Delete"), icon: Icons.trash, on: true },
             ]: Rectangle {
+                // equal, until a language has a longer word
+                preferred-width: max(60px, word.preferred-width + 4px);
                 opacity: a.on ? 1 : 0.38;
                 border-radius: 20px;
                 background: ata.pressed && a.on ? Theme.state-pressed : transparent;
-                Icon { y: 10px; d: a.icon; size: 22px; tint: i == 3 ? Theme.error : Theme.on-surface; }
-                Text {
+                Icon { y: 10px; d: a.icon; size: 22px; tint: i == 4 ? Theme.error : Theme.on-surface; }
+                word := Text {
                     y: 38px; width: parent.width - 4px; horizontal-alignment: center; overflow: elide;
                     text: a.label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; font-weight: 600;
                 }
@@ -365,7 +368,8 @@ export component FilesApp inherits Rectangle {
                         if (i == 0) { Files.clip("copy"); }
                         if (i == 1) { Files.clip("move"); }
                         if (i == 2) { root.renaming = true; }
-                        if (i == 3) { root.confirm = true; }
+                        if (i == 3) { Files.share-selected(); }
+                        if (i == 4) { root.confirm = true; }
                     }
                 }
             }
@@ -543,7 +547,7 @@ export component FilesApp inherits Rectangle {
             self.clamp-pan();
         }
         property <bool> hands-on;
-        animate zoom, pan-x, pan-y { duration: self.hands-on ? 0ms : 200ms; easing: Theme.decel; }
+        animate zoom, pan-x, pan-y { duration: self.hands-on ? 0ms : 200ms * Theme.pace; easing: Theme.decel; }
 
         // Contenuto
         if Files.viewer == "image" || Files.viewer == "video" || Files.viewer == "pdf": Image {
@@ -637,8 +641,12 @@ export component FilesApp inherits Rectangle {
                 x: parent.width - 52px - pos-t.width - 8px; y: 30px; icon: Icons.rotate; outlined: false;
                 clicked => { Shell.rotate-screen(); }
             }
+            RoundButton {
+                x: parent.width - 100px - pos-t.width - 8px; y: 30px; icon: Icons.share; outlined: false;
+                clicked => { Files.share-viewer(); }
+            }
             Text {
-                x: 56px; y: 30px; height: 44px; width: parent.width - 196px;
+                x: 56px; y: 30px; height: 44px; width: parent.width - 172px - pos-t.width;
                 text: Files.viewer-title; color: Files.viewer == "text" ? Theme.text : #ffffff; font-family: Theme.body; font-size: 15px; font-weight: 600;
                 vertical-alignment: center; overflow: elide;
             }

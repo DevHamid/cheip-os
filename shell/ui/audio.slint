@@ -15,14 +15,25 @@ component Art inherits Rectangle {
 
 component Row inherits Rectangle {
     in property <MediaRow> item;
+    // a star at the end of the row (radio stations)
+    in property <bool> starrable;
+    in property <bool> starred;
     callback clicked();
+    callback star();
     height: 72px;
     background: ta.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
     Art { x: 20px; y: 10px; item: root.item; }
-    Text { x: 86px; y: 14px; width: parent.width - 140px; text: root.item.title; color: root.item.playing ? Theme.primary : Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: root.item.playing ? 600 : 400; overflow: elide; }
-    Text { x: 86px; y: 38px; width: parent.width - 140px; text: root.item.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
-    if root.item.playing: Icon { x: parent.width - 44px; d: Audio.playing && Audio.own ? Icons.music-f : Icons.pause; size: 22px; tint: Theme.primary; }
+    Text { x: 86px; y: 14px; width: parent.width - (root.starrable ? 180px : 140px); text: root.item.title; color: root.item.playing ? Theme.primary : Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: root.item.playing ? 600 : 400; overflow: elide; }
+    Text { x: 86px; y: 38px; width: parent.width - (root.starrable ? 180px : 140px); text: root.item.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+    if root.item.playing: Icon { x: parent.width - (root.starrable ? 84px : 44px); d: Audio.playing && Audio.own ? Icons.music-f : Icons.pause; size: 22px; tint: Theme.primary; }
     ta := TouchArea { clicked => { root.clicked(); } }
+    if root.starrable: Rectangle {
+        x: parent.width - 56px; y: 12px; width: 48px; height: 48px; border-radius: 24px;
+        accessible-role: button; accessible-label: @tr("Favorite");
+        background: fav.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+        Icon { d: root.starred ? Icons.star-f : Icons.star; size: 22px; tint: root.starred ? Theme.primary : Theme.on-surface-variant; }
+        fav := TouchArea { clicked => { root.star(); } }
+    }
 }
 
 // The bar under the list while something plays
@@ -105,7 +116,7 @@ export component NowFull inherits Rectangle {
         Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: pv.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
             Icon { d: Icons.prev; size: 28px; tint: Theme.on-surface; } pv := TouchArea { clicked => { Audio.prev(); } } }
         Rectangle { width: 88px; height: 88px; border-radius: Audio.playing ? 28px : 44px; background: bp.pressed ? Theme.primary.darker(0.15) : Theme.primary;
-            animate border-radius { duration: 350ms; easing: spring(0.3); }
+            animate border-radius { duration: 350ms * Theme.pace; easing: spring(0.3); }
             Icon { d: Audio.playing ? Icons.pause : Icons.play; size: 40px; tint: Theme.on-primary; } bp := TouchArea { clicked => { Audio.toggle(); } } }
         Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: nn.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
             Icon { d: Icons.next; size: 28px; tint: Theme.on-surface; } nn := TouchArea { clicked => { Audio.next(); } } }
@@ -159,7 +170,7 @@ export component MusicApp inherits Rectangle {
         Rectangle {
             x: (parent.width - 170px) / 2; y: 372px; width: 170px; height: 52px; border-radius: lg.pressed ? 18px : 26px;
             background: lg.pressed ? Theme.primary.darker(0.1) : Theme.primary;
-            animate border-radius { duration: 200ms; easing: spring(0.4); }
+            animate border-radius { duration: 200ms * Theme.pace; easing: spring(0.4); }
             HorizontalLayout { alignment: center; spacing: 8px;
                 Icon { d: Icons.refresh; size: 20px; tint: Theme.on-primary; y: 16px; }
                 Text { text: @tr("Look again"); color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; vertical-alignment: center; } }
@@ -205,10 +216,19 @@ export component RadioApp inherits Rectangle {
     }
     if root.wide: Tab { x: 12px; y: 148px; width: root.lx - 24px; height: 48px; label: @tr("Radio stations"); on: Radio.tab == 0; clicked => { Radio.pod-open = false; Radio.tab = 0; Radio.load(); } }
     if root.wide: Tab { x: 12px; y: 200px; width: root.lx - 24px; height: 48px; label: @tr("Podcasts"); on: Radio.tab == 1; clicked => { Radio.pod-open = false; Radio.tab = 1; Radio.load(); } }
-    Field {
+    find := Field {
         x: 16px; y: root.wide ? 88px : 144px; width: (root.wide ? root.lx : parent.width) - 32px; height: 48px;
         placeholder: Radio.tab == 0 ? @tr("Search stations") : @tr("Search podcasts");
         accepted(t) => { Radio.search(t); }
+        edited(t) => { if (t == "" && Radio.tab == 0 && Radio.searching) { Radio.search(""); } }
+    }
+    // back from a search to the list with the favourites
+    if Radio.tab == 0 && Radio.searching: Rectangle {
+        x: find.x + find.width - 48px; y: find.y; width: 48px; height: 48px; border-radius: 24px;
+        accessible-role: button; accessible-label: @tr("Close");
+        background: clear.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+        Icon { d: Icons.close; size: 20px; tint: Theme.on-surface-variant; }
+        clear := TouchArea { clicked => { find.text = ""; Radio.search(""); } }
     }
     if Radio.error != "": Text { x: root.lx + 24px; y: root.wide ? 44px : 206px; width: root.cw - 48px; height: root.wide ? 48px : 40px; overflow: elide; text: Radio.error; color: Theme.error; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     if Radio.loading: CheipLoader { x: root.lx + (root.cw - 48px) / 2; y: root.wide ? 120px : 260px; size: 48px; }
@@ -221,6 +241,9 @@ export component RadioApp inherits Rectangle {
         viewport-height: root.list.length * 72px + 12px;
         for r[i] in root.list: Row {
             y: i * 72px; width: parent.width; item: r;
+            starrable: Radio.tab == 0;
+            starred: Radio.tab == 0 && Radio.favorites[i];
+            star => { Radio.toggle-favorite(i); }
             clicked => { if (Radio.tab == 0) { Radio.play-station(i); } else { Radio.open-pod(i); } }
         }
     }

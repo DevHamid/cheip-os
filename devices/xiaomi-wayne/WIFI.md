@@ -154,6 +154,14 @@ BDF problem.
 Read-only probe, no writes to the device:
 `/opt/data/cheip-os-work/t_a4a09514/wifi-probe.sh`.
 
+- **2027-01-01 - stable wlan0 MAC at start (`wayne-wifi-mac.sh`).** PR #407
+  merged upstream; kernel 0025 (hardcoded DT MAC) and the research zips are
+  removed. The boot helper reads the factory board MAC from the modem
+  (`qmicli --dms-get-mac-address=wlan`, cached in `/var/lib/cheip/wlan-mac`)
+  and falls back to a serial-derived locally-administered address; live on
+  `884402d` wlan0 read back `94:87:e0:43:64:e3` and `iw scan` still saw 12
+  SSIDs after the down/up.
+
 - **2026-12-21 - Wi-Fi live probe (serial 884402d): works at boot, one-shot init.**
   `ath10k_snoc 18800000.wifi` loads wcn3990 hw1.0 firmware (api 5), associates to
   the owner's AP and obtains a DHCP lease; `iw` shows wlan0 UP with a default

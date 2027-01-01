@@ -19,7 +19,7 @@ component ThreadItem inherits Rectangle {
     border-bottom-left-radius: root.last ? 28px : 6px;
     border-bottom-right-radius: root.last ? 28px : 6px;
     background: root.t.selected ? Theme.secondary-container : ta.pressed ? Theme.container-highest : root.unread ? Theme.primary-container.mix(Theme.container-high, 0.25) : Theme.container-high;
-    animate background { duration: 120ms; }
+    animate background { duration: 120ms * Theme.pace; }
     if !root.t.selected: Avatar { x: 16px; y: 14px; initial: root.t.initial; size: 48px; hue: root.hue; }
     if root.t.selected: Rectangle {
         x: 16px; y: 14px; width: 48px; height: 48px; border-radius: 24px; background: Theme.primary;
@@ -94,8 +94,8 @@ export component MessagesApp inherits Rectangle {
         width: root.wide ? root.lw : root.width;
         x: root.in-thread && !root.wide ? -root.width * 0.25 : 0px;
         opacity: root.in-thread && !root.wide ? 0 : 1;
-        animate x { duration: 380ms; easing: Theme.ease; }
-        animate opacity { duration: 240ms; }
+        animate x { duration: 380ms * Theme.pace; easing: Theme.ease; }
+        animate opacity { duration: 240ms * Theme.pace; }
         if !root.searching && !root.picking: Text {
             x: 24px; y: 40px; width: list.width - 24px - 112px; overflow: elide;
             text: @tr("Messages");
@@ -210,7 +210,7 @@ export component MessagesApp inherits Rectangle {
         x: root.in-thread ? (root.wide ? root.lw : 0px) : root.width;
         visible: self.x < root.width;
         background: Theme.surface;
-        animate x { duration: 380ms; easing: Theme.ease; }
+        animate x { duration: 380ms * Theme.pace; easing: Theme.ease; }
         // the composer grows with the text, up to five lines or so
         property <length> comp-h: max(52px, min(132px, ci.preferred-height + 28px));
         property <length> bar-h: self.comp-h + 24px;
@@ -402,7 +402,7 @@ export component MessagesApp inherits Rectangle {
             x: 12px; y: th.height - th.bar-h + 12px; width: th.width - 84px; height: th.comp-h;
             border-radius: min(26px, self.height / 2); background: Theme.container-highest;
             border-width: ci.has-focus ? 2px : 0px; border-color: Theme.primary;
-            animate height { duration: 120ms; }
+            animate height { duration: 120ms * Theme.pace; }
             clip: true;
             if ci.text == "": Text {
                 x: 18px; y: 0; height: 52px; vertical-alignment: center;

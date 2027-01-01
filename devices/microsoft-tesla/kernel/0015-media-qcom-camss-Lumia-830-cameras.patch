@@ -1,0 +1,371 @@
+Subject: [PATCH] media: qcom: camss: what the cameras of the Lumia 830 need
+
+Builds on 0014 by ozero. MSM8226 has one picture unit (VFE) for both decoders,
+its write buffer overflows while the screen is busy unless one stream gets all of
+it (parameter ub), and it needs a faster clock than camss works out (vfe_min).
+The overflow interrupt has no handler and fired thousands of times a second; it is
+counted instead (overflows). cheip_camss_add_sensor() takes in a second sensor while
+the rest runs: both sensors of this phone have the same bus address.
+With pictures that take longer than about half a second, stopping gave up waiting for the
+next one and left the video device busy. With the parameter slow the sensor stops first and
+nothing waits; the video device has to be closed and opened again afterwards.
+allow_cache_hints comes from ozero's work as well.
+
+Tested on a Lumia 830 (RM-984), Cheip OS 0.6.46 and 0.6.48: rear camera 25 and
+front camera 28 to 30 pictures a second.
+
+--- a/drivers/media/platform/qcom/camss/camss-ispif.c
++++ b/drivers/media/platform/qcom/camss/camss-ispif.c
+@@ -839,11 +839,11 @@
+ 				   intf, vfe, vc);
+ 	} else {
+ 		mutex_lock(&ispif->config_lock);
+-		ispif_set_intf_cmd(ispif, CMD_DISABLE_FRAME_BOUNDARY,
++		ispif_set_intf_cmd(ispif, cheip_slow ? CMD_DISABLE_IMMEDIATELY : CMD_DISABLE_FRAME_BOUNDARY,
+ 				   intf, vfe, vc);
+ 		mutex_unlock(&ispif->config_lock);
+ 
+-		ret = ispif_wait_for_stop(ispif, intf, vfe);
++		ret = cheip_slow ? 0 : ispif_wait_for_stop(ispif, intf, vfe);
+ 		if (ret < 0)
+ 			return ret;
+ 
+--- a/drivers/media/platform/qcom/camss/camss-vfe-4-1.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-4-1.c
+@@ -8,6 +8,7 @@
+  * Copyright (C) 2015-2018 Linaro Ltd.
+  */
+ 
++#include <linux/moduleparam.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+@@ -349,11 +350,22 @@
+ 	       vfe->base + VFE_0_BUS_IMAGE_MASTER_n_WR_FRAMEDROP_PATTERN(wm));
+ }
+ 
++/*
++ * cheip_: Lumia 830 bring-up. The bus write buffer (16 bytes an entry) is shared out for three
++ * streams; with only one, it may have all of it, to get over the display's bursts
++ */
++static unsigned int cheip_ub;
++module_param_named(ub, cheip_ub, uint, 0644);
++
+ static void vfe_wm_set_ub_cfg(struct vfe_device *vfe, u8 wm,
+ 			      u16 offset, u16 depth)
+ {
+ 	u32 reg;
+ 
++	if (cheip_ub) {
++		offset = 0;
++		depth = cheip_ub;
++	}
+ 	reg = (offset << VFE_0_BUS_IMAGE_MASTER_n_WR_UB_CFG_OFFSET_SHIFT) |
+ 		depth;
+ 	writel_relaxed(reg, vfe->base + VFE_0_BUS_IMAGE_MASTER_n_WR_UB_CFG(wm));
+@@ -539,8 +551,8 @@
+ {
+ 	u32 irq_en0 = VFE_0_IRQ_MASK_0_IMAGE_MASTER_n_PING_PONG(wm) |
+ 		      VFE_0_IRQ_MASK_0_line_n_REG_UPDATE(line_id);
+-	u32 irq_en1 = VFE_0_IRQ_MASK_1_IMAGE_MASTER_n_BUS_OVERFLOW(wm) |
+-		      VFE_0_IRQ_MASK_1_RDIn_SOF(line_id);
++	/* cheip_: no bus overflow interrupt: nothing handles it, and it came 2400 times a picture */
++	u32 irq_en1 = VFE_0_IRQ_MASK_1_RDIn_SOF(line_id);
+ 
+ 	if (enable) {
+ 		vfe_reg_set(vfe, VFE_0_IRQ_MASK_0, irq_en0);
+@@ -877,6 +889,10 @@
+  *
+  * Return IRQ_HANDLED on success
+  */
++/* cheip_: the hardware notes an overflow of the write buffer also without an interrupt */
++static unsigned int cheip_overflows;
++module_param_named(overflows, cheip_overflows, uint, 0444);
++
+ static irqreturn_t vfe_isr(int irq, void *dev)
+ {
+ 	struct vfe_device *vfe = dev;
+@@ -884,6 +900,8 @@
+ 	int i, j;
+ 
+ 	vfe->res->hw_ops->isr_read(vfe, &value0, &value1);
++	if (value1 & (VFE_0_IRQ_MASK_1_IMAGE_MASTER_n_BUS_OVERFLOW(0) | VFE_0_IRQ_MASK_1_IMAGE_MASTER_n_BUS_OVERFLOW(1)))
++		cheip_overflows++;
+ 
+ 	dev_dbg(vfe->camss->dev, "VFE: status0 = 0x%08x, status1 = 0x%08x\n",
+ 		value0, value1);
+--- a/drivers/media/platform/qcom/camss/camss-vfe-gen1.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-gen1.c
+@@ -44,10 +44,10 @@
+ 
+ 	spin_lock_irqsave(&vfe->output_lock, flags);
+ 
+-	output->gen1.wait_sof = 1;
++	output->gen1.wait_sof = !cheip_slow;
+ 	spin_unlock_irqrestore(&vfe->output_lock, flags);
+ 
+-	time = wait_for_completion_timeout(&output->sof, msecs_to_jiffies(VFE_NEXT_SOF_MS));
++	time = cheip_slow ? 1 : wait_for_completion_timeout(&output->sof, msecs_to_jiffies(VFE_NEXT_SOF_MS));
+ 	if (!time)
+ 		dev_err(vfe->camss->dev, "VFE sof timeout\n");
+ 
+@@ -56,10 +56,10 @@
+ 		vfe->ops_gen1->wm_enable(vfe, output->wm_idx[i], 0);
+ 
+ 	ops->reg_update(vfe, line->id);
+-	output->wait_reg_update = 1;
++	output->wait_reg_update = !cheip_slow;
+ 	spin_unlock_irqrestore(&vfe->output_lock, flags);
+ 
+-	time = wait_for_completion_timeout(&output->reg_update, msecs_to_jiffies(VFE_NEXT_SOF_MS));
++	time = cheip_slow ? 1 : wait_for_completion_timeout(&output->reg_update, msecs_to_jiffies(VFE_NEXT_SOF_MS));
+ 	if (!time)
+ 		dev_err(vfe->camss->dev, "VFE reg update timeout\n");
+ 
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -912,6 +912,10 @@
+ 		!strcmp(clock->name, vfe_lite_name) ||
+ 		!strcmp(clock->name, "vfe_lite"));
+ }
++
++/* cheip_: Lumia 830 bring-up, lowest image processor clock in Hz */
++static unsigned int cheip_vfe_min;
++module_param_named(vfe_min, cheip_vfe_min, uint, 0644);
+ 
+ /*
+  * vfe_set_clock_rates - Calculate and set clock rates on VFE module
+@@ -960,6 +964,8 @@
+ 			}
+ 
+ 			camss_add_clock_margin(&min_rate);
++			if (min_rate < cheip_vfe_min)
++				min_rate = cheip_vfe_min;
+ 
+ 			for (j = 0; j < clock->nfreqs; j++)
+ 				if (min_rate < clock->freq[j])
+--- a/drivers/media/platform/qcom/camss/camss-video.c
++++ b/drivers/media/platform/qcom/camss/camss-video.c
+@@ -7,6 +7,7 @@
+  * Copyright (c) 2013-2015, The Linux Foundation. All rights reserved.
+  * Copyright (C) 2015-2018 Linaro Ltd.
+  */
++#include <linux/delay.h>
+ #include <linux/slab.h>
+ #include <media/media-entity.h>
+ #include <media/v4l2-dev.h>
+@@ -270,6 +271,38 @@
+ 	video->ops->flush_buffers(video, VB2_BUF_STATE_QUEUED);
+ 
+ 	return ret;
++}
++
++/*
++ * Pictures so long that waiting for the next one makes no sense: the sensor stops first, and
++ * the rest at once. After that the video device has to be closed and opened again.
++ */
++bool cheip_slow;
++module_param_named(slow, cheip_slow, bool, 0644);
++
++static void video_stop_slow(struct camss_video *video)
++{
++	struct v4l2_subdev *sd[8];
++	struct media_entity *entity = &video->vdev.entity;
++	int n = 0;
++
++	while (n < ARRAY_SIZE(sd)) {
++		struct media_pad *pad = &entity->pads[0];
++
++		if (!(pad->flags & MEDIA_PAD_FL_SINK))
++			break;
++		pad = media_pad_remote_pad_first(pad);
++		if (!pad || !is_media_entity_v4l2_subdev(pad->entity))
++			break;
++		entity = pad->entity;
++		sd[n++] = media_entity_to_v4l2_subdev(entity);
++	}
++	if (!n)
++		return;
++	v4l2_subdev_call(sd[n - 1], video, s_stream, 0);
++	usleep_range(5000, 6000);
++	for (int i = 0; i < n - 1; i++)
++		v4l2_subdev_call(sd[i], video, s_stream, 0);
+ }
+ 
+ static void video_stop_streaming(struct vb2_queue *q)
+@@ -281,6 +314,11 @@
+ 	struct v4l2_subdev *subdev;
+ 	int ret;
+ 
++	if (cheip_slow) {
++		video_stop_slow(video);
++		goto stopped;
++	}
++
+ 	entity = &vdev->entity;
+ 	while (1) {
+ 		pad = &entity->pads[0];
+@@ -302,6 +340,7 @@
+ 		}
+ 	}
+ 
++stopped:
+ 	video_device_pipeline_stop(vdev);
+ 
+ 	video->ops->flush_buffers(video, VB2_BUF_STATE_ERROR);
+@@ -717,6 +756,7 @@
+ 	q->ops = &msm_video_vb2_q_ops;
+ 	q->type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+ 	q->io_modes = VB2_DMABUF | VB2_MMAP | VB2_READ;
++	q->allow_cache_hints = 1;
+ 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
+ 	q->buf_struct_size = sizeof(struct camss_buffer);
+ 	q->dev = video->camss->dev;
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -2934,6 +2934,8 @@
+ {
+ 	int ret = -EINVAL;
+ 
++	if (camss->res->vfe_num == 1)
++		id = 0;	/* cheip_: both decoders feed the only picture unit */
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -2945,6 +2947,8 @@
+ 
+ static int vfe_parent_dev_ops_put(struct camss *camss, int id)
+ {
++	if (camss->res->vfe_num == 1)
++		id = 0;
+ 	if (id < camss->res->vfe_num) {
+ 		struct vfe_device *vfe = &camss->vfe[id];
+ 
+@@ -2980,6 +2984,29 @@
+  *
+  * Return 0 on success or a negative error code on failure
+  */
++static unsigned int cheip_lanes;
++static unsigned int cheip_max;
++static struct csiphy_lanes_cfg *cheip_cfg;
++static int cheip_set(const char *val, const struct kernel_param *kp)
++{
++	unsigned int v;
++	int ret = kstrtouint(val, 0, &v);
++
++	if (ret)
++		return ret;
++	if (!cheip_cfg || !v || v > cheip_max)
++		return -EINVAL;
++	cheip_lanes = v;
++	cheip_cfg->num_data = v;
++	return 0;
++}
++
++static const struct kernel_param_ops cheip_ops = {
++	.set = cheip_set,
++	.get = param_get_uint,
++};
++module_param_cb(lanes, &cheip_ops, &cheip_lanes, 0644);
++
+ static int camss_of_parse_endpoint_node(struct device *dev,
+ 					struct device_node *node,
+ 					struct camss_async_subdev *csd)
+@@ -3009,6 +3036,9 @@
+ 	lncfg->clk.pos = mipi_csi2->clock_lane;
+ 	lncfg->clk.pol = mipi_csi2->lane_polarities[0];
+ 	lncfg->num_data = mipi_csi2->num_data_lanes;
++	cheip_max = lncfg->num_data;
++	cheip_lanes = cheip_max;
++	cheip_cfg = lncfg;
+ 
+ 	lncfg->data = devm_kcalloc(dev,
+ 				   lncfg->num_data, sizeof(*lncfg->data),
+@@ -3379,7 +3409,61 @@
+ 	subdev->host_priv = csiphy;
+ 
+ 	return 0;
++}
++
++/* One more sensor, brought in by its own module while the rest is already running */
++static struct camss *cheip_camss;
++static struct csiphy_csi2_cfg cheip_csi2;
++static struct csiphy_lane cheip_front_lane[4];
++
++int cheip_camss_add_sensor(struct v4l2_subdev *sd, unsigned int phy, unsigned int lanes);
++void cheip_camss_remove_sensor(struct v4l2_subdev *sd, unsigned int phy);
++
++int cheip_camss_add_sensor(struct v4l2_subdev *sd, unsigned int phy, unsigned int lanes)
++{
++	struct camss *camss = cheip_camss;
++	struct csiphy_device *csiphy;
++	unsigned int i;
++	int ret;
++
++	if (!camss || !media_devnode_is_registered(camss->media_dev.devnode))
++		return -EPROBE_DEFER;
++	if (phy >= camss->res->csiphy_num || lanes < 1 || lanes > 4)
++		return -EINVAL;
++	csiphy = &camss->csiphy[phy];
++	if (csiphy->cfg.csi2)
++		return -EBUSY;
++
++	cheip_csi2.lane_cfg.data = cheip_front_lane;
++	cheip_csi2.lane_cfg.num_data = lanes;
++	cheip_csi2.lane_cfg.clk.pos = 1;
++	cheip_csi2.lane_cfg.clk.pol = 0;
++	for (i = 0; i < lanes; i++) {
++		cheip_csi2.lane_cfg.data[i].pos = i ? i + 1 : 0;
++		cheip_csi2.lane_cfg.data[i].pol = 0;
++	}
++	ret = v4l2_device_register_subdev(&camss->v4l2_dev, sd);
++	if (ret)
++		return ret;
++	csiphy->cfg.csi2 = &cheip_csi2;
++	sd->host_priv = csiphy;
++	ret = media_create_pad_link(&sd->entity, 0, &csiphy->subdev.entity, MSM_CSIPHY_PAD_SINK,
++				    MEDIA_LNK_FL_IMMUTABLE | MEDIA_LNK_FL_ENABLED);
++	if (!ret)
++		ret = v4l2_device_register_subdev_nodes(&camss->v4l2_dev);
++	if (ret)
++		cheip_camss_remove_sensor(sd, phy);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(cheip_camss_add_sensor);
++
++void cheip_camss_remove_sensor(struct v4l2_subdev *sd, unsigned int phy)
++{
++	v4l2_device_unregister_subdev(sd);
++	sd->host_priv = NULL;
++	cheip_camss->csiphy[phy].cfg.csi2 = NULL;
+ }
++EXPORT_SYMBOL_GPL(cheip_camss_remove_sensor);
+ 
+ static int camss_subdev_notifier_complete(struct v4l2_async_notifier *async)
+ {
+@@ -3422,6 +3506,7 @@
+ 	if (ret < 0)
+ 		return ret;
+ 
++	cheip_camss = camss;
+ 	return media_device_register(&camss->media_dev);
+ }
+ 
+@@ -3707,6 +3792,7 @@
+ {
+ 	struct camss *camss = platform_get_drvdata(pdev);
+ 
++	cheip_camss = NULL;
+ 	v4l2_async_nf_unregister(&camss->notifier);
+ 	v4l2_async_nf_cleanup(&camss->notifier);
+ 	camss_unregister_entities(camss);
+--- a/drivers/media/platform/qcom/camss/camss.h
++++ b/drivers/media/platform/qcom/camss/camss.h
+@@ -164,6 +164,7 @@
+ int camss_vfe_get(struct camss *camss, int id);
+ void camss_vfe_put(struct camss *camss, int id);
+ void camss_delete(struct camss *camss);
++extern bool cheip_slow;
+ void camss_buf_done(struct camss *camss, int hw_id, int port_id);
+ void camss_reg_update(struct camss *camss, int hw_id,
+ 		      int port_id, bool is_clear);

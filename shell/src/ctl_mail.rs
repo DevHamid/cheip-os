@@ -160,8 +160,8 @@ fn set_pref(key: &str, val: &str) {
 
 fn toast(ui: &AppWindow, t: &str) {
     let g = ui.global::<MailG>();
-    g.set_toast(t.into());
-    let shown = t.to_string();
+    let shown = crate::i18n::tr(t);
+    g.set_toast(shown.as_str().into());
     slint::Timer::single_shot(std::time::Duration::from_millis(3200), move || {
         if let Some(ui) = handle() {
             if ui.global::<MailG>().get_toast() == shown.as_str() {
@@ -424,7 +424,7 @@ fn remove_open(ui: &AppWindow, delete: bool) {
                 v.rows.remove(i);
             }
         });
-        toast(ui, if trash.as_deref().is_some_and(|t| t != folder) { "Moved to Trash" } else { "Deleted" });
+        toast(ui, &crate::i18n::tr(if trash.as_deref().is_some_and(|t| t != folder) { "Moved to Trash" } else { "Deleted" }));
     } else {
         V.with(|v| {
             if let Some(r) = v.borrow_mut().rows.get_mut(i) {
@@ -492,7 +492,7 @@ fn move_open(ui: &AppWindow, to: usize) {
             v.rows.remove(i);
         }
     });
-    toast(ui, &format!("Moved to {}", dest.label));
+    toast(ui, &crate::i18n::trf("Moved to %1", &[&dest.label]));
     push_rows(ui);
     let uid = s.uid;
     crate::bg(move || {
@@ -675,7 +675,7 @@ fn save_att(ui: &AppWindow, i: usize) {
         n += 1;
     }
     match std::fs::write(&path, &a.data) {
-        Ok(()) => toast(ui, &format!("Saved in Downloads: {}", path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default())),
+        Ok(()) => toast(ui, &crate::i18n::trf("Saved in Downloads: %1", &[&path.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default()])),
         Err(_) => toast(ui, "Could not save the file"),
     }
 }
@@ -1018,7 +1018,7 @@ fn check_new() {
                 }
                 n => {
                     let who: Vec<&str> = fresh.iter().map(|m| m.from.as_str()).take(3).collect();
-                    controller::post(&ui, &mut st, "mail", &format!("{n} new mails"), &who.join(", "), crate::feedback::Sound::Notification);
+                    controller::post(&ui, &mut st, "mail", &crate::i18n::trf("%1 new mails", &[&n.to_string()]), &who.join(", "), crate::feedback::Sound::Notification);
                 }
             }
         });

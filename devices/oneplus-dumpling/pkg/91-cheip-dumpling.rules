@@ -1,0 +1,8 @@
+# OnePlus 5T: the shell runs as the phone user and turns the panel off and on
+# through bl_power, so the video group may write it.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/bl_power", RUN+="/bin/chmod g+w /sys/class/backlight/%k/bl_power"
+
+# Adreno 540 runtime suspend triggers a clk_branch_wait warning on SMMU
+# suspend and leaves the GPU locked up on resume. Keep it active until
+# GPU power-domain / SMMU runtime PM is fixed.
+ACTION!="remove", SUBSYSTEM=="platform", KERNEL=="5000000.gpu", ATTR{power/control}="on"

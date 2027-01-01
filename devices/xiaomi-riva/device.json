@@ -1,0 +1,38 @@
+{
+  "name": "Xiaomi Redmi 5A",
+  "soc": "Snapdragon 425 (MSM8917)",
+  "ram": "2 GB",
+  "codename": "xiaomi-riva",
+  "arch": "aarch64",
+  "pmos_device": "qcom-msm89x7",
+  "status": "port",
+  "maintainer": "ZarXD",
+  "tested": "0.6.48",
+  "works": [
+    "display",
+    "touch",
+    "touch-keys",
+    "usb",
+    "wifi",
+    "audio",
+    "audio-speaker",
+    "rotation",
+    "charging",
+    "battery",
+    "flashlight",
+    "notification-led",
+    "vibration",
+    "gpu",
+    "gpu-ui"
+  ],
+  "missing": [
+    "camera",
+    "proximity",
+    "modem",
+    "bluetooth",
+    "headphone-jack",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "notes": "Xiaomi Redmi 5A (riva, Snapdragon 425 / MSM8917, 2 GB RAM, Adreno 308, 720x1280 ILI9881C panel, FocalTech FT5306 touch, TI bq25601 charger, TI bq27426 fuel gauge). Tested on Linux 7.1.3-msm89x7 via lk2nd: Skia OpenGL 60 fps GPU UI, Wi-Fi (0% packet loss), speaker audio (brief AW8738 amp pop on PCM open/close), auto-rotate (with ACCEL_MOUNT_MATRIX udev fix), SGM3780 flashlight, AW2013 single-color white indicator/charge LED (channel 0), capacitive touch keys with haptic feedback, charging/battery. Modem: SIM and 4G LTE network registration + USSD work via bam-dmux QMI DPM port (riva-modem.start), but voice call earpiece audio, SMS, and mobile data are not fully verified yet. Bluetooth, headphone jack, and overnight suspend are not yet tested."
+}

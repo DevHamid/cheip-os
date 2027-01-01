@@ -1,0 +1,6108 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: id\n"
+
+#: shell/ui/appopts.slint:86 shell/ui/settings.slint:556
+msgid "Version "
+msgstr "Versi "
+
+#: shell/ui/appopts.slint:90 shell/ui/files.slint:751 shell/ui/screens.slint:2414
+msgid "Install"
+msgstr "Instal"
+
+#: shell/ui/appopts.slint:91 shell/ui/files.slint:751 shell/ui/store.slint:35
+msgid "Update"
+msgstr "Update"
+
+#: shell/ui/appopts.slint:92
+msgid "Store page"
+msgstr "Halaman Store"
+
+#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1703 shell/ui/settings.slint:966
+msgid "Remove"
+msgstr "Hapus"
+
+#: shell/ui/appopts.slint:95
+msgid "Options"
+msgstr "Opsi"
+
+#: shell/ui/appopts.slint:98 shell/src/ctl_settings.rs:400
+msgid "Credits"
+msgstr "Kredit"
+
+#: shell/ui/appopts.slint:103
+msgid "Made with the help of {} on GitHub. Thank you!"
+msgstr "Dibuat dengan bantuan {} di GitHub. Terima kasih!"
+
+#: shell/ui/apps.slint:60 shell/ui/apps.slint:82 shell/ui/settings.slint:523
+msgid "Accounts"
+msgstr "Akun"
+
+#: shell/ui/apps.slint:63
+msgid "Sign in to a calendar account to see and change its events here."
+msgstr "Login ke akun kalender untuk melihat dan mengubah acaranya di sini."
+
+#: shell/ui/apps.slint:75 shell/src/ctl_settings.rs:917
+msgid "Read only"
+msgstr "Hanya baca"
+
+#: shell/ui/apps.slint:132 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
+msgid "Today"
+msgstr "Hari ini"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Monday"
+msgid "M"
+msgstr "S"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Tuesday"
+msgid "T"
+msgstr "S"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Wednesday"
+msgid "W"
+msgstr "R"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Thursday"
+msgid "T"
+msgstr "K"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Friday"
+msgid "F"
+msgstr "J"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Saturday"
+msgid "S"
+msgstr "S"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:170
+msgctxt "Sunday"
+msgid "S"
+msgstr "M"
+
+#: shell/ui/apps.slint:186
+msgid " event"
+msgstr " acara"
+
+#: shell/ui/apps.slint:186
+msgid " events"
+msgstr " acara"
+
+#: shell/ui/apps.slint:196
+msgid "Nothing planned. Tap + to add an event"
+msgstr "Tidak ada rencana. Ketuk + untuk menambahkan acara"
+
+#: shell/ui/apps.slint:200
+msgid "Coming up"
+msgstr "Akan datang"
+
+#: shell/ui/apps.slint:230
+msgid "New event"
+msgstr "Acara baru"
+
+#: shell/ui/apps.slint:230
+msgid "Edit event"
+msgstr "Edit acara"
+
+#: shell/ui/apps.slint:236 shell/ui/apps.slint:673 shell/ui/apps.slint:695
+msgid "Title"
+msgstr "Judul"
+
+#: shell/ui/apps.slint:241 shell/ui/setup.slint:204
+msgid "Time"
+msgstr "Waktu"
+
+#: shell/ui/apps.slint:253 shell/ui/apps.slint:296 shell/ui/screens.slint:755
+msgid "Calendar"
+msgstr "Kalender"
+
+#: shell/ui/apps.slint:269
+msgid "Reminder"
+msgstr "Pengingat"
+
+#: shell/ui/apps.slint:278 shell/ui/apps.slint:450 shell/ui/clock.slint:165
+msgid "Cancel"
+msgstr "Batal"
+
+#: shell/ui/apps.slint:280 shell/ui/phone.slint:496 shell/ui/remote.slint:116
+msgid "Save"
+msgstr "Simpan"
+
+#: shell/ui/apps.slint:351
+msgid "From {}"
+msgstr "Dari {}"
+
+#: shell/ui/apps.slint:356
+msgid "Change repeating events on the server"
+msgstr "Ubah acara berulang langsung di server"
+
+#: shell/ui/apps.slint:361 shell/ui/audio.slint:228
+msgid "Close"
+msgstr "Tutup"
+
+#: shell/ui/apps.slint:371
+msgid "Other calendars"
+msgstr "Kalender lain"
+
+#: shell/ui/apps.slint:383
+msgid "Add a calendar by its link. Its events come again by themselves and stay read only."
+msgstr "Tambahkan kalender lewat link-nya. Acaranya dimuat ulang otomatis dan hanya bisa dibaca."
+
+#: shell/ui/apps.slint:386
+msgid "Link (https:// or webcal://)"
+msgstr "Link (https:// atau webcal://)"
+
+#: shell/ui/apps.slint:387
+msgid "Name (optional)"
+msgstr "Nama (opsional)"
+
+#: shell/ui/apps.slint:389
+msgid "Google Calendar: the calendar's settings, Secret address in iCal format"
+msgstr "Google Kalender: setelan kalendernya, Alamat rahasia dalam format iCal"
+
+#: shell/ui/apps.slint:395 shell/src/ctl_cal.rs:434
+msgid "Import an .ics file"
+msgstr "Impor file .ics"
+
+#: shell/ui/apps.slint:399 shell/ui/apps.slint:451 shell/ui/screens.slint:1603
+msgid "Add"
+msgstr "Tambahkan"
+
+#: shell/ui/apps.slint:407
+msgid "Your calendars"
+msgstr "Kalender Anda"
+
+#: shell/ui/apps.slint:436
+msgid "Add 1 event to your calendar?"
+msgstr "Tambahkan 1 acara?"
+
+#: shell/ui/apps.slint:436
+msgid "Add {} events to your calendar?"
+msgstr "Tambahkan {} acara?"
+
+#: shell/ui/apps.slint:563 shell/ui/screens.slint:756 shell/ui/screens.slint:1571
+msgid "Notes"
+msgstr "Catatan"
+
+#: shell/ui/apps.slint:571 shell/ui/mail.slint:327 apps/code/ui/app.slint:544
+msgid "All"
+msgstr "Semua"
+
+#: shell/ui/apps.slint:572
+msgid "Pinned"
+msgstr "Disematkan"
+
+#: shell/ui/apps.slint:605 shell/ui/phone.slint:247 shell/ui/store.slint:323
+msgid " more"
+msgstr " lainnya"
+
+#: shell/ui/apps.slint:606
+msgid "Empty list"
+msgstr "Daftar kosong"
+
+#: shell/ui/apps.slint:614
+msgid "No notes yet"
+msgstr "Belum ada catatan"
+
+#: shell/ui/apps.slint:614
+msgid "Tap New to write a note or a checklist"
+msgstr "Ketuk Baru untuk menulis catatan atau checklist"
+
+#: shell/ui/apps.slint:622
+msgid "Checklist"
+msgstr "Checklist"
+
+#: shell/ui/apps.slint:622
+msgid "Text"
+msgstr "Teks"
+
+#: shell/ui/apps.slint:649
+msgid "New"
+msgstr "Baru"
+
+#: shell/ui/apps.slint:683
+msgid "Note"
+msgstr "Catatan"
+
+#: shell/ui/apps.slint:717
+msgid "Add item"
+msgstr "Tambahkan item"
+
+#: shell/ui/apps.slint:735
+msgid "1 ticked item"
+msgstr "1 item dicentang"
+
+#: shell/ui/apps.slint:735
+msgid " ticked items"
+msgstr " item dicentang"
+
+#: shell/ui/apps.slint:839
+msgid "Starting camera…"
+msgstr "Memulai kamera…"
+
+#: shell/ui/audio.slint:32 shell/ui/phone.slint:405
+msgid "Favorite"
+msgstr "Favorit"
+
+#: shell/ui/audio.slint:53 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
+msgid "Connecting…"
+msgstr "Menghubungkan…"
+
+#: shell/ui/audio.slint:111
+msgid "LIVE"
+msgstr "LIVE"
+
+#: shell/ui/audio.slint:134 shell/ui/screens.slint:754 shell/src/calendar.rs
+msgid "Music"
+msgstr "Musik"
+
+#: shell/ui/audio.slint:136
+msgid "Looking for your songs…"
+msgstr "Mencari lagu Anda…"
+
+#: shell/ui/audio.slint:142
+msgid "Shuffle"
+msgstr "Acak"
+
+#: shell/ui/audio.slint:168
+msgid "Your music lives here"
+msgstr "Musik Anda ada di sini"
+
+#: shell/ui/audio.slint:169
+msgid "Put songs in the Music folder: from a computer over the cable, or download them."
+msgstr "Masukkan lagu ke folder Music: dari komputer lewat kabel, atau download."
+
+#: shell/ui/audio.slint:176
+msgid "Look again"
+msgstr "Cari lagi"
+
+#: shell/ui/audio.slint:210 shell/ui/audio.slint:214
+msgid "Radio"
+msgstr "Radio"
+
+#: shell/ui/audio.slint:210 shell/src/controller.rs:162
+msgid "Radio & Podcasts"
+msgstr "Radio & Podcast"
+
+#: shell/ui/audio.slint:215 shell/ui/audio.slint:218
+msgid "Podcasts"
+msgstr "Podcast"
+
+#: shell/ui/audio.slint:217
+msgid "Radio stations"
+msgstr "Stasiun radio"
+
+#: shell/ui/audio.slint:221
+msgid "Search stations"
+msgstr "Telusuri stasiun"
+
+#: shell/ui/audio.slint:221
+msgid "Search podcasts"
+msgstr "Telusuri podcast"
+
+#: shell/ui/browser.slint:25 shell/ui/browser.slint:121
+msgid "Search or type a URL"
+msgstr "Telusuri atau ketik URL"
+
+#: shell/ui/browser.slint:114
+msgid "Browse the web"
+msgstr "Jelajahi web"
+
+#: shell/ui/browser.slint:125 shell/src/ctl_settings.rs:886
+msgid "Shortcuts"
+msgstr "Pintasan"
+
+#: shell/ui/browser.slint:162
+msgid " tab"
+msgstr " tab"
+
+#: shell/ui/browser.slint:162 shell/ui/webchrome.slint:183
+msgid " tabs"
+msgstr " tab"
+
+#: shell/ui/browser.slint:176 shell/ui/webchrome.slint:75 shell/ui/webchrome.slint:216
+msgid "New tab"
+msgstr "Tab baru"
+
+#: shell/ui/clock.slint:30 shell/ui/clock.slint:491 shell/ui/clock.slint:515
+msgid "Alarm"
+msgstr "Alarm"
+
+#: shell/ui/clock.slint:81
+msgid "Select time"
+msgstr "Pilih waktu"
+
+#: shell/ui/clock.slint:166 apps/novagram/ui/app.slint:1237 apps/code/ui/app.slint:586
+msgid "OK"
+msgstr "Oke"
+
+#: shell/ui/clock.slint:179
+msgid "No alarms"
+msgstr "Tidak ada alarm"
+
+#: shell/ui/clock.slint:295 shell/ui/clock.slint:448
+msgid "Add a city"
+msgstr "Tambahkan kota"
+
+#: shell/ui/clock.slint:448 shell/ui/setup.slint:111 shell/src/ctl_settings.rs:1037
+msgid "Time zone"
+msgstr "Zona waktu"
+
+#: shell/ui/clock.slint:453
+msgid "Search a city or a zone"
+msgstr "Telusuri kota atau zona"
+
+#: shell/ui/clock.slint:453
+msgid "Search cities"
+msgstr "Telusuri kota"
+
+#: shell/ui/clock.slint:475
+msgid "No city with that name"
+msgstr "Tidak ada kota dengan nama itu"
+
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:516 shell/ui/detox.slint:210
+msgid "Clock"
+msgstr "Jam"
+
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2363
+msgid "Timer"
+msgstr "Timer"
+
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:518
+msgid "Stopwatch"
+msgstr "Stopwatch"
+
+#: shell/ui/clock.slint:552
+msgid "Stop"
+msgstr "Berhenti"
+
+#: shell/ui/clock.slint:557
+msgid "Snooze"
+msgstr "Tunda"
+
+#: shell/ui/data.slint:632 shell/src/ctl_comm.rs:1106
+msgid "Home"
+msgstr "Rumah"
+
+#: shell/ui/data.slint:633 shell/src/ctl_comm.rs:1107
+msgid "Work"
+msgstr "Kantor"
+
+#: shell/ui/data.slint:634 shell/src/ctl_comm.rs:1108
+msgid "Other"
+msgstr "Lainnya"
+
+#: shell/ui/data.slint:635 shell/src/ctl_comm.rs:1109
+msgid "Mobile"
+msgstr "Seluler"
+
+#: shell/ui/data.slint:1045 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+msgid "Files"
+msgstr "File"
+
+#: shell/ui/data.slint:1212 shell/ui/settings.slint:475 shell/ui/webchrome.slint:277
+msgid "Settings"
+msgstr "Setelan"
+
+#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:343
+msgid "Detox"
+msgstr "Detox"
+
+#: shell/ui/detox.slint:198
+msgid "A quiet tablet. One big clock, the apps you choose, calls and messages. Nothing else."
+msgstr "Tablet yang tenang. Satu jam besar, aplikasi pilihan Anda, panggilan, dan pesan. Itu saja."
+
+#: shell/ui/detox.slint:198
+msgid "A quiet phone. One big clock, the apps you choose, calls and messages. Nothing else."
+msgstr "Ponsel yang tenang. Satu jam besar, aplikasi pilihan Anda, panggilan, dan pesan. Itu saja."
+
+#: shell/ui/detox.slint:232 shell/ui/settings.slint:512 shell/src/ctl_settings.rs:826
+msgid "Apps"
+msgstr "Aplikasi"
+
+#: shell/ui/detox.slint:233 shell/ui/detox.slint:323
+msgid " of 3"
+msgstr " dari 3"
+
+#: shell/ui/detox.slint:236
+msgid "Phone and Messages are always there. Add up to three more apps."
+msgstr "Telepon dan Pesan selalu ada. Tambahkan hingga tiga aplikasi lagi."
+
+#: shell/ui/detox.slint:265
+msgid "Choose apps"
+msgstr "Pilih aplikasi"
+
+#: shell/ui/detox.slint:278
+msgid "Night clock"
+msgstr "Jam mode malam"
+
+#: shell/ui/detox.slint:279
+msgid "Dim and moving on black, after a minute untouched"
+msgstr "Redup dan bergerak di layar hitam, setelah semenit tidak disentuh"
+
+#: shell/ui/detox.slint:292
+msgid "Bedside clock"
+msgstr "Jam meja"
+
+#: shell/ui/detox.slint:293
+msgid "The night clock sideways, for the tablet lying on its charger"
+msgstr "Jam mode malam dalam posisi miring, saat tablet direbahkan di pengisi dayanya"
+
+#: shell/ui/detox.slint:293
+msgid "The night clock sideways, for the phone lying on its charger"
+msgstr "Jam mode malam dalam posisi miring, saat ponsel direbahkan di pengisi dayanya"
+
+#: shell/ui/detox.slint:306
+msgid "Start Detox"
+msgstr "Mulai Detox"
+
+#: shell/ui/detox.slint:322
+msgid "Apps in Detox"
+msgstr "Aplikasi di Detox"
+
+#: shell/ui/detox.slint:352 shell/ui/files.slint:745 shell/ui/screens.slint:1053
+msgid "Done"
+msgstr "Selesai"
+
+#: shell/ui/detox.slint:439
+msgid "Keep holding to leave"
+msgstr "Terus tahan untuk keluar"
+
+#: shell/ui/detox.slint:439
+msgid "Tap for the night clock, hold to leave"
+msgstr "Ketuk untuk jam mode malam, tahan untuk keluar"
+
+#: shell/ui/files.slint:87 shell/ui/phone.slint:518 shell/ui/settings.slint:1362
+msgid "Name"
+msgstr "Nama"
+
+#: shell/ui/files.slint:151
+msgid "Internal storage"
+msgstr "Memori internal"
+
+#: shell/ui/files.slint:159
+msgid "Categories"
+msgstr "Kategori"
+
+#: shell/ui/files.slint:176
+msgid "Indexing files…"
+msgstr "Mengindeks file…"
+
+#: shell/ui/files.slint:187
+msgid "Pick a category"
+msgstr "Pilih kategori"
+
+#: shell/ui/files.slint:188
+msgid "Or open Internal storage to browse the folders"
+msgstr "Atau buka Memori internal untuk menjelajahi folder"
+
+#: shell/ui/files.slint:219 shell/ui/messages.slint:115 shell/ui/messages.slint:226
+msgid " selected"
+msgstr " dipilih"
+
+#: shell/ui/files.slint:224 shell/ui/keyboard.slint:214 shell/ui/messages.slint:120
+msgid "Select all"
+msgstr "Pilih semua"
+
+#: shell/ui/files.slint:315
+msgid "Empty folder. Paste here, or open another one"
+msgstr "Folder kosong. Tempel di sini, atau buka folder lain"
+
+#: shell/ui/files.slint:315 shell/ui/mail.slint:249
+msgid "Nothing here"
+msgstr "Kosong"
+
+#: shell/ui/files.slint:349 shell/ui/keyboard.slint:215 shell/ui/messages.slint:448
+msgid "Copy"
+msgstr "Salin"
+
+#: shell/ui/files.slint:350
+msgid "Move"
+msgstr "Pindahkan"
+
+#: shell/ui/files.slint:351 shell/ui/files.slint:445 apps/code/ui/app.slint:557
+msgid "Rename"
+msgstr "Ganti nama"
+
+#: shell/ui/files.slint:352 shell/ui/share.slint:20 shell/ui/webchrome.slint:273
+msgid "Share"
+msgstr "Bagikan"
+
+#: shell/ui/files.slint:353 shell/ui/files.slint:435 shell/ui/messages.slint:176
+msgid "Delete"
+msgstr "Hapus"
+
+#: shell/ui/files.slint:387
+msgid "Move "
+msgstr "Pindahkan "
+
+#: shell/ui/files.slint:387
+msgid "Copy "
+msgstr "Salin "
+
+#: shell/ui/files.slint:387
+msgid " item"
+msgstr " item"
+
+#: shell/ui/files.slint:387
+msgid " items"
+msgstr " item"
+
+#: shell/ui/files.slint:392
+msgid "Pick a folder"
+msgstr "Pilih folder"
+
+#: shell/ui/files.slint:392
+msgid "Open a folder first"
+msgstr "Buka folder dulu"
+
+#: shell/ui/files.slint:406
+msgid "Paste here"
+msgstr "Tempel"
+
+#: shell/ui/files.slint:424 shell/ui/files.slint:424 shell/ui/messages.slint:509
+msgid "Delete "
+msgstr "Hapus "
+
+#: shell/ui/files.slint:424
+msgid " items?"
+msgstr " item?"
+
+#: shell/ui/files.slint:430 shell/ui/messages.slint:515
+msgid "This can't be undone"
+msgstr "Tindakan ini tidak dapat diurungkan"
+
+#: shell/ui/files.slint:440 apps/code/ui/app.slint:448 apps/code/ui/app.slint:582
+msgid "New folder"
+msgstr "Folder baru"
+
+#: shell/ui/files.slint:576 shell/ui/mail.slint:304
+msgid "Add to contacts"
+msgstr "Tambahkan ke kontak"
+
+#: shell/ui/files.slint:581
+msgid "No preview for this file type"
+msgstr "Tidak ada pratinjau untuk jenis file ini"
+
+#: shell/ui/files.slint:748 shell/ui/settings.slint:1028 shell/ui/store.slint:35
+msgid "Open"
+msgstr "Buka"
+
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:715
+msgid "Updating…"
+msgstr "Mengupdate…"
+
+#: shell/ui/files.slint:751 shell/ui/settings.slint:526 shell/ui/settings.slint:950
+msgid "Installing…"
+msgstr "Menginstal…"
+
+#: shell/ui/files.slint:751
+msgid "Try again"
+msgstr "Coba lagi"
+
+#: shell/ui/games.slint:121
+msgid "New game"
+msgstr "Game baru"
+
+#: shell/ui/games.slint:127
+msgid "2048! Keep going"
+msgstr "2048! Lanjutkan"
+
+#: shell/ui/games.slint:129
+msgid "No moves left"
+msgstr "Tidak ada langkah lagi"
+
+#: shell/ui/games.slint:129
+msgid "Score "
+msgstr "Skor "
+
+#: shell/ui/games.slint:129
+msgid ", your best!"
+msgstr ", terbaik Anda!"
+
+#: shell/ui/games.slint:192
+msgid "Perfect x"
+msgstr "Sempurna x"
+
+#: shell/ui/games.slint:196 shell/src/controller.rs:159
+msgid "Tower"
+msgstr "Tower"
+
+#: shell/ui/games.slint:197
+msgid "Best "
+msgstr "Terbaik "
+
+#: shell/ui/games.slint:199
+msgid "Tap to drop the block"
+msgstr "Ketuk untuk menjatuhkan balok"
+
+#: shell/ui/games.slint:202
+msgid "New best!"
+msgstr "Rekor baru!"
+
+#: shell/ui/games.slint:202
+msgid "The tower fell"
+msgstr "Menaranya roboh"
+
+#: shell/ui/games.slint:203
+msgid "Height "
+msgstr "Tinggi "
+
+#: shell/ui/games.slint:203
+msgid "  ·  Best "
+msgstr "  ·  Terbaik "
+
+#: shell/ui/games.slint:204
+msgid "Play again"
+msgstr "Main lagi"
+
+#: shell/ui/keyboard.slint:216
+msgid "Cut"
+msgstr "Potong"
+
+#: shell/ui/keyboard.slint:217
+msgid "Paste"
+msgstr "Tempel"
+
+#: shell/ui/keyboard.slint:219
+msgid "Clipboard"
+msgstr "Clipboard"
+
+#: shell/ui/keyboard.slint:262
+msgid "ABC"
+msgstr "ABC"
+
+#: shell/ui/keyboard.slint:264
+msgid "space"
+msgstr "spasi"
+
+#: shell/ui/mail.slint:35 shell/ui/mail.slint:280
+msgid "(no subject)"
+msgstr "(tanpa subjek)"
+
+#: shell/ui/mail.slint:76 shell/src/controller.rs:163
+msgid "Mail"
+msgstr "Email"
+
+#: shell/ui/mail.slint:78
+msgid "Gmail, iCloud, Libero, Yahoo, Aruba and any mailbox with IMAP."
+msgstr "Gmail, iCloud, Libero, Yahoo, Aruba, dan akun email apa pun dengan IMAP."
+
+#: shell/ui/mail.slint:83
+msgid "Email address"
+msgstr "Alamat email"
+
+#: shell/ui/mail.slint:87 shell/ui/settings.slint:387 shell/ui/settings.slint:623
+msgid "Password"
+msgstr "Sandi"
+
+#: shell/ui/mail.slint:99
+msgid "Your name (shown to who you write to)"
+msgstr "Nama Anda (terlihat oleh penerima)"
+
+#: shell/ui/mail.slint:105
+msgid "Hide server settings"
+msgstr "Sembunyikan setelan server"
+
+#: shell/ui/mail.slint:105
+msgid "Server settings"
+msgstr "Setelan server"
+
+#: shell/ui/mail.slint:111
+msgid "Incoming (IMAP) server:993"
+msgstr "Masuk (IMAP) server:993"
+
+#: shell/ui/mail.slint:115
+msgid "Outgoing (SMTP) server:465"
+msgstr "Keluar (SMTP) server:465"
+
+#: shell/ui/mail.slint:125
+msgid "Sign in"
+msgstr "Login"
+
+#: shell/ui/mail.slint:131
+msgid "The password stays on this tablet. Mail talks only to your mail server, and only while the app is open."
+msgstr "Sandi tetap ada di tablet ini. Email hanya terhubung ke server email Anda, dan hanya saat aplikasinya dibuka."
+
+#: shell/ui/mail.slint:131
+msgid "The password stays on this phone. Mail talks only to your mail server, and only while the app is open."
+msgstr "Sandi tetap ada di ponsel ini. Email hanya terhubung ke server email Anda, dan hanya saat aplikasinya dibuka."
+
+#: shell/ui/mail.slint:160
+msgid "New mail"
+msgstr "Email baru"
+
+#: shell/ui/mail.slint:164 shell/ui/picker.slint:89
+msgid "Send"
+msgstr "Kirim"
+
+#: shell/ui/mail.slint:168
+msgid "To"
+msgstr "Kepada"
+
+#: shell/ui/mail.slint:172 shell/ui/mail.slint:176
+msgid "Cc"
+msgstr "Cc"
+
+#: shell/ui/mail.slint:177
+msgid "Bcc (hidden copy)"
+msgstr "Bcc (salinan tersembunyi)"
+
+#: shell/ui/mail.slint:178
+msgid "Subject"
+msgstr "Subjek"
+
+#: shell/ui/mail.slint:181
+msgid "Write here"
+msgstr "Tulis di sini"
+
+#: shell/ui/mail.slint:218
+msgid "Search in "
+msgstr "Telusuri di "
+
+#: shell/ui/mail.slint:241
+msgid "Loading..."
+msgstr "Memuat..."
+
+#: shell/ui/mail.slint:241
+msgid "Older mail"
+msgstr "Email lebih lama"
+
+#: shell/ui/mail.slint:249
+msgid "Search this folder"
+msgstr "Telusuri folder ini"
+
+#: shell/ui/mail.slint:249
+msgid "No mail found"
+msgstr "Email tidak ditemukan"
+
+#: shell/ui/mail.slint:250
+msgid "Write a name, an address or some words, then Enter"
+msgstr "Tulis nama, alamat, atau beberapa kata, lalu Enter"
+
+#: shell/ui/mail.slint:250
+msgid "Nothing with “"
+msgstr "Tidak ada “"
+
+#: shell/ui/mail.slint:250
+msgid "” in "
+msgstr "” di "
+
+#: shell/ui/mail.slint:250
+msgid "New mail shows up here"
+msgstr "Email baru muncul di sini"
+
+#: shell/ui/mail.slint:254
+msgid "Write"
+msgstr "Tulis"
+
+#: shell/ui/mail.slint:288
+msgid "  to "
+msgstr "  ke "
+
+#: shell/ui/mail.slint:317
+msgid "Show as web page"
+msgstr "Tampilkan sebagai halaman web"
+
+#: shell/ui/mail.slint:326 shell/ui/screens.slint:139 apps/novagram/src/ui.rs:207
+msgid "Reply"
+msgstr "Balas"
+
+#: shell/ui/mail.slint:328
+msgid "Forward"
+msgstr "Teruskan"
+
+#: shell/ui/mail.slint:343
+msgid "      Move to"
+msgstr "      Pindahkan ke"
+
+#: shell/ui/mail.slint:367
+msgid "Sign out of "
+msgstr "Logout dari "
+
+#: shell/ui/main.slint:47
+msgid "Log"
+msgstr "Log"
+
+#: shell/ui/main.slint:48
+msgid "What the tablet is doing, updated every few seconds"
+msgstr "Yang sedang dilakukan tablet, diperbarui setiap beberapa detik"
+
+#: shell/ui/main.slint:48
+msgid "What the phone is doing, updated every few seconds"
+msgstr "Yang sedang dilakukan ponsel, diperbarui setiap beberapa detik"
+
+#: shell/ui/main.slint:126 shell/ui/settings.slint:552 shell/ui/splash.slint:74
+msgid "Cheip OS"
+msgstr "Cheip OS"
+
+#: shell/ui/main.slint:839
+msgid "Write an answer"
+msgstr "Tulis jawaban"
+
+#: shell/ui/main.slint:1049
+msgid "Power off"
+msgstr "Matikan"
+
+#: shell/ui/main.slint:1050 shell/ui/screens.slint:2414
+msgid "Restart"
+msgstr "Mulai ulang"
+
+#: shell/ui/main.slint:1051
+msgid "Lock"
+msgstr "Kunci"
+
+#: shell/ui/main.slint:1052
+msgid "Screenshot"
+msgstr "Screenshot"
+
+#: shell/ui/main.slint:1079
+msgid "Restarting"
+msgstr "Memulai ulang"
+
+#: shell/ui/main.slint:1079
+msgid "Powering off"
+msgstr "Mematikan"
+
+#: shell/ui/main.slint:1098 shell/ui/screens.slint:2404 shell/ui/settings.slint:528
+msgid "Cheip OS "
+msgstr "Cheip OS "
+
+#: shell/ui/main.slint:1098
+msgid " is ready"
+msgstr " sudah siap"
+
+#: shell/ui/main.slint:1103
+msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
+msgstr "Mulai ulang tablet untuk menyelesaikan update. Aplikasi dan data Anda tetap seperti semula."
+
+#: shell/ui/main.slint:1103
+msgid "Restart the phone to finish the update. Your apps and data stay as they are."
+msgstr "Mulai ulang ponsel untuk menyelesaikan update. Aplikasi dan data Anda tetap seperti semula."
+
+#: shell/ui/main.slint:1108
+msgid "Later"
+msgstr "Nanti"
+
+#: shell/ui/main.slint:1109 shell/ui/settings.slint:993
+msgid "Restart now"
+msgstr "Mulai ulang sekarang"
+
+#: shell/ui/main.slint:1131 shell/ui/screens.slint:1011
+msgid "Charging · "
+msgstr "Mengisi daya · "
+
+#: shell/ui/main.slint:1131 shell/ui/screens.slint:752 shell/ui/screens.slint:1011
+msgid "Charging"
+msgstr "Mengisi daya"
+
+#: shell/ui/messages.slint:88
+msgid "Pick a conversation"
+msgstr "Pilih percakapan"
+
+#: shell/ui/messages.slint:101 shell/src/controller.rs:147
+msgid "Messages"
+msgstr "Pesan"
+
+#: shell/ui/messages.slint:131
+msgid "Search conversations"
+msgstr "Telusuri percakapan"
+
+#: shell/ui/messages.slint:158 shell/ui/messages.slint:204
+msgid "Start chat"
+msgstr "Mulai chat"
+
+#: shell/ui/messages.slint:163
+msgid "No conversations yet"
+msgstr "Belum ada percakapan"
+
+#: shell/ui/messages.slint:163
+msgid "Tap Start chat to write a message"
+msgstr "Ketuk Mulai chat untuk menulis pesan"
+
+#: shell/ui/messages.slint:174
+msgid "Read"
+msgstr "Dibaca"
+
+#: shell/ui/messages.slint:175
+msgid "Unread"
+msgstr "Belum dibaca"
+
+#: shell/ui/messages.slint:197
+msgid "Search your messages"
+msgstr "Telusuri pesan Anda"
+
+#: shell/ui/messages.slint:197
+msgid "No results"
+msgstr "Tidak ada hasil"
+
+#: shell/ui/messages.slint:197
+msgid "Names, numbers and words in texts"
+msgstr "Nama, nomor, dan kata dalam pesan"
+
+#: shell/ui/messages.slint:197
+msgid "Nothing matches "
+msgstr "Tidak ada yang cocok dengan "
+
+#: shell/ui/messages.slint:243 apps/novagram/src/tg.rs:1888 shell/src/ctl_comm.rs:100
+msgid "Blocked"
+msgstr "Diblokir"
+
+#: shell/ui/messages.slint:259
+msgid "To: name or number"
+msgstr "Kepada: nama atau nomor"
+
+#: shell/ui/messages.slint:342
+msgid "No messages yet. Say hello"
+msgstr "Belum ada pesan. Ucapkan halo"
+
+#: shell/ui/messages.slint:359
+msgid "Send to "
+msgstr "Kirim ke "
+
+#: shell/ui/messages.slint:382 shell/ui/phone.slint:352
+msgid "No contacts yet"
+msgstr "Belum ada kontak"
+
+#: shell/ui/messages.slint:382
+msgid "Type a number in To"
+msgstr "Ketik nomor di Kepada"
+
+#: shell/ui/messages.slint:409 shell/ui/phone.slint:403 shell/ui/phone.slint:431
+msgid "Message"
+msgstr "Pesan"
+
+#: shell/ui/messages.slint:480 shell/ui/messages.slint:510
+msgid "Delete the conversation with "
+msgstr "Hapus percakapan dengan "
+
+#: shell/ui/messages.slint:485
+msgid "All its messages go. This can't be undone"
+msgstr "Semua pesannya ikut terhapus. Tindakan ini tidak dapat diurungkan"
+
+#: shell/ui/messages.slint:509 apps/novagram/ui/app.slint:1012
+msgid "Delete this message?"
+msgstr "Hapus pesan ini?"
+
+#: shell/ui/messages.slint:509 apps/novagram/ui/app.slint:1012
+msgid " messages?"
+msgstr " pesan?"
+
+#: shell/ui/messages.slint:510
+msgid " conversations?"
+msgstr " percakapan?"
+
+#: shell/ui/messages.slint:515
+msgid "All their messages go. This can't be undone"
+msgstr "Semua pesannya ikut terhapus. Tindakan ini tidak dapat diurungkan"
+
+#: shell/ui/phone.slint:165 shell/src/controller.rs:146
+msgid "Phone"
+msgstr "Telepon"
+
+#: shell/ui/phone.slint:165 shell/ui/phone.slint:370
+msgid "Recents"
+msgstr "Terbaru"
+
+#: shell/ui/phone.slint:165 shell/ui/phone.slint:371 shell/ui/phone.slint:475
+msgid "Contacts"
+msgstr "Kontak"
+
+#: shell/ui/phone.slint:171 shell/src/ctl_settings.rs:999
+msgid "More"
+msgstr "Lainnya"
+
+#: shell/ui/phone.slint:205
+msgid "Enter a number"
+msgstr "Masukkan nomor"
+
+#: shell/ui/phone.slint:275 shell/ui/phone.slint:402 shell/ui/phone.slint:436
+msgid "Call"
+msgstr "Telepon"
+
+#: shell/ui/phone.slint:315
+msgid "No calls yet"
+msgstr "Belum ada panggilan"
+
+#: shell/ui/phone.slint:315
+msgid "Calls you make and receive show up here"
+msgstr "Panggilan keluar dan masuk muncul di sini"
+
+#: shell/ui/phone.slint:352
+msgid "Tap Contact to add one"
+msgstr "Ketuk Kontak untuk menambahkan"
+
+#: shell/ui/phone.slint:356 apps/novagram/src/tg.rs:360
+msgid "Contact"
+msgstr "Kontak"
+
+#: shell/ui/phone.slint:369 shell/ui/phone.slint:733
+msgid "Keypad"
+msgstr "Keypad"
+
+#: shell/ui/phone.slint:395
+msgid "Not in your contacts"
+msgstr "Tidak ada di kontak Anda"
+
+#: shell/ui/phone.slint:408
+msgid "Edit"
+msgstr "Edit"
+
+#: shell/ui/phone.slint:409
+msgid "Add contact"
+msgstr "Tambahkan kontak"
+
+#: shell/ui/phone.slint:411 apps/novagram/ui/app.slint:972
+msgid "Unblock"
+msgstr "Buka blokir"
+
+#: shell/ui/phone.slint:411 apps/novagram/ui/app.slint:972
+msgid "Block"
+msgstr "Blokir"
+
+#: shell/ui/phone.slint:448
+msgid "Delete contact"
+msgstr "Hapus kontak"
+
+#: shell/ui/phone.slint:456 shell/ui/settings.slint:964
+msgid "Keep"
+msgstr "Batal"
+
+#: shell/ui/phone.slint:479
+msgid "Import from file"
+msgstr "Impor dari file"
+
+#: shell/ui/phone.slint:480
+msgid "Export to file"
+msgstr "Ekspor ke file"
+
+#: shell/ui/phone.slint:492
+msgid "New contact"
+msgstr "Kontak baru"
+
+#: shell/ui/phone.slint:492
+msgid "Edit contact"
+msgstr "Edit kontak"
+
+#: shell/ui/phone.slint:532
+msgid "Numbers starting with + or 00 keep their own country code"
+msgstr "Nomor yang diawali + atau 00 tetap memakai kode negaranya sendiri"
+
+#: shell/ui/phone.slint:543
+msgid "Kind of number"
+msgstr "Jenis nomor"
+
+#: shell/ui/phone.slint:552
+msgid "Number"
+msgstr "Nomor"
+
+#: shell/ui/phone.slint:559
+msgid "Remove number"
+msgstr "Hapus nomor"
+
+#: shell/ui/phone.slint:566
+msgid "Add number"
+msgstr "Tambahkan nomor"
+
+#: shell/ui/phone.slint:574
+msgid "Country code"
+msgstr "Kode negara"
+
+#: shell/ui/phone.slint:577
+msgid "Search country or code"
+msgstr "Telusuri negara atau kode"
+
+#: shell/ui/phone.slint:656
+msgid "Incoming call, silent"
+msgstr "Panggilan masuk, senyap"
+
+#: shell/ui/phone.slint:656
+msgid "Incoming call"
+msgstr "Panggilan masuk"
+
+#: shell/ui/phone.slint:657
+msgid "On hold"
+msgstr "Ditahan"
+
+#: shell/ui/phone.slint:672 shell/ui/phone.slint:678 apps/novagram/ui/app.slint:1334
+msgid "Decline"
+msgstr "Tolak"
+
+#: shell/ui/phone.slint:691 shell/ui/phone.slint:697 apps/novagram/ui/app.slint:1335
+msgid "Answer"
+msgstr "Jawab"
+
+#: shell/ui/phone.slint:732
+msgid "Unmute"
+msgstr "Suarakan"
+
+#: shell/ui/phone.slint:732 shell/ui/remote.slint:25 apps/novagram/ui/app.slint:1353
+msgid "Mute"
+msgstr "Bisukan"
+
+#: shell/ui/phone.slint:734 apps/novagram/ui/app.slint:1354
+msgid "Speaker"
+msgstr "Speaker"
+
+#: shell/ui/phone.slint:735
+msgid "Resume"
+msgstr "Lanjutkan"
+
+#: shell/ui/phone.slint:735
+msgid "Hold"
+msgstr "Tahan"
+
+#: shell/ui/phone.slint:745
+msgid "End call"
+msgstr "Akhiri panggilan"
+
+#: shell/ui/phone.slint:753
+msgid "Hide keypad"
+msgstr "Sembunyikan keypad"
+
+#: shell/ui/picker.slint:73
+msgid "No folders in here"
+msgstr "Tidak ada folder di sini"
+
+#: shell/ui/picker.slint:73
+msgid "Nothing in this folder"
+msgstr "Folder ini kosong"
+
+#: shell/ui/picker.slint:89
+msgid "Save here"
+msgstr "Simpan di sini"
+
+#: shell/ui/picker.slint:89
+msgid "Send "
+msgstr "Kirim "
+
+#: shell/ui/remote.slint:25
+msgid "Power"
+msgstr "Daya"
+
+#: shell/ui/remote.slint:25
+msgid "Volume +"
+msgstr "Volume +"
+
+#: shell/ui/remote.slint:25
+msgid "Volume −"
+msgstr "Volume −"
+
+#: shell/ui/remote.slint:25
+msgid "Channel +"
+msgstr "Saluran +"
+
+#: shell/ui/remote.slint:25
+msgid "Channel −"
+msgstr "Saluran −"
+
+#: shell/ui/remote.slint:36
+msgid "Find my TV"
+msgstr "Cari TV saya"
+
+#: shell/ui/remote.slint:45
+msgid "Which brand is your TV? The codes of that brand are tried first."
+msgstr "Apa merek TV Anda? Kode merek itu dicoba lebih dulu."
+
+#: shell/ui/remote.slint:53
+msgid "I don't know"
+msgstr "Saya tidak tahu"
+
+#: shell/ui/remote.slint:53
+msgid "Try the most common codes first"
+msgstr "Coba kode yang paling umum dulu"
+
+#: shell/ui/remote.slint:67
+msgid "Step {} of 6"
+msgstr "Langkah {} dari 6"
+
+#: shell/ui/remote.slint:78
+msgid "Point the top of the phone at the TV. The phone has just sent a code. Did the TV turn on or off?\n\nIf it turned off, turn it on again with its own remote before you answer."
+msgstr "Arahkan bagian atas ponsel ke TV. Ponsel baru saja mengirim kode. Apakah TV-nya menyala atau mati?\n\nJika mati, nyalakan lagi dengan remote aslinya sebelum menjawab."
+
+#: shell/ui/remote.slint:79
+msgid "The phone has just sent this key. Did the TV react (volume, mute or channel)?"
+msgstr "Ponsel baru saja mengirim tombol ini. Apakah TV-nya bereaksi (volume, bisu, atau saluran)?"
+
+#: shell/ui/remote.slint:84
+msgid "Code {} of {}"
+msgstr "Kode {} dari {}"
+
+#: shell/ui/remote.slint:92
+msgid "Yes, it worked"
+msgstr "Ya, berhasil"
+
+#: shell/ui/remote.slint:94
+msgid "No, try the next code"
+msgstr "Tidak, coba kode berikutnya"
+
+#: shell/ui/remote.slint:94
+msgid "No, skip this key"
+msgstr "Tidak, lewati tombol ini"
+
+#: shell/ui/remote.slint:95
+msgid "Send it again"
+msgstr "Kirim lagi"
+
+#: shell/ui/remote.slint:103
+msgid "Found it"
+msgstr "Ditemukan"
+
+#: shell/ui/remote.slint:107
+msgid "These keys work: {}.\nGive your TV a name to keep it."
+msgstr "Tombol ini berfungsi: {}.\nBeri nama TV Anda untuk menyimpannya."
+
+#: shell/ui/remote.slint:110
+msgid "Name of the TV (Living room)"
+msgstr "Nama TV (Ruang tamu)"
+
+#: shell/ui/remote.slint:124
+msgid "No code worked"
+msgstr "Tidak ada yang berhasil"
+
+#: shell/ui/remote.slint:128
+msgid "All the codes we know were tried. Check that the phone points at the TV (the infrared window is on its top edge), that the TV is on, and try again from the brand list."
+msgstr "Semua kode yang kami tahu sudah dicoba. Pastikan ponsel mengarah ke TV (jendela inframerahnya ada di tepi atas) dan TV-nya menyala, lalu coba lagi dari daftar merek."
+
+#: shell/ui/remote.slint:131
+msgid "Start again"
+msgstr "Mulai lagi"
+
+#: shell/ui/remote.slint:203
+msgid "TV remote"
+msgstr "Remote TV"
+
+#: shell/ui/remote.slint:237
+msgid "Delete this TV"
+msgstr "Hapus TV ini"
+
+#: shell/ui/remote.slint:266 shell/ui/settings.slint:656
+msgid "Volume"
+msgstr "Volume"
+
+#: shell/ui/remote.slint:277 apps/novagram/src/tg.rs:1999
+msgid "Channel"
+msgstr "Saluran"
+
+#: shell/ui/remote.slint:284
+msgid "Choose your TV"
+msgstr "Pilih TV Anda"
+
+#: shell/ui/screens.slint:147
+msgid "Play"
+msgstr "Putar"
+
+#: shell/ui/screens.slint:304
+msgid "They don't match, try again"
+msgstr "Tidak cocok, coba lagi"
+
+#: shell/ui/screens.slint:304
+msgid "Wrong PIN"
+msgstr "PIN salah"
+
+#: shell/ui/screens.slint:304
+msgid "Wrong pattern"
+msgstr "Pola salah"
+
+#: shell/ui/screens.slint:305
+msgid "Choose a PIN (4 to 8 digits)"
+msgstr "Pilih PIN (4 hingga 8 digit)"
+
+#: shell/ui/screens.slint:305
+msgid "Draw a pattern (4 dots or more)"
+msgstr "Gambar pola (minimal 4 titik)"
+
+#: shell/ui/screens.slint:305
+msgid "Type it again"
+msgstr "Ketik sekali lagi"
+
+#: shell/ui/screens.slint:305
+msgid "Draw it again"
+msgstr "Gambar sekali lagi"
+
+#: shell/ui/screens.slint:306
+msgid "Enter your PIN"
+msgstr "Masukkan PIN Anda"
+
+#: shell/ui/screens.slint:306
+msgid "Draw your pattern"
+msgstr "Gambar pola Anda"
+
+#: shell/ui/screens.slint:488
+msgid "Detox on"
+msgstr "Detox aktif"
+
+#: shell/ui/screens.slint:505
+msgid "Unlock to see it"
+msgstr "Buka kunci untuk melihatnya"
+
+#: shell/ui/screens.slint:539
+msgid "Unlock to open it"
+msgstr "Buka kunci untuk membukanya"
+
+#: shell/ui/screens.slint:539
+msgid "Swipe up to unlock"
+msgstr "Geser ke atas untuk membuka kunci"
+
+#: shell/ui/screens.slint:602 shell/ui/screens.slint:762 shell/ui/tiles.slint:230
+msgid "No events"
+msgstr "Tidak ada acara"
+
+#: shell/ui/screens.slint:603 shell/ui/screens.slint:761
+msgid "Nothing playing"
+msgstr "Tidak ada yang diputar"
+
+#: shell/ui/screens.slint:604
+msgid "of "
+msgstr "dari "
+
+#: shell/ui/screens.slint:752
+msgid "Memory and swap"
+msgstr "Memori dan swap"
+
+#: shell/ui/screens.slint:752 shell/ui/screens.slint:1573 shell/ui/screens.slint:1634
+msgid "Memory"
+msgstr "Memori"
+
+#: shell/ui/screens.slint:752 shell/ui/screens.slint:1572 shell/ui/screens.slint:1635
+msgid "Battery"
+msgstr "Baterai"
+
+#: shell/ui/screens.slint:753 shell/ui/screens.slint:1574 shell/ui/settings.slint:515
+msgid "Storage"
+msgstr "Penyimpanan"
+
+#: shell/ui/screens.slint:753 shell/ui/screens.slint:1567 shell/ui/screens.slint:1632
+msgid "Weather"
+msgstr "Cuaca"
+
+#: shell/ui/screens.slint:754
+msgid "Playing"
+msgstr "Sedang diputar"
+
+#: shell/ui/screens.slint:754
+msgid "Paused"
+msgstr "Dijeda"
+
+#: shell/ui/screens.slint:763
+msgid "None set"
+msgstr "Belum disetel"
+
+#: shell/ui/screens.slint:764
+msgid "No notes"
+msgstr "Tidak ada catatan"
+
+#: shell/ui/screens.slint:766
+msgid "System "
+msgstr "Sistem "
+
+#: shell/ui/screens.slint:1011
+msgid "Alarm "
+msgstr "Alarm "
+
+#: shell/ui/screens.slint:1011
+msgid "Battery level not available"
+msgstr "Level baterai tidak tersedia"
+
+#: shell/ui/screens.slint:1011
+msgid "% battery"
+msgstr "% baterai"
+
+#: shell/ui/screens.slint:1046
+msgid "Widget"
+msgstr "Widget"
+
+#: shell/ui/screens.slint:1059
+msgid "Hold and drag to rearrange"
+msgstr "Tahan dan tarik untuk mengatur ulang"
+
+#: shell/ui/screens.slint:1568 shell/ui/screens.slint:1637
+msgid "Now playing"
+msgstr "Sedang diputar"
+
+#: shell/ui/screens.slint:1569 shell/ui/screens.slint:1636
+msgid "Next event"
+msgstr "Acara berikutnya"
+
+#: shell/ui/screens.slint:1583
+msgid "Widgets"
+msgstr "Widget"
+
+#: shell/ui/screens.slint:1586
+msgid "Four at most: remove one first"
+msgstr "Paling banyak empat: hapus satu dulu"
+
+#: shell/ui/screens.slint:1586
+msgid "Tap + to add, hold to move"
+msgstr "Ketuk + untuk menambahkan, tahan untuk memindahkan"
+
+#: shell/ui/screens.slint:1598
+msgid "Big clock"
+msgstr "Jam besar"
+
+#: shell/ui/screens.slint:1599
+msgid "Clock and three readings"
+msgstr "Jam dan tiga info"
+
+#: shell/ui/screens.slint:1603 shell/ui/screens.slint:1615
+msgid "On home"
+msgstr "Di layar utama"
+
+#: shell/ui/screens.slint:1633 shell/ui/tiles.slint:151
+msgid "Next alarm"
+msgstr "Alarm berikutnya"
+
+#: shell/ui/screens.slint:1644
+msgid "Customize big clock"
+msgstr "Sesuaikan jam besar"
+
+#: shell/ui/screens.slint:1655 shell/ui/screens.slint:1743
+msgid "Background"
+msgstr "Latar belakang"
+
+#: shell/ui/screens.slint:1656 shell/ui/screens.slint:1744
+msgid "Glass"
+msgstr "Kaca"
+
+#: shell/ui/screens.slint:1657 shell/ui/screens.slint:1745 shell/ui/settings.slint:1189
+msgid "Solid"
+msgstr "Solid"
+
+#: shell/ui/screens.slint:1664 shell/ui/screens.slint:1752
+msgid "Colour"
+msgstr "Warna"
+
+#: shell/ui/screens.slint:1676
+msgid "Clock size"
+msgstr "Ukuran jam"
+
+#: shell/ui/screens.slint:1683
+msgid "Shows (up to three)"
+msgstr "Tampilkan (maksimal tiga)"
+
+#: shell/ui/screens.slint:1716
+msgid "Show the description"
+msgstr "Tampilkan deskripsi"
+
+#: shell/ui/screens.slint:1717
+msgid "Show the time of the event"
+msgstr "Tampilkan waktu acara"
+
+#: shell/ui/screens.slint:1718
+msgid "Show the artist"
+msgstr "Tampilkan artis"
+
+#: shell/ui/screens.slint:1719
+msgid "Show system and swap"
+msgstr "Tampilkan sistem dan swap"
+
+#: shell/ui/screens.slint:1719 shell/ui/screens.slint:1720 shell/ui/screens.slint:1721
+msgid "Show the bar"
+msgstr "Tampilkan bar"
+
+#: shell/ui/screens.slint:1732
+msgid "Customize "
+msgstr "Sesuaikan "
+
+#: shell/ui/screens.slint:1763 apps/code/ui/app.slint:560
+msgid "Text size"
+msgstr "Ukuran teks"
+
+#: shell/ui/screens.slint:1770
+msgid "Shows"
+msgstr "Menampilkan"
+
+#: shell/ui/screens.slint:1821 shell/ui/screens.slint:1837
+msgid "Edit home screen"
+msgstr "Edit layar utama"
+
+#: shell/ui/screens.slint:1825
+msgid "Delete folder"
+msgstr "Hapus folder"
+
+#: shell/ui/screens.slint:1829
+msgid "Dock is full"
+msgstr "Dock penuh"
+
+#: shell/ui/screens.slint:1829
+msgid "Add to dock"
+msgstr "Tambahkan ke dock"
+
+#: shell/ui/screens.slint:1833
+msgid "Remove from dock"
+msgstr "Keluarkan dari dock"
+
+#: shell/ui/screens.slint:1841 shell/ui/settings.slint:1014 shell/ui/tiles.slint:722
+msgid "App info"
+msgstr "Info aplikasi"
+
+#: shell/ui/screens.slint:1845 shell/ui/screens.slint:1883 shell/ui/settings.slint:1029
+msgid "Uninstall"
+msgstr "Uninstal"
+
+#: shell/ui/screens.slint:1872
+msgid "Uninstall "
+msgstr "Uninstal "
+
+#: shell/ui/screens.slint:1873 shell/ui/tiles.slint:734
+msgid "The app and all its data are removed from the tablet. You can install it again from the Store."
+msgstr "Aplikasi dan semua datanya dihapus dari tablet. Anda bisa menginstalnya lagi dari Store."
+
+#: shell/ui/screens.slint:1873 shell/ui/tiles.slint:734
+msgid "The app and all its data are removed from the phone. You can install it again from the Store."
+msgstr "Aplikasi dan semua datanya dihapus dari ponsel. Anda bisa menginstalnya lagi dari Store."
+
+#: shell/ui/screens.slint:2018
+msgid "Let go to put it on the home"
+msgstr "Lepaskan untuk menaruhnya di layar utama"
+
+#: shell/ui/screens.slint:2018
+msgid "Hold an app and drag it out"
+msgstr "Tahan aplikasi lalu tarik keluar"
+
+#: shell/ui/screens.slint:2055 shell/src/calendar.rs
+msgid "On"
+msgstr "Aktif"
+
+#: shell/ui/screens.slint:2055 shell/ui/settings.slint:882 shell/src/calendar.rs
+msgid "Off"
+msgstr "Nonaktif"
+
+#: shell/ui/screens.slint:2076
+msgid "Edit tiles"
+msgstr "Edit kartu"
+
+#: shell/ui/screens.slint:2078
+msgid "Reset"
+msgstr "Reset"
+
+#: shell/ui/screens.slint:2087
+msgid "Hold and drag to move · tap − to remove"
+msgstr "Tahan dan tarik untuk memindahkan · ketuk − untuk menghapus"
+
+#: shell/ui/screens.slint:2137
+msgid "Add tiles"
+msgstr "Tambahkan kartu"
+
+#: shell/ui/screens.slint:2140
+msgid "Every tile is in use"
+msgstr "Semua kartu sudah dipakai"
+
+#: shell/ui/screens.slint:2350
+msgid "No notifications"
+msgstr "Tidak ada notifikasi"
+
+#: shell/ui/screens.slint:2350 shell/ui/settings.slint:513 shell/src/ctl_settings.rs:889
+msgid "Notifications"
+msgstr "Notifikasi"
+
+#: shell/ui/screens.slint:2353 shell/ui/screens.slint:2782
+msgid "Clear all"
+msgstr "Hapus semua"
+
+#: shell/ui/screens.slint:2363
+msgid "Timer paused"
+msgstr "Timer dijeda"
+
+#: shell/ui/screens.slint:2376
+msgid "Stopwatch  "
+msgstr "Stopwatch  "
+
+#: shell/ui/screens.slint:2381
+msgid "Next alarm  "
+msgstr "Alarm berikutnya  "
+
+#: shell/ui/screens.slint:2414
+msgid "Check"
+msgstr "Periksa"
+
+#: shell/ui/screens.slint:2523 shell/ui/screens.slint:2776
+msgid " MB"
+msgstr " MB"
+
+#: shell/ui/screens.slint:2523
+msgid "Killed"
+msgstr "Dihentikan"
+
+#: shell/ui/screens.slint:2523
+msgid "Built in"
+msgstr "Bawaan"
+
+#: shell/ui/screens.slint:2719
+msgid "No recent apps"
+msgstr "Tidak ada aplikasi terbaru"
+
+#: shell/ui/screens.slint:2734
+msgid " MB freed"
+msgstr " MB dibebaskan"
+
+#: shell/ui/screens.slint:2734
+msgid " MB used"
+msgstr " MB terpakai"
+
+#: shell/ui/screens.slint:2776
+msgid "Swap "
+msgstr "Swap "
+
+#: shell/ui/settings.slint:355 shell/ui/settings.slint:990 shell/ui/settings.slint:991
+msgid "Checking…"
+msgstr "Memeriksa…"
+
+#: shell/ui/settings.slint:368 shell/src/ctl_settings.rs:898
+msgid "Add account"
+msgstr "Tambahkan akun"
+
+#: shell/ui/settings.slint:374
+msgid "Email or username"
+msgstr "Email atau nama pengguna"
+
+#: shell/ui/settings.slint:380
+msgid "Server address"
+msgstr "Alamat server"
+
+#: shell/ui/settings.slint:398 shell/src/ctl_settings.rs:923
+msgid "Change password"
+msgstr "Ubah sandi"
+
+#: shell/ui/settings.slint:404
+msgid "New password"
+msgstr "Sandi baru"
+
+#: shell/ui/settings.slint:414
+msgid "Account added"
+msgstr "Akun ditambahkan"
+
+#: shell/ui/settings.slint:415
+msgid "Its events show in the Calendar app after the first sync. Calendars found:"
+msgstr "Acaranya muncul di aplikasi Kalender setelah sinkronisasi pertama. Kalender yang ditemukan:"
+
+#: shell/ui/settings.slint:456
+msgid "Pick a setting on the left"
+msgstr "Pilih setelan di sebelah kiri"
+
+#: shell/ui/settings.slint:483
+msgid "Search settings"
+msgstr "Telusuri setelan"
+
+#: shell/ui/settings.slint:501
+msgid "No settings match \""
+msgstr "Tidak ada setelan yang cocok dengan \""
+
+#: shell/ui/settings.slint:509
+msgid "Network & internet"
+msgstr "Jaringan & internet"
+
+#: shell/ui/settings.slint:509
+msgid "No Wi-Fi hardware found"
+msgstr "Hardware Wi-Fi tidak ditemukan"
+
+#: shell/ui/settings.slint:509
+msgid "Wi-Fi, mobile data"
+msgstr "Wi-Fi, data seluler"
+
+#: shell/ui/settings.slint:509 shell/src/ctl_settings.rs:738
+msgid "Wi-Fi off"
+msgstr "Wi-Fi nonaktif"
+
+#: shell/ui/settings.slint:510
+msgid "Connected devices"
+msgstr "Perangkat terhubung"
+
+#: shell/ui/settings.slint:510
+msgid "Bluetooth, USB file transfer"
+msgstr "Bluetooth, transfer file USB"
+
+#: shell/ui/settings.slint:512
+msgid "Recent apps, all apps, Android"
+msgstr "Terbaru, semua aplikasi, Android"
+
+#: shell/ui/settings.slint:513 shell/src/controller.rs:335 shell/src/ctl_settings.rs:820
+msgid "Do Not Disturb"
+msgstr "Jangan Ganggu"
+
+#: shell/ui/settings.slint:514
+msgid "Level not available"
+msgstr "Level tidak tersedia"
+
+#: shell/ui/settings.slint:514
+msgid " · Charging"
+msgstr " · Mengisi daya"
+
+#: shell/ui/settings.slint:515
+msgid " used of "
+msgstr " terpakai dari "
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:635
+msgid "Sound & vibration"
+msgstr "Suara & getaran"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640
+msgid "Ring"
+msgstr "Dering"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640 shell/ui/settings.slint:660
+msgid "Vibrate"
+msgstr "Getar"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640 shell/ui/settings.slint:660
+msgid "Silent"
+msgstr "Senyap"
+
+#: shell/ui/settings.slint:517
+msgid " · Volume "
+msgstr " · Volume "
+
+#: shell/ui/settings.slint:518 shell/ui/settings.slint:713 shell/src/ctl_settings.rs:842
+msgid "Display & touch"
+msgstr "Tampilan & sentuhan"
+
+#: shell/ui/settings.slint:518
+msgid "Brightness, navigation, screen timeout"
+msgstr "Kecerahan, navigasi, waktu layar mati"
+
+#: shell/ui/settings.slint:519 shell/ui/settings.slint:1062
+msgid "Wallpaper & home"
+msgstr "Wallpaper & layar utama"
+
+#: shell/ui/settings.slint:519
+msgid "Style, app names, widget, icons"
+msgstr "Gaya, nama aplikasi, widget, ikon"
+
+#: shell/ui/settings.slint:520 shell/src/ctl_settings.rs:871
+msgid "Accessibility"
+msgstr "Aksesibilitas"
+
+#: shell/ui/settings.slint:520 shell/src/ctl_settings.rs:872
+msgid "Reduce animations"
+msgstr "Kurangi animasi"
+
+#: shell/ui/settings.slint:522
+msgid "Security & lock screen"
+msgstr "Keamanan & layar kunci"
+
+#: shell/ui/settings.slint:522
+msgid "PIN, pattern, lock screen shortcuts"
+msgstr "PIN, pola, pintasan layar kunci"
+
+#: shell/ui/settings.slint:523
+msgid "Calendars on a server"
+msgstr "Kalender di server"
+
+#: shell/ui/settings.slint:524 apps/novagram/src/tg.rs:362 shell/src/controller.rs:346
+msgid "Location"
+msgstr "Lokasi"
+
+#: shell/ui/settings.slint:524
+msgid "GPS"
+msgstr "GPS"
+
+#: shell/ui/settings.slint:526 shell/ui/settings.slint:944 shell/src/calendar.rs
+msgid "Android apps"
+msgstr "Aplikasi Android"
+
+#: shell/ui/settings.slint:526
+msgid "Ready"
+msgstr "Siap"
+
+#: shell/ui/settings.slint:526
+msgid "Added with the first app"
+msgstr "Ditambahkan bersama aplikasi pertama"
+
+#: shell/ui/settings.slint:527 shell/src/calendar.rs shell/src/ctl_settings.rs:1068
+msgid "System"
+msgstr "Sistem"
+
+#: shell/ui/settings.slint:527
+msgid "Languages, time, reset"
+msgstr "Bahasa, waktu, reset"
+
+#: shell/ui/settings.slint:528 shell/ui/settings.slint:977 shell/src/controller.rs:2677
+msgid "System update"
+msgstr "Update sistem"
+
+#: shell/ui/settings.slint:528
+msgid "Update available: "
+msgstr "Update tersedia: "
+
+#: shell/ui/settings.slint:529
+msgid "About tablet"
+msgstr "Tentang tablet"
+
+#: shell/ui/settings.slint:529 shell/src/ctl_settings.rs:1058 shell/src/system.rs:1872
+msgid "About phone"
+msgstr "Tentang ponsel"
+
+#: shell/ui/settings.slint:531
+msgid "Try it (demo only)"
+msgstr "Coba (khusus demo)"
+
+#: shell/ui/settings.slint:532
+msgid "Simulate incoming call"
+msgstr "Simulasikan panggilan masuk"
+
+#: shell/ui/settings.slint:532
+msgid "Rings in 2 seconds"
+msgstr "Berdering dalam 2 detik"
+
+#: shell/ui/settings.slint:533
+msgid "Simulate new message"
+msgstr "Simulasikan pesan baru"
+
+#: shell/ui/settings.slint:533
+msgid "Arrives in 2 seconds"
+msgstr "Tiba dalam 2 detik"
+
+#: shell/ui/settings.slint:534
+msgid "Show volume panel"
+msgstr "Tampilkan panel volume"
+
+#: shell/ui/settings.slint:534
+msgid "Like pressing a volume key"
+msgstr "Seperti menekan tombol volume"
+
+#: shell/ui/settings.slint:576 shell/src/controller.rs:333 shell/src/ctl_settings.rs:738
+msgid "Internet"
+msgstr "Internet"
+
+#: shell/ui/settings.slint:580
+msgid "Use Wi-Fi"
+msgstr "Gunakan Wi-Fi"
+
+#: shell/ui/settings.slint:588
+msgid "Wi-Fi is off"
+msgstr "Wi-Fi nonaktif"
+
+#: shell/ui/settings.slint:588
+msgid "Looking for networks"
+msgstr "Mencari jaringan"
+
+#: shell/ui/settings.slint:589
+msgid "Available networks"
+msgstr "Jaringan yang tersedia"
+
+#: shell/ui/settings.slint:610
+msgid "Connected"
+msgstr "Terhubung"
+
+#: shell/ui/settings.slint:626
+msgid "Connect"
+msgstr "Hubungkan"
+
+#: shell/ui/settings.slint:659
+msgid "Ring and notifications"
+msgstr "Dering dan notifikasi"
+
+#: shell/ui/settings.slint:665
+msgid "Music, videos and apps"
+msgstr "Musik, video, dan aplikasi"
+
+#: shell/ui/settings.slint:671
+msgid "Alarms and timers"
+msgstr "Alarm dan timer"
+
+#: shell/ui/settings.slint:675
+msgid "Alarm sound"
+msgstr "Bunyi alarm"
+
+#: shell/ui/settings.slint:676
+msgid "Sunrise"
+msgstr "Matahari terbit"
+
+#: shell/ui/settings.slint:676
+msgid "Bells"
+msgstr "Lonceng"
+
+#: shell/ui/settings.slint:676
+msgid "Wake up"
+msgstr "Bangun"
+
+#: shell/ui/settings.slint:681
+msgid "Phone ringtone"
+msgstr "Nada dering ponsel"
+
+#: shell/ui/settings.slint:682
+msgid "Lakeside"
+msgstr "Lakeside"
+
+#: shell/ui/settings.slint:682
+msgid "Overtake"
+msgstr "Overtake"
+
+#: shell/ui/settings.slint:682
+msgid "Lumen"
+msgstr "Lumen"
+
+#: shell/ui/settings.slint:687
+msgid "Notification sound"
+msgstr "Bunyi notifikasi"
+
+#: shell/ui/settings.slint:688
+msgid "Pop"
+msgstr "Pop"
+
+#: shell/ui/settings.slint:688
+msgid "Chime"
+msgstr "Denting"
+
+#: shell/ui/settings.slint:688
+msgid "Drop"
+msgstr "Tetes"
+
+#: shell/ui/settings.slint:694
+msgid "Vibrate when ringing"
+msgstr "Getar saat berdering"
+
+#: shell/ui/settings.slint:694
+msgid "Also vibrate for calls"
+msgstr "Getar juga saat ada panggilan"
+
+#: shell/ui/settings.slint:695
+msgid "Charging sound"
+msgstr "Bunyi pengisian daya"
+
+#: shell/ui/settings.slint:695
+msgid "When you plug in the charger"
+msgstr "Saat Anda mencolokkan pengisi daya"
+
+#: shell/ui/settings.slint:696
+msgid "Low battery alert"
+msgstr "Peringatan baterai lemah"
+
+#: shell/ui/settings.slint:696
+msgid "A sound with the low battery warning"
+msgstr "Bunyi bersama peringatan baterai lemah"
+
+#: shell/ui/settings.slint:697
+msgid "Screen lock sound"
+msgstr "Bunyi kunci layar"
+
+#: shell/ui/settings.slint:697
+msgid "Power key on and off"
+msgstr "Saat layar mati dan menyala"
+
+#: shell/ui/settings.slint:698
+msgid "Touch vibration"
+msgstr "Getaran sentuhan"
+
+#: shell/ui/settings.slint:698
+msgid "A light buzz on buttons and switches"
+msgstr "Getaran ringan pada tombol dan sakelar"
+
+#: shell/ui/settings.slint:704 shell/src/ctl_settings.rs:938
+msgid "Keyboard"
+msgstr "Keyboard"
+
+#: shell/ui/settings.slint:705
+msgid "Typing"
+msgstr "Mengetik"
+
+#: shell/ui/settings.slint:706
+msgid "Vibrate on keypress"
+msgstr "Getar saat tombol ditekan"
+
+#: shell/ui/settings.slint:706
+msgid "A light tick on every key"
+msgstr "Getaran ringan di setiap tombol"
+
+#: shell/ui/settings.slint:707
+msgid "Popup on keypress"
+msgstr "Popup saat tombol ditekan"
+
+#: shell/ui/settings.slint:707
+msgid "Show the letter above your finger"
+msgstr "Tampilkan huruf di atas jari Anda"
+
+#: shell/ui/settings.slint:714 shell/src/ctl_settings.rs:843
+msgid "Brightness"
+msgstr "Kecerahan"
+
+#: shell/ui/settings.slint:719 shell/src/controller.rs:342 shell/src/ctl_settings.rs:844
+msgid "Adaptive brightness"
+msgstr "Kecerahan adaptif"
+
+#: shell/ui/settings.slint:719 shell/src/ctl_settings.rs:844
+msgid "Follows the light around you"
+msgstr "Mengikuti cahaya di sekitar Anda"
+
+#: shell/ui/settings.slint:719 shell/src/ctl_settings.rs:844
+msgid "Bright by day, dim at night"
+msgstr "Terang di siang hari, redup di malam hari"
+
+#: shell/ui/settings.slint:720
+msgid "Rotation"
+msgstr "Rotasi"
+
+#: shell/ui/settings.slint:722 shell/src/ctl_settings.rs:845 shell/src/ctl_settings.rs:845
+msgid "Auto-rotate screen"
+msgstr "Putar layar otomatis"
+
+#: shell/ui/settings.slint:724
+msgid "Apps turn with the tablet, the home stays upright"
+msgstr "Aplikasi berputar mengikuti tablet, layar utama tetap tegak"
+
+#: shell/ui/settings.slint:724 shell/src/ctl_settings.rs:845 shell/src/ctl_settings.rs:845
+msgid "Apps turn with the phone, the home stays upright"
+msgstr "Aplikasi berputar mengikuti ponsel, layar utama tetap tegak"
+
+#: shell/ui/settings.slint:724 shell/src/ctl_settings.rs:845
+msgid "Needs a sensor driver"
+msgstr "Butuh driver sensor"
+
+#: shell/ui/settings.slint:727 shell/ui/settings.slint:728 shell/src/controller.rs:340
+msgid "Night Light"
+msgstr "Cahaya Malam"
+
+#: shell/ui/settings.slint:728
+msgid "Tints the screen amber, easier on the eyes"
+msgstr "Mewarnai layar jadi kekuningan, lebih nyaman di mata"
+
+#: shell/ui/settings.slint:729
+msgid "Night Light settings"
+msgstr "Setelan Cahaya Malam"
+
+#: shell/ui/settings.slint:729
+msgid "Intensity and schedule"
+msgstr "Intensitas dan jadwal"
+
+#: shell/ui/settings.slint:730 shell/src/ctl_settings.rs:847 shell/src/ctl_settings.rs:1016
+msgid "System navigation"
+msgstr "Navigasi sistem"
+
+#: shell/ui/settings.slint:731 shell/src/ctl_settings.rs:1017
+msgid "3-button navigation"
+msgstr "Navigasi 3 tombol"
+
+#: shell/ui/settings.slint:732 shell/src/ctl_settings.rs:1018
+msgid "Gesture navigation"
+msgstr "Navigasi gestur"
+
+#: shell/ui/settings.slint:734 shell/src/ctl_settings.rs:1022
+msgid "Hardware keys"
+msgstr "Tombol fisik"
+
+#: shell/ui/settings.slint:735 shell/src/ctl_settings.rs:848 shell/src/ctl_settings.rs:937
+msgid "Gestures"
+msgstr "Gestur"
+
+#: shell/ui/settings.slint:735 shell/src/ctl_settings.rs:848
+msgid "What pressing power twice opens"
+msgstr "Yang dibuka saat tombol daya ditekan dua kali"
+
+#: shell/ui/settings.slint:736
+msgid "Display size"
+msgstr "Ukuran tampilan"
+
+#: shell/ui/settings.slint:738 shell/ui/settings.slint:1200 shell/src/ctl_settings.rs:851
+msgid "Small"
+msgstr "Kecil"
+
+#: shell/ui/settings.slint:738 shell/src/ctl_settings.rs:851
+msgid "Default"
+msgstr "Default"
+
+#: shell/ui/settings.slint:738 shell/ui/settings.slint:1200 shell/src/ctl_settings.rs:851
+msgid "Large"
+msgstr "Besar"
+
+#: shell/ui/settings.slint:743 shell/src/ctl_settings.rs:854
+msgid "Screen timeout"
+msgstr "Waktu layar mati"
+
+#: shell/ui/settings.slint:744
+msgid "15 seconds"
+msgstr "15 detik"
+
+#: shell/ui/settings.slint:744
+msgid "30 seconds"
+msgstr "30 detik"
+
+#: shell/ui/settings.slint:744
+msgid "1 minute"
+msgstr "1 menit"
+
+#: shell/ui/settings.slint:744
+msgid "2 minutes"
+msgstr "2 menit"
+
+#: shell/ui/settings.slint:744
+msgid "5 minutes"
+msgstr "5 menit"
+
+#: shell/ui/settings.slint:744 shell/ui/settings.slint:825
+msgid "Never"
+msgstr "Tidak pernah"
+
+#: shell/ui/settings.slint:749 shell/src/ctl_settings.rs:855
+msgid "Frame rate"
+msgstr "Frame rate"
+
+#: shell/ui/settings.slint:776 shell/src/ctl_battery.rs:157
+msgid "Not charging"
+msgstr "Tidak mengisi daya"
+
+#: shell/ui/settings.slint:776 shell/src/ctl_settings.rs:955
+msgid "Battery Saver on"
+msgstr "Penghemat Baterai aktif"
+
+#: shell/ui/settings.slint:776
+msgid "On battery"
+msgstr "Memakai baterai"
+
+#: shell/ui/settings.slint:788
+msgid "Since last charge"
+msgstr "Sejak pengisian daya terakhir"
+
+#: shell/ui/settings.slint:797
+msgid "Use the tablet on battery for a while to see the apps here"
+msgstr "Gunakan tablet dengan baterai beberapa saat untuk melihat aplikasinya di sini"
+
+#: shell/ui/settings.slint:797
+msgid "Use the phone on battery for a while to see the apps here"
+msgstr "Gunakan ponsel dengan baterai beberapa saat untuk melihat aplikasinya di sini"
+
+#: shell/ui/settings.slint:814 shell/ui/settings.slint:816 shell/src/controller.rs:339
+msgid "Battery Saver"
+msgstr "Penghemat Baterai"
+
+#: shell/ui/settings.slint:817
+msgid "slower graphics"
+msgstr "grafis lebih lambat"
+
+#: shell/ui/settings.slint:822
+msgid "Turn on automatically"
+msgstr "Aktifkan otomatis"
+
+#: shell/ui/settings.slint:825
+msgid "At "
+msgstr "Pada "
+
+#: shell/ui/settings.slint:825
+msgid "%, off again on the charger"
+msgstr "%, nonaktif lagi saat diisi daya"
+
+#: shell/ui/settings.slint:834
+msgid "Alerts"
+msgstr "Peringatan"
+
+#: shell/ui/settings.slint:837
+msgid "Low battery warning"
+msgstr "Peringatan baterai lemah"
+
+#: shell/ui/settings.slint:840
+msgid "A notification at "
+msgstr "Notifikasi pada "
+
+#: shell/ui/settings.slint:849
+msgid "Standby"
+msgstr "Standby"
+
+#: shell/ui/settings.slint:851
+msgid "Close apps in standby"
+msgstr "Tutup aplikasi saat standby"
+
+#: shell/ui/settings.slint:852
+msgid "A minute after the screen goes off"
+msgstr "Semenit setelah layar mati"
+
+#: shell/ui/settings.slint:857
+msgid "Keep running"
+msgstr "Tetap berjalan"
+
+#: shell/ui/settings.slint:865
+msgid "Battery health"
+msgstr "Kesehatan baterai"
+
+#: shell/ui/settings.slint:866
+msgid "Health"
+msgstr "Kesehatan"
+
+#: shell/ui/settings.slint:867
+msgid "Charge cycles"
+msgstr "Siklus pengisian daya"
+
+#: shell/ui/settings.slint:874
+msgid "Protect battery"
+msgstr "Lindungi baterai"
+
+#: shell/ui/settings.slint:877
+msgid "Charges to 100%"
+msgstr "Mengisi daya sampai 100%"
+
+#: shell/ui/settings.slint:877
+msgid "Stops charging at {}%"
+msgstr "Berhenti mengisi daya di {}%"
+
+#: shell/ui/settings.slint:907
+msgid "used of "
+msgstr "terpakai dari "
+
+#: shell/ui/settings.slint:924
+msgid "What uses the space"
+msgstr "Yang memakai penyimpanan"
+
+#: shell/ui/settings.slint:930
+msgid "Measuring apps and files"
+msgstr "Mengukur aplikasi dan file"
+
+#: shell/ui/settings.slint:938
+msgid "Memory (RAM)"
+msgstr "Memori (RAM)"
+
+#: shell/ui/settings.slint:938
+msgid "{} of {} MB in use"
+msgstr "{} dari {} MB terpakai"
+
+#: shell/ui/settings.slint:949 shell/src/ctl_settings.rs:804
+msgid "Cheip Bridge"
+msgstr "Cheip Bridge"
+
+#: shell/ui/settings.slint:950 shell/src/ctl_store.rs:576
+msgid "Removing…"
+msgstr "Menghapus…"
+
+#: shell/ui/settings.slint:950
+msgid "Opens Android apps like any other app, with nothing running when none is open. It is added by itself with the first app, from the Store or an APK in Files. An app gets ready at its first start, about half a minute. Apps that need Google's services may not work"
+msgstr "Membuka aplikasi Android seperti aplikasi lainnya, dan tidak ada yang berjalan saat semuanya ditutup. Ditambahkan otomatis bersama aplikasi pertama, dari Store atau dari APK di aplikasi File. Tiap aplikasi disiapkan saat pertama dibuka, sekitar setengah menit. Aplikasi yang butuh layanan Google mungkin tidak berfungsi"
+
+#: shell/ui/settings.slint:959
+msgid "The Android of before"
+msgstr "Android yang lama"
+
+#: shell/ui/settings.slint:960
+msgid "Up to 0.6.48 Android ran as a second system. It is not used any more: its files, with what its apps kept, still take {} MB. Apps and data do not move over by themselves"
+msgstr "Sampai versi 0.6.48 Android berjalan sebagai sistem kedua. Sekarang tidak dipakai lagi: filenya, termasuk data aplikasinya, masih memakan {} MB. Aplikasi dan datanya tidak berpindah sendiri"
+
+#: shell/ui/settings.slint:966
+msgid "Remove for good"
+msgstr "Hapus permanen"
+
+#: shell/ui/settings.slint:993
+msgid "Download and install"
+msgstr "Download dan instal"
+
+#: shell/ui/settings.slint:993
+msgid "Check for update"
+msgstr "Periksa update"
+
+#: shell/ui/settings.slint:1031
+msgid "Its own folder, removed with it"
+msgstr "Folder tersendiri, ikut terhapus bersama aplikasinya"
+
+#: shell/ui/settings.slint:1031
+msgid "Managed by Android"
+msgstr "Dikelola oleh Android"
+
+#: shell/ui/settings.slint:1031
+msgid "Installed from the Linux repositories"
+msgstr "Diinstal dari repositori Linux"
+
+#: shell/ui/settings.slint:1031
+msgid "Part of Cheip OS"
+msgstr "Bagian dari Cheip OS"
+
+#: shell/ui/settings.slint:1032
+msgid "Version"
+msgstr "Versi"
+
+#: shell/ui/settings.slint:1032
+msgid "From Android"
+msgstr "Dari Android"
+
+#: shell/ui/settings.slint:1032
+msgid "Updated with the system"
+msgstr "Diupdate bersama sistem"
+
+#: shell/ui/settings.slint:1035 shell/ui/store.slint:138
+msgid "Permissions"
+msgstr "Izin"
+
+#: shell/ui/settings.slint:1185
+msgid "Home screen"
+msgstr "Layar utama"
+
+#: shell/ui/settings.slint:1186
+msgid "Icons and widgets"
+msgstr ""
+
+#: shell/ui/settings.slint:1187
+msgid "Live tiles"
+msgstr ""
+
+#: shell/ui/settings.slint:1189
+msgid "See-through"
+msgstr ""
+
+#: shell/ui/settings.slint:1192
+msgid "Tile color over the wallpaper"
+msgstr ""
+
+#: shell/ui/settings.slint:1195
+msgid "More tiles"
+msgstr ""
+
+#: shell/ui/settings.slint:1195
+msgid "Six small columns instead of four"
+msgstr ""
+
+#: shell/ui/settings.slint:1196
+msgid "App names"
+msgstr "Nama aplikasi"
+
+#: shell/ui/settings.slint:1196
+msgid "Show the name under each app"
+msgstr "Tampilkan nama di bawah setiap aplikasi"
+
+#: shell/ui/settings.slint:1197
+msgid "Home widgets"
+msgstr "Widget layar utama"
+
+#: shell/ui/settings.slint:1197
+msgid "Hold an empty spot on the home to add or move them"
+msgstr "Tahan area kosong di layar utama untuk menambahkan atau memindahkannya"
+
+#: shell/ui/settings.slint:1198 shell/ui/settings.slint:1199 shell/src/ctl_settings.rs:856
+msgid "Home grid"
+msgstr "Petak layar utama"
+
+#: shell/ui/settings.slint:1198
+msgid " (columns x rows)"
+msgstr " (kolom x baris)"
+
+#: shell/ui/settings.slint:1198 shell/ui/settings.slint:1199
+msgid " columns"
+msgstr " kolom"
+
+#: shell/ui/settings.slint:1199 shell/src/calendar.rs
+msgid "As many columns as fit"
+msgstr "Sebanyak kolom yang muat"
+
+#: shell/ui/settings.slint:1199
+msgid ", next to the big clock"
+msgstr ", di sebelah jam besar"
+
+#: shell/ui/settings.slint:1200 shell/src/ctl_settings.rs:857
+msgid "Icon size"
+msgstr "Ukuran ikon"
+
+#: shell/ui/settings.slint:1200
+msgid "Normal"
+msgstr "Normal"
+
+#: shell/ui/settings.slint:1201
+msgid "Wallpaper"
+msgstr "Wallpaper"
+
+#: shell/ui/settings.slint:1214
+msgid "Color palette"
+msgstr "Palet warna"
+
+#: shell/ui/settings.slint:1235
+msgid "Color style"
+msgstr "Gaya warna"
+
+#: shell/ui/settings.slint:1236
+msgid "Tonal"
+msgstr "Tonal"
+
+#: shell/ui/settings.slint:1236
+msgid "Vibrant"
+msgstr "Cerah"
+
+#: shell/ui/settings.slint:1236
+msgid "Expressive"
+msgstr "Ekspresif"
+
+#: shell/ui/settings.slint:1236
+msgid "Neutral"
+msgstr "Netral"
+
+#: shell/ui/settings.slint:1236
+msgid "Mono"
+msgstr "Mono"
+
+#: shell/ui/settings.slint:1241
+msgid "AMOLED black"
+msgstr "Hitam AMOLED"
+
+#: shell/ui/settings.slint:1241
+msgid "Black everywhere, wallpaper included, with Lumia colours"
+msgstr "Hitam di mana-mana, termasuk wallpaper, dengan warna khas Lumia"
+
+#: shell/ui/settings.slint:1249
+msgid "Wallpaper black"
+msgstr "Hitam dengan wallpaper"
+
+#: shell/ui/settings.slint:1249
+msgid "Black everywhere, with the colours of your wallpaper"
+msgstr "Hitam di mana-mana, dengan warna dari wallpaper Anda"
+
+#: shell/ui/settings.slint:1256
+msgid "Theme"
+msgstr "Tema"
+
+#: shell/ui/settings.slint:1257
+msgid "Dark"
+msgstr "Gelap"
+
+#: shell/ui/settings.slint:1257
+msgid "Light"
+msgstr "Terang"
+
+#: shell/ui/settings.slint:1257
+msgid "Auto"
+msgstr "Otomatis"
+
+#: shell/ui/settings.slint:1258
+msgid "Icon shape"
+msgstr "Bentuk ikon"
+
+#: shell/ui/settings.slint:1274
+msgid "Icon pack"
+msgstr "Paket ikon"
+
+#: shell/ui/settings.slint:1275
+msgid "Themed"
+msgstr "Bertema"
+
+#: shell/ui/settings.slint:1275
+msgid "Icons follow your wallpaper colors"
+msgstr "Ikon mengikuti warna wallpaper Anda"
+
+#: shell/ui/settings.slint:1275
+msgid "Colorful"
+msgstr "Warna-warni"
+
+#: shell/ui/settings.slint:1275
+msgid "Each app with its own color"
+msgstr "Setiap aplikasi dengan warnanya sendiri"
+
+#: shell/ui/settings.slint:1275
+msgid "Monochrome"
+msgstr "Monokrom"
+
+#: shell/ui/settings.slint:1275
+msgid "Neutral icons, no color"
+msgstr "Ikon netral, tanpa warna"
+
+#: shell/ui/settings.slint:1275
+msgid "Outline"
+msgstr "Garis luar"
+
+#: shell/ui/settings.slint:1275
+msgid "Thin outline, transparent"
+msgstr "Garis tipis, transparan"
+
+#: shell/ui/settings.slint:1312
+msgid "Keep running in standby"
+msgstr "Tetap berjalan saat standby"
+
+#: shell/ui/settings.slint:1313
+msgid "The others close a minute after the screen goes off"
+msgstr "Yang lain ditutup semenit setelah layar mati"
+
+#: shell/ui/settings.slint:1326
+msgid "  ·  always"
+msgstr "  ·  selalu"
+
+#: shell/ui/settings.slint:1424
+msgid "Changing language…"
+msgstr "Mengubah bahasa…"
+
+#: shell/ui/setup.slint:96
+msgid "Welcome to Cheip OS"
+msgstr "Selamat datang di Cheip OS"
+
+#: shell/ui/setup.slint:102
+msgid "Let's set your time zone, the date and the time. It takes ten seconds."
+msgstr "Mari setel zona waktu, tanggal, dan jam Anda. Cukup sepuluh detik."
+
+#: shell/ui/setup.slint:106
+msgid "Get started"
+msgstr "Mulai"
+
+#: shell/ui/setup.slint:114
+msgid "The clock follows it, summer time included."
+msgstr "Jam mengikutinya, termasuk waktu musim panas."
+
+#: shell/ui/setup.slint:129 shell/ui/setup.slint:198 shell/ui/setup.slint:213
+msgid "Back"
+msgstr "Kembali"
+
+#: shell/ui/setup.slint:130 shell/ui/setup.slint:199 apps/novagram/ui/app.slint:367
+msgid "Next"
+msgstr "Berikutnya"
+
+#: shell/ui/setup.slint:137
+msgid "Date"
+msgstr "Tanggal"
+
+#: shell/ui/setup.slint:237
+msgid "Getting things ready"
+msgstr "Menyiapkan semuanya"
+
+#: shell/ui/setup.slint:242
+msgid "Your home is almost here"
+msgstr "Layar utama Anda hampir siap"
+
+#: shell/ui/sim.slint:24
+msgid "Enter SIM PIN"
+msgstr "Masukkan PIN SIM"
+
+#: shell/ui/sim.slint:24
+msgid "Enter the PUK"
+msgstr "Masukkan PUK"
+
+#: shell/ui/sim.slint:24
+msgid "Choose a new SIM PIN"
+msgstr "Pilih PIN SIM baru"
+
+#: shell/ui/sim.slint:29
+msgid "Checking..."
+msgstr "Memeriksa..."
+
+#: shell/ui/sim.slint:30
+msgid "Wrong code, "
+msgstr "Kode salah, "
+
+#: shell/ui/sim.slint:30 shell/ui/sim.slint:31
+msgid " try left"
+msgstr " percobaan tersisa"
+
+#: shell/ui/sim.slint:30 shell/ui/sim.slint:31
+msgid " tries left"
+msgstr " percobaan tersisa"
+
+#: shell/ui/sim.slint:30
+msgid "Wrong code"
+msgstr "Kode salah"
+
+#: shell/ui/sim.slint:32
+msgid "The SIM is locked. The PUK is on the card it came in"
+msgstr "SIM terkunci. PUK tertera di kartu kemasannya"
+
+#: shell/ui/sim.slint:75
+msgid "Skip"
+msgstr "Lewati"
+
+#: shell/ui/store.slint:142 shell/src/controller.rs:149
+msgid "Camera"
+msgstr "Kamera"
+
+#: shell/ui/store.slint:145
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: shell/ui/store.slint:148
+msgid "Off until you allow them. A change counts the next time the app starts"
+msgstr "Nonaktif sampai Anda mengizinkannya. Perubahan berlaku saat aplikasi dibuka lagi"
+
+#: shell/ui/store.slint:149
+msgid "About this app"
+msgstr "Tentang aplikasi ini"
+
+#: shell/ui/store.slint:166 shell/ui/store.slint:215
+msgid "Updates"
+msgstr "Update"
+
+#: shell/ui/store.slint:169
+msgid "All your apps are up to date"
+msgstr "Semua aplikasi Anda sudah versi terbaru"
+
+#: shell/ui/store.slint:169
+msgid "1 app can be updated"
+msgstr "1 aplikasi bisa diupdate"
+
+#: shell/ui/store.slint:169
+msgid " apps can be updated"
+msgstr " aplikasi bisa diupdate"
+
+#: shell/ui/store.slint:173
+msgid "Update all"
+msgstr "Update semua"
+
+#: shell/ui/store.slint:179
+msgid "Up to date"
+msgstr "Sudah versi terbaru"
+
+#: shell/ui/store.slint:180
+msgid "Cheip OS checks for app updates every few hours"
+msgstr "Cheip OS memeriksa update aplikasi setiap beberapa jam"
+
+#: shell/ui/store.slint:198 shell/src/controller.rs:156
+msgid "Store"
+msgstr "Store"
+
+#: shell/ui/store.slint:215
+msgid "Updates ("
+msgstr "Update ("
+
+#: shell/ui/store.slint:241
+msgid "Search apps"
+msgstr "Telusuri aplikasi"
+
+#: shell/ui/store.slint:277
+msgid "No apps yet"
+msgstr "Belum ada aplikasi"
+
+#: shell/ui/store.slint:278
+msgid "Connect to Wi-Fi and open the Store again"
+msgstr "Hubungkan ke Wi-Fi lalu buka Store lagi"
+
+#: shell/ui/store.slint:287
+msgid "Nothing found"
+msgstr "Tidak ditemukan"
+
+#: shell/ui/store.slint:288
+msgid "Try another name or a category"
+msgstr "Coba nama lain atau kategori"
+
+#: shell/ui/store.slint:318
+msgid "1 update available"
+msgstr "1 update tersedia"
+
+#: shell/ui/store.slint:318
+msgid " updates available"
+msgstr " update tersedia"
+
+#: shell/ui/store.slint:323
+msgid " and "
+msgstr " dan "
+
+#: shell/ui/tiles.slint:552 shell/src/calendar.rs
+msgid "All apps"
+msgstr "Semua aplikasi"
+
+#: shell/ui/tiles.slint:714
+msgid "Unpin from Start"
+msgstr ""
+
+#: shell/ui/tiles.slint:714
+msgid "Pin to Start"
+msgstr ""
+
+#: shell/ui/weather.slint:82
+msgid "Humidity"
+msgstr "Kelembapan"
+
+#: shell/ui/weather.slint:82
+msgid "Wind"
+msgstr "Angin"
+
+#: shell/ui/weather.slint:82
+msgid "Sun"
+msgstr "Matahari"
+
+#: shell/ui/weather.slint:91
+msgid "Next hours"
+msgstr "Per jam"
+
+#: shell/ui/weather.slint:109
+msgid "This week"
+msgstr "Minggu ini"
+
+#: shell/ui/weather.slint:130
+msgid "Data: open-meteo.com"
+msgstr "Data: open-meteo.com"
+
+#: shell/ui/weather.slint:146
+msgid "City or town"
+msgstr "Kota"
+
+#: shell/ui/weather.slint:156
+msgid "Finding where you are…"
+msgstr "Mencari lokasi Anda…"
+
+#: shell/ui/weather.slint:156
+msgid "Use my location"
+msgstr "Gunakan lokasi saya"
+
+#: shell/ui/weather.slint:157
+msgid "Outside or near a window it takes less"
+msgstr "Lebih cepat di luar ruangan atau dekat jendela"
+
+#: shell/ui/weather.slint:157
+msgid "With the GPS"
+msgstr "Dengan GPS"
+
+#: shell/ui/weather.slint:166
+msgid "   Your places"
+msgstr "   Tempat Anda"
+
+#: shell/ui/weather.slint:196 apps/maps/ui/app.slint:542
+msgid "Turn on location?"
+msgstr "Aktifkan lokasi?"
+
+#: shell/ui/weather.slint:197
+msgid "Weather uses the GPS to find where you are. You can turn it off again from the quick settings."
+msgstr "Cuaca menggunakan GPS untuk menemukan lokasi Anda. Anda bisa menonaktifkannya lagi dari setelan cepat."
+
+#: shell/ui/weather.slint:198 apps/maps/ui/app.slint:544
+msgid "Turn on"
+msgstr "Aktifkan"
+
+#: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107
+msgid "Loading…"
+msgstr "Memuat…"
+
+#: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107 shell/ui/webchrome.slint:136
+msgid "Search or type an address"
+msgstr "Telusuri atau ketik alamat"
+
+#: shell/ui/webchrome.slint:183
+msgid "1 tab"
+msgstr "1 tab"
+
+#: shell/ui/webchrome.slint:267
+msgid "Lite"
+msgstr "Lite"
+
+#: shell/ui/webchrome.slint:268
+msgid "No ads, no trackers, faster pages"
+msgstr "Tanpa iklan & pelacak, lebih cepat"
+
+#: shell/ui/webchrome.slint:272
+msgid "Remove bookmark"
+msgstr "Hapus bookmark"
+
+#: shell/ui/webchrome.slint:272
+msgid "Add to bookmarks"
+msgstr "Tambahkan ke bookmark"
+
+#: shell/ui/webchrome.slint:274 shell/ui/webchrome.slint:294
+msgid "Add to home screen"
+msgstr "Tambahkan ke layar utama"
+
+#: shell/ui/webchrome.slint:275
+msgid "Start page"
+msgstr "Halaman awal"
+
+#: shell/ui/webchrome.slint:276
+msgid "Tabs"
+msgstr "Tab"
+
+#: shell/ui/webchrome.slint:296
+msgid "Icon"
+msgstr "Ikon"
+
+#: shell/ui/webchrome.slint:304
+msgid "Site"
+msgstr "Situs"
+
+#: apps/novagram/ui/app.slint:345 apps/novagram/ui/app.slint:1281 shell/src/controller.rs:164
+msgid "Novagram"
+msgstr "Novagram"
+
+#: apps/novagram/ui/app.slint:347
+msgid "To get started you need API credentials. Go to my.telegram.org, sign in, create an application and paste your api_id and api_hash here."
+msgstr "Untuk memulai, Anda perlu kredensial API. Buka my.telegram.org, login, buat aplikasi, lalu tempelkan api_id dan api_hash Anda di sini."
+
+#: apps/novagram/ui/app.slint:348
+msgid "Enter your phone number to receive the code."
+msgstr "Masukkan nomor telepon Anda untuk menerima kode."
+
+#: apps/novagram/ui/app.slint:349
+msgid "Check the Telegram app or your SMS. Sent to "
+msgstr "Periksa aplikasi Telegram atau SMS Anda. Dikirim ke "
+
+#: apps/novagram/ui/app.slint:350
+msgid "Enter your 2FA password."
+msgstr "Masukkan sandi 2FA Anda."
+
+#: apps/novagram/ui/app.slint:350
+msgid " Hint: "
+msgstr " Petunjuk: "
+
+#: apps/novagram/ui/app.slint:351
+msgid "Connecting."
+msgstr "Menghubungkan."
+
+#: apps/novagram/ui/app.slint:356
+msgid "API ID"
+msgstr "API ID"
+
+#: apps/novagram/ui/app.slint:356
+msgid "Phone number (with country code)"
+msgstr "Nomor telepon (dengan kode negara)"
+
+#: apps/novagram/ui/app.slint:356
+msgid "Code received"
+msgstr "Kode yang diterima"
+
+#: apps/novagram/ui/app.slint:356
+msgid "2FA password"
+msgstr "Sandi 2FA"
+
+#: apps/novagram/ui/app.slint:361
+msgid "API Hash"
+msgstr "API Hash"
+
+#: apps/novagram/ui/app.slint:364
+msgid "Change number"
+msgstr "Ubah nomor"
+
+#: apps/novagram/ui/app.slint:364
+msgid "Start over"
+msgstr "Mulai dari awal"
+
+#: apps/novagram/ui/app.slint:367
+msgid "Continue"
+msgstr "Lanjutkan"
+
+#: apps/novagram/ui/app.slint:367
+msgid "Sending…"
+msgstr "Mengirim…"
+
+#: apps/novagram/ui/app.slint:367
+msgid "Send code"
+msgstr "Kirim kode"
+
+#: apps/novagram/ui/app.slint:367
+msgid "Verifying…"
+msgstr "Memverifikasi…"
+
+#: apps/novagram/ui/app.slint:374
+msgid "Novagram talks only to Telegram's servers. The account key stays on this device."
+msgstr "Novagram hanya terhubung ke server Telegram. Kunci akun tetap ada di perangkat ini."
+
+#: apps/novagram/ui/app.slint:401
+msgid "You: "
+msgstr "Anda: "
+
+#: apps/novagram/ui/app.slint:446
+msgid "Chats"
+msgstr "Chat"
+
+#: apps/novagram/ui/app.slint:446
+msgid "Groups"
+msgstr "Grup"
+
+#: apps/novagram/ui/app.slint:446
+msgid "Channels"
+msgstr "Channel"
+
+#: apps/novagram/ui/app.slint:465 apps/novagram/ui/app.slint:1026
+msgid "Search chats"
+msgstr "Telusuri chat"
+
+#: apps/novagram/ui/app.slint:500
+msgid "No results for “"
+msgstr "Tidak ada hasil untuk “"
+
+#: apps/novagram/ui/app.slint:500
+msgid "No chats yet."
+msgstr "Belum ada chat."
+
+#: apps/novagram/ui/app.slint:500
+msgid "No groups."
+msgstr "Tidak ada grup."
+
+#: apps/novagram/ui/app.slint:500
+msgid "No channels."
+msgstr "Tidak ada channel."
+
+#: apps/novagram/ui/app.slint:707
+msgid "edited "
+msgstr "diedit "
+
+#: apps/novagram/ui/app.slint:792
+msgid "Earlier messages"
+msgstr "Pesan sebelumnya"
+
+#: apps/novagram/ui/app.slint:805
+msgid "No messages here yet"
+msgstr "Belum ada pesan di sini"
+
+#: apps/novagram/ui/app.slint:845
+msgid "Only admins can write here"
+msgstr "Hanya admin yang bisa menulis di sini"
+
+#: apps/novagram/ui/app.slint:881
+msgid "‹  Slide to cancel"
+msgstr "‹  Geser untuk membatalkan"
+
+#: apps/novagram/ui/app.slint:960
+msgid "Turn notifications on"
+msgstr "Aktifkan notifikasi"
+
+#: apps/novagram/ui/app.slint:960
+msgid "Mute notifications"
+msgstr "Bisukan notifikasi"
+
+#: apps/novagram/ui/app.slint:966
+msgid "View profile"
+msgstr "Lihat profil"
+
+#: apps/novagram/ui/app.slint:966
+msgid "Info"
+msgstr "Info"
+
+#: apps/novagram/ui/app.slint:978
+msgid "Clear chat"
+msgstr "Bersihkan chat"
+
+#: apps/novagram/ui/app.slint:984
+msgid "Leave group"
+msgstr "Keluar dari grup"
+
+#: apps/novagram/ui/app.slint:984
+msgid "Leave channel"
+msgstr "Keluar dari channel"
+
+#: apps/novagram/ui/app.slint:984
+msgid "Delete chat"
+msgstr "Hapus chat"
+
+#: apps/novagram/ui/app.slint:998
+msgid "Clear all the messages of this chat? Only for you, the others keep them."
+msgstr "Bersihkan semua pesan di chat ini? Hanya untuk Anda, orang lain tetap menyimpannya."
+
+#: apps/novagram/ui/app.slint:999
+msgid "Leave this group?"
+msgstr "Keluar dari grup ini?"
+
+#: apps/novagram/ui/app.slint:999
+msgid "Leave this channel?"
+msgstr "Keluar dari channel ini?"
+
+#: apps/novagram/ui/app.slint:999
+msgid "Delete this chat? Only for you."
+msgstr "Hapus chat ini? Hanya untuk Anda."
+
+#: apps/novagram/ui/app.slint:1001 shell/src/calendar.rs
+msgid "Clear"
+msgstr "Cerah"
+
+#: apps/novagram/ui/app.slint:1001
+msgid "Leave"
+msgstr "Keluar"
+
+#: apps/novagram/ui/app.slint:1013
+msgid "They go away for everyone in the chat."
+msgstr "Pesannya hilang untuk semua orang di chat ini."
+
+#: apps/novagram/ui/app.slint:1013
+msgid "Your own go away for everyone; the others only here, where Telegram allows it."
+msgstr "Pesan Anda sendiri hilang untuk semua orang; yang lain hanya di sini, jika diizinkan Telegram."
+
+#: apps/novagram/ui/app.slint:1025
+msgid "Forward to"
+msgstr "Teruskan ke"
+
+#: apps/novagram/ui/app.slint:1025
+msgid "Send to"
+msgstr "Kirim ke"
+
+#: apps/novagram/ui/app.slint:1049
+msgid "New message"
+msgstr "Pesan baru"
+
+#: apps/novagram/ui/app.slint:1051
+msgid "Name or @username"
+msgstr "Nama atau @username"
+
+#: apps/novagram/ui/app.slint:1060
+msgid "Look for @"
+msgstr "Cari @"
+
+#: apps/novagram/ui/app.slint:1060
+msgid " on Telegram"
+msgstr " di Telegram"
+
+#: apps/novagram/ui/app.slint:1079
+msgid "No contact with this name. Look for the @name above."
+msgstr "Tidak ada kontak dengan nama ini. Cari @nama di atas."
+
+#: apps/novagram/ui/app.slint:1079
+msgid "No contacts in this account yet."
+msgstr "Belum ada kontak di akun ini."
+
+#: apps/novagram/ui/app.slint:1175
+msgid "Pick a chat"
+msgstr "Pilih chat"
+
+#: apps/novagram/ui/app.slint:1209
+msgid "Bio"
+msgstr "Bio"
+
+#: apps/novagram/ui/app.slint:1216
+msgid "Change profile photo"
+msgstr "Ubah foto profil"
+
+#: apps/novagram/ui/app.slint:1258
+msgid "Signed in on this device"
+msgstr "Login di perangkat ini"
+
+#: apps/novagram/ui/app.slint:1262
+msgid "My profile and photo"
+msgstr "Profil dan foto saya"
+
+#: apps/novagram/ui/app.slint:1267
+msgid "Refresh chats"
+msgstr "Muat ulang chat"
+
+#: apps/novagram/ui/app.slint:1272
+msgid "Sign out"
+msgstr "Logout"
+
+#: apps/novagram/ui/app.slint:1312
+msgid "Telegram call"
+msgstr "Panggilan Telegram"
+
+#: apps/novagram/ui/app.slint:1312
+msgid "Ringing…"
+msgstr "Berdering…"
+
+#: apps/novagram/ui/app.slint:1312
+msgid "Exchanging keys…"
+msgstr "Bertukar kunci…"
+
+#: apps/novagram/ui/app.slint:1313
+msgid "Reconnecting…"
+msgstr "Menghubungkan ulang…"
+
+#: apps/novagram/ui/app.slint:1317
+msgid "End-to-end encrypted"
+msgstr "Terenkripsi end-to-end"
+
+#: apps/novagram/ui/app.slint:1371
+msgid "Novagram call"
+msgstr "Panggilan Novagram"
+
+#: apps/maps/ui/app.slint:312
+msgid "Restaurants"
+msgstr "Restoran"
+
+#: apps/maps/ui/app.slint:313
+msgid "Cafés"
+msgstr "Kafe"
+
+#: apps/maps/ui/app.slint:314
+msgid "Supermarkets"
+msgstr "Supermarket"
+
+#: apps/maps/ui/app.slint:315
+msgid "Fuel"
+msgstr "SPBU"
+
+#: apps/maps/ui/app.slint:316
+msgid "Pharmacies"
+msgstr "Apotek"
+
+#: apps/maps/ui/app.slint:317
+msgid "Parking"
+msgstr "Parkir"
+
+#: apps/maps/ui/app.slint:318
+msgid "Hotels"
+msgstr "Hotel"
+
+#: apps/maps/ui/app.slint:364
+msgid "Search here"
+msgstr "Telusuri di sini"
+
+#: apps/maps/ui/app.slint:401
+msgid "© OpenStreetMap · OpenFreeMap"
+msgstr "© OpenStreetMap · OpenFreeMap"
+
+#: apps/maps/ui/app.slint:405
+msgid "The map needs the network the first time. The places you see stay on the phone for later."
+msgstr "Peta butuh jaringan saat pertama kali. Tempat yang Anda lihat tersimpan di ponsel untuk nanti."
+
+#: apps/maps/ui/app.slint:416 apps/maps/ui/app.slint:433
+msgid "Finding the way…"
+msgstr "Mencari rute…"
+
+#: apps/maps/ui/app.slint:416
+msgid "Directions"
+msgstr "Rute"
+
+#: apps/maps/ui/app.slint:439
+msgid "arrival "
+msgstr "tiba "
+
+#: apps/maps/ui/app.slint:444
+msgid "Start"
+msgstr "Mulai"
+
+#: apps/maps/ui/app.slint:445
+msgid "Hide steps"
+msgstr "Sembunyikan langkah"
+
+#: apps/maps/ui/app.slint:445
+msgid "Steps"
+msgstr "Langkah"
+
+#: apps/maps/ui/app.slint:468
+msgid "Then: "
+msgstr "Lalu: "
+
+#: apps/maps/ui/app.slint:502
+msgid "Places, addresses, streets"
+msgstr "Tempat, alamat, jalan"
+
+#: apps/maps/ui/app.slint:519
+msgid "Nothing found. Try with the town too"
+msgstr "Tidak ditemukan. Coba sertakan nama kotanya"
+
+#: apps/maps/ui/app.slint:543
+msgid "Maps shows where you are and guides you from there. The position stays on the phone."
+msgstr "Maps menampilkan lokasi Anda dan memandu Anda dari sana. Posisi Anda tetap di ponsel."
+
+#: apps/maps/ui/app.slint:545
+msgid "Not now"
+msgstr "Lain kali"
+
+#: apps/code/ui/app.slint:280
+msgid "Open a file from the folder, or make a new one"
+msgstr "Buka file dari folder, atau buat yang baru"
+
+#: apps/code/ui/app.slint:283 apps/code/ui/app.slint:447 apps/code/ui/app.slint:582
+msgid "New file"
+msgstr "File baru"
+
+#: apps/code/ui/app.slint:284
+msgid "Terminal"
+msgstr "Terminal"
+
+#: apps/code/ui/app.slint:428
+msgid "error"
+msgstr "error"
+
+#: apps/code/ui/app.slint:428
+msgid "errors"
+msgstr "error"
+
+#: apps/code/ui/app.slint:428
+msgid "warning"
+msgstr "peringatan"
+
+#: apps/code/ui/app.slint:428
+msgid "warnings"
+msgstr "peringatan"
+
+#: apps/code/ui/app.slint:449
+msgid "Open folder"
+msgstr "Buka folder"
+
+#: apps/code/ui/app.slint:463
+msgid "Problems"
+msgstr "Masalah"
+
+#: apps/code/ui/app.slint:466
+msgid "Check again"
+msgstr "Periksa lagi"
+
+#: apps/code/ui/app.slint:467
+msgid "Fix with the assistant"
+msgstr "Perbaiki dengan asisten"
+
+#: apps/code/ui/app.slint:469
+msgid "No problems found"
+msgstr "Tidak ada masalah"
+
+#: apps/code/ui/app.slint:476
+msgid "Line "
+msgstr "Baris "
+
+#: apps/code/ui/app.slint:483 apps/code/ui/app.slint:566
+msgid "Assistant"
+msgstr "Asisten"
+
+#: apps/code/ui/app.slint:487
+msgid "The assistant uses your own key of an AI service (Anthropic, or one that speaks the OpenAI API). It stays on this phone and goes only to that service, only when you ask."
+msgstr "Asisten memakai kunci Anda sendiri dari layanan AI (Anthropic, atau layanan yang memakai API OpenAI). Kuncinya tetap di ponsel ini dan hanya dikirim ke layanan itu, hanya saat Anda meminta."
+
+#: apps/code/ui/app.slint:488
+msgid "Add my key"
+msgstr "Tambahkan kunci"
+
+#: apps/code/ui/app.slint:496
+msgid "Fix the problems"
+msgstr "Perbaiki masalahnya"
+
+#: apps/code/ui/app.slint:497
+msgid "Explain"
+msgstr "Jelaskan"
+
+#: apps/code/ui/app.slint:498
+msgid "Improve"
+msgstr "Sempurnakan"
+
+#: apps/code/ui/app.slint:499
+msgid "Write tests"
+msgstr "Tulis tes"
+
+#: apps/code/ui/app.slint:502
+msgid "Ask about this file"
+msgstr "Tanya tentang file ini"
+
+#: apps/code/ui/app.slint:509
+msgid "Thinking…"
+msgstr "Berpikir…"
+
+#: apps/code/ui/app.slint:529
+msgid "Replace the selection"
+msgstr "Ganti bagian yang dipilih"
+
+#: apps/code/ui/app.slint:529
+msgid "Put it at the cursor"
+msgstr "Taruh di kursor"
+
+#: apps/code/ui/app.slint:530
+msgid "New file with it"
+msgstr "Jadikan file baru"
+
+#: apps/code/ui/app.slint:535
+msgid "Find and replace"
+msgstr "Temukan dan ganti"
+
+#: apps/code/ui/app.slint:537
+msgid "Find"
+msgstr "Temukan"
+
+#: apps/code/ui/app.slint:541
+msgid "Replace with"
+msgstr "Ganti dengan"
+
+#: apps/code/ui/app.slint:543
+msgid "Replace"
+msgstr "Ganti"
+
+#: apps/code/ui/app.slint:548 shell/src/controller.rs:166
+msgid "Code"
+msgstr "Code"
+
+#: apps/code/ui/app.slint:556 apps/code/ui/app.slint:582
+msgid "Save as"
+msgstr "Simpan sebagai"
+
+#: apps/code/ui/app.slint:567
+msgid "Service: write anthropic, or the address of a service with the OpenAI API (https://…/v1)."
+msgstr "Layanan: tulis anthropic, atau alamat layanan dengan API OpenAI (https://…/v1)."
+
+#: apps/code/ui/app.slint:569
+msgid "Model (empty: the service's default)"
+msgstr "Model (kosongkan untuk default layanan)"
+
+#: apps/code/ui/app.slint:570
+msgid "Your API key"
+msgstr "Kunci API Anda"
+
+#: apps/code/ui/app.slint:597
+msgid "This file has changes that are not saved."
+msgstr "Perubahan di file ini belum disimpan."
+
+#: apps/code/ui/app.slint:599
+msgid "Discard"
+msgstr "Buang"
+
+#: shell/src/calendar.rs
+msgid "January"
+msgstr "Januari"
+
+#: shell/src/calendar.rs
+msgid "February"
+msgstr "Februari"
+
+#: shell/src/calendar.rs
+msgid "March"
+msgstr "Maret"
+
+#: shell/src/calendar.rs
+msgid "April"
+msgstr "April"
+
+#: shell/src/calendar.rs
+msgid "May"
+msgstr "Mei"
+
+#: shell/src/calendar.rs
+msgid "June"
+msgstr "Juni"
+
+#: shell/src/calendar.rs
+msgid "July"
+msgstr "Juli"
+
+#: shell/src/calendar.rs
+msgid "August"
+msgstr "Agustus"
+
+#: shell/src/calendar.rs
+msgid "September"
+msgstr "September"
+
+#: shell/src/calendar.rs
+msgid "October"
+msgstr "Oktober"
+
+#: shell/src/calendar.rs
+msgid "November"
+msgstr "November"
+
+#: shell/src/calendar.rs
+msgid "December"
+msgstr "Desember"
+
+#: shell/src/calendar.rs
+msgid "Monday"
+msgstr "Senin"
+
+#: shell/src/calendar.rs
+msgid "Tuesday"
+msgstr "Selasa"
+
+#: shell/src/calendar.rs
+msgid "Wednesday"
+msgstr "Rabu"
+
+#: shell/src/calendar.rs
+msgid "Thursday"
+msgstr "Kamis"
+
+#: shell/src/calendar.rs
+msgid "Friday"
+msgstr "Jumat"
+
+#: shell/src/calendar.rs
+msgid "Saturday"
+msgstr "Sabtu"
+
+#: shell/src/calendar.rs
+msgid "Sunday"
+msgstr "Minggu"
+
+#: shell/src/calendar.rs
+msgid "Linux apps"
+msgstr "Aplikasi Linux"
+
+#: shell/src/calendar.rs
+msgid "Photos and videos"
+msgstr "Foto dan video"
+
+#: shell/src/calendar.rs
+msgid "Documents"
+msgstr "Dokumen"
+
+#: shell/src/calendar.rs
+msgid "Downloads"
+msgstr "Download"
+
+#: shell/src/calendar.rs
+msgid "Erase all data"
+msgstr "Hapus semua data"
+
+#: shell/src/calendar.rs
+msgid "Show all notifications"
+msgstr "Tampilkan semua notifikasi"
+
+#: shell/src/calendar.rs
+msgid "Don't show notifications"
+msgstr "Jangan tampilkan notifikasi"
+
+#: shell/src/calendar.rs
+msgid "None"
+msgstr "Tidak ada"
+
+#: shell/src/calendar.rs
+msgid "4 columns, rows that fit"
+msgstr "4 kolom, baris menyesuaikan"
+
+#: shell/src/calendar.rs
+msgid "4 x 4 (columns x rows)"
+msgstr "4 x 4 (kolom x baris)"
+
+#: shell/src/calendar.rs
+msgid "2 columns, big icons"
+msgstr "2 kolom, ikon besar"
+
+#: shell/src/calendar.rs
+msgid "7 columns"
+msgstr "7 kolom"
+
+#: shell/src/calendar.rs
+msgid "6 columns"
+msgstr "6 kolom"
+
+#: shell/src/calendar.rs
+msgid "5 columns"
+msgstr "5 kolom"
+
+#: shell/src/calendar.rs
+msgid "4 columns"
+msgstr "4 kolom"
+
+#: shell/src/calendar.rs
+msgid "3 columns"
+msgstr "3 kolom"
+
+#: shell/src/calendar.rs
+msgid "Sunset to sunrise"
+msgstr "Matahari terbenam sampai terbit"
+
+#: shell/src/calendar.rs shell/src/ctl_settings.rs:1062
+msgid "Not reported"
+msgstr "Tidak dilaporkan"
+
+#: shell/src/calendar.rs
+msgid "Not reported by the driver"
+msgstr "Tidak dilaporkan oleh driver"
+
+#: shell/src/calendar.rs
+msgid "System and updates"
+msgstr "Sistem dan update"
+
+#: shell/src/calendar.rs
+msgid "Updates of Cheip OS, Android"
+msgstr "Update Cheip OS, Android"
+
+#: shell/src/calendar.rs shell/src/controller.rs:3597 shell/src/ctl_store.rs:1062
+msgid "App updates"
+msgstr "Update aplikasi"
+
+#: shell/src/calendar.rs apps/maps/src/ui.rs:751 shell/src/ctl_clock.rs:201
+msgid "In"
+msgstr "Dalam"
+
+#: shell/src/calendar.rs
+msgid "nothing"
+msgstr "tidak ada"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:153
+msgid "Once"
+msgstr "Sekali"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:154
+msgid "Every day"
+msgstr "Setiap hari"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:155
+msgid "Weekdays"
+msgstr "Hari kerja"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:156
+msgid "Weekends"
+msgstr "Akhir pekan"
+
+#: shell/src/calendar.rs
+msgid "Mostly clear"
+msgstr "Umumnya cerah"
+
+#: shell/src/calendar.rs
+msgid "Partly cloudy"
+msgstr "Cerah berawan"
+
+#: shell/src/calendar.rs
+msgid "Cloudy"
+msgstr "Berawan"
+
+#: shell/src/calendar.rs
+msgid "Fog"
+msgstr "Kabut"
+
+#: shell/src/calendar.rs
+msgid "Drizzle"
+msgstr "Gerimis"
+
+#: shell/src/calendar.rs
+msgid "Rain"
+msgstr "Hujan"
+
+#: shell/src/calendar.rs
+msgid "Heavy rain"
+msgstr "Hujan lebat"
+
+#: shell/src/calendar.rs
+msgid "Snow"
+msgstr "Salju"
+
+#: shell/src/calendar.rs
+msgid "Showers"
+msgstr "Hujan sesekali"
+
+#: shell/src/calendar.rs
+msgid "Heavy showers"
+msgstr "Hujan lebat sesekali"
+
+#: shell/src/calendar.rs
+msgid "Snow showers"
+msgstr "Salju sesekali"
+
+#: shell/src/calendar.rs
+msgid "Thunderstorm"
+msgstr "Hujan petir"
+
+#: apps/code/src/ui.rs:257
+msgid "This file is too big to edit here"
+msgstr "File ini terlalu besar untuk diedit di sini"
+
+#: apps/code/src/ui.rs:262
+msgid "This is not a text file"
+msgstr "Ini bukan file teks"
+
+#: apps/code/src/ui.rs:297
+msgid "Could not save"
+msgstr "Tidak dapat menyimpan"
+
+#: apps/code/src/ui.rs:608
+msgid "The terminal could not start"
+msgstr "Terminal tidak dapat dimulai"
+
+#: apps/code/src/ui.rs:657
+msgid "Add your API key first"
+msgstr "Tambahkan kunci API Anda dulu"
+
+#: apps/code/src/ui.rs:660
+msgid "Code is not allowed to use the network (Settings, Apps)"
+msgstr "Code tidak diizinkan memakai jaringan (Setelan, Aplikasi)"
+
+#: apps/code/src/ui.rs:668
+msgid "Open a file first"
+msgstr "Buka file dulu"
+
+#: apps/code/src/ui.rs:711
+msgid "The assistant did not answer."
+msgstr "Asisten tidak menjawab."
+
+#: apps/code/src/ui.rs:864
+msgid "A file with this name is already there"
+msgstr "File dengan nama ini sudah ada"
+
+#: apps/code/src/ui.rs:887
+msgid "Could not rename it"
+msgstr "Tidak dapat mengganti namanya"
+
+#: apps/code/src/ui.rs:904 apps/code/src/ui.rs:910
+msgid "Saved"
+msgstr "Disimpan"
+
+#: apps/code/src/ui.rs:929
+msgid "A copy is in Downloads"
+msgstr "Salinannya ada di Download"
+
+#: apps/maps/src/ui.rs:583
+msgid "Waiting for your position: turn on the location and step outside"
+msgstr "Menunggu posisi Anda: aktifkan lokasi dan keluarlah ke tempat terbuka"
+
+#: apps/maps/src/ui.rs:631
+msgid "No way found between these two points"
+msgstr "Tidak ada rute di antara kedua titik ini"
+
+#: apps/maps/src/ui.rs:631
+msgid "Directions are not available now. Check the connection"
+msgstr "Rute tidak tersedia saat ini. Periksa koneksi"
+
+#: apps/maps/src/ui.rs:692
+msgid "Finding a new way…"
+msgstr "Mencari rute baru…"
+
+#: apps/maps/src/ui.rs:695
+msgid "Recalculating"
+msgstr "Menghitung ulang"
+
+#: apps/maps/src/ui.rs:721 apps/maps/src/ui.rs:726 apps/maps/src/ui.rs:730
+msgid "You have arrived"
+msgstr "Anda sudah sampai"
+
+#: apps/maps/src/ui.rs:876
+msgid "Network is turned off for Maps in Settings > Apps"
+msgstr "Jaringan dinonaktifkan untuk Maps di Setelan > Aplikasi"
+
+#: apps/maps/src/ui.rs:944
+msgid "Finding your position. Outdoors it takes less"
+msgstr "Mencari posisi Anda. Lebih cepat di luar ruangan"
+
+#: apps/maps/src/ui.rs:992 apps/maps/src/ui.rs:1076
+msgid "Search is not available now. Check the connection"
+msgstr "Penelusuran tidak tersedia saat ini. Periksa koneksi"
+
+#: apps/maps/src/ui.rs:1072
+msgid "Nothing of this kind nearby"
+msgstr "Tidak ada tempat seperti ini di sekitar"
+
+#: apps/maps/src/ui.rs:1126
+msgid "Dropped pin"
+msgstr "Pin yang ditempatkan"
+
+#: apps/novagram/src/tg.rs:328
+msgid "Yesterday"
+msgstr "Kemarin"
+
+#: apps/novagram/src/tg.rs:340
+msgid "Photo"
+msgstr "Foto"
+
+#: apps/novagram/src/tg.rs:341
+msgid "Sticker"
+msgstr "Stiker"
+
+#: apps/novagram/src/tg.rs:345
+msgid "Voice message"
+msgstr "Pesan suara"
+
+#: apps/novagram/src/tg.rs:353
+msgid "GIF"
+msgstr "GIF"
+
+#: apps/novagram/src/tg.rs:355
+msgid "Video"
+msgstr "Video"
+
+#: apps/novagram/src/tg.rs:357
+msgid "File"
+msgstr "File"
+
+#: apps/novagram/src/tg.rs:361
+msgid "Poll"
+msgstr "Polling"
+
+#: apps/novagram/src/tg.rs:363
+msgid "Place"
+msgstr "Tempat"
+
+#: apps/novagram/src/tg.rs:364
+msgid "Dice"
+msgstr "Dadu"
+
+#: apps/novagram/src/tg.rs:366
+msgid "Attachment"
+msgstr "Lampiran"
+
+#: apps/novagram/src/tg.rs:372 apps/novagram/src/tg.rs:1192
+msgid "Someone"
+msgstr "Seseorang"
+
+#: apps/novagram/src/tg.rs:374
+msgid "%1 created the group “%2”"
+msgstr "%1 membuat grup “%2”"
+
+#: apps/novagram/src/tg.rs:375
+msgid "Channel created"
+msgstr "Channel dibuat"
+
+#: apps/novagram/src/tg.rs:376
+msgid "%1 changed the name to “%2”"
+msgstr "%1 mengubah nama menjadi “%2”"
+
+#: apps/novagram/src/tg.rs:377
+msgid "%1 changed the picture"
+msgstr "%1 mengubah foto"
+
+#: apps/novagram/src/tg.rs:378
+msgid "%1 removed the picture"
+msgstr "%1 menghapus foto"
+
+#: apps/novagram/src/tg.rs:379
+msgid "%1 added someone"
+msgstr "%1 menambahkan seseorang"
+
+#: apps/novagram/src/tg.rs:380
+msgid "%1 left"
+msgstr "%1 keluar"
+
+#: apps/novagram/src/tg.rs:381
+msgid "%1 joined"
+msgstr "%1 bergabung"
+
+#: apps/novagram/src/tg.rs:382
+msgid "%1 pinned a message"
+msgstr "%1 menyematkan pesan"
+
+#: apps/novagram/src/tg.rs:383
+msgid "Video call"
+msgstr "Panggilan video"
+
+#: apps/novagram/src/tg.rs:383
+msgid "Voice call"
+msgstr "Panggilan suara"
+
+#: apps/novagram/src/tg.rs:384
+msgid "%1 joined Telegram"
+msgstr "%1 bergabung dengan Telegram"
+
+#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:325
+msgid "History cleared"
+msgstr "Histori dibersihkan"
+
+#: apps/novagram/src/tg.rs:386
+msgid "Service message"
+msgstr "Pesan layanan"
+
+#: apps/novagram/src/tg.rs:645
+msgid "Forwarded from %1"
+msgstr "Diteruskan dari %1"
+
+#: apps/novagram/src/tg.rs:646
+msgid "Forwarded"
+msgstr "Diteruskan"
+
+#: apps/novagram/src/tg.rs:728
+msgid "Saved Messages"
+msgstr "Pesan Tersimpan"
+
+#: apps/novagram/src/tg.rs:728 apps/novagram/src/tg.rs:1591
+msgid "Deleted account"
+msgstr "Akun yang dihapus"
+
+#: apps/novagram/src/tg.rs:746
+msgid "That phone number is not valid. Write it with the country code, like +39 333 1234567"
+msgstr "Nomor telepon itu tidak valid. Tulis dengan kode negara, misalnya +62 812 3456 7890"
+
+#: apps/novagram/src/tg.rs:748
+msgid "Telegram has blocked this number"
+msgstr "Telegram memblokir nomor ini"
+
+#: apps/novagram/src/tg.rs:750 apps/novagram/src/tg.rs:1709
+msgid "The code is not right"
+msgstr "Kodenya salah"
+
+#: apps/novagram/src/tg.rs:752
+msgid "The code expired. Go back and ask for a new one"
+msgstr "Kodenya kedaluwarsa. Kembali dan minta kode baru"
+
+#: apps/novagram/src/tg.rs:754 apps/novagram/src/tg.rs:1711 apps/novagram/src/tg.rs:1725
+msgid "The password is not right"
+msgstr "Sandinya salah"
+
+#: apps/novagram/src/tg.rs:757
+msgid "Too many tries. Telegram asks to wait %1 minutes"
+msgstr "Terlalu banyak percobaan. Telegram meminta menunggu %1 menit"
+
+#: apps/novagram/src/tg.rs:757
+msgid "Too many tries. Wait %1 seconds"
+msgstr "Terlalu banyak percobaan. Tunggu %1 detik"
+
+#: apps/novagram/src/tg.rs:759
+msgid "Telegram refused this app's key (api_id and api_hash)"
+msgstr "Telegram menolak kunci aplikasi ini (api_id dan api_hash)"
+
+#: apps/novagram/src/tg.rs:761
+msgid "This device was signed out of the account. Sign in again"
+msgstr "Perangkat ini sudah dikeluarkan dari akun. Login lagi"
+
+#: apps/novagram/src/tg.rs:763
+msgid "You cannot write in this chat"
+msgstr "Anda tidak dapat menulis di chat ini"
+
+#: apps/novagram/src/tg.rs:765
+msgid "This message cannot be deleted"
+msgstr "Pesan ini tidak dapat dihapus"
+
+#: apps/novagram/src/tg.rs:767
+msgid "No connection to Telegram. Check Wi-Fi or data"
+msgstr "Tidak ada koneksi ke Telegram. Periksa Wi-Fi atau data"
+
+#: apps/novagram/src/tg.rs:1071
+msgid "You are already in a call"
+msgstr "Anda sedang dalam panggilan"
+
+#: apps/novagram/src/tg.rs:1075 apps/novagram/src/tg.rs:1083
+msgid "Could not start the call"
+msgstr "Tidak dapat memulai panggilan"
+
+#: apps/novagram/src/tg.rs:1079 apps/novagram/src/tg.rs:1133 apps/novagram/src/tg.rs:1170
+msgid "Calls need the call engine: it comes with the next update"
+msgstr "Panggilan butuh mesin panggilan: tersedia di update berikutnya"
+
+#: apps/novagram/src/tg.rs:1116
+msgid "This person does not take calls"
+msgstr "Orang ini tidak menerima panggilan"
+
+#: apps/novagram/src/tg.rs:1118
+msgid "Their Telegram app is too old for calls"
+msgstr "Versi Telegram miliknya terlalu lama untuk panggilan"
+
+#: apps/novagram/src/tg.rs:1208 apps/novagram/src/tg.rs:1243
+msgid "The call could not be secured"
+msgstr "Panggilan tidak dapat diamankan"
+
+#: apps/novagram/src/tg.rs:1258
+msgid "Busy"
+msgstr "Sibuk"
+
+#: apps/novagram/src/tg.rs:1259 apps/novagram/src/tg.rs:2090
+msgid "No answer"
+msgstr "Tidak ada jawaban"
+
+#: apps/novagram/src/tg.rs:1260 apps/novagram/src/tg.rs:1304 apps/novagram/src/tg.rs:1812
+msgid "Call ended"
+msgstr "Panggilan berakhir"
+
+#: apps/novagram/src/tg.rs:1264
+msgid "Missed Telegram call"
+msgstr "Panggilan Telegram tak terjawab"
+
+#: apps/novagram/src/tg.rs:1295
+msgid "The connection was lost"
+msgstr "Koneksi terputus"
+
+#: apps/novagram/src/tg.rs:1304
+msgid "The call engine stopped"
+msgstr "Mesin panggilan berhenti"
+
+#: apps/novagram/src/tg.rs:1390
+msgid "%1 subscribers"
+msgstr "%1 subscriber"
+
+#: apps/novagram/src/tg.rs:1390 apps/novagram/src/tg.rs:1400
+msgid "%1 members"
+msgstr "%1 anggota"
+
+#: apps/novagram/src/tg.rs:1436
+msgid "Changing the profile photo"
+msgstr "Mengubah foto profil"
+
+#: apps/novagram/src/tg.rs:1441 apps/novagram/src/tg.rs:1760
+msgid "Could not read %1: %2"
+msgstr "Tidak dapat membaca %1: %2"
+
+#: apps/novagram/src/tg.rs:1452
+msgid "Profile photo changed"
+msgstr "Foto profil diubah"
+
+#: apps/novagram/src/tg.rs:1485
+msgid "This button needs the account password: use the official app"
+msgstr "Tombol ini butuh sandi akun: gunakan aplikasi resmi"
+
+#: apps/novagram/src/tg.rs:1511 apps/novagram/src/ui.rs:1141 shell/src/ctl_browser.rs:407
+msgid "Copied"
+msgstr "Disalin"
+
+#: apps/novagram/src/tg.rs:1513 apps/novagram/src/tg.rs:1525
+msgid "This button works only in the official app for now"
+msgstr "Tombol ini baru berfungsi di aplikasi resmi"
+
+#: apps/novagram/src/tg.rs:1547
+msgid "Saving %1"
+msgstr "Menyimpan %1"
+
+#: apps/novagram/src/tg.rs:1554
+msgid "Nothing to save in this message"
+msgstr "Tidak ada yang bisa disimpan dari pesan ini"
+
+#: apps/novagram/src/tg.rs:1557
+msgid "Could not save it: %1"
+msgstr "Tidak dapat menyimpannya: %1"
+
+#: apps/novagram/src/tg.rs:1574 apps/novagram/src/tg.rs:1950
+msgid "Could not load the voice message"
+msgstr "Tidak dapat memuat pesan suara"
+
+#: apps/novagram/src/tg.rs:1627
+msgid "Write at least 4 letters of the @name"
+msgstr "Tulis minimal 4 huruf dari @nama"
+
+#: apps/novagram/src/tg.rs:1630
+msgid "Looking for @%1"
+msgstr "Mencari @%1"
+
+#: apps/novagram/src/tg.rs:1631
+msgid "Nobody is called @%1 on Telegram"
+msgstr "Tidak ada yang bernama @%1 di Telegram"
+
+#: apps/novagram/src/tg.rs:1647
+msgid "@%1 cannot be opened"
+msgstr "@%1 tidak dapat dibuka"
+
+#: apps/novagram/src/tg.rs:1682
+msgid "Write your phone number with the country code, like +39 333 1234567"
+msgstr "Tulis nomor telepon Anda dengan kode negara, misalnya +62 812 3456 7890"
+
+#: apps/novagram/src/tg.rs:1710
+msgid "This number has no Telegram account yet. Make one with the official app first"
+msgstr "Nomor ini belum punya akun Telegram. Buat dulu dengan aplikasi resmi"
+
+#: apps/novagram/src/tg.rs:1756
+msgid "Sending %1 of %2"
+msgstr "Mengirim %1 dari %2"
+
+#: apps/novagram/src/tg.rs:1756 apps/novagram/src/tg.rs:1774
+msgid "Sending"
+msgstr "Mengirim"
+
+#: apps/novagram/src/tg.rs:1780
+msgid "Could not read the recording: %1"
+msgstr "Tidak dapat membaca rekaman: %1"
+
+#: apps/novagram/src/tg.rs:1798
+msgid "Forwarded to %1"
+msgstr "Diteruskan ke %1"
+
+#: apps/novagram/src/tg.rs:1846
+msgid "Loading the music"
+msgstr "Memuat musik"
+
+#: apps/novagram/src/tg.rs:1846
+msgid "Loading the video"
+msgstr "Memuat video"
+
+#: apps/novagram/src/tg.rs:1852
+msgid "Could not load it"
+msgstr "Tidak dapat memuatnya"
+
+#: apps/novagram/src/tg.rs:1874
+msgid "Notifications off for this chat"
+msgstr "Notifikasi nonaktif untuk chat ini"
+
+#: apps/novagram/src/tg.rs:1874
+msgid "Notifications on for this chat"
+msgstr "Notifikasi aktif untuk chat ini"
+
+#: apps/novagram/src/tg.rs:1888
+msgid "Unblocked"
+msgstr "Blokir dibuka"
+
+#: apps/novagram/src/tg.rs:1902
+msgid "Chat cleared"
+msgstr "Chat dibersihkan"
+
+#: apps/novagram/src/tg.rs:1931 shell/src/ctl_mail.rs:646
+msgid "Sent"
+msgstr "Terkirim"
+
+#: apps/novagram/src/tg.rs:1998
+msgid "Group"
+msgstr "Grup"
+
+#: apps/novagram/src/tg.rs:2000
+msgid "Bot"
+msgstr "Bot"
+
+#: apps/novagram/src/tg.rs:2001
+msgid "your own notes and files"
+msgstr "catatan dan file Anda sendiri"
+
+#: apps/novagram/src/tg.rs:2019
+msgid "Both come from my.telegram.org: a number and a long code"
+msgstr "Keduanya dari my.telegram.org: sebuah angka dan kode panjang"
+
+#: apps/novagram/src/tg.rs:2114
+msgid "Could not start: %1"
+msgstr "Tidak dapat memulai: %1"
+
+#: apps/novagram/src/ui.rs:203
+msgid "You"
+msgstr "Anda"
+
+#: apps/novagram/src/ui.rs:207
+msgid "An earlier message"
+msgstr "Pesan sebelumnya"
+
+#: apps/novagram/src/ui.rs:376
+msgid "Playing is not available here"
+msgstr "Pemutaran tidak tersedia di sini"
+
+#: apps/novagram/src/ui.rs:395
+msgid "This video cannot be played"
+msgstr "Video ini tidak dapat diputar"
+
+#: apps/novagram/src/ui.rs:417
+msgid "This file cannot be played"
+msgstr "File ini tidak dapat diputar"
+
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
+msgid "%1 files"
+msgstr "%1 file"
+
+#: apps/novagram/src/ui.rs:744 shell/src/ctl_mail.rs:678
+msgid "Saved in Downloads: %1"
+msgstr "Disimpan di Download: %1"
+
+#: apps/novagram/src/ui.rs:813
+msgid "Could not play it"
+msgstr "Tidak dapat memutarnya"
+
+#: apps/novagram/src/ui.rs:978
+msgid "Network is turned off for Novagram in Settings > Apps"
+msgstr "Jaringan dinonaktifkan untuk Novagram di Setelan > Aplikasi"
+
+#: apps/novagram/src/ui.rs:1200
+msgid "Looking for the message"
+msgstr "Mencari pesannya"
+
+#: apps/novagram/src/ui.rs:1203
+msgid "That message is no longer here"
+msgstr "Pesan itu sudah tidak ada di sini"
+
+#: apps/novagram/src/ui.rs:1244
+msgid "Choosing a photo is not available here"
+msgstr "Memilih foto tidak tersedia di sini"
+
+#: apps/novagram/src/ui.rs:1260
+msgid "Pick a JPG or PNG picture"
+msgstr "Pilih gambar JPG atau PNG"
+
+#: apps/novagram/src/ui.rs:1385
+msgid "Voice messages play in Novagram on Cheip OS"
+msgstr "Pesan suara diputar di Novagram pada Cheip OS"
+
+#: apps/novagram/src/ui.rs:1451
+msgid "The microphone recorded nothing"
+msgstr "Mikrofon tidak merekam apa pun"
+
+#: apps/novagram/src/ui.rs:1461
+msgid "Hold the microphone to record, let go to send"
+msgstr "Tahan mikrofon untuk merekam, lepas untuk mengirim"
+
+#: shell/src/apk.rs:133
+msgid "File not found"
+msgstr "File tidak ditemukan"
+
+#: shell/src/apk.rs:137
+msgid "Not a valid APK file"
+msgstr "Bukan file APK yang valid"
+
+#: shell/src/apk.rs:154
+msgid "Missing AndroidManifest.xml"
+msgstr "AndroidManifest.xml tidak ada"
+
+#: shell/src/apk.rs:155
+msgid "Unreadable manifest"
+msgstr "Manifest tidak dapat dibaca"
+
+#: shell/src/bridge.rs:59
+msgid "What Android apps need could not be downloaded. Check the Wi-Fi and try again"
+msgstr "Yang dibutuhkan aplikasi Android tidak dapat didownload. Periksa Wi-Fi lalu coba lagi"
+
+#: shell/src/bridge.rs:138
+msgid "This app has a name Cheip OS cannot use."
+msgstr "Nama aplikasi ini tidak dapat digunakan di Cheip OS."
+
+#: shell/src/bridge.rs:141 shell/src/ctl_files.rs:909
+msgid "This app has no code for this phone's processor."
+msgstr "Aplikasi ini tidak punya kode untuk prosesor ponsel ini."
+
+#: shell/src/bridge.rs:353
+msgid "Installed by %1. Find it on the home screen"
+msgstr "Diinstal oleh %1. Aplikasinya ada di layar utama"
+
+#: shell/src/calsync.rs:71
+msgid "Wrong username or password"
+msgstr "Nama pengguna atau sandi salah"
+
+#: shell/src/calsync.rs:72 shell/src/ctl_accounts.rs:90
+msgid "This server needs https://"
+msgstr "Server ini membutuhkan https://"
+
+#: shell/src/calsync.rs:73 shell/src/ctl_accounts.rs:351
+msgid "No calendars found at this address"
+msgstr "Tidak ada kalender di alamat ini"
+
+#: shell/src/calsync.rs:74
+msgid "The server is full"
+msgstr "Server penuh"
+
+#: shell/src/calsync.rs:76
+msgid "No network"
+msgstr "Tidak ada jaringan"
+
+#: shell/src/calsync.rs:77 shell/src/calsync.rs:646
+msgid "The server did not answer"
+msgstr "Server tidak menjawab"
+
+#: shell/src/calsync.rs:298 shell/src/calsync.rs:408
+msgid "“%1” could not be changed on the server."
+msgstr "“%1” tidak dapat diubah di server."
+
+#: shell/src/calsync.rs:302
+msgid "“%1” could not be saved to %2. It is kept on this phone."
+msgstr "“%1” tidak dapat disimpan ke %2. Acaranya tetap ada di ponsel ini."
+
+#: shell/src/calsync.rs:311
+msgid "“%1” could not be moved to %2. It is back in %3."
+msgstr "“%1” tidak dapat dipindahkan ke %2. Acaranya kembali ke %3."
+
+#: shell/src/calsync.rs:395 shell/src/calsync.rs:420
+msgid "The server does not take “%1” yet. It is kept on this phone and tried again."
+msgstr "Server belum menerima “%1”. Acaranya tetap ada di ponsel ini dan akan dicoba lagi."
+
+#: shell/src/calsync.rs:403 shell/src/ctl_caldav.rs:824
+msgid "“%1” was deleted on the server."
+msgstr "“%1” dihapus di server."
+
+#: shell/src/calsync.rs:420
+msgid "The server does not delete “%1” yet. It is tried again."
+msgstr "Server belum menghapus “%1”. Akan dicoba lagi."
+
+#: shell/src/calsync.rs:611
+msgid "Something in this account could not be read"
+msgstr "Sebagian isi akun ini tidak dapat dibaca"
+
+#: shell/src/calsync.rs:685
+msgid "The calendar could not be saved on the phone"
+msgstr "Kalender tidak dapat disimpan di ponsel"
+
+#: shell/src/calsync.rs:915
+msgid "The server lists no calendars for this account"
+msgstr "Server tidak menampilkan kalender untuk akun ini"
+
+#: shell/src/calsync.rs:1110
+msgid "“%1” could not be removed from %2: that calendar is no longer on the server."
+msgstr "“%1” tidak dapat dihapus dari %2: kalender itu sudah tidak ada di server."
+
+#: shell/src/calsync.rs:1126
+msgid "The calendar of “%1” is no longer on the server. The event is kept on this phone."
+msgstr "Kalender untuk “%1” sudah tidak ada di server. Acaranya tetap ada di ponsel ini."
+
+#: shell/src/calview.rs:35
+msgid "On this phone"
+msgstr "Di ponsel ini"
+
+#: shell/src/controller.rs:904
+msgid "Screenshot saved"
+msgstr "Screenshot disimpan"
+
+#: shell/src/controller.rs:904
+msgid "In Pictures, Screenshots"
+msgstr "Di Pictures, Screenshots"
+
+#: shell/src/controller.rs:1529
+msgid "File transfer on: open Cheip OS on the computer"
+msgstr "Transfer file aktif: buka Cheip OS di komputer"
+
+#: shell/src/controller.rs:1529
+msgid "Charging. Tap to turn on File transfer"
+msgstr "Mengisi daya. Ketuk untuk mengaktifkan Transfer file"
+
+#: shell/src/controller.rs:1530
+msgid "Connected to a computer"
+msgstr "Terhubung ke komputer"
+
+#: shell/src/controller.rs:1542
+msgid "Turning on file transfer…"
+msgstr "Mengaktifkan transfer file…"
+
+#: shell/src/controller.rs:1542
+msgid "File transfer off"
+msgstr "Transfer file nonaktif"
+
+#: shell/src/controller.rs:1549
+msgid "File transfer on: the computer sees the phone"
+msgstr "Transfer file aktif: ponsel terlihat di komputer"
+
+#: shell/src/controller.rs:1549
+msgid "File transfer could not start. Try the cable again"
+msgstr "Transfer file tidak dapat dimulai. Coba colokkan lagi kabelnya"
+
+#: shell/src/controller.rs:1747
+msgid "Battery Saver on: battery at %1%"
+msgstr "Penghemat Baterai aktif: baterai %1%"
+
+#: shell/src/controller.rs:1785 shell/src/controller.rs:1795
+msgid "Battery low"
+msgstr "Baterai lemah"
+
+#: shell/src/controller.rs:1795
+msgid "%1% left. Connect the charger."
+msgstr "Tersisa %1%. Colokkan pengisi daya."
+
+#: shell/src/controller.rs:2372
+msgid "All day"
+msgstr "Seharian"
+
+#: shell/src/controller.rs:2457
+msgid "Now"
+msgstr "Sekarang"
+
+#: shell/src/controller.rs:2457
+msgid "In %1 min"
+msgstr "%1 menit lagi"
+
+#: shell/src/controller.rs:2457
+msgid "In %1 h"
+msgstr "%1 jam lagi"
+
+#: shell/src/controller.rs:2457
+msgid "In %1 h %2 min"
+msgstr "%1 jam %2 menit lagi"
+
+#: shell/src/controller.rs:2458
+msgid "%1, at %2"
+msgstr "%1, pukul %2"
+
+#: shell/src/controller.rs:2631 shell/src/controller.rs:2650 shell/src/controller.rs:2689
+msgid "You're up to date"
+msgstr "Sudah versi terbaru"
+
+#: shell/src/controller.rs:2660
+msgid "Update ready. Open the Store to install it"
+msgstr "Update siap. Buka Store untuk menginstalnya"
+
+#: shell/src/controller.rs:2663
+msgid "%1 app updates"
+msgstr "%1 update aplikasi"
+
+#: shell/src/controller.rs:2677
+msgid "Cheip OS %1 is ready to install"
+msgstr "Cheip OS %1 siap diinstal"
+
+#: shell/src/controller.rs:2683
+msgid "Ready to install"
+msgstr "Siap diinstal"
+
+#: shell/src/controller.rs:2691
+msgid "Server unreachable"
+msgstr "Server tidak dapat dijangkau"
+
+#: shell/src/controller.rs:2715 shell/src/controller.rs:2782
+msgid "Installed, restart to finish"
+msgstr "Terinstal, mulai ulang untuk menyelesaikan"
+
+#: shell/src/controller.rs:2718 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:495
+msgid "Downloading…"
+msgstr "Mendownload…"
+
+#: shell/src/controller.rs:2784
+msgid "Install failed, try again"
+msgstr "Instalasi gagal, coba lagi"
+
+#: shell/src/controller.rs:3074
+msgid "Date and time set"
+msgstr "Tanggal dan waktu disetel"
+
+#: shell/src/controller.rs:3074
+msgid "Could not set the time"
+msgstr "Waktu tidak dapat disetel"
+
+#: shell/src/controller.rs:3218
+msgid "Tap Check to look for updates"
+msgstr "Ketuk Periksa untuk mencari update"
+
+#: shell/src/controller.rs:3412
+msgid "Cheip Bridge could not be installed: check the connection"
+msgstr "Cheip Bridge tidak dapat diinstal: periksa koneksinya"
+
+#: shell/src/controller.rs:3412
+msgid "Could not remove Cheip Bridge"
+msgstr "Cheip Bridge tidak dapat dihapus"
+
+#: shell/src/controller.rs:4089
+msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
+msgstr "Kalender akun hanya menampilkan 90 hari terakhir. Acaranya tetap ada di ponsel ini"
+
+#: shell/src/controller.rs:4089
+msgid "This calendar cannot be changed any more. The event is kept on this phone"
+msgstr "Kalender ini tidak dapat diubah lagi. Acaranya tetap ada di ponsel ini"
+
+#: shell/src/controller.rs:872
+msgid "Couldn't take a screenshot"
+msgstr "Tidak dapat mengambil screenshot"
+
+#: shell/src/controller.rs:900
+msgid "Couldn't save the screenshot"
+msgstr "Tidak dapat menyimpan screenshot"
+
+#: shell/src/controller.rs:1750
+msgid "Charging: Battery Saver off"
+msgstr "Mengisi daya: Penghemat Baterai nonaktif"
+
+#: shell/src/controller.rs:2769
+msgid "Apps updated. The screen comes back in a moment"
+msgstr "Aplikasi diupdate. Layar kembali sebentar lagi"
+
+#: shell/src/controller.rs:2901
+msgid "The screen comes back in a moment with the new size"
+msgstr "Layar kembali sebentar lagi dengan ukuran baru"
+
+#: shell/src/controller.rs:3433
+msgid "Removing the old Android"
+msgstr "Menghapus Android yang lama"
+
+#: shell/src/controller.rs:3436
+msgid "The old Android is gone"
+msgstr "Android yang lama sudah dihapus"
+
+#: shell/src/controller.rs:3696
+msgid "Three at most: take one off first"
+msgstr "Maksimal tiga: hapus satu dulu"
+
+#: shell/src/controller.rs:3751
+msgid "Add the app from the Store first"
+msgstr "Tambahkan aplikasinya dari Store dulu"
+
+#: shell/src/controller.rs:4069
+msgid "Give the event a title"
+msgstr "Beri judul acaranya"
+
+#: shell/src/controller.rs:334 shell/src/ctl_settings.rs:758
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: shell/src/controller.rs:336
+msgid "Dark theme"
+msgstr "Tema gelap"
+
+#: shell/src/controller.rs:337
+msgid "Flashlight"
+msgstr "Senter"
+
+#: shell/src/controller.rs:338 shell/src/ctl_settings.rs:747 shell/src/ctl_settings.rs:747
+msgid "Mobile data"
+msgstr "Data seluler"
+
+#: shell/src/controller.rs:341
+msgid "Auto-rotate"
+msgstr "Putar otomatis"
+
+#: shell/src/controller.rs:344 shell/src/ctl_settings.rs:748
+msgid "Airplane mode"
+msgstr "Mode pesawat"
+
+#: shell/src/controller.rs:148
+msgid "Browser"
+msgstr "Browser"
+
+#: shell/src/controller.rs:154
+msgid "Calculator"
+msgstr "Kalkulator"
+
+#: shell/src/controller.rs:165
+msgid "Maps"
+msgstr "Maps"
+
+#: shell/src/controller.rs:167
+msgid "Remote"
+msgstr "Remote"
+
+#: shell/src/ctl_accounts.rs:81
+msgid "Write the server's address, like cloud.example.org"
+msgstr "Tulis alamat server, misalnya cloud.example.org"
+
+#: shell/src/ctl_accounts.rs:111
+msgid "Write your email or username"
+msgstr "Tulis email atau nama pengguna Anda"
+
+#: shell/src/ctl_accounts.rs:118 shell/src/ctl_accounts.rs:390
+msgid "Write the password"
+msgstr "Tulis sandinya"
+
+#: shell/src/ctl_accounts.rs:127
+msgid "This account is already here"
+msgstr "Akun ini sudah ada"
+
+#: shell/src/ctl_accounts.rs:184
+msgid "Calendar is not installed"
+msgstr "Kalender belum diinstal"
+
+#: shell/src/ctl_accounts.rs:196
+msgid "Not synced yet"
+msgstr "Belum disinkronkan"
+
+#: shell/src/ctl_accounts.rs:198
+msgid "Last sync: %1"
+msgstr "Sinkronisasi terakhir: %1"
+
+#: shell/src/ctl_accounts.rs:212
+msgid "Its events leave this phone. Nothing is deleted on the server."
+msgstr "Acaranya hilang dari ponsel ini. Tidak ada yang dihapus di server."
+
+#: shell/src/ctl_accounts.rs:215
+msgid "1 change made on this phone was not sent yet. It will be lost."
+msgstr "1 perubahan di ponsel ini belum dikirim. Perubahan itu akan hilang."
+
+#: shell/src/ctl_accounts.rs:216
+msgid "%1 changes made on this phone were not sent yet. They will be lost."
+msgstr "%1 perubahan di ponsel ini belum dikirim. Semuanya akan hilang."
+
+#: shell/src/ctl_accounts.rs:221
+msgid "Remove %1?"
+msgstr "Hapus %1?"
+
+#: shell/src/ctl_accounts.rs:227
+msgid "%1 events were not on the server yet. They are back where they were."
+msgstr "%1 acara belum ada di server. Semuanya kembali ke tempat semula."
+
+#: shell/src/ctl_accounts.rs:232
+msgid "“%1” was not moved yet. It is back in %2."
+msgstr "“%1” belum dipindahkan. Acaranya kembali ke %2."
+
+#: shell/src/ctl_accounts.rs:233
+msgid "“%1” was not on the server yet. It is kept on this phone."
+msgstr "“%1” belum ada di server. Acaranya tetap ada di ponsel ini."
+
+#: shell/src/ctl_accounts.rs:355
+msgid "The account could not be added. Try again"
+msgstr "Akun tidak dapat ditambahkan. Coba lagi"
+
+#: shell/src/ctl_accounts.rs:414
+msgid "The password could not be saved. The old one is still in use"
+msgstr "Sandi tidak dapat disimpan. Sandi lama masih dipakai"
+
+#: shell/src/ctl_accounts.rs:426
+msgid "Password changed"
+msgstr "Sandi diubah"
+
+#: shell/src/ctl_accounts.rs:437
+msgid "The password could not be saved, so the account was not added"
+msgstr "Sandi tidak dapat disimpan, jadi akunnya tidak ditambahkan"
+
+#: shell/src/ctl_accounts.rs:444
+msgid "Saved passwords are locked. Lock the phone, unlock it and try again"
+msgstr "Sandi tersimpan sedang terkunci. Kunci ponsel, buka lagi, lalu coba kembali"
+
+#: shell/src/ctl_accounts.rs:464
+msgid "Account removed"
+msgstr "Akun dihapus"
+
+#: shell/src/ctl_accounts.rs:466
+msgid "Its password could not be erased from this phone"
+msgstr "Sandinya tidak dapat dihapus dari ponsel ini"
+
+#: shell/src/ctl_accounts.rs:476
+msgid "Use an app password"
+msgstr "Gunakan sandi aplikasi"
+
+#: shell/src/ctl_appopts.rs:60
+msgid "Blocked numbers"
+msgstr "Nomor yang diblokir"
+
+#: shell/src/ctl_appopts.rs:60
+msgid "No blocked numbers"
+msgstr "Tidak ada nomor yang diblokir"
+
+#: shell/src/ctl_appopts.rs:64
+msgid "Blocked. Tap to unblock"
+msgstr "Diblokir. Ketuk untuk membuka blokir"
+
+#: shell/src/ctl_appopts.rs:128
+msgid "of map kept on the phone for when there is no network"
+msgstr "peta disimpan di ponsel untuk dipakai saat tidak ada jaringan"
+
+#: shell/src/ctl_appopts.rs:209 shell/src/ctl_appopts.rs:220
+msgid "Applied the next time the browser opens"
+msgstr "Berlaku saat browser dibuka lagi"
+
+#: shell/src/ctl_appopts.rs:245
+msgid "Applied when the phone starts again"
+msgstr "Berlaku setelah ponsel dimulai ulang"
+
+#: shell/src/ctl_appopts.rs:315
+msgid "Saved map deleted"
+msgstr "Peta tersimpan dihapus"
+
+#: shell/src/ctl_appopts.rs:329
+msgid "Best score reset"
+msgstr "Skor terbaik direset"
+
+#: shell/src/ctl_appopts.rs:333
+msgid "Best height reset"
+msgstr "Tinggi terbaik direset"
+
+#: shell/src/ctl_appopts.rs:337
+msgid "Looking for songs"
+msgstr "Mencari lagu"
+
+#: shell/src/ctl_appopts.rs:342
+msgid "Checking for updates"
+msgstr "Memeriksa update"
+
+#: shell/src/ctl_appopts.rs:385 shell/src/ctl_store.rs:973
+msgid "Updating with Cheip OS"
+msgstr "Diupdate bersama Cheip OS"
+
+#: shell/src/ctl_audio.rs:336
+msgid "Playback stopped: %1"
+msgstr "Pemutaran berhenti: %1"
+
+#: shell/src/ctl_audio.rs:519
+msgid "No stations found. Check the connection"
+msgstr "Stasiun tidak ditemukan. Periksa koneksi"
+
+#: shell/src/ctl_audio.rs:597
+msgid "No podcasts found. Check the connection"
+msgstr "Podcast tidak ditemukan. Periksa koneksi"
+
+#: shell/src/ctl_audio.rs:642
+msgid "This podcast has no episodes to play"
+msgstr "Podcast ini tidak punya episode untuk diputar"
+
+#: shell/src/ctl_audio.rs:181
+msgid "Can't play this. The sound system is not ready"
+msgstr "Tidak dapat memutarnya. Sistem suara belum siap"
+
+#: shell/src/ctl_battery.rs:145
+msgid "Home and system"
+msgstr "Layar utama dan sistem"
+
+#: shell/src/ctl_battery.rs:157
+msgid "Charging now"
+msgstr "Sedang mengisi daya"
+
+#: shell/src/ctl_battery.rs:157
+msgid "Screen on %1 in the %2 since unplugged"
+msgstr "Layar menyala %1 dalam %2 sejak pengisi daya dicabut"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose files to send"
+msgstr "Pilih file untuk dikirim"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose a file to send"
+msgstr "Pilih satu file untuk dikirim"
+
+#: shell/src/ctl_browser.rs:196
+msgid "Save %1"
+msgstr "Simpan %1"
+
+#: shell/src/ctl_browser.rs:210
+msgid "Download failed"
+msgstr "Download gagal"
+
+#: shell/src/ctl_browser.rs:211
+msgid "Download failed: %1"
+msgstr "Download gagal: %1"
+
+#: shell/src/ctl_browser.rs:214
+msgid "Download complete"
+msgstr "Download selesai"
+
+#: shell/src/ctl_browser.rs:214 shell/src/ctl_browser.rs:215 shell/src/i18n.rs:82
+msgid "%1 is in %2"
+msgstr "%1 ada di %2"
+
+#: shell/src/ctl_browser.rs:218
+msgid "Downloading, %1"
+msgstr "Mendownload, %1"
+
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:641
+msgid "Downloading %1"
+msgstr "Mendownload %1"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite on: no ads, no trackers"
+msgstr "Lite aktif: tanpa iklan, tanpa pelacak"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite off: full pages, slower"
+msgstr "Lite nonaktif: halaman lengkap, lebih lambat"
+
+#: shell/src/ctl_browser.rs:451
+msgid "%1 is on the home screen"
+msgstr "%1 ada di layar utama"
+
+#: shell/src/ctl_browser.rs:378
+msgid "Removed from bookmarks"
+msgstr "Dihapus dari bookmark"
+
+#: shell/src/ctl_browser.rs:381
+msgid "Added to bookmarks"
+msgstr "Ditambahkan ke bookmark"
+
+#: shell/src/ctl_cal.rs:59
+msgid "Not updated yet"
+msgstr "Belum diupdate"
+
+#: shell/src/ctl_cal.rs:63
+msgid "Updated %1"
+msgstr "Diupdate %1"
+
+#: shell/src/ctl_cal.rs:158
+msgid "all day"
+msgstr "seharian"
+
+#: shell/src/ctl_cal.rs:159
+msgid "No title"
+msgstr "Tanpa judul"
+
+#: shell/src/ctl_cal.rs:164
+msgid "and %1 more"
+msgstr "dan %1 lainnya"
+
+#: shell/src/ctl_cal.rs:222
+msgid "These events are already in your calendar"
+msgstr "Acara ini sudah ada di kalender Anda"
+
+#: shell/src/ctl_cal.rs:223
+msgid "1 event added to your calendar"
+msgstr "1 acara ditambahkan ke kalender Anda"
+
+#: shell/src/ctl_cal.rs:224
+msgid "%1 events added to your calendar"
+msgstr "%1 acara ditambahkan ke kalender Anda"
+
+#: shell/src/ctl_cal.rs:234
+msgid "Network is turned off for Calendar in Settings > Apps"
+msgstr "Jaringan dinonaktifkan untuk Kalender di Setelan > Aplikasi"
+
+#: shell/src/ctl_cal.rs:237
+msgid "The site refused this link"
+msgstr "Situs menolak link ini"
+
+#: shell/src/ctl_cal.rs:238
+msgid "This calendar is no longer there"
+msgstr "Kalender ini sudah tidak ada"
+
+#: shell/src/ctl_cal.rs:239
+msgid "The site returned %1"
+msgstr "Situs menjawab %1"
+
+#: shell/src/ctl_cal.rs:240 shell/src/ctl_cal.rs:243 shell/src/ctl_cal.rs:253
+msgid "Could not reach the site"
+msgstr "Tidak dapat menjangkau situs"
+
+#: shell/src/ctl_cal.rs:246
+msgid "This link is not a calendar (.ics)"
+msgstr "Link ini bukan kalender (.ics)"
+
+#: shell/src/ctl_cal.rs:180
+msgid "This file could not be read"
+msgstr "File ini tidak dapat dibaca"
+
+#: shell/src/ctl_cal.rs:184
+msgid "No events in this file"
+msgstr "Tidak ada acara di file ini"
+
+#: shell/src/ctl_cal.rs:301 shell/src/ctl_caldav.rs:560
+msgid "Unlock the phone to update your calendars"
+msgstr "Buka kunci ponsel untuk mengupdate kalender Anda"
+
+#: shell/src/ctl_cal.rs:395
+msgid "Paste the calendar's link (https:// or webcal://)"
+msgstr "Tempelkan link kalendernya (https:// atau webcal://)"
+
+#: shell/src/ctl_cal.rs:404
+msgid "Unlock the phone to add a calendar"
+msgstr "Buka kunci ponsel untuk menambahkan kalender"
+
+#: shell/src/ctl_cal.rs:422
+msgid "Calendar removed"
+msgstr "Kalender dihapus"
+
+#: shell/src/ctl_cal.rs:439
+msgid "Pick an .ics file"
+msgstr "Pilih file .ics"
+
+#: shell/src/ctl_caldav.rs:200
+msgid "Enter the password again: Settings > Accounts > Change password"
+msgstr "Masukkan sandi lagi: Setelan > Akun > Ubah sandi"
+
+#: shell/src/ctl_caldav.rs:504
+msgid "Calendar is not installed. Get it again from the Store"
+msgstr "Kalender belum diinstal. Dapatkan lagi dari Store"
+
+#: shell/src/ctl_caldav.rs:678
+msgid "“%1” is too old for an account's calendar: only the last %2 days are shown. Nothing was changed."
+msgstr "“%1” terlalu lama untuk kalender akun: hanya %2 hari terakhir yang ditampilkan. Tidak ada yang diubah."
+
+#: shell/src/ctl_caldav.rs:679
+msgid "“%1” goes to the server. This phone shows it from %2 days before."
+msgstr "“%1” dikirim ke server. Ponsel ini menampilkannya mulai %2 hari sebelumnya."
+
+#: shell/src/ctl_caldav.rs:794
+msgid "This event is no longer there"
+msgstr "Acara ini sudah tidak ada"
+
+#: shell/src/ctl_caldav.rs:817
+msgid "“%1” can no longer be changed on this phone."
+msgstr "“%1” tidak dapat diubah lagi di ponsel ini."
+
+#: shell/src/ctl_caldav.rs:822
+msgid "“%1” was changed on the server. The server copy is kept."
+msgstr "“%1” diubah di server. Versi server yang dipakai."
+
+#: shell/src/ctl_caldav.rs:836
+msgid "This event could not be changed. Update your calendars and try again"
+msgstr "Acara ini tidak dapat diubah. Update kalender Anda lalu coba lagi"
+
+#: shell/src/ctl_caldav.rs:910
+msgid "Event deleted"
+msgstr "Acara dihapus"
+
+#: shell/src/ctl_camera.rs:232
+msgid "The camera is turned off for this app in Settings > Apps"
+msgstr "Kamera dinonaktifkan untuk aplikasi ini di Setelan > Aplikasi"
+
+#: shell/src/ctl_camera.rs:251
+msgid "Camera not ready: %1"
+msgstr "Kamera belum siap: %1"
+
+#: shell/src/ctl_camera.rs:284
+msgid "Video recording is not available"
+msgstr "Perekaman video tidak tersedia"
+
+#: shell/src/ctl_camera.rs:349
+msgid "The photo could not be taken"
+msgstr "Foto tidak dapat diambil"
+
+#: shell/src/ctl_camera.rs:449
+msgid "Camera stopped"
+msgstr "Kamera berhenti"
+
+#: shell/src/ctl_clock.rs:401
+msgid "Time's up"
+msgstr "Waktu habis"
+
+#: shell/src/ctl_clock.rs:515
+msgid "Alarm set for %1"
+msgstr "Alarm akan berbunyi %1"
+
+#: shell/src/ctl_clock.rs:558
+msgid "Time zone: %1"
+msgstr "Zona waktu: %1"
+
+#: shell/src/ctl_clock.rs:712
+msgid "Snoozed for %1 minutes"
+msgstr "Ditunda %1 menit"
+
+#: shell/src/ctl_code.rs:23
+msgid "Open a folder"
+msgstr "Buka folder"
+
+#: shell/src/ctl_comm.rs:99
+msgid "Missed"
+msgstr "Tak terjawab"
+
+#: shell/src/ctl_comm.rs:101
+msgid "Incoming"
+msgstr "Masuk"
+
+#: shell/src/ctl_comm.rs:102
+msgid "Outgoing"
+msgstr "Keluar"
+
+#: shell/src/ctl_comm.rs:417
+msgid "Missed call"
+msgstr "Panggilan tak terjawab"
+
+#: shell/src/ctl_comm.rs:600
+msgid "Number moved from %1"
+msgstr "Nomor dipindahkan dari %1"
+
+#: shell/src/ctl_comm.rs:611
+msgid "Import contacts"
+msgstr "Impor kontak"
+
+#: shell/src/ctl_comm.rs:625
+msgid "Saved in Documents: %1"
+msgstr "Disimpan di Dokumen: %1"
+
+#: shell/src/ctl_comm.rs:626 shell/src/ctl_mail.rs:679
+msgid "Could not save the file"
+msgstr "Tidak dapat menyimpan file"
+
+#: shell/src/ctl_comm.rs:787
+msgid "Modem not available, message not sent"
+msgstr "Modem tidak tersedia, pesan tidak dikirim"
+
+#: shell/src/ctl_comm.rs:809
+msgid "Sending failed"
+msgstr "Pengiriman gagal"
+
+#: shell/src/ctl_comm.rs:909
+msgid "Message copied"
+msgstr "Pesan disalin"
+
+#: shell/src/ctl_comm.rs:909
+msgid "Messages copied"
+msgstr "Pesan disalin"
+
+#: shell/src/ctl_comm.rs:1098 shell/src/ctl_comm.rs:1121
+msgid "No contacts in this file"
+msgstr "Tidak ada kontak di file ini"
+
+#: shell/src/ctl_comm.rs:1100
+msgid "Contacts in this file: %1"
+msgstr "Kontak di file ini: %1"
+
+#: shell/src/ctl_comm.rs:1130
+msgid "Contacts added: %1"
+msgstr "Kontak ditambahkan: %1"
+
+#: shell/src/ctl_comm.rs:1132
+msgid "Contacts added: %1, already there: %2"
+msgstr "Kontak ditambahkan: %1, sudah ada: %2"
+
+#: shell/src/ctl_comm.rs:609
+msgid "Not in the demo"
+msgstr "Tidak ada di demo"
+
+#: shell/src/ctl_comm.rs:620
+msgid "No contacts to export"
+msgstr "Tidak ada kontak untuk diekspor"
+
+#: shell/src/ctl_comm.rs:653
+msgid "Number blocked"
+msgstr "Nomor diblokir"
+
+#: shell/src/ctl_comm.rs:655
+msgid "Number unblocked"
+msgstr "Blokir nomor dibuka"
+
+#: shell/src/ctl_comm.rs:929
+msgid "SIM unlocked"
+msgstr "Kunci SIM dibuka"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off"
+msgstr "Detox nonaktif"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off after %1"
+msgstr "Detox nonaktif setelah %1"
+
+#: shell/src/ctl_detox.rs:233
+msgid "Up to 3 apps: remove one first"
+msgstr "Maksimal 3 aplikasi: hapus satu dulu"
+
+#: shell/src/ctl_detox.rs:252
+msgid "Detox on. To leave, hold the button at the bottom"
+msgstr "Detox aktif. Untuk keluar, tahan tombol di bawah"
+
+#: shell/src/ctl_files.rs:167
+msgid "%1 (and %2 more problems)"
+msgstr "%1 (dan %2 masalah lain)"
+
+#: shell/src/ctl_files.rs:732 shell/src/files.rs:243
+msgid "That name can't be used"
+msgstr "Nama itu tidak dapat digunakan"
+
+#: shell/src/ctl_files.rs:736 shell/src/files.rs:256
+msgid "%1 already exists"
+msgstr "%1 sudah ada"
+
+#: shell/src/ctl_files.rs:739
+msgid "Creating folder"
+msgstr "Membuat folder"
+
+#: shell/src/ctl_files.rs:740
+msgid "Folder %1 created"
+msgstr "Folder %1 dibuat"
+
+#: shell/src/ctl_files.rs:740
+msgid "Can't create %1"
+msgstr "%1 tidak dapat dibuat"
+
+#: shell/src/ctl_files.rs:799
+msgid "Moving 1 item"
+msgstr "Memindahkan 1 item"
+
+#: shell/src/ctl_files.rs:799
+msgid "Moving %1 items"
+msgstr "Memindahkan %1 item"
+
+#: shell/src/ctl_files.rs:799
+msgid "Copying 1 item"
+msgstr "Menyalin 1 item"
+
+#: shell/src/ctl_files.rs:799
+msgid "Copying %1 items"
+msgstr "Menyalin %1 item"
+
+#: shell/src/ctl_files.rs:809
+msgid "1 item moved"
+msgstr "1 item dipindahkan"
+
+#: shell/src/ctl_files.rs:809
+msgid "%1 items moved"
+msgstr "%1 item dipindahkan"
+
+#: shell/src/ctl_files.rs:809
+msgid "1 item copied"
+msgstr "1 item disalin"
+
+#: shell/src/ctl_files.rs:809
+msgid "%1 items copied"
+msgstr "%1 item disalin"
+
+#: shell/src/ctl_files.rs:816
+msgid "Renaming"
+msgstr "Mengganti nama"
+
+#: shell/src/ctl_files.rs:817
+msgid "Renamed to %1"
+msgstr "Nama diganti jadi %1"
+
+#: shell/src/ctl_files.rs:832
+msgid "Deleting 1 item"
+msgstr "Menghapus 1 item"
+
+#: shell/src/ctl_files.rs:832
+msgid "Deleting %1 items"
+msgstr "Menghapus %1 item"
+
+#: shell/src/ctl_files.rs:844
+msgid "Can't delete %1"
+msgstr "%1 tidak dapat dihapus"
+
+#: shell/src/ctl_files.rs:847
+msgid "1 item deleted"
+msgstr "1 item dihapus"
+
+#: shell/src/ctl_files.rs:847
+msgid "%1 items deleted"
+msgstr "%1 item dihapus"
+
+#: shell/src/ctl_files.rs:903
+msgid "Version %1"
+msgstr "Versi %1"
+
+#: shell/src/ctl_files.rs:904
+msgid "No native code"
+msgstr "Tanpa kode native"
+
+#: shell/src/ctl_files.rs:905
+msgid "%1 · Needs %2 · %3"
+msgstr "%1 · Perlu %2 · %3"
+
+#: shell/src/ctl_files.rs:909
+msgid "What Android apps need is downloaded with the first one: keep Wi-Fi on. An app made for Google's services may not start."
+msgstr "Yang dibutuhkan aplikasi Android didownload bersama aplikasi pertama: biarkan Wi-Fi aktif. Aplikasi yang dibuat untuk layanan Google mungkin tidak dapat dibuka."
+
+#: shell/src/ctl_files.rs:909
+msgid "An app made for Google's services may not start."
+msgstr "Aplikasi yang dibuat untuk layanan Google mungkin tidak dapat dibuka."
+
+#: shell/src/ctl_files.rs:922
+msgid "Already installed: this updates it and keeps its data"
+msgstr "Sudah terinstal: ini mengupdatenya, datanya tetap ada"
+
+#: shell/src/ctl_files.rs:933
+msgid "Can't read this APK: %1"
+msgstr "APK ini tidak dapat dibaca: %1"
+
+#: shell/src/ctl_files.rs:966 shell/src/ctl_files.rs:977
+msgid "%1 is installed. You'll find it on the home screen."
+msgstr "%1 sudah terinstal. Aplikasinya ada di layar utama."
+
+#: shell/src/ctl_files.rs:976
+msgid "%1 is updated."
+msgstr "%1 sudah diupdate."
+
+#: shell/src/ctl_mail.rs:427
+msgid "Moved to Trash"
+msgstr "Dipindahkan ke sampah"
+
+#: shell/src/ctl_mail.rs:427
+msgid "Deleted"
+msgstr "Dihapus"
+
+#: shell/src/ctl_mail.rs:495
+msgid "Moved to %1"
+msgstr "Dipindahkan ke %1"
+
+#: shell/src/ctl_mail.rs:1021
+msgid "%1 new mails"
+msgstr "%1 email baru"
+
+#: shell/src/ctl_mail.rs:599
+msgid "Write at least one address in To"
+msgstr "Tulis minimal satu alamat di Kepada"
+
+#: shell/src/ctl_mail.rs:603
+msgid "Write a subject or some text first"
+msgstr "Tulis subjek atau isinya dulu"
+
+#: shell/src/ctl_mail.rs:905
+msgid "Draft kept: tap Write to go on"
+msgstr "Draf disimpan: ketuk Tulis untuk melanjutkan"
+
+#: shell/src/ctl_novagram.rs:90
+msgid "Send photos and files"
+msgstr "Kirim foto dan file"
+
+#: shell/src/ctl_novagram.rs:167
+msgid "The microphone is off for Novagram in Settings > Apps"
+msgstr "Mikrofon dinonaktifkan untuk Novagram di Setelan > Aplikasi"
+
+#: shell/src/ctl_novagram.rs:170
+msgid "Sound is not available"
+msgstr "Suara tidak tersedia"
+
+#: shell/src/ctl_novagram.rs:211
+msgid "The microphone could not start"
+msgstr "Mikrofon tidak dapat dimulai"
+
+#: shell/src/ctl_settings.rs:34
+msgid "No networks found"
+msgstr "Jaringan tidak ditemukan"
+
+#: shell/src/ctl_settings.rs:34 shell/src/ctl_settings.rs:44
+msgid "%1 networks"
+msgstr "%1 jaringan"
+
+#: shell/src/ctl_settings.rs:135
+msgid "%1 disconnected"
+msgstr "%1 terputus"
+
+#: shell/src/ctl_settings.rs:139 shell/src/ctl_settings.rs:2010
+msgid "Connected to %1"
+msgstr "Terhubung ke %1"
+
+#: shell/src/ctl_settings.rs:332
+msgid "%1 now, top %2"
+msgstr "%1 sekarang, tertinggi %2"
+
+#: shell/src/ctl_settings.rs:335
+msgid "%1 now"
+msgstr "%1 sekarang"
+
+#: shell/src/ctl_settings.rs:342
+msgid "%1 of %2 on"
+msgstr "%1 dari %2 aktif"
+
+#: shell/src/ctl_settings.rs:400
+msgid "Cheip OS is made with people who port it to their phones, build apps, translate and test. Thank you!"
+msgstr "Cheip OS dibuat bersama orang-orang yang membawanya ke ponsel mereka, membuat aplikasi, menerjemahkan, dan menguji. Terima kasih!"
+
+#: shell/src/ctl_settings.rs:409
+msgid "The Network permission is off for Calendar in Settings > Apps"
+msgstr "Izin Jaringan dinonaktifkan untuk Kalender di Setelan > Aplikasi"
+
+#: shell/src/ctl_settings.rs:577
+msgid "Off, on %1"
+msgstr "Nonaktif, aktif saat %1"
+
+#: shell/src/ctl_settings.rs:660
+msgid "SIM"
+msgstr "SIM"
+
+#: shell/src/ctl_settings.rs:705
+msgid "Switch the active SIM to this card"
+msgstr ""
+
+#: shell/src/ctl_settings.rs:714
+msgid "Carrier"
+msgstr "Operator"
+
+#: shell/src/ctl_settings.rs:714
+msgid "No SIM card found"
+msgstr "Kartu SIM tidak ditemukan"
+
+#: shell/src/ctl_settings.rs:715
+msgid "Signal"
+msgstr "Sinyal"
+
+#: shell/src/ctl_settings.rs:715
+msgid "No signal"
+msgstr "Tidak ada sinyal"
+
+#: shell/src/ctl_settings.rs:738
+msgid "Wi-Fi on"
+msgstr "Wi-Fi aktif"
+
+#: shell/src/ctl_settings.rs:740
+msgid "Restart the Wi-Fi chip"
+msgstr "Mulai ulang chip Wi-Fi"
+
+#: shell/src/ctl_settings.rs:740
+msgid "It is not answering: no networks can be found"
+msgstr "Chip tidak merespons: jaringan tidak dapat ditemukan"
+
+#: shell/src/ctl_settings.rs:747
+msgid "Use data over the mobile network"
+msgstr "Gunakan data lewat jaringan seluler"
+
+#: shell/src/ctl_settings.rs:747
+msgid "Needs a modem driver"
+msgstr "Butuh driver modem"
+
+#: shell/src/ctl_settings.rs:748
+msgid "Turns off all radios"
+msgstr "Menonaktifkan semua radio"
+
+#: shell/src/ctl_settings.rs:749
+msgid "Hotspot"
+msgstr "Hotspot"
+
+#: shell/src/ctl_settings.rs:749
+msgid "Needs mobile data and tethering support"
+msgstr "Butuh data seluler dan dukungan tethering"
+
+#: shell/src/ctl_settings.rs:753
+msgid "SIM, calls and mobile data (testing)"
+msgstr "SIM, panggilan, dan data seluler (uji coba)"
+
+#: shell/src/ctl_settings.rs:753
+msgid "Starts the phone's modem. From the next restart; the first time it may need two. With the modem on the phone does not go into deep sleep yet"
+msgstr "Menjalankan modem ponsel. Berlaku setelah dimulai ulang; pertama kali mungkin perlu dua kali. Selama modem aktif, ponsel belum bisa tidur lelap"
+
+#: shell/src/ctl_settings.rs:758
+msgid "Headphones, speakers and cars"
+msgstr "Headphone, speaker, dan mobil"
+
+#: shell/src/ctl_settings.rs:763
+msgid "Paired devices"
+msgstr "Perangkat yang tersambung"
+
+#: shell/src/ctl_settings.rs:765
+msgid "No paired devices"
+msgstr "Tidak ada perangkat tersambung"
+
+#: shell/src/ctl_settings.rs:768
+msgid "Tap to forget"
+msgstr "Ketuk untuk melupakan"
+
+#: shell/src/ctl_settings.rs:768
+msgid "Connected · tap to disconnect"
+msgstr "Terhubung · ketuk untuk memutuskan"
+
+#: shell/src/ctl_settings.rs:768
+msgid "Tap to connect"
+msgstr "Ketuk untuk menghubungkan"
+
+#: shell/src/ctl_settings.rs:780
+msgid "Forget a device"
+msgstr "Lupakan perangkat"
+
+#: shell/src/ctl_settings.rs:782
+msgid "Available devices"
+msgstr "Perangkat yang tersedia"
+
+#: shell/src/ctl_settings.rs:785
+msgid "Pairing…"
+msgstr "Menyambungkan…"
+
+#: shell/src/ctl_settings.rs:785
+msgid "Tap to pair"
+msgstr "Ketuk untuk menyambungkan"
+
+#: shell/src/ctl_settings.rs:788
+msgid "Searching…"
+msgstr "Menelusuri…"
+
+#: shell/src/ctl_settings.rs:788
+msgid "Pair new device"
+msgstr "Sambungkan perangkat baru"
+
+#: shell/src/ctl_settings.rs:788
+msgid "Put the device in pairing mode first"
+msgstr "Aktifkan dulu mode pairing di perangkatnya"
+
+#: shell/src/ctl_settings.rs:790
+msgid "USB"
+msgstr "USB"
+
+#: shell/src/ctl_settings.rs:791
+msgid "File transfer"
+msgstr "Transfer file"
+
+#: shell/src/ctl_settings.rs:791
+msgid "Your folders on the computer, over the cable"
+msgstr "Folder Anda di komputer, lewat kabel"
+
+#: shell/src/ctl_settings.rs:795
+msgid "Recently opened"
+msgstr "Baru saja dibuka"
+
+#: shell/src/ctl_settings.rs:797
+msgid "Android app"
+msgstr "Aplikasi Android"
+
+#: shell/src/ctl_settings.rs:797
+msgid "System app"
+msgstr "Aplikasi sistem"
+
+#: shell/src/ctl_settings.rs:800
+msgid "No apps opened yet"
+msgstr "Belum ada aplikasi yang dibuka"
+
+#: shell/src/ctl_settings.rs:803 shell/src/ctl_settings.rs:803
+msgid "See all %1 apps"
+msgstr "Lihat semua %1 aplikasi"
+
+#: shell/src/ctl_settings.rs:811
+msgid "System app  ·  version %1"
+msgstr "Aplikasi sistem  ·  versi %1"
+
+#: shell/src/ctl_settings.rs:820
+msgid "Silences calls and alerts"
+msgstr "Menyenyapkan panggilan dan peringatan"
+
+#: shell/src/ctl_settings.rs:821
+msgid "Wake the screen"
+msgstr "Nyalakan layar"
+
+#: shell/src/ctl_settings.rs:821
+msgid "A new message or a missed call turns the screen on for a few seconds"
+msgstr "Pesan baru atau panggilan tak terjawab menyalakan layar selama beberapa detik"
+
+#: shell/src/ctl_settings.rs:824
+msgid "Notification light"
+msgstr "Lampu notifikasi"
+
+#: shell/src/ctl_settings.rs:824
+msgid "Blinks with the screen off when something new is there"
+msgstr "Berkedip saat layar mati jika ada yang baru"
+
+#: shell/src/ctl_settings.rs:847
+msgid "3-button or gesture navigation"
+msgstr "Navigasi 3 tombol atau gestur"
+
+#: shell/src/ctl_settings.rs:853
+msgid "Makes everything on the screen smaller or larger"
+msgstr "Memperkecil atau memperbesar semua yang ada di layar"
+
+#: shell/src/ctl_settings.rs:854
+msgid "Turn the screen off after a while"
+msgstr "Matikan layar setelah beberapa saat"
+
+#: shell/src/ctl_settings.rs:855
+msgid "Dynamic, 30 or 60 fps (more on faster screens)"
+msgstr "Dinamis, 30 atau 60 fps (lebih tinggi di layar yang lebih cepat)"
+
+#: shell/src/ctl_settings.rs:861
+msgid "Use Night Light"
+msgstr "Gunakan Cahaya Malam"
+
+#: shell/src/ctl_settings.rs:861
+msgid "Tints the screen amber, easier on the eyes at night"
+msgstr "Mewarnai layar jadi kekuningan, lebih nyaman di mata pada malam hari"
+
+#: shell/src/ctl_settings.rs:862
+msgid "Intensity"
+msgstr "Intensitas"
+
+#: shell/src/ctl_settings.rs:863
+msgid "Schedule"
+msgstr "Jadwal"
+
+#: shell/src/ctl_settings.rs:864
+msgid "Turn on by itself"
+msgstr "Aktif otomatis"
+
+#: shell/src/ctl_settings.rs:867
+msgid "Sunset and sunrise where the Weather app shows you"
+msgstr "Matahari terbenam dan terbit di lokasi pada aplikasi Cuaca"
+
+#: shell/src/ctl_settings.rs:872
+msgid "Every movement takes half the time"
+msgstr "Setiap gerakan memakan waktu setengahnya"
+
+#: shell/src/ctl_settings.rs:875
+msgid "Device unlock"
+msgstr "Buka kunci perangkat"
+
+#: shell/src/ctl_settings.rs:876 shell/src/ctl_settings.rs:881
+msgid "Lock screen"
+msgstr "Layar kunci"
+
+#: shell/src/ctl_settings.rs:877
+msgid "Saved passwords"
+msgstr "Sandi tersimpan"
+
+#: shell/src/ctl_settings.rs:877
+msgid "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them"
+msgstr "Disimpan terenkripsi, tetapi tanpa PIN atau pola, siapa pun yang memegang penyimpanan yang tidak terkunci bisa membukanya. Setel kunci layar untuk melindunginya"
+
+#: shell/src/ctl_settings.rs:877
+msgid "Encrypted, opened only by your PIN or pattern after a restart"
+msgstr "Terenkripsi, setelah dimulai ulang hanya terbuka dengan PIN atau pola Anda"
+
+#: shell/src/ctl_settings.rs:878
+msgid "Privacy"
+msgstr "Privasi"
+
+#: shell/src/ctl_settings.rs:879 shell/src/ctl_settings.rs:879
+msgid "No account, no ads, no tracking: nothing about you leaves the phone"
+msgstr "Tanpa akun, tanpa iklan, tanpa pelacakan: tidak ada data tentang Anda yang keluar dari ponsel"
+
+#: shell/src/ctl_settings.rs:882
+msgid "Screen lock"
+msgstr "Kunci layar"
+
+#: shell/src/ctl_settings.rs:883
+msgid "Swipe"
+msgstr "Geser"
+
+#: shell/src/ctl_settings.rs:884
+msgid "PIN"
+msgstr "PIN"
+
+#: shell/src/ctl_settings.rs:885
+msgid "Pattern"
+msgstr "Pola"
+
+#: shell/src/ctl_settings.rs:887
+msgid "Left shortcut"
+msgstr "Pintasan kiri"
+
+#: shell/src/ctl_settings.rs:888
+msgid "Right shortcut"
+msgstr "Pintasan kanan"
+
+#: shell/src/ctl_settings.rs:890
+msgid "On the lock screen"
+msgstr "Di layar kunci"
+
+#: shell/src/ctl_settings.rs:899
+msgid "Calendars on Fastmail, iCloud, Nextcloud and other servers with CalDAV. Their events show in the Calendar app"
+msgstr "Kalender di Fastmail, iCloud, Nextcloud, dan server lain dengan CalDAV. Acaranya muncul di aplikasi Kalender"
+
+#: shell/src/ctl_settings.rs:906
+msgid "This account is no longer there"
+msgstr "Akun ini sudah tidak ada"
+
+#: shell/src/ctl_settings.rs:910
+msgid "Username"
+msgstr "Nama pengguna"
+
+#: shell/src/ctl_settings.rs:911
+msgid "Server"
+msgstr "Server"
+
+#: shell/src/ctl_settings.rs:912 shell/src/ctl_settings.rs:912
+msgid "Status"
+msgstr "Status"
+
+#: shell/src/ctl_settings.rs:914
+msgid "Sync now"
+msgstr "Sinkronkan sekarang"
+
+#: shell/src/ctl_settings.rs:919
+msgid "Calendars"
+msgstr "Kalender"
+
+#: shell/src/ctl_settings.rs:922
+msgid "Account"
+msgstr "Akun"
+
+#: shell/src/ctl_settings.rs:924
+msgid "Remove account"
+msgstr "Hapus akun"
+
+#: shell/src/ctl_settings.rs:924
+msgid "Its events leave this phone"
+msgstr "Acaranya hilang dari ponsel ini"
+
+#: shell/src/ctl_settings.rs:929
+msgid "Use location"
+msgstr "Gunakan lokasi"
+
+#: shell/src/ctl_settings.rs:929
+msgid "GPS of the modem"
+msgstr "GPS dari modem"
+
+#: shell/src/ctl_settings.rs:929
+msgid "Works once the modem starts"
+msgstr "Berfungsi setelah modem berjalan"
+
+#: shell/src/ctl_settings.rs:930
+msgid "Weather finds places by name, without location"
+msgstr "Cuaca mencari tempat lewat nama, tanpa lokasi"
+
+#: shell/src/ctl_settings.rs:936
+msgid "Languages"
+msgstr "Bahasa"
+
+#: shell/src/ctl_settings.rs:937 shell/src/ctl_settings.rs:937 shell/src/ctl_settings.rs:1025
+msgid "Press power twice"
+msgstr "Tekan tombol daya dua kali"
+
+#: shell/src/ctl_settings.rs:938
+msgid "Vibration, key popup"
+msgstr "Getaran, popup tombol"
+
+#: shell/src/ctl_settings.rs:939
+msgid "Date & time"
+msgstr "Tanggal & waktu"
+
+#: shell/src/ctl_settings.rs:943 shell/src/ctl_settings.rs:943
+msgid "RAM swap: %1"
+msgstr "Swap RAM: %1"
+
+#: shell/src/ctl_settings.rs:944
+msgid "More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"
+msgstr "Lebih banyak aplikasi tetap terbuka: memori yang tidak dipakai dikompresi di RAM. Cepat, tidak ada yang ditulis ke penyimpanan"
+
+#: shell/src/ctl_settings.rs:945
+msgid "RAM"
+msgstr "RAM"
+
+#: shell/src/ctl_settings.rs:945 shell/src/ctl_settings.rs:945 shell/src/ctl_settings.rs:947
+msgid "%1 of %2 MB in use"
+msgstr "%1 dari %2 MB terpakai"
+
+#: shell/src/ctl_settings.rs:947
+msgid "RAM swap now"
+msgstr "Swap RAM saat ini"
+
+#: shell/src/ctl_settings.rs:947 shell/src/ctl_settings.rs:948
+msgid " (%1 MB compressed in RAM + %2 MB on storage)"
+msgstr " (%1 MB dikompresi di RAM + %2 MB di penyimpanan)"
+
+#: shell/src/ctl_settings.rs:947 shell/src/ctl_settings.rs:948
+msgid " (compressed in RAM)"
+msgstr " (dikompresi di RAM)"
+
+#: shell/src/ctl_settings.rs:947
+msgid "Not running: move the slider to start it"
+msgstr "Tidak berjalan: geser slider untuk memulainya"
+
+#: shell/src/ctl_settings.rs:953
+msgid "Performance"
+msgstr "Performa"
+
+#: shell/src/ctl_settings.rs:955 shell/src/ctl_settings.rs:955
+msgid "slower graphics, until you turn it off"
+msgstr "grafis lebih lambat, sampai Anda menonaktifkannya"
+
+#: shell/src/ctl_settings.rs:961 shell/src/ctl_settings.rs:961
+msgid "CPU top speed: %1"
+msgstr "Kecepatan tertinggi CPU: %1"
+
+#: shell/src/ctl_settings.rs:961 shell/src/ctl_settings.rs:961
+msgid " (overclock)"
+msgstr " (overclock)"
+
+#: shell/src/ctl_settings.rs:965 shell/src/ctl_settings.rs:967
+msgid "Overclock"
+msgstr "Overclock"
+
+#: shell/src/ctl_settings.rs:965 shell/src/ctl_settings.rs:965
+msgid "Turned off: the phone restarted while testing it"
+msgstr "Dinonaktifkan: ponsel dimulai ulang sendiri saat mengujinya"
+
+#: shell/src/ctl_settings.rs:965
+msgid "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash"
+msgstr "Kecepatan maksimum lebih tinggi untuk prosesor ini. Lebih hangat, lebih boros baterai; nonaktif sendiri setelah crash"
+
+#: shell/src/ctl_settings.rs:967
+msgid "Not available on this processor"
+msgstr "Tidak tersedia di prosesor ini"
+
+#: shell/src/ctl_settings.rs:972 shell/src/ctl_settings.rs:1062
+msgid "Processor"
+msgstr "Prosesor"
+
+#: shell/src/ctl_settings.rs:973
+msgid "Cores"
+msgstr "Core"
+
+#: shell/src/ctl_settings.rs:974
+msgid "Graphics"
+msgstr "Grafis"
+
+#: shell/src/ctl_settings.rs:982
+msgid "Graphics overclock"
+msgstr "Overclock grafis"
+
+#: shell/src/ctl_settings.rs:982 shell/src/ctl_settings.rs:982 shell/src/ctl_settings.rs:987
+msgid "Not safe on this phone yet: it could stop it from starting"
+msgstr "Belum aman di ponsel ini: ponsel bisa tidak mau menyala"
+
+#: shell/src/ctl_settings.rs:982 shell/src/ctl_settings.rs:982 shell/src/ctl_settings.rs:989
+msgid "Not available on this phone yet"
+msgstr "Belum tersedia di ponsel ini"
+
+#: shell/src/ctl_settings.rs:985
+msgid "Deep sleep (testing)"
+msgstr "Tidur lelap (uji coba)"
+
+#: shell/src/ctl_settings.rs:985
+msgid "With the screen off and no cable the phone stops almost completely: it wakes with the power key, the charger and alarms. From the next restart"
+msgstr "Saat layar mati dan tidak ada kabel, ponsel berhenti hampir sepenuhnya: bangunnya dengan tombol daya, pengisi daya, atau alarm. Berlaku setelah dimulai ulang"
+
+#: shell/src/ctl_settings.rs:987 shell/src/ctl_settings.rs:989 shell/src/ctl_settings.rs:991
+msgid "Deep sleep"
+msgstr "Tidur lelap"
+
+#: shell/src/ctl_settings.rs:991 shell/src/ctl_settings.rs:991
+msgid "On: the processor rests between tasks (%1)"
+msgstr "Aktif: prosesor beristirahat di sela tugas (%1)"
+
+#: shell/src/ctl_settings.rs:996
+msgid "Sleep with the screen off"
+msgstr "Tidur saat layar mati"
+
+#: shell/src/ctl_settings.rs:996
+msgid "Much longer battery. Messages and notifications arrive when the phone wakes up"
+msgstr "Baterai jauh lebih awet. Pesan dan notifikasi tiba saat ponsel bangun"
+
+#: shell/src/ctl_settings.rs:1000 shell/src/ctl_settings.rs:1041
+msgid "Reset options"
+msgstr "Opsi reset"
+
+#: shell/src/ctl_settings.rs:1004 shell/src/ctl_settings.rs:1046
+msgid "Developer options"
+msgstr "Opsi developer"
+
+#: shell/src/ctl_settings.rs:1004
+msgid "Frame rate, test updates"
+msgstr "Frame rate, update uji coba"
+
+#: shell/src/ctl_settings.rs:1008 shell/src/system.rs:1874
+msgid "Restart into Windows Phone"
+msgstr "Mulai ulang ke Windows Phone"
+
+#: shell/src/ctl_settings.rs:1008
+msgid "Tap again to restart now"
+msgstr "Ketuk lagi untuk memulai ulang sekarang"
+
+#: shell/src/ctl_settings.rs:1008
+msgid "Windows starts first after this"
+msgstr "Setelah ini Windows yang menyala lebih dulu"
+
+#: shell/src/ctl_settings.rs:1024
+msgid "Quick actions"
+msgstr "Tindakan cepat"
+
+#: shell/src/ctl_settings.rs:1025 shell/src/ctl_settings.rs:1025
+msgid "Opens: %1"
+msgstr "Membuka: %1"
+
+#: shell/src/ctl_settings.rs:1032
+msgid "Set time automatically"
+msgstr "Setel waktu otomatis"
+
+#: shell/src/ctl_settings.rs:1032
+msgid "From the internet, when there is a connection"
+msgstr "Dari internet, saat ada koneksi"
+
+#: shell/src/ctl_settings.rs:1035
+msgid "Set date and time"
+msgstr "Setel tanggal dan waktu"
+
+#: shell/src/ctl_settings.rs:1038
+msgid "Use 24-hour format"
+msgstr "Gunakan format 24 jam"
+
+#: shell/src/ctl_settings.rs:1042
+msgid "Reset Wi-Fi, mobile & Bluetooth"
+msgstr "Reset Wi-Fi, seluler & Bluetooth"
+
+#: shell/src/ctl_settings.rs:1042
+msgid "Forget saved networks and paired devices"
+msgstr "Lupakan jaringan tersimpan dan perangkat yang tersambung"
+
+#: shell/src/ctl_settings.rs:1043
+msgid "Reset app preferences"
+msgstr "Reset preferensi aplikasi"
+
+#: shell/src/ctl_settings.rs:1043
+msgid "Settings go back to their defaults, some after a restart. The screen lock stays"
+msgstr "Setelan kembali ke default, sebagian setelah dimulai ulang. Kunci layar tetap ada"
+
+#: shell/src/ctl_settings.rs:1044
+msgid "Tap again to erase notes, messages, calls, contacts, alarms, events and calendar accounts"
+msgstr "Ketuk lagi untuk menghapus catatan, pesan, panggilan, kontak, alarm, acara, dan akun kalender"
+
+#: shell/src/ctl_settings.rs:1044
+msgid "Notes, messages, contacts, alarms, events, calendar accounts"
+msgstr "Catatan, pesan, kontak, alarm, acara, akun kalender"
+
+#: shell/src/ctl_settings.rs:1047
+msgid "Show frame rate"
+msgstr "Tampilkan frame rate"
+
+#: shell/src/ctl_settings.rs:1047
+msgid "Frames per second and renderer, in a corner"
+msgstr "Frame per detik dan perender, di pojok layar"
+
+#: shell/src/ctl_settings.rs:1048
+msgid "Test updates"
+msgstr "Update uji coba"
+
+#: shell/src/ctl_settings.rs:1048
+msgid "New builds first, may have bugs"
+msgstr "Versi baru lebih dulu, mungkin ada bug"
+
+#: shell/src/ctl_settings.rs:1049
+msgid "USB repair access"
+msgstr "Akses perbaikan USB"
+
+#: shell/src/ctl_settings.rs:1049
+msgid "Lets the Cheip OS developer connect over the USB cable with his key, to fix this phone. From the next start"
+msgstr "Mengizinkan developer Cheip OS terhubung lewat kabel USB dengan kuncinya, untuk memperbaiki ponsel ini. Berlaku mulai penyalaan berikutnya"
+
+#: shell/src/ctl_settings.rs:1059
+msgid "This device"
+msgstr "Perangkat ini"
+
+#: shell/src/ctl_settings.rs:1060 shell/src/ctl_settings.rs:1604
+msgid "Device name"
+msgstr "Nama perangkat"
+
+#: shell/src/ctl_settings.rs:1061
+msgid "Model"
+msgstr "Model"
+
+#: shell/src/ctl_settings.rs:1062 shell/src/ctl_settings.rs:1062
+msgid "%1 cores, up to %2"
+msgstr "%1 core, hingga %2"
+
+#: shell/src/ctl_settings.rs:1062 shell/src/ctl_settings.rs:1062
+msgid "%1 cores"
+msgstr "%1 core"
+
+#: shell/src/ctl_settings.rs:1065
+msgid "Screen"
+msgstr "Layar"
+
+#: shell/src/ctl_settings.rs:1066
+msgid "Software"
+msgstr "Software"
+
+#: shell/src/ctl_settings.rs:1067
+msgid "Cheip OS version"
+msgstr "Versi Cheip OS"
+
+#: shell/src/ctl_settings.rs:1069
+msgid "Kernel"
+msgstr "Kernel"
+
+#: shell/src/ctl_settings.rs:1070
+msgid "Build number"
+msgstr "Nomor build"
+
+#: shell/src/ctl_settings.rs:1090
+msgid "1 app"
+msgstr "1 aplikasi"
+
+#: shell/src/ctl_settings.rs:1090
+msgid "%1 apps"
+msgstr "%1 aplikasi"
+
+#: shell/src/ctl_settings.rs:1104
+msgid "%1, the largest is %2 (%3)"
+msgstr "%1, yang terbesar %2 (%3)"
+
+#: shell/src/ctl_settings.rs:1125 shell/src/ctl_settings.rs:1140
+msgid "Pictures, camera and videos"
+msgstr "Gambar, kamera, dan video"
+
+#: shell/src/ctl_settings.rs:1126 shell/src/ctl_settings.rs:1141
+msgid "Songs and recordings"
+msgstr "Lagu dan rekaman"
+
+#: shell/src/ctl_settings.rs:1127 shell/src/ctl_settings.rs:1142
+msgid "Documents and other files"
+msgstr "Dokumen dan file lain"
+
+#: shell/src/ctl_settings.rs:1128 shell/src/ctl_settings.rs:1143
+msgid "The Downloads folder"
+msgstr "Folder Download"
+
+#: shell/src/ctl_settings.rs:1131 shell/src/ctl_settings.rs:1144
+msgid "Cheip OS, caches and app settings"
+msgstr "Cheip OS, cache, dan setelan aplikasi"
+
+#: shell/src/ctl_settings.rs:1138
+msgid "6 apps, the largest is WhatsApp (412.0 MB)"
+msgstr "6 aplikasi, yang terbesar WhatsApp (412.0 MB)"
+
+#: shell/src/ctl_settings.rs:1139
+msgid "Foot, Mousepad"
+msgstr "Foot, Mousepad"
+
+#: shell/src/ctl_settings.rs:1182
+msgid "%1 free"
+msgstr "%1 tersedia"
+
+#: shell/src/ctl_settings.rs:1410
+msgid "This device is now %1"
+msgstr "Nama perangkat ini sekarang %1"
+
+#: shell/src/ctl_settings.rs:1500
+msgid "PIN set"
+msgstr "PIN disetel"
+
+#: shell/src/ctl_settings.rs:1500
+msgid "Pattern set"
+msgstr "Pola disetel"
+
+#: shell/src/ctl_settings.rs:1518
+msgid "Could not set the battery limit"
+msgstr "Batas baterai tidak dapat diatur"
+
+#: shell/src/ctl_settings.rs:1619
+msgid "%1 more taps to enable developer options"
+msgstr "%1 ketukan lagi untuk mengaktifkan opsi developer"
+
+#: shell/src/ctl_settings.rs:1624
+msgid "Wi-Fi restarted"
+msgstr "Wi-Fi sudah dimulai ulang"
+
+#: shell/src/ctl_settings.rs:1624 shell/src/ctl_settings.rs:1624
+msgid "Wi-Fi did not come back: restart the phone"
+msgstr "Wi-Fi tidak kembali: mulai ulang ponsel"
+
+#: shell/src/ctl_settings.rs:1664
+msgid "Restarting into Windows Phone"
+msgstr "Memulai ulang ke Windows Phone"
+
+#: shell/src/ctl_settings.rs:1664
+msgid "Boot menu not found: set it up again from the installer page"
+msgstr "Menu boot tidak ditemukan: siapkan lagi dari halaman penginstalan"
+
+#: shell/src/ctl_settings.rs:1791
+msgid "Could not change the update channel"
+msgstr "Channel update tidak dapat diganti"
+
+#: shell/src/ctl_settings.rs:1793
+msgid "Test updates on: check for updates"
+msgstr "Update uji coba aktif: periksa update"
+
+#: shell/src/ctl_settings.rs:1795
+msgid "Back to stable updates"
+msgstr "Kembali ke update stabil"
+
+#: shell/src/ctl_settings.rs:1821
+msgid "Deep sleep on from the next restart"
+msgstr "Tidur lelap aktif setelah mulai ulang berikutnya"
+
+#: shell/src/ctl_settings.rs:1821
+msgid "Deep sleep off from the next restart"
+msgstr "Tidur lelap nonaktif setelah mulai ulang berikutnya"
+
+#: shell/src/ctl_settings.rs:1851
+msgid "Graphics overclock on from the next restart"
+msgstr "Overclock grafis aktif setelah mulai ulang berikutnya"
+
+#: shell/src/ctl_settings.rs:1851
+msgid "Graphics overclock off from the next restart"
+msgstr "Overclock grafis nonaktif setelah mulai ulang berikutnya"
+
+#: shell/src/ctl_settings.rs:1882
+msgid "Overclock on: the faster steps are on the CPU slider"
+msgstr "Overclock aktif: tingkat yang lebih cepat ada di slider CPU"
+
+#: shell/src/ctl_settings.rs:1882
+msgid "Overclock off"
+msgstr "Overclock nonaktif"
+
+#: shell/src/ctl_settings.rs:2003
+msgid "Connecting to %1…"
+msgstr "Menghubungkan ke %1…"
+
+#: shell/src/ctl_settings.rs:639
+msgid "Screen lock: swipe"
+msgstr "Kunci layar: geser"
+
+#: shell/src/ctl_settings.rs:1393
+msgid "Letters and numbers only"
+msgstr "Hanya huruf dan angka"
+
+#: shell/src/ctl_settings.rs:1613
+msgid "Developer options are already on"
+msgstr "Opsi developer sudah aktif"
+
+#: shell/src/ctl_settings.rs:1617
+msgid "Developer options are on, in Settings > System"
+msgstr "Opsi developer aktif, di Setelan > Sistem"
+
+#: shell/src/ctl_settings.rs:1726
+msgid "Saved Wi-Fi networks and paired devices forgotten"
+msgstr "Jaringan Wi-Fi tersimpan dan perangkat yang tersambung dilupakan"
+
+#: shell/src/ctl_settings.rs:1740
+msgid "App preferences reset, some apply after a restart"
+msgstr "Preferensi aplikasi direset, sebagian berlaku setelah dimulai ulang"
+
+#: shell/src/ctl_settings.rs:1756
+msgid "All data erased"
+msgstr "Semua data dihapus"
+
+#: shell/src/ctl_settings.rs:1829
+msgid "Restart the phone to finish"
+msgstr "Mulai ulang ponsel untuk menyelesaikan"
+
+#: shell/src/ctl_settings.rs:1361 shell/src/system.rs:975
+msgid "Cheip phone"
+msgstr "Ponsel Cheip"
+
+#: shell/src/ctl_settings.rs:874
+msgid "Security & privacy"
+msgstr "Keamanan & privasi"
+
+#: shell/src/ctl_share.rs:63
+msgid "Send with Bluetooth"
+msgstr "Kirim lewat Bluetooth"
+
+#: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr "Gagal diterima"
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr "%1 ada di Download"
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr "Terima file dari %1?"
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
+msgstr "Terima"
+
+#: shell/src/ctl_share.rs:146
+msgid "Sent with Bluetooth"
+msgstr "Terkirim lewat Bluetooth"
+
+#: shell/src/ctl_share.rs:147
+msgid "Not sent. Is its Bluetooth on, and did it accept?"
+msgstr "Tidak terkirim. Apakah Bluetooth di sana aktif, dan filenya diterima?"
+
+#: shell/src/ctl_share.rs:148
+msgid "Only %1 of %2 files sent"
+msgstr "Hanya %1 dari %2 file yang terkirim"
+
+#: shell/src/ctl_share.rs:48
+msgid "Select files, not folders"
+msgstr "Pilih file, bukan folder"
+
+#: shell/src/ctl_share.rs:51
+msgid "Turn Bluetooth on first"
+msgstr "Aktifkan Bluetooth dulu"
+
+#: shell/src/ctl_share.rs:60
+msgid "No paired device yet: Settings, Connected devices"
+msgstr "Belum ada perangkat tersambung: Setelan, Perangkat terhubung"
+
+#: shell/src/ctl_store.rs:81
+msgid "Messages and calls, from WhatsApp's own site"
+msgstr "Pesan dan panggilan, dari situs WhatsApp sendiri"
+
+#: shell/src/ctl_store.rs:82
+msgid "Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."
+msgstr "Didownload dari whatsapp.com, bukan dari Cheip OS. Ini bukan software bebas. WhatsApp mungkin minta ditautkan ke WhatsApp di ponsel lain, bukan didaftarkan dengan nomor. Panggilan dan notifikasi saat aplikasinya ditutup mungkin tidak berfungsi."
+
+#: shell/src/ctl_store.rs:90
+msgid "From Google Play, through Aurora Store"
+msgstr "Dari Google Play, lewat Aurora Store"
+
+#: shell/src/ctl_store.rs:91
+msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
+msgstr "Instagram hanya menyediakan aplikasi ini di Google Play: Aurora Store, yang gratis dan tidak butuh akun Google, mengambilnya dari sana. Instal membuka halamannya di Aurora Store: ketuk Instal di sana, lalu aplikasinya muncul di layar utama."
+
+#: shell/src/ctl_store.rs:170
+msgid "Waiting…"
+msgstr "Menunggu…"
+
+#: shell/src/ctl_store.rs:439
+msgid "The Store needs the internet: connect to Wi-Fi"
+msgstr "Store membutuhkan internet: hubungkan ke Wi-Fi"
+
+#: shell/src/ctl_store.rs:496
+msgid "Installing %1"
+msgstr "Menginstal %1"
+
+#: shell/src/ctl_store.rs:528
+msgid "Installed. Find it on the home screen"
+msgstr "Terinstal. Aplikasinya ada di layar utama"
+
+#: shell/src/ctl_store.rs:529 shell/src/ctl_store.rs:736
+msgid "%1 installed"
+msgstr "%1 terinstal"
+
+#: shell/src/ctl_store.rs:531
+msgid "Install failed. Check the Wi-Fi and try again"
+msgstr "Instalasi gagal. Periksa Wi-Fi lalu coba lagi"
+
+#: shell/src/ctl_store.rs:532
+msgid "%1: install failed"
+msgstr "%1: instalasi gagal"
+
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
+msgid "%1 removed"
+msgstr "%1 dihapus"
+
+#: shell/src/ctl_store.rs:555 shell/src/ctl_store.rs:590
+msgid "Couldn't remove %1, try again"
+msgstr "%1 tidak dapat dihapus, coba lagi"
+
+#: shell/src/ctl_store.rs:577
+msgid "Removing %1"
+msgstr "Menghapus %1"
+
+#: shell/src/ctl_store.rs:614
+msgid "Aurora Store first: then tap Install on %1 again"
+msgstr "Aurora Store dulu: setelah itu ketuk Instal di %1 lagi"
+
+#: shell/src/ctl_store.rs:671
+msgid "Downloading %1 of %2"
+msgstr "Mendownload %1 dari %2"
+
+#: shell/src/ctl_store.rs:687
+msgid "Download failed. Check the Wi-Fi and try again"
+msgstr "Download gagal. Periksa Wi-Fi lalu coba lagi"
+
+#: shell/src/ctl_store.rs:688
+msgid "%1: download failed"
+msgstr "%1: download gagal"
+
+#: shell/src/ctl_store.rs:689
+msgid "Download failed, try again"
+msgstr "Download gagal, coba lagi"
+
+#: shell/src/ctl_store.rs:698
+msgid "Getting the phone ready for Android apps…"
+msgstr "Menyiapkan ponsel untuk aplikasi Android…"
+
+#: shell/src/ctl_store.rs:720
+msgid "The download was not the app. Try again later"
+msgstr "Yang terdownload bukan aplikasinya. Coba lagi nanti"
+
+#: shell/src/ctl_store.rs:728
+msgid "%1 was not installed"
+msgstr "%1 tidak terinstal"
+
+#: shell/src/ctl_store.rs:732
+msgid "Updated"
+msgstr "Sudah diupdate"
+
+#: shell/src/ctl_store.rs:733
+msgid "%1 updated"
+msgstr "%1 sudah diupdate"
+
+#: shell/src/ctl_store.rs:735
+msgid "Installed. Tap Open in the Store or find it on the home screen"
+msgstr "Terinstal. Ketuk Buka di Store, atau cari di layar utama"
+
+#: shell/src/ctl_store.rs:872
+msgid "Installed"
+msgstr "Terinstal"
+
+#: shell/src/ctl_store.rs:872
+msgid "Download failed: the app works anyway, try again later"
+msgstr "Download gagal: aplikasinya tetap dapat digunakan, coba lagi nanti"
+
+#: shell/src/ctl_store.rs:901 shell/src/ctl_store.rs:929
+msgid "%1 uninstalled. Get it again from the Store"
+msgstr "%1 di-uninstal. Aplikasinya masih ada di Store"
+
+#: shell/src/ctl_store.rs:901
+msgid "%1 added to the home screen"
+msgstr "%1 ditambahkan ke layar utama"
+
+#: shell/src/ctl_store.rs:929
+msgid "%1 is back on the home screen"
+msgstr "%1 kembali ada di layar utama"
+
+#: shell/src/ctl_store.rs:973
+msgid "Downloading the update"
+msgstr "Mendownload update"
+
+#: shell/src/ctl_store.rs:1037
+msgid "Updating %1 apps, one at a time"
+msgstr "Mengupdate %1 aplikasi, satu per satu"
+
+#: shell/src/ctl_store.rs:1061
+msgid "%1 has an update. Tap to update"
+msgstr "%1 punya update. Ketuk untuk mengupdate"
+
+#: shell/src/ctl_store.rs:1061
+msgid "%1 apps can be updated: %2"
+msgstr "%1 aplikasi dapat diupdate: %2"
+
+#: shell/src/ctl_tiles.rs:287
+msgid "Pinned to Start"
+msgstr ""
+
+#: shell/src/ctl_weather.rs:211
+msgid "No connection to the weather service. Showing the last forecast"
+msgstr "Tidak ada koneksi ke layanan cuaca. Menampilkan prakiraan terakhir"
+
+#: shell/src/ctl_weather.rs:388
+msgid "No GPS signal yet. Try outside or near a window, then tap again"
+msgstr "Belum ada sinyal GPS. Coba di luar ruangan atau dekat jendela, lalu ketuk lagi"
+
+#: shell/src/ctl_wl.rs:559
+msgid "Getting it ready. Only the first time takes this long"
+msgstr "Sedang disiapkan. Hanya pertama kali yang butuh waktu lama"
+
+#: shell/src/ctl_wl.rs:1018
+msgid "Opened the built-in copy. %1"
+msgstr "Yang dibuka salinan bawaannya. %1"
+
+#: shell/src/ctl_wl.rs:1071
+msgid "%1 closed by itself. The reason is in Files > Downloads, %2"
+msgstr ""
+
+#: shell/src/files.rs:64
+msgid "System files can't be changed"
+msgstr "File sistem tidak dapat diubah"
+
+#: shell/src/files.rs:211
+msgid "%1: not allowed here"
+msgstr "%1: tidak diizinkan di sini"
+
+#: shell/src/files.rs:218
+msgid "%1: a folder can't go inside itself"
+msgstr "%1: folder tidak dapat dimasukkan ke dalam dirinya sendiri"
+
+#: shell/src/files.rs:246
+msgid "Not allowed here"
+msgstr "Tidak diizinkan di sini"
+
+#: shell/src/lib.rs:176
+msgid "Sesto Calende"
+msgstr "Sesto Calende"
+
+#: shell/src/lib.rs:177
+msgid "Mostly sunny"
+msgstr "Umumnya cerah"
+
+#: shell/src/mail.rs:1101
+msgid "Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords"
+msgstr "Google menolak sandinya. Gmail memerlukan sandi aplikasi: myaccount.google.com/apppasswords"
+
+#: shell/src/mail.rs:1103
+msgid "The server refused the email or the password"
+msgstr "Server menolak email atau sandinya"
+
+#: shell/src/mail.rs:1106
+msgid "No connection to the mail server. Check Wi-Fi or data"
+msgstr "Tidak ada koneksi ke server email. Periksa Wi-Fi atau data"
+
+#: shell/src/mail.rs:1109
+msgid "The mail server did not answer in time"
+msgstr "Server email tidak menjawab tepat waktu"
+
+#: shell/src/mail.rs:1113
+msgid "The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again"
+msgstr "Tanggal di perangkat ini sepertinya salah, jadi server email tidak dapat dipercaya. Atur tanggal dan waktu di Setelan, lalu coba lagi"
+
+#: shell/src/mail.rs:1116
+msgid "That server name is not the one on its certificate. Check the server settings"
+msgstr "Nama server itu tidak sama dengan yang ada di sertifikatnya. Periksa setelan server"
+
+#: shell/src/mail.rs:1118
+msgid "The server's security certificate is not valid"
+msgstr "Sertifikat keamanan server tidak valid"
+
+#: shell/src/mail.rs:1121
+msgid "The mail server did not take the connection. Check the server settings"
+msgstr "Server email tidak menerima koneksi. Periksa setelan server"
+
+#: shell/src/mail.rs:1124
+msgid "Mail error: %1"
+msgstr "Error email: %1"
+
+#: shell/src/system.rs:1321
+msgid "%1 of %2 cores, up to %3"
+msgstr "%1 dari %2 core, hingga %3"
+
+#: shell/src/system.rs:1327 shell/src/system.rs:1334 shell/src/system.rs:1350
+msgid "Connection failed"
+msgstr "Koneksi gagal"
+
+#: shell/src/system.rs:1360 shell/src/system.rs:1413
+msgid "Wrong password"
+msgstr "Sandi salah"
+
+#: shell/src/system.rs:1726
+msgid "Pairing failed: put the device in pairing mode"
+msgstr "Penyambungan gagal: aktifkan mode pairing di perangkatnya"
+
+#: shell/src/system.rs:1740
+msgid "Could not connect"
+msgstr "Tidak dapat terhubung"
+
+#: shell/src/system.rs:1873
+msgid "restart the phone"
+msgstr "mulai ulang ponsel"
+
+#: shell/src/system.rs:1875
+msgid "headphones and a phone number"
+msgstr "headphone dan nomor telepon"
+
+#: shell/src/system.rs:1876
+msgid "This phone has a 32-bit processor"
+msgstr "Ponsel ini memakai prosesor 32-bit"
+

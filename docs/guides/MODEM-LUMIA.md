@@ -8,7 +8,9 @@ modem running in Cheip OS 0.6.35, written so the same can be done on other
 Lumias.
 
 Status on the 735: the modem decrypts, boots, and ModemManager sees it with
-its IMEI. **The SIM is not read yet** (the modem answers "SIM busy"). See
+its IMEI. On the Lumia 830 (msm8926) too, decrypted by the phone itself with
+the steps built into `cheip-firmware` (see "By itself" below); with
+a SIM it registers on LTE and mobile data works. **On the 735 the SIM is not read yet** (the modem answers "SIM busy"). See
 "Open problems" at the end.
 
 ## 1. Find the files
@@ -17,7 +19,7 @@ In MainOS, `Windows/System32`:
 
 | File | What it is |
 |---|---|
-| `qcdsp1v2<chip>.mbn` | The MBA (modem boot authenticator): one ELF segment, already plain |
+| `qcdsp1v2<chip>.mbn` | The MBA (modem boot authenticator): one ELF segment. Plain on the 735, encrypted on the 830 |
 | `qcdsp2<chip>.mbn` | The modem (MPSS), about 50 MB, encrypted |
 | `DRIVERS/qcpil<chip>.sys` | Windows' loader. It shows how the decryption is asked |
 
@@ -31,6 +33,27 @@ the modem writes to them once it runs. `cheip-firmware` does this once, into
 `/var/lib/cheip/modem-backup`.
 
 ## 2. Decrypt it on the phone
+
+### By itself
+
+```
+touch /var/lib/cheip/modem-on
+```
+
+and restart. `cheip-firmware` calls `cheip-modem-firmware`, which finds out
+what is encrypted, decrypts it, checks it and puts it in place. It decrypts
+one file per start, so a phone with both files encrypted needs a second
+restart: `/var/log/cheip-parts.txt` says so. Later starts change nothing.
+
+- The MBA is checked by its header, the modem by the hash of every segment.
+- A decryption that never came back is not repeated by itself. Neither is a
+  modem start after the phone went down twice during it. The log names the
+  file to remove to try again.
+- Without a SIM, for the GPS alone: `echo radio > /var/lib/cheip/off` puts the
+  modem in flight mode as soon as it answers.
+- Tests, with made-up firmware: `python3 system/test_cheip_modem_firmware.py`
+
+### By hand
 
 `kernel/ssd/cheip_ssd.ko` gives root a device, `/dev/cheip_ssd`, that makes
 the TrustZone SSD calls. `kernel/ssd/ssdtool.py` drives it:
@@ -66,6 +89,8 @@ What we learned, the hard way:
 
 ## 3. Boot it
 
+After decrypting by hand:
+
 ```
 cp modem-dec.mbn /lib/firmware/qcom/<chip>/microsoft/<codename>/modem.mbn
 touch /var/lib/cheip/modem-on
@@ -76,7 +101,20 @@ partitions), rmtfs starts the modem, and ModemManager finds it on the QMI
 port. In `dmesg`: "MBA booted", then `wwan0qmi0` attached.
 `mmcli -L` lists the modem.
 
-## 4. GPS without a SIM
+## 4. The SIM
+
+Nokia's firmware finds the SIM and then waits: the application stays
+"detected", ModemManager says `sim-missing`. `cheip-sim-start`, called by
+`cheip-firmware`, does what Windows does (first found on the Lumia 930):
+opens the provisioning session, confirms the subscription (QMI UIM 0x0040),
+and the card goes to "ready".
+
+Two settings are needed for LTE, before the radio goes on: the operator's APN
+in profile 1 (the modem still has the one of the last operator under Windows,
+and refuses an empty user name) and "data centric". The modem forgets both at
+each start. Tests: `python3 system/test_cheip_sim_start.py`
+
+## 5. GPS without a SIM
 
 With no SIM, ModemManager marks the modem `failed: sim-missing` and leaves
 it in the `shutting-down` operating mode: its GPS never starts that way.
@@ -106,6 +144,3 @@ but stay empty.
   configuration (`/nv/item_files/modem/uim/uimdrv/uim_hw_config`, written
   from DPP at the factory) lists the pins. Next step: decode that file to
   learn what GPIO 60 and 87 do, before touching them.
-- **Decrypting by itself at the first start.** Today it is done by hand.
-  The plan: `cheip-firmware` runs `ssdtool.py modem` once, at a start where
-  nothing else used the SSD service, and keeps the result.

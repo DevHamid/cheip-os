@@ -46,7 +46,7 @@ export component SimPinScreen inherits Rectangle {
             x: mod(i, 3) * root.kw + 6px; y: floor(i / 3) * root.kh + 4px; width: root.kw - 12px; height: root.kh - 8px;
             border-radius: kk.pressed ? 20px : self.height / 2;
             background: kk.pressed ? Theme.on-surface.with-alpha(0.2) : k == "OK" ? Theme.primary : Theme.container-high;
-            animate background, border-radius { duration: 140ms; }
+            animate background, border-radius { duration: 140ms * Theme.pace; }
             if k != "<" && k != "OK": Text { text: k; color: Theme.on-surface; font-family: Theme.display; font-size: 26px; }
             if k == "OK": Icon { d: Icons.check; size: 26px; tint: Theme.on-primary; }
             if k == "<": Icon { d: Icons.backspace; size: 24px; tint: Theme.on-surface; }

@@ -1,0 +1,18 @@
+Subject: [PATCH] drm/msm/a5xx: use a single ring, preemption hangs on A540
+
+--- a/drivers/gpu/drm/msm/adreno/a5xx_gpu.c	2027-01-01 11:08:22.638866913 +0800
++++ b/drivers/gpu/drm/msm/adreno/a5xx_gpu.c	2027-01-01 11:08:22.653719292 +0800
+@@ -1832,7 +1832,12 @@
+ 
+ 	check_speed_bin(&pdev->dev);
+ 
+-	ret = adreno_gpu_init(dev, pdev, adreno_gpu, &funcs, 4);
++	/*
++	 * Ring switching (preemption) never completes on the OnePlus 5T's A540:
++	 * work queued on any ring but 0 is never executed and the first atomic
++	 * commit waits forever. Use a single ring, which disables preemption.
++	 */
++	ret = adreno_gpu_init(dev, pdev, adreno_gpu, &funcs, 1);
+ 	if (ret) {
+ 		a5xx_destroy(&(a5xx_gpu->base.base));
+ 		return ERR_PTR(ret);

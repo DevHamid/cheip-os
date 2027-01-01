@@ -13,7 +13,7 @@ updated on its own.
 | Boot logo | Plymouth theme, held until the shell's first frame | `system/plymouth/cheip/` | in `cheip-shell` |
 | Shell | everything on screen: home, system apps, compositor, store | `shell/` | package `cheip-shell` |
 | System services | USB link, firmware, charging, helper for root actions | `system/` | in `cheip-shell` |
-| Base | which packages make Cheip OS (WebKitGTK browser, Waydroid...) | `packaging/postmarketos-ui-cheip` | package `postmarketos-ui-cheip` |
+| Base | which packages make Cheip OS (WebKitGTK browser...) | `packaging/postmarketos-ui-cheip` | package `postmarketos-ui-cheip` |
 
 ## The shell (`shell/`)
 
@@ -24,7 +24,7 @@ Rust + Slint. The UI is in `shell/ui/*.slint`, the logic in `shell/src/`.
 | `main.rs`, `controller.rs` | start, wiring, shared state, home and app windows |
 | `ctl_*.rs` | one per system app: `ctl_settings`, `ctl_files`, `ctl_clock`, `ctl_comm` (phone, messages), `ctl_web`, `ctl_store`, `ctl_style` |
 | `wl.rs` | Wayland compositor (smithay, own thread): outside apps, input, GPU buffers |
-| `ctl_wl.rs` | outside apps in the shell: the browser (cheip-web), Linux apps, Android apps (Waydroid), textures, keyboard |
+| `ctl_wl.rs` | outside apps in the shell: the browser (cheip-web), Linux apps, Android apps (Cheip Bridge, `bridge.rs`), textures, keyboard |
 | `system.rs` | talks to the system: Wi-Fi, battery, brightness, Android, helper |
 | `modem.rs`, `voice.rs` | ModemManager (calls, SMS, SIM, data, GPS) and the call audio path |
 | `ctl_browser.rs`, `ctl_pick.rs` | the browser's tabs, downloads and text selection; the file picker shared by the browser and Linux apps (`system/portal`) |

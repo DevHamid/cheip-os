@@ -90,8 +90,8 @@ export component Battery inherits Rectangle {
             border-radius: 2.5px;
             background: root.fill;
             clip: true;
-            animate width { duration: 700ms; easing: Theme.ease; }
-            animate background { duration: 400ms; }
+            animate width { duration: 700ms * Theme.pace; easing: Theme.ease; }
+            animate background { duration: 400ms * Theme.pace; }
 
             // No moving shine while charging: animation-tick() kept the whole
             // screen redrawing at full speed for as long as the phone was on
@@ -110,7 +110,7 @@ export component Battery inherits Rectangle {
             width: max(0px, root.body-w - self.x);
             height: parent.height;
             clip: true;
-            animate x { duration: 700ms; easing: Theme.ease; }
+            animate x { duration: 700ms * Theme.pace; easing: Theme.ease; }
             BatLabel {
                 x: -parent.x; y: 0px;
                 width: root.body-w; height: root.height;
@@ -189,6 +189,21 @@ export component StatusBar inherits Rectangle {
                 }
             }
         }
+        // the second SIM slot (Dual SIM): a smaller, dimmer bar group beside
+        // the first one, only when that slot reports signal; single-SIM
+        // devices never set cell2-has and are unchanged
+        if Sys.cell2-has: HorizontalLayout {
+            spacing: 2px;
+            horizontal-stretch: 0;
+            if Sys.cell2-tech != "": Text { text: Sys.cell2-tech; color: root.fg; font-family: Theme.body; font-size: 9px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 0; }
+            Rectangle {
+                width: 12px; height: 28px;
+                for b in 4: Rectangle {
+                    x: b * 3px; width: 2px; height: 3px + b * 2.2px; y: 21px - self.height; border-radius: 1px;
+                    background: b < Sys.cell2-bars ? root.fg.with-alpha(0.8) : root.fg.with-alpha(0.22);
+                }
+            }
+        }
         if Sys.has-battery: HorizontalLayout {
             spacing: 0px; horizontal-stretch: 0;
             if root.pct-a > 0: Rectangle {
@@ -235,7 +250,7 @@ export component AppIcon inherits Rectangle {
     // press: it sinks quickly, and on release springs back with a small
     // overshoot (Material 3 Expressive)
     transform-scale: root.down ? 0.88 : 1;
-    animate transform-scale { duration: root.down ? 110ms : 420ms; easing: root.down ? Theme.ease : spring(0.4); }
+    animate transform-scale { duration: root.down ? 110ms * Theme.pace : 420ms * Theme.pace; easing: root.down ? Theme.ease : spring(0.4); }
 
     if !root.app.has-picture && !root.app.folder: Path {
         width: root.size; height: root.size;
@@ -328,7 +343,7 @@ export component RoundButton inherits Rectangle {
     background: ta.pressed ? (root.fill == transparent ? Theme.state-pressed : root.fill.darker(0.08)) : self.fill;
     border-width: self.outlined ? 1px : 0px;
     border-color: Theme.outline-variant;
-    animate border-radius { duration: 300ms; easing: spring(0.3); }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.3); }
     animate background { duration: Theme.fast; }
     Icon { d: root.icon; tint: root.tint; size: root.icon-size; }
     ta := TouchArea {
@@ -352,7 +367,7 @@ export component PillButton inherits Rectangle {
     background: root.danger ? Theme.error : root.solid ? Theme.primary : (root.active ? Theme.secondary-container : transparent);
     border-width: (root.active || root.solid || root.danger) ? 0px : 1px;
     border-color: Theme.outline-variant;
-    animate border-radius { duration: 320ms; easing: spring(0.3); }
+    animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
     animate background { duration: Theme.fast; }
     property <color> ink: root.danger ? Theme.on-error : root.solid ? Theme.on-primary : (root.active ? Theme.on-secondary-container : Theme.primary);
     if root.icon != "": Icon { x: root.pad - 4px; d: root.icon; size: 18px; tint: root.ink; }
@@ -518,15 +533,15 @@ export component Switch inherits Rectangle {
     border-width: root.on ? 0px : 2px;
     border-color: Theme.outline;
     opacity: root.enabled ? 1 : 0.38;
-    animate background { duration: 220ms; }
+    animate background { duration: 220ms * Theme.pace; }
     thumb := Rectangle {
         property <length> s: ta.pressed ? 28px : (root.on ? 24px : 16px);
         width: self.s; height: self.s; border-radius: self.s / 2;
         x: root.on ? root.width - self.s - 4px : (ta.pressed ? 2px : 8px);
         y: (root.height - self.s) / 2;
         background: root.on ? Theme.on-primary : Theme.outline;
-        animate x, width, height { duration: 380ms; easing: spring(0.35); }
-        animate background { duration: 220ms; }
+        animate x, width, height { duration: 380ms * Theme.pace; easing: spring(0.35); }
+        animate background { duration: 220ms * Theme.pace; }
         if root.on: Icon { d: Icons.check; size: 16px; tint: Theme.on-primary-container; }
     }
     ta := TouchArea {
@@ -577,7 +592,7 @@ export component Slider inherits Rectangle {
         width: ta.pressed ? 2px : 4px; height: root.height;
         border-radius: 2px;
         background: Theme.primary;
-        animate width { duration: 160ms; }
+        animate width { duration: 160ms * Theme.pace; }
     }
     ta := TouchArea {
         // In a list that scrolls the finger often lands on a slider: the value
@@ -613,7 +628,7 @@ export component Segmented inherits Rectangle {
             // selected: the M3 tonal pair, so the label always contrasts
             // (a light fill with a light label was a white blob on the phone)
             background: self.sel ? Theme.secondary-container : Theme.container-highest;
-            animate border-radius { duration: 360ms; easing: spring(0.3); }
+            animate border-radius { duration: 360ms * Theme.pace; easing: spring(0.3); }
             Text {
                 text: it; color: parent.sel ? Theme.on-secondary-container : Theme.on-surface;
                 font-family: Theme.body; font-size: 14px; font-weight: 600;
@@ -637,13 +652,13 @@ export component Chip inherits Rectangle {
     background: root.selected ? Theme.secondary-container : (ta.pressed ? Theme.state-pressed : transparent);
     border-width: root.selected ? 0px : 1px;
     border-color: Theme.outline-variant;
-    animate width { duration: 300ms; easing: spring(0.3); }
+    animate width { duration: 300ms * Theme.pace; easing: spring(0.3); }
     if root.selected: Icon { x: 10px; d: Icons.check; size: 18px; tint: Theme.on-secondary-container; }
     t := Text {
         x: root.selected ? 34px : 16px;
         text: root.label; color: root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
         font-family: Theme.body; font-size: 14px; font-weight: 600; height: parent.height; vertical-alignment: center;
-        animate x { duration: 300ms; easing: spring(0.3); }
+        animate x { duration: 300ms * Theme.pace; easing: spring(0.3); }
     }
     ta := TouchArea {
         pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
@@ -665,7 +680,7 @@ export component Fab inherits Rectangle {
     drop-shadow-offset-y: 4px;
     drop-shadow-color: #0000004d;
     transform-scale: ta.pressed ? 0.94 : 1;
-    animate border-radius, transform-scale { duration: 360ms; easing: spring(0.35); }
+    animate border-radius, transform-scale { duration: 360ms * Theme.pace; easing: spring(0.35); }
     Icon {
         x: root.label != "" ? 18px : (root.width - self.width) / 2;
         d: root.icon; size: root.large ? 36px : 24px; tint: Theme.on-primary-container;
@@ -717,7 +732,7 @@ export component NavBar inherits Rectangle {
             Rectangle {
                 y: 12px; width: sel ? 64px : 32px; height: 32px; border-radius: 16px;
                 background: sel ? Theme.secondary-container : transparent;
-                animate width { duration: 380ms; easing: spring(0.35); }
+                animate width { duration: 380ms * Theme.pace; easing: spring(0.35); }
                 Icon { d: sel ? it.icon-f : it.icon; size: 24px; tint: sel ? Theme.on-secondary-container : Theme.on-surface-variant; }
             }
             Text {
@@ -785,7 +800,7 @@ export component AppGear inherits Rectangle {
     width: 44px; height: 44px;
     border-radius: gt.pressed ? 13px : 22px;
     background: gt.pressed ? Theme.state-pressed : transparent;
-    animate border-radius { duration: 300ms; easing: spring(0.3); }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.3); }
     Icon { d: Icons.gear; size: 24px; tint: root.tint; }
     gt := TouchArea { clicked => { AppOpts.show(root.app); } }
 }
@@ -841,7 +856,7 @@ export component BottomSheet inherits Rectangle {
     property <length> start-y: 0px;
     // scrim strength follows the panel while it is dragged
     property <float> shade: root.open ? 0.45 * (1 - min(1, root.drag / max(1px, root.h))) : 0;
-    animate shade { duration: root.held ? 0ms : 260ms; easing: Theme.ease; }
+    animate shade { duration: root.held ? 0ms : 260ms * Theme.pace; easing: Theme.ease; }
     if root.shade > 0.005: Rectangle {
         background: #000000.with-alpha(root.shade);
         TouchArea { enabled: root.open; clicked => { root.closed(); } }
@@ -853,7 +868,7 @@ export component BottomSheet inherits Rectangle {
         // Material 3: opening decelerates long and soft (emphasized
         // decelerate, no overshoot: it would open a gap under the panel),
         // closing accelerates out quickly
-        animate y { duration: root.held ? 0ms : (root.open ? 420ms : 220ms); easing: root.open ? Theme.decel : Theme.accel; }
+        animate y { duration: root.held ? 0ms : (root.open ? 420ms * Theme.pace : 220ms * Theme.pace); easing: root.open ? Theme.decel : Theme.accel; }
         visible: self.y < root.height;
         border-top-left-radius: 28px; border-top-right-radius: 28px;
         background: root.fill;

@@ -1,0 +1,12 @@
+[Unit]
+Description=Import MediaTek firmware from the untouched MIUI vendor partition (read-only)
+Before=begonia-wmt.service begonia-wifi.service begonia-bt.service begonia-modem-load.service begonia-modem.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/cheip/begonia-import-firmware.sh
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,49 @@
+# The Android base (ART's boot image) compiled once for all apps, from the
+# engine in system/bridge/*.list. Goes next to it in the release bridge-engine;
+# its LIST line is committed by hand, as the engine's are
+name: Bridge base
+on:
+  push:
+    branches: ['round-*']
+    paths: [.github/workflows/bridge-base.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  base:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    strategy:
+      fail-fast: false
+      matrix:
+        # not every ARM machine runs 32-bit programs: one of six will
+        try: [0, 1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          A=aarch64 P=linux/arm64 W=
+          if [ ${{ matrix.try }} != 0 ]; then
+            A=armv7 P=linux/arm/v7 W=linux32
+            docker run --rm --platform $P alpine:edge true || { echo "no 32-bit programs here"; exit 0; }
+          fi
+          mkdir -p out; grep -v 'tar.xz' system/bridge/$A.list > out/list
+          docker run --rm --platform $P -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge $W sh -euc '
+            install -Dm644 /out/list /usr/share/cheip/bridge/$(apk --print-arch).list; mkdir -p /var/lib/cheip /var/log
+            apk add -q curl jq xz tar
+            sh /src/system/cheip-helper bridge add || { tail -n 30 /var/log/cheip-bridge.txt; exit 1; }
+            E=/usr/bin/android-translation-layer; D=/usr/lib/java/dex/art/oat
+            p=com.beemdevelopment.aegis; v=$(curl -fsS https://f-droid.org/api/v1/packages/$p | jq -r .suggestedVersionCode); curl -fsSL https://f-droid.org/repo/${p}_$v.apk -o /tmp/a.apk
+            mkdir -p /tmp/one/.local/share; HOME=/tmp/one $E --compile-only /tmp/a.apk > /tmp/one/log 2>&1 || { tail -n 40 /tmp/one/log; exit 1; }
+            I=$(ls /tmp/one/.cache/art | head -n 1); mkdir -p $D/$I
+            for f in /tmp/one/.cache/art/$I/*@oat@boot*; do cp $f $D/$I/${f##*@oat@}; done
+            chmod -R a+rX $D; ls -la $D/$I
+            # it has to be taken as it is by another app start
+            mkdir -p /tmp/two/.local/share; HOME=/tmp/two $E --compile-only -X -Xcompiler-option -X --compiler-filter=quicken /tmp/a.apk > /tmp/two/log 2>&1
+            ! grep -q GenerateImage /tmp/two/log; ! ls /tmp/two/.cache/art/$I/ | grep -q "@oat@boot"
+            tar -c --owner=0 --group=0 --sort=name -C $D $I | xz -T0 -6 > /out/base.tar.xz'
+          sudo chown -R "$USER" out; h=$(sha256sum out/base.tar.xz | cut -c1-64); n=$A-$(echo $h | cut -c1-10)-base.tar.xz
+          mv out/base.tar.xz "/tmp/$n"; gh release upload bridge-engine "/tmp/$n" --clobber
+          echo "LIST $A $h $n $(stat -c %s "/tmp/$n")"

@@ -133,7 +133,7 @@ export component BrowserApp inherits Rectangle {
                 x: (parent.width - 56px) / 2; y: 4px; width: 56px; height: 56px;
                 border-radius: sta.pressed ? 16px : 28px;
                 background: mod(i, 3) == 0 ? Theme.primary-container : mod(i, 3) == 1 ? Theme.secondary-container : Theme.tertiary-container;
-                animate border-radius { duration: 300ms; easing: spring(0.35); }
+                animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
                 Text {
                     text: bm.title == "" ? "?" : bm.initial;
                     color: mod(i, 3) == 0 ? Theme.on-primary-container : mod(i, 3) == 1 ? Theme.on-secondary-container : Theme.on-tertiary-container;

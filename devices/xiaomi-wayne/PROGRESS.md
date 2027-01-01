@@ -4,6 +4,15 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — fork sync: PR #407 merged upstream; wifi-mac hook pulled into the fork
+
+Upstream merged the wayne port (PR #407, 2027-01-01T17:49Z). Fork main synced
+with upstream/main (round-0650): kept the fork's newer device files (#168-#174,
+wayne-modem-recover parse fix, docs), added upstream's `wayne-wifi-mac.sh` /
+`wayne-wifi-mac.start` + APKBUILD entries, and removed `kernel/0025` and the
+three `sdm660-mainline-research*.zip` archives as upstream did. A test image
+is building from integ/all-0701 with these plus the SIM row fix.
+
 ## 2027-01-01 — Bluetooth and frames on the live phone: radio brings up on toggle; frame file reads cpu 11.3 ms / interval 27.1 ms
 
 - **Bluetooth (same boot, integ/all-0648):** `rfkill list bluetooth` showed

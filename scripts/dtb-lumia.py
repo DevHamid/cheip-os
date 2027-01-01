@@ -239,6 +239,16 @@ def add_sound(dts):
     # on AMIC1 with MIC BIAS1, headset mic on AMIC2 with MIC BIAS2, second
     # mic on AMIC3 with MIC BIAS1 (not checked on a Lumia yet).
     asm, afe = ph_dai["qcom,q6asm"], ph_dai["qcom,q6afe"]
+    mics = ('"AMIC1", "Handset Mic", "AMIC1", "MIC BIAS1 External", '
+            '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
+            '"AMIC3", "Secondary Mic", "AMIC3", "MIC BIAS1 External"')
+    # The Lumia 830 has digital microphones: the lower one and a second one on
+    # MIC BIAS1, a third one on MIC BIAS3
+    if '"microsoft,tesla"' in dts:
+        mics = ('"DMIC1", "Handset Mic", "DMIC1", "MIC BIAS1 External", '
+                '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
+                '"DMIC2", "Secondary Mic", "DMIC2", "MIC BIAS1 External", '
+                '"DMIC3", "Secondary Mic", "DMIC3", "MIC BIAS3 External"')
 
     def card(ind):
         i2 = ind + "\t"
@@ -261,9 +271,7 @@ def add_sound(dts):
             'widgets = "Speaker", "Loudspeaker", "Headphone", "Headphones", "Speaker", "Earpiece", '
             '"Microphone", "Handset Mic", "Microphone", "Headset Mic", "Microphone", "Secondary Mic"',
             'audio-routing = "Loudspeaker", "SPK_OUT", "Headphones", "HEADPHONE", "Earpiece", "EAR", '
-            '"AMIC1", "Handset Mic", "AMIC1", "MIC BIAS1 External", '
-            '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
-            '"AMIC3", "Secondary Mic", "AMIC3", "MIC BIAS1 External"'], ind, "\n" + kids)
+            + mics], ind, "\n" + kids)
 
     root = dts.index("/ {")
     return add_children(dts, root, card)
@@ -358,6 +366,26 @@ def main():
     if '"microsoft,tesla"' in dts and re.search(r"^\t+accelerometer@1e \{", dts, re.M):
         dts, _ = edit_node(dts, r"^\t+accelerometer@1e \{", lambda b: set_prop(b, "status", '"disabled"'))
 
+    # --- 1c. Light and distance sensor (Lumia 830) ----------------------------
+    # At 0x39 on the third bus: Windows calls it QPDS-T900/T930 (#144), it
+    # answers as an Avago APDS-9930, which the tsl2772 driver handles
+    # (CONFIG_TSL2772, already a module in this kernel). Its interrupt line is
+    # not known: without one the driver is read on demand, which is all that
+    # adaptive brightness needs. system/90-cheip.rules sets how long it looks
+    if '"microsoft,tesla"' in dts and "light-sensor@39" not in dts:
+        try:
+            m = re.compile(r"^\t+i2c@f9926000 \{", re.M).search(dts)
+            if not m:
+                raise ValueError("no i2c@f9926000")
+            new = add_children(dts, m.start(), lambda ind: node_text(
+                "light-sensor@39", ['compatible = "avago,apds9930"', "reg = <0x39>"], ind))
+            test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"], input=new, text=True, capture_output=True)
+            if test.returncode:
+                raise ValueError(test.stderr.strip()[:300])
+            dts = new
+        except (Exception, SystemExit) as e:
+            print(f"light sensor not added: {e}", file=sys.stderr)
+
     # --- 2. Wi-Fi (Pronto + WCN3660) ----------------------------------------
     # Phandles of the PM8226 LDOs in the RPM regulators node
     reg_start = dts.index("qcom,rpm-pm8226-regulators")
@@ -388,6 +416,17 @@ def main():
             body = set_prop(body, "phandle", f"<{ph[ldo]:#x}>")
             dts = dts[: m.start()] + body + dts[end:]
             reg_end += len(body) - (end - m.start())
+    # the driver tells these two how much current the radio takes
+    if '"microsoft,tesla"' in dts:
+        for ldo in ["l16", "l24"]:
+            m = re.compile(rf"^(\t+){ldo} \{{", re.M).search(dts, reg_node_start, reg_end)
+            end = block(dts, m.start())
+            body = dts[m.start():end]
+            if "regulator-allow-set-load" not in body:
+                k = body.index("\n") + 1
+                new = body[:k] + m.group(1) + "\tregulator-allow-set-load;\n" + body[k:]
+                dts = dts[: m.start()] + new + dts[end:]
+                reg_end += len(new) - len(body)
 
     def pronto(body):
         body = set_prop(body, "status", '"okay"')
@@ -405,16 +444,10 @@ def main():
         # like the other WCN3620 phones, from L8 (Windows votes L8 and L13)
         iris = set_prop(iris, "compatible", '"qcom,wcn3620"')
         iris = set_prop(iris, "vdddig-supply", f"<{ph['l8']:#x}>")
-        # Lumia 830 CANDIDATE (hypothesis, see fix-wifi/README): same 19.2 MHz
-        # crystal clock as the 735, but the 3660 radio family. Needs the kernel
-        # patch kernel-iris-3660-19p2.patch; "qcom,wcn3660" stays second so
-        # wcn36xx still picks the right RF type. WITHOUT that kernel patch the
-        # driver matches plain wcn3660 = 48 MHz crystal: the Wi-Fi core did not
-        # start in that earlier test (start timed out), so only use both together.
-        # Not proven on the phone yet: it only applies when the test build asks for it
-        # (CHEIP_TEST_IRIS, set by the Kernel debug workflow with patches=true)
-        if '"microsoft,tesla"' in dts and os.environ.get("CHEIP_TEST_IRIS"):
-            iris = set_prop(iris, "compatible", '"qcom,wcn3660-xo19p2", "qcom,wcn3660"')
+        # Lumia 830: WCN3660A (it says chip id 0300), 2.4 and 5 GHz, with its
+        # own 48 MHz crystal. Needs kernel/0016, which wakes it at the first start
+        if '"microsoft,tesla"' in dts:
+            iris = set_prop(iris, "compatible", '"qcom,wcn3660a"')
         body = body[:i] + iris + body[e:]
         i = body.index("wcnss {")
         e = block(body, i)

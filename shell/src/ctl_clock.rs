@@ -398,7 +398,7 @@ fn tick() {
         done
     });
     if done {
-        ring(&ui, "timer", "Time's up", "Timer");
+        ring(&ui, "timer", &crate::i18n::tr("Time's up"), &crate::i18n::tr("Timer"));
     }
     ensure_ticker();
 }
@@ -512,7 +512,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         push_alarms(&ui, &s.store.data.alarms);
         if let Some(a) = s.store.data.alarms.last() {
             if let Some(t) = next_fire(a, Local::now().naive_local()) {
-                crate::controller::toast(&ui, &format!("Alarm set for {}", until(t, Local::now().naive_local()).to_lowercase()));
+                crate::controller::toast(&ui, &crate::i18n::trf("Alarm set for %1", &[&until(t, Local::now().naive_local()).to_lowercase()]));
             }
         }
     }));
@@ -555,7 +555,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
                 ui.global::<Clock>().set_local_city(n.as_str().into());
                 ui.global::<Settings>().set_timezone(tz.as_str().into());
-                crate::controller::toast(&ui, &format!("Time zone: {n}"));
+                crate::controller::toast(&ui, &crate::i18n::trf("Time zone: %1", &[&n]));
                 crate::controller::push_clock_force(&ui);
             }
             ui.global::<Clock>().set_city_picking(false);
@@ -709,7 +709,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             let mins = crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get("clock_snooze").and_then(|v| v.parse::<usize>().ok())))
                 .map(|i| [5i64, 10, 15][i.min(2)]).unwrap_or(10);
             C.with(|c| c.borrow_mut().snooze_at = Some((now_ms() + mins * 60_000, label)));
-            crate::controller::toast(&ui, &format!("Snoozed for {mins} minutes"));
+            crate::controller::toast(&ui, &crate::i18n::trf("Snoozed for %1 minutes", &[&mins.to_string()]));
         }
     });
 }

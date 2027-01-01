@@ -2,6 +2,7 @@
 //! OTA) sta qui; telefono, messaggi, browser, file e impostazioni nei moduli ctl_*.
 
 use crate::calendar as cal;
+use crate::i18n::{tr, trf};
 use crate::store::Store;
 use crate::system as sys;
 use crate::update;
@@ -92,6 +93,8 @@ pub struct State {
     /// work in progress -> its notification id (see work_notif)
     pub work: std::collections::HashMap<String, i32>,
     pub ring_timer: Option<slint::Timer>,
+    /// the power key silenced this call
+    pub ring_muted: bool,
     pub hud_timer: Option<slint::Timer>,
     pub headsup_timer: Option<slint::Timer>,
     pub screen_off: bool,
@@ -107,6 +110,11 @@ pub type Shared = Rc<RefCell<State>>;
 
 thread_local! {
     static STATE: RefCell<Option<Shared>> = const { RefCell::new(None) };
+}
+
+thread_local! {
+    /// when the user last switched Wi-Fi (or airplane mode)
+    static WIFI_SWITCHED: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
 }
 
 /// Stato condiviso dal thread della UI, per le risposte dei thread di lavoro
@@ -335,7 +343,6 @@ impl State {
                 Toggle { id: "detox", label: "Detox", on: false },
                 Toggle { id: "airplane", label: "Airplane mode", on: false },
                 Toggle { id: "alarm", label: "Alarm", on: false },
-                Toggle { id: "android", label: "Android", on: false },
                 Toggle { id: "gps", label: "Location", on: false },
             ],
             recents: Vec::new(),
@@ -352,6 +359,7 @@ impl State {
             next_notif: 1,
             work: Default::default(),
             ring_timer: None,
+            ring_muted: false,
             hud_timer: None,
             headsup_timer: None,
             screen_off: false,
@@ -487,6 +495,9 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
     if st.live && st.screen_off && st.store.data.prefs.get("notiflight").is_none_or(|v| v == "1") {
         sys::notif_light(true);
     }
+    if st.live && st.store.data.prefs.get("notifwake").is_none_or(|v| v == "1") {
+        wake_soon();
+    }
     if !in_app {
         shell.set_headsup(item);
         shell.set_headsup_shown(true);
@@ -569,9 +580,48 @@ pub fn wake_screen() {
     STANDBY.with(|x| *x.borrow_mut() = None);
 }
 
+/// Seconds the screen shows something new before it goes off again
+const BRIEF_SECS: u64 = 8;
+
+thread_local! {
+    /// The screen came on by itself, for a notification or a call: the time of
+    /// the last touch then. A later touch keeps the screen on as usual
+    static BRIEF: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The screen on for something new, once the state is free again. Untouched it
+/// goes off after a few seconds, or at the end of the call
+fn wake_soon() {
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let last = || crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+        let off = ui_handle().is_some_and(|ui| ui.global::<Shell>().get_screen_off());
+        // one more, or a missed call, while the screen is on: the time starts again
+        let again = !off && BRIEF.with(|b| b.get()) == Some(last());
+        if off {
+            wake_screen();
+        } else if again {
+            crate::keys::touch_activity();
+        }
+        if off || again {
+            BRIEF.with(|b| b.set(Some(last())));
+        }
+    });
+}
+
+/// Seconds without a touch until the screen goes off, 0 for never
+fn screen_limit(chosen: u64, brief: Option<u64>, last: u64) -> u64 {
+    if brief != Some(last) {
+        chosen
+    } else if chosen == 0 {
+        BRIEF_SECS
+    } else {
+        chosen.min(BRIEF_SECS)
+    }
+}
+
 /// Squillo continuo per la chiamata in arrivo
 pub fn start_ring(st: &mut State) {
-    if st.ring_timer.is_some() {
+    if st.ring_timer.is_some() || st.ring_muted {
         return;
     }
     // Do Not Disturb: the call shows on screen, the phone stays silent
@@ -588,10 +638,22 @@ pub fn start_ring(st: &mut State) {
     let t = slint::Timer::default();
     t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(crate::feedback::RING_CYCLE_MS), tick);
     st.ring_timer = Some(t);
+    // who is calling, and the buttons to answer
+    if st.live {
+        wake_soon();
+    }
 }
 
 pub fn stop_ring(st: &mut State) {
     st.ring_timer = None;
+    st.ring_muted = false;
+}
+
+/// Silent for the rest of this call: the modem is asked every second, and
+/// each answer would start the ringing again
+fn mute_ring(st: &mut State) {
+    st.ring_timer = None;
+    st.ring_muted = true;
 }
 
 fn show_hud(ui: &AppWindow, st: &mut State) {
@@ -688,6 +750,35 @@ fn sys_set_volume(v: f32) {
                 return;
             }
             sys::set_volume(f32::from_bits(w));
+            done = w;
+        }
+    });
+}
+
+/// Set the backlight in the background: writing the sysfs backlight node
+/// (an I2C transaction on some devices) on every slider step blocked the
+/// UI thread and made the brightness slider lag. Only the latest value is
+/// written, by one worker at a time.
+fn sys_set_brightness(v: f32) {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    static WANT: AtomicU32 = AtomicU32::new(0);
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    WANT.store(v.to_bits(), Ordering::Relaxed);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    crate::bg(|| {
+        let mut done = u32::MAX;
+        loop {
+            let w = WANT.load(Ordering::Relaxed);
+            if w == done {
+                BUSY.store(false, Ordering::SeqCst);
+                if WANT.load(Ordering::Relaxed) != done && !BUSY.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                return;
+            }
+            sys::set_brightness(f32::from_bits(w));
             done = w;
         }
     });
@@ -810,7 +901,7 @@ pub fn take_screenshot(ui: &AppWindow) {
                 return;
             }
             if let Ok(mut s) = st.try_borrow_mut() {
-                post(&ui, &mut s, "files", "Screenshot saved", "In Pictures, Screenshots", crate::feedback::Sound::Lock);
+                post(&ui, &mut s, "files", &tr("Screenshot saved"), &tr("In Pictures, Screenshots"), crate::feedback::Sound::Lock);
             }
             crate::ctl_files::index(&ui, &st, true);
         });
@@ -841,6 +932,12 @@ pub fn on_key(k: crate::keys::Key) {
                 g.invoke_close_app();
             }
         }
+        crate::keys::Key::Wake => {
+            if s.screen_off {
+                drop(s);
+                on_key(crate::keys::Key::Power);
+            }
+        }
         // Touch keys beside Home (Galaxy S4): they do not wake the screen,
         // a brush in the pocket must not turn it on
         crate::keys::Key::Back | crate::keys::Key::Recents => {
@@ -852,7 +949,11 @@ pub fn on_key(k: crate::keys::Key) {
         }
         crate::keys::Key::PowerLong => {
             if s.ring_timer.is_some() {
-                stop_ring(&mut s);
+                if s.screen_off {
+                    wake_soon();
+                } else {
+                    mute_ring(&mut s);
+                }
                 return;
             }
             if s.screen_off {
@@ -864,9 +965,10 @@ pub fn on_key(k: crate::keys::Key) {
             ui.global::<Shell>().set_power_menu(true);
         }
         crate::keys::Key::Power => {
-            // Durante uno squillo il tasto accensione silenzia, come sui telefoni veri
-            if s.ring_timer.is_some() {
-                stop_ring(&mut s);
+            // Durante uno squillo il tasto accensione silenzia, come sui telefoni veri.
+            // With the screen off it turns the screen on first
+            if s.ring_timer.is_some() && !s.screen_off {
+                mute_ring(&mut s);
                 return;
             }
             // Pressed twice quickly: the camera, from anywhere (Settings > Gestures)
@@ -958,8 +1060,7 @@ pub fn on_key(k: crate::keys::Key) {
             #[cfg(feature = "native")]
             if s.screen_off && s.live {
                 let keep = standby_keep(&s);
-                let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
-                crate::ctl_wl::standby_enter(&keep, keep_android);
+                crate::ctl_wl::standby_enter(&keep);
             } else {
                 crate::ctl_wl::standby_leave();
             }
@@ -977,23 +1078,6 @@ pub fn on_key(k: crate::keys::Key) {
 
 thread_local! {
     static STANDBY: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
-}
-
-/// The other Android apps open in the recent apps, not kept awake: with
-/// 738 MB only one Android app runs at a time
-pub fn other_android_apps(app: &str) -> Vec<String> {
-    let Some(st) = shared() else { return Vec::new() };
-    let Ok(s) = st.try_borrow() else { return Vec::new() };
-    let keep = standby_keep(&s);
-    s.recents.iter().filter(|r| r.android && r.id != app && !keep.contains(&r.id)).map(|r| r.id.clone()).collect()
-}
-
-/// An Android app is kept awake in Settings > Battery (and is open)
-pub fn kept_android() -> bool {
-    let Some(st) = shared() else { return false };
-    let Ok(s) = st.try_borrow() else { return false };
-    let keep = standby_keep(&s);
-    s.recents.iter().any(|r| r.android && keep.contains(&r.id))
 }
 
 /// The apps kept awake in standby (Settings > Battery), for other modules
@@ -1020,19 +1104,9 @@ fn standby_clean() {
         return;
     }
     let keep = standby_keep(&s);
-    // an Android app still opening (Android starting): nothing is closed
-    #[cfg(feature = "native")]
-    if crate::ctl_wl::android_pending() {
-        return;
-    }
     #[cfg(feature = "native")]
     {
-        let android: Vec<String> = s.recents.iter().filter(|r| r.android && !keep.contains(&r.id)).map(|r| r.id.clone()).collect();
-        let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
-        if !android.is_empty() || !keep_android {
-            crate::ctl_wl::stop_android_apps(android, !keep_android);
-        }
-        for r in s.recents.iter().filter(|r| !r.android && !keep.contains(&r.id)) {
+        for r in s.recents.iter().filter(|r| !keep.contains(&r.id)) {
             crate::ctl_wl::kill_app(&r.id);
         }
     }
@@ -1228,7 +1302,7 @@ pub fn push_clock(ui: &AppWindow, now: NaiveDateTime) {
     }
 }
 
-/// Hardware state read on a background thread: process spawns (waydroid,
+/// Hardware state read on a background thread: process spawns (
 /// mmcli) and sysfs scans never block the UI thread, which on the Lumia
 /// has a single slow core to itself
 #[derive(Clone, Default)]
@@ -1238,20 +1312,19 @@ pub struct Hw {
     pub wifi_connected: bool,
     pub wifi_level: i32,
     pub has_cell: bool,
-    pub bt_connected: bool,
+    pub bt_links: usize,
     pub diag: String,
     pub mem: (i32, i32),
-    pub mem_android: i32,
-    pub android: (bool, String),
     pub modem: Option<crate::modem::Status>,
     pub power: sys::PowerInfo,
     pub clocks: sys::ClockInfo,
     pub disk: (String, f32),
+    pub charge_limit: i32,
 }
 
 static HW: std::sync::Mutex<Option<Hw>> = std::sync::Mutex::new(None);
-type Slow = (Option<(bool, String)>, Option<crate::modem::Status>);
-static SLOW: std::sync::Mutex<Slow> = std::sync::Mutex::new((None, None));
+/// The modem as last read, in a thread of its own (mmcli can wait on D-Bus)
+static SLOW: std::sync::Mutex<Option<crate::modem::Status>> = std::sync::Mutex::new(None);
 static WEATHER_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static WEATHER_CITY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
@@ -1299,7 +1372,7 @@ pub fn hw_snapshot() -> Option<Hw> {
     HW.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &Option<Hw>) -> Hw {
+fn read_hw(last_ticks: &mut Option<u64>, secs: f32) -> Hw {
     let now = sys::self_ticks();
     let cpu = match (now, *last_ticks) {
         (Some(a), Some(b)) => Some((a.saturating_sub(b)) as f32 / secs),
@@ -1307,23 +1380,17 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
     };
     *last_ticks = now;
     let (used, total) = sys::memory();
-    let _ = (waydroid_tick, prev);
-    // Slow probes (waydroid is a Python program, mmcli can wait on D-Bus) live
-    // in their own thread: battery and the rest never wait for them
-    let (android, modem) = SLOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let android = android.unwrap_or((false, "Checking".into()));
-    let mem_android = if android.0 { sys::android_memory().min(used) } else { 0 };
+    let modem = SLOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Hw {
         battery: smooth_battery(sys::battery()),
+        charge_limit: sys::charge_limit(),
         has_wifi: sys::has_wifi(),
         wifi_connected: sys::wifi_connected(),
         wifi_level: if sys::wifi_connected() { sys::wifi_level() } else { 0 },
         has_cell: sys::has_cell(),
-        bt_connected: sys::bt_connected(),
+        bt_links: sys::bt_links(),
         diag: sys::diag_line(cpu),
         mem: (used, total),
-        mem_android,
-        android,
         modem,
         power: sys::power_info(),
         clocks: sys::clock_info(),
@@ -1347,181 +1414,33 @@ fn disk_usage() -> (String, f32) {
     (format!("{:.1} / {:.1} GB", gb(total - free), gb(total)), ((total - free) / total.max(1.0)) as f32)
 }
 
-fn android_ready() -> bool {
-    #[cfg(feature = "native")]
-    return crate::ctl_wl::android_ready();
-    #[cfg(not(feature = "native"))]
-    false
-}
-
-/// Android being downloaded and set up: a line for Settings
-fn android_setup_progress() -> Option<String> {
-    let log = std::fs::read_to_string("/run/cheip-android-setup.log").ok()?;
-    if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
-        return if l.trim() == "cheip-exit 0" { None } else { Some("Set up failed, check the Wi-Fi and try again".into()) };
-    }
-    // waydroid prints "[Downloading] 123.45 MB/567.89 MB ..." only on a
-    // terminal; in the background log it prints nothing, so count the bytes
-    // already in its download cache (0.4.90 showed no progress at all)
-    let Some(last) = log.split(['\r', '\n']).rev().find(|l| l.contains("MB/")) else {
-        let got: u64 = std::fs::read_dir("/var/lib/waydroid/cache_http")
-            .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum())
-            .unwrap_or(0);
-        return Some(if got > 0 {
-            format!("Downloading Android: {} MB so far", got / 1_048_576)
-        } else {
-            "Setting up Android…".into()
-        });
-    };
-    let nums: Vec<f32> = last
-        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
-        .filter_map(|x| x.parse().ok())
-        .collect();
-    match nums.as_slice() {
-        [a, b, ..] if *b > 0.0 => Some(format!("Downloading Android: {:.0} of {:.0} MB", a, b)),
-        _ => Some("Setting up Android…".into()),
-    }
-}
-
-/// The state of Android in the current language (the text itself is also
-/// read to know the phase, so it stays as written until here)
-fn android_words(s: &str) -> String {
-    let s = s.strip_prefix("Downloading Android: ").unwrap_or(s);
-    if let Some((a, b)) = s.strip_suffix(" MB").and_then(|x| x.split_once(" of ")) {
-        return crate::i18n::trf("%1 of %2 MB", &[a, b]);
-    }
-    crate::i18n::tr(s)
-}
-
-/// A phase set by an action (starting, stopping, downloading) wins over
-/// the 30 second reading until the action ends
-static ANDROID_PHASE: std::sync::Mutex<Option<(String, f32, String)>> = std::sync::Mutex::new(None);
-
-fn android_phase(ui: &AppWindow, phase: &str, p: f32, text: &str) {
-    *ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()) = if phase.is_empty() { None } else { Some((phase.into(), p, text.into())) };
-    if !phase.is_empty() {
-        let s = ui.global::<Sys>();
-        s.set_android_phase(phase.into());
-        s.set_android_progress(p);
-        s.set_android_state(android_words(text.as_ref()).into());
-    }
-}
-
-fn android_phase_any(phase: &str, p: f32, text: &str) {
-    let (phase, text) = (phase.to_string(), text.to_string());
-    let _ = slint::invoke_from_event_loop(move || {
-        if let Some(ui) = ui_handle() {
-            android_phase(&ui, &phase, p, &text);
-        }
-    });
-}
-
-/// Read Android's state now (after an action), not in 30 seconds
-fn refresh_android_now() {
-    crate::bg(|| {
-        android_slow_round();
-        let _ = slint::invoke_from_event_loop(|| {
-            if let Some(ui) = ui_handle() {
-                push_hw(&ui);
-            }
-        });
-    });
-}
-
-/// While Android downloads and installs: progress every 3 seconds, in
-/// Settings and in a notification
-fn android_setup_watch() {
-    let t = std::time::Instant::now();
-    loop {
-        std::thread::sleep(std::time::Duration::from_secs(3));
-        let log = std::fs::read_to_string("/run/cheip-android-setup.log").unwrap_or_default();
-        if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
-            if l.trim() == "cheip-exit 0" {
-                work_notif("android-setup", "settings", "Android", "Set up. Open an Android app or the Store", None);
-                toast_any("Android is set up");
-            } else {
-                work_notif("android-setup", "settings", "Android", "Set up failed. Check the Wi-Fi and tap Set up again", None);
-                toast_any("Android set up failed");
-            }
-            android_phase_any("", -1.0, "");
-            refresh_android_now();
-            return;
-        }
-        let text = android_setup_progress().unwrap_or_else(|| "Setting up Android…".into());
-        let p = text
-            .strip_prefix("Downloading Android: ")
-            .and_then(|r| {
-                let n: Vec<f32> = r.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter_map(|x| x.parse().ok()).collect();
-                (n.len() >= 2 && n[1] > 0.0).then(|| n[0] / n[1])
-            })
-            .unwrap_or(-1.0);
-        let phase = if text.starts_with("Downloading") { "download" } else { "setup" };
-        work_notif("android-setup", "settings", "Android", &text, Some(if p >= 0.0 { p } else { 0.0 }));
-        android_phase_any(phase, p, &text.replace("Downloading Android: ", ""));
-        if t.elapsed() > std::time::Duration::from_secs(3 * 3600) {
-            return;
-        }
-    }
-}
-
-fn android_slow_round() {
-    let android = if !sys::waydroid_installed() {
-        (false, "Waydroid not installed".to_string())
-    } else if let Some(p) = android_setup_progress() {
-        (false, p)
-    } else if !android_ready() {
-        if cfg!(target_arch = "aarch64") {
-            (false, "About 1.1 GB over Wi-Fi, downloaded once".to_string())
-        } else {
-            (false, "About 600 MB over Wi-Fi, downloaded once".to_string())
-        }
-    } else if sys::waydroid_running() {
-        (true, "Running. It suspends after 2 minutes with no Android apps".to_string())
-    } else {
-        (false, "Suspended. It starts by itself when you open an Android app".to_string())
-    };
-    SLOW.lock().unwrap_or_else(|e| e.into_inner()).0 = Some(android);
-}
-
 /// Starts the background reader (call once, on the phone)
 pub fn start_hw_thread() {
-    let _ = std::thread::Builder::new().name("hw-slow".into()).spawn(|| loop {
-        let _ = std::panic::catch_unwind(slow_round);
-        std::thread::sleep(std::time::Duration::from_secs(30));
-    });
-    fn slow_round() {
-        android_slow_round();
-    }
+    crate::bridge::follow_update();
     // the modem on its own, often: the SIM PIN screen must come up right
     // after the start, not half a minute later
     let _ = std::thread::Builder::new().name("modem".into()).spawn(|| loop {
         if let Ok(modem) = std::panic::catch_unwind(crate::modem::status) {
             let _ = std::panic::catch_unwind(|| crate::modem::keep_up(&modem));
-            SLOW.lock().unwrap_or_else(|e| e.into_inner()).1 = Some(modem);
+            *SLOW.lock().unwrap_or_else(|e| e.into_inner()) = Some(modem);
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
     });
+    // SIM slots on their own thread: the device helper runs qmicli, which
+    // can wait on D-Bus. Only on devices that have a helper (the others
+    // keep the single-SIM view and never pay for a reader).
+    if crate::system::has_sim_helper() {
+        let _ = std::thread::Builder::new().name("sim-slots".into()).spawn(|| loop {
+            let _ = std::panic::catch_unwind(crate::system::refresh_sim_slots);
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        });
+    }
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;
-        let mut apps = None;
         loop {
-            // Android apps installed from inside Android (Aurora Store, F-Droid):
-            // nobody told the home, they showed up only after some other app
-            // was opened
-            let now = sys::android_apps_stamp();
-            if now != apps {
-                apps = now;
-                let _ = slint::invoke_from_event_loop(|| {
-                    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
-                    if let Ok(s) = st.try_borrow() {
-                        push_apps(&ui, &s);
-                    };
-                });
-            }
-            let prev = hw_snapshot();
             // A panic in one reading must not stop the battery and the rest
-            let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0, n % 6 == 0, &prev))) else {
+            let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0))) else {
                 std::thread::sleep(std::time::Duration::from_secs(5));
                 continue;
             };
@@ -1607,8 +1526,8 @@ fn check_usb_host(ui: &AppWindow) {
     let Some(st) = shared() else { return };
     let Ok(mut s) = st.try_borrow_mut() else { return };
     let on = s.store.data.prefs.get("usb_files").map(|v| v == "1").unwrap_or(false);
-    let text = if on { "File transfer on: open Cheip OS on the computer" } else { "Charging. Tap to turn on File transfer" };
-    s.notify("usb", "Connected to a computer", text);
+    let text = tr(if on { "File transfer on: open Cheip OS on the computer" } else { "Charging. Tap to turn on File transfer" });
+    s.notify("usb", &tr("Connected to a computer"), &text);
     push_notifs(ui, &s);
 }
 
@@ -1620,14 +1539,14 @@ pub fn set_usb_files(ui: &AppWindow, on: bool) {
             s.store.save();
         }
     }
-    toast(ui, if on { "Turning on file transfer…" } else { "File transfer off" });
+    toast(ui, &tr(if on { "Turning on file transfer…" } else { "File transfer off" }));
     crate::bg(move || {
         let ok = sys::helper(&["usb", "files", if on { "on" } else { "off" }]);
         eprintln!("usb: file transfer {} -> {}", if on { "on" } else { "off" }, if ok { "ok" } else { "failed" });
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = ui_handle() else { return };
             if on {
-                toast(&ui, if ok { crate::system::dev_str("File transfer on: the computer sees the phone") } else { "File transfer could not start. Try the cable again" });
+                toast(&ui, &tr(if ok { crate::system::dev_str("File transfer on: the computer sees the phone") } else { "File transfer could not start. Try the cable again" }));
             }
             if !ok && on {
                 if let Some(st) = shared() {
@@ -1783,6 +1702,7 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
     let level = hw.battery.map(|b| b.0).unwrap_or(-1);
     let ch = hw.battery.map(|b| b.1).unwrap_or(false);
     let time = match (p.mah, p.ma) {
+        _ if s.get_charge_held() => "Charging paused to protect the battery".to_string(),
         (Some(mah), Some(ma)) if ch && ma < -30.0 => {
             let left = (p.capacity_mah - mah).max(0.0);
             if level >= 100 { "Charged".to_string() } else { format!("Full in about {}", dur_text(left / -ma * 1.1)) }
@@ -1824,7 +1744,7 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
         if !ch && auto > 0 && level <= auto && !saver && !AUTO_SAVER.with(|a| a.get()) {
             AUTO_SAVER.with(|a| a.set(true));
             set_saver(ui, true);
-            toast(ui, &format!("Battery Saver on: battery at {level}%"));
+            toast(ui, &trf("Battery Saver on: battery at %1%", &[&level.to_string()]));
         } else if ch && AUTO_SAVER.with(|a| a.replace(false)) && saver {
             set_saver(ui, false);
             toast(ui, "Charging: Battery Saver off");
@@ -1843,10 +1763,13 @@ pub fn refresh_hw(ui: &AppWindow) {
 fn push_hw(ui: &AppWindow) {
     let Some(mut hw) = hw_snapshot() else { return };
     let s = ui.global::<Sys>();
+    // the battery's own "Charging", before the cable watcher overrides it
+    let taking = hw.battery.is_some_and(|b| b.1);
     // The fast cable watcher wins over the slower battery reading
     if let (Some(b), Some(fast)) = (hw.battery.as_mut(), plugged_now()) {
         b.1 = fast;
     }
+    s.set_charge_held(hw.battery.is_some_and(|(level, plugged)| sys::charge_held(plugged, taking, level, hw.charge_limit)));
     if let Some((_, ch)) = hw.battery {
         plug_changed(ui, ch);
     }
@@ -1859,7 +1782,7 @@ fn push_hw(ui: &AppWindow) {
             if let Some(st) = shared() {
                 if let Ok(mut st) = st.try_borrow_mut() {
                     let n = st.notifs.len();
-                    st.notifs.retain(|x| x.app.as_str() != "Battery low");
+                    st.notifs.retain(|x| x.app.as_str() != tr("Battery low"));
                     if st.notifs.len() != n {
                         push_notifs(ui, &st);
                     }
@@ -1869,7 +1792,7 @@ fn push_hw(ui: &AppWindow) {
             if let Some(st) = shared() {
                 if let Ok(mut st) = st.try_borrow_mut() {
                     let snd = if s.get_snd_lowbat() { crate::feedback::Sound::LowBattery } else { crate::feedback::Sound::Notification };
-                    post(ui, &mut st, "settings", "Battery low", &format!("{level}% left. Connect the charger."), snd);
+                    post(ui, &mut st, "settings", &tr("Battery low"), &trf("%1% left. Connect the charger.", &[&level.to_string()]), snd);
                 }
             }
         }
@@ -1888,7 +1811,12 @@ fn push_hw(ui: &AppWindow) {
         None => s.set_has_battery(false),
     }
     s.set_has_wifi(hw.has_wifi);
-    s.set_bt_connected(hw.bt_connected);
+    s.set_bt_connected(hw.bt_links > 0);
+    // headphones that connect by themselves: their row in Settings says so
+    static BT_LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if BT_LINKS.swap(hw.bt_links, std::sync::atomic::Ordering::Relaxed) != hw.bt_links {
+        crate::ctl_settings::bt_job(ui, || None);
+    }
     // bars from the modem's signal (0..100) and its access technology
     if let Some(m) = hw.modem.as_ref().filter(|m| m.present) {
         s.set_cell_bars(((m.signal.clamp(0, 100) + 12) / 25).min(4));
@@ -1897,12 +1825,47 @@ fn push_hw(ui: &AppWindow) {
         s.set_cell_bars(0);
         s.set_cell_tech("".into());
     }
+    // second SIM slot (Dual SIM): the slot that is not the primary/MM one,
+    // from the sim-status cache. Its own signal/tech only exist when the
+    // helper reports them; a missing helper or a second slot with no signal
+    // leaves the status bar single-SIM (cell2-has false).
+    let second = sys::sim_slots().and_then(|slots| {
+        if slots.len() < 2 {
+            return None;
+        }
+        slots
+            .into_iter()
+            .find(|sl| sl.gw != "primary" && !(sl.gw.is_empty() && sl.slot == 1))
+    });
+    match second {
+        Some(slot) if slot.card == "present" && slot.signal > 0 => {
+            s.set_cell2_has(true);
+            s.set_cell2_bars(((slot.signal.clamp(0, 100) + 12) / 25).min(4));
+            let t = slot.tech.to_lowercase();
+            s.set_cell2_tech(
+                if t.contains("lte") || t.contains("5g") { "4G" }
+                else if t.contains("hspa") || t.contains("umts") || t.contains("evdo") { "3G" }
+                else if t.contains("edge") || t.contains("gprs") || t.contains("gsm") { "2G" }
+                else { "" }
+                .into(),
+            );
+        }
+        _ => {
+            s.set_cell2_has(false);
+            s.set_cell2_bars(0);
+            s.set_cell2_tech("".into());
+        }
+    }
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
     // wlan0 shows up after the shell starts (firmware loads late): the Wi-Fi
     // toggle was read as off at start and the status icon stayed hidden
     // even when connected. A connected radio is an enabled radio
-    if hw.has_wifi && hw.wifi_connected && !s.get_wifi_on() {
+    // Not right after the user switched it: the radio takes a moment to go
+    // off, and a reading that still saw the connection lit the tile again,
+    // for good
+    let just_switched = WIFI_SWITCHED.get().is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(20));
+    if hw.has_wifi && hw.wifi_connected && !s.get_wifi_on() && !just_switched {
         if let Some(st) = shared() {
             if let Ok(mut st) = st.try_borrow_mut() {
                 if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "wifi") {
@@ -1923,7 +1886,6 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_total(hw.mem.1);
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
     #[cfg(feature = "native")]
-    crate::ctl_wl::gpu_pressure();
     // the helper's screen flag must match the screen: an "off" that finished
     // after a quick "on" left it set with the screen on, and Wi-Fi power save
     // (and the screen-off CPU cap) stayed on: pages stopped loading (05/12)
@@ -1958,46 +1920,11 @@ fn push_hw(ui: &AppWindow) {
             planned_restart();
         }
     }
-    s.set_mem_android(hw.mem_android);
     {
         // swap counted with the RAM on the recent apps bar and the widgets
         let (zu, zt, fu, ft) = crate::system::swap_parts();
         s.set_swap_total((zt + ft) as i32);
         s.set_swap_used((zu + fu) as i32);
-    }
-    s.set_android_running(hw.android.0);
-    // the Android quick setting follows Android itself
-    if let Some(st) = shared() {
-        if let Ok(mut st) = st.try_borrow_mut() {
-            let on = hw.android.0;
-            if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "android") {
-                if t.on != on {
-                    t.on = on;
-                    push_toggles(ui, &st);
-                }
-            }
-        }
-    }
-    s.set_android_ready(android_ready());
-    match ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-        Some((phase, p, text)) => {
-            s.set_android_phase(phase.into());
-            s.set_android_progress(p);
-            s.set_android_state(android_words(text.as_ref()).into());
-        }
-        None => {
-            let st = &hw.android.1;
-            let phase = if !android_ready() {
-                if st.starts_with("Downloading") { "download" } else if st.starts_with("Setting") { "setup" } else if st.contains("failed") { "failed" } else { "none" }
-            } else if hw.android.0 {
-                "running"
-            } else {
-                "suspended"
-            };
-            s.set_android_phase(phase.into());
-            s.set_android_progress(-1.0);
-            s.set_android_state(android_words(st).into());
-        }
     }
 }
 
@@ -2038,13 +1965,17 @@ pub fn push_toggles(ui: &AppWindow, st: &State) {
     s.set_wifi_on(st.toggle_on("wifi"));
     s.set_data_on(st.toggle_on("dati"));
     s.set_bt_on(st.toggle_on("bt"));
+    #[cfg(feature = "native")]
+    if st.live && st.toggle_on("bt") {
+        crate::ctl_share::receive();
+    }
     s.set_dnd_on(st.toggle_on("dnd"));
     s.set_eco_on(st.toggle_on("eco"));
     s.set_saver_words(crate::system::saver_words().into());
     s.set_torch_on(st.toggle_on("torcia"));
 }
 
-fn badge_for(st: &State, id: &str) -> i32 {
+pub(crate) fn badge_for(st: &State, id: &str) -> i32 {
     match id {
         "messages" => st.store.threads().iter().map(|t| t.2 as i32).sum(),
         "phone" => st.missed,
@@ -2063,7 +1994,7 @@ pub fn entries_for(ui: &AppWindow, ids: &[String]) -> Vec<AppEntry> {
         .collect()
 }
 
-fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: Option<PathBuf>) -> AppEntry {
+pub(crate) fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: Option<PathBuf>) -> AppEntry {
     if id.starts_with("folder.") {
         let cat = catalog();
         let f = live_folders(st, &cat).into_iter().find(|f| f.id == id).unwrap_or_default();
@@ -2147,9 +2078,6 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
             v.push((id.clone(), n.clone(), true, None));
         }
     });
-    for (pkg, name, icon) in sys::android_apps() {
-        v.push((pkg, name, true, icon));
-    }
     for (id, name, icon) in crate::linux_apps::installed_apps().into_iter().chain(crate::bridge::installed_apps()) {
         v.push((id, name, false, icon));
     }
@@ -2234,6 +2162,7 @@ pub fn push_apps(ui: &AppWindow, st: &State) {
     g.set_dock_full(dock.len() >= crate::store::DOCK_MAX);
     g.set_apps(model(grid));
     g.set_dock(model(dock));
+    crate::ctl_tiles::push(ui, st);
 }
 
 fn remove_demo_android(id: &str) {
@@ -2398,6 +2327,7 @@ pub fn push_notifs(ui: &AppWindow, st: &State) {
     s.set_notif_latest(model(latest));
     s.set_notif_apps(model(apps.iter().map(|(a, _)| SharedString::from(a.as_str())).collect()));
     s.set_notif_icons(model(apps.into_iter().map(|(_, g)| g).collect()));
+    crate::ctl_tiles::push_live(ui, st);
 }
 
 pub fn push_calendar(ui: &AppWindow, st: &State) {
@@ -2523,8 +2453,9 @@ pub(crate) fn due_reminders(d: &mut crate::store::Data, now: NaiveDateTime) -> V
         if now >= at && now < start + chrono::Duration::minutes(1) {
             e.reminded = true;
             let left = (start - now).num_minutes().max(0);
-            let when = if left == 0 { "Now".to_string() } else if left < 60 { format!("In {left} min") } else if left % 60 == 0 { format!("In {} h", left / 60) } else { format!("In {} h {} min", left / 60, left % 60) };
-            due.push((e.title.clone(), format!("{when}, at {}", e.time)));
+            let (h, m) = ((left / 60).to_string(), (left % 60).to_string());
+            let when = if left == 0 { tr("Now") } else if left < 60 { trf("In %1 min", &[&m]) } else if left % 60 == 0 { trf("In %1 h", &[&h]) } else { trf("In %1 h %2 min", &[&h, &m]) };
+            due.push((e.title.clone(), trf("%1, at %2", &[&when, &e.time])));
         } else if now >= start + chrono::Duration::minutes(1) && now < start + chrono::Duration::hours(24) {
             // the phone was off at reminder time: never ring late
             e.reminded = true;
@@ -2726,10 +2657,10 @@ fn check_update(ui: &AppWindow, live: bool) {
                             let ups: Vec<(String, String)> = SYSTEM_APPS.iter().filter(|a| !removed(a.0)).filter_map(|a| crate::appinfo::update(a.0).map(|i| (a.1.to_string(), i.version))).collect();
                             match ups.len() {
                                 0 => {}
-                                1 => { post(&ui, &mut st, "store", &format!("{} {}", ups[0].0, ups[0].1), "Update ready. Open the Store to install it", crate::feedback::Sound::Notification); }
+                                1 => { post(&ui, &mut st, "store", &format!("{} {}", tr(&ups[0].0), ups[0].1), &tr("Update ready. Open the Store to install it"), crate::feedback::Sound::Notification); }
                                 n => {
-                                    let names: Vec<&str> = ups.iter().map(|u| u.0.as_str()).take(4).collect();
-                                    post(&ui, &mut st, "store", &format!("{n} app updates"), &names.join(", "), crate::feedback::Sound::Notification);
+                                    let names: Vec<String> = ups.iter().map(|u| tr(&u.0)).take(4).collect();
+                                    post(&ui, &mut st, "store", &trf("%1 app updates", &[&n.to_string()]), &names.join(", "), crate::feedback::Sound::Notification);
                                 }
                             }
                         }
@@ -2743,13 +2674,13 @@ fn check_update(ui: &AppWindow, live: bool) {
                     if !s.get_update_available() {
                         if let Some(st) = shared() {
                             let mut st = st.borrow_mut();
-                            st.notify("settings", "System update", &format!("Cheip OS {} is ready to install", m.version));
+                            st.notify("settings", &tr("System update"), &trf("Cheip OS %1 is ready to install", &[&m.version]));
                             push_notifs(&ui, &st);
                         }
                     }
                     s.set_update_available(true);
                     s.set_update_version(m.version.clone().into());
-                    let note = if m.notes.is_empty() { "Ready to install".to_string() } else { m.notes.clone() };
+                    let note = if m.notes.is_empty() { tr("Ready to install") } else { m.notes.clone() };
                     s.set_update_state(note.into());
                 }
                 Ok(_) => {
@@ -2904,15 +2835,14 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
             s.set_w_weather(v != 0);
             WEATHER_ON.store(v != 0, std::sync::atomic::Ordering::Relaxed);
         }
-        _ => {}
+        _ => crate::ctl_tiles::pref(ui, k, v),
     }
 }
 
-/// Lite rendering: forced on with software rendering, or chosen in Accessibility
-pub fn set_lite_pref(ui: &AppWindow, on: bool) {
-    let software = std::env::var("SLINT_BACKEND").map(|b| b.contains("software")).unwrap_or(false)
-        || std::env::var("CHEIP_RENDERER").map(|r| r == "software").unwrap_or(false);
-    ui.global::<Theme>().set_lite(on || software);
+/// Settings > Accessibility > Reduce animations: each in half its time, none
+/// taken away
+pub fn set_reduce_animations(ui: &AppWindow, on: bool) {
+    ui.global::<Theme>().set_pace(if on { 0.5 } else { 1.0 });
 }
 
 /// Display size: small, default, large. A step of this screen's own scale
@@ -2996,21 +2926,16 @@ const TIMEOUTS: [u64; 6] = [15, 30, 60, 120, 300, 0];
 fn screen_timeout_tick(ui: &AppWindow) {
     let Some(st) = shared() else { return };
     let idx = ui.global::<Sys>().get_screen_timeout().clamp(0, 5) as usize;
-    let limit = TIMEOUTS[idx];
+    let last = crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+    let limit = screen_limit(TIMEOUTS[idx], BRIEF.with(|b| b.get()), last);
     if limit == 0 {
         return;
     }
     let now = crate::keys::mono_secs();
-    let last = crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
     let busy = {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
     };
-    // the screen stays on while an Android app opens (Android starting)
-    #[cfg(feature = "native")]
-    if !busy && crate::ctl_wl::android_pending() {
-        return;
-    }
     // and while the app on it plays a video; the time starts again after that
     #[cfg(feature = "native")]
     if !busy && crate::wl::AWAKE.load(std::sync::atomic::Ordering::Relaxed) {
@@ -3146,7 +3071,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             let ok = sys::helper(&["time", &stamp]);
             if let Some(ui) = w.upgrade() {
                 push_clock_force(&ui);
-                toast(&ui, if ok { "Date and time set" } else { "Could not set the time" });
+                toast(&ui, &tr(if ok { "Date and time set" } else { "Could not set the time" }));
             }
         });
         let w = ui.as_weak();
@@ -3255,6 +3180,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // The keyboard's clipboard: what the shell's fields copy, newest first
         #[cfg(feature = "device")]
         i_slint_backend_linuxkms::set_clipboard_hook(clip_copied);
+        #[cfg(feature = "device")]
+        i_slint_backend_linuxkms::set_display_hook(sys::light_back);
         let w = ui.as_weak();
         ui.global::<Kbd>().on_paste_clip(move |t| {
             if let Some(ui) = w.upgrade() {
@@ -3342,12 +3269,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_toggle(with!(ui, st, |ui, s, id| {
         let live = s.live;
-        // Android: start or suspend (its state comes back from the readings)
-        if id.as_str() == "android" {
-            drop(s);
-            ui.global::<Sys>().invoke_android_toggle();
-            return;
-        }
         // Battery Saver: one path for the tile and the Battery page, so both
         // always show the same state
         if id.as_str() == "rot" {
@@ -3382,6 +3303,9 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             drop(s);
             set_saver(&ui, on);
             return;
+        }
+        if matches!(id.as_str(), "wifi" | "airplane") {
+            WIFI_SWITCHED.set(Some(std::time::Instant::now()));
         }
         if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {
             t.on = !t.on;
@@ -3433,7 +3357,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_brightness_changed(with!(ui, st, |_ui, s, v| {
         if s.live {
-            sys::set_brightness(v);
+            sys_set_brightness(v);
         }
         drop(s);
         crate::ctl_bright::user_moved(v);
@@ -3457,19 +3381,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
         }
     }));
-    #[cfg(feature = "native")]
-    {
-        sysg.set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists());
-        sysg.on_android_warm_set(with!(ui, st, |ui, s, on| {
-            if s.live {
-                let ok = crate::system::flag("android-warm", on);
-                if !ok {
-                    toast(&ui, "Could not change it");
-                }
-            }
-            ui.global::<Sys>().set_android_warm(std::path::Path::new(crate::ctl_wl::ANDROID_WARM).exists() || (!s.live && on));
-        }));
-    }
     sysg.set_bridge_on(crate::bridge::on());
     sysg.on_bridge_set(with!(ui, st, |ui, s, on| {
         let g = ui.global::<Sys>();
@@ -3498,7 +3409,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 g.set_bridge_busy(false);
                 g.set_bridge_on(now);
                 if now != on {
-                    toast(&ui, if on { "Cheip Bridge could not be installed: check the connection" } else { "Could not remove Cheip Bridge" });
+                    toast(&ui, &tr(if on { "Cheip Bridge could not be installed: check the connection" } else { "Could not remove Cheip Bridge" }));
                 }
                 if let Ok(s) = st.try_borrow() {
                     push_apps(&ui, &s);
@@ -3506,69 +3417,30 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             });
         });
     }));
-    sysg.on_android_toggle(with!(ui, st, |ui, s| {
-        if !s.live || !sys::waydroid_installed() {
-            toast(&ui, "Android is not part of this system image");
-            return;
-        }
-        let phase = ui.global::<Sys>().get_android_phase();
-        if matches!(phase.as_str(), "download" | "setup" | "starting" | "stopping") {
-            toast(&ui, "Android is busy, wait a moment");
-            return;
-        }
-        if !android_ready() {
-            android_phase(&ui, "download", -1.0, "Starting the download…");
-            if cfg!(target_arch = "aarch64") {
-                toast(&ui, "Downloading Android, about 1.1 GB. Follow it in the notifications");
-            } else {
-                toast(&ui, "Downloading Android, about 600 MB. Follow it in the notifications");
-            }
-            std::thread::spawn(|| {
-                sys::helper(&["android", "setup"]);
-                android_setup_watch();
+    // what the Android of before 0.6.49 (Waydroid) left on the phone: shown
+    // with its size, removed only when asked
+    sysg.on_android_old_check(|| {
+        std::thread::spawn(|| {
+            let mb = sys::helper_out(&["android-old", "size"]).and_then(|t| t.trim().parse::<i32>().ok()).unwrap_or(0);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_handle() {
+                    ui.global::<Sys>().set_android_old_mb(mb);
+                }
             });
-            return;
-        }
-        let start = !ui.global::<Sys>().get_android_running();
-        if start {
-            android_phase(&ui, "starting", -1.0, "Starting, about a minute");
-            toast(&ui, "Starting Android");
-            work_notif("android", "settings", "Android", "Starting…", Some(0.0));
-        } else {
-            android_phase(&ui, "stopping", -1.0, "Suspending…");
-        }
-        #[cfg(feature = "native")]
-        std::thread::spawn(move || {
-            if start {
-                crate::ctl_wl::ensure_android();
-                let t = std::time::Instant::now();
-                let booted = sys::android_booted;
-                let mut ok = false;
-                while t.elapsed() < std::time::Duration::from_secs(420) {
-                    if booted() {
-                        ok = true;
-                        break;
-                    }
-                    let p = (t.elapsed().as_secs_f32() / 240.0).min(0.95);
-                    work_notif("android", "settings", "Android", "Starting…", Some(p));
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                }
-                if ok {
-                    work_notif("android", "settings", "Android", "Ready: Android apps open at once", None);
-                    toast_any("Android is ready");
-                } else {
-                    work_notif("android", "settings", "Android", crate::system::dev_str("Android did not start. Try again, or restart the phone"), None);
-                    toast_any("Android did not start");
-                }
-            } else {
-                sys::helper(&["android", "stop"]);
-                let _ = std::process::Command::new("waydroid").args(["session", "stop"]).status();
-                toast_any("Android suspended");
-            }
-            android_phase_any("", -1.0, "");
-            refresh_android_now();
         });
-    }));
+    });
+    sysg.on_android_old_remove(|| {
+        toast_any("Removing the old Android");
+        std::thread::spawn(|| {
+            let ok = sys::helper(&["android-old", "remove"]);
+            toast_any(if ok { "The old Android is gone" } else { "Could not remove it" });
+            let _ = slint::invoke_from_event_loop(|| {
+                if let Some(ui) = ui_handle() {
+                    ui.global::<Sys>().invoke_android_old_check();
+                }
+            });
+        });
+    });
 
     // Shell
     let shell = ui.global::<Shell>();
@@ -3620,7 +3492,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 None => g.set_has_app_shot(false),
             }
         }
-        // Android apps open through the compositor (ctl_wl): container, session, window
         if id.as_str() == "phone" {
             s.missed = 0;
             push_apps(&ui, &s);
@@ -3659,13 +3530,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Outside app (the browser: Cheip Web)
         #[cfg(feature = "native")]
         if s.live {
-            if android {
-                // Android's AudioFlinger needs hw:0,0 exclusively: a paused
-                // shell player keeps the PCM open and freezes the app
-                ui.global::<crate::Audio>().invoke_stop();
-                crate::ctl_files::stop_audio(&ui, &mut s);
-            }
-            crate::ctl_wl::open(&ui, id.as_str(), android);
+            crate::ctl_wl::open(&ui, id.as_str());
         } else {
             g.set_wl_app(false);
         }
@@ -3729,7 +3594,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             if n.app_id == "novagram" {
                 crate::ctl_novagram::open_note(&ui, n.id);
             }
-            if n.app_id == "store" && n.app == "App updates" {
+            if n.app_id == "store" && n.app == tr("App updates") {
                 ui.global::<crate::StoreG>().set_tab(0);
                 ui.global::<crate::StoreG>().set_updates_open(true);
             }
@@ -4079,11 +3944,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             drop(s);
             #[cfg(feature = "native")]
             crate::ctl_store::uninstall_linux(id.as_str());
-        } else if s.live {
-            // the real removal runs in the background with its own feedback
-            drop(s);
-            #[cfg(feature = "native")]
-            crate::ctl_store::uninstall_android(id.as_str());
         } else {
             remove_demo_android(&id);
             s.store.data.app_order.retain(|o| o != id.as_str());
@@ -4122,6 +3982,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
     });
     shell.on_unlock(with!(ui, st, |ui, _s| {
+        ui.global::<Shell>().set_controls_open(false);
         ui.global::<Shell>().set_screen(ScreenId::Home);
         if ui.global::<Sys>().get_snd_lock() && ui.global::<Sys>().get_ringer() == 0 {
             play_system(crate::feedback::Sound::Unlock, 0.4);
@@ -4148,12 +4009,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Closing from the recent apps ends the app and frees its memory
         #[cfg(feature = "native")]
         if s.live {
-            if s.recents.iter().any(|r| r.id == id.as_str() && r.android) {
-                let last = !s.recents.iter().any(|r| r.android && r.id != id.as_str());
-                crate::ctl_wl::stop_android_apps(vec![id.to_string()], last);
-            } else {
-                crate::ctl_wl::kill_app(id.as_str());
-            }
+            crate::ctl_wl::kill_app(id.as_str());
         }
         s.recents.retain(|r| r.id != id.as_str());
         SHOTS.with(|m| m.borrow_mut().remove(id.as_str()));
@@ -4173,11 +4029,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         #[cfg(feature = "native")]
         if s.live {
-            let android: Vec<String> = s.recents.iter().filter(|r| r.android).map(|r| r.id.clone()).collect();
-            if !android.is_empty() {
-                crate::ctl_wl::stop_android_apps(android, true);
-            }
-            for r in s.recents.iter().filter(|r| !r.android) {
+            for r in s.recents.iter() {
                 crate::ctl_wl::kill_app(&r.id);
             }
         }
@@ -4382,6 +4234,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_settings::wire(ui, &st);
     crate::ctl_files::wire_apk(ui, &st);
     crate::ctl_style::wire(ui, &st);
+    crate::ctl_tiles::wire(ui);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
     crate::ctl_share::wire(ui, &st);
@@ -4452,7 +4305,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let timeout = s.store.data.prefs.get("screen_timeout").and_then(|v| v.parse().ok()).unwrap_or(1);
         ui.global::<Sys>().set_screen_timeout(timeout);
         if s.store.data.prefs.get("noanim").map(|v| v == "1").unwrap_or(false) {
-            set_lite_pref(ui, true);
+            set_reduce_animations(ui, true);
         }
         ui.global::<Style>().set_labels(s.store.data.prefs.get("labels").map(|v| v == "1").unwrap_or(false));
         // Battery Saver as the system left it (it survives a reboot)
@@ -4528,7 +4381,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if let Some(b) = pf("brightness") {
             sysg.set_brightness(b);
             if s.live {
-                sys::set_brightness(b);
+                sys_set_brightness(b);
             }
         }
         let saved: Vec<(String, bool)> = ["dnd", "bt", "dati", "airplane", "gps"]
@@ -4569,10 +4422,28 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
             }
             // Sound output follows the Bluetooth headphones: they reconnect on
-            // their own once trusted, so check every 15 s (bluetoothctl is cheap)
-            std::thread::spawn(|| loop {
-                sys::audio_route();
-                std::thread::sleep(std::time::Duration::from_secs(15));
+            // their own once trusted, so check every 15 s (bluetoothctl is
+            // cheap), and at once when a link comes or goes (read from /sys).
+            // What already plays is moved to headphones that just connected
+            std::thread::spawn(|| {
+                let mut on_bt = sys::bt_route();
+                loop {
+                    sys::audio_route();
+                    let now = sys::bt_route();
+                    if now && !on_bt {
+                        let _ = slint::invoke_from_event_loop(crate::ctl_audio::follow_headphones);
+                    }
+                    on_bt = now;
+                    let linked = sys::bt_links();
+                    for _ in 0..5 {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                        if sys::bt_links() != linked {
+                            // the audio profile comes up a moment after the link
+                            std::thread::sleep(std::time::Duration::from_secs(3));
+                            break;
+                        }
+                    }
+                }
             });
         }
         let _ = size; // display size option removed: the default scale stays
@@ -4728,4 +4599,21 @@ pub fn clip_copied(t: &str) {
             ui.global::<Kbd>().set_clips(slint::ModelRc::new(slint::VecModel::from(v)));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_on_for_a_notification() {
+        // no notification, or a touch after it: the chosen time
+        assert_eq!(screen_limit(60, None, 100), 60);
+        assert_eq!(screen_limit(60, Some(90), 100), 60);
+        assert_eq!(screen_limit(0, Some(90), 100), 0);
+        // untouched since: a few seconds, also when the screen never goes off
+        assert_eq!(screen_limit(60, Some(100), 100), BRIEF_SECS);
+        assert_eq!(screen_limit(0, Some(100), 100), BRIEF_SECS);
+        assert_eq!(screen_limit(5, Some(100), 100), 5);
+    }
 }

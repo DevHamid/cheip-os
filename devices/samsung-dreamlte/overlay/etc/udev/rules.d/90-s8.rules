@@ -3,3 +3,8 @@ SUBSYSTEM=="video4linux", GROUP="video", MODE="0660"
 SUBSYSTEM=="media", GROUP="video", MODE="0660"
 # the factory Wi-Fi address, before NetworkManager sees the interface
 ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan*", DRIVERS=="brcmfmac", RUN+="/usr/libexec/s8/s8-mac wifi %k"
+
+# UFS: let the storage and its link sleep after 1 s without requests. The kernel
+# leaves every logical unit always on, which keeps the link and its PHY running:
+# ~0.3 W with the screen off.
+ACTION=="add", SUBSYSTEM=="scsi", ENV{DEVTYPE}=="scsi_device", KERNELS=="11120000.ufs", ATTR{power/autosuspend_delay_ms}="1000", ATTR{power/control}="auto"

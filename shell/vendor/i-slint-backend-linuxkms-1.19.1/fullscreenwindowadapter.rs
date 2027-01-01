@@ -9,6 +9,7 @@ use std::rc::Rc;
 use i_slint_core::api::PhysicalSize as PhysicalWindowSize;
 use i_slint_core::cursor::{MouseCursorHandling, MouseCursorInner};
 use i_slint_core::graphics::Image;
+use i_slint_core::lengths::{LogicalRect, logical_size_from_api};
 use i_slint_core::platform::WindowEvent;
 use i_slint_core::renderer::DrawOutcome;
 use i_slint_core::slice::Slice;
@@ -130,6 +131,14 @@ impl FullscreenWindowAdapter {
     }
 
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
+        // Cheip OS: the display goes off and comes back with a frame, there is
+        // nothing to draw for in between
+        if crate::display::DISPLAY.needs_frame() {
+            self.redraw_requested.set(true);
+        }
+        if crate::display::DISPLAY.rests() {
+            return Ok(());
+        }
         // Cheip OS: frame rate cap. The redraw stays requested and a timer
         // wakes the loop when the frame may be drawn
         if self.redraw_requested.get() {
@@ -154,6 +163,10 @@ impl FullscreenWindowAdapter {
             if rotation != self.drawn_rotation.replace(rotation) {
                 let size = self.size().to_logical(self.window.scale_factor());
                 self.window.dispatch_event(WindowEvent::Resized { size });
+                // Cheip OS: a half turn keeps the size, so nothing else says the picture
+                // changed, and the software renderer draws only what did
+                let all = LogicalRect::from_size(logical_size_from_api(size));
+                self.renderer.as_core_renderer().mark_dirty_region(all.into());
             }
             let outcome = self.renderer.render_and_present(rotation)?;
             if !matches!(outcome, DrawOutcome::Success) {

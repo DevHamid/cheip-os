@@ -248,7 +248,7 @@ fn start_preview(ui: &AppWindow, s: &mut St) {
         }
         Err(e) => {
             eprintln!("camera: {e}");
-            ui.global::<Cam>().set_message(format!("Camera not ready: {e}").into());
+            ui.global::<Cam>().set_message(crate::i18n::trf("Camera not ready: %1", &[&e.to_string()]).into());
             s.retry_at = Some(Instant::now() + Duration::from_secs(3));
         }
     }

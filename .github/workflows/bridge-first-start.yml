@@ -1,0 +1,44 @@
+# How long an Android app's first start takes and where the time goes: full
+# compilation (what ART does by itself), lighter ones, and the boot image
+name: Bridge first start
+on:
+  push:
+    branches: ['round-*']
+    paths: [.github/workflows/bridge-first-start.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          A=aarch64 P=linux/arm64 W=
+          if docker run --rm --platform linux/arm/v7 alpine:edge true 2>/dev/null; then A=armv7 P=linux/arm/v7 W=linux32; fi
+          echo "on $A"
+          docker run --rm --platform $P -e A=$A -v "$PWD:/src:ro" alpine:edge $W sh -euc '
+            install -Dm644 /src/system/bridge/$A.list /usr/share/cheip/bridge/$A.list; mkdir -p /var/lib/cheip /var/log
+            apk add -q curl jq procps coreutils util-linux-misc
+            sh /src/system/cheip-helper bridge add || { tail -n 30 /var/log/cheip-bridge.txt; exit 1; }
+            echo "== in the package:"; apk info -qL art_standalone android-translation-layer | grep -E "\.(art|oat|vdex|odex|jar)$" | sed "s#^#/#" | xargs ls -la
+            E=/usr/bin/android-translation-layer
+            for p in org.fossify.gallery com.beemdevelopment.aegis org.schabi.newpipe; do
+              v=$(curl -fsS https://f-droid.org/api/v1/packages/$p | jq -r .suggestedVersionCode); curl -fsSL https://f-droid.org/repo/${p}_$v.apk -o /tmp/$p.apk
+            done
+            # one image for all the apps, where ART looks for the system one
+            mkdir -p /tmp/one/.local/share; HOME=/tmp/one $E --compile-only /tmp/com.beemdevelopment.aegis.apk > /tmp/one/log 2>&1
+            I=$(ls /tmp/one/.cache/art | head -n 1); D=/usr/lib/java/dex/art/oat/$I; mkdir -p $D
+            for f in /tmp/one/.cache/art/$I/*@oat@boot*; do cp $f $D/${f##*@oat@}; done
+            ls -la $D | head -n 40; du -sh $D; tar c $D | xz -T0 -3 | wc -c
+            for p in org.fossify.gallery com.beemdevelopment.aegis org.schabi.newpipe; do
+              for o in speed quicken verify; do
+                h=/tmp/h-$p-$o; mkdir -p $h/.local/share; X="-X -Xcompiler-option -X --compiler-filter=$o"
+                s=$(date +%s%N); HOME=$h taskset -c 0 $E --compile-only $X /tmp/$p.apk > $h/log 2>&1 && r=ok || r="code $?"
+                echo "== $p $o: $(( ($(date +%s%N) - s) / 1000000 )) ms on one core, $r, $(du -sm $h | cut -f1) MB, images made: $(grep -c GenerateImage $h/log || true)"
+                grep -E "dex2oat took|[Ii]mage.*(fail|mismatch|reject|stale|could not)" $h/log | cut -c1-260 | head -n 5
+                find $h -name "*@classes*" | xargs -r ls -la | awk "{print \$5,\$9}" | sed "s#/tmp/[^/]*/##" | head -n 8
+              done
+            done'

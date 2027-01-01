@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# lumia-cam: lets the interface know about the camera and the light of the Lumia 830.
+# Remove everything: /usr/local/lib/lumia-cam/undo.sh
+description="Lumia 830 camera entry"
+
+depend() {
+	need localmount
+	after udev udev-trigger
+	before cheip-shell lumia-cam
+}
+
+start() {
+	ebegin "Announcing the camera"
+	timeout 10 /usr/local/lib/lumia-cam/lumia-cam-early
+	eend 0
+}

@@ -1,0 +1,2 @@
+# Redmi 5A: notification LED while charging (red below 90 %, green from 90 %)
+SUBSYSTEM=="power_supply", KERNEL=="bq27426-0|bq256*", ACTION=="add|change", RUN+="/usr/libexec/cheip/riva-charge-led"

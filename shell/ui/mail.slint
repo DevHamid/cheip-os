@@ -17,7 +17,7 @@ component MailItem inherits Rectangle {
     border-bottom-left-radius: root.last ? 28px : 6px;
     border-bottom-right-radius: root.last ? 28px : 6px;
     background: ta.pressed ? Theme.container-highest : Theme.container-high;
-    animate background { duration: 120ms; }
+    animate background { duration: 120ms * Theme.pace; }
     Avatar { x: 14px; y: 16px; initial: root.m.initial; size: 44px; hue: root.hue; }
     wt := Text {
         x: root.width - self.width - 16px; y: 14px;
@@ -148,7 +148,7 @@ component MailCompose inherits Rectangle {
     TouchArea { }
     Rectangle {
         y: root.oy; height: root.height;
-        animate y { duration: 380ms; easing: Theme.decel; }
+        animate y { duration: 380ms * Theme.pace; easing: Theme.decel; }
         background: Theme.surface;
         StatusBar { y: 0; width: parent.width; }
         RoundButton {
@@ -259,7 +259,7 @@ export component MailApp inherits Rectangle {
     // reading: slides in from the right
     rd := Rectangle {
         x: MailG.reading ? 0px : root.width;
-        animate x { duration: MailG.reading ? 340ms : 220ms; easing: MailG.reading ? Theme.decel : Theme.accel; }
+        animate x { duration: MailG.reading ? 340ms * Theme.pace : 220ms * Theme.pace; easing: MailG.reading ? Theme.decel : Theme.accel; }
         visible: self.x < root.width;
         background: Theme.surface;
         TouchArea { }

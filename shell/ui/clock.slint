@@ -21,8 +21,8 @@ component AlarmCard inherits Rectangle {
     height: root.open ? 196px : 132px;
     border-radius: 28px;
     background: root.alarm.on ? Theme.primary-container.mix(Theme.container-high, 0.35) : Theme.container-high;
-    animate height { duration: 420ms; easing: spring(0.3); }
-    animate background { duration: 260ms; }
+    animate height { duration: 420ms * Theme.pace; easing: spring(0.3); }
+    animate background { duration: 260ms * Theme.pace; }
     clip: true;
     TouchArea { clicked => { root.open = !root.open; } }
     Text {
@@ -35,7 +35,7 @@ component AlarmCard inherits Rectangle {
         text: root.alarm.time;
         color: root.alarm.on ? Theme.on-primary-container : Theme.on-surface-variant;
         font-family: Theme.display; font-weight: 500; font-size: 58px;
-        animate color { duration: 260ms; }
+        animate color { duration: 260ms * Theme.pace; }
     }
     Text {
         x: 22px; y: 100px;
@@ -53,7 +53,7 @@ component AlarmCard inherits Rectangle {
             property <bool> sel: mod(floor(root.alarm.mask / pow(2, i)), 2) == 1;
             width: 34px; height: 34px; border-radius: 17px;
             background: sel ? Theme.primary : Theme.container-highest;
-            animate background { duration: 200ms; }
+            animate background { duration: 200ms * Theme.pace; }
             Text { text: d; color: sel ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
             TouchArea { clicked => { Clock.alarm-day(root.alarm.id, i); } }
         }
@@ -87,7 +87,7 @@ export component TimePicker inherits Rectangle {
             property <bool> sel: (i == 1) == root.picking-min;
             width: 104px; border-radius: 12px;
             background: sel ? Theme.primary-container : Theme.container-highest;
-            animate background { duration: 200ms; }
+            animate background { duration: 200ms * Theme.pace; }
             Text {
                 text: (f < 10 ? "0" : "") + f;
                 color: sel ? Theme.on-primary-container : Theme.on-surface;
@@ -116,7 +116,7 @@ export component TimePicker inherits Rectangle {
         Rectangle {
             x: dial.c + dial.rr * sin(dial.sel-pos * 30deg) - 22px; y: dial.c - dial.rr * cos(dial.sel-pos * 30deg) - 22px;
             width: 44px; height: 44px; border-radius: 22px; background: Theme.primary;
-            animate x, y { duration: 300ms; easing: spring(0.3); }
+            animate x, y { duration: 300ms * Theme.pace; easing: spring(0.3); }
         }
         // anello esterno
         for k[i] in 12: Rectangle {
@@ -195,7 +195,7 @@ component AlarmsTab inherits Rectangle {
         width: min(parent.width - 32px, parent.width > parent.height ? 620px : 480px); x: (parent.width - self.width) / 2;
         height: min(480px, parent.height - 24px);
         y: root.picking ? (parent.height - self.height) / 2 : parent.height + 20px;
-        animate y { duration: 480ms; easing: spring(0.3); }
+        animate y { duration: 480ms * Theme.pace; easing: spring(0.3); }
         cancel => { root.picking = false; }
         done => { root.picking = false; Clock.alarm-add(self.hour, self.minute, ""); }
     }
@@ -308,7 +308,7 @@ component Key inherits Rectangle {
     callback hit();
     border-radius: ta.pressed ? 18px : self.height / 2;
     background: root.tonal ? Theme.secondary-container : Theme.container-high;
-    animate border-radius { duration: 320ms; easing: spring(0.3); }
+    animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
     if root.glyph == "": Text { text: root.label; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
     if root.glyph != "": Icon { d: root.glyph; size: 26px; tint: Theme.on-secondary-container; }
     ta := TouchArea { clicked => { root.hit(); } }
@@ -372,13 +372,13 @@ component TimerTab inherits Rectangle {
             y: root.land ? (root.height - 96px) / 2 : parent.height - 120px; height: 96px; alignment: center; spacing: 16px;
             Rectangle {
                 width: 96px; border-radius: rta.pressed ? 20px : 48px; background: Theme.secondary-container;
-                animate border-radius { duration: 320ms; easing: spring(0.3); }
+                animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
                 Icon { d: Icons.replay; size: 32px; tint: Theme.on-secondary-container; }
                 rta := TouchArea { clicked => { Clock.timer-reset(); } }
             }
             Rectangle {
                 width: 136px; border-radius: pta.pressed ? 20px : 40px; background: Theme.primary;
-                animate border-radius { duration: 320ms; easing: spring(0.3); }
+                animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
                 Icon { d: Clock.timer-state == 1 ? Icons.pause-f : Icons.play-f; size: 36px; tint: Theme.on-primary; }
                 pta := TouchArea { clicked => { if (Clock.timer-state == 1) { Clock.timer-pause(); } else if (Clock.timer-state == 2) { Clock.timer-resume(); } else { Clock.timer-reset(); } } }
             }
@@ -423,13 +423,13 @@ component StopwatchTab inherits Rectangle {
         y: parent.height - (root.land ? 108px : 120px); height: 96px; alignment: center; spacing: 16px;
         Rectangle {
             width: 96px; border-radius: a.pressed ? 20px : 48px; background: Theme.secondary-container;
-            animate border-radius { duration: 320ms; easing: spring(0.3); }
+            animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
             Icon { d: Clock.sw-running ? Icons.flag-f : Icons.replay; size: 30px; tint: Theme.on-secondary-container; }
             a := TouchArea { clicked => { if (Clock.sw-running) { Clock.sw-lap(); } else { Clock.sw-reset(); } } }
         }
         Rectangle {
             width: Clock.sw-running ? 120px : 156px; border-radius: b.pressed ? 20px : (Clock.sw-running ? 28px : 48px); background: Theme.primary;
-            animate width, border-radius { duration: 420ms; easing: spring(0.3); }
+            animate width, border-radius { duration: 420ms * Theme.pace; easing: spring(0.3); }
             Icon { d: Clock.sw-running ? Icons.pause-f : Icons.play-f; size: 36px; tint: Theme.on-primary; }
             b := TouchArea { clicked => { Clock.sw-toggle(); } }
         }
@@ -548,7 +548,7 @@ export component AlarmOverlay inherits Rectangle {
     Rectangle {
         x: root.rx + (root.rw - root.stop-d) / 2; y: root.stop-cy - root.stop-d / 2; width: root.stop-d; height: root.stop-d;
         border-radius: st.pressed ? 44px : root.stop-d / 2; background: Theme.primary;
-        animate border-radius { duration: 320ms; easing: spring(0.3); }
+        animate border-radius { duration: 320ms * Theme.pace; easing: spring(0.3); }
         Text { text: @tr("Stop"); color: Theme.on-primary; font-family: Theme.display; font-size: 30px; font-weight: 500; }
         st := TouchArea { clicked => { Clock.ring-stop(); } }
     }

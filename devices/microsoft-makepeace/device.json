@@ -1,0 +1,14 @@
+{
+  "name": "Microsoft Lumia 640 XL",
+  "codename": "microsoft-makepeace",
+  "arch": "armv7",
+  "pmos_device": "qcom-msm8226",
+  "soc": "Qualcomm Snapdragon 400",
+  "ram_mb": 1024,
+  "status": "port",
+  "maintainer": "nildeveloper",
+  "works": ["display", "touch", "gpu", "usb"],
+  "missing": ["modem", "camera", "flashlight", "gps", "nfc", "suspend"],
+  "install": "lumia-sd",
+  "notes": "Makepeace port. Phone observations are from RM-1096 (MSM8926, BMA250E) on earlier builds. Other variants and the shared-image procedure need testing."
+}

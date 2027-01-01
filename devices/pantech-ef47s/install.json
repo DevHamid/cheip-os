@@ -1,0 +1,49 @@
+{
+  "_": "Install steps for the Pantech Sky Vega Racer 2 (IM-A830S / pantech-ef47s). lk2nd-msm8960 goes to the boot partition, Cheip OS goes to userdata. Stock modem and system partitions are kept intact and mounted read-only for firmware.",
+  "methods": {
+    "emmc": {
+      "name": {
+        "en": "Install to internal memory (userdata via lk2nd + USB)"
+      },
+      "summary": {
+        "en": "Replaces Android userdata. lk2nd in the boot partition boots Cheip OS from userdata while keeping stock modem and system partitions read-only for firmware."
+      },
+      "requirements": {
+        "en": [
+          "Pantech Sky Vega Racer 2 (IM-A830S / pantech-ef47s) with unlocked bootloader",
+          "Full backup of modem, modemst1, modemst2, rawdata, fsg, persist, recovery, and boot off the phone",
+          "A USB data cable with fastboot and adb/ssh on the computer"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Back up critical partitions first"
+          },
+          "body": {
+            "en": "From recovery (CWM/TWRP) or RAM-booted Linux, back up modem, modemst1, modemst2, rawdata, fsg, persist, recovery, and boot to your computer. Never overwrite modem, system, recovery, modemst1, modemst2, rawdata, fsg, persist, or aboot."
+          }
+        },
+        {
+          "title": {
+            "en": "Flash lk2nd to the boot partition"
+          },
+          "body": {
+            "en": "Test in RAM first with `fastboot boot lk2nd-pantech-ef47s.img`. Once the lk2nd menu appears and Volume keys work, flash it to boot with `fastboot flash boot lk2nd-pantech-ef47s.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the Cheip OS image to userdata"
+          },
+          "body": {
+            "en": "Decompress `cheip-os-pantech-ef47s.img.xz` and stream the raw image to the userdata partition (`/dev/mmcblk0p24` / `/dev/block/platform/msm_sdcc.1/by-name/userdata`) from recovery or RAM-booted Linux (`dd of=/dev/mmcblk0p24 bs=4M`), then reboot. lk2nd automatically loads Cheip OS via extlinux from userdata."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Restore your backed-up stock `boot.img` with `fastboot flash boot boot.img` and wipe/reformat `userdata` from recovery."
+      }
+    }
+  }
+}

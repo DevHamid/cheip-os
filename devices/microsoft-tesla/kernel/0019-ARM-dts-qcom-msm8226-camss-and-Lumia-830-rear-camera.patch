@@ -1,0 +1,179 @@
+Subject: [PATCH] ARM: dts: qcom: msm8226: camera subsystem; Lumia 830: rear camera
+
+The camera subsystem of MSM8226 has the blocks of MSM8916. On the Lumia 830 the
+IMX214 sits on CSIPHY0 with four lanes.
+
+Tested on a Lumia 830 (RM-984) with the same entries added to the finished device
+tree; this source gives identical entries when compiled.
+
+--- a/arch/arm/boot/dts/qcom/qcom-msm8226.dtsi
++++ b/arch/arm/boot/dts/qcom/qcom-msm8226.dtsi
+@@ -1395,8 +1395,92 @@
+ 			cci_i2c0: i2c-bus@0 {
+ 				reg = <0>;
+ 				clock-frequency = <400000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
++		camss: camss@fda00000 {
++			compatible = "qcom,msm8226-camss";
++			reg = <0xfda0ac00 0x200>,
++			      <0xfda00030 0x4>,
++			      <0xfda0b000 0x200>,
++			      <0xfda00038 0x4>,
++			      <0xfda08000 0x100>,
++			      <0xfda08400 0x100>,
++			      <0xfda0a000 0x500>,
++			      <0xfda00020 0x10>,
++			      <0xfda10000 0x1000>;
++			reg-names = "csiphy0",
++				    "csiphy0_clk_mux",
++				    "csiphy1",
++				    "csiphy1_clk_mux",
++				    "csid0",
++				    "csid1",
++				    "ispif",
++				    "csi_clk_mux",
++				    "vfe0";
++			interrupts = <GIC_SPI 78 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 79 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 51 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 52 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 55 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 57 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "csiphy0",
++					  "csiphy1",
++					  "csid0",
++					  "csid1",
++					  "ispif",
++					  "vfe0";
++			power-domains = <&mmcc CAMSS_VFE_GDSC>;
++			clocks = <&mmcc CAMSS_TOP_AHB_CLK>,
++				 <&mmcc CAMSS_ISPIF_AHB_CLK>,
++				 <&mmcc CAMSS_MICRO_AHB_CLK>,
++				 <&mmcc CAMSS_PHY0_CSI0PHYTIMER_CLK>,
++				 <&mmcc CAMSS_PHY1_CSI1PHYTIMER_CLK>,
++				 <&mmcc CAMSS_CSI0_AHB_CLK>,
++				 <&mmcc CAMSS_CSI0_CLK>,
++				 <&mmcc CAMSS_CSI0PHY_CLK>,
++				 <&mmcc CAMSS_CSI0PIX_CLK>,
++				 <&mmcc CAMSS_CSI0RDI_CLK>,
++				 <&mmcc CAMSS_CSI1_AHB_CLK>,
++				 <&mmcc CAMSS_CSI1_CLK>,
++				 <&mmcc CAMSS_CSI1PHY_CLK>,
++				 <&mmcc CAMSS_CSI1PIX_CLK>,
++				 <&mmcc CAMSS_CSI1RDI_CLK>,
++				 <&mmcc CAMSS_VFE_VFE0_CLK>,
++				 <&mmcc CAMSS_CSI_VFE0_CLK>,
++				 <&mmcc CAMSS_VFE_VFE_AHB_CLK>,
++				 <&mmcc CAMSS_VFE_VFE_AXI_CLK>;
++			clock-names = "top_ahb",
++				      "ispif_ahb",
++				      "ahb",
++				      "csiphy0_timer",
++				      "csiphy1_timer",
++				      "csi0_ahb",
++				      "csi0",
++				      "csi0_phy",
++				      "csi0_pix",
++				      "csi0_rdi",
++				      "csi1_ahb",
++				      "csi1",
++				      "csi1_phy",
++				      "csi1_pix",
++				      "csi1_rdi",
++				      "vfe0",
++				      "csi_vfe0",
++				      "vfe_ahb",
++				      "vfe_axi";
++
++			status = "disabled";
++
++			ports {
+ 				#address-cells = <1>;
+ 				#size-cells = <0>;
++
++				camss_port0: port@0 {
++					reg = <0>;
++				};
+ 			};
+ 		};
+ 
+--- a/arch/arm/boot/dts/qcom/qcom-msm8926-microsoft-tesla.dts
++++ b/arch/arm/boot/dts/qcom/qcom-msm8926-microsoft-tesla.dts
+@@ -56,6 +56,53 @@
+ 	status = "disabled";
+ };
+ 
++&camss {
++	vdda-supply = <&pm8226_l4>;
++
++	status = "okay";
++};
++
++&camss_port0 {
++	camss_rear: endpoint {
++		clock-lanes = <1>;
++		data-lanes = <0 2 3 4>;
++		remote-endpoint = <&rear_camera_out>;
++	};
++};
++
++&cci {
++	status = "okay";
++};
++
++/* The front camera answers at the same address: its driver, lumia-front, switches between them */
++&cci_i2c0 {
++	camera@10 {
++		compatible = "sony,imx214";
++		reg = <0x10>;
++
++		vdda-supply = <&pm8226_l19>;
++		vddd-supply = <&pm8226_l4>;
++		vdddo-supply = <&pm8226_lvs1>;
++
++		clocks = <&mmcc CAMSS_MCLK0_CLK>;
++		enable-gpios = <&tlmm 36 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-0 = <&cam_mclk0_default>;
++		pinctrl-names = "default";
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			rear_camera_out: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <600000000>;
++				remote-endpoint = <&camss_rear>;
++			};
++		};
++	};
++};
++
+ &gpio_keys {
+ 	key-camera-snapshot {
+ 		label = "Camera Snapshot";
+@@ -69,3 +116,19 @@
+ 		linux,code = <KEY_CAMERA_FOCUS>;
+ 	};
+ };
++
++&rpm_requests {
++	regulators {
++		pm8226_lvs1: lvs1 {
++		};
++	};
++};
++
++&tlmm {
++	cam_mclk0_default: cam-mclk0-default-state {
++		pins = "gpio26";
++		function = "cam_mclk0";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};

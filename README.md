@@ -40,7 +40,7 @@ Any phone or tablet whose bootloader can be unlocked can run it. It started on a
 
 - **A real Linux.** The mainline kernel instead of a vendor kernel frozen years ago, with updates that keep coming over Wi-Fi.
 - **Fast on 1 GB.** The home screen and the everyday apps are written in Rust and drawn on the GPU.
-- **Android and Linux apps.** One Store with three shelves: Android apps through Waydroid (Aurora Store, F-Droid, VLC, NewPipe) or, experimental, one by one with [Cheip Bridge](docs/CHEIP-BRIDGE.md), Linux apps (Tuba, Dialect, Console, Chess) and the system's own apps.
+- **Android and Linux apps.** One Store with three shelves: Android apps (F-Droid's, or an APK you have) each as one window of Cheip OS through [Cheip Bridge](docs/CHEIP-BRIDGE.md), with no second Android under them, Linux apps (Tuba, Dialect, Console, Chess) and the system's own apps.
 - **Yours.** Eleven wallpapers, four icon styles, light and dark, widgets you move like apps, a home grid of 4, 3 or 2 columns.
 - **Calm and private.** Detox turns the home quiet. No account, no ads, no analytics.
 

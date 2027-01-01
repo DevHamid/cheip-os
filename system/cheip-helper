@@ -3,14 +3,6 @@
 # Accetta solo i comandi elencati qui sotto, con argomenti fissi.
 set -eu
 
-# Android commands without Java: "cmd" talks to the services directly, where
-# "waydroid shell -- pm/am/settings" started Python and a Java process each
-# time (a second of CPU and 30 MB, felt as lag)
-acmd() {
-	t=$1; shift
-	timeout "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
-}
-
 # The graphics overclock lives in the device tree: patch the one in /boot
 # again (adds or removes the extra GPU step), used from the next start
 oc_dtb() {
@@ -104,7 +96,7 @@ case "${1:-}" in
 			done
 			# Cheip Bridge is built for the libraries of its day: when it is
 			# what holds the update back, it goes and the update comes first
-			if [ $ok = 0 ] && grep -q '^@cheip-bridge ' /etc/apk/repositories; then
+			if [ $ok = 0 ] && [ -x /usr/bin/android-translation-layer ]; then
 				echo "-- without Cheip Bridge" >> "$L"
 				"$0" bridge del
 				apk add -u $RF --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && ok=1
@@ -269,343 +261,29 @@ case "${1:-}" in
 			[ -w "$f" ] && echo "$2" > "$f" || true
 		done
 		;;
-	android)
+	android-old)
+		# What Android left as a second system (Waydroid, up to 0.6.48): its
+		# size in MB, and gone only when asked in Settings > Android apps
+		U=$(getent passwd 10000 | cut -d: -f6)
 		case "${2:-}" in
-			start)
-				# Graphics: the GPU (Adreno 305 through Mesa) by default since
-				# 0.6.13. With SwiftShader every frame was drawn by the CPU:
-				# minutes to start, apps barely moving. 0.5.2 broke on the GPU
-				# (graphics memory taken from the shell); the kernel now gives
-				# idle buffers back (0007). If Android does not finish starting
-				# on the GPU, it goes back to the CPU by itself (android-soft)
-				C=/var/lib/waydroid/waydroid.cfg
-				mkdir -p /var/lib/cheip
-				# 0.6.30: the GPU no longer runs out of memory (buffers that do
-				# not fit in the carveout come from CMA, kernel 0011), so an
-				# Android that fell back to the CPU gets one more try on the GPU.
-				# On the CPU apps showed their first screen and nothing more
-				if [ -e /var/lib/cheip/android-soft ] && [ ! -e /var/lib/cheip/android-gpu-retry1 ] && [ -e /sys/module/msm/parameters/vram_overflow ]; then
-					rm -f /var/lib/cheip/android-soft
-				fi
-				[ -e /sys/module/msm/parameters/vram_overflow ] && touch /var/lib/cheip/android-gpu-retry1
-				if [ -e /var/lib/cheip/android-soft ]; then GR=default; GL=swiftshader; else GR=gbm; GL=mesa; fi
-				if [ -f $C ] && ! grep -q "^ro.hardware.egl = $GL\$" $C; then
-					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-					sed -i '/^ro.hardware.gralloc/d; /^ro.hardware.egl/d; /^debug.hwui.renderer/d' $C
-					sed -i "/^\[properties\]/a ro.hardware.gralloc = $GR\nro.hardware.egl = $GL" $C
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# lighter Android: no window animations, no launcher wallpaper work
-				if [ -f $C ] && ! grep -q "^persist.sys.window_animation_scale" $C; then
-					sed -i '/^\[properties\]/a persist.sys.window_animation_scale = 0\npersist.sys.transition_animation_scale = 0.5\npersist.sys.animator_duration_scale = 0.5\ndalvik.vm.dex2oat-threads = 2\ndalvik.vm.image-dex2oat-threads = 2\npm.dexopt.first-boot = verify\npm.dexopt.boot = verify\npm.dexopt.install = quicken' $C
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# The container's device list has /dev/fuse only if it was there
-				# when it was written: with fuse as a module Android had no
-				# shared storage (#408)
-				modprobe fuse 2>/dev/null || true
-				if [ -f $C ] && [ -e /dev/fuse ] && [ -f /var/lib/waydroid/lxc/waydroid/config_nodes ] && ! grep -q dev/fuse /var/lib/waydroid/lxc/waydroid/config_nodes; then
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# Android Go settings: 1 GB phone. Less memory per app, fewer
-				# background services, so the shell is not starved (0.5.6: the
-				# shell restarted while Android booted). Phones with 3 GB or more
-				# keep Android's own limits, also those that got these (#394)
-				if [ "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)" -gt 2700000 ]; then
-					if [ -f $C ] && grep -q "^ro.config.low_ram = true" $C; then
-						sed -i '/^ro.config.low_ram = true$/d; /^dalvik.vm.heapgrowthlimit = 96m$/d; /^dalvik.vm.heapsize = 192m$/d; /^ro.lmk.critical_upgrade = true$/d' $C
-						waydroid upgrade --offline >/dev/null 2>&1
-					fi
-				elif [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
-					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-					sed -i '/^ro.config.low_ram/d; /^dalvik.vm.heapgrowthlimit/d; /^dalvik.vm.heapsize/d; /^ro.lmk.critical_upgrade/d' $C
-					sed -i '/^\[properties\]/a ro.config.low_ram = true\ndalvik.vm.heapgrowthlimit = 96m\ndalvik.vm.heapsize = 192m\nro.lmk.critical_upgrade = true' $C
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# Android's memory killer: in the container its per-app memory
-				# groups are missing ("Querying MemSoftLimit path failed"), so it
-				# never closed a background app and Android filled the phone.
-				# The kernel's memory pressure (PSI) and the free memory levels
-				# work without them, as on an Android Go phone (04/12)
-				if [ -f $C ] && ! grep -q "^ro.lmk.use_psi" $C; then
-					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-					sed -i '/^ro.lmk.use_psi/d; /^ro.lmk.use_minfree_levels/d; /^ro.lmk.low/d; /^ro.lmk.medium/d; /^ro.lmk.kill_heaviest_task/d' $C
-					sed -i '/^\[properties\]/a ro.lmk.use_psi = true\nro.lmk.use_minfree_levels = true\nro.lmk.low = 1001\nro.lmk.medium = 800\nro.lmk.kill_heaviest_task = true' $C
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# No boot animation: it never ends on a slow start and alone took
-				# 400 MB and a core (04/12: 15 minutes of bootanimation)
-				if [ -f $C ] && ! grep -q "^debug.sf.nobootanimation" $C; then
-					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-					sed -i '/^\[properties\]/a debug.sf.nobootanimation = 1' $C
-					waydroid upgrade --offline >/dev/null 2>&1
-				fi
-				# One set of folders for both: Android's Download, Pictures, Music
-				# and Documents are the Cheip OS ones (Files), mounted before the
-				# container starts (its data is bound with rbind, so they show
-				# inside). Android writes as group media_rw (1023)
-				W=$(sed -n 's/^lxc.mount.entry = \([^ ]*\) data none.*/\1/p' /var/lib/waydroid/lxc/waydroid/config* 2>/dev/null | head -n 1)
-				H=${W%/.local/share/waydroid/data}
-				if [ -n "$W" ] && [ -d "$W/media/0" ] && [ "$H" != "$W" ]; then
-					for pair in Download:Downloads Pictures:Pictures Music:Music Documents:Documents; do
-						a=${pair%%:*}; c=${pair#*:}
-						mountpoint -q "$W/media/0/$a" && continue
-						mkdir -p "$H/$c" "$W/media/0/$a"
-						# what Android already had there comes along once. The
-						# folder stays the user's: cp -a brings Android's owner
-						cp -an "$W/media/0/$a/." "$H/$c/" 2>/dev/null
-						chown "$(stat -c %u "$H"):1023" "$H/$c" && chmod 2775 "$H/$c"
-						mount --bind "$H/$c" "$W/media/0/$a"
-					done
-				fi
-				rc-service waydroid-container start
-				# Android below the shell: lower CPU priority for the container
-				# manager (lxc-start and all of Android are its children), so a
-				# start no longer freezes the screen (02/12: load 6 for 2 min)
-				for p in $(pgrep -f "waydroid.*container" 2>/dev/null) $(pidof lxc-start); do
-					renice -n 8 -p "$p" >/dev/null 2>&1
+			size)
+				t=0
+				for d in /var/lib/waydroid ${U:+"$U/.local/share/waydroid"}; do
+					[ -d "$d" ] && t=$((t + $(du -sxm "$d" 2>/dev/null | cut -f1 || echo 0)))
 				done
-				# if memory runs out, Android goes first, never the shell
-				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
-				# GPU start watched: not up in 10 minutes, back to the CPU
-				if [ ! -e /var/lib/cheip/android-soft ]; then
-					(
-						i=0
-						while [ $i -lt 120 ]; do
-							sleep 5; i=$((i+1))
-							[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] && exit 0
-						done
-						echo "$(date) android: no boot on the GPU, back to SwiftShader" >> /var/log/cheip-android.txt
-						touch /var/lib/cheip/android-soft
-						rc-service waydroid-container stop
-						"$0" android start
-					) >/dev/null 2>&1 &
+				echo "$t"
+				;;
+			remove)
+				# never with the old container still up: its folders are mounted
+				! grep -q '/waydroid' /proc/mounts || { echo "still in use: restart the phone first" >&2; exit 1; }
+				rm -rf --one-file-system /var/lib/waydroid
+				if [ -n "$U" ]; then
+					rm -rf --one-file-system "$U/.local/share/waydroid"
+					rm -f "$U"/.local/share/applications/waydroid.*.desktop "$U"/.local/share/applications/Waydroid.desktop
 				fi
+				rm -f /var/lib/cheip/android-*
 				;;
-			stop) rc-service waydroid-container stop ;;
-			setup)
-				# Android for the apps (LineageOS for Waydroid, ARM, no Google
-				# apps): download once in the background, log in /run for the
-				# progress shown in Settings. Apps open in their own windows
-				P=/run/cheip-android-setup
-				if [ -s $P.pid ] && kill -0 "$(cat $P.pid)" 2>/dev/null; then exit 0; fi
-				(
-					# Own downloader: waydroid's restarts from zero on a weak
-					# Wi-Fi and failed the vendor hash (01/12). wget -c resumes,
-					# each image is checked against the OTA sha256. waydroid init
-					# keeps the ones it finds in /etc/waydroid-extra/images; with
-					# -i alone it downloads its own again
-					: > $P.log
-					I=/var/lib/waydroid/images; C=/var/lib/waydroid/cache_http
-					mkdir -p $I $C /etc/waydroid-extra/images
-					# 64-bit phones got the 32-bit images first, then waydroid
-					# downloaded the right ones on top (#272)
-					case "$(uname -m)" in aarch64|arm64) A=waydroid_arm64 ;; *) A=waydroid_arm ;; esac
-					# as waydroid does: chips that cannot run 32-bit apps have their own
-					[ $A = waydroid_arm ] || python3 -c 'import ctypes; exit(ctypes.CDLL(None).personality(8) == -1)' || A=${A}_only
-					rc=0
-					for kind in system vendor; do
-						case $kind in
-							system) J=https://ota.waydro.id/system/lineage/$A/VANILLA.json ;;
-							vendor) J=https://ota.waydro.id/vendor/$A/MAINLINE.json ;;
-						esac
-						[ -s $I/$kind.img ] && [ -e $C/$kind.done ] && continue
-						set -- $(wget -qO- "$J" | python3 -c 'import json,sys; r=json.load(sys.stdin)["response"][0]; print(r["url"], r["id"])' 2>/dev/null)
-						U=${1:-}; H=${2:-}; F=$C/$kind.zip
-						[ -n "$U" ] || { echo "no OTA info for $kind" >> $P.log; rc=1; break; }
-						T=$(wget --spider -S "$U" 2>&1 | sed -n 's/.*Content-Length: *\([0-9]*\).*/\1/p' | tail -n 1)
-						ok=0
-						for t in 1 2 3 4 5 6 7 8 9 10; do
-							wget -q -c -T 30 -O $F "$U" &
-							w=$!
-							while kill -0 $w 2>/dev/null; do
-								n=$(stat -c %s $F 2>/dev/null || echo 0)
-								echo "[Downloading] $kind $((n / 1048576)) MB/$(( ${T:-0} / 1048576 )) MB" >> $P.log
-								sleep 3
-							done
-							[ "$(sha256sum $F | cut -d' ' -f1)" = "$H" ] && { ok=1; break; }
-							sleep 5
-						done
-						[ $ok = 1 ] || { echo "$kind download failed" >> $P.log; rc=1; break; }
-						echo "Unpacking $kind" >> $P.log
-						( cd $I && unzip -o $F >> $P.log 2>&1 ) && rm -f $F && ln -sf $I/$kind.img /etc/waydroid-extra/images/ && touch $C/$kind.done || { rc=1; break; }
-					done
-					modprobe fuse 2>/dev/null || true
-					if [ $rc = 0 ]; then
-						waydroid init -f -i $I >> $P.log 2>&1 || rc=$?
-					fi
-					if [ $rc = 0 ]; then
-						C=/var/lib/waydroid/waydroid.cfg
-						grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-						grep -q multi_windows $C || sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true' $C
-						grep -q "^ro.hardware.egl" $C || sed -i '/^\[properties\]/a ro.hardware.gralloc = gbm\nro.hardware.egl = mesa' $C
-						waydroid upgrade --offline >> $P.log 2>&1
-					fi
-					# on a line of its own: waydroid's progress lines end with \r
-					# and the shell never saw the end (#272)
-					printf '\ncheip-exit %s\n' "$rc" >> $P.log
-				) >/dev/null 2>&1 &
-				echo $! > $P.pid
-				;;
-			# Inside Android: these need root (waydroid shell), the shell runs as
-			# the user. 0.5.5 called them directly: they failed in silence and
-			# apps stayed on "Opening", removals on "Removing"
-			booted)
-				# lxc-attach directly: "waydroid shell" is Python and costs a
-				# second of CPU each time, polled every few seconds it lagged
-				# the whole phone while Android started
-				if [ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ]; then
-					# once per Android data, in the background: its own apps that
-					# Cheip OS does the job of (launcher, clock, gallery, contacts,
-					# camera...) and the services that only woke up at start and
-					# stayed in RAM (updater, backups, ads, themes...) are turned
-					# off, and at most 3 apps are kept cached. Tried on the
-					# Lumia 735 (05/12): Android with NewPipe open 110 MB lighter,
-					# but NewPipe then went to the background as soon as it
-					# opened. Off until that is understood: only with the file
-					# /var/lib/cheip/android-lean-test. Undo: pm enable <package>
-					if [ -e /var/lib/cheip/android-lean-test ] && [ ! -e /var/lib/cheip/android-lean1 ]; then
-						touch /var/lib/cheip/android-lean1
-						( A="lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/sh -c"
-						  for p in com.android.deskclock org.lineageos.etar com.android.contacts com.android.gallery3d org.lineageos.eleven org.lineageos.aperture org.lineageos.jelly org.lineageos.recorder com.android.printspooler com.android.bips com.android.egg com.android.wallpaper.livepicker com.android.dreams.basic com.android.dreams.phototable com.android.backupconfirm com.android.sharedstoragebackup com.android.emergency org.lineageos.profiles com.android.htmlviewer com.android.bookmarkprovider org.lineageos.waydroidupdater com.android.statementservice org.calyxos.backup.contacts com.android.onetimeinitializer com.android.dynsystem com.android.managedprovisioning com.android.calculator2 com.android.cameraextensions com.android.companiondevicemanager com.android.printservice.recommendation com.android.ondevicepersonalization.services com.android.adservices.api com.android.nearby.halfsheet com.android.hotspot2.osulogin com.android.customization.themes com.android.providers.calendar com.android.mms.service com.android.se com.android.wallpaperbackup org.lineageos.lineageparts com.android.smspush com.android.simappdialog com.android.carrierdefaultapp com.android.vpndialogs com.android.providers.blockednumber com.android.calllogbackup com.android.providers.userdictionary; do
-							timeout 30 $A "pm disable-user --user 0 $p" >/dev/null 2>&1
-						  done
-						  timeout 30 $A "device_config put activity_manager max_cached_processes 3; am kill-all" >/dev/null 2>&1
-						  echo "$(date) android: lean, its unused apps off" >> /var/log/cheip-android.txt ) &
-					fi
-					true
-				else
-					false
-				fi ;;
-			ime)
-				# Android's own keyboard opens by itself on a text field (Waydroid
-				# reports a hardware keyboard, so Android hid it)
-				acmd 30 settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1; true ;;
-			unfreeze)
-				# lxc directly: "waydroid container unfreeze" went through the
-				# container manager and on 0.6.13 left Android frozen, so every
-				# app open and install waited forever (log of 03/12)
-				if [ "$(lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null)" = FROZEN ]; then
-					lxc-unfreeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1 || waydroid container unfreeze >/dev/null 2>&1
-				fi
-				true ;;
-			freeze)
-				# Screen off: Android sleeps instead of shutting down. Its
-				# memory can go to swap, and it is back in a second (a cold
-				# start takes two to three minutes on this phone)
-				# lxc directly, like unfreeze: the waydroid command is a Python
-				# program that took a core for seconds every time (05/12)
-				lxc-freeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1 || waydroid container freeze >/dev/null 2>&1
-				# no Android app open (the shell says "reclaim"): its memory
-				# goes to the compressed swap in RAM, in the background and at
-				# low priority. Only zram: with no swap file there is nothing
-				# slow to read back when an app opens again
-				if [ "${3:-}" = reclaim ] && ! grep -q "^/var/cheip-swap " /proc/swaps; then
-					CG=$(sed -n 's/^0:://p' /proc/$(pgrep -x system_server | head -n 1)/cgroup 2>/dev/null)
-					[ -n "$CG" ] && [ -w "/sys/fs/cgroup$CG/memory.reclaim" ] && \
-						( nice -n 19 sh -c "echo 600M > /sys/fs/cgroup$CG/memory.reclaim" 2>/dev/null & )
-				fi
-				# Its memory is not pushed to swap by hand any more (0.6.26
-				# did): with the swap file on the microSD, opening Android
-				# again took minutes. The kernel swaps only what it must
-				true ;;
-			pkgs)
-				acmd 20 package list packages --show-versioncode -3 2>/dev/null | tr -d '\r' ;;
-			du)
-				# Settings > Storage: "kilobytes package" for each Android app on
-				# disk (APK, data, its media folder). Works with Android stopped
-				H=$(awk -F: '$3==10000{print $6}' /etc/passwd); D="$H/.local/share/waydroid/data"
-				[ -d "$D/data" ] || exit 0
-				for d in "$D"/data/*/; do
-					p=$(basename "$d")
-					k=$(du -sk "$d" "$D"/app/*/"$p"-* "$D"/app/"$p"-* "$D/media/0/Android/data/$p" 2>/dev/null | awk '{t+=$1} END {print t+0}')
-					echo "$k $p"
-				done ;;
-			slim)
-				# Once per Android: the system apps nobody uses here are turned
-				# off (each idle one kept 20-40 MB and woke up the CPU; 02/12
-				# Android filled the 738 MB and the phone swapped for minutes)
-				F=/var/lib/waydroid/.cheip-slim-2
-				[ -e $F ] && exit 0
-				# no "not responding" dialogs: on this phone a slow system app
-				# raised one that took the touch away from the app on screen,
-				# and the dialog itself is not shown (04/12, NewPipe)
-				acmd 15 settings put global hide_error_dialogs 1 >/dev/null 2>&1
-				for p in org.lineageos.updater org.lineageos.recorder org.lineageos.eleven \
-					org.lineageos.etar org.lineageos.jelly org.lineageos.snap org.lineageos.aperture \
-					org.lineageos.audiofx com.android.musicfx com.android.printspooler com.android.bips \
-					com.android.bookmarkprovider com.android.calllogbackup com.android.dreams.basic \
-					com.android.dreams.phototable com.android.egg com.android.wallpaper.livepicker \
-					com.android.wallpaperbackup com.android.traceur com.android.gallery3d \
-					com.android.messaging com.android.dialer com.android.emergency com.android.nfc \
-					com.android.stk com.android.cellbroadcastreceiver com.android.cellbroadcastreceiver.module \
-					com.android.calendar com.android.deskclock com.android.camera2 \
-					com.android.quicksearchbox com.android.email com.android.exchange \
-					com.android.providers.partnerbookmarks com.android.smspush com.android.mms.service; do
-					acmd 15 package disable-user --user 0 "$p" >/dev/null 2>&1
-				done
-				touch $F ;;
-			perms|perm)
-				# What an Android app may use, for Settings > Apps: read from
-				# Android itself and changed there (it has to be running)
-				case "${3:-}" in
-					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
-				esac
-				names() {
-					case "$1" in
-						cam) echo "android.permission.CAMERA" ;;
-						mic) echo "android.permission.RECORD_AUDIO" ;;
-						loc) echo "android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION" ;;
-						contacts) echo "android.permission.READ_CONTACTS android.permission.WRITE_CONTACTS" ;;
-						notif) echo "android.permission.POST_NOTIFICATIONS" ;;
-						files) echo "android.permission.READ_EXTERNAL_STORAGE android.permission.WRITE_EXTERNAL_STORAGE android.permission.READ_MEDIA_IMAGES android.permission.READ_MEDIA_VIDEO android.permission.READ_MEDIA_AUDIO" ;;
-						phone) echo "android.permission.READ_PHONE_STATE android.permission.CALL_PHONE" ;;
-						sms) echo "android.permission.READ_SMS android.permission.SEND_SMS android.permission.RECEIVE_SMS" ;;
-					esac
-				}
-				if [ "$2" = perms ]; then
-					# "req KEY" for what the app asks for, "on KEY" for what it has
-					d=$(timeout 20 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/dumpsys package "$3" 2>/dev/null) || exit 1
-					[ -n "$d" ] || exit 1
-					for k in cam mic loc contacts notif files phone sms; do
-						for n in $(names $k); do
-							if echo "$d" | grep -q "^ *$n\b"; then echo "req $k"; break; fi
-						done
-						for n in $(names $k); do
-							if echo "$d" | grep -q "$n: granted=true"; then echo "on $k"; break; fi
-						done
-					done
-				else
-					ns=$(names "${4:-}"); [ -n "$ns" ] || { echo "bad permission" >&2; exit 2; }
-					case "${5:-}" in on) act=grant ;; off) act=revoke ;; *) echo "uso: android perm PKG KEY on|off" >&2; exit 2 ;; esac
-					ok=1
-					for n in $ns; do
-						acmd 15 package $act "$3" "$n" >/dev/null 2>&1 && ok=0
-					done
-					exit $ok
-				fi
-				;;
-			share)
-				# Text or a link to an Android app, as Android's own share menu
-				# does: a SEND intent for that package. No shell in between,
-				# the text is one argument
-				case "${3:-}" in
-					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
-				esac
-				[ -n "${4:-}" ] || { echo "nothing to share" >&2; exit 2; }
-				acmd 20 activity start-activity -a android.intent.action.SEND -t text/plain -f 0x10000000 --es android.intent.extra.TEXT "$4" -p "$3" >/dev/null 2>&1
-				;;
-			has|uninstall|force-stop)
-				case "${3:-}" in
-					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
-				esac
-				case "$2" in
-					has) acmd 15 package path "$3" 2>/dev/null | grep -q '^package:' ;;
-					uninstall) acmd 60 package uninstall "$3" 2>&1 | grep -q Success ;;
-					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
-				esac
-				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop|perms|perm|share" >&2; exit 2 ;;
+			*) echo "uso: android-old size|remove" >&2; exit 2 ;;
 		esac
 		;;
 	browser)
@@ -679,29 +357,58 @@ case "${1:-}" in
 		esac
 		;;
 	bridge)
-		# Cheip Bridge: Android Translation Layer from Alpine's testing
-		# repository, under a tag: nothing else ever comes from there
+		# Cheip Bridge's engine (packaging/bridge): our own packages, each
+		# with the checksum this build was tested with. They are not in the
+		# update folder: 60 MB only who opens Android apps needs
 		F=/etc/apk/repositories
 		L=/var/log/cheip-bridge.txt
+		B=/usr/share/cheip/bridge/$(apk --print-arch).list
+		C=/var/cache/cheip-bridge
 		echo "== $(date) bridge ${2:-}" >> $L
 		case "${2:-}" in
 			add)
-				T=$(sed -n 's#^\(https*://[^ ]*\)/edge/\(main\|community\)/*$#\1/edge/testing#p' $F | head -n 1)
-				[ -n "$T" ] || { echo "this system is not on Alpine edge" >&2; exit 1; }
-				grep -q '^@cheip-bridge ' $F || echo "@cheip-bridge $T" >> $F
-				for try in 1 2 3; do
-					apk update >> $L 2>&1
-					nice -n 10 apk add android-translation-layer@cheip-bridge >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && exit 0
-					sleep 5
-				done
-				# nothing half done stays in the way of an update
-				apk del android-translation-layer >> $L 2>&1
+				[ -s "$B" ] || { echo "no Android engine for this processor yet" >&2; exit 1; }
+				# the one of before 0.6.49 came from Alpine's testing
 				sed -i '/^@cheip-bridge /d' $F
+				rm -rf $C && mkdir -p $C
+				ok=1
+				# the Android base, compiled once and shared: without it each
+				# app made its own, half a minute and 68 MB at its first start
+				bridge_base() {
+					rm -rf /usr/lib/java/dex/art/oat
+					for t in $C/*.tar.xz; do
+						[ -f "$t" ] || continue
+						mkdir -p /usr/lib/java/dex/art/oat && unxz -c "$t" 2>>$L | tar -x -C /usr/lib/java/dex/art/oat >> $L 2>&1 || { echo "no base, apps make their own" >> $L; rm -rf /usr/lib/java/dex/art/oat; }
+					done
+					return 0
+				}
+				while read -r sum name size; do
+					case "$name" in ''|*[!A-Za-z0-9._+-]*) ok=0; break ;; esac
+					for try in 1 2 3; do
+						wget -q -T 30 -O "$C/$name" "https://github.com/cheipstudio-cmyk/cheip-os/releases/download/bridge-engine/$name" 2>>$L
+						echo "$sum  $C/$name" | sha256sum -c >/dev/null 2>&1 && break
+						rm -f "$C/$name"; sleep 3
+					done
+					[ -f "$C/$name" ] || { echo "$name did not come" >> $L; ok=0; break; }
+				done < "$B"
+				if [ $ok = 1 ]; then
+					for try in 1 2 3; do
+						# untrusted for apk only: every file was just checked
+						# against the list this signed build brought
+						nice -n 10 apk add --allow-untrusted $C/*.apk >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && bridge_base && { cp "$B" /var/lib/cheip/bridge.list; rm -rf $C; exit 0; }
+						apk update >> $L 2>&1
+						sleep 5
+					done
+				fi
+				rm -rf $C
+				# nothing half done stays in the way of an update
+				[ -x /usr/bin/android-translation-layer ] || apk del android-translation-layer >> $L 2>&1
 				exit 1
 				;;
 			del)
-				apk del android-translation-layer >> $L 2>&1
+				apk del android-translation-layer art_standalone bionic_translation libopensles-standalone >> $L 2>&1
 				sed -i '/^@cheip-bridge /d' $F
+				rm -rf /var/lib/cheip/bridge.list /usr/lib/java/dex/art/oat
 				;;
 			*) echo "uso: bridge add|del" >&2; exit 2 ;;
 		esac
@@ -735,8 +442,9 @@ case "${1:-}" in
 		# silence and the switch went back off
 		case "${2:-}" in
 			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1
-				# the name chosen in Settings > About
-				[ -s /var/lib/cheip/devname ] && timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 ;;
+				# the name in Settings > About, chosen or not (BlueZ's own is "BlueZ 5.88")
+				n=$(head -n 1 /var/lib/cheip/devname 2>/dev/null || true)
+				timeout 6 bluetoothctl system-alias "${n:-${3:-Cheip phone}}" >/dev/null 2>&1 ;;
 			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
@@ -744,9 +452,9 @@ case "${1:-}" in
 	btctl)
 		# BlueZ as root: the shell's user is not allowed to scan or pair over
 		# D-Bus, so "Pair new device" found nothing (03/12). Only bluetoothctl
-		# with the arguments the shell passes
+		# with the arguments the shell passes. timeout: BlueZ may never answer
 		shift
-		exec bluetoothctl "$@"
+		exec timeout 45 bluetoothctl "$@"
 		;;
 	modem)
 		# reprobe: ModemManager looks at the modem again (a SIM put in
@@ -765,28 +473,57 @@ case "${1:-}" in
 				mkdir -p "$D"; chmod 755 "$D"
 				touch "$D/wanted"
 				if [ -f "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; then exit 0; fi
+				# a receiver that wants more help than this (the time, the
+				# orbits): its device ships its own part, for the same files
+				if [ -x /usr/libexec/cheip/cheip-gps ]; then
+					/usr/libexec/cheip/cheip-gps </dev/null >/dev/null 2>&1 &
+					echo $! > "$D/pid"
+					exit 0
+				fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
-				[ -n "$Q" ] && command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
+				# Modems that expose QMI over QRTR only (sdm660/sdm670/
+				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0.
+				# Over QRTR a client lives in the process that made it,
+				# so the CID of --loc-start means nothing to the next
+				# qmicli unless qmi-proxy holds it. Without qmi-proxy
+				# in the image -p cannot even start ("Couldn't spawn
+				# the qmi-proxy"): then directly
+				P=-p
+				[ -n "$Q" ] || { Q=qrtr://0; [ -x /usr/libexec/qmi-proxy ] || P=; }
+				command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
 				(
-					if timeout 15 qmicli -p -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
-						timeout 15 qmicli -p -d "$Q" --dms-set-operating-mode=low-power >/dev/null 2>&1
+					if timeout 15 qmicli $P -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
+						timeout 15 qmicli $P -d "$Q" --dms-set-operating-mode=low-power >/dev/null 2>&1
 					fi
 					# a modem that finds no satellites in low power: its
 					# device's package puts this file (Lumia 930)
 					if [ -e /usr/share/cheip/gps-online ]; then
-						timeout 15 qmicli -p -d "$Q" --dms-set-operating-mode=online >/dev/null 2>&1
+						timeout 15 qmicli $P -d "$Q" --dms-set-operating-mode=online >/dev/null 2>&1
 						sleep 2
 					fi
-					CID=$(timeout 15 qmicli -p -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
+					# the engine starts with only 'debug' NMEA traces,
+					# so GGA/RMC never arrived for the shell: turn on the
+					# sentences it reads
+					timeout 15 qmicli $P -d "$Q" --loc-set-nmea-types='gga|rmc|gsv|gsa|vtg' >/dev/null 2>&1
+					# the proxy closes QRTR, and forgets the CID, as soon as
+					# no qmicli is connected: one stays open from before
+					# --loc-start until the reading ends
+					if [ "$P$Q" = -pqrtr://0 ]; then
+						qmicli -p -d "$Q" --loc-follow-nmea >/dev/null 2>&1 &
+						HOLD=$!
+						trap 'kill $HOLD 2>/dev/null' EXIT
+						sleep 2
+					fi
+					CID=$(timeout 15 qmicli $P -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
 					[ -n "$CID" ] || exit 1
 					echo "$CID" > "$D/cid"
-					qmicli -p -d "$Q" --loc-follow-nmea --client-cid="$CID" --client-no-release-cid 2>/dev/null | while read -r line; do
+					qmicli $P -d "$Q" --loc-follow-nmea --client-cid="$CID" --client-no-release-cid 2>/dev/null | while read -r line; do
 						case "$line" in
 							*GGA,*|*RMC,*) printf '%s\n' "$line" > "$D/nmea.new"; mv "$D/nmea.new" "$D/nmea"; chmod 644 "$D/nmea" ;;
 						esac
 						# nobody asked for 3 minutes: stop
 						if [ -n "$(find "$D/wanted" -mmin +3 2>/dev/null)" ]; then
-							timeout 15 qmicli -p -d "$Q" --loc-stop --client-cid="$CID" >/dev/null 2>&1
+							timeout 15 qmicli $P -d "$Q" --loc-stop --client-cid="$CID" >/dev/null 2>&1
 							pkill -f -- "--client-cid=$CID" 2>/dev/null
 							break
 						fi
@@ -812,7 +549,7 @@ case "${1:-}" in
 		# Marker files the shell keeps in /var/lib/cheip (it is a normal user,
 		# the folder is root's). Only these names
 		case "${3:-}" in
-			android-warm|oc-crashed|oc-gpu-crashed|remote-on) ;;
+			oc-crashed|oc-gpu-crashed|remote-on) ;;
 			pkg-tried-*) case "${3#pkg-tried-}" in ''|*[!a-z0-9_-]*) echo "flag: name not allowed" >&2; exit 2 ;; esac ;;
 			*) echo "flag: name not allowed" >&2; exit 2 ;;
 		esac
@@ -933,6 +670,38 @@ case "${1:-}" in
 		printf '%s\n' "$n" > /var/lib/cheip/devname
 		# Bluetooth: now if it is on, and at every power on (see bluetooth on)
 		timeout 6 bluetoothctl system-alias "$n" >/dev/null 2>&1
+		;;
+	charge-limit)
+		# Battery protection (Settings > Battery): the level where the kernel
+		# stops charging, 100 = no limit. The kernel forgets it at power off:
+		# saved here, "apply" sets it again at the next start
+		F=/var/lib/cheip/charge-limit
+		v=${2:-}
+		if [ "$v" = apply ]; then [ -s $F ] || exit 0; v=$(cat $F); fi
+		case "$v" in 80|85|90|95|100) ;; *) echo "uso: charge-limit 80|85|90|95|100|apply" >&2; exit 2 ;; esac
+		# every power supply that carries the attribute, whichever driver it is
+		ok=1; found=0; seen=
+		for f in /sys/class/power_supply/*/charge_control_end_threshold; do
+			[ -e "$f" ] || continue
+			seen="$seen $f"; found=1
+			echo "$v" > "$f" || ok=0
+		done
+		[ $found = 1 ] || { echo "no charge_control_end_threshold" >&2; exit 1; }
+		[ $ok = 1 ] || exit 1
+		mkdir -p /var/lib/cheip; echo "$v" > $F
+		;;
+	lumia)
+		# The Lumias of the 735's family: the modem (SIM, calls, data) and the
+		# sleep with the screen off. Both off until switched on in Settings,
+		# both from the next start
+		tr '\0' ' ' < /proc/device-tree/compatible | grep -qE 'qcom,msm8[29]26' || { echo "not a Lumia of this family" >&2; exit 2; }
+		mkdir -p /var/lib/cheip
+		case "${2:-} ${3:-}" in
+			"modem on") rm -f /var/lib/cheip/modem-starting; touch /var/lib/cheip/modem-on ;;
+			"modem off") rm -f /var/lib/cheip/modem-on ;;
+			"sleep on"|"sleep off") /usr/libexec/cheip/cheip-lumia-sleep "$3" ;;
+			*) echo "uso: lumia modem|sleep on|off" >&2; exit 2 ;;
+		esac
 		;;
 	deepsleep)
 		# CPU deep sleep (device tree, from the next start), armed for a test
@@ -1287,13 +1056,11 @@ PY
 			reboot) how=reboot ;;
 			*) echo "uso: power off|reboot" >&2; exit 2 ;;
 		esac
-		# Fast: the services' own stop took 10-15 s (Android's Python, the
-		# modem, the network one by one). Android goes down at once, every
-		# process gets a second to save, then the disks are written and
+		# Fast: the services' own stop took 10-15 s (the modem,
+		# the network one by one). Every process gets a second to save, then the disks are written and
 		# made read-only before the power goes: nothing is lost
 		setsid sh -c "
 			sync
-			lxc-stop -P /var/lib/waydroid/lxc -n waydroid -k >/dev/null 2>&1
 			# the modem off cleanly before the power goes (it may be writing
 			# its settings through rmtfs)
 			for r in /sys/class/remoteproc/remoteproc*; do
@@ -1307,8 +1074,24 @@ PY
 			$how -f
 		" >/dev/null 2>&1 &
 		;;
+	data-up)
+		# Mobile data: apply the modem's already-attached default bearer to
+		# the data netdev. NetworkManager activates the gsm connection, but
+		# this modem refuses a new WDS start with "cm error: no-service"
+		# while it is attached, so NM gets no IP config. The device helper
+		# (installed as /usr/libexec/cheip/data-up) reads the current WDS
+		# settings over QMI and puts the address + default route on the
+		# netdev. No-op where the helper is not installed (devices without
+		# it never call this).
+		if [ -x /usr/libexec/cheip/data-up ]; then
+			/usr/libexec/cheip/data-up "${2:-up}"
+		else
+			echo "data-up: no data-up helper on this device" >&2
+			exit 2
+		fi
+		;;
 	*)
-		echo "uso: cheip-helper update | governor <nome> | android start|stop" >&2
+		echo "uso: cheip-helper update | governor <nome>" >&2
 		exit 2
 		;;
 esac

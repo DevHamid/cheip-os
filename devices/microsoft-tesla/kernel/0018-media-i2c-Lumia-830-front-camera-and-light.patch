@@ -1,0 +1,850 @@
+Subject: [PATCH] media: i2c: Lumia 830 front camera, light, and an early entry
+
+lumia-front: 1296x736 raw sensor on CSIPHY1. The analogue start values are not part
+of the driver, it asks for the file lumia830/front.bin and works without it.
+lumia-flash: steady light of the camera LED (no full-power flash).
+lumia-camhint: stands in for the rear camera until the real driver is loaded.
+
+Tested on a Lumia 830 (RM-984), with the start values from the file: 28 to 30
+pictures a second. Not tested without the file.
+
+--- a/drivers/media/i2c/lumia-front.c
++++ b/drivers/media/i2c/lumia-front.c
+@@ -0,0 +1,444 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Front camera of the Nokia Lumia 830: a small raw sensor (1296x736, one data lane) with the
++ * standard SMIA++ registers. It has the same bus address as the rear sensor, so only one of
++ * the two may be out of reset at a time. It is not in the device tree: the supplies are looked
++ * up at the rear sensor, clock, pins and reset line are named here, and the camera system
++ * (qcom-camss, with cheip_camss_add_sensor()) takes it in while running.
++ */
++#include <linux/clk.h>
++#include <linux/clk-provider.h>
++#include <linux/delay.h>
++#include <linux/firmware.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio/machine.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/pinctrl/consumer.h>
++#include <linux/pinctrl/machine.h>
++#include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
++#include <linux/regulator/consumer.h>
++#include <media/v4l2-ctrls.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-subdev.h>
++
++#include "lumia-front-regs.h"
++
++#define NAME "lumia-front"
++#define MCLK1 78		/* CAMSS_MCLK1_CLK of the multimedia clock controller */
++
++int cheip_camss_add_sensor(struct v4l2_subdev *sd, unsigned int phy, unsigned int lanes);
++void cheip_camss_remove_sensor(struct v4l2_subdev *sd, unsigned int phy);
++
++static unsigned int xclk = FRONT_XCLK;
++module_param(xclk, uint, 0444);
++static unsigned int raw;	/* tests: the registers were already written by hand */
++module_param(raw, uint, 0644);
++static unsigned int link = FRONT_LINK_HZ / 1000;	/* kHz */
++module_param(link, uint, 0444);
++
++static struct front {
++	struct platform_device *pdev;
++	struct device *rear;
++	struct i2c_adapter *bus;
++	struct clk *clk;
++	struct gpio_desc *reset;
++	struct regulator_bulk_data supply[3];
++	struct v4l2_subdev sd;
++	struct media_pad pad;
++	struct v4l2_ctrl_handler ctrls;
++	struct v4l2_ctrl *exposure, *gain, *hflip, *vflip;
++	bool on, added;
++	const struct firmware *maker;	/* the maker's analogue settings: register (2), value (1) */
++} front;
++
++static s64 link_freq[1];
++
++static int write_regs(struct front *f, u16 reg, u32 val, int len)
++{
++	u8 b[6] = { reg >> 8, reg };
++	struct i2c_msg m = { .addr = 0x10, .len = 2 + len, .buf = b };
++	int i, rc;
++
++	for (i = 0; i < len; i++)
++		b[2 + i] = val >> (8 * (len - 1 - i));
++	rc = i2c_transfer(f->bus, &m, 1);
++	if (rc == 1)
++		return 0;
++	dev_err(&f->pdev->dev, "register %04x: %d\n", reg, rc);
++	return rc < 0 ? rc : -EIO;
++}
++
++static int table(struct front *f, const struct front_reg *t)
++{
++	int rc = 0;
++
++	for (; t->reg && !rc; t++)
++		rc = write_regs(f, t->reg, t->val, 1);
++	return rc;
++}
++
++/* Not part of this driver: lumia-cam-import takes them from the phone's own Windows */
++static int maker_settings(struct front *f)
++{
++	size_t i;
++	int rc = 0;
++
++	for (i = 0; f->maker && i + 3 <= f->maker->size && !rc; i += 3)
++		rc = write_regs(f, f->maker->data[i] << 8 | f->maker->data[i + 1], f->maker->data[i + 2], 1);
++	return rc;
++}
++
++/* ---- power ---- */
++static int rear_off(struct front *f)	/* it may just be going to sleep: wait a little */
++{
++	int i;
++
++	for (i = 0; i < 50; i++) {
++		if (pm_runtime_status_suspended(f->rear))
++			return 0;
++		msleep(20);
++	}
++	dev_err(&f->pdev->dev, "the rear camera is on\n");
++	return -EBUSY;
++}
++
++static int front_resume(struct device *dev)
++{
++	struct front *f = &front;
++	int rc;
++
++	rc = regulator_bulk_enable(ARRAY_SIZE(f->supply), f->supply);
++	if (rc)
++		return rc;
++	usleep_range(2000, 3000);
++	rc = clk_prepare_enable(f->clk);
++	if (rc) {
++		regulator_bulk_disable(ARRAY_SIZE(f->supply), f->supply);
++		return rc;
++	}
++	usleep_range(1000, 2000);
++	gpiod_set_value_cansleep(f->reset, 1);
++	usleep_range(15000, 16000);
++	return 0;
++}
++
++static int front_suspend(struct device *dev)
++{
++	struct front *f = &front;
++
++	gpiod_set_value_cansleep(f->reset, 0);
++	usleep_range(1000, 2000);
++	clk_disable_unprepare(f->clk);
++	regulator_bulk_disable(ARRAY_SIZE(f->supply), f->supply);
++	return 0;
++}
++
++static const struct dev_pm_ops front_pm = { SET_RUNTIME_PM_OPS(front_suspend, front_resume, NULL) };
++
++/* ---- controls ---- */
++static int front_ctrl(struct v4l2_ctrl *c)
++{
++	struct front *f = &front;
++	struct device *dev = &f->pdev->dev;
++	int rc = 0;
++
++	if (raw || pm_runtime_get_if_in_use(dev) <= 0)
++		return 0;
++	switch (c->id) {
++	case V4L2_CID_EXPOSURE:
++		/* longer than a picture: the picture gets longer */
++		rc = write_regs(f, 0x0104, 1, 1);
++		if (!rc)
++			rc = write_regs(f, 0x0340, max_t(u32, FRONT_LINES, c->val + FRONT_MARGIN), 2);
++		if (!rc)
++			rc = write_regs(f, 0x0202, c->val, 2);
++		if (!rc)
++			rc = write_regs(f, 0x0204, f->gain->cur.val, 2);
++		if (!rc)
++			rc = write_regs(f, 0x0104, 0, 1);
++		break;
++	case V4L2_CID_ANALOGUE_GAIN:
++		rc = write_regs(f, 0x0204, c->val, 2);
++		break;
++	case V4L2_CID_HFLIP:	/* a cluster: both at once */
++		rc = write_regs(f, 0x0101, f->hflip->val | f->vflip->val << 1, 1);
++		break;
++	case V4L2_CID_TEST_PATTERN:
++		rc = write_regs(f, 0x0600, c->val, 2);
++		break;
++	}
++	pm_runtime_put(dev);
++	return rc;
++}
++
++static const struct v4l2_ctrl_ops ctrl_ops = { .s_ctrl = front_ctrl };
++static const char * const patterns[] = { "Disabled", "Solid", "Colour bars", "Fading bars", "PN9" };
++
++static int controls(struct front *f)
++{
++	struct v4l2_ctrl_handler *h = &f->ctrls;
++	struct v4l2_ctrl *c;
++
++	link_freq[0] = link * 1000LL;
++	v4l2_ctrl_handler_init(h, 8);
++	c = v4l2_ctrl_new_int_menu(h, NULL, V4L2_CID_LINK_FREQ, 0, 0, link_freq);
++	if (c)
++		c->flags |= V4L2_CTRL_FLAG_READ_ONLY;
++	v4l2_ctrl_new_std(h, NULL, V4L2_CID_PIXEL_RATE, 1, INT_MAX, 1, div_u64(link_freq[0] * 2, 10));
++	f->exposure = v4l2_ctrl_new_std(h, &ctrl_ops, V4L2_CID_EXPOSURE, 1, 6000, 1, 511);
++	f->gain = v4l2_ctrl_new_std(h, &ctrl_ops, V4L2_CID_ANALOGUE_GAIN, FRONT_GAIN_MIN, FRONT_GAIN_MAX, 1, FRONT_GAIN_MIN);
++	v4l2_ctrl_new_std_menu_items(h, &ctrl_ops, V4L2_CID_TEST_PATTERN, ARRAY_SIZE(patterns) - 1, 0, 0, patterns);
++	/* These also move the colours by one row or column; whoever sets them knows that. The format
++	 * keeps its name, because the parts behind compare it and do not care about the order. */
++	f->hflip = v4l2_ctrl_new_std(h, &ctrl_ops, V4L2_CID_HFLIP, 0, 1, 1, 0);
++	f->vflip = v4l2_ctrl_new_std(h, &ctrl_ops, V4L2_CID_VFLIP, 0, 1, 1, 0);
++	f->sd.ctrl_handler = h;
++	if (!h->error)
++		v4l2_ctrl_cluster(2, &f->hflip);
++	return h->error;
++}
++
++/* ---- the one picture size ---- */
++static int front_code(struct v4l2_subdev *s, struct v4l2_subdev_state *st, struct v4l2_subdev_mbus_code_enum *c)
++{
++	if (c->index)
++		return -EINVAL;
++	c->code = FRONT_CODE;
++	return 0;
++}
++
++static int front_size(struct v4l2_subdev *s, struct v4l2_subdev_state *st, struct v4l2_subdev_frame_size_enum *z)
++{
++	if (z->index || z->code != FRONT_CODE)
++		return -EINVAL;
++	z->min_width = z->max_width = FRONT_W;
++	z->min_height = z->max_height = FRONT_H;
++	return 0;
++}
++
++static int front_format(struct v4l2_subdev *s, struct v4l2_subdev_state *st, struct v4l2_subdev_format *m)
++{
++	m->format = (struct v4l2_mbus_framefmt) {
++		.width = FRONT_W, .height = FRONT_H, .code = FRONT_CODE,
++		.field = V4L2_FIELD_NONE, .colorspace = V4L2_COLORSPACE_RAW,
++	};
++	return 0;
++}
++
++static int front_stream(struct v4l2_subdev *s, int on)
++{
++	struct front *f = &front;
++	struct device *dev = &f->pdev->dev;
++	int rc;
++
++	if (!on) {
++		write_regs(f, 0x0100, 0, 1);
++		pm_runtime_put_sync(dev);
++		return 0;
++	}
++	rc = rear_off(f);
++	if (!rc)
++		rc = pm_runtime_resume_and_get(dev);
++	if (rc)
++		return rc;
++	if (!raw) {
++		rc = write_regs(f, 0x0103, 1, 1);
++		usleep_range(10000, 11000);
++		if (!rc)
++			rc = maker_settings(f);
++		if (!rc)
++			rc = table(f, front_start);
++		if (!rc)
++			rc = v4l2_ctrl_handler_setup(&f->ctrls);
++	}
++	if (!rc)
++		rc = write_regs(f, 0x0100, 1, 1);
++	if (rc)
++		pm_runtime_put_sync(dev);
++	return rc;
++}
++
++static const struct v4l2_subdev_pad_ops pad_ops = {
++	.enum_mbus_code = front_code, .enum_frame_size = front_size,
++	.get_fmt = front_format, .set_fmt = front_format,
++};
++static const struct v4l2_subdev_video_ops video_ops = { .s_stream = front_stream };
++static const struct v4l2_subdev_ops ops = { .video = &video_ops, .pad = &pad_ops };
++static const struct media_entity_operations entity_ops = { .link_validate = v4l2_subdev_link_validate };
++
++/* ---- start ---- */
++static const struct pinctrl_map pins[] = {
++	PIN_MAP_MUX_GROUP(NAME, PINCTRL_STATE_DEFAULT, "fd510000.pinctrl", "gpio27", "cam_mclk1"),
++};
++static struct gpiod_lookup_table lines = {
++	.dev_id = NAME,
++	.table = { GPIO_LOOKUP("fd510000.pinctrl", 35, "reset", GPIO_ACTIVE_HIGH), { } },
++};
++
++static int front_probe(struct platform_device *pdev)
++{
++	static const char * const names[] = { "vdda", "vddd", "vdddo" };
++	struct front *f = &front;
++	struct device *dev = &pdev->dev;
++	struct device_node *sensor, *mmcc, *parent;
++	struct of_phandle_args arg = { .args_count = 1, .args = { MCLK1 } };
++	struct i2c_client *client;
++	int i, rc;
++
++	f->pdev = pdev;
++	sensor = of_find_compatible_node(NULL, NULL, "sony,imx214");
++	if (!sensor)
++		return -ENODEV;
++	parent = of_get_parent(sensor);
++	f->bus = of_get_i2c_adapter_by_node(parent);
++	of_node_put(parent);
++	client = of_find_i2c_device_by_node(sensor);
++	mmcc = of_parse_phandle(sensor, "clocks", 0);
++	of_node_put(sensor);
++	rc = -EPROBE_DEFER;
++	if (!f->bus || !client || !mmcc)
++		goto fail;
++	f->rear = &client->dev;
++
++	arg.np = mmcc;
++	f->clk = of_clk_get_from_provider(&arg);
++	rc = PTR_ERR_OR_ZERO(f->clk);
++	if (rc) {
++		f->clk = NULL;
++		goto fail;
++	}
++	rc = clk_set_rate(f->clk, xclk);
++	if (rc)
++		goto fail;
++	f->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	rc = PTR_ERR_OR_ZERO(f->reset);
++	if (rc)
++		goto fail;
++	for (i = 0; i < ARRAY_SIZE(names); i++)
++		f->supply[i].supply = names[i];
++	rc = regulator_bulk_get(f->rear, ARRAY_SIZE(f->supply), f->supply);
++	if (rc)
++		goto fail;
++
++	pm_runtime_enable(dev);
++	rc = rear_off(f);
++	if (!rc)
++		rc = pm_runtime_resume_and_get(dev);
++	if (rc)
++		goto off;
++	{
++		u8 reg[2] = { 0, 0x16 }, id[4] = {};
++		struct i2c_msg m[2] = {
++			{ .addr = 0x10, .len = 2, .buf = reg }, { .addr = 0x10, .flags = I2C_M_RD, .len = 4, .buf = id },
++		};
++
++		rc = i2c_transfer(f->bus, m, 2);
++		dev_info(dev, "sensor %*ph (%d), clock %lu Hz\n", 4, id, rc, clk_get_rate(f->clk));
++		rc = rc == 2 ? 0 : -ENODEV;
++	}
++	pm_runtime_put_sync(dev);
++	if (rc)
++		goto off;
++
++	v4l2_subdev_init(&f->sd, &ops);
++	f->sd.dev = dev;
++	f->sd.owner = THIS_MODULE;
++	f->sd.flags = V4L2_SUBDEV_FL_HAS_DEVNODE;
++	strscpy(f->sd.name, NAME, sizeof(f->sd.name));
++	f->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
++	f->sd.entity.ops = &entity_ops;
++	f->pad.flags = MEDIA_PAD_FL_SOURCE;
++	rc = controls(f);
++	if (!rc)
++		rc = media_entity_pads_init(&f->sd.entity, 1, &f->pad);
++	if (!rc)
++		rc = cheip_camss_add_sensor(&f->sd, 1, FRONT_LANES);
++	if (!rc) {
++		f->added = true;
++		if (firmware_request_nowarn(&f->maker, "lumia830/front.bin", dev)) {
++			f->maker = NULL;
++			dev_info(dev, "no lumia830/front.bin: the sensor's own start values\n");
++		}
++		of_node_put(mmcc);
++		return 0;
++	}
++	v4l2_ctrl_handler_free(&f->ctrls);
++off:
++	pm_runtime_disable(dev);
++	regulator_bulk_free(ARRAY_SIZE(f->supply), f->supply);
++fail:
++	if (f->clk)
++		clk_put(f->clk);
++	of_node_put(mmcc);
++	if (client)
++		put_device(&client->dev);
++	if (f->bus)
++		i2c_put_adapter(f->bus);
++	return rc;
++}
++
++static void front_remove(struct platform_device *pdev)
++{
++	struct front *f = &front;
++
++	if (!f->added)
++		return;
++	cheip_camss_remove_sensor(&f->sd, 1);
++	release_firmware(f->maker);
++	f->maker = NULL;
++	media_entity_cleanup(&f->sd.entity);
++	v4l2_ctrl_handler_free(&f->ctrls);
++	pm_runtime_disable(&pdev->dev);
++	regulator_bulk_free(ARRAY_SIZE(f->supply), f->supply);
++	clk_put(f->clk);
++	put_device(f->rear);
++	i2c_put_adapter(f->bus);
++}
++
++static struct platform_driver driver = {
++	.probe = front_probe, .remove = front_remove,
++	.driver = { .name = NAME, .pm = &front_pm },
++};
++static struct platform_device *device;
++
++static int __init front_init(void)
++{
++	int rc = pinctrl_register_mappings(pins, ARRAY_SIZE(pins));
++
++	if (rc)
++		return rc;
++	gpiod_add_lookup_table(&lines);
++	device = platform_device_register_simple(NAME, PLATFORM_DEVID_NONE, NULL, 0);
++	rc = PTR_ERR_OR_ZERO(device);
++	if (!rc) {
++		rc = platform_driver_register(&driver);
++		if (!rc && !front.added) {
++			rc = -ENODEV;
++			platform_driver_unregister(&driver);
++		}
++		if (rc)
++			platform_device_unregister(device);
++	}
++	if (rc) {
++		gpiod_remove_lookup_table(&lines);
++		pinctrl_unregister_mappings(pins);
++	}
++	return rc;
++}
++
++static void __exit front_exit(void)
++{
++	platform_driver_unregister(&driver);
++	platform_device_unregister(device);
++	gpiod_remove_lookup_table(&lines);
++	pinctrl_unregister_mappings(pins);
++}
++module_init(front_init);
++module_exit(front_exit);
++
++MODULE_DESCRIPTION("Nokia Lumia 830 front camera");
++MODULE_FIRMWARE("lumia830/front.bin");
++MODULE_LICENSE("GPL");
+--- a/drivers/media/i2c/lumia-front-regs.h
++++ b/drivers/media/i2c/lumia-front-regs.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/* Standard SMIA++ registers; the sensor's own limits (0x1000 .. 0x1fff) say what fits. The clock
++ * inside: 19.2 MHz / 4 x 166 = 796.8 MHz, which is one bit each on the data lane, and a tenth of
++ * it pixels per second. 1560 pixel times a line, 1702 lines: 30 pictures per second. */
++struct front_reg { u16 reg; u8 val; };
++#define FRONT_W 1296
++#define FRONT_H 736
++#define FRONT_CODE MEDIA_BUS_FMT_SGRBG10_1X10
++#define FRONT_LANES 1
++#define FRONT_XCLK 19200000
++#define FRONT_LINK_HZ 398400000LL
++#define FRONT_LINES 1702
++#define FRONT_MARGIN 8
++#define FRONT_GAIN_MIN 32	/* 32 = 1 */
++#define FRONT_GAIN_MAX 512
++#define TWO(r, v) { (r), (v) >> 8 }, { (r) + 1, (v) & 255 }
++static const struct front_reg front_start[] = {
++	/* the way out: CSI-2, one lane, 10 bits */
++	{ 0x0111, 0x02 }, { 0x0112, 0x0a }, { 0x0113, 0x0a }, { 0x0114, 0x00 }, { 0x0115, 0x30 },
++	/* clocks */
++	TWO(0x0300, 10), TWO(0x0302, 1), TWO(0x0304, 4), TWO(0x0306, 166), TWO(0x0308, 10), TWO(0x030a, 1),
++	/* the whole picture */
++	TWO(0x0340, FRONT_LINES), TWO(0x0342, 1560),
++	TWO(0x0344, 0), TWO(0x0346, 0), TWO(0x0348, FRONT_W - 1), TWO(0x034a, FRONT_H - 1), TWO(0x034c, FRONT_W), TWO(0x034e, FRONT_H),
++	{ 0 }
++};
+--- a/drivers/media/i2c/lumia-flash.c
++++ b/drivers/media/i2c/lumia-flash.c
+@@ -0,0 +1,232 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Steady light of the Nokia Lumia 830 (RM-984) camera LED.
++ *
++ * The LED hangs on a separate chip at address 0x30 of the camera's CCI bus; GPIO 62 wakes it.
++ * Only the steady "assist" light is offered, at the low current this phone uses for it.
++ * The short full-power flash and its cool-down rules are deliberately not implemented.
++ * The bus gets its power together with the image sensor, so the sensor is kept powered (not
++ * running) while the light is on. Both are only looked up then and may come and go in between.
++ */
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/gpio/machine.h>
++#include <linux/i2c.h>
++#include <linux/leds.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
++
++#define CHIP		0x30
++#define CHIP_ID		0x15	/* register 0 */
++#define REG_CURRENT	0x03
++#define REG_MODE	0x06
++#define REG_FAULT	0x07
++#define MODE_OFF	0x03
++
++struct lumia_flash {
++	struct device *dev;
++	struct gpio_desc *enable;
++	struct i2c_client *sensor;	/* these two are held only while the light is on */
++	struct i2c_adapter *bus;
++	struct led_classdev led;
++};
++
++static int chip_read(struct i2c_adapter *bus, u8 reg)
++{
++	u8 value;
++	struct i2c_msg m[] = {
++		{ .addr = CHIP, .len = 1, .buf = &reg },
++		{ .addr = CHIP, .flags = I2C_M_RD, .len = 1, .buf = &value },
++	};
++	int rc = i2c_transfer(bus, m, 2);
++
++	return rc == 2 ? value : rc < 0 ? rc : -EIO;
++}
++
++static int chip_write(struct i2c_adapter *bus, const u8 *data, int len)
++{
++	struct i2c_msg m = { .addr = CHIP, .len = len, .buf = (u8 *)data };
++	int rc = i2c_transfer(bus, &m, 1);
++
++	return rc == 1 ? 0 : rc < 0 ? rc : -EIO;
++}
++
++static void bus_put(struct lumia_flash *f)
++{
++	i2c_put_adapter(f->bus);
++	f->bus = NULL;
++	pm_runtime_put(&f->sensor->dev);
++	put_device(&f->sensor->dev);
++	f->sensor = NULL;
++}
++
++static int bus_get(struct lumia_flash *f)
++{
++	struct device_node *node = of_find_compatible_node(NULL, NULL, "sony,imx214");
++	int rc;
++
++	f->sensor = of_find_i2c_device_by_node(node);
++	of_node_put(node);
++	if (!f->sensor)
++		return -ENODEV;
++	/* fails while the sensor has no driver yet */
++	rc = pm_runtime_resume_and_get(&f->sensor->dev);
++	if (!rc) {
++		f->bus = i2c_get_adapter(f->sensor->adapter->nr);
++		if (f->bus)
++			return 0;
++		pm_runtime_put(&f->sensor->dev);
++		rc = -ENODEV;
++	}
++	put_device(&f->sensor->dev);
++	f->sensor = NULL;
++	return rc;
++}
++
++static int light_off(struct lumia_flash *f)
++{
++	static const u8 off[] = { REG_MODE, MODE_OFF };
++	int rc;
++
++	if (!f->bus)
++		return 0;
++	rc = chip_write(f->bus, off, sizeof(off));
++	gpiod_set_value_cansleep(f->enable, 0);	/* off, whatever the bus said */
++	bus_put(f);
++	return rc;
++}
++
++static int light_on(struct lumia_flash *f)
++{
++	/* registers 2 to 6: currents, options, timer, mode */
++	static const u8 assist[] = { 0x02, 0x30, 0x09, 0x00, 0x00, 0x06 };
++	static const u8 start[] = { REG_CURRENT, 0 };
++	int rc;
++
++	if (f->bus)
++		return 0;
++	rc = bus_get(f);
++	if (rc)
++		return rc;
++	gpiod_set_value_cansleep(f->enable, 1);
++	usleep_range(1000, 2000);
++	rc = chip_read(f->bus, 0);
++	if (rc != CHIP_ID) {
++		/* not the chip these settings are for: write nothing at all */
++		gpiod_set_value_cansleep(f->enable, 0);
++		bus_put(f);
++		return rc < 0 ? rc : -ENODEV;
++	}
++	rc = chip_write(f->bus, start, sizeof(start));
++	chip_read(f->bus, REG_FAULT);	/* reading clears old faults */
++	if (!rc)
++		rc = chip_write(f->bus, assist, sizeof(assist));
++	if (rc)
++		light_off(f);
++	return rc;
++}
++
++static int light_set(struct led_classdev *led, enum led_brightness value)
++{
++	struct lumia_flash *f = container_of(led, struct lumia_flash, led);
++	int rc = value ? light_on(f) : light_off(f);
++
++	if (rc)
++		dev_err(f->dev, "light %s: %d\n", value ? "on" : "off", rc);
++	return rc;
++}
++
++static ssize_t faults_show(struct device *dev, struct device_attribute *a, char *buf)
++{
++	struct led_classdev *led = dev_get_drvdata(dev);
++	struct lumia_flash *f = container_of(led, struct lumia_flash, led);
++	int v;
++
++	mutex_lock(&led->led_access);
++	v = f->bus ? chip_read(f->bus, REG_FAULT) : 0;
++	mutex_unlock(&led->led_access);
++	return v < 0 ? v : sysfs_emit(buf, "0x%02x\n", v);
++}
++static DEVICE_ATTR_RO(faults);
++static struct attribute *light_attrs[] = { &dev_attr_faults.attr, NULL };
++ATTRIBUTE_GROUPS(light);
++
++static int lumia_flash_probe(struct platform_device *pdev)
++{
++	struct lumia_flash *f = devm_kzalloc(&pdev->dev, sizeof(*f), GFP_KERNEL);
++
++	if (!f)
++		return -ENOMEM;
++	f->dev = &pdev->dev;
++	f->enable = devm_gpiod_get(f->dev, "enable", GPIOD_OUT_LOW);
++	if (IS_ERR(f->enable))
++		return dev_err_probe(f->dev, PTR_ERR(f->enable), "wake pin\n");
++	f->led.name = "white:flash";
++	f->led.max_brightness = 1;
++	f->led.brightness_set_blocking = light_set;
++	f->led.groups = light_groups;
++	f->led.flags = LED_CORE_SUSPENDRESUME;
++	platform_set_drvdata(pdev, f);
++	return led_classdev_register(f->dev, &f->led);
++}
++
++static void lumia_flash_remove(struct platform_device *pdev)
++{
++	struct lumia_flash *f = platform_get_drvdata(pdev);
++
++	led_classdev_unregister(&f->led);	/* also switches it off */
++	light_off(f);
++}
++
++static void lumia_flash_shutdown(struct platform_device *pdev)
++{
++	struct lumia_flash *f = platform_get_drvdata(pdev);
++
++	mutex_lock(&f->led.led_access);
++	light_off(f);
++	mutex_unlock(&f->led.led_access);
++}
++
++static struct platform_driver lumia_flash_driver = {
++	.driver = { .name = "lumia-flash" },
++	.probe = lumia_flash_probe,
++	.remove = lumia_flash_remove,
++	.shutdown = lumia_flash_shutdown,
++};
++
++static struct gpiod_lookup_table pins = {
++	.dev_id = "lumia-flash",
++	.table = {
++		GPIO_LOOKUP("fd510000.pinctrl", 62, "enable", GPIO_ACTIVE_HIGH),
++		{ }
++	},
++};
++static struct platform_device *device;
++
++static int __init lumia_flash_init(void)
++{
++	int rc;
++
++	if (!of_machine_is_compatible("microsoft,tesla"))
++		return -ENODEV;
++	gpiod_add_lookup_table(&pins);
++	device = platform_create_bundle(&lumia_flash_driver, lumia_flash_probe, NULL, 0, NULL, 0);
++	rc = PTR_ERR_OR_ZERO(device);
++	if (rc)
++		gpiod_remove_lookup_table(&pins);
++	return rc;
++}
++
++static void __exit lumia_flash_exit(void)
++{
++	platform_device_unregister(device);
++	platform_driver_unregister(&lumia_flash_driver);
++	gpiod_remove_lookup_table(&pins);
++}
++module_init(lumia_flash_init);
++module_exit(lumia_flash_exit);
++
++MODULE_DESCRIPTION("Nokia Lumia 830 camera light");
++MODULE_LICENSE("GPL");
+--- a/drivers/media/i2c/lumia-camhint.c
++++ b/drivers/media/i2c/lumia-camhint.c
+@@ -0,0 +1,102 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Cheip's interface lists the cameras once, when it starts. On the Lumia 830 the real camera
++ * can only start later, after the sound. Until then this stands in for its entry: same device
++ * tree node, same picture size, nothing behind it. It touches no hardware and is taken out
++ * again before the real sensor driver is loaded.
++ */
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-subdev.h>
++
++#ifndef HINT
++#define HINT "lumia-camhint"
++#endif
++
++static struct platform_device *device;
++static struct device_node *sensor;
++static struct v4l2_device v4l2;
++static struct v4l2_subdev sd;
++static struct media_pad pad = { .flags = MEDIA_PAD_FL_SOURCE };
++
++static int hint_code(struct v4l2_subdev *s, struct v4l2_subdev_state *st,
++		     struct v4l2_subdev_mbus_code_enum *c)
++{
++	if (c->index)
++		return -EINVAL;
++	c->code = MEDIA_BUS_FMT_SRGGB10_1X10;
++	return 0;
++}
++
++static int hint_size(struct v4l2_subdev *s, struct v4l2_subdev_state *st,
++		     struct v4l2_subdev_frame_size_enum *f)
++{
++	if (f->index || f->code != MEDIA_BUS_FMT_SRGGB10_1X10)
++		return -EINVAL;
++	f->min_width = f->max_width = 1440;
++	f->min_height = f->max_height = 1920;
++	return 0;
++}
++
++static const struct v4l2_subdev_pad_ops pad_ops = {
++	.enum_mbus_code = hint_code,
++	.enum_frame_size = hint_size,
++};
++static const struct v4l2_subdev_ops ops = { .pad = &pad_ops };
++
++static int __init hint_init(void)
++{
++	int rc;
++
++	sensor = of_find_compatible_node(NULL, NULL, "sony,imx214");
++	if (!sensor)
++		return -ENODEV;
++	device = platform_device_register_simple(HINT, PLATFORM_DEVID_NONE, NULL, 0);
++	rc = PTR_ERR_OR_ZERO(device);
++	if (rc)
++		goto put;
++	/* only the link: a real of_node would claim the sensor's pins */
++	rc = sysfs_create_link(&device->dev.kobj, &sensor->kobj, "of_node");
++	if (rc)
++		goto unregister;
++	/* without a driver behind the device it has to be named here */
++	strscpy(v4l2.name, HINT, sizeof(v4l2.name));
++	rc = v4l2_device_register(&device->dev, &v4l2);
++	if (rc)
++		goto unlink;
++	v4l2_subdev_init(&sd, &ops);
++	sd.dev = &device->dev;
++	sd.flags = V4L2_SUBDEV_FL_HAS_DEVNODE;
++	strscpy(sd.name, HINT, sizeof(sd.name));
++	rc = media_entity_pads_init(&sd.entity, 1, &pad);
++	if (!rc)	/* no owner given: this module must stay removable */
++		rc = __v4l2_device_register_subdev(&v4l2, &sd, NULL);
++	if (!rc)
++		rc = v4l2_device_register_subdev_nodes(&v4l2);
++	if (!rc)
++		return 0;
++	v4l2_device_unregister(&v4l2);
++unlink:
++	sysfs_remove_link(&device->dev.kobj, "of_node");
++unregister:
++	platform_device_unregister(device);
++put:
++	of_node_put(sensor);
++	return rc;
++}
++
++static void __exit hint_exit(void)
++{
++	v4l2_device_unregister_subdev(&sd);
++	v4l2_device_unregister(&v4l2);
++	sysfs_remove_link(&device->dev.kobj, "of_node");
++	platform_device_unregister(device);
++	of_node_put(sensor);
++}
++module_init(hint_init);
++module_exit(hint_exit);
++
++MODULE_DESCRIPTION("Nokia Lumia 830 camera entry until the camera is ready");
++MODULE_LICENSE("GPL");
+--- a/drivers/media/i2c/Kconfig
++++ b/drivers/media/i2c/Kconfig
+@@ -147,6 +147,14 @@
+ 
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called imx214.
++
++config VIDEO_LUMIA830
++	tristate "Nokia Lumia 830 front camera and camera light"
++	depends on ARCH_QCOM && VIDEO_QCOM_CAMSS && VIDEO_IMX214 && LEDS_CLASS
++	help
++	  The front camera (lumia-front), the steady light of the camera LED
++	  (lumia-flash) and a stand-in for the rear camera until its driver
++	  is loaded (lumia-camhint).
+ 
+ config VIDEO_IMX219
+ 	tristate "Sony IMX219 sensor support"
+--- a/drivers/media/i2c/Makefile
++++ b/drivers/media/i2c/Makefile
+@@ -162,3 +162,4 @@
+ obj-$(CONFIG_VIDEO_VPX3220) += vpx3220.o
+ obj-$(CONFIG_VIDEO_WM8739) += wm8739.o
+ obj-$(CONFIG_VIDEO_WM8775) += wm8775.o
++obj-$(CONFIG_VIDEO_LUMIA830) += lumia-front.o lumia-flash.o lumia-camhint.o

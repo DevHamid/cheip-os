@@ -27,9 +27,16 @@ Patches in this folder, applied in order:
 | `0004-drm-panel-himax-hx83102-add-realme-rmp2103-hx83.patch` | Panel entry for the Himax HX83 on this tablet |
 | `0005-backlight-add-sgm37604a-driver.patch` | SGM37604A backlight driver from the experiments; the working backlight is the panel DCS one, see README |
 | `0006-input-touchscreen-himax-hx83102e.patch` | Himax HX83102E touchscreen driver on SPI2 (E112: defers empty-frame release 20 ms) |
-| `0007-arm64-dts-mediatek-add-realme-rmp2103.patch` | Board DTS for the realme Pad RMP2103, with both camera sensors and the AP channel offset on i2c2/i2c3/i2c4 (E119) |
+| `0007-arm64-dts-mediatek-add-realme-rmp2103.patch` | Board DTS for the realme Pad RMP2103, with both camera sensors, the AP channel offset on i2c2/i2c3/i2c4 (E119), the three MIPI CSI-2 D-PHY nodes (E120), the seninf node in mt6768.dtsi and the cam0/cam1 endpoints on CSI0/CSI1 (E120b), the camsv0/camsv1 nodes wired to seninf outputs port 4/5 (E120c), and the audio nodes (E121: AFE, mt6358 codec with Avdd, sound card and four aw88166 nodes on i2c6) |
 | `0008-i2c-mediatek-add-channel-offset.patch` | Optional `mediatek,ch-offset` on MTK I2C so i2c2/i2c4 use the AP register window at +0x100 (E119) |
 | `0009-media-i2c-gc08a3-endpoint-without-remote.patch` | Let gc08a3 parse its endpoint without an available remote until seninf is ported (E119) |
+| `0010-phy-mediatek-mipi-csi-0-5-add-mt6768.patch` | Add the MT6768 compatible to the MIPI CSI-2 D-PHY driver so CSI0/1/2 probe (E120) |
+| `0011-media-platform-mediatek-add-mt6768-seninf.patch` | MT6768 seninf driver (4 inputs, 4 MUX, 8 CAM mux): probes as mtk-seninf and registers /dev/media0 with the seninf, hi846 and gc08a3 subdevs (E120b) |
+| `0012-media-platform-mediatek-add-mt6768-camsv.patch` | MT6768 CAMSV pass-through capture engine (camsv0/camsv1, CONFIG_MTK_CAMSV); probed in E120c: /dev/video0/1 and subdevs 0..4 |
+| `0013-audio-mediatek-mt6768-add-speaker-route-only-with-codec.patch` | mt6768-mt6358 machine driver: add the Speaker -> SPK DAPM route only when a speaker codec is present, so a card with only the mt6358 codec registers (E121) |
+| `0014-audio-codecs-aw88166-support-older-aw881xx-chip-0x1806.patch` | aw88166 driver and ACF parser: support the older AW881XX chip 0x1806 with its register map (SYSCTRL2 memclk, PWMCTRL mute, I2SCFG1 TXEN, DSP FW 0x8C00, DSP CFG 0x8600, WDT 0x42) and the old REG/DSP_CFG/DSP_FW ACF sections (E121j) |
+| `0015-audio-mediatek-mt6768-support-multiple-speaker-amps.patch` | mt6768-mt6358 machine driver: multiple speaker amps with unique `amp0`..`amp3` codec prefixes and one `Speaker <- ampN DAC Output` DAPM route each (E121j) |
+| `0016-arm64-dts-mediatek-realme-rmp2103-stock-audio-pinctrl.patch` | board DTS: align the MT6358 audio pinctrl states with the stock board DTS (clk and dat pins together, `input-schmitt-enable`, full off states) (E122a) |
 
 The stock tree is Android 11, kernel 4.14.186. Realme's `ro.boot.hardware` says
 `mt8786` and `ro.board.platform` says `mt6768`, so the mainline work follows

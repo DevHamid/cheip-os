@@ -1,0 +1,34 @@
+[Unit]
+Description=Cheip OS Shell (Xiaomi Redmi Note 8 Pro)
+# Optimisation (r335): the shell must appear even if the modem/network stack is slow, NM/MM/bluetooth now only Wants.
+After=systemd-user-sessions.service begonia-import-firmware.service
+Wants=begonia-import-firmware.service NetworkManager.service ModemManager.service bluetooth.service
+Conflicts=greetd.service phosh.service plasma-mobile.service getty@tty1.service
+
+[Service]
+Type=simple
+User=user
+Group=user
+SupplementaryGroups=video input audio tty
+Environment=XDG_RUNTIME_DIR=/run/user/10000
+WorkingDirectory=/home/user
+LimitMEMLOCK=infinity
+ExecStartPre=+/usr/libexec/cheip/cheip-pre-begonia
+ExecStart=/usr/libexec/cheip/cheip-session-begonia
+StandardOutput=append:/var/log/cheip-shell.log
+StandardError=append:/var/log/cheip-shell.log
+Restart=on-failure
+RestartSec=2
+# Workaround for the "power off" case of cheip-helper (B10, reported to
+# Buffy, not fixed yet): cheip-helper runs its killall5 / umount / remount /
+# poweroff -f script in a setsid worker inside this service's cgroup. With
+# the default KillMode=control-group systemd killed that worker when
+# cheip-shell died in the killall5, before it remounted and called
+# poweroff -f, and the phone stayed on a console with the shell dead. With
+# KillMode=process the worker survives and the menu Power off works (tested
+# on r127 on 2026-12-29 without a cable). Remove this once cheip-helper
+# starts its worker in its own transient unit.
+KillMode=process
+
+[Install]
+WantedBy=graphical.target
