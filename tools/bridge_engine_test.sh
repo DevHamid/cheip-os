@@ -100,6 +100,8 @@ for d in ~/bridge/*/; do
 		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB$back"; fi
 	fi
 	pkill -f 'translation-layer /home'; kill $p 2>/dev/null; sleep 1.5
+	# nothing opens: no need to wait for the others
+	tried=$((${tried:-0} + 1)); [ -z "$id" ] && shut=$((${shut:-0} + 1)); [ $tried != 6 ] || [ ${shut:-0} != 6 ] || break
 done
 du -sh ~/own/* | sort -h | tail -n 6
 R

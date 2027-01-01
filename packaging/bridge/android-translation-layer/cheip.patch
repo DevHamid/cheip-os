@@ -1307,15 +1307,15 @@ index 0000000..87a0d8f
 +	return -1;
 +}
 diff --git a/src/main-executable/main.c b/src/main-executable/main.c
-index b2cc786..000f90d 100644
+index b2cc786..b2ff3ec 100644
 --- a/src/main-executable/main.c
 +++ b/src/main-executable/main.c
-@@ -2111,6 +2111,19 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
- 	put_framework_on_boot_class_path(dex_install_dir, api_impl_jar);
- 	JNIEnv *env = create_vm(api_impl_jar, apk_classpath, framework_res_apk, test_runner_jar, api_impl_natives_dir, app_lib_dir, d->sdk_int, d->extra_jvm_options);
+@@ -2148,6 +2148,19 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
  
+ 	/* this method is private, but it seems we get away with calling it from C */
+ 	J__Runtime__loadLibrary(env, java_runtime, _JSTRING("translation_layer_main"), class_loader);
 +	if (!d->sdk_int) {
-+		/* the level Java has from the app's own minimum, for native code too: WhatsApp ends itself
++		/* (after our library: reading the app's minimum needs it) the level Java has from the app's own minimum, for native code too: WhatsApp ends itself
 +		 * when ro.build.version.sdk is lower */
 +		jclass version_class = (*env)->FindClass(env, "android/os/Build$VERSION");
 +		if (version_class) {
@@ -1327,9 +1327,9 @@ index b2cc786..000f90d 100644
 +		}
 +	}
 +
- 	free(app_lib_dir);
  
- 	if (d->compile_only)
+ 	// some apps need the apk path since they directly read their apk
+ 	apk_path = strdup(apk_classpath);
 @@ -2760,6 +2773,12 @@ int main(int argc, char **argv)
  	callback_data->install_ask = FALSE;
  	/* a copy: set_argv0 overwrites the command line once the app is known */
