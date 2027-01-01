@@ -4,6 +4,20 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 1 January 2027 - the phone had lost its mobile signal and the self-repair skipped it
+
+- Mobile data and the SIM were really down after the last start: the modem
+  manager had given up on the SIM ("SIM missing") even though both cards were
+  in and the modem could see them.
+- The boot-time repair is meant to put the modem's SIM session back, but a
+  small bug in it read "session doesn't exist" as if it said "slot t exist",
+  decided everything was fine, and skipped the repair. Restarting the modem
+  manager by hand brought the phone back: registered on the network
+  (TELKOMSEL, signal 68) with its SIM.
+- The repair script is fixed: it only believes a session when it reads a real
+  slot number, picks the card that is ready first, reads the session back, and
+  retries the modem manager once if it is still stuck.
+
 ## 31 December 2026 - Wi-Fi: the phone was getting a new MAC address on every boot; the fix is in
 
 `wlan0` was showing a different MAC address every time the phone started
