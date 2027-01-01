@@ -3,11 +3,11 @@
 # addresses for a program, not 4 as a 32-bit program has on a 64-bit
 # machine), 900 MB and compressed swap. Cloud machines run 32-bit programs
 # on a 64-bit processor, and what opened there closed on the phone.
-# Needs a machine whose docker runs linux/arm/v7. Arguments: packages
+# Docker has to run linux/arm/v7 (binfmt is enough). Arguments: packages
 set -eu
 mkdir -p /tmp/vm
 docker rm -f phone >/dev/null 2>&1 || true
-docker run --name phone --platform linux/arm/v7 -e NO_RUN=1 -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge linux32 sh -euc '
+docker run --name phone --platform linux/arm/v7 -e NO_RUN=1 -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh -euc '
 	sh /src/tools/bridge_engine_test.sh "$@"
 	apk add -q linux-virt mkinitfs kmod zram-init 2>/dev/null || apk add -q linux-lts mkinitfs kmod
 	K=$(ls /lib/modules | head -n 1); echo "kernel $K"

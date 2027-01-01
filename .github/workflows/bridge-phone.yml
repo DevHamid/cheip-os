@@ -12,13 +12,15 @@ permissions:
 jobs:
   prepare:
     if: github.repository == 'cheipstudio-cmyk/cheip-os'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      # only installs and downloads run through this one, the apps in the machine
+      - uses: docker/setup-qemu-action@v3
+        with: { platforms: arm }
       - name: Engine of system/bridge/armv7.list
         run: |
-          docker run --rm --platform linux/arm/v7 alpine:edge true || { echo "::error::no 32-bit programs on this machine, run it again"; exit 1; }
           mkdir -p out/armv7
           while read -r sum name rest; do
             curl -fsSL --retry 3 -o "out/armv7/$name" "https://github.com/$GITHUB_REPOSITORY/releases/download/bridge-engine/$name"
