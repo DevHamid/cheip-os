@@ -1,0 +1,741 @@
+diff --git a/art/runtime/arch/arm/entrypoints_init_arm.cc b/art/runtime/arch/arm/entrypoints_init_arm.cc
+index c1a03abd..c2831072 100644
+--- a/art/runtime/arch/arm/entrypoints_init_arm.cc
++++ b/art/runtime/arch/arm/entrypoints_init_arm.cc
+@@ -71,6 +71,35 @@ extern "C" double fmod(double a, double b);            // REM_DOUBLE[_2ADDR]
+ extern "C" float art_quick_fmodf(float a, float b);    // REM_FLOAT[_2ADDR]
+ extern "C" double art_quick_fmod(double a, double b);  // REM_DOUBLE[_2ADDR]
+ 
++// Compiled code and the stubs in quick_entrypoints_arm.S call these with the
++// soft float ABI, as Android's own libm has it. A libm built for hard float
++// (Alpine armv7) needs something in between.
++#if defined(__ARM_PCS_VFP)
++#define SOFTFP extern "C" __attribute__((pcs("aapcs"), visibility("hidden")))
++#else
++#define SOFTFP extern "C" __attribute__((visibility("hidden")))
++#endif
++SOFTFP double art_softfp_cos(double a) { return cos(a); }
++SOFTFP double art_softfp_sin(double a) { return sin(a); }
++SOFTFP double art_softfp_acos(double a) { return acos(a); }
++SOFTFP double art_softfp_asin(double a) { return asin(a); }
++SOFTFP double art_softfp_atan(double a) { return atan(a); }
++SOFTFP double art_softfp_cosh(double a) { return cosh(a); }
++SOFTFP double art_softfp_exp(double a) { return exp(a); }
++SOFTFP double art_softfp_expm1(double a) { return expm1(a); }
++SOFTFP double art_softfp_sinh(double a) { return sinh(a); }
++SOFTFP double art_softfp_cbrt(double a) { return cbrt(a); }
++SOFTFP double art_softfp_log(double a) { return log(a); }
++SOFTFP double art_softfp_log10(double a) { return log10(a); }
++SOFTFP double art_softfp_tan(double a) { return tan(a); }
++SOFTFP double art_softfp_tanh(double a) { return tanh(a); }
++SOFTFP double art_softfp_atan2(double a, double b) { return atan2(a, b); }
++SOFTFP double art_softfp_pow(double a, double b) { return pow(a, b); }
++SOFTFP double art_softfp_hypot(double a, double b) { return hypot(a, b); }
++SOFTFP double art_softfp_nextafter(double a, double b) { return nextafter(a, b); }
++SOFTFP double art_softfp_fmod(double a, double b) { return fmod(a, b); }
++SOFTFP float art_softfp_fmodf(float a, float b) { return fmodf(a, b); }
++
+ // Integer arithmetics.
+ extern "C" int __aeabi_idivmod(int32_t, int32_t);  // [DIV|REM]_INT[_2ADDR|_LIT8|_LIT16]
+ 
+@@ -147,24 +176,24 @@ void InitEntryPoints(JniEntryPoints* jpoints, QuickEntryPoints* qpoints) {
+   qpoints->pL2f = art_quick_l2f;
+ 
+   // More math.
+-  qpoints->pCos = cos;
+-  qpoints->pSin = sin;
+-  qpoints->pAcos = acos;
+-  qpoints->pAsin = asin;
+-  qpoints->pAtan = atan;
+-  qpoints->pAtan2 = atan2;
+-  qpoints->pPow = pow;
+-  qpoints->pCbrt = cbrt;
+-  qpoints->pCosh = cosh;
+-  qpoints->pExp = exp;
+-  qpoints->pExpm1 = expm1;
+-  qpoints->pHypot = hypot;
+-  qpoints->pLog = log;
+-  qpoints->pLog10 = log10;
+-  qpoints->pNextAfter = nextafter;
+-  qpoints->pSinh = sinh;
+-  qpoints->pTan = tan;
+-  qpoints->pTanh = tanh;
++  qpoints->pCos = art_softfp_cos;
++  qpoints->pSin = art_softfp_sin;
++  qpoints->pAcos = art_softfp_acos;
++  qpoints->pAsin = art_softfp_asin;
++  qpoints->pAtan = art_softfp_atan;
++  qpoints->pAtan2 = art_softfp_atan2;
++  qpoints->pPow = art_softfp_pow;
++  qpoints->pCbrt = art_softfp_cbrt;
++  qpoints->pCosh = art_softfp_cosh;
++  qpoints->pExp = art_softfp_exp;
++  qpoints->pExpm1 = art_softfp_expm1;
++  qpoints->pHypot = art_softfp_hypot;
++  qpoints->pLog = art_softfp_log;
++  qpoints->pLog10 = art_softfp_log10;
++  qpoints->pNextAfter = art_softfp_nextafter;
++  qpoints->pSinh = art_softfp_sinh;
++  qpoints->pTan = art_softfp_tan;
++  qpoints->pTanh = art_softfp_tanh;
+ 
+   // Intrinsics
+   qpoints->pIndexOf = art_quick_indexof;
+diff --git a/art/runtime/arch/arm/quick_entrypoints_arm.S b/art/runtime/arch/arm/quick_entrypoints_arm.S
+index b57e119f..ed2cccb7 100644
+--- a/art/runtime/arch/arm/quick_entrypoints_arm.S
++++ b/art/runtime/arch/arm/quick_entrypoints_arm.S
+@@ -2154,7 +2154,7 @@ END art_quick_indexof
+     /* Assembly routines used to handle ABI differences. */
+ 
+     /* double fmod(double a, double b) */
+-    .extern fmod
++    .extern art_softfp_fmod
+ ENTRY art_quick_fmod
+     push  {lr}
+     .cfi_adjust_cfa_offset 4
+@@ -2163,7 +2163,7 @@ ENTRY art_quick_fmod
+     .cfi_adjust_cfa_offset 4
+     vmov  r0, r1, d0
+     vmov  r2, r3, d1
+-    bl    fmod
++    bl    art_softfp_fmod
+     vmov  d0, r0, r1
+     add   sp, #4
+     .cfi_adjust_cfa_offset -4
+@@ -2171,7 +2171,7 @@ ENTRY art_quick_fmod
+ END art_quick_fmod
+ 
+     /* float fmodf(float a, float b) */
+-     .extern fmodf
++     .extern art_softfp_fmodf
+ ENTRY art_quick_fmodf
+     push  {lr}
+     .cfi_adjust_cfa_offset 4
+@@ -2179,7 +2179,7 @@ ENTRY art_quick_fmodf
+     sub   sp, #4
+     .cfi_adjust_cfa_offset 4
+     vmov  r0, r1, d0
+-    bl    fmodf
++    bl    art_softfp_fmodf
+     vmov  s0, r0
+     add   sp, #4
+     .cfi_adjust_cfa_offset -4
+diff --git a/art/runtime/entrypoints/math_entrypoints.cc b/art/runtime/entrypoints/math_entrypoints.cc
+index b0eaf1ed..f66ba4f5 100644
+--- a/art/runtime/entrypoints/math_entrypoints.cc
++++ b/art/runtime/entrypoints/math_entrypoints.cc
+@@ -20,11 +20,11 @@
+ 
+ namespace art {
+ 
+-extern "C" double art_l2d(int64_t l) {
++extern "C" ART_SOFTFP double art_l2d(int64_t l) {
+   return static_cast<double>(l);
+ }
+ 
+-extern "C" float art_l2f(int64_t l) {
++extern "C" ART_SOFTFP float art_l2f(int64_t l) {
+   return static_cast<float>(l);
+ }
+ 
+@@ -32,19 +32,19 @@ extern "C" float art_l2f(int64_t l) {
+  * Float/double conversion requires clamping to min and max of integer form.  If
+  * target doesn't support this normally, use these.
+  */
+-extern "C" int64_t art_d2l(double d) {
++extern "C" ART_SOFTFP int64_t art_d2l(double d) {
+   return art_float_to_integral<int64_t, double>(d);
+ }
+ 
+-extern "C" int64_t art_f2l(float f) {
++extern "C" ART_SOFTFP int64_t art_f2l(float f) {
+   return art_float_to_integral<int64_t, float>(f);
+ }
+ 
+-extern "C" int32_t art_d2i(double d) {
++extern "C" ART_SOFTFP int32_t art_d2i(double d) {
+   return art_float_to_integral<int32_t, double>(d);
+ }
+ 
+-extern "C" int32_t art_f2i(float f) {
++extern "C" ART_SOFTFP int32_t art_f2i(float f) {
+   return art_float_to_integral<int32_t, float>(f);
+ }
+ 
+diff --git a/art/runtime/entrypoints/math_entrypoints.h b/art/runtime/entrypoints/math_entrypoints.h
+index 717c7349..99899d04 100644
+--- a/art/runtime/entrypoints/math_entrypoints.h
++++ b/art/runtime/entrypoints/math_entrypoints.h
+@@ -19,11 +19,18 @@
+ 
+ #include <stdint.h>
+ 
+-extern "C" double art_l2d(int64_t l);
+-extern "C" float art_l2f(int64_t l);
+-extern "C" int64_t art_d2l(double d);
+-extern "C" int32_t art_d2i(double d);
+-extern "C" int64_t art_f2l(float f);
+-extern "C" int32_t art_f2i(float f);
++// called from quick_entrypoints_arm.S with the soft float ABI
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ART_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ART_SOFTFP
++#endif
++
++extern "C" ART_SOFTFP double art_l2d(int64_t l);
++extern "C" ART_SOFTFP float art_l2f(int64_t l);
++extern "C" ART_SOFTFP int64_t art_d2l(double d);
++extern "C" ART_SOFTFP int32_t art_d2i(double d);
++extern "C" ART_SOFTFP int64_t art_f2l(float f);
++extern "C" ART_SOFTFP int32_t art_f2i(float f);
+ 
+ #endif  // ART_RUNTIME_ENTRYPOINTS_MATH_ENTRYPOINTS_H_
+diff --git a/art/runtime/jni/check_jni.cc b/art/runtime/jni/check_jni.cc
+index 664f857a..b25b89bc 100644
+--- a/art/runtime/jni/check_jni.cc
++++ b/art/runtime/jni/check_jni.cc
+@@ -2244,21 +2244,21 @@ class CheckJNI {
+   }
+ 
+ #define FIELD_ACCESSORS(jtype, name, ptype, shorty, slot_sized_shorty)  \
+-  static jtype GetStatic##name##Field(JNIEnv* env, jclass c, jfieldID fid) { \
++  static JNICALL jtype GetStatic##name##Field(JNIEnv* env, jclass c, jfieldID fid) { \
+     return GetField(__FUNCTION__, env, c, fid, true, ptype).shorty; \
+   } \
+   \
+-  static jtype Get##name##Field(JNIEnv* env, jobject obj, jfieldID fid) { \
++  static JNICALL jtype Get##name##Field(JNIEnv* env, jobject obj, jfieldID fid) { \
+     return GetField(__FUNCTION__, env, obj, fid, false, ptype).shorty; \
+   } \
+   \
+-  static void SetStatic##name##Field(JNIEnv* env, jclass c, jfieldID fid, jtype v) { \
++  static JNICALL void SetStatic##name##Field(JNIEnv* env, jclass c, jfieldID fid, jtype v) { \
+     JniValueType value; \
+     value.slot_sized_shorty = v; \
+     SetField(__FUNCTION__, env, c, fid, true, ptype, value); \
+   } \
+   \
+-  static void Set##name##Field(JNIEnv* env, jobject obj, jfieldID fid, jtype v) { \
++  static JNICALL void Set##name##Field(JNIEnv* env, jobject obj, jfieldID fid, jtype v) { \
+     JniValueType value; \
+     value.slot_sized_shorty = v; \
+     SetField(__FUNCTION__, env, obj, fid, false, ptype, value); \
+@@ -2323,33 +2323,33 @@ class CheckJNI {
+   }
+ 
+ #define CALL(rtype, name, ptype, shorty) \
+-  static rtype Call##name##MethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* vargs) { \
++  static JNICALL rtype Call##name##MethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* vargs) { \
+     return CallMethodA(__FUNCTION__, env, obj, nullptr, mid, vargs, ptype, kVirtual).shorty; \
+   } \
+   \
+-  static rtype CallNonvirtual##name##MethodA(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
++  static JNICALL rtype CallNonvirtual##name##MethodA(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
+                                              const jvalue* vargs) { \
+     return CallMethodA(__FUNCTION__, env, obj, c, mid, vargs, ptype, kDirect).shorty; \
+   } \
+   \
+-  static rtype CallStatic##name##MethodA(JNIEnv* env, jclass c, jmethodID mid, const jvalue* vargs) { \
++  static JNICALL rtype CallStatic##name##MethodA(JNIEnv* env, jclass c, jmethodID mid, const jvalue* vargs) { \
+     return CallMethodA(__FUNCTION__, env, nullptr, c, mid, vargs, ptype, kStatic).shorty; \
+   } \
+   \
+-  static rtype Call##name##MethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list vargs) { \
++  static JNICALL rtype Call##name##MethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list vargs) { \
+     return CallMethodV(__FUNCTION__, env, obj, nullptr, mid, vargs, ptype, kVirtual).shorty; \
+   } \
+   \
+-  static rtype CallNonvirtual##name##MethodV(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
++  static JNICALL rtype CallNonvirtual##name##MethodV(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
+                                              va_list vargs) { \
+     return CallMethodV(__FUNCTION__, env, obj, c, mid, vargs, ptype, kDirect).shorty; \
+   } \
+   \
+-  static rtype CallStatic##name##MethodV(JNIEnv* env, jclass c, jmethodID mid, va_list vargs) { \
++  static JNICALL rtype CallStatic##name##MethodV(JNIEnv* env, jclass c, jmethodID mid, va_list vargs) { \
+     return CallMethodV(__FUNCTION__, env, nullptr, c, mid, vargs, ptype, kStatic).shorty; \
+   } \
+   \
+-  static rtype Call##name##Method(JNIEnv* env, jobject obj, jmethodID mid, ...) { \
++  static JNICALL rtype Call##name##Method(JNIEnv* env, jobject obj, jmethodID mid, ...) { \
+     va_list vargs; \
+     va_start(vargs, mid); \
+     rtype result = \
+@@ -2358,7 +2358,7 @@ class CheckJNI {
+     return result; \
+   } \
+   \
+-  static rtype CallNonvirtual##name##Method(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
++  static JNICALL rtype CallNonvirtual##name##Method(JNIEnv* env, jobject obj, jclass c, jmethodID mid, \
+                                             ...) { \
+     va_list vargs; \
+     va_start(vargs, mid); \
+@@ -2368,7 +2368,7 @@ class CheckJNI {
+     return result; \
+   } \
+   \
+-  static rtype CallStatic##name##Method(JNIEnv* env, jclass c, jmethodID mid, ...) { \
++  static JNICALL rtype CallStatic##name##Method(JNIEnv* env, jclass c, jmethodID mid, ...) { \
+     va_list vargs; \
+     va_start(vargs, mid); \
+     rtype result = \
+diff --git a/art/runtime/jni/jni_internal.cc b/art/runtime/jni/jni_internal.cc
+index 0a82aac9..fe4df935 100644
+--- a/art/runtime/jni/jni_internal.cc
++++ b/art/runtime/jni/jni_internal.cc
+@@ -1228,14 +1228,14 @@ class JNI {
+     return result.GetD();
+   }
+ 
+-  static jdouble CallDoubleMethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list args) {
++  static JNICALL jdouble CallDoubleMethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeVirtualOrInterfaceWithVarArgs(soa, obj, mid, args).GetD();
+   }
+ 
+-  static jdouble CallDoubleMethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* args) {
++  static JNICALL jdouble CallDoubleMethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+@@ -1253,14 +1253,14 @@ class JNI {
+     return result.GetF();
+   }
+ 
+-  static jfloat CallFloatMethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list args) {
++  static JNICALL jfloat CallFloatMethodV(JNIEnv* env, jobject obj, jmethodID mid, va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeVirtualOrInterfaceWithVarArgs(soa, obj, mid, args).GetF();
+   }
+ 
+-  static jfloat CallFloatMethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* args) {
++  static JNICALL jfloat CallFloatMethodA(JNIEnv* env, jobject obj, jmethodID mid, const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+@@ -1570,7 +1570,7 @@ class JNI {
+     return result.GetF();
+   }
+ 
+-  static jfloat CallNonvirtualFloatMethodV(JNIEnv* env, jobject obj, jclass, jmethodID mid,
++  static JNICALL jfloat CallNonvirtualFloatMethodV(JNIEnv* env, jobject obj, jclass, jmethodID mid,
+                                            va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+@@ -1578,7 +1578,7 @@ class JNI {
+     return InvokeWithVarArgs(soa, obj, mid, args).GetF();
+   }
+ 
+-  static jfloat CallNonvirtualFloatMethodA(JNIEnv* env, jobject obj, jclass, jmethodID mid,
++  static JNICALL jfloat CallNonvirtualFloatMethodA(JNIEnv* env, jobject obj, jclass, jmethodID mid,
+                                            const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+@@ -1597,7 +1597,7 @@ class JNI {
+     return result.GetD();
+   }
+ 
+-  static jdouble CallNonvirtualDoubleMethodV(JNIEnv* env, jobject obj, jclass, jmethodID mid,
++  static JNICALL jdouble CallNonvirtualDoubleMethodV(JNIEnv* env, jobject obj, jclass, jmethodID mid,
+                                              va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+@@ -1605,7 +1605,7 @@ class JNI {
+     return InvokeWithVarArgs(soa, obj, mid, args).GetD();
+   }
+ 
+-  static jdouble CallNonvirtualDoubleMethodA(JNIEnv* env, jobject obj, jclass, jmethodID mid,
++  static JNICALL jdouble CallNonvirtualDoubleMethodA(JNIEnv* env, jobject obj, jclass, jmethodID mid,
+                                              const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(obj);
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+@@ -1760,11 +1760,11 @@ class JNI {
+     GET_PRIMITIVE_FIELD(Long, obj);
+   }
+ 
+-  static jfloat GetFloatField(JNIEnv* env, jobject obj, jfieldID fid) {
++  static JNICALL jfloat GetFloatField(JNIEnv* env, jobject obj, jfieldID fid) {
+     GET_PRIMITIVE_FIELD(Float, obj);
+   }
+ 
+-  static jdouble GetDoubleField(JNIEnv* env, jobject obj, jfieldID fid) {
++  static JNICALL jdouble GetDoubleField(JNIEnv* env, jobject obj, jfieldID fid) {
+     GET_PRIMITIVE_FIELD(Double, obj);
+   }
+ 
+@@ -1792,11 +1792,11 @@ class JNI {
+     GET_STATIC_PRIMITIVE_FIELD(Long);
+   }
+ 
+-  static jfloat GetStaticFloatField(JNIEnv* env, jclass, jfieldID fid) {
++  static JNICALL jfloat GetStaticFloatField(JNIEnv* env, jclass, jfieldID fid) {
+     GET_STATIC_PRIMITIVE_FIELD(Float);
+   }
+ 
+-  static jdouble GetStaticDoubleField(JNIEnv* env, jclass, jfieldID fid) {
++  static JNICALL jdouble GetStaticDoubleField(JNIEnv* env, jclass, jfieldID fid) {
+     GET_STATIC_PRIMITIVE_FIELD(Double);
+   }
+ 
+@@ -1812,11 +1812,11 @@ class JNI {
+     SET_PRIMITIVE_FIELD(Char, obj, v);
+   }
+ 
+-  static void SetFloatField(JNIEnv* env, jobject obj, jfieldID fid, jfloat v) {
++  static JNICALL void SetFloatField(JNIEnv* env, jobject obj, jfieldID fid, jfloat v) {
+     SET_PRIMITIVE_FIELD(Float, obj, v);
+   }
+ 
+-  static void SetDoubleField(JNIEnv* env, jobject obj, jfieldID fid, jdouble v) {
++  static JNICALL void SetDoubleField(JNIEnv* env, jobject obj, jfieldID fid, jdouble v) {
+     SET_PRIMITIVE_FIELD(Double, obj, v);
+   }
+ 
+@@ -1844,11 +1844,11 @@ class JNI {
+     SET_STATIC_PRIMITIVE_FIELD(Char, v);
+   }
+ 
+-  static void SetStaticFloatField(JNIEnv* env, jclass, jfieldID fid, jfloat v) {
++  static JNICALL void SetStaticFloatField(JNIEnv* env, jclass, jfieldID fid, jfloat v) {
+     SET_STATIC_PRIMITIVE_FIELD(Float, v);
+   }
+ 
+-  static void SetStaticDoubleField(JNIEnv* env, jclass, jfieldID fid, jdouble v) {
++  static JNICALL void SetStaticDoubleField(JNIEnv* env, jclass, jfieldID fid, jdouble v) {
+     SET_STATIC_PRIMITIVE_FIELD(Double, v);
+   }
+ 
+@@ -2031,13 +2031,13 @@ class JNI {
+     return result.GetF();
+   }
+ 
+-  static jfloat CallStaticFloatMethodV(JNIEnv* env, jclass, jmethodID mid, va_list args) {
++  static JNICALL jfloat CallStaticFloatMethodV(JNIEnv* env, jclass, jmethodID mid, va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeWithVarArgs(soa, nullptr, mid, args).GetF();
+   }
+ 
+-  static jfloat CallStaticFloatMethodA(JNIEnv* env, jclass, jmethodID mid, const jvalue* args) {
++  static JNICALL jfloat CallStaticFloatMethodA(JNIEnv* env, jclass, jmethodID mid, const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeWithJValues(soa, nullptr, mid, args).GetF();
+@@ -2053,13 +2053,13 @@ class JNI {
+     return result.GetD();
+   }
+ 
+-  static jdouble CallStaticDoubleMethodV(JNIEnv* env, jclass, jmethodID mid, va_list args) {
++  static JNICALL jdouble CallStaticDoubleMethodV(JNIEnv* env, jclass, jmethodID mid, va_list args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeWithVarArgs(soa, nullptr, mid, args).GetD();
+   }
+ 
+-  static jdouble CallStaticDoubleMethodA(JNIEnv* env, jclass, jmethodID mid, const jvalue* args) {
++  static JNICALL jdouble CallStaticDoubleMethodA(JNIEnv* env, jclass, jmethodID mid, const jvalue* args) {
+     CHECK_NON_NULL_ARGUMENT_RETURN_ZERO(mid);
+     ScopedObjectAccess soa(env);
+     return InvokeWithJValues(soa, nullptr, mid, args).GetD();
+diff --git a/art/runtime/native/dalvik_system_VMRuntime.cc b/art/runtime/native/dalvik_system_VMRuntime.cc
+index 399813c6..b22adb38 100644
+--- a/art/runtime/native/dalvik_system_VMRuntime.cc
++++ b/art/runtime/native/dalvik_system_VMRuntime.cc
+@@ -66,11 +66,11 @@ namespace art {
+ 
+ using android::base::StringPrintf;
+ 
+-static jfloat VMRuntime_getTargetHeapUtilization(JNIEnv*, jobject) {
++static JNICALL jfloat VMRuntime_getTargetHeapUtilization(JNIEnv*, jobject) {
+   return Runtime::Current()->GetHeap()->GetTargetHeapUtilization();
+ }
+ 
+-static void VMRuntime_nativeSetTargetHeapUtilization(JNIEnv*, jobject, jfloat target) {
++static JNICALL void VMRuntime_nativeSetTargetHeapUtilization(JNIEnv*, jobject, jfloat target) {
+   Runtime::Current()->GetHeap()->SetTargetHeapUtilization(target);
+ }
+ 
+diff --git a/art/runtime/native/java_lang_reflect_Field.cc b/art/runtime/native/java_lang_reflect_Field.cc
+index f21ded9c..2092b635 100644
+--- a/art/runtime/native/java_lang_reflect_Field.cc
++++ b/art/runtime/native/java_lang_reflect_Field.cc
+@@ -230,11 +230,11 @@ static jchar Field_getChar(JNIEnv* env, jobject javaField, jobject javaObj) {
+   return GetPrimitiveField<Primitive::kPrimChar>(env, javaField, javaObj).GetC();
+ }
+ 
+-static jdouble Field_getDouble(JNIEnv* env, jobject javaField, jobject javaObj) {
++static JNICALL jdouble Field_getDouble(JNIEnv* env, jobject javaField, jobject javaObj) {
+   return GetPrimitiveField<Primitive::kPrimDouble>(env, javaField, javaObj).GetD();
+ }
+ 
+-static jfloat Field_getFloat(JNIEnv* env, jobject javaField, jobject javaObj) {
++static JNICALL jfloat Field_getFloat(JNIEnv* env, jobject javaField, jobject javaObj) {
+   return GetPrimitiveField<Primitive::kPrimFloat>(env, javaField, javaObj).GetF();
+ }
+ 
+@@ -416,13 +416,13 @@ static void Field_setChar(JNIEnv* env, jobject javaField, jobject javaObj, jchar
+   SetPrimitiveField<Primitive::kPrimChar>(env, javaField, javaObj, value);
+ }
+ 
+-static void Field_setDouble(JNIEnv* env, jobject javaField, jobject javaObj, jdouble d) {
++static JNICALL void Field_setDouble(JNIEnv* env, jobject javaField, jobject javaObj, jdouble d) {
+   JValue value;
+   value.SetD(d);
+   SetPrimitiveField<Primitive::kPrimDouble>(env, javaField, javaObj, value);
+ }
+ 
+-static void Field_setFloat(JNIEnv* env, jobject javaField, jobject javaObj, jfloat f) {
++static JNICALL void Field_setFloat(JNIEnv* env, jobject javaField, jobject javaObj, jfloat f) {
+   JValue value;
+   value.SetF(f);
+   SetPrimitiveField<Primitive::kPrimFloat>(env, javaField, javaObj, value);
+diff --git a/art/runtime/native/sun_misc_Unsafe.cc b/art/runtime/native/sun_misc_Unsafe.cc
+index 5014f340..519e3cf8 100644
+--- a/art/runtime/native/sun_misc_Unsafe.cc
++++ b/art/runtime/native/sun_misc_Unsafe.cc
+@@ -290,18 +290,18 @@ static void Unsafe_putLongJJ(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong addres
+   *reinterpret_cast<jlong*>(address) = value;
+ }
+ 
+-static jfloat Unsafe_getFloatJ(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address) {
++static JNICALL jfloat Unsafe_getFloatJ(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address) {
+   return *reinterpret_cast<jfloat*>(address);
+ }
+ 
+-static void Unsafe_putFloatJF(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address, jfloat value) {
++static JNICALL void Unsafe_putFloatJF(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address, jfloat value) {
+   *reinterpret_cast<jfloat*>(address) = value;
+ }
+-static jdouble Unsafe_getDoubleJ(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address) {
++static JNICALL jdouble Unsafe_getDoubleJ(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address) {
+   return *reinterpret_cast<jdouble*>(address);
+ }
+ 
+-static void Unsafe_putDoubleJD(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address, jdouble value) {
++static JNICALL void Unsafe_putDoubleJD(JNIEnv* env ATTRIBUTE_UNUSED, jobject, jlong address, jdouble value) {
+   *reinterpret_cast<jdouble*>(address) = value;
+ }
+ 
+@@ -468,7 +468,7 @@ static void Unsafe_putShort(JNIEnv* env, jobject, jobject javaObj, jlong offset,
+   obj->SetFieldShort<false>(MemberOffset(offset), newValue);
+ }
+ 
+-static jfloat Unsafe_getFloat(JNIEnv* env, jobject, jobject javaObj, jlong offset) {
++static JNICALL jfloat Unsafe_getFloat(JNIEnv* env, jobject, jobject javaObj, jlong offset) {
+   ScopedFastNativeObjectAccess soa(env);
+   ObjPtr<mirror::Object> obj = soa.Decode<mirror::Object>(javaObj);
+   union {int32_t val; jfloat converted;} conv;
+@@ -476,7 +476,7 @@ static jfloat Unsafe_getFloat(JNIEnv* env, jobject, jobject javaObj, jlong offse
+   return conv.converted;
+ }
+ 
+-static void Unsafe_putFloat(JNIEnv* env, jobject, jobject javaObj, jlong offset, jfloat newValue) {
++static JNICALL void Unsafe_putFloat(JNIEnv* env, jobject, jobject javaObj, jlong offset, jfloat newValue) {
+   ScopedFastNativeObjectAccess soa(env);
+   ObjPtr<mirror::Object> obj = soa.Decode<mirror::Object>(javaObj);
+   union {int32_t converted; jfloat val;} conv;
+@@ -485,7 +485,7 @@ static void Unsafe_putFloat(JNIEnv* env, jobject, jobject javaObj, jlong offset,
+   obj->SetField32<false>(MemberOffset(offset), conv.converted);
+ }
+ 
+-static jdouble Unsafe_getDouble(JNIEnv* env, jobject, jobject javaObj, jlong offset) {
++static JNICALL jdouble Unsafe_getDouble(JNIEnv* env, jobject, jobject javaObj, jlong offset) {
+   ScopedFastNativeObjectAccess soa(env);
+   ObjPtr<mirror::Object> obj = soa.Decode<mirror::Object>(javaObj);
+   union {int64_t val; jdouble converted;} conv;
+@@ -493,7 +493,7 @@ static jdouble Unsafe_getDouble(JNIEnv* env, jobject, jobject javaObj, jlong off
+   return conv.converted;
+ }
+ 
+-static void Unsafe_putDouble(JNIEnv* env, jobject, jobject javaObj, jlong offset, jdouble newValue) {
++static JNICALL void Unsafe_putDouble(JNIEnv* env, jobject, jobject javaObj, jlong offset, jdouble newValue) {
+   ScopedFastNativeObjectAccess soa(env);
+   ObjPtr<mirror::Object> obj = soa.Decode<mirror::Object>(javaObj);
+   union {int64_t converted; jdouble val;} conv;
+diff --git a/libcore/luni/src/main/native/java_lang_StringToReal.cpp b/libcore/luni/src/main/native/java_lang_StringToReal.cpp
+index 7f368b15..944a5e83 100644
+--- a/libcore/luni/src/main/native/java_lang_StringToReal.cpp
++++ b/libcore/luni/src/main/native/java_lang_StringToReal.cpp
+@@ -873,7 +873,7 @@ OutOfMemory:
+   return z;
+ }
+ 
+-static jfloat StringToReal_parseFltImpl(JNIEnv* env, jclass, jstring s, jint e) {
++static JNICALL jfloat StringToReal_parseFltImpl(JNIEnv* env, jclass, jstring s, jint e) {
+     ScopedUtfChars str(env, s);
+     if (str.c_str() == NULL) {
+         return 0.0;
+@@ -881,7 +881,7 @@ static jfloat StringToReal_parseFltImpl(JNIEnv* env, jclass, jstring s, jint e)
+     return createFloat(env, str.c_str(), e);
+ }
+ 
+-static jdouble StringToReal_parseDblImpl(JNIEnv* env, jclass, jstring s, jint e) {
++static JNICALL jdouble StringToReal_parseDblImpl(JNIEnv* env, jclass, jstring s, jint e) {
+     ScopedUtfChars str(env, s);
+     if (str.c_str() == NULL) {
+         return 0.0;
+diff --git a/libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp b/libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp
+index bfbb463a..19e81b4a 100644
+--- a/libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp
++++ b/libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp
+@@ -344,7 +344,7 @@ static jint NativeConverter_getMinBytesPerChar(JNIEnv*, jclass, jlong address) {
+     return (cnv != NULL) ? ucnv_getMinCharSize(cnv) : -1;
+ }
+ 
+-static jfloat NativeConverter_getAveBytesPerChar(JNIEnv*, jclass, jlong address) {
++static JNICALL jfloat NativeConverter_getAveBytesPerChar(JNIEnv*, jclass, jlong address) {
+     UConverter* cnv = toUConverter(address);
+     return (cnv != NULL) ? ((ucnv_getMaxCharSize(cnv) + ucnv_getMinCharSize(cnv)) / 2.0) : -1;
+ }
+@@ -531,7 +531,7 @@ static void NativeConverter_setCallbackDecode(JNIEnv* env, jclass, jlong address
+     maybeThrowIcuException(env, "ucnv_setToUCallBack", errorCode);
+ }
+ 
+-static jfloat NativeConverter_getAveCharsPerByte(JNIEnv* env, jclass, jlong handle) {
++static JNICALL jfloat NativeConverter_getAveCharsPerByte(JNIEnv* env, jclass, jlong handle) {
+     return (1 / (jfloat) NativeConverter_getMaxBytesPerChar(env, NULL, handle));
+ }
+ 
+diff --git a/libnativehelper/include/nativehelper/jni.h b/libnativehelper/include/nativehelper/jni.h
+index 1c2fb0cd..dd8298f2 100644
+--- a/libnativehelper/include/nativehelper/jni.h
++++ b/libnativehelper/include/nativehelper/jni.h
+@@ -132,6 +132,17 @@ typedef struct {
+     void*       fnPtr;
+ } JNINativeMethod;
+ 
++/*
++ * 32-bit ARM: Android passes jfloat and jdouble in the core registers, also
++ * here where everything else is built for the floating point ones (hard
++ * float). The VM and the apps' libraries expect it on both sides of JNI.
++ */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define JNI_FP_ABI __attribute__((pcs("aapcs")))
++#else
++#define JNI_FP_ABI
++#endif
++
+ struct _JNIEnv;
+ struct _JavaVM;
+ typedef const struct JNINativeInterface* C_JNIEnv;
+@@ -218,12 +229,12 @@ struct JNINativeInterface {
+     jlong       (*CallLongMethod)(JNIEnv*, jobject, jmethodID, ...);
+     jlong       (*CallLongMethodV)(JNIEnv*, jobject, jmethodID, va_list);
+     jlong       (*CallLongMethodA)(JNIEnv*, jobject, jmethodID, jvalue*);
+-    jfloat      (*CallFloatMethod)(JNIEnv*, jobject, jmethodID, ...);
+-    jfloat      (*CallFloatMethodV)(JNIEnv*, jobject, jmethodID, va_list);
+-    jfloat      (*CallFloatMethodA)(JNIEnv*, jobject, jmethodID, jvalue*);
+-    jdouble     (*CallDoubleMethod)(JNIEnv*, jobject, jmethodID, ...);
+-    jdouble     (*CallDoubleMethodV)(JNIEnv*, jobject, jmethodID, va_list);
+-    jdouble     (*CallDoubleMethodA)(JNIEnv*, jobject, jmethodID, jvalue*);
++    jfloat      (*CallFloatMethod)(JNIEnv*, jobject, jmethodID, ...) JNI_FP_ABI;
++    jfloat      (*CallFloatMethodV)(JNIEnv*, jobject, jmethodID, va_list) JNI_FP_ABI;
++    jfloat      (*CallFloatMethodA)(JNIEnv*, jobject, jmethodID, jvalue*) JNI_FP_ABI;
++    jdouble     (*CallDoubleMethod)(JNIEnv*, jobject, jmethodID, ...) JNI_FP_ABI;
++    jdouble     (*CallDoubleMethodV)(JNIEnv*, jobject, jmethodID, va_list) JNI_FP_ABI;
++    jdouble     (*CallDoubleMethodA)(JNIEnv*, jobject, jmethodID, jvalue*) JNI_FP_ABI;
+     void        (*CallVoidMethod)(JNIEnv*, jobject, jmethodID, ...);
+     void        (*CallVoidMethodV)(JNIEnv*, jobject, jmethodID, va_list);
+     void        (*CallVoidMethodA)(JNIEnv*, jobject, jmethodID, jvalue*);
+@@ -271,17 +282,17 @@ struct JNINativeInterface {
+     jlong       (*CallNonvirtualLongMethodA)(JNIEnv*, jobject, jclass,
+                         jmethodID, jvalue*);
+     jfloat      (*CallNonvirtualFloatMethod)(JNIEnv*, jobject, jclass,
+-                        jmethodID, ...);
++                        jmethodID, ...) JNI_FP_ABI;
+     jfloat      (*CallNonvirtualFloatMethodV)(JNIEnv*, jobject, jclass,
+-                        jmethodID, va_list);
++                        jmethodID, va_list) JNI_FP_ABI;
+     jfloat      (*CallNonvirtualFloatMethodA)(JNIEnv*, jobject, jclass,
+-                        jmethodID, jvalue*);
++                        jmethodID, jvalue*) JNI_FP_ABI;
+     jdouble     (*CallNonvirtualDoubleMethod)(JNIEnv*, jobject, jclass,
+-                        jmethodID, ...);
++                        jmethodID, ...) JNI_FP_ABI;
+     jdouble     (*CallNonvirtualDoubleMethodV)(JNIEnv*, jobject, jclass,
+-                        jmethodID, va_list);
++                        jmethodID, va_list) JNI_FP_ABI;
+     jdouble     (*CallNonvirtualDoubleMethodA)(JNIEnv*, jobject, jclass,
+-                        jmethodID, jvalue*);
++                        jmethodID, jvalue*) JNI_FP_ABI;
+     void        (*CallNonvirtualVoidMethod)(JNIEnv*, jobject, jclass,
+                         jmethodID, ...);
+     void        (*CallNonvirtualVoidMethodV)(JNIEnv*, jobject, jclass,
+@@ -298,8 +309,8 @@ struct JNINativeInterface {
+     jshort      (*GetShortField)(JNIEnv*, jobject, jfieldID);
+     jint        (*GetIntField)(JNIEnv*, jobject, jfieldID);
+     jlong       (*GetLongField)(JNIEnv*, jobject, jfieldID);
+-    jfloat      (*GetFloatField)(JNIEnv*, jobject, jfieldID);
+-    jdouble     (*GetDoubleField)(JNIEnv*, jobject, jfieldID);
++    jfloat      (*GetFloatField)(JNIEnv*, jobject, jfieldID) JNI_FP_ABI;
++    jdouble     (*GetDoubleField)(JNIEnv*, jobject, jfieldID) JNI_FP_ABI;
+ 
+     void        (*SetObjectField)(JNIEnv*, jobject, jfieldID, jobject);
+     void        (*SetBooleanField)(JNIEnv*, jobject, jfieldID, jboolean);
+@@ -308,8 +319,8 @@ struct JNINativeInterface {
+     void        (*SetShortField)(JNIEnv*, jobject, jfieldID, jshort);
+     void        (*SetIntField)(JNIEnv*, jobject, jfieldID, jint);
+     void        (*SetLongField)(JNIEnv*, jobject, jfieldID, jlong);
+-    void        (*SetFloatField)(JNIEnv*, jobject, jfieldID, jfloat);
+-    void        (*SetDoubleField)(JNIEnv*, jobject, jfieldID, jdouble);
++    void        (*SetFloatField)(JNIEnv*, jobject, jfieldID, jfloat) JNI_FP_ABI;
++    void        (*SetDoubleField)(JNIEnv*, jobject, jfieldID, jdouble) JNI_FP_ABI;
+ 
+     jmethodID   (*GetStaticMethodID)(JNIEnv*, jclass, const char*, const char*);
+ 
+@@ -336,12 +347,12 @@ struct JNINativeInterface {
+     jlong       (*CallStaticLongMethod)(JNIEnv*, jclass, jmethodID, ...);
+     jlong       (*CallStaticLongMethodV)(JNIEnv*, jclass, jmethodID, va_list);
+     jlong       (*CallStaticLongMethodA)(JNIEnv*, jclass, jmethodID, jvalue*);
+-    jfloat      (*CallStaticFloatMethod)(JNIEnv*, jclass, jmethodID, ...);
+-    jfloat      (*CallStaticFloatMethodV)(JNIEnv*, jclass, jmethodID, va_list);
+-    jfloat      (*CallStaticFloatMethodA)(JNIEnv*, jclass, jmethodID, jvalue*);
+-    jdouble     (*CallStaticDoubleMethod)(JNIEnv*, jclass, jmethodID, ...);
+-    jdouble     (*CallStaticDoubleMethodV)(JNIEnv*, jclass, jmethodID, va_list);
+-    jdouble     (*CallStaticDoubleMethodA)(JNIEnv*, jclass, jmethodID, jvalue*);
++    jfloat      (*CallStaticFloatMethod)(JNIEnv*, jclass, jmethodID, ...) JNI_FP_ABI;
++    jfloat      (*CallStaticFloatMethodV)(JNIEnv*, jclass, jmethodID, va_list) JNI_FP_ABI;
++    jfloat      (*CallStaticFloatMethodA)(JNIEnv*, jclass, jmethodID, jvalue*) JNI_FP_ABI;
++    jdouble     (*CallStaticDoubleMethod)(JNIEnv*, jclass, jmethodID, ...) JNI_FP_ABI;
++    jdouble     (*CallStaticDoubleMethodV)(JNIEnv*, jclass, jmethodID, va_list) JNI_FP_ABI;
++    jdouble     (*CallStaticDoubleMethodA)(JNIEnv*, jclass, jmethodID, jvalue*) JNI_FP_ABI;
+     void        (*CallStaticVoidMethod)(JNIEnv*, jclass, jmethodID, ...);
+     void        (*CallStaticVoidMethodV)(JNIEnv*, jclass, jmethodID, va_list);
+     void        (*CallStaticVoidMethodA)(JNIEnv*, jclass, jmethodID, jvalue*);
+@@ -356,8 +367,8 @@ struct JNINativeInterface {
+     jshort      (*GetStaticShortField)(JNIEnv*, jclass, jfieldID);
+     jint        (*GetStaticIntField)(JNIEnv*, jclass, jfieldID);
+     jlong       (*GetStaticLongField)(JNIEnv*, jclass, jfieldID);
+-    jfloat      (*GetStaticFloatField)(JNIEnv*, jclass, jfieldID);
+-    jdouble     (*GetStaticDoubleField)(JNIEnv*, jclass, jfieldID);
++    jfloat      (*GetStaticFloatField)(JNIEnv*, jclass, jfieldID) JNI_FP_ABI;
++    jdouble     (*GetStaticDoubleField)(JNIEnv*, jclass, jfieldID) JNI_FP_ABI;
+ 
+     void        (*SetStaticObjectField)(JNIEnv*, jclass, jfieldID, jobject);
+     void        (*SetStaticBooleanField)(JNIEnv*, jclass, jfieldID, jboolean);
+@@ -366,8 +377,8 @@ struct JNINativeInterface {
+     void        (*SetStaticShortField)(JNIEnv*, jclass, jfieldID, jshort);
+     void        (*SetStaticIntField)(JNIEnv*, jclass, jfieldID, jint);
+     void        (*SetStaticLongField)(JNIEnv*, jclass, jfieldID, jlong);
+-    void        (*SetStaticFloatField)(JNIEnv*, jclass, jfieldID, jfloat);
+-    void        (*SetStaticDoubleField)(JNIEnv*, jclass, jfieldID, jdouble);
++    void        (*SetStaticFloatField)(JNIEnv*, jclass, jfieldID, jfloat) JNI_FP_ABI;
++    void        (*SetStaticDoubleField)(JNIEnv*, jclass, jfieldID, jdouble) JNI_FP_ABI;
+ 
+     jstring     (*NewString)(JNIEnv*, const jchar*, jsize);
+     jsize       (*GetStringLength)(JNIEnv*, jstring);
+@@ -1105,7 +1116,7 @@ jint JNI_GetCreatedJavaVMs(JavaVM**, jsize, jsize*);
+ 
+ #define JNIIMPORT
+ #define JNIEXPORT  __attribute__ ((visibility ("default")))
+-#define JNICALL
++#define JNICALL JNI_FP_ABI
+ 
+ /*
+  * Prototypes for functions exported by loadable shared libs.  These are

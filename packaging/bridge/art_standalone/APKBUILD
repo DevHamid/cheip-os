@@ -6,7 +6,9 @@
 # updated by scripts/update.sh.
 pkgname=art_standalone
 pkgver=0_git20261227075432
-pkgrel=1
+# softfp.patch: 32-bit ARM, float and double across JNI as Android passes them.
+# Without it every size, angle and text position was a random number
+pkgrel=2
 _commit="726860e0026668fefd0fa4fed81e1a2f419fe200"
 pkgdesc="A standalone version of Dalvik with Art build in (nexumia-de fork)"
 url="https://github.com/nexumia-de/art_standalone"
@@ -72,7 +74,9 @@ subpackages="
 	adbd
 	$pkgname-dev
 	"
-source="art_standalone-$_commit.tar.gz::https://github.com/nexumia-de/art_standalone/archive/$_commit.tar.gz"
+source="art_standalone-$_commit.tar.gz::https://github.com/nexumia-de/art_standalone/archive/$_commit.tar.gz
+	softfp.patch
+	"
 # No tests; no -dbg subpackage, it would be most of the repository's size
 options="!check !dbg"
 builddir="$srcdir/art_standalone-$_commit"
@@ -120,4 +124,5 @@ adbd() {
 
 sha512sums="
 54753244266be5e17863f0fcd88ed4b9486de6d5ae9480238398f8fd458b1545c9f7eec490931622131cd7f5e682f82b914e2a278333b5844e5515918e13ea89  art_standalone-726860e0026668fefd0fa4fed81e1a2f419fe200.tar.gz
+bfdd340d7cf494729921e9300b6f0afba3255729bf98f319acb8d08be989c52c9dcb7ca735af4076ad7aeed5d4da254b4f054224100cc9acb1ef8674b1c98c66  softfp.patch
 "

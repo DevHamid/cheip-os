@@ -18,7 +18,7 @@ jobs:
       - run: |
           cat > /tmp/m.sh <<'S'
           set -eu
-          apk add -q bash bc bison flex clang lld llvm make perl openssl-dev elfutils-dev linux-headers musl-dev gcc findutils diffutils patch tar xz curl kmod python3 gmp-dev mpc1-dev mpfr-dev
+          apk add -q bash bc bison flex clang lld llvm make perl openssl openssl-dev elfutils-dev linux-headers musl-dev gcc findutils diffutils patch tar xz curl kmod python3 gmp-dev mpc1-dev mpfr-dev
           cd /tmp; curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors -o k.tgz https://github.com/msm8226-mainline/linux/archive/refs/tags/v6.16.12-msm8226-u2.tar.gz; tar xzf k.tgz; cd linux-*
           for p in /src/kernel/0*.patch; do patch -N -s -p1 -i $p || true; done
           cat /src/kernel/config-msm8226-pmos /src/kernel/cheip-audio.config > .config

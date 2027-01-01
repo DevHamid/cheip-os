@@ -296,11 +296,132 @@ index 4c3b997..4502bce 100644
  	'android/security/KeyStoreException.java',
  	'android/security/NetworkSecurityPolicy.java',
  	'android/security/keystore/AndroidKeyStore.java',
+diff --git a/src/libandroid/egl.c b/src/libandroid/egl.c
+index a4a9055..fae1919 100644
+--- a/src/libandroid/egl.c
++++ b/src/libandroid/egl.c
+@@ -1,3 +1,5 @@
++#include <dlfcn.h>
++#include <stdio.h>
+ #include <gdk/wayland/gdkwayland.h>
+ #include <gdk/x11/gdkx.h>
+ #include <gtk/gtk.h>
+@@ -112,6 +114,15 @@ void (*bionic_eglGetProcAddress(char const *procname))(void)
+ 	if (__unlikely__(!strcmp(procname, "glBindFramebuffer")))
+ 		return (void (*)(void))bionic_glBindFramebuffer;
+ 
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++	/* the ones with float arguments, for a caller that has them in the core registers */
++	char wrapped[128];
++	if (snprintf(wrapped, sizeof(wrapped), "bionic_%s", procname) < (int)sizeof(wrapped)) {
++		void *function = dlsym(RTLD_DEFAULT, wrapped);
++		if (function)
++			return (void (*)(void))function;
++	}
++#endif
+ 	return eglGetProcAddress(procname);
+ }
+ 
+diff --git a/src/libandroid/input.c b/src/libandroid/input.c
+index 5d26815..a6ce4a1 100644
+--- a/src/libandroid/input.c
++++ b/src/libandroid/input.c
+@@ -8,6 +8,13 @@
+ 
+ #include "looper.h"
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ enum {
+ 	AINPUT_EVENT_TYPE_KEY = 1,
+ 	AINPUT_EVENT_TYPE_MOTION = 2,
+@@ -78,7 +85,7 @@ typedef void AInputQueue;
+ struct ALooper;
+ typedef int (*Looper_callbackFunc)(int fd, int events, void *data);
+ 
+-float AMotionEvent_getAxisValue(const struct AInputEvent *motion_event, int32_t axis, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getAxisValue(const struct AInputEvent *motion_event, int32_t axis, size_t pointer_index)
+ {
+ 	return -1; // no clue what to do here
+ }
+@@ -124,7 +131,7 @@ int32_t AMotionEvent_getPointerId(const struct AInputEvent *motion_event, size_t
+ 	}
+ }
+ 
+-float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_index)
+ {
+ 	if (motion_event) {
+ 		return motion_event->x;
+@@ -133,7 +140,7 @@ float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_i
+ 	}
+ }
+ 
+-float AMotionEvent_getY(const struct AInputEvent *motion_event, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getY(const struct AInputEvent *motion_event, size_t pointer_index)
+ {
+ 	if (motion_event) {
+ 		return motion_event->y;
+diff --git a/src/libandroid/media.c b/src/libandroid/media.c
+index 477ddc3..5fb95fd 100644
+--- a/src/libandroid/media.c
++++ b/src/libandroid/media.c
+@@ -4,6 +4,13 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ /*
+  * Copyright (C) 2014 The Android Open Source Project
+  *
+@@ -117,7 +124,7 @@ bool AMediaFormat_getString(AMediaFormat *, const char *name, const char **out)
+ 
+ void AMediaFormat_setInt32(AMediaFormat *, const char *name, int32_t value) {}
+ void AMediaFormat_setInt64(AMediaFormat *, const char *name, int64_t value) {}
+-void AMediaFormat_setFloat(AMediaFormat *, const char *name, float value) {}
++ANDROID_SOFTFP void AMediaFormat_setFloat(AMediaFormat *, const char *name, float value) {}
+ /**
+  * The provided string is copied into the format.
+  */
 diff --git a/src/libandroid/native_window.c b/src/libandroid/native_window.c
-index 43b8058..e3caaaa 100644
+index 43b8058..ea84d05 100644
 --- a/src/libandroid/native_window.c
 +++ b/src/libandroid/native_window.c
-@@ -454,7 +454,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+@@ -37,6 +37,13 @@
+ #include <gdk/x11/gdkx.h>
+ #include <gtk/gtk.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ // FIXME: move this together with the other stuff that doesn't belong in this file
+ #include <openxr/openxr.h>
+ #define XR_USE_PLATFORM_EGL
+@@ -211,7 +218,7 @@ int32_t ANativeWindow_unlockAndPost(ANativeWindow *window)
+ 	return -1;
+ }
+ 
+-int32_t ANativeWindow_setFrameRate(ANativeWindow *window, float frameRate, int8_t compatibility)
++ANDROID_SOFTFP int32_t ANativeWindow_setFrameRate(ANativeWindow *window, float frameRate, int8_t compatibility)
+ {
+ 	return 0; // success
+ }
+@@ -454,7 +461,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
  	if (ret == VK_SUCCESS) {
  		if (!vk_surface_native_windows)
  			vk_surface_native_windows = g_hash_table_new(NULL, NULL);
@@ -309,7 +430,7 @@ index 43b8058..e3caaaa 100644
  	}
  	return ret;
  }
-@@ -462,7 +462,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+@@ -462,7 +469,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
  void bionic_vkDestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface, const VkAllocationCallbacks *pAllocator)
  {
  	if (vk_surface_native_windows)
@@ -318,7 +439,7 @@ index 43b8058..e3caaaa 100644
  	vkDestroySurfaceKHR(instance, surface, pAllocator);
  }
  
-@@ -485,7 +485,7 @@ VkResult bionic_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physi
+@@ -485,7 +492,7 @@ VkResult bionic_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physi
  {
  	VkResult res = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, pSurfaceCapabilities);
  	if (res == VK_SUCCESS && pSurfaceCapabilities && vk_surface_native_windows) {
@@ -327,3 +448,30 @@ index 43b8058..e3caaaa 100644
  		if (native_window) {
  			pSurfaceCapabilities->currentExtent.width = ANativeWindow_getWidth(native_window);
  			pSurfaceCapabilities->currentExtent.height = ANativeWindow_getHeight(native_window);
+diff --git a/src/libandroid/sensor.c b/src/libandroid/sensor.c
+index 509e1cd..61ff30a 100644
+--- a/src/libandroid/sensor.c
++++ b/src/libandroid/sensor.c
+@@ -3,6 +3,13 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ struct ASensorManager {
+ 	int dummy;
+ };
+@@ -118,7 +125,7 @@ int ASensor_getType(struct ASensor const *sensor)
+ {
+ 	return 0;
+ }
+-float ASensor_getResolution(struct ASensor const *sensor)
++ANDROID_SOFTFP float ASensor_getResolution(struct ASensor const *sensor)
+ {
+ 	return 1;
+ }

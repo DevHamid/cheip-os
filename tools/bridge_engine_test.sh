@@ -44,7 +44,11 @@ for p in "$@"; do
 	mv /tmp/dl/$p/app.apk /home/cheip/bridge/$p/app.apk; chmod 644 /home/cheip/bridge/$p/app.apk
 done
 # WhatsApp from its own site, the way ctl_store.rs finds it. Not kept anywhere
-U=$(curl -fsSL -A 'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' https://www.whatsapp.com/android/ | sed 's/&amp;/\&/g; s#\\/#/#g; s/\\u0026/\&/g' | tr "\"'" '\n\n' | grep -m1 -E '^https://[a-z0-9.-]+\.(whatsapp\.net|whatsapp\.com|fbcdn\.net)/[^?]*\.apk(\?|$)' || true)
+for ua in 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' 'Mozilla/5.0 (compatible)' curl/8; do
+	curl -sSL -A "$ua" -o /tmp/wa.html -w "whatsapp.com: %{http_code}, %{size_download} bytes\n" 'https://www.whatsapp.com/android/?lang=en' || true
+	U=$(sed 's/&amp;/\&/g; s#\\/#/#g; s/\\u0026/\&/g' /tmp/wa.html | tr "\"'" '\n\n' | grep -m1 -E '^https://[a-z0-9.-]+\.(whatsapp\.net|whatsapp\.com|fbcdn\.net)/[^?]*\.apk(\?|$)' || true)
+	[ -z "$U" ] || break
+done
 if [ -n "$U" ]; then
 	su cheip -c "mkdir -p ~/bridge/com.whatsapp ~/own/com.whatsapp/.local/share"
 	curl -fsSL "$U" -o /home/cheip/bridge/com.whatsapp/app.apk && ls -la /home/cheip/bridge/com.whatsapp/ || rm -rf /home/cheip/bridge/com.whatsapp
@@ -101,4 +105,5 @@ chmod +x /home/cheip/run.sh; chown -R cheip:cheip /home/cheip
 su cheip -c 'dbus-run-session ~/run.sh' 2>&1 | tee /out/result.txt || true
 for f in /tmp/*.png; do [ -s "$f" ] || continue; echo "PIC $(basename $f .png) $(magick $f -resize 240x -quality 50 jpg:- | base64 -w 0)"; done
 for p in $(grep -E "^(SHUT|TAP)" /out/result.txt | awk '{print $2}' | tr -d :); do echo "== $p"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | grep -nE "Error|Exception|Caused|cannot|abort|signal|at (android|androidx|org|com)\." | grep -v "WindowInsets\|AsynchronousClose" | head -n 12 | cut -c1-200; echo "-- its last words"; grep -vE "Gtk-WARNING|^$" /tmp/$p.log | tail -n 12 | cut -c1-200; done
-grep -q "^OPEN" /out/result.txt
+# an engine that opens less than half of them is not one for phones
+n=$(grep -c "^OPEN" /out/result.txt); echo "$n open"; [ $n -ge 15 ]

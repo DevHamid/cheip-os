@@ -8,7 +8,7 @@ pkgname=android-translation-layer
 pkgver=0_git20261231012134
 # cheip.patch: K-9 Mail (a database by its name alone) and Tasks (a missing call), Tusky,
 # Nextcloud, Element, LocalSend; the DRM sizes on 32 bits
-pkgrel=2
+pkgrel=3
 _commit="230915d116f9fe195f6197cd8306bd5a5299923b"
 pkgdesc="A translation layer for running Android apps on a Linux system (nexumia-de Phosh fork)"
 url="https://github.com/nexumia-de/android_translation_layer"
@@ -72,5 +72,5 @@ package() {
 
 sha512sums="
 ff55b599c2152c5d7c043f0af0b416c6f6e8c819f938fc1973ec081ef51be93f6202fd39b628fbbadcb52082b41a7952c7e42b22970b35052859e4a9647c48a5  android_translation_layer-230915d116f9fe195f6197cd8306bd5a5299923b.tar.gz
-7dd89979cea25fb3cf3b30b3dc25f1d6ce2d84447d56688638e0bd7731459b2102076d157ef6266e78927ec26c37f12831c36c3a94a051e3c6f4f70eea6d3948  cheip.patch
+8c3a3f1b7f62e2771a4549c7bc5533d7f46cd652dfe99bc5c5757c15d5892ac123c5c8f047b93dcb97d54fc75e7270b5ad81c422785cf1d1a0b569b9cb2b9257  cheip.patch
 "

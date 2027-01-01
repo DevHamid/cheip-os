@@ -50,6 +50,10 @@ jobs:
         with:
           path: cache
           key: bridge-${{ matrix.arch }}-${{ github.run_id }}
+      - name: Open the apps
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh
       - name: To the release
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/round-')
         env:
@@ -66,7 +70,3 @@ jobs:
             cp "$f" "/tmp/$n"; gh release upload $T "/tmp/$n" --clobber
             echo "LIST $h $n"
           done
-      - name: Open the apps
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh

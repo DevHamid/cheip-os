@@ -27,6 +27,9 @@ java17() {
 	# links that lead out of the folder (certificates, configuration)
 	rm -rf /usr/lib/jvm/java-17-openjdk/lib/security/cacerts; cp -L /a64/etc/ssl/certs/java/cacerts /usr/lib/jvm/java-17-openjdk/lib/security/cacerts 2>/dev/null || true
 	export JAVA_HOME=/usr/lib/jvm/java-17-openjdk PATH=/usr/lib/jvm/java-17-openjdk/bin:$PATH
+	# the engine's native functions: float and double as ART passes them
+	sed -i 's/^#define JNICALL$/#define JNICALL __attribute__((pcs("aapcs")))/' $JAVA_HOME/include/linux/jni_md.h
+	grep -q pcs $JAVA_HOME/include/linux/jni_md.h
 	java -version 2>&1 | head -n 1
 }
 before=""
@@ -36,8 +39,6 @@ for p in bionic_translation art_standalone libopensles-standalone android-transl
 	# it (a small patch in one of those does not ask for ART again)
 	k=$(echo "$before$(cat * | sha256sum)" | sha256sum | cut -c1-16)
 	before="$before$(sed -n 's/^_commit=//p' APKBUILD)"
-	# ART built before 1 January under another name, from the same folder
-	[ $p != art_standalone ] || [ -f /cache/$A/$p-$k.tar ] || [ ! -f /cache/$A/$p-*.tar ] || [ -f /cache/$A/moved ] || { mv /cache/$A/$p-*.tar /cache/$A/$p-$k.tar; touch /cache/$A/moved; }
 	if [ -f /cache/$A/$p-$k.tar ]; then
 		echo "== $p: as last time"
 		tar -xf /cache/$A/$p-$k.tar -C /tmp/repo/bridge/$A
