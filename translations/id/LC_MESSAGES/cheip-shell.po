@@ -2144,7 +2144,7 @@ msgstr "Frame rate"
 
 #: shell/ui/settings.slint:775 shell/src/ctl_battery.rs:157
 msgid "Not charging"
-msgstr ""
+msgstr "Tidak mengisi daya"
 
 #: shell/ui/settings.slint:775 shell/src/ctl_settings.rs:874
 msgid "Battery Saver on"
@@ -2228,15 +2228,15 @@ msgstr "Siklus pengisian daya"
 
 #: shell/ui/settings.slint:873
 msgid "Protect battery"
-msgstr ""
+msgstr "Lindungi baterai"
 
 #: shell/ui/settings.slint:876
 msgid "Charges to 100%"
-msgstr ""
+msgstr "Mengisi daya sampai 100%"
 
 #: shell/ui/settings.slint:876
 msgid "Stops charging at {}%"
-msgstr ""
+msgstr "Berhenti mengisi daya di {}%"
 
 #: shell/ui/settings.slint:906
 msgid "used of "
@@ -5672,7 +5672,7 @@ msgstr "Pola disetel"
 
 #: shell/src/ctl_settings.rs:1437
 msgid "Could not set the battery limit"
-msgstr ""
+msgstr "Batas baterai tidak dapat diatur"
 
 #: shell/src/ctl_settings.rs:1538
 msgid "%1 more taps to enable developer options"
