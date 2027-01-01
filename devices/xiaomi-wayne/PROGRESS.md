@@ -4,6 +4,42 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — modem self-heal: the parser read "session doesn't exist" as slot "t exist", so the heal never ran
+
+Live on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648, uptime 7:20).
+The shell's "No SIM card found" was real: ModemManager was `state: failed`,
+`state-failed-reason: sim-missing`, `power-state: off`, `sim: --`, while
+`/usr/libexec/cheip/sim-slots` reported both cards present (primary GW slot 2,
+slot 2 usim ready).
+
+- **Evidence in `/var/log/wayne-modem-recover.log`:** `card status read:
+  primary-gw='t exist', slots: 1=present/usim 2=present/usim` then
+  `primary-gw session present (slot t exist); provisioning already healthy`;
+  90 s later `ModemManager stuck ... restarting`, then `after MM restart:
+  state='failed' power='off'` and `done`. The one-shot `/run` flag was touched.
+- **Root cause:** `parse_facts` uses `awk -F "'"` and tested `$2 != ""`. For
+  `Primary GW: session doesn't exist`, the quote split gives `$2="t exist"`,
+  non-empty, so the hook believed a primary-GW session existed and skipped the
+  UIM Change Provisioning Session (0x0038) heal. It then restarted MM while the
+  session was still missing, so MM came back failed and never retried.
+- **Recovery performed by hand:** `pkill -x ModemManager` + dbus reactivation
+  (`mmcli -m any -K`); the modem came back `searching` then `registered`,
+  `power on`, `operator IND TELKOMSEL`, `registration home`, `signal 68`, `sim
+  /org/freedesktop/ModemManager1/SIM/0`.
+- **Fix in `wayne-modem-recover`:**
+  1. GW lines accept digits only (`$2 ~ /^[0-9]+$/`), so "t exist" is not a
+     slot; the same parser test on the live card status now returns
+     `primary=2` and on a missing-session sample returns no primary.
+  2. Per-slot `state=` is parsed (`Application state`); the primary-GW target
+     prefers a USIM whose state is `ready`, falling back to a `detected` app
+     (on this phone slot 2 is ready, slot 1 is detected).
+  3. After provisioning, the hook reads the card status back (bounded 30 s)
+     before touching ModemManager.
+  4. `restart_mm()` is factored; if MM is still stuck after the first restart
+     and the primary GW now reads back, one more restart is attempted.
+- **Not yet verified:** a full boot with the fixed hook on the phone (next
+  image); the live recovery used the same MM restart the helper performs.
+
 ## 2026-12-31 — wifi: root cause of the random MAC is a missing local-mac-address; fix is kernel-side (not yet flashed)
 
 Read-only audit on the live phone (`kernel #3`, `wlan0` `addr_assign_type=3`,

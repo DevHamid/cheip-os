@@ -61,14 +61,20 @@ card_status() { timeout "$T" qmicli -d "$QMI_DEV" --uim-get-card-status 2>&1; }
 
 parse_facts() {
   awk -F "'" '
-    /^[[:space:]]*Primary GW:/   { if ($2 != "") print "primary=" $2 }
-    /^[[:space:]]*Secondary GW:/ { if ($2 != "") print "secondary=" $2 }
+    # A real session prints "Primary GW: slot <digits>, application" where the
+    # slot digits are inside single quotes, so the quote-split field $2 is the
+    # slot number. The missing-session text splits to $2="t exist" which is
+    # NOT a slot. Accept digits only: a live hook read that as a live session
+    # and skipped the self-heal.
+    /^[[:space:]]*Primary GW:/   { if ($2 ~ /^[0-9]+$/) print "primary=" $2 }
+    /^[[:space:]]*Secondary GW:/ { if ($2 ~ /^[0-9]+$/) print "secondary=" $2 }
     /^Slot \[[0-9]+\]:/ {
         sub(/^.*\[/,"",$0); sub(/\].*/,"",$0)
         slot=$0; aid=""; apptype=""; want=0
     }
     /^[[:space:]]*Card state:/    { print "slot=" slot " card=" $2 }
     /^[[:space:]]*Application type:/ { apptype=$2 }
+    /^[[:space:]]*Application state:/ && apptype ~ /^usim/ { print "slot=" slot " state=" $2 }
     /^[[:space:]]*Application ID:/ { want=1 }
     want==1 && /^[[:space:]]*[0-9A-Fa-f:]+[[:space:]]*$/ {
         if (apptype ~ /^usim/ && aid=="") {
@@ -83,10 +89,10 @@ parse_facts() {
 # Load the facts into the globals below. Returns 0 on success (facts parsed,
 # even if the modem reports "no session"), non-zero if QMI was unreachable.
 primary=""; secondary=""
-slot1_card=""; slot1_aid=""; slot2_card=""; slot2_aid=""
+slot1_card=""; slot1_aid=""; slot1_state=""; slot2_card=""; slot2_aid=""; slot2_state=""
 load_facts() {
   primary=""; secondary=""
-  slot1_card=""; slot1_aid=""; slot2_card=""; slot2_aid=""
+  slot1_card=""; slot1_aid=""; slot1_state=""; slot2_card=""; slot2_aid=""; slot2_state=""
   f=$(mktemp "${TMPDIR:-/tmp}/wayne-recover-facts.XXXXXX") || return 1
   card_status | parse_facts > "$f"
   while IFS= read -r line; do
@@ -95,8 +101,10 @@ load_facts() {
       secondary=*) secondary="${line#secondary=}" ;;
       slot=1\ card=*) slot1_card="${line#slot=1 card=}" ;;
       slot=1\ aid=*)  slot1_aid="${line#slot=1 aid=}" ;;
+      slot=1\ state=*) slot1_state="${line#slot=1 state=}" ;;
       slot=2\ card=*) slot2_card="${line#slot=2 card=}" ;;
       slot=2\ aid=*)  slot2_aid="${line#slot=2 aid=}" ;;
+      slot=2\ state=*) slot2_state="${line#slot=2 state=}" ;;
     esac
   done < "$f"
   rm -f "$f"
@@ -147,9 +155,15 @@ mm_stuck() {
 
 # ---- 1. re-create the missing primary-GW provisioning session --------------
 if [ -z "$primary" ]; then
-  # pick the slot to provision: prefer 1, else the other present slot
+  # pick the slot to provision: a USIM the firmware reports as 'ready' first;
+  # a card whose app is only 'detected' is a fallback (the firmware may
+  # refuse to activate it).
   target=""
-  if slot_usim 1; then target=1; elif slot_usim 2; then target=2; fi
+  if slot_usim 1 && [ "$slot1_state" = "ready" ]; then target=1
+  elif slot_usim 2 && [ "$slot2_state" = "ready" ]; then target=2
+  elif slot_usim 1; then target=1
+  elif slot_usim 2; then target=2
+  fi
   if [ -z "$target" ]; then
     log "no Primary GW session AND no slot with a USIM; nothing to provision"
   else
@@ -160,6 +174,15 @@ if [ -z "$primary" ]; then
         "session-type=primary-gw-provisioning,activate=yes,slot=$target,aid=$aid" 2>&1)
     if printf '%s' "$out" | grep -q "Successfully changed provisioning session"; then
       log "primary-gw provisioning re-created on slot $target (confirmed by firmware)"
+      # read it back: the session is usable only once the firmware reports a
+      # numeric primary-gw slot. Give it a bounded wait.
+      w=0; primary=""
+      while [ "$w" -lt 30 ]; do
+        sleep 3; w=$((w+3))
+        load_facts
+        [ -n "$primary" ] && break
+      done
+      log "readback after provisioning: primary-gw='${primary:-none}'"
     else
       log "ERROR: firmware refused primary-gw provisioning on slot $target: $out"
     fi
@@ -202,14 +225,9 @@ while [ "$k" -lt 30 ] && [ -z "$(mm_state)" ]; do
   mmcli -m any -K >/dev/null 2>&1   # ensure dbus activation is triggered
   sleep 5; k=$((k+5))
 done
-if mm_stuck; then
-  log "ModemManager stuck (state='$(mm_state)' power='$(mm_power)' reason='$(mm_reason)'); restarting"
-  # The modemmanager OpenRC service does NOT supervise the dbus-activated
-  # daemon here (rc-service status reports 'stopped' while ModemManager runs,
-  # and 'restart' is a no-op that never kills the live pid — verified live
-  # 2026-12-30). The proven restart is: kill the process, then let dbus
-  # re-activate it when the first mmcli connects (also proven live: a fresh
-  # pid comes back and re-probes to 'registered' without touching the modem).
+# kill MM and let dbus re-activate it (proven live); waits REG_WAIT for a
+# non-failed state.
+restart_mm() {
   pkill -x ModemManager 2>/dev/null
   j=0
   while [ "$j" -lt "$REG_WAIT" ]; do
@@ -220,7 +238,27 @@ if mm_stuck; then
     esac
     sleep 5; j=$((j+5))
   done
+}
+
+if mm_stuck; then
+  log "ModemManager stuck (state='$(mm_state)' power='$(mm_power)' reason='$(mm_reason)'); restarting"
+  # The modemmanager OpenRC service does NOT supervise the dbus-activated
+  # daemon here (rc-service status reports 'stopped' while ModemManager runs,
+  # and 'restart' is a no-op that never kills the live pid — verified live
+  # 2026-12-30). The proven restart is: kill the process, then let dbus
+  # re-activate it when the first mmcli connects (also proven live: a fresh
+  # pid comes back and re-probes to 'registered' without touching the modem).
+  restart_mm
   log "after MM restart: state='$(mm_state)' power='$(mm_power)'"
+  # The first restart can race the UIM coming up (seen live 2027-01-01: MM
+  # probed before the primary-GW session was usable and stayed failed at
+  # power='off'). When provisioning now reads back healthy, one more restart
+  # is what recovers it.
+  if mm_stuck && [ -n "$primary" ]; then
+    log "ModemManager still stuck after restart; trying one more restart"
+    restart_mm
+    log "after second MM restart: state='$(mm_state)' power='$(mm_power)'"
+  fi
 elif [ -z "$(mm_state)" ]; then
   log "ERROR: ModemManager still absent after ${k}s (dbus activation not taking); no modem visible"
 else
