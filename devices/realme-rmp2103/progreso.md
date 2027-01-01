@@ -1,7 +1,7 @@
 # Progreso del port: realme Pad RMP2103
 
 Que he intentado en cada fase, que paso, que fallo y que queda. El detalle
-esta en `experimentos.md` (E1..E122) y en `reportes/` (un informe por
+esta en `experimentos.md` (E1..E125) y en `reportes/` (un informe por
 experimento desde E71). Las fotos estan en `evidencias/`.
 
 ## Fases
@@ -29,6 +29,9 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 | Camaras: CAMSV | E120c | Parche 0012 con el driver mtk-camsv de MT6768 (camsv0 en 0x1a050000 IRQ 258 y camsv1 en 0x1a051000 IRQ 259), parche 0007 con los nodos y los enlaces seninf port 4/5 -> camsv0/camsv1, CONFIG_MTK_CAMSV=y | Boot E120c flasheado (work-e120c/boot-rmp2103-e120c.img, sha256 93403a70...): 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp; /dev/video0 y /dev/video1 (streams de camsv0/camsv1), /dev/media0 y /dev/v4l-subdev0..4 (seninf, hi846 2-0020, gc08a3 4-0031, camsv0, camsv1); dmesg sin errores de probe de camara. Sin captura: falta libcamera (la tablet no tiene media-ctl/v4l2-ctl/yavta) | hecho |
 | Audio | E121 | AFE de MT6768 + codec mt6358 + soundcard mt6768-sound; parche 0013 (ruta Speaker->SPK solo con speaker-codec); parche 0014 (aw88166 chip 0x1806 antiguo y parser ACF antiguo); parche 0015 (multi-amp con prefijos amp0..amp3 y rutas Speaker <- ampN DAC Output); nodos aw88166 en i2c6 0x34..0x37 con reset GPIO13; herramienta tools/alsa-tono.c | Boot E121j (work-e121/boot-rmp2103-e121j.img, sha256 9fd296a8...): soundcard 0 [mt6768sound], 4 amps aw88166 arrancan sin errores en dmesg, WDT (0x42) distinto de cero tras el tono. /dev/alsa-tono escribe 96000 frames S16_LE 48 kHz y el usuario oye el tono de 440 Hz en los altavoces. Tactil con TOUCH_FW | hecho (altavoz con tono); faltan otras rutas |
 | Audio captura | E122a | Parche 0016 con el pinctrl de audio igual al DTS de fabrica (clk+dat juntos, input-schmitt-enable); revision de DAPM, registros AFE y registros mt6358 por debugfs pwrap | Boot E122a (work-e122/boot-rmp2103-e122a.img, sha256 ea12b2aa...): pinctrl 140..143 en func1 con schmitt durante la captura; el codec escribe GPIO_MODE3=0x0249, AUD_PAD_TOP=0x3100, UL_SRC_CON0_L=1 y los monitores MTKAIF cambian. Causa del XRUN: el test dejaba sw_params.stop_threshold=0; con stop_threshold=period*periods, UL1 (pcmC0D3c) lee 48000/48000 frames en 1 s (rms 430-552, peak hasta 19929) con senal en AIN0, AIN1 y AIN2; asys-isr 4->50. Reporte reportes/2026-12-31-audio-e122.md | captura de micros probada; auricular y volumen pendientes |
+| Interfaz | E123 | Fundido a negro al apagar la pantalla en `system.rs` (12 pasos de 10 ms, guarda y restaura el brillo) | Binario work-e123/cheip-shell-e123a-apagado (sha256 993dd747...) | hecho, sin prueba aislada |
+| Arranque | E124 | Scripts de cache mas rapidos (udev settle antes del shell, Wi-Fi detras de la animacion, cache de shaders en /dev/mesa-cache) y shell con animacion tras el primer frame, rotacion directa al despertar y animacion de marca al apagar/reiniciar | Boot work-e124/boot-rmp2103-e124.img (sha256 2ed5908e...); la animacion tras reiniciar queda por confirmar | parcial |
+| Bloqueo y brillo | E125 | Pantalla de bloqueo visible solo con pantalla bloqueada (sin destello al desbloquear); worker de fondo para el brillo del backlight y cache de la ruta IIO | Cache work-e115/cache-e115.img flasheada con cheip-shell sha256 df779ca0...; el usuario confirma el destello arreglado ("como un tiro, fabuloso"); el deslizador de brillo sigue bastante lageado, un poco mejor que antes. Reporte reportes/2026-12-31-interfaz-e123-e125.md | destello hecho; brillo pendiente de investigar |
 
 ## Que fallo y por que
 
@@ -163,39 +166,44 @@ experimento desde E71). Las fotos estan en `evidencias/`.
 
 ## Que queda
 
-0. Camaras (E118-E120c): probe de hi846 (i2c2) y gc08a3 (i2c4) en E119,
+0. Brillo (E125): el deslizador sigue lageado. Medir si el retraso esta en
+   la escritura DCS del backlight por cada paso, en el repintado del
+   deslizador o en la cola de eventos, y probar a limitar o agrupar las
+   escrituras. Confirmar tambien la animacion de encendido tras reiniciar
+   (E124) y el fundido a negro de E123.
+1. Camaras (E118-E120c): probe de hi846 (i2c2) y gc08a3 (i2c4) en E119,
    PHY CSI-2 en E120a, seninf en E120b y CAMSV en E120c (probado:
    /dev/video0/1 y 5 subdevs). Siguiente: anadir libcamera/libcamerasrc
    y probar la primera captura raw.
-1. Page flip asincrono (E113, sin confirmar): repetirlo sobre E116 sin
+2. Page flip asincrono (E113, sin confirmar): repetirlo sobre E116 sin
    sonda ni LD_PRELOAD y medir el lag de libinput (29-54 ms en E110/E111).
-2. Wi-Fi/BT: el usuario los da por buenos, pero falta log de una conexion
+3. Wi-Fi/BT: el usuario los da por buenos, pero falta log de una conexion
    WPA real y de un emparejamiento (SSID y clave se escriben solo en la
    tablet, no en el chat).
-3. Red USB: servidor DHCP o IP fija en el host, consola ACM (ttyACM0
+4. Red USB: servidor DHCP o IP fija en el host, consola ACM (ttyACM0
    0660 root:dialout), quitar el aviso cosmetico de configfs y dejar el
    gadget como parte de la instalacion estandar.
-4. Autorotacion automatica: sin driver SCP no hay; E109 deja horizontal por
+5. Autorotacion automatica: sin driver SCP no hay; E109 deja horizontal por
    defecto con interruptor manual, ya confirmado por el usuario.
-5. Carga (SGM41510 y WT6670F), audio (E121j/E122a: altavoz con tono y
+6. Carga (SGM41510 y WT6670F), audio (E121j/E122a: altavoz con tono y
    micros por UL1 probados; faltan auricular y controles de volumen),
    suspend y camara (sensores, PHY, seninf y CAMSV probados; falta
    libcamera/libcamerasrc).
-6. Instalacion estandar de `install.json` con la imagen de sistema, que no se
+7. Instalacion estandar de `install.json` con la imagen de sistema, que no se
    ha probado de principio a fin. El build aarch64 en la nube todavia no esta
    verde; las pruebas usan un rootfs local en `cache`.
 
 ## Estado de la tablet
 
-La tablet esta en Cheip OS E122a: boot
-`work-e122/boot-rmp2103-e122a.img` (sha256 ea12b2aa...) con el kernel
-E121j, el DTB con pinctrl de audio stock (parche 0016) y la cache E115
-(`work-e115/cache-e115.img`, modificada en runtime con screen_timeout=5 y
-prefs de usuario). El rootfs de cache estaba al 100% y cheip-shell fallaba
-con `mktemp: No space left on device`; limpie `/tmp/cheip.*`,
-`/.cache/mesa_shader_cache` y logs viejos y reinicie `start-cheip.sh` (el
-shell vuelve con linuxkms-femtovg y rota a 90). Sigue con 0 KB libres y
-errores ext4 en dmesg; falta hacer sitio (por ejemplo `libLLVM.so.23.1`,
-177 MB) o revisar la cache. Para volver desde fastboot: flashear esa cache;
-el boot E121j anterior esta en `work-e121/boot-rmp2103-e121j.img`
-(sha256 9fd296a8...). Android E72 se probo visible en E114/E115.
+La tablet esta en Cheip OS E125: boot
+`work-e122/boot-rmp2103-e122a.img` (sha256 ea12b2aa..., kernel E121j y
+parche 0016) y cache `work-e115/cache-e115.img` flasheada con el
+cheip-shell de E125 (sha256 df779ca0..., destello de bloqueo arreglado y
+primer worker de brillo). El rootfs de cache sigue casi lleno (0 KB libres)
+y hay errores ext4 en dmesg; falta hacer sitio (por ejemplo
+`libLLVM.so.23.1`, 177 MB) o revisar la cache. El deslizador de brillo
+sigue bastante lageado segun el usuario. Para volver desde fastboot:
+flashear el boot E124 (`work-e124/boot-rmp2103-e124.img`, sha256 2ed5908e...)
+o el de E122a; el boot E121j anterior esta en
+`work-e121/boot-rmp2103-e121j.img` (sha256 9fd296a8...). Android E72 se
+probo visible en E114/E115.

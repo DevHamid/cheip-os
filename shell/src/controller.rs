@@ -755,6 +755,35 @@ fn sys_set_volume(v: f32) {
     });
 }
 
+/// Set the backlight in the background: writing the sysfs backlight node
+/// (an I2C transaction on some devices) on every slider step blocked the
+/// UI thread and made the brightness slider lag. Only the latest value is
+/// written, by one worker at a time.
+fn sys_set_brightness(v: f32) {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    static WANT: AtomicU32 = AtomicU32::new(0);
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    WANT.store(v.to_bits(), Ordering::Relaxed);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    crate::bg(|| {
+        let mut done = u32::MAX;
+        loop {
+            let w = WANT.load(Ordering::Relaxed);
+            if w == done {
+                BUSY.store(false, Ordering::SeqCst);
+                if WANT.load(Ordering::Relaxed) != done && !BUSY.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                return;
+            }
+            sys::set_brightness(f32::from_bits(w));
+            done = w;
+        }
+    });
+}
+
 thread_local! {
     // the hardware level now: the louder of ring (when it rings) and media
     static HW_LEVEL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.6) };
@@ -3277,7 +3306,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_brightness_changed(with!(ui, st, |_ui, s, v| {
         if s.live {
-            sys::set_brightness(v);
+            sys_set_brightness(v);
         }
         drop(s);
         crate::ctl_bright::user_moved(v);
@@ -3902,6 +3931,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
     });
     shell.on_unlock(with!(ui, st, |ui, _s| {
+        ui.global::<Shell>().set_controls_open(false);
         ui.global::<Shell>().set_screen(ScreenId::Home);
         if ui.global::<Sys>().get_snd_lock() && ui.global::<Sys>().get_ringer() == 0 {
             play_system(crate::feedback::Sound::Unlock, 0.4);
@@ -4299,7 +4329,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if let Some(b) = pf("brightness") {
             sysg.set_brightness(b);
             if s.live {
-                sys::set_brightness(b);
+                sys_set_brightness(b);
             }
         }
         let saved: Vec<(String, bool)> = ["dnd", "bt", "dati", "airplane", "gps"]

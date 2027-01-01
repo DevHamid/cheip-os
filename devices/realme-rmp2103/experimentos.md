@@ -2003,3 +2003,43 @@ estan en `datos/`, fuera de git). Resumen:
   interfaz: la raiz cache estaba al 100% y cheip-shell fallaba con mktemp;
   borre /tmp/cheip.*, /.cache/mesa_shader_cache y logs viejos y reinicie
   start-cheip.sh. La raiz sigue casi llena y hay errores ext4 en dmesg.
+
+- E123: fundido a negro al apagar la pantalla en cheip-shell. En
+  `system.rs`, `set_screen(false)` baja el brillo en 12 pasos de 10 ms
+  (unos 120 ms) antes de poner `bl_power=4`, y al encender guarda y
+  restaura el brillo elegido. Binario
+  `work-e123/cheip-shell-e123a-apagado` (sha256 993dd747...); el
+  `work-e123/cheip-shell` (sha256 da252e80...) queda como copia previa.
+  No hay reporte aparte; se probo en la tablet junto con E124/E125.
+
+- E124: arranque mas rapido y animacion de encendido. Scripts de la cache
+  `work-e124/start-desktop.sh`, `work-e124/start-cheip.sh` y
+  `work-e124/inittab`: udev hace trigger y settle antes del shell, seatd
+  arranca en segundo plano y Wi-Fi/wpa_supplicant esperan detras de la
+  animacion; la cache de shaders y los temporales van a `/dev/mesa-cache`;
+  se quita el `sleep` largo de espera del tactil. En la shell, la
+  animacion de arranque (`BootSplash`) no empieza hasta el primer frame
+  real (`splash-go` desde el notifier de render), la rotacion se fija sin
+  animacion al arrancar y al despertar (`ctl_rotate::initial` y `on_wake`),
+  y el apagado/reinicio muestra la animacion de marca en vez del loader
+  (el reinicio espera 1,6 s antes de llamar al helper). Boot flasheado
+  `work-e124/boot-rmp2103-e124.img` (sha256 2ed5908e...). La animacion
+  visible tras reiniciar no quedo confirmada por el usuario en el chat;
+  falta comprobarlo.
+
+- E125: destello al bloquear/desbloquear y primer intento de brillo. La
+  pantalla de bloqueo solo es visible con `Shell.screen == ScreenId.lock`
+  (ya no se desliza ni se deja ver sobre el escritorio al desbloquear) y
+  al apagar se limpian `Shell.controls-open` y `Shell.controls-drag`. Para
+  el deslizador de brillo, `sys_set_brightness` escribe el backlight en un
+  worker de fondo que conserva solo el ultimo valor (como ya se hacia con
+  el volumen), y `ctl_bright::iio_dir` cachea la ruta IIO con `OnceLock`
+  para no releer `/sys/bus/iio/devices` en cada paso. Binario
+  `work-e125/cheip-shell` (sha256 df779ca0...) instalado en la cache
+  `work-e115/cache-e115.img`, que se flasheo y se reinicio. El usuario
+  confirma que el destello al bloquear/desbloquear ya esta arreglado
+  ("como un tiro, fabuloso"). El deslizador de brillo sigue bastante
+  lageado, solo un poco mejor que antes; hay que medir donde se va el
+  tiempo (escritura DCS por paso, repintado del deslizador o cola de
+  eventos) y probar a limitar o agrupar las escrituras. Reporte
+  reportes/2026-12-31-interfaz-e123-e125.md.

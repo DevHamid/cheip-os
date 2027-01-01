@@ -248,11 +248,22 @@ is left.
   With `stop_threshold=buffer_size`, UL1 capture at 48 kHz returns 48000 of
   48000 frames in 1 s with signal on the internal mics (AIN0/AIN2) and the
   headset mic input (AIN1), and `asys-isr` advances 46 IRQs per second.
-- Next: retest the asynchronous page flip on the working E116 kernel and
-  measure the libinput lag, get a logged WPA connection and Bluetooth
-  pairing, finish USB networking (DHCP, ACM console), then charging, finish
-  suspend, camera capture and the standard
-  install.
+- Interface (E123 to E125): the screen fades to black in about 120 ms when
+  it turns off, and the saved brightness comes back on wake. The boot
+  animation starts after the first real frame, rotation snaps on wake, and
+  power off or restart shows the Cheip OS brand animation. E125 fixes the
+  flash when locking and unlocking: the lock screen is visible only while
+  the device is locked. The user confirmed that fix ("como un tiro,
+  fabuloso"). The brightness slider now writes the backlight from a
+  background worker with only the latest value, and the IIO path is cached,
+  but the user reports that the slider is still quite laggy, only a little
+  better than before.
+- Next: measure why the brightness slider still lags and throttle or group
+  the backlight writes, confirm the boot animation after a reboot, retest
+  the asynchronous page flip on the working E116 kernel and measure the
+  libinput lag, get a logged WPA connection and Bluetooth pairing, finish
+  USB networking (DHCP, ACM console), then charging, finish suspend, camera
+  capture and the standard install.
 
 ## Install
 
@@ -327,6 +338,10 @@ and in the APKBUILD.
   (AIN0/AIN2) and headset mic input (AIN1). Headphone, volume controls and
   other mixer routes are still untested; the amp firmware `aw881xx_acf.bin`
   is local and is not in the repository.
+- The brightness slider still lags when I drag it (E125). Writing the
+  backlight moved to a background worker and only the latest value is
+  written, and the user says it is a little better, but still quite laggy.
+  The cause is not measured yet.
 - Suspend, automatic rotation and camera capture are not done. Landscape by
   default (E109) and the Auto-rotate switch are confirmed (E110). Camera was
   opened in E111 ("recents: picture of camera 2000x1200") but there is no
