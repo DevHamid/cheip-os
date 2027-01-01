@@ -441,8 +441,9 @@ case "${1:-}" in
 		# silence and the switch went back off
 		case "${2:-}" in
 			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1
-				# the name chosen in Settings > About
-				[ -s /var/lib/cheip/devname ] && timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 ;;
+				# the name in Settings > About, chosen or not (BlueZ's own is "BlueZ 5.88")
+				n=$(head -n 1 /var/lib/cheip/devname 2>/dev/null || true)
+				timeout 6 bluetoothctl system-alias "${n:-${3:-Cheip phone}}" >/dev/null 2>&1 ;;
 			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
