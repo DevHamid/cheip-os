@@ -4,6 +4,108 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — Bluetooth and frames on the live phone: radio brings up on toggle; frame file reads cpu 11.3 ms / interval 27.1 ms
+
+- **Bluetooth (same boot, integ/all-0648):** `rfkill list bluetooth` showed
+  `Soft blocked: yes`, `hciconfig hci0` DOWN at `0A:84:40:2D:7C:40`, and the
+  shell prefs (`/home/cheip/.local/share/cheip/data.json`) hold `"t_bt": "0"`.
+  The shell's startup re-apply (`controller.rs`: saved `t_bt` -> `radio("bluetooth", on)`)
+  therefore runs `cheip-helper bt off` after the boot hook's unblock.
+  Running `/usr/libexec/cheip/cheip-helper bt on` as root brought it up:
+  `Soft blocked: no`, `hciconfig hci0` `UP RUNNING`, `bluetoothctl show`
+  `Powered: yes`, address unchanged `0A:84:40:2D:7C:40`. So the radio and the
+  helper path are fine; it is the saved toggle (off) being honoured.
+  Note: the helper exits 1 on `bt on` when `/var/lib/cheip/devname` is absent
+  (`[ -s ... ] && bluetoothctl system-alias` is the last command); callers
+  ignore the status.
+- **Frames:** `/run/user/10000/cheip-frames.txt` reads
+  `skia frames: cpu 11.3 ms, interval 27.1 ms` (~37 fps). Shell environment:
+  `SLINT_BACKEND=linuxkms-skia-opengl`, `CHEIP_RENDERER=gpu`,
+  `SLINT_SCALE_FACTOR=3.0000`, no `CHEIP_SKIA_NO_PARTIAL` (partial rendering
+  path enabled). This is the shell compositor budget, separate from the
+  camera soft-ISP debayer (28.4 ms/frame, previous entry).
+- **Still open:** who saves `t_bt=0` on a fresh setup (the toggle works once
+  set), and where the ~15 ms gap between cpu 11.3 ms and interval 27.1 ms is
+  spent (present/page-flip wait vs. buffer release).
+
+## 2027-01-01 — camera stills: software debayer 28 ms/frame, grey-world AWB without gains curve, measured stills
+
+Log and still pull on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648).
+The shell log `/var/log/cheip-shell.log` has the camera pipeline output:
+
+```
+INFO Camera camera_manager.cpp:340 libcamera v0.8.0
+INFO IPAProxy ipa_proxy.cpp:184 Using tuning file /usr/share/libcamera/ipa/softisp/imx486.yaml
+INFO Awb awb.cpp:213 No AWB algorithm specified, using grey world
+WARN Awb awb_grey.cpp:49 Failed to parse 'colourGains' parameter from tuning file; manual colour temperature will not work
+WARN Ccm ccm.cpp:82 Failed to parse 'offsets' parameter from tuning file; falling back to zero offsets
+INFO Camera camera.cpp:1216 configuring streams: (0) 1280x960-ABGR8888/sRGB
+INFO SimplePipeline simple.cpp:1617 Input buffer stride ignored by the driver. Requested 2560, got 2520
+INFO Awb awb_grey.cpp:107 No gains curve defined, unable to interpolate gains to colour temperature
+INFO SoftwareIsp software_isp.cpp:314 Input 2016x1508-RGGB-10-CSI2P stride 2520
+INFO Debayer debayer_egl.cpp:552 Importing input DMABuf failed, falling back to upload
+INFO Benchmark benchmark.cpp:89 Debayer processed 30 frames in 852737us, 28424 us/frame
+INFO Benchmark benchmark.cpp:89 CPU stats processed 30 frames in 126190us, 4206 us/frame
+```
+
+- **Pipeline that ran:** libcamera 0.8.0 `simple` pipeline handler + software ISP
+  (DebayerEGL, DMABuf import fails so it falls back to upload), 4 cameras added
+  (imx486 `1-0010`, three imx376). The device package's `imx486.yaml` and the
+  image's `imx376.yaml` are picked up (not `uncalibrated.yaml`). No
+  `camera_sensor_legacy` helper line beyond the "no sensor delays" warning; the
+  `imx486` driver is bound at `1-0010`, `imx376` at `1-001a`/`0-001a`.
+- **Why stills look grainy/BW:** the software debayer path costs 28.4 ms per
+  1280x960 frame (and 4.2 ms for CPU stats) — the same ~28 ms as the frame
+  complaint. AWB is grey-world with **no gains curve** and the tuning files in
+  the image carry no `Awb` `colourGains` and no `Ccm` `offsets`, so libcamera
+  warns and uses zero offsets; colour is not neutral/converged.
+- **Stills measured (pulled from `/home/cheip/Pictures`, mean RGB):**
+  - `IMG_19700104_173545.jpg` 1940x2588: mean 104.0 / 104.0 / 97.6 — essentially
+    B/W (no chroma);
+  - `IMG_19700104_173608.jpg` 1508x2012: mean 75.2 / 126.8 / 75.5 — strong green
+    cast (~1.7x R/B), std ~35-40; saved from input 2016x1508 RGGB (DebayerCpu
+    max = input-4);
+  - `IMG_19700103_172132.jpg` 1508x2012: mean 73.9 / 105.2 / 83.1.
+- **Next:** fix the tuning/ISP side (AWB gains curve + CCM offsets; check why
+  grey-world gains do not reach the still), not the JPEG save path (RGBA->RGB
+  only). This is separate from the 28 ms frame budget work.
+
+## 2027-01-01 — modem self-heal: the parser read "session doesn't exist" as slot "t exist", so the heal never ran
+
+Live on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648, uptime 7:20).
+The shell's "No SIM card found" was real: ModemManager was `state: failed`,
+`state-failed-reason: sim-missing`, `power-state: off`, `sim: --`, while
+`/usr/libexec/cheip/sim-slots` reported both cards present (primary GW slot 2,
+slot 2 usim ready).
+
+- **Evidence in `/var/log/wayne-modem-recover.log`:** `card status read:
+  primary-gw='t exist', slots: 1=present/usim 2=present/usim` then
+  `primary-gw session present (slot t exist); provisioning already healthy`;
+  90 s later `ModemManager stuck ... restarting`, then `after MM restart:
+  state='failed' power='off'` and `done`. The one-shot `/run` flag was touched.
+- **Root cause:** `parse_facts` uses `awk -F "'"` and tested `$2 != ""`. For
+  `Primary GW: session doesn't exist`, the quote split gives `$2="t exist"`,
+  non-empty, so the hook believed a primary-GW session existed and skipped the
+  UIM Change Provisioning Session (0x0038) heal. It then restarted MM while the
+  session was still missing, so MM came back failed and never retried.
+- **Recovery performed by hand:** `pkill -x ModemManager` + dbus reactivation
+  (`mmcli -m any -K`); the modem came back `searching` then `registered`,
+  `power on`, `operator IND TELKOMSEL`, `registration home`, `signal 68`, `sim
+  /org/freedesktop/ModemManager1/SIM/0`.
+- **Fix in `wayne-modem-recover`:**
+  1. GW lines accept digits only (`$2 ~ /^[0-9]+$/`), so "t exist" is not a
+     slot; the same parser test on the live card status now returns
+     `primary=2` and on a missing-session sample returns no primary.
+  2. Per-slot `state=` is parsed (`Application state`); the primary-GW target
+     prefers a USIM whose state is `ready`, falling back to a `detected` app
+     (on this phone slot 2 is ready, slot 1 is detected).
+  3. After provisioning, the hook reads the card status back (bounded 30 s)
+     before touching ModemManager.
+  4. `restart_mm()` is factored; if MM is still stuck after the first restart
+     and the primary GW now reads back, one more restart is attempted.
+- **Not yet verified:** a full boot with the fixed hook on the phone (next
+  image); the live recovery used the same MM restart the helper performs.
+
 ## 2026-12-31 — wifi: root cause of the random MAC is a missing local-mac-address; fix is kernel-side (not yet flashed)
 
 Read-only audit on the live phone (`kernel #3`, `wlan0` `addr_assign_type=3`,

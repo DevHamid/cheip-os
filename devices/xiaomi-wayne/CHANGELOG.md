@@ -4,6 +4,42 @@ Plain language, newest first. The technical record with run numbers and
 measurements is in [PROGRESS.md](PROGRESS.md); this file is for whoever owns
 the phone.
 
+## 1 January 2027 - Bluetooth works when the switch is on; frames now read 11 ms of work for a 27 ms frame
+
+- The Bluetooth radio was off because the phone's saved switch for it is
+  "off" (`t_bt=0`), and the shell re-applies that at start, overriding the
+  boot-time unblock. Turning it on through the helper (what the switch does)
+  brought it up immediately: unblocked, powered, adapter UP at the same
+  address. No radio fault — the switch state is what keeps it off.
+- The shell's frame file on the phone reads `cpu 11.3 ms, interval 27.1 ms`
+  (about 37 fps) with the GPU Skia renderer and partial rendering enabled.
+
+## 1 January 2027 - camera: what the phone's own log says about the grainy / black-and-white photos
+
+- The camera runs through the software image pipeline: the sensor data is
+  debayered in software at about 28 ms per frame (the same cost as the slow
+  frames), and the colour balancing (auto white balance) is only the simplest
+  "grey world" mode, with no gains curve and no colour-correction offsets in
+  the tuning files — the phone log warns about both.
+- The photos taken today were measured: one is neutral grey (104/104/98 per
+  channel, i.e. no colour at all), another is strongly green (75/127/75). So
+  "grainy and black-and-white" is confirmed, and the next fix belongs in the
+  camera tuning / software ISP, not in the JPEG saver.
+
+## 1 January 2027 - the phone had lost its mobile signal and the self-repair skipped it
+
+- Mobile data and the SIM were really down after the last start: the modem
+  manager had given up on the SIM ("SIM missing") even though both cards were
+  in and the modem could see them.
+- The boot-time repair is meant to put the modem's SIM session back, but a
+  small bug in it read "session doesn't exist" as if it said "slot t exist",
+  decided everything was fine, and skipped the repair. Restarting the modem
+  manager by hand brought the phone back: registered on the network
+  (TELKOMSEL, signal 68) with its SIM.
+- The repair script is fixed: it only believes a session when it reads a real
+  slot number, picks the card that is ready first, reads the session back, and
+  retries the modem manager once if it is still stuck.
+
 ## 31 December 2026 - Wi-Fi: the phone was getting a new MAC address on every boot; the fix is in
 
 `wlan0` was showing a different MAC address every time the phone started
