@@ -22,7 +22,7 @@ jobs:
         run: |
           for l in system/bridge/*.list; do
             echo "== $l"
-            while read -r sum name; do
+            while read -r sum name size; do
               curl -fsSL --retry 3 -o /tmp/f "https://github.com/$GITHUB_REPOSITORY/releases/download/bridge-engine/$name"
               echo "$sum  /tmp/f" | sha256sum -c - && echo "$name"
             done < "$l"

@@ -48,7 +48,7 @@
     },
     {
       "who": "ozero",
-      "did": "Lumia 636 work: panel at its real size, Kionix sensor rotation, alarms that turn the screen on, browser tabs at the right size, apps closed before the phone's services when memory runs out, Lumia 636 port with calls, SMS, mobile data and camera, Faster pages in the Browser, the display no longer waits for the microSD",
+      "did": "Lumia 636 work: panel at its real size, Kionix sensor rotation, alarms that turn the screen on, browser tabs at the right size, apps closed before the phone's services when memory runs out, Lumia 636 port with calls, SMS, mobile data and camera, Faster pages in the Browser, the display no longer waits for the microSD, videos in the Browser on Lumias",
       "apps": [
         "clock",
         "browser"
@@ -145,7 +145,7 @@
     },
     {
       "who": "Ydnerr",
-      "did": "Xiaomi Redmi 4A port with Wi-Fi and GPS, player card for the music of every app, Android's windows, notification light, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, Skia on 64-bit phones, sound and background fixes, full screen for apps and videos that keep the screen on, builds with the new compiler, music that pauses when another app plays, videos in a small window, files sent and received with Bluetooth, headphones that pair and connect sooner, Indonesian, Android apps in the phone's language",
+      "did": "Xiaomi Redmi 4A port with Wi-Fi and GPS, player card for the music of every app, Android's windows, notification light, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, Skia on 64-bit phones, sound and background fixes, full screen for apps and videos that keep the screen on, builds with the new compiler, music that pauses when another app plays, videos in a small window, files sent and received with Bluetooth, headphones that pair and connect sooner, Indonesian, Android apps in the phone's language, photos that give their memory back, Bluetooth name and sound, images with OpenRC",
       "apps": [
         "code",
         "files"
@@ -256,7 +256,7 @@
     },
     {
       "who": "Pathansan",
-      "did": "Lumia 950 XL port, device packages that prepare their own GPU and vibration",
+      "did": "Lumia 950 XL port, device packages that prepare their own GPU and vibration, Live tiles home screen",
       "apps": []
     },
     {
@@ -276,7 +276,7 @@
     },
     {
       "who": "DevHamid",
-      "did": "Position over QRTR, charge limit helper, Mi 6X work",
+      "did": "Position over QRTR, charge limit helper, Mi 6X work, Xiaomi Mi 6X port, both SIM slots",
       "apps": []
     },
     {
@@ -315,7 +315,12 @@
     },
     {
       "who": "jeffreylai-999",
-      "did": "OnePlus 5T port",
+      "did": "OnePlus 5T port, GPS over QRTR",
+      "apps": []
+    },
+    {
+      "who": "xDUKENUKEMx",
+      "did": "Pantech Sky Vega Racer 2 port",
       "apps": []
     }
   ]

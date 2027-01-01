@@ -2,6 +2,18 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.51
+- Android apps open much sooner the first time: the Android base comes ready with the engine, once for all apps, instead of being made again by each one. It also gives back about 70 MB for every app
+- The Store shows how far the download for Android apps is. It stood still at 70%
+- An Android app that does not open gets a second try by itself, without the graphics chip. If that fails too, the reason is saved in Files > Downloads, ready to send
+- Live tiles: a home screen like Windows Phone's, if you want it (Settings > Wallpaper & home)
+- Browser: videos no longer stay black on Lumias like the 636, 735 and 830
+- Camera: a photo no longer keeps up to 155 MB of memory
+- Bluetooth: a paired phone no longer sends its music here, and other devices see this phone's own name
+- Two SIM cards: both shown, with a switch, on phones whose port supports it
+- Location on more phones with a Snapdragon modem. Hungarian complete
+- New ports in testing: Pantech Sky Vega Racer 2, Xiaomi Mi 6X
+
 ## 0.6.49
 - Android apps the new way: Cheip Bridge opens each one by itself, on the whole screen, with the phone's own Back. Install from the Store or from an APK in Files, remove from the home like any other app
 - What Android apps need is downloaded with the first one. Apps made for Google's services may not work, and the first start of each app takes about half a minute

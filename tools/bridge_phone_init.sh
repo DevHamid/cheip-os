@@ -23,7 +23,7 @@ open() { # package, name of this try
 	o=$H/.local/share/cheip-apps/linux.bridge.$1; a=$H/.local/share/cheip-bridge/$1; t0=$(cut -d. -f1 /proc/uptime)
 	cat > /tmp/go.sh <<R
 cd $H; export HOME=$H XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$W XDG_SESSION_TYPE=wayland GDK_BACKEND=wayland GTK_IM_MODULE=wayland GTK_A11Y=none NO_AT_BRIDGE=1 ADW_DISABLE_PORTAL=1 GDK_DISABLE=${GDKD:-vulkan} CHEIP_WL_GPU=1 ATL_DISABLE_WINDOW_DECORATIONS=1 ATL_NAVIGATION=buttons GSK_RENDERER=cairo ATL_APP_LANGUAGE=it GDK_DEBUG=portals XDG_CURRENT_DESKTOP=cheip
-dbus-run-session -- bwrap --die-with-parent --dev-bind / / --tmpfs $H/.config --bind $o $H --ro-bind $a $a -- /usr/bin/android-translation-layer -w 360 -h 640 $a/app.apk
+dbus-run-session -- bwrap --die-with-parent --dev-bind / / --tmpfs $H/.config --bind $o $H --ro-bind $a $a -- /usr/bin/android-translation-layer -w 360 -h 640 -X -Xcompiler-option -X --compiler-filter=quicken $a/app.apk
 echo "ended with code \$?"
 R
 	su $U -s /bin/sh -c "sh /tmp/go.sh" > /tmp/$1.log 2>&1 &
@@ -43,7 +43,7 @@ for d in /cloud/home/cheip/bridge/*/; do
 done
 # the first start cut short (screen off, app closed), then again
 rm -rf $H/.local/share/cheip-apps/linux.bridge.$pkg/.cache
-CUT=70 open $pkg "cut after 70 s"; find $H/.local/share/cheip-apps/linux.bridge.$pkg/.cache -type f | xargs -r ls -la | awk '{print $5,$9}' | sed 's#/home.*/art/##'
+CUT=25 open $pkg "cut after 25 s"; find $H/.local/share/cheip-apps/linux.bridge.$pkg/.cache -type f | xargs -r ls -la | awk '{print $5,$9}' | sed 's#/home.*/art/##'
 open $pkg "after the cut"
 echo "== kernel"; dmesg | grep -vE "virtio|pci" | tail -n 30
 echo "VM-END"; sync; poweroff -f

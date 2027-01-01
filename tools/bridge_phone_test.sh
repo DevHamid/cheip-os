@@ -37,6 +37,7 @@ docker run --name phone --platform linux/arm/v7 -v "$PWD:/src:ro" -v /tmp/vm:/vm
 	echo "== the phone, as installed"; cat /etc/os-release | head -n 4; cat /etc/apk/repositories; apk info -v 2>/dev/null | sort > /before; grep -cE . /before
 	apk add --allow-untrusted /vm/cheip-shell-*.apk /vm/postmarketos-ui-cheip-*.apk 2>&1 | tail -n 12
 	apk info -v 2>/dev/null | sort > /updated
+	cp /src/system/cheip-helper /usr/libexec/cheip/cheip-helper; cp /src/system/bridge/armv7.list /usr/share/cheip/bridge/armv7.list
 	echo "== the engine"; mkdir -p /var/lib/cheip; /usr/libexec/cheip/cheip-helper bridge add; echo "code $?"; tail -n 60 /var/log/cheip-bridge.txt
 	apk info -v 2>/dev/null | sort > /after; echo "== changed by it"; diff /updated /after | grep "^[<>]" | head -n 80
 	echo "== versions"; for p in $V; do grep "^$p-[0-9]" /after; done

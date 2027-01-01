@@ -1042,7 +1042,8 @@ fn android_ended(app: String, quick: bool) {
     let _ = slint::invoke_from_event_loop(move || {
         let Some(ui) = crate::controller::ui_handle() else { return };
         let g = ui.global::<Shell>();
-        let opened = WL.with(|w| w.borrow().windows.contains_key(&app));
+        // (its window was there, even if it went with the app)
+        let opened = WL.with(|w| w.borrow().pending.as_deref() != Some(app.as_str()));
         let front = g.get_app_open() && g.get_app_id().as_str() == app;
         eprintln!("wayland: {app} ended with an error (window: {opened})");
         if opened && !quick {
