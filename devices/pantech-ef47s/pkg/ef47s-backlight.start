@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ensure ROHM panel backlight stays powered on once Cheip shell starts.
+(sleep 25; echo 0 > /sys/class/backlight/rohm-backlight/bl_power 2>/dev/null) &

@@ -1,0 +1,38 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] mmc: mmci: do not steal pre-prepared DMA for synchronous requests
+
+When mmc_blk_mq_complete_prev_req() invokes mmc_run_bkops() ->
+mmc_get_ext_csd() while an async block request is already pre-prepared
+via mmci_pre_request(), the synchronous EXT_CSD request arrives with
+data->host_cookie == 0 while dmae->next_data holds the pre-prepared DMA
+descriptor of the queued block request.
+
+Previously mmci_dmae_get_next_data() logged a WARN_ON and unconditionally
+assigned next->desc to dmae->desc_current, causing the EXT_CSD read to
+DMA into the block request's buffer (corrupting ext4 reads).
+
+If !data->host_cookie, leave next_data untouched and clear desc_current
+so mmci_dmae_prep_data() prepares the synchronous request cleanly.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/mmc/host/mmci.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/host/mmci.c b/drivers/mmc/host/mmci.c
+index 1111111..2222222 100644
+--- a/drivers/mmc/host/mmci.c
++++ b/drivers/mmc/host/mmci.c
+@@ -1155,7 +1155,11 @@ void mmci_dmae_get_next_data(struct mmci_host *host, struct mmc_data *data)
+ 	if (!host->use_dma)
+ 		return;
+ 
+-	WARN_ON(!data->host_cookie && (next->desc || next->chan));
++	if (!data->host_cookie) {
++		dmae->desc_current = NULL;
++		dmae->cur = NULL;
++		return;
++	}
+ 
+ 	dmae->desc_current = next->desc;
+ 	dmae->cur = next->chan;

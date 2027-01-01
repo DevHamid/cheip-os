@@ -1,0 +1,648 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] power: supply: add Qualcomm PM8921 SSBI charger driver
+
+Add a minimal mainline regmap/IIO driver for the Qualcomm PM8921 SSBI
+battery charger found on MSM8960 / APQ8064 devices (such as Pantech Sky
+Vega Racer 2 / IM-A830S).
+
+It programs safe voltage/current limits on PM8921, enables autonomous
+charging, reads the hardware charger FSM state, and exposes standard
+pm8921-usb and pm8921-battery power_supply devices backed by PM8921-XOADC.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/power/supply/Kconfig               |  10 +
+ drivers/power/supply/Makefile              |   1 +
+ drivers/power/supply/qcom_pm8921_charger.c | 595 +++++++++++++++++++++
+ 3 files changed, 606 insertions(+)
+ create mode 100644 drivers/power/supply/qcom_pm8921_charger.c
+
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index 1111111..2222222 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -1186,4 +1186,14 @@ config MACSMC_POWER
+ 
+ 	  Say Y or M here if you have an Apple Silicon based Mac.
+ 
++config CHARGER_QCOM_PM8921
++	tristate "Qualcomm PM8921 SSBI battery charger"
++	depends on MFD_PM8XXX
++	depends on IIO
++	help
++	  Say Y here to enable the Qualcomm PM8921 SSBI battery charger
++	  driver. It configures safe charging voltage and current limits
++	  and exposes USB and battery power_supply devices using
++	  PM8921-XOADC voltage and temperature measurements.
++
+ endif # POWER_SUPPLY
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 1111111..2222222 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -133,3 +133,4 @@ obj-$(CONFIG_CHARGER_QCOM_SMB2)	+= qcom_smbx.o
+ obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
+ obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
+ obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
++obj-$(CONFIG_CHARGER_QCOM_PM8921)	+= qcom_pm8921_charger.o
+diff --git a/drivers/power/supply/qcom_pm8921_charger.c b/drivers/power/supply/qcom_pm8921_charger.c
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/drivers/power/supply/qcom_pm8921_charger.c
+@@ -0,0 +1,595 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Qualcomm PM8921 SSBI Battery Charger driver
++ */
++
++#include <linux/bits.h>
++#include <linux/device.h>
++#include <linux/iio/consumer.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/power_supply.h>
++#include <linux/property.h>
++#include <linux/regmap.h>
++
++/* PM8921 SSBI charger registers */
++#define PM8921_PBL_ACCESS2		0x005
++#define PM8921_CHG_CNTRL		0x204
++#define PM8921_CHG_IBAT_MAX		0x205
++#define PM8921_CHG_TEST			0x206
++#define PM8921_CHG_IBAT_SAFE		0x210
++#define PM8921_CHG_VBAT_DET		0x213
++#define PM8921_CHG_ITERM		0x215
++#define PM8921_CHG_CNTRL_3		0x216
++#define PM8921_CHG_TWDOG		0x218
++#define PM8921_CHG_VDD_MAX		0x220
++#define PM8921_CHG_VDD_SAFE		0x221
++
++#define PM8921_ENUM_TIMER_STOP_BIT	BIT(1)
++#define PM8921_IUSB_MAX_MASK		0x1c
++#define PM8921_IUSB_MAX_SHIFT		2
++
++#define PM8921_CHG_CHARGE_DIS_BIT	BIT(1)
++#define PM8921_CHG_EN_BIT		BIT(7)
++#define PM8921_CHG_FAILED_CLEAR_MASK	(BIT(0) | BIT(1))
++#define PM8921_CHG_WD_MASK		0x1f
++
++#define PM8921_CHG_V_MIN_MV		3240
++#define PM8921_CHG_V_STEP_MV		20
++#define PM8921_CHG_V_MASK		0x7f
++#define PM8921_CHG_V_10MV_OFFSET_BIT	BIT(7)
++
++#define PM8921_CHG_I_MIN_MA		225
++#define PM8921_CHG_I_STEP_MA		50
++#define PM8921_CHG_I_MASK		0x3f
++
++#define PM8921_CHG_ITERM_MIN_MA		50
++#define PM8921_CHG_ITERM_STEP_MA	10
++#define PM8921_CHG_ITERM_MASK		0x0f
++
++#define PM8921_CAPTURE_FSM_CMD		0xc2
++#define PM8921_READ_BANK_7		0x70
++#define PM8921_READ_BANK_4		0x40
++
++/* PM8921 charger FSM states */
++#define FSM_STATE_ON_CHG_HIGHI_1	1
++#define FSM_STATE_ATC_2A		2
++#define FSM_STATE_ON_BAT_3		3
++#define FSM_STATE_ON_CHG_AND_BAT_6	6
++#define FSM_STATE_FAST_CHG_7		7
++#define FSM_STATE_TRKL_CHG_8		8
++#define FSM_STATE_EOC_10		10
++#define FSM_STATE_ATC_2B		18
++
++static const unsigned int pm8921_usb_ma_table[] = {
++	100, 500, 700, 850, 900, 1100, 1300, 1500
++};
++
++struct pm8921_ocv_point {
++	int mv;
++	int cap;
++};
++
++static const struct pm8921_ocv_point pm8921_ocv_table[] = {
++	{ 4180, 100 },
++	{ 4100,  90 },
++	{ 4020,  80 },
++	{ 3940,  70 },
++	{ 3870,  60 },
++	{ 3810,  50 },
++	{ 3770,  40 },
++	{ 3730,  30 },
++	{ 3680,  20 },
++	{ 3600,  10 },
++	{ 3400,   0 },
++};
++
++struct pm8921_chg {
++	struct device *dev;
++	struct regmap *regmap;
++	struct mutex lock;
++
++	struct iio_channel *vbat_chan;
++	struct iio_channel *usbin_chan;
++	struct iio_channel *therm_chan;
++
++	struct power_supply *batt_psy;
++	struct power_supply *usb_psy;
++
++	u32 max_voltage_mv;
++	u32 resume_voltage_mv;
++	u32 max_bat_current_ma;
++	u32 max_usb_current_ma;
++};
++
++static int pm8921_chg_get_fsm_state(struct pm8921_chg *chg)
++{
++	unsigned int lo = 0, hi = 0;
++	int ret;
++
++	mutex_lock(&chg->lock);
++	ret = regmap_write(chg->regmap, PM8921_CHG_TEST, PM8921_CAPTURE_FSM_CMD);
++	if (ret)
++		goto out;
++	ret = regmap_write(chg->regmap, PM8921_CHG_TEST, PM8921_READ_BANK_7);
++	if (ret)
++		goto out;
++	ret = regmap_read(chg->regmap, PM8921_CHG_TEST, &lo);
++	if (ret)
++		goto out;
++	ret = regmap_write(chg->regmap, PM8921_CHG_TEST, PM8921_READ_BANK_4);
++	if (ret)
++		goto out;
++	ret = regmap_read(chg->regmap, PM8921_CHG_TEST, &hi);
++	if (ret)
++		goto out;
++
++	ret = (lo & 0x0f) | ((hi & 0x01) << 4);
++out:
++	mutex_unlock(&chg->lock);
++	return ret;
++}
++
++static int pm8921_chg_encode_vdd(u32 mv)
++{
++	u8 val;
++
++	mv = clamp_t(u32, mv, 3400, 4350);
++	val = (mv - PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
++	if ((mv % PM8921_CHG_V_STEP_MV) >= 10)
++		val |= PM8921_CHG_V_10MV_OFFSET_BIT;
++	return val;
++}
++
++static int pm8921_chg_set_vddmax(struct pm8921_chg *chg, u32 target_mv)
++{
++	unsigned int regval = 0;
++	int cur_mv, ret;
++
++	target_mv = clamp_t(u32, target_mv, 3400, 4350);
++
++	ret = regmap_read(chg->regmap, PM8921_CHG_VDD_MAX, &regval);
++	if (ret)
++		return ret;
++
++	cur_mv = (regval & PM8921_CHG_V_MASK) * PM8921_CHG_V_STEP_MV +
++		 PM8921_CHG_V_MIN_MV;
++	if (regval & PM8921_CHG_V_10MV_OFFSET_BIT)
++		cur_mv += 10;
++
++	while (cur_mv != (int)target_mv) {
++		if (cur_mv < (int)target_mv)
++			cur_mv = min_t(int, cur_mv + PM8921_CHG_V_STEP_MV, target_mv);
++		else
++			cur_mv = max_t(int, cur_mv - PM8921_CHG_V_STEP_MV, target_mv);
++
++		ret = regmap_write(chg->regmap, PM8921_CHG_VDD_MAX,
++				   pm8921_chg_encode_vdd(cur_mv));
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
++static int pm8921_chg_set_ibatmax(struct pm8921_chg *chg, u32 ma)
++{
++	u8 val;
++
++	ma = clamp_t(u32, ma, 325, 900);
++	val = (ma - PM8921_CHG_I_MIN_MA) / PM8921_CHG_I_STEP_MA;
++	return regmap_update_bits(chg->regmap, PM8921_CHG_IBAT_MAX,
++				  PM8921_CHG_I_MASK, val);
++}
++
++static int pm8921_chg_set_iusbmax(struct pm8921_chg *chg, u32 ma)
++{
++	int idx = 0, i;
++
++	ma = clamp_t(u32, ma, 100, 900);
++	for (i = ARRAY_SIZE(pm8921_usb_ma_table) - 1; i >= 0; i--) {
++		if (pm8921_usb_ma_table[i] <= ma) {
++			idx = i;
++			break;
++		}
++	}
++
++	chg->max_usb_current_ma = pm8921_usb_ma_table[idx];
++	return regmap_update_bits(chg->regmap, PM8921_PBL_ACCESS2,
++				  PM8921_IUSB_MAX_MASK,
++				  idx << PM8921_IUSB_MAX_SHIFT);
++}
++
++static int pm8921_chg_read_usbin_online(struct pm8921_chg *chg)
++{
++	int uv = 0, ret;
++
++	ret = iio_read_channel_processed(chg->usbin_chan, &uv);
++	if (ret < 0)
++		return 0;
++	return uv > 4200000 ? 1 : 0;
++}
++
++static int pm8921_chg_get_batt_status(struct pm8921_chg *chg)
++{
++	int fsm = pm8921_chg_get_fsm_state(chg);
++
++	if (fsm < 0)
++		return POWER_SUPPLY_STATUS_UNKNOWN;
++
++	switch (fsm) {
++	case FSM_STATE_ATC_2A:
++	case FSM_STATE_ATC_2B:
++	case FSM_STATE_ON_CHG_AND_BAT_6:
++	case FSM_STATE_FAST_CHG_7:
++	case FSM_STATE_TRKL_CHG_8:
++		return POWER_SUPPLY_STATUS_CHARGING;
++	case FSM_STATE_EOC_10:
++	case FSM_STATE_ON_CHG_HIGHI_1:
++		return POWER_SUPPLY_STATUS_FULL;
++	case FSM_STATE_ON_BAT_3:
++		return POWER_SUPPLY_STATUS_DISCHARGING;
++	default:
++		return pm8921_chg_read_usbin_online(chg) ?
++			POWER_SUPPLY_STATUS_NOT_CHARGING :
++			POWER_SUPPLY_STATUS_DISCHARGING;
++	}
++}
++
++static int pm8921_chg_ocv_to_cap(int mv)
++{
++	int i;
++
++	if (mv >= pm8921_ocv_table[0].mv)
++		return 100;
++
++	for (i = 0; i < ARRAY_SIZE(pm8921_ocv_table) - 1; i++) {
++		int hi_mv = pm8921_ocv_table[i].mv;
++		int lo_mv = pm8921_ocv_table[i + 1].mv;
++		int hi_cap = pm8921_ocv_table[i].cap;
++		int lo_cap = pm8921_ocv_table[i + 1].cap;
++
++		if (mv >= lo_mv) {
++			return lo_cap + (mv - lo_mv) * (hi_cap - lo_cap) /
++					(hi_mv - lo_mv);
++		}
++	}
++
++	return 0;
++}
++
++static enum power_supply_property pm8921_usb_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
++};
++
++static int pm8921_usb_get_prop(struct power_supply *psy,
++			       enum power_supply_property psp,
++			       union power_supply_propval *val)
++{
++	struct pm8921_chg *chg = power_supply_get_drvdata(psy);
++	int uv = 0, ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		val->intval = pm8921_chg_read_usbin_online(chg);
++		return 0;
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		ret = iio_read_channel_processed(chg->usbin_chan, &uv);
++		if (ret < 0)
++			return ret;
++		val->intval = uv;
++		return 0;
++	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
++		val->intval = chg->max_usb_current_ma * 1000;
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static int pm8921_usb_set_prop(struct power_supply *psy,
++			       enum power_supply_property psp,
++			       const union power_supply_propval *val)
++{
++	struct pm8921_chg *chg = power_supply_get_drvdata(psy);
++
++	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
++		return -EINVAL;
++
++	return pm8921_chg_set_iusbmax(chg, val->intval / 1000);
++}
++
++static int pm8921_usb_prop_writeable(struct power_supply *psy,
++				     enum power_supply_property psp)
++{
++	return psp == POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT;
++}
++
++static const struct power_supply_desc pm8921_usb_desc = {
++	.name = "pm8921-usb",
++	.type = POWER_SUPPLY_TYPE_USB,
++	.properties = pm8921_usb_props,
++	.num_properties = ARRAY_SIZE(pm8921_usb_props),
++	.get_property = pm8921_usb_get_prop,
++	.set_property = pm8921_usb_set_prop,
++	.property_is_writeable = pm8921_usb_prop_writeable,
++};
++
++static enum power_supply_property pm8921_batt_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_PRESENT,
++	POWER_SUPPLY_PROP_HEALTH,
++	POWER_SUPPLY_PROP_TECHNOLOGY,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN,
++	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
++	POWER_SUPPLY_PROP_CAPACITY,
++	POWER_SUPPLY_PROP_TEMP,
++	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
++};
++
++static int pm8921_batt_get_prop(struct power_supply *psy,
++				enum power_supply_property psp,
++				union power_supply_propval *val)
++{
++	struct pm8921_chg *chg = power_supply_get_drvdata(psy);
++	int uv = 0, mc = 0, status, mv, ret;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_STATUS:
++		val->intval = pm8921_chg_get_batt_status(chg);
++		return 0;
++	case POWER_SUPPLY_PROP_PRESENT:
++		val->intval = 1;
++		return 0;
++	case POWER_SUPPLY_PROP_HEALTH:
++		ret = iio_read_channel_processed(chg->therm_chan, &mc);
++		if (ret < 0) {
++			val->intval = POWER_SUPPLY_HEALTH_GOOD;
++			return 0;
++		}
++		if (mc > 50000)
++			val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
++		else if (mc < 0)
++			val->intval = POWER_SUPPLY_HEALTH_COLD;
++		else
++			val->intval = POWER_SUPPLY_HEALTH_GOOD;
++		return 0;
++	case POWER_SUPPLY_PROP_TECHNOLOGY:
++		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
++		return 0;
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		ret = iio_read_channel_processed(chg->vbat_chan, &uv);
++		if (ret < 0)
++			return ret;
++		val->intval = uv;
++		return 0;
++	case POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN:
++		val->intval = 3400000;
++		return 0;
++	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
++		val->intval = chg->max_voltage_mv * 1000;
++		return 0;
++	case POWER_SUPPLY_PROP_CAPACITY:
++		status = pm8921_chg_get_batt_status(chg);
++		if (status == POWER_SUPPLY_STATUS_FULL) {
++			val->intval = 100;
++			return 0;
++		}
++		ret = iio_read_channel_processed(chg->vbat_chan, &uv);
++		if (ret < 0)
++			return ret;
++		mv = uv / 1000;
++		if (status == POWER_SUPPLY_STATUS_CHARGING)
++			mv -= 80;
++		val->intval = pm8921_chg_ocv_to_cap(mv);
++		return 0;
++	case POWER_SUPPLY_PROP_TEMP:
++		ret = iio_read_channel_processed(chg->therm_chan, &mc);
++		if (ret < 0)
++			return ret;
++		val->intval = mc / 100;
++		return 0;
++	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX:
++		val->intval = chg->max_bat_current_ma * 1000;
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static int pm8921_batt_set_prop(struct power_supply *psy,
++				enum power_supply_property psp,
++				const union power_supply_propval *val)
++{
++	struct pm8921_chg *chg = power_supply_get_drvdata(psy);
++	u32 ma;
++
++	if (psp != POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX)
++		return -EINVAL;
++
++	ma = clamp_t(u32, val->intval / 1000, 325, 900);
++	chg->max_bat_current_ma = ma;
++	return pm8921_chg_set_ibatmax(chg, ma);
++}
++
++static int pm8921_batt_prop_writeable(struct power_supply *psy,
++				      enum power_supply_property psp)
++{
++	return psp == POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX;
++}
++
++static const struct power_supply_desc pm8921_batt_desc = {
++	.name = "pm8921-battery",
++	.type = POWER_SUPPLY_TYPE_BATTERY,
++	.properties = pm8921_batt_props,
++	.num_properties = ARRAY_SIZE(pm8921_batt_props),
++	.get_property = pm8921_batt_get_prop,
++	.set_property = pm8921_batt_set_prop,
++	.property_is_writeable = pm8921_batt_prop_writeable,
++};
++
++static int pm8921_chg_hw_init(struct pm8921_chg *chg)
++{
++	int ret;
++	u8 vdd_safe, vbat_det, ibat_safe;
++
++	/* Clear any latched charger failure flags and disable watchdog */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				 PM8921_CHG_FAILED_CLEAR_MASK,
++				 PM8921_CHG_FAILED_CLEAR_MASK);
++	if (ret)
++		return ret;
++
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_TWDOG,
++				 PM8921_CHG_WD_MASK, 0);
++	if (ret)
++		return ret;
++
++	/* Program safe hardware voltage and current ceilings */
++	vdd_safe = (clamp_t(u32, chg->max_voltage_mv, 3400, 4350) -
++		    PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_VDD_SAFE,
++				 PM8921_CHG_V_MASK, vdd_safe);
++	if (ret)
++		return ret;
++
++	vbat_det = (clamp_t(u32, chg->resume_voltage_mv, 3400, 4300) -
++		    PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_VBAT_DET,
++				 PM8921_CHG_V_MASK, vbat_det);
++	if (ret)
++		return ret;
++
++	ret = pm8921_chg_set_vddmax(chg, chg->max_voltage_mv);
++	if (ret)
++		return ret;
++
++	ibat_safe = (925 - PM8921_CHG_I_MIN_MA) / PM8921_CHG_I_STEP_MA;
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_IBAT_SAFE,
++				 PM8921_CHG_I_MASK, ibat_safe);
++	if (ret)
++		return ret;
++
++	ret = pm8921_chg_set_ibatmax(chg, chg->max_bat_current_ma);
++	if (ret)
++		return ret;
++
++	/* Termination current 50 mA */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_ITERM,
++				 PM8921_CHG_ITERM_MASK, 0);
++	if (ret)
++		return ret;
++
++	/* Stop USB enumeration timer and set safe USB input limit */
++	ret = regmap_update_bits(chg->regmap, PM8921_PBL_ACCESS2,
++				 PM8921_ENUM_TIMER_STOP_BIT,
++				 PM8921_ENUM_TIMER_STOP_BIT);
++	if (ret)
++		return ret;
++
++	ret = pm8921_chg_set_iusbmax(chg, chg->max_usb_current_ma);
++	if (ret)
++		return ret;
++
++	/* Enable autonomous charging */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL,
++				 PM8921_CHG_CHARGE_DIS_BIT, 0);
++	if (ret)
++		return ret;
++
++	return regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				  PM8921_CHG_EN_BIT, PM8921_CHG_EN_BIT);
++}
++
++static int pm8921_chg_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct pm8921_chg *chg;
++	struct power_supply_config psy_cfg = {};
++	u32 uv = 0, ua = 0;
++	int ret;
++
++	chg = devm_kzalloc(dev, sizeof(*chg), GFP_KERNEL);
++	if (!chg)
++		return -ENOMEM;
++
++	chg->dev = dev;
++	mutex_init(&chg->lock);
++
++	chg->regmap = dev_get_regmap(dev->parent, NULL);
++	if (!chg->regmap)
++		return dev_err_probe(dev, -ENODEV, "Failed to get PM8921 regmap\n");
++
++	chg->vbat_chan = devm_iio_channel_get(dev, "vbat");
++	if (IS_ERR(chg->vbat_chan))
++		return dev_err_probe(dev, PTR_ERR(chg->vbat_chan), "vbat ADC channel\n");
++
++	chg->usbin_chan = devm_iio_channel_get(dev, "usbin");
++	if (IS_ERR(chg->usbin_chan))
++		return dev_err_probe(dev, PTR_ERR(chg->usbin_chan), "usbin ADC channel\n");
++
++	chg->therm_chan = devm_iio_channel_get(dev, "batt_therm");
++	if (IS_ERR(chg->therm_chan))
++		return dev_err_probe(dev, PTR_ERR(chg->therm_chan), "batt_therm ADC channel\n");
++
++	chg->max_voltage_mv = 4200;
++	if (!of_property_read_u32(dev->of_node, "qcom,max-voltage-microvolt", &uv))
++		chg->max_voltage_mv = uv / 1000;
++
++	chg->resume_voltage_mv = 4100;
++	if (!of_property_read_u32(dev->of_node, "qcom,resume-voltage-microvolt", &uv))
++		chg->resume_voltage_mv = uv / 1000;
++
++	chg->max_bat_current_ma = 525;
++	if (!of_property_read_u32(dev->of_node, "qcom,max-bat-current-microamp", &ua))
++		chg->max_bat_current_ma = ua / 1000;
++
++	chg->max_usb_current_ma = 500;
++	if (!of_property_read_u32(dev->of_node, "qcom,max-usb-current-microamp", &ua))
++		chg->max_usb_current_ma = ua / 1000;
++
++	ret = pm8921_chg_hw_init(chg);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to initialize PM8921 charger\n");
++
++	psy_cfg.drv_data = chg;
++	psy_cfg.fwnode = dev_fwnode(dev);
++
++	chg->usb_psy = devm_power_supply_register(dev, &pm8921_usb_desc, &psy_cfg);
++	if (IS_ERR(chg->usb_psy))
++		return dev_err_probe(dev, PTR_ERR(chg->usb_psy), "register usb psy\n");
++
++	chg->batt_psy = devm_power_supply_register(dev, &pm8921_batt_desc, &psy_cfg);
++	if (IS_ERR(chg->batt_psy))
++		return dev_err_probe(dev, PTR_ERR(chg->batt_psy), "register batt psy\n");
++
++	dev_info(dev, "PM8921 charger ready (max %u mV, ibat %u mA, iusb %u mA, fsm %d)\n",
++		 chg->max_voltage_mv, chg->max_bat_current_ma,
++		 chg->max_usb_current_ma, pm8921_chg_get_fsm_state(chg));
++
++	return 0;
++}
++
++static const struct of_device_id pm8921_chg_of_match[] = {
++	{ .compatible = "qcom,pm8921-charger" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, pm8921_chg_of_match);
++
++static struct platform_driver pm8921_chg_driver = {
++	.driver = {
++		.name = "qcom-pm8921-charger",
++		.of_match_table = pm8921_chg_of_match,
++	},
++	.probe = pm8921_chg_probe,
++};
++module_platform_driver(pm8921_chg_driver);
++
++MODULE_DESCRIPTION("Qualcomm PM8921 SSBI Battery Charger driver");
++MODULE_LICENSE("GPL");

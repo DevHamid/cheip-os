@@ -1,0 +1,29 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] slimbus: qcom-ctrl: accept MSM8960 manager PGD product code (0x01)
+
+On APQ8064, the Qualcomm SLIMbus manager PGD enumerates with product code
+0x50 (217:50:5:0). On MSM8960 (e.g. Pantech Sky Vega Racer 2 / ef47s),
+the identical manager PGD enumerates with product code 0x01 (217:1:5:0).
+
+Accept both 0x50 and 0x01 when recording ctrl->pgdla so manager data
+ports can connect and stream PCM audio on MSM8960.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/slimbus/qcom-ctrl.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/slimbus/qcom-ctrl.c b/drivers/slimbus/qcom-ctrl.c
+index 1111111..2222222 100644
+--- a/drivers/slimbus/qcom-ctrl.c
++++ b/drivers/slimbus/qcom-ctrl.c
+@@ -890,7 +890,8 @@ static int qcom_set_laddr(struct slim_controller *sctrl,
+ 	 * other Qualcomm devices and the codec must not receive its CONNECTs.
+ 	 */
+-	if (!ret && ead->manf_id == 0x217 && ead->prod_code == 0x50 &&
++	if (!ret && ead->manf_id == 0x217 &&
++	    (ead->prod_code == 0x50 || ead->prod_code == 0x01) &&
+ 	    ead->dev_index == QCOM_PGD_DEV_INDEX) {
+ 		ctrl->pgdla = laddr;
+ 		ctrl->pgdla_valid = true;
+ 	}

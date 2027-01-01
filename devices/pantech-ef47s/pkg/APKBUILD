@@ -1,0 +1,37 @@
+# Device fixes for Cheip OS on Pantech Sky Vega Racer 2 (IM-A830S / pantech-ef47s)
+pkgname=cheip-device-pantech-ef47s
+pkgver=0.1
+pkgrel=1
+pkgdesc="Cheip OS: Pantech Sky Vega Racer 2 (pantech-ef47s) device fixes"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell alsa-lib alsa-utils iw bluez"
+options="!check"
+install="$pkgname.post-install"
+source="
+	50-ef47s-wifi.conf
+	60-ef47s-audio.conf
+	ef47s-audio.start
+	ef47s-backlight.start
+	ef47s-cpufreq.start
+	ef47s-firmware.initd
+	ef47s-jack-watch
+	shell.env
+"
+
+package() {
+	install -Dm644 "$srcdir"/50-ef47s-wifi.conf "$pkgdir"/etc/NetworkManager/conf.d/50-ef47s-wifi.conf
+	install -Dm644 "$srcdir"/60-ef47s-audio.conf "$pkgdir"/etc/alsa/conf.d/60-ef47s-audio.conf
+	install -Dm755 "$srcdir"/ef47s-firmware.initd "$pkgdir"/etc/init.d/ef47s-firmware
+	install -Dm755 "$srcdir"/ef47s-audio.start "$pkgdir"/etc/local.d/ef47s-audio.start
+	install -Dm755 "$srcdir"/ef47s-backlight.start "$pkgdir"/etc/local.d/ef47s-backlight.start
+	install -Dm755 "$srcdir"/ef47s-cpufreq.start "$pkgdir"/etc/local.d/ef47s-cpufreq.start
+	install -Dm755 "$srcdir"/ef47s-jack-watch "$pkgdir"/usr/bin/ef47s-jack-watch
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	mkdir -p "$pkgdir"/etc/runlevels/default
+	ln -sf /etc/init.d/ef47s-firmware "$pkgdir"/etc/runlevels/default/ef47s-firmware
+	ln -sf /etc/init.d/bluealsa "$pkgdir"/etc/runlevels/default/bluealsa
+}
+
+sha512sums="SKIP"

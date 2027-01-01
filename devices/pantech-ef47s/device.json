@@ -1,0 +1,35 @@
+{
+  "name": "Pantech Sky Vega Racer 2 (IM-A830S)",
+  "codename": "pantech-ef47s",
+  "arch": "armv7",
+  "pmos_device": "pantech-ef47s",
+  "status": "port",
+  "maintainer": "xDUKENUKEMx",
+  "tested": "0.6.46",
+  "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "headphone-jack",
+    "flashlight",
+    "charging",
+    "battery",
+    "usb",
+    "volume-keys",
+    "cpufreq"
+  ],
+  "missing": [
+    "sensors",
+    "rotation",
+    "camera",
+    "vibration",
+    "modem",
+    "gps",
+    "suspend"
+  ],
+  "install": "emmc",
+  "notes": "MSM8960 v3.1 (Snapdragon S4 Plus, 2x Krait up to 1.51 GHz, 32-bit armv7), 1 GB RAM, 16 GB eMMC, Adreno 225, 720x1280 ROHM MIPI DSI LCD, Atmel maXTouch touchscreen, PM8921 charger, WCN3660 (RIVA) Wi-Fi (legacy v0 firmware 1.2.2.26) + Bluetooth 4.0 (bluealsa), WCD9310 (Tabla 2.x) audio over SLIMbus, and TI TPS61050 flashlight/torch on GSBI1 I2C (0x33, white:torch capped at 200 mA, I2C pull-ups powered via TLMM GPIO 77). Uses linuxkms-skia-software because Mesa freedreno a2xx does not support Skia OpenGL/FemtoVG shaders, and gates PM8921 GPIO16 for glitch-free backlight sleep/wake. lk2nd-msm8960 sits in boot; Cheip OS image goes to userdata; stock modem and system are mounted read-only at runtime for on-device firmware (no vendor blobs in git). Known quirk: cold boots can occasionally fail RIVA firmware auth (-5), while warm reboots bring Wi-Fi/BT up reliably. Camera (MSM8960 VFE 3.2) and cellular modem (dual-image QDSP6v4) currently lack mainline drivers."
+}

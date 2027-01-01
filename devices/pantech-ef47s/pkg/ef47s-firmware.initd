@@ -1,0 +1,42 @@
+#!/sbin/openrc-run
+description="Mount stock modem/system read-only for EF47S firmware and start RIVA"
+
+depend() {
+	need localmount
+	before cheip-shell networkmanager bluetoothd
+}
+
+start() {
+	ebegin "Linking on-device EF47S firmware (read-only)"
+	mkdir -p /mnt/modem /mnt/system \
+		/lib/firmware/updates/wlan/prima /lib/firmware/updates/qcom \
+		/lib/firmware/wlan/prima /lib/firmware/qcom
+
+	mountpoint -q /mnt/modem || mount -o ro /dev/mmcblk0p1 /mnt/modem 2>/dev/null || true
+	mountpoint -q /mnt/system || mount -o ro /dev/mmcblk0p13 /mnt/system 2>/dev/null || true
+
+	for f in /mnt/modem/image/wcnss.*; do
+		[ -e "$f" ] || continue
+		ln -sf "$f" "/lib/firmware/updates/$(basename "$f")"
+		ln -sf "$f" "/lib/firmware/$(basename "$f")"
+	done
+	if [ -e /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ]; then
+		ln -sf /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin \
+			/lib/firmware/updates/wlan/prima/WCNSS_qcom_wlan_nv.bin
+		ln -sf /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin \
+			/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
+	fi
+	for f in /mnt/system/etc/firmware/a225*.fw; do
+		[ -e "$f" ] || continue
+		ln -sf "$f" "/lib/firmware/updates/qcom/$(basename "$f")"
+		ln -sf "$f" "/lib/firmware/qcom/$(basename "$f")"
+		ln -sf "$f" "/lib/firmware/$(basename "$f")"
+	done
+
+	for r in /sys/class/remoteproc/remoteproc*; do
+		if [ -f "$r/state" ] && [ "$(cat "$r/state" 2>/dev/null)" = "offline" ]; then
+			echo start > "$r/state" 2>/dev/null &
+		fi
+	done
+	eend 0
+}

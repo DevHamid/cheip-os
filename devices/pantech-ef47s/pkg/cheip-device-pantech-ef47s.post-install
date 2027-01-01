@@ -1,0 +1,17 @@
+#!/bin/sh
+C=/etc/plymouth/plymouthd.conf
+if ! grep -q "^Theme=cheip" "$C" 2>/dev/null; then
+	mkdir -p /etc/plymouth
+	printf '# Cheip OS boot logo (cheip-device-pantech-ef47s)\n[Daemon]\nTheme=cheip\n' > "$C"
+fi
+mkdir -p /var/lib/cheip /mnt/modem /mnt/system
+touch /var/lib/cheip/bootfix-rebooted
+if [ ! -s /var/lib/cheip/devname ]; then
+	printf 'Pantech Sky Vega Racer 2\n' > /var/lib/cheip/devname
+fi
+if command -v rc-update >/dev/null 2>&1; then
+	rc-update add ef47s-firmware default 2>/dev/null || true
+	rc-update add bluealsa default 2>/dev/null || true
+	rc-update add local default 2>/dev/null || true
+fi
+exit 0
