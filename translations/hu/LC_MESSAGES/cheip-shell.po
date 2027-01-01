@@ -2268,7 +2268,7 @@ msgstr "Eltávolítás…"
 
 #: shell/ui/settings.slint:949
 msgid "Opens Android apps like any other app, with nothing running when none is open. It is added by itself with the first app, from the Store or an APK in Files. An app gets ready at its first start, about half a minute. Apps that need Google's services may not work"
-msgstr "Az Android-alkalmazások ugyanúgy indulnak, mint a többi alkalmazás. Ha egyik sincs megnyitva, a Cheip Bridge sem fut. Automatikusan települ az első Android-alkalmazással, akár az Áruházból telepíted, akár APK-fájlt nyitsz meg a Fájlokban. Az első indítás alkalmazásonként körülbelül fél percig tart. A Google-szolgáltatásokat igénylő alkalmazások esetleg nem működnek."
+msgstr "Az Android-alkalmazások ugyanúgy indulnak, mint a többi alkalmazás. Ha egyik sincs megnyitva, a Cheip Bridge sem fut. Automatikusan települ az első Android-alkalmazással, akár az Áruházból telepíted, akár APK-fájlt nyitsz meg a Fájlokban. Az első indítás alkalmazásonként körülbelül fél percig tart. Előfordulhat, hogy a Google-szolgáltatásokat igénylő alkalmazások nem működnek."
 
 #: shell/ui/settings.slint:958
 msgid "The Android of before"
@@ -5800,7 +5800,7 @@ msgstr "Elküldve Bluetooth-on"
 
 #: shell/src/ctl_share.rs:147
 msgid "Not sent. Is its Bluetooth on, and did it accept?"
-msgstr "Sikertelen küldés. Be van kapcsolva a Bluetooth a másik eszközön? Elfogadták a fájlt?"
+msgstr "Nem lett elküldve. Be van kapcsolva a Bluetooth, és elfogadta a fogadó fél?"
 
 #: shell/src/ctl_share.rs:148
 msgid "Only %1 of %2 files sent"
