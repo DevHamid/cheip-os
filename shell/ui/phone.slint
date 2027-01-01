@@ -12,8 +12,8 @@ component Key inherits Rectangle {
     property <bool> long: false;
     border-radius: ta.pressed ? 18px : self.height / 2;
     background: ta.pressed ? Theme.primary-container : Theme.container-high;
-    animate border-radius { duration: 300ms; easing: spring(0.35); }
-    animate background { duration: 120ms; }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
+    animate background { duration: 120ms * Theme.pace; }
     Text {
         y: root.letters == "" ? 0px : root.height * 0.08;
         height: root.letters == "" ? root.height : root.height * 0.6;
@@ -52,7 +52,7 @@ component PersonRow inherits Rectangle {
     callback call();
     height: 68px;
     background: ta.pressed ? Theme.container-highest : Theme.container-high;
-    animate background { duration: 120ms; }
+    animate background { duration: 120ms * Theme.pace; }
     Avatar { x: 16px; y: 12px; initial: root.initial; size: 44px; hue: root.hue; }
     if root.glyph != "": Rectangle {
         x: 44px; y: 40px; width: 20px; height: 20px; border-radius: 10px;
@@ -85,7 +85,7 @@ component SheetAction inherits Rectangle {
     Rectangle {
         x: (root.width - 56px) / 2; y: 0; width: 56px; height: 48px; border-radius: sa.pressed ? 14px : 24px;
         background: root.on ? Theme.primary : Theme.secondary-container;
-        animate border-radius { duration: 300ms; easing: spring(0.35); }
+        animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
         Icon { d: root.icon; size: 22px; tint: root.on ? Theme.on-primary : Theme.on-secondary-container; }
     }
     Text {
@@ -104,7 +104,7 @@ component MenuRow inherits Rectangle {
     height: 56px;
     border-radius: mr.pressed ? 12px : 28px;
     background: mr.pressed ? Theme.state-pressed : transparent;
-    animate border-radius { duration: 300ms; easing: spring(0.35); }
+    animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
     Icon { x: 16px; y: (root.height - 24px) / 2; d: root.icon; size: 24px; tint: Theme.on-surface-variant; }
     Text {
         x: 56px; width: root.width - 72px; height: root.height; vertical-alignment: center; overflow: elide;
@@ -270,8 +270,8 @@ export component PhoneApp inherits Rectangle {
             width: kp.call-h * 2; height: kp.call-h;
             border-radius: cta.pressed ? 20px : 36px;
             background: ready ? Theme.primary : Theme.container-high;
-            animate border-radius { duration: 300ms; easing: spring(0.35); }
-            animate background { duration: 200ms; }
+            animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
+            animate background { duration: 200ms * Theme.pace; }
             accessible-role: button; accessible-label: @tr("Call");
             Icon { d: Icons.phone-f; tint: ready ? Theme.on-primary : Theme.on-surface-variant; size: 30px; }
             cta := TouchArea { clicked => { if (Phone.dial != "") { Phone.call(Phone.dial); } } }
@@ -605,8 +605,8 @@ component CallToggle inherits Rectangle {
         x: (root.width - 68px) / 2; y: 0; width: 68px; height: 68px;
         border-radius: cta.pressed ? 20px : (root.on ? 22px : 34px);
         background: root.on ? Theme.primary : Theme.container-high;
-        animate border-radius { duration: 300ms; easing: spring(0.35); }
-        animate background { duration: 160ms; }
+        animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
+        animate background { duration: 160ms * Theme.pace; }
         Icon { d: root.icon; size: 26px; tint: root.on ? Theme.on-primary : Theme.on-surface; }
     }
     Text {
@@ -741,7 +741,7 @@ export component CallOverlay inherits Rectangle {
         x: root.end-x; y: root.end-y; width: 120px; height: 72px;
         border-radius: eta.pressed ? 20px : 36px;
         background: eta.pressed ? Theme.error.darker(0.1) : Theme.error;
-        animate border-radius { duration: 300ms; easing: spring(0.35); }
+        animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
         accessible-role: button; accessible-label: @tr("End call");
         Icon { d: Icons.hangup; tint: Theme.on-error; size: 30px; }
         eta := TouchArea { clicked => { Phone.hangup(); } }
@@ -749,7 +749,7 @@ export component CallOverlay inherits Rectangle {
     if root.pad: Rectangle {
         x: root.end-x - 92px; y: root.end-y + 8px; width: 56px; height: 56px; border-radius: hta.pressed ? 16px : 28px;
         background: Theme.container-high;
-        animate border-radius { duration: 300ms; easing: spring(0.35); }
+        animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.35); }
         accessible-role: button; accessible-label: @tr("Hide keypad");
         Icon { d: Icons.expand-more; tint: Theme.on-surface; size: 26px; }
         hta := TouchArea { clicked => { Phone.call-pad = false; } }

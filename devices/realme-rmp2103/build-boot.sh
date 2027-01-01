@@ -40,6 +40,10 @@ if [ -n "${TOUCH_FW:-}" ]; then
 	[ -f "$TOUCH_FW" ] || { echo "No existe el firmware de touch: $TOUCH_FW"; exit 1; }
 	cp "$TOUCH_FW" rd/lib/firmware/FW_HX83102E_TXD.bin
 fi
+if [ -n "${AMP_FW:-}" ]; then
+	[ -f "$AMP_FW" ] || { echo "No existe el firmware del amplificador: $AMP_FW"; exit 1; }
+	cp "$AMP_FW" rd/lib/firmware/aw881xx_acf.bin
+fi
 cp busybox rd/bin/busybox
 chmod 755 rd/bin/busybox
 for a in sh mount cat echo ls uname dmesg sleep grep sed blkid switch_root cttyhack setsid mdev find head mkdir ln dd strings hexdump devmem; do
@@ -190,6 +194,8 @@ c = open(cpio, "rb").read()
 mira(b"init" in c and b"bin/busybox" in c, "init y busybox dentro del cpio")
 if os.environ.get("TOUCH_FW"):
     mira(b"lib/firmware/FW_HX83102E_TXD.bin" in c, "firmware de touch dentro del cpio")
+if os.environ.get("AMP_FW"):
+    mira(b"lib/firmware/aw881xx_acf.bin" in c, "firmware del amplificador dentro del cpio")
 mira(b"TRAILER!!!" in c, "cpio terminado con TRAILER")
 sys.exit(1 if fallos else 0)
 PY

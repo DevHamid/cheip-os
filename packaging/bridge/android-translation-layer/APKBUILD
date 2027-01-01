@@ -1,0 +1,76 @@
+# Contributor: nexumia-de <https://github.com/nexumia-de>
+# Cheip Bridge: from https://github.com/nexumia-de/aports, for more processors
+# Based on Alpine's testing/android-translation-layer and upstream's
+# nightly APKBUILD (JDK 17 and -Ddownload_tool_deps=true for
+# tools/jni_upcall_gen). _commit and pkgver are updated by
+# scripts/update.sh.
+pkgname=android-translation-layer
+pkgver=0_git20261231012134
+# cheip.patch: K-9 Mail (a database by its name alone) and Tasks (a missing call), Tusky,
+# Nextcloud, Element, LocalSend; the DRM sizes on 32 bits
+pkgrel=7
+_commit="230915d116f9fe195f6197cd8306bd5a5299923b"
+pkgdesc="A translation layer for running Android apps on a Linux system (nexumia-de Phosh fork)"
+url="https://github.com/nexumia-de/android_translation_layer"
+arch="aarch64 armv7"
+license="GPL-3.0-only"
+# libopensles-standalone is not strictly required but some Android applications depend on it
+depends="libopensles-standalone"
+makedepends="
+	alsa-lib-dev
+	art_standalone-dev
+	bionic_translation-dev
+	ffmpeg-dev
+	fontconfig-dev
+	glib-dev
+	gstreamer-dev
+	gtk4-layer-shell-dev
+	gtk4.0-dev
+	java-common
+	libadwaita-dev
+	libandroidfw-dev
+	libgudev-dev
+	libportal-dev
+	libsecret-dev
+	maven
+	meson
+	openxr-dev
+	sqlite-dev
+	vulkan-loader-dev
+	webkit2gtk-6.0-dev
+	"
+# the player test plays a WAV file: wavparse and autoaudiosink
+# Java 17 is not built for 32-bit ARM: tools/bridge_build.sh puts the 64-bit
+# one in place there, the machine runs both
+case "$CARCH" in
+	armv7) ;;
+	*) makedepends="$makedepends openjdk17-jdk" ;;
+esac
+checkdepends="gst-plugins-good"
+# maven downloads the Java libraries of tools/jni_upcall_gen
+# tests: run by their own CI; the player test wants a sound card
+options="net !check"
+source="android_translation_layer-$_commit.tar.gz::https://github.com/nexumia-de/android_translation_layer/archive/$_commit.tar.gz
+	cheip.patch
+	"
+builddir="$srcdir/android_translation_layer-$_commit"
+
+build() {
+	abuild-meson -Ddownload_tool_deps=true \
+		. output
+	# every error at once, not the first only
+	meson compile -C output --ninja-args=-k0
+}
+
+check() {
+	meson test --print-errorlogs -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+ff55b599c2152c5d7c043f0af0b416c6f6e8c819f938fc1973ec081ef51be93f6202fd39b628fbbadcb52082b41a7952c7e42b22970b35052859e4a9647c48a5  android_translation_layer-230915d116f9fe195f6197cd8306bd5a5299923b.tar.gz
+dd0c0533a551d1dcfe271e1adbaaf76bd3287fdbb6cf45879856e91dc03e632671fb4e6e4b2bad8abdc1dcf91d459714a16d7aab456131a6790abc879c71f36a  cheip.patch
+"

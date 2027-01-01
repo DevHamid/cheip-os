@@ -17,6 +17,12 @@
         { "title": { "en": "Write the system" }, "body": { "en": "`fastboot flash userdata google-bonito.img`" } },
         { "title": { "en": "Start Cheip OS" }, "body": { "en": "`fastboot reboot`" } }
       ],
+      "flash": [
+        { "partition": "boot_a", "file": "boot.img" },
+        { "partition": "boot_b", "file": "boot.img" },
+        { "partition": "userdata", "file": "google-bonito.img" }
+      ],
+      "active": "a",
       "revert": { "en": "Flash Google's factory image for bonito (developers.google.com/android/images). Never write to the modem, persist or bootloader partitions." }
     }
   }

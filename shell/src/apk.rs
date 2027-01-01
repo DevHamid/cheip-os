@@ -32,16 +32,16 @@ impl ApkInfo {
     }
 }
 
-fn u16_at(b: &[u8], o: usize) -> Option<u16> {
+pub fn u16_at(b: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(o..o + 2)?.try_into().ok()?))
 }
 
-fn u32_at(b: &[u8], o: usize) -> Option<u32> {
+pub fn u32_at(b: &[u8], o: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
 }
 
 /// Pool di stringhe del formato XML binario di Android
-fn string_pool(b: &[u8], start: usize) -> Option<Vec<String>> {
+pub fn string_pool(b: &[u8], start: usize) -> Option<Vec<String>> {
     let count = u32_at(b, start + 8)? as usize;
     let flags = u32_at(b, start + 16)?;
     let strings_start = u32_at(b, start + 20)? as usize;
@@ -130,11 +130,11 @@ pub fn parse_manifest(b: &[u8], info: &mut ApkInfo) -> Option<()> {
 
 pub fn read(path: &Path) -> Result<ApkInfo, String> {
     #[cfg(target_arch = "wasm32")]
-    let bytes: Vec<u8> = crate::vfs::find(path).and_then(|e| e.data).map(|d| d.to_vec()).ok_or_else(|| "File not found".to_string())?;
+    let bytes: Vec<u8> = crate::vfs::find(path).and_then(|e| e.data).map(|d| d.to_vec()).ok_or_else(|| crate::i18n::tr("File not found"))?;
     #[cfg(not(target_arch = "wasm32"))]
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let size = bytes.len() as u64;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| "Not a valid APK file".to_string())?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| crate::i18n::tr("Not a valid APK file"))?;
     let mut info = ApkInfo { size, ..Default::default() };
     let mut abis: Vec<String> = Vec::new();
     let names: Vec<String> = zip.file_names().filter_map(|n| n.ok().map(|n| n.to_string())).collect();
@@ -151,12 +151,32 @@ pub fn read(path: &Path) -> Result<ApkInfo, String> {
     }
     info.abis = abis;
     let mut buf = Vec::new();
-    zip.by_name("AndroidManifest.xml").map_err(|_| "Missing AndroidManifest.xml".to_string())?.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-    parse_manifest(&buf, &mut info).ok_or_else(|| "Unreadable manifest".to_string())?;
+    zip.by_name("AndroidManifest.xml").map_err(|_| crate::i18n::tr("Missing AndroidManifest.xml"))?.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    parse_manifest(&buf, &mut info).ok_or_else(|| crate::i18n::tr("Unreadable manifest"))?;
+    // most apps give their name as a number: the resource table has the words
+    if info.label.is_empty() {
+        if let (Some(id), _) = crate::apk_res::ids(&buf) {
+            let mut arsc = Vec::new();
+            if zip.by_name("resources.arsc").is_ok_and(|f| f.take(64 << 20).read_to_end(&mut arsc).is_ok()) {
+                info.label = crate::apk_res::Table::new(&arsc).and_then(|t| t.text(id, &crate::i18n::current())).unwrap_or_default();
+            }
+        }
+    }
     if info.label.is_empty() {
         info.label = path.file_stem().map(|s| s.to_string_lossy().replace(['_', '-'], " ")).unwrap_or_default();
     }
     Ok(info)
+}
+
+/// The app's icon, the way Android looks for it
+pub fn icon(path: &Path) -> Option<crate::apk_res::Icon> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let (mut man, mut arsc) = (Vec::new(), Vec::new());
+    zip.by_name("AndroidManifest.xml").ok()?.take(8 << 20).read_to_end(&mut man).ok()?;
+    let id = crate::apk_res::ids(&man).1?;
+    zip.by_name("resources.arsc").ok()?.take(64 << 20).read_to_end(&mut arsc).ok()?;
+    let table = crate::apk_res::Table::new(&arsc)?;
+    crate::apk_res::Source { zip: &mut zip, table: &table }.icon(id)
 }
 
 /// Livello API Android in nome leggibile

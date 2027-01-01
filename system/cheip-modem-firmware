@@ -1,0 +1,290 @@
+#!/usr/bin/python3
+"""Lumia (msm8926): modem firmware from Windows, made ready for the kernel.
+
+  cheip-modem-firmware <Windows folder or ""> <firmware folder>
+
+Windows keeps the MBA (qcdsp1v28926.mbn) and the modem (qcdsp28926.mbn)
+encrypted for this phone's TrustZone: only the phone can decrypt them. The
+modem is encrypted on every Lumia seen so far, the MBA on some (Lumia 830) and
+not on others (Lumia 735). docs/guides/MODEM-LUMIA.md tells the story.
+
+The TrustZone takes ONE set of metadata per start of the phone; asking again
+can hang it. So one file is decrypted per start, the MBA first: a phone with
+both encrypted needs a restart in between. Files are checked before they are
+put in place, and a try that never came back is not repeated by itself.
+
+Exit codes: 0 both files ready, 3 restart the phone for the next file, 1 failed.
+"""
+import hashlib
+import os
+import struct
+import subprocess
+import sys
+
+MBA, MODEM = "qcdsp1v28926.mbn", "qcdsp28926.mbn"
+# this start already used its one try / a try that did not come back
+USED = "/run/cheip-ssd-used"
+TRYING = "/var/lib/cheip/modem-decrypting"
+# size and date of the files that were checked: 50 MB are not read at every start
+CHECKED = "/var/lib/cheip/modem-checked"
+DEV = "/dev/cheip_ssd"
+MARK, END = b"<SSD_METADATA", b"</SSD_METADATA>"
+# the header every Qualcomm boot image (SBL, MBA) starts with
+IMAGE_MAGIC = struct.pack("<2I", 0x844BDCD1, 0x73D71034)
+CHUNK = 0x40000
+
+
+class Bad(Exception):
+    pass
+
+
+def headers(d):
+    if d[:4] != b"\x7fELF" or len(d) < 52:
+        raise Bad("not an ELF file")
+    off, n = struct.unpack_from("<I", d, 28)[0], struct.unpack_from("<H", d, 44)[0]
+    if off + 32 * n > len(d):
+        raise Bad("cut short")
+    ph = [struct.unpack_from("<8I", d, off + i * 32) for i in range(n)]
+    # empty segments may point past the end (Lumia 830's modem has one)
+    if any(p[0] == 1 and p[4] and p[1] + p[4] > len(d) for p in ph):
+        raise Bad("cut short")
+    return ph
+
+
+def is_hash(p):
+    return (p[6] >> 24) & 7 == 2
+
+
+def metadata(d, start=0):
+    """Where the SSD metadata is, or None: from <?xml to the closing tag"""
+    m = d.find(MARK, start)
+    if m < 0:
+        return None
+    x, e = d.rfind(b"<?xml", start, m), d.find(END, m)
+    return (x if x >= 0 else m, e + len(END)) if e > 0 else None
+
+
+def mba_code(elf):
+    """The one segment of the MBA: (its bytes, encrypted?)"""
+    seg = [p for p in headers(elf) if p[0] == 1 and not is_hash(p) and p[4]]
+    if not seg:
+        raise Bad("no code in the MBA")
+    code = bytes(elf[seg[0][1]:seg[0][1] + seg[0][4]])
+    return code, MARK in code[:8192]
+
+
+def mba_ok(code):
+    """A decrypted MBA: the image header, and an image that fits the file"""
+    if len(code) < 80 or code[:8] != IMAGE_MAGIC:
+        return False
+    src, _, size = struct.unpack_from("<3I", code, 20)
+    return size > 0 and src + size <= len(code)
+
+
+def modem_bad(d):
+    """Segments of the modem whose hash does not match: still encrypted"""
+    ph = headers(d)
+    table = [p[1] for p in ph if is_hash(p)]
+    if not table:
+        raise Bad("no hash table in the modem")
+    hs = d[table[0] + 40:table[0] + 40 + 32 * len(ph)]
+    k, out, loads = -1, [], 0
+    for i, p in enumerate(ph):
+        if p[0] != 1 or is_hash(p):
+            continue
+        k += 1
+        if not p[4]:
+            continue
+        loads += 1
+        if hashlib.sha256(d[p[1]:p[1] + p[4]]).digest() != hs[32 * i:32 * i + 32]:
+            out.append((i, k, p[1], p[4]))
+    if not loads:
+        raise Bad("nothing to load in the modem")
+    return out, hs
+
+
+class Ssd:
+    """The TrustZone calls, through cheip_ssd.ko (kernel/ssd)"""
+
+    def __enter__(self):
+        import ctypes
+        import fcntl
+        self.ctypes, self.fcntl = ctypes, fcntl
+        subprocess.run(["modprobe", "cheip_ssd"], check=False)
+        try:
+            self.fd = os.open(DEV, os.O_RDWR)
+        except OSError:
+            raise Bad("the kernel module cheip_ssd is missing")
+        return self
+
+    def __exit__(self, *a):
+        os.close(self.fd)
+        # its clocks go off again
+        subprocess.run(["rmmod", "cheip_ssd"], check=False)
+
+    def call(self, op, data, ctx=0, last=0):
+        fmt = "<8IQ"
+        buf = self.ctypes.create_string_buffer(bytes(data), len(data))
+        io = bytearray(struct.pack(fmt, op, len(data), ctx, last, 0, 0, 0, 0, self.ctypes.addressof(buf)))
+        self.fcntl.ioctl(self.fd, (3 << 30) | (struct.calcsize(fmt) << 16) | (ord("S") << 8) | 1, io, True)
+        v = struct.unpack(fmt, bytes(io))
+        return v[4], v[5], v[6], v[7], buf.raw[:len(data)]
+
+    def parse(self, md):
+        ret, status, ctx, end, _ = self.call(1, md)
+        if ret or status:
+            raise Bad(f"metadata refused ({ret}, {status})")
+        return ctx, end
+
+    def fragment(self, ctx, data):
+        """The rest of a file in one go (SSD command 7): the MBA"""
+        ret, status, _, _, out = self.call(2, data, ctx=ctx, last=1)
+        if ret or status:
+            raise Bad(f"decrypting refused ({ret}, {status})")
+        return out
+
+    def segment(self, ctx, number, data):
+        """Whole blocks of one load segment (SSD command 8): the modem"""
+        out = b""
+        for j in range(0, len(data), CHUNK):
+            part = data[j:j + CHUNK]
+            words = struct.pack("<6I", ctx, number, int(j + CHUNK >= len(data)), 0, len(part), 0xF00DF00D)
+            ret, status, _, _, got = self.call(6, words + bytes(40) + part, last=8)
+            if ret or status:
+                raise Bad(f"decrypting refused ({ret}, {status})")
+            out += got[64:64 + len(part)]
+        return out
+
+
+def decrypt_mba(ssd, code):
+    ctx, end = ssd.parse(code[:8192])
+    if not 0 < end < len(code):
+        raise Bad("the metadata has no end")
+    enc = code[end:]
+    out = ssd.fragment(ctx, enc + bytes(-len(enc) % 16))
+    if not mba_ok(out):
+        raise Bad("the decrypted MBA is not an MBA")
+    return out
+
+
+def decrypt_modem(ssd, d, todo, hs):
+    md = metadata(d)
+    if not md:
+        raise Bad("the modem does not match its hashes and has no metadata")
+    ctx, _ = ssd.parse(d[md[0]:md[1]])
+    d = bytearray(d)
+    for i, k, off, size in todo:
+        full = size - size % 16  # the last few bytes are not encrypted
+        out = ssd.segment(ctx, k, bytes(d[off:off + full])) + bytes(d[off + full:off + size])
+        if hashlib.sha256(out).digest() != hs[32 * i:32 * i + 32]:
+            raise Bad(f"segment {i} does not match its hash")
+        d[off:off + size] = out
+    return bytes(d)
+
+
+def find(win, name):
+    """Windows/System32 or one folder elsewhere, in any case"""
+    for top, dirs, files in os.walk(win):
+        if top != win:
+            dirs[:] = []
+        for f in files:
+            if f.lower() == name:
+                return os.path.join(top, f)
+    raise Bad(f"{name} not found in Windows")
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def write(path, data):
+    """Whole or not at all, also when the battery is pulled"""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(path + ".new", 0o644)
+    os.replace(path + ".new", path)
+    os.sync()
+
+
+def once(work, ssd=Ssd):
+    """The one try of this start. None: it was used before"""
+    if os.path.exists(TRYING):
+        raise Bad(f"the last try did not come back; remove {TRYING} to try again")
+    if os.path.exists(USED):
+        return None
+    for p in (USED, TRYING):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        write(p, b"")
+    try:
+        with ssd() as s:
+            return work(s)
+    finally:
+        os.remove(TRYING)
+        os.sync()
+
+
+def stamp(*paths):
+    try:
+        return " ".join(f"{s.st_size}:{s.st_mtime_ns}" for s in map(os.stat, paths)).encode()
+    except OSError:
+        return None
+
+
+def ready(path, check):
+    try:
+        return check(read(path))
+    except (OSError, Bad):
+        return False
+
+
+def main(win, fw, ssd=Ssd):
+    mba, modem = os.path.join(fw, "mba.b00"), os.path.join(fw, "modem.mbn")
+    try:
+        if stamp(mba, modem) and read(CHECKED) == stamp(mba, modem):
+            return 0
+    except OSError:
+        pass
+    have_mba = ready(mba, lambda d: bool(d) and MARK not in d[:8192])
+    have_modem = ready(modem, lambda d: not modem_bad(d)[0])
+    if have_mba and have_modem:
+        os.makedirs(os.path.dirname(CHECKED), exist_ok=True)
+        write(CHECKED, stamp(mba, modem))
+        return 0
+    if not win:
+        raise Bad("the files from Windows are needed")
+    if not have_mba:
+        code, encrypted = mba_code(read(find(win, MBA)))
+        if encrypted:
+            code = once(lambda s: decrypt_mba(s, code), ssd)
+            if code is None:
+                return 3
+        write(mba, code)
+        print(f"MBA ready ({len(code)} bytes{', decrypted' if encrypted else ''})", flush=True)
+    if not have_modem:
+        d = read(find(win, MODEM))
+        todo, hs = modem_bad(d)
+        if todo:
+            d = once(lambda s: decrypt_modem(s, d, todo, hs), ssd)
+            if d is None:
+                return 3
+        write(modem, d)
+        print(f"modem ready ({len(d)} bytes, {len(todo)} segments decrypted)", flush=True)
+    os.makedirs(os.path.dirname(CHECKED), exist_ok=True)
+    write(CHECKED, stamp(mba, modem))
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    try:
+        r = main(sys.argv[1], sys.argv[2])
+    except (Bad, OSError) as e:
+        print(f"failed: {e}", flush=True)
+        r = 1
+    if r == 3:
+        print("restart the phone: one file is decrypted per start", flush=True)
+    sys.exit(r)

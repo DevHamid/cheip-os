@@ -135,7 +135,9 @@ pub fn status_from(kv: &HashMap<String, String>) -> Status {
         tech: (1..=4).filter_map(|i| kv.get(&format!("modem.generic.access-technologies.value[{i}]"))).filter(|v| *v != "--").cloned().collect::<Vec<_>>().join(","),
         lock: {
             let l = get("modem.generic.unlock-required");
-            if l == "none" { String::new() } else { l }
+            // the second PIN only protects a few settings of the card: with it
+            // still closed the SIM works, so it is no lock
+            if matches!(l.as_str(), "none" | "sim-pin2" | "sim-puk2") { String::new() } else { l }
         },
         retries: (1..=6)
             .filter_map(|i| kv.get(&format!("modem.generic.unlock-retries.value[{i}]")))
@@ -186,17 +188,38 @@ pub fn set_location(on: bool) -> bool {
     }
 }
 
+/// What ModemManager says about the position
+#[derive(Debug, PartialEq)]
+pub enum Fix {
+    At(f64, f64),
+    /// it runs the modem, its GPS has no position yet
+    NotYet,
+    /// it does not run the modem (no SIM: it gives up on it)
+    NoModemManager,
+}
+
+/// `out`: `mmcli -m any --location-get -K`, None if it failed
+pub fn from_mm(out: Option<&str>) -> Fix {
+    let Some(out) = out else { return Fix::NoModemManager };
+    let kv = parse_kv(out);
+    let num = |k: &str| kv.get(k).and_then(|v| v.parse::<f64>().ok());
+    match (num("modem.location.gps.latitude"), num("modem.location.gps.longitude")) {
+        (Some(a), Some(b)) if a != 0.0 || b != 0.0 => Fix::At(a, b),
+        _ => Fix::NotYet,
+    }
+}
+
 /// The last fix, if the GPS has one: (latitude, longitude). Through
 /// ModemManager when it runs the modem; without a SIM it gives up on the
-/// modem, and the GPS is asked directly (cheip-helper modem gps-on)
+/// modem, and the GPS is asked directly (cheip-helper modem gps-on). Never
+/// both: a second LOC session made turning ModemManager's GPS on fail with
+/// "LOC service: timeout", and it stayed off (phone, 12/15)
 pub fn location() -> Option<(f64, f64)> {
-    let mm = || -> Option<(f64, f64)> {
-        let kv = parse_kv(&mmcli(&["-m", "any", "--location-get", "-K"])?);
-        let lat: f64 = kv.get("modem.location.gps.latitude")?.parse().ok()?;
-        let lon: f64 = kv.get("modem.location.gps.longitude")?.parse().ok()?;
-        Some((lat, lon))
-    };
-    mm().filter(|(a, b)| *a != 0.0 || *b != 0.0).or_else(gnss)
+    match from_mm(mmcli(&["-m", "any", "--location-get", "-K"]).as_deref()) {
+        Fix::At(a, b) => Some((a, b)),
+        Fix::NotYet => None,
+        Fix::NoModemManager => gnss(),
+    }
 }
 
 /// The GPS without ModemManager: asked to run (again) at most once a
@@ -261,6 +284,19 @@ mod gnss_tests {
         assert!((la - 45.7255).abs() < 1e-3 && (lo - 8.629).abs() < 1e-3);
         assert!(super::nmea_fix("$GPGGA,,,,,,0,,,,,,,,*66").is_none());
         assert!(super::nmea_fix("$GPRMC,,V,,,,,,,,,,N*53").is_none());
+    }
+
+    #[test]
+    fn modem_manager_answering_without_a_fix_is_no_fix_yet() {
+        // the GPS straight over QMI only when ModemManager does not run the
+        // modem: a second LOC session made turning its GPS on fail (12/15)
+        let none = "modem.location.gps.latitude : --\nmodem.location.gps.longitude : --";
+        assert_eq!(super::from_mm(Some(none)), super::Fix::NotYet);
+        let zero = "modem.location.gps.latitude : 0\nmodem.location.gps.longitude : 0";
+        assert_eq!(super::from_mm(Some(zero)), super::Fix::NotYet);
+        let here = "modem.location.gps.latitude : 45.7255\nmodem.location.gps.longitude : 8.629";
+        assert_eq!(super::from_mm(Some(here)), super::Fix::At(45.7255, 8.629));
+        assert_eq!(super::from_mm(None), super::Fix::NoModemManager);
     }
 }
 
@@ -331,6 +367,12 @@ pub fn hangup(path: &str) -> bool {
     mmcli(&["-o", path, "--hangup"]).is_some()
 }
 
+/// ModemManager keeps every ended call until it is deleted, and calls() asks
+/// for each of them every second
+pub fn forget_call(path: &str) {
+    mmcli(&["-m", "any", &format!("--voice-delete-call={path}")]);
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sms {
     pub path: String,
@@ -350,6 +392,15 @@ pub fn sms_from(path: &str, kv: &HashMap<String, String>) -> Sms {
         timestamp: get("sms.properties.timestamp"),
         outgoing: get("sms.properties.pdu-type") == "submit",
     }
+}
+
+/// When an SMS was sent. ModemManager writes the time zone as short as it can,
+/// "+01": RFC 3339 wants "+01:00"
+pub fn sms_time(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let short = b.len() == 22 && matches!(b[19], b'+' | b'-');
+    let full = if short { format!("{s}:00") } else { s.to_string() };
+    chrono::DateTime::parse_from_rfc3339(&full).ok().map(|d| d.timestamp())
 }
 
 /// SMS ricevuti completi presenti nel modem
@@ -409,6 +460,8 @@ modem.3gpp.operator-name                     : TIM";
 
     #[test]
     fn modem_status() {
+        let lock = |l: &str| status_from(&parse_kv(&format!("modem.generic.unlock-required : {l}"))).lock;
+        assert_eq!((lock("none").as_str(), lock("sim-pin").as_str(), lock("sim-pin2").as_str()), ("", "sim-pin", ""));
         let s = status_from(&parse_kv(MODEM));
         assert_eq!(s.operator, "TIM");
         assert_eq!(s.signal, 67);
@@ -439,6 +492,18 @@ modem.3gpp.operator-name                     : TIM";
         assert_eq!(s.text, "Ci vediamo alle 8 : ok");
         assert!(!s.outgoing);
         assert_eq!(sms_create_arg("+39 333-1", "l'ora"), "--messaging-create-sms=text='l\u{2019}ora',number='+393331'");
+    }
+
+    #[test]
+    fn sms_time_zones() {
+        let t = Some(1798689706);
+        assert_eq!(sms_time("2026-12-31T05:01:46+01"), t);
+        assert_eq!(sms_time("2026-12-31T05:01:46+01:00"), t);
+        assert_eq!(sms_time("2026-12-31T04:01:46Z"), t);
+        assert_eq!(sms_time("2026-12-31T09:31:46+05:30"), t);
+        assert_eq!(sms_time("2026-12-30T23:01:46-05"), t);
+        assert_eq!(sms_time(""), None);
+        assert_eq!(sms_time("--"), None);
     }
 
     #[test]

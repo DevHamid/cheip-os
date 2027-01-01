@@ -1,0 +1,1345 @@
+diff --git a/meson.build b/meson.build
+index de76d5e..611174c 100644
+--- a/meson.build
++++ b/meson.build
+@@ -219,6 +219,7 @@ libandroid_so = shared_library('android', [
+                                           	'src/libandroid/sensor.c',
+                                           	'src/libandroid/sharedmem.c',
+                                           	'src/libandroid/trace.c',
++                                          	'src/libandroid/unsupported.c',
+                                           ],
+                                           include_directories: shared_includes_dir,
+                                           install: true,
+diff --git a/src/api-impl-jni/accounts/android_accounts_AccountManager.c b/src/api-impl-jni/accounts/android_accounts_AccountManager.c
+index fccdb5c..84120d9 100644
+--- a/src/api-impl-jni/accounts/android_accounts_AccountManager.c
++++ b/src/api-impl-jni/accounts/android_accounts_AccountManager.c
+@@ -1,91 +1,155 @@
+-#include <libsecret/secret.h>
++#include <glib.h>
++#include <string.h>
+ 
+ #include "../defines.h"
+ 
+ #include "../generated_headers/android_accounts_AccountManager.h"
+ 
+-static const SecretSchema account_schema = {
+-	"android.accounts.Account",
+-	SECRET_SCHEMA_NONE,
+-	{{"type", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {"name", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {"key", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {NULL, 0}}
+-};
+-
+-/* returns true on success, otherwise logs the error (e.g. no Secret Service running) */
+-static gboolean check_error(const char *action, GError *error)
++/*
++ * <data of the app>/accounts, for its user only: one group for each account,
++ * its key and values in base64. Not in a keyring: see
++ * android_security_keystore_AndroidKeyStore.c
++ */
++
++char *get_app_data_dir();
++
++static char *path(void)
+ {
+-	if (!error)
+-		return TRUE;
+-	g_printerr("AccountManager: failed to %s account data in the keyring: %s\n", action, error->message);
+-	g_error_free(error);
+-	return FALSE;
++	return g_build_filename(get_app_data_dir(), "accounts", NULL);
+ }
+ 
+-JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeGet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr)
++static GKeyFile *load(void)
++{
++	GKeyFile *file = g_key_file_new();
++	char *p = path();
++	g_key_file_load_from_file(file, p, G_KEY_FILE_NONE, NULL); // none yet: empty
++	g_free(p);
++	return file;
++}
++
++/* frees file */
++static gboolean save(GKeyFile *file)
+ {
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	const char *key = (*env)->GetStringUTFChars(env, key_jstr, NULL);
++	gsize length;
+ 	GError *error = NULL;
+-	gchar *value = secret_password_lookup_sync(&account_schema, NULL, &error, "type", type, "name", name, "key", key, NULL);
+-	check_error("read", error);
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	(*env)->ReleaseStringUTFChars(env, key_jstr, key);
++	char *p = path(), *data = g_key_file_to_data(file, &length, NULL);
++	gboolean ok = g_file_set_contents_full(p, data, length, G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, &error);
++	if (!ok) {
++		g_printerr("AccountManager: %s\n", error->message);
++		g_error_free(error);
++	}
++	g_free(data);
++	g_free(p);
++	g_key_file_free(file);
++	return ok;
++}
++
++static char *hex(const char *text)
++{
++	GString *s = g_string_new("x");
++	for (; *text; text++)
++		g_string_append_printf(s, "%02x", (unsigned char)*text);
++	return g_string_free(s, FALSE);
++}
++
++static char *hex_jstring(JNIEnv *env, jstring jstr)
++{
++	const char *text = (*env)->GetStringUTFChars(env, jstr, NULL);
++	char *h = hex(text);
++	(*env)->ReleaseStringUTFChars(env, jstr, text);
++	return h;
++}
++
++static char *group_of(JNIEnv *env, jstring type_jstr, jstring name_jstr)
++{
++	char *type = hex_jstring(env, type_jstr), *name = hex_jstring(env, name_jstr);
++	char *group = g_strconcat(type, "-", name, NULL);
++	g_free(type);
++	g_free(name);
++	return group;
++}
++
++static char *value_of(GKeyFile *file, const char *group, const char *key)
++{
++	char *coded = g_key_file_get_string(file, group, key, NULL);
++	if (!coded)
++		return NULL;
++	gsize length;
++	guchar *bytes = g_base64_decode(coded, &length);
++	char *value = g_strndup((char *)bytes, length);
++	g_free(bytes);
++	g_free(coded);
++	return value;
++}
++
++static void set_value(GKeyFile *file, const char *group, const char *key, const char *value)
++{
++	char *coded = g_base64_encode((const guchar *)value, strlen(value));
++	g_key_file_set_string(file, group, key, coded);
++	g_free(coded);
++}
++
++JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeGet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr)
++{
++	char *group = group_of(env, type_jstr, name_jstr), *key = hex_jstring(env, key_jstr);
++	GKeyFile *file = load();
++	char *value = value_of(file, group, key);
++	g_key_file_free(file);
++	g_free(group);
++	g_free(key);
+ 
+ 	jstring ret = value ? _JSTRING(value) : NULL;
+-	secret_password_free(value);
++	g_free(value);
+ 	return ret;
+ }
+ 
+ JNIEXPORT jboolean JNICALL Java_android_accounts_AccountManager_nativeSet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr, jstring value_jstr)
+ {
+-	GError *error = NULL;
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	const char *key = (*env)->GetStringUTFChars(env, key_jstr, NULL);
++	char *group = group_of(env, type_jstr, name_jstr), *key = hex_jstring(env, key_jstr);
++	GKeyFile *file = load();
+ 	if (value_jstr) {
+ 		const char *value = (*env)->GetStringUTFChars(env, value_jstr, NULL);
+-		gchar *label = g_strdup_printf("Android account %s (%s): %s", name, type, key);
+-		secret_password_store_sync(&account_schema, SECRET_COLLECTION_DEFAULT, label, value, NULL, &error, "type", type, "name", name, "key", key, NULL);
+-		g_free(label);
++		const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
++		const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
++		set_value(file, group, key, value);
++		set_value(file, group, "type", type);
++		set_value(file, group, "name", name);
+ 		(*env)->ReleaseStringUTFChars(env, value_jstr, value);
++		(*env)->ReleaseStringUTFChars(env, type_jstr, type);
++		(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+ 	} else {
+-		secret_password_clear_sync(&account_schema, NULL, &error, "type", type, "name", name, "key", key, NULL);
++		g_key_file_remove_key(file, group, key, NULL);
+ 	}
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	(*env)->ReleaseStringUTFChars(env, key_jstr, key);
+-	return check_error("store", error);
++	g_free(group);
++	g_free(key);
++	return save(file);
+ }
+ 
+ JNIEXPORT jboolean JNICALL Java_android_accounts_AccountManager_nativeRemove(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr)
+ {
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	// clears every entry (password, auth tokens, user data) belonging to the account
+-	GError *error = NULL;
+-	gboolean removed = secret_password_clear_sync(&account_schema, NULL, &error, "type", type, "name", name, NULL);
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	// secret_password_clear_sync returns FALSE if nothing matched, i.e. the account didn't exist
+-	return check_error("remove", error) && removed;
++	char *group = group_of(env, type_jstr, name_jstr);
++	GKeyFile *file = load();
++	gboolean removed = g_key_file_remove_group(file, group, NULL);
++	g_free(group);
++	return save(file) && removed;
+ }
+ 
+ JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeListAccounts(JNIEnv *env, jclass clazz)
+ {
+ 	GString *list = g_string_new(NULL);
+-	GError *error = NULL;
+-	GList *items = secret_password_search_sync(&account_schema, SECRET_SEARCH_ALL, NULL, &error, "key", "account", NULL);
+-	check_error("list", error);
+-	for (GList *l = items; l; l = l->next) {
+-		GHashTable *attributes = secret_retrievable_get_attributes(l->data);
+-		g_string_append_printf(list, "%s\n%s\n", (char *)g_hash_table_lookup(attributes, "type"), (char *)g_hash_table_lookup(attributes, "name"));
+-		g_hash_table_unref(attributes);
++	GKeyFile *file = load();
++	char **groups = g_key_file_get_groups(file, NULL);
++	char *account = hex("account");
++	for (char **g = groups; *g; g++) {
++		char *type = value_of(file, *g, "type"), *name = value_of(file, *g, "name");
++		if (type && name && g_key_file_has_key(file, *g, account, NULL))
++			g_string_append_printf(list, "%s\n%s\n", type, name);
++		g_free(type);
++		g_free(name);
+ 	}
+-	g_list_free_full(items, g_object_unref);
++	g_free(account);
++	g_strfreev(groups);
++	g_key_file_free(file);
+ 
+ 	jstring ret = _JSTRING(list->str);
+ 	g_string_free(list, TRUE);
+diff --git a/src/api-impl-jni/media/android_media_MediaDrm.c b/src/api-impl-jni/media/android_media_MediaDrm.c
+index 06c02c4..5e71594 100644
+--- a/src/api-impl-jni/media/android_media_MediaDrm.c
++++ b/src/api-impl-jni/media/android_media_MediaDrm.c
+@@ -60,7 +60,7 @@ struct input_buffer_2 {
+ 	uint32_t skip_byte_block;
+ 	int64_t timestamp;
+ };
+-_Static_assert(sizeof(struct input_buffer_2) == 80, "InputBuffer_2 layout");
++_Static_assert(sizeof(void *) != 8 || sizeof(struct input_buffer_2) == 80, "InputBuffer_2 layout");
+ 
+ struct key_information {
+ 	const uint8_t *key_id;
+@@ -84,7 +84,7 @@ struct video_decoder_config_2 {
+ 	uint32_t extra_data_size;
+ 	uint32_t encryption_scheme;
+ };
+-_Static_assert(sizeof(struct video_decoder_config_2) == 40, "VideoDecoderConfig_2 layout");
++_Static_assert(sizeof(void *) != 8 || sizeof(struct video_decoder_config_2) == 40, "VideoDecoderConfig_2 layout");
+ 
+ enum { STREAM_TYPE_VIDEO = 1 };
+ enum { PROFILE_NOT_NEEDED = 1, FORMAT_YV12 = 1, FORMAT_I420 = 2 };
+diff --git a/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c b/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
+index 3f5a9bb..6b6a307 100644
+--- a/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
++++ b/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
+@@ -1,131 +1,117 @@
+-#include <gtk/gtk.h>
+-#include <libsecret/secret.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include <glib.h>
+ 
+ #include "../generated_headers/android_security_keystore_AndroidKeyStore.h"
+ 
+-extern GtkWindow *window;
++/*
++ * The keys are files of the app, only its user can read them:
++ * <data of the app>/keystore/<alias in hexadecimal>. A phone without a keyring
++ * service (org.freedesktop.secrets) has nowhere else to put them: with
++ * libsecret every key was lost without a word, and WhatsApp, Element and other
++ * apps close when the key they have just made is not there.
++ */
+ 
+-JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeSetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr, jbyteArray key_jobj)
+-{
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
+-	jbyte *key = (*env)->GetByteArrayElements(env, key_jobj, NULL);
+-	jsize key_len = (*env)->GetArrayLength(env, key_jobj);
++char *get_app_data_dir();
+ 
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	SecretValue *value = secret_value_new((gchar *)key, key_len, "encoded");
+-	secret_password_store_binary_sync(&schema, NULL, alias, value, NULL, NULL, "alias", alias, NULL);
+-	secret_value_unref(value);
++static char *keystore_dir(void)
++{
++	char *dir = g_build_filename(get_app_data_dir(), "keystore", NULL);
++	if (g_mkdir_with_parents(dir, 0700))
++		fprintf(stderr, "AndroidKeyStore: %s: %s\n", dir, strerror(errno));
++	return dir;
++}
+ 
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
++static char *key_path(JNIEnv *env, jstring alias_jstr)
++{
++	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
++	char *name;
++	if (strlen(alias) <= 110) {
++		GString *hex = g_string_new("k");
++		for (const char *c = alias; *c; c++)
++			g_string_append_printf(hex, "%02x", (unsigned char)*c);
++		name = g_string_free(hex, FALSE);
++	} else { /* longer than a file name may be: found, not listed */
++		char *sum = g_compute_checksum_for_string(G_CHECKSUM_SHA256, alias, -1);
++		name = g_strconcat("s", sum, NULL);
++		g_free(sum);
++	}
+ 	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
+-	(*env)->ReleaseByteArrayElements(env, key_jobj, key, 0);
++	char *dir = keystore_dir();
++	char *path = g_build_filename(dir, name, NULL);
++	g_free(dir);
++	g_free(name);
++	return path;
+ }
+ 
+-JNIEXPORT jbyteArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeGetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
++JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeSetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr, jbyteArray key_jobj)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
++	char *path = key_path(env, alias_jstr);
++	jsize length = (*env)->GetArrayLength(env, key_jobj);
++	jbyte *key = (*env)->GetByteArrayElements(env, key_jobj, NULL);
++	GError *err = NULL;
++	if (!g_file_set_contents_full(path, (const gchar *)key, length, G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, &err)) {
++		fprintf(stderr, "AndroidKeyStore: %s\n", err->message);
++		g_error_free(err);
+ 	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
++	(*env)->ReleaseByteArrayElements(env, key_jobj, key, JNI_ABORT);
++	g_free(path);
++}
+ 
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	SecretValue *value = secret_password_lookup_binary_sync(&schema, NULL, NULL, "alias", alias, NULL);
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
+-	if (value) {
+-		gsize length;
+-		const gchar *encoded = secret_value_get(value, &length);
+-		jbyteArray key_jobj = (*env)->NewByteArray(env, length);
+-		(*env)->SetByteArrayRegion(env, key_jobj, 0, length, (jbyte *)encoded);
+-		secret_value_unref(value);
+-		return key_jobj;
+-	} else {
++JNIEXPORT jbyteArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeGetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
++{
++	if (!alias_jstr)
+ 		return NULL;
++	char *path = key_path(env, alias_jstr);
++	gchar *key = NULL;
++	gsize length = 0;
++	jbyteArray key_jobj = NULL;
++	if (g_file_get_contents(path, &key, &length, NULL)) {
++		key_jobj = (*env)->NewByteArray(env, length);
++		(*env)->SetByteArrayRegion(env, key_jobj, 0, length, (jbyte *)key);
++		g_free(key);
+ 	}
++	g_free(path);
++	return key_jobj;
+ }
+ 
+ JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeDeleteKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
+-
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	secret_password_clear_sync(&schema, NULL, NULL, "alias", alias, NULL);
+-
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
++	char *path = key_path(env, alias_jstr);
++	unlink(path);
++	g_free(path);
+ }
+ 
+-/* the aliases of the app's keys; libsecret 0.19+ searches by schema without attributes */
+ JNIEXPORT jobjectArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeAliases(JNIEnv *env, jclass clazz, jstring package_name_jstr)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	GError *err = NULL;
+-	GList *items = secret_password_search_sync(&schema, SECRET_SEARCH_ALL, NULL, &err, NULL);
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	if (err) {
+-		fprintf(stderr, "AndroidKeyStore: listing keys: %s\n", err->message);
+-		g_error_free(err);
+-		return NULL;
++	char *path = keystore_dir();
++	GDir *dir = g_dir_open(path, 0, NULL);
++	g_free(path);
++	GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
++	const char *name;
++	while (dir && (name = g_dir_read_name(dir))) {
++		size_t digits = strlen(name + 1);
++		if (name[0] != 'k' || digits % 2 || strspn(name + 1, "0123456789abcdef") != digits)
++			continue;
++		char *alias = g_malloc0(digits / 2 + 1);
++		for (size_t i = 0; i < digits / 2; i++)
++			alias[i] = g_ascii_xdigit_value(name[1 + 2 * i]) * 16 + g_ascii_xdigit_value(name[2 + 2 * i]);
++		g_ptr_array_add(names, alias);
+ 	}
++	if (dir)
++		g_dir_close(dir);
+ 	jclass string_class = (*env)->FindClass(env, "java/lang/String");
+-	jobjectArray aliases = (*env)->NewObjectArray(env, g_list_length(items), string_class, NULL);
+-	int i = 0;
+-	for (GList *l = items; l; l = l->next) {
+-		GHashTable *attributes = secret_retrievable_get_attributes(SECRET_RETRIEVABLE(l->data));
+-		const char *alias = g_hash_table_lookup(attributes, "alias");
+-		if (alias) {
+-			jstring alias_jstr = (*env)->NewStringUTF(env, alias);
+-			(*env)->SetObjectArrayElement(env, aliases, i++, alias_jstr);
+-			(*env)->DeleteLocalRef(env, alias_jstr);
+-		}
+-		g_hash_table_unref(attributes);
++	jobjectArray aliases = (*env)->NewObjectArray(env, names->len, string_class, NULL);
++	for (guint i = 0; i < names->len; i++) {
++		jstring alias_jstr = (*env)->NewStringUTF(env, names->pdata[i]);
++		(*env)->SetObjectArrayElement(env, aliases, i, alias_jstr);
++		(*env)->DeleteLocalRef(env, alias_jstr);
+ 	}
+-	g_list_free_full(items, g_object_unref);
++	g_ptr_array_unref(names);
+ 	return aliases;
+ }
+diff --git a/src/api-impl/android/accounts/AccountManager.java b/src/api-impl/android/accounts/AccountManager.java
+index 98b4bad..c023d55 100644
+--- a/src/api-impl/android/accounts/AccountManager.java
++++ b/src/api-impl/android/accounts/AccountManager.java
+@@ -182,6 +182,10 @@ public class AccountManager {
+ 	                                         Handler handler, boolean updateImmediately, String[] accountTypes) {
+ 	}
+ 
++	public void addOnAccountsUpdatedListener(OnAccountsUpdateListener listener, Handler handler, boolean updateImmediately) {
++		addOnAccountsUpdatedListener(listener, handler, updateImmediately, null);
++	}
++
+ 	public void removeOnAccountsUpdatedListener(OnAccountsUpdateListener listener) {
+ 	}
+ 
+diff --git a/src/api-impl/android/app/ContextImpl.java b/src/api-impl/android/app/ContextImpl.java
+index 9f450c0..7ce7f79 100644
+--- a/src/api-impl/android/app/ContextImpl.java
++++ b/src/api-impl/android/app/ContextImpl.java
+@@ -480,6 +480,8 @@ public final class ContextImpl extends Context {
+ 	@Override
+ 	public void startActivity(Intent intent) {
+ 		Slog.i(TAG, "startActivity(" + intent + ") called");
++		if (intent.getComponent() != null && "com.jakewharton.processphoenix.PhoenixActivity".equals(intent.getComponent().getClassName()))
++			android.os.Process.restart = true; // ProcessPhoenix: see there
+ 		if (intent.getAction() != null && intent.getAction().equals("android.intent.action.CHOOSER")) {
+ 			intent = (Intent)intent.getExtras().get("android.intent.extra.INTENT");
+ 		}
+diff --git a/src/api-impl/android/app/LoaderManager.java b/src/api-impl/android/app/LoaderManager.java
+new file mode 100644
+index 0000000..04819de
+--- /dev/null
++++ b/src/api-impl/android/app/LoaderManager.java
+@@ -0,0 +1,19 @@
++package android.app;
++
++import android.content.Loader;
++import android.os.Bundle;
++
++@Deprecated
++public abstract class LoaderManager {
++
++	public interface LoaderCallbacks<D> {
++		Loader<D> onCreateLoader(int id, Bundle args);
++		void onLoadFinished(Loader<D> loader, D data);
++		void onLoaderReset(Loader<D> loader);
++	}
++
++	public abstract <D> Loader<D> initLoader(int id, Bundle args, LoaderCallbacks<D> callback);
++	public abstract <D> Loader<D> restartLoader(int id, Bundle args, LoaderCallbacks<D> callback);
++	public abstract void destroyLoader(int id);
++	public abstract <D> Loader<D> getLoader(int id);
++}
+diff --git a/src/api-impl/android/app/Notification.java b/src/api-impl/android/app/Notification.java
+index c09aa49..956d99a 100644
+--- a/src/api-impl/android/app/Notification.java
++++ b/src/api-impl/android/app/Notification.java
+@@ -229,6 +229,11 @@ public class Notification implements Parcelable, Cloneable {
+ 
+ 		public Builder setSound(Uri sound, AudioAttributes audioAttributes) { return this; }
+ 
++		@Deprecated
++		public Builder addAction(int icon, CharSequence title, PendingIntent intent) {
++			return addAction(new Action.Builder(icon, title, intent).build());
++		}
++
+ 		public Builder addAction(Action action) {
+ 			notification.actions.add(action);
+ 			return this;
+diff --git a/src/api-impl/android/content/ContentResolver.java b/src/api-impl/android/content/ContentResolver.java
+index 0dd78a3..fdf7068 100644
+--- a/src/api-impl/android/content/ContentResolver.java
++++ b/src/api-impl/android/content/ContentResolver.java
+@@ -26,6 +26,10 @@ public class ContentResolver {
+ 
+ 	public void releasePersistableUriPermission(Uri uri, int modeFlags) {}
+ 
++	public static final int SYNC_OBSERVER_TYPE_SETTINGS = 1;
++	public static final int SYNC_OBSERVER_TYPE_PENDING = 2;
++	public static final int SYNC_OBSERVER_TYPE_ACTIVE = 4;
++
+ 	public static final String SCHEME_CONTENT = "content";
+ 
+ 	public static final String SYNC_EXTRAS_IGNORE_SETTINGS = "ignore_settings";
+@@ -239,6 +243,12 @@ public class ContentResolver {
+ 			Log.w("ContentResolver", "requestSync: no sync adapter service found in " + app.pkg.packageName);
+ 	}
+ 
++	public static Object addStatusChangeListener(int mask, SyncStatusObserver callback) {
++		return new Object();
++	}
++
++	public static void removeStatusChangeListener(Object handle) {}
++
+ 	public static void cancelSync(Account account, String authority) {
+ 	}
+ 
+diff --git a/src/api-impl/android/content/Context.java b/src/api-impl/android/content/Context.java
+index a720904..ce551bd 100644
+--- a/src/api-impl/android/content/Context.java
++++ b/src/api-impl/android/content/Context.java
+@@ -858,7 +858,7 @@ public abstract class Context {
+ 		if ((mode & MODE_NO_LOCALIZED_COLLATORS) != 0) {
+ 			flags |= SQLiteDatabase.NO_LOCALIZED_COLLATORS;
+ 		}
+-		SQLiteDatabase db = SQLiteDatabase.openDatabase(filename, factory, flags, errorHandler);
++		SQLiteDatabase db = SQLiteDatabase.openDatabase(getDatabasePath(filename).getPath(), factory, flags, errorHandler);
+ 		return db;
+ 	}
+ 
+diff --git a/src/api-impl/android/content/SyncStatusObserver.java b/src/api-impl/android/content/SyncStatusObserver.java
+new file mode 100644
+index 0000000..50ecac9
+--- /dev/null
++++ b/src/api-impl/android/content/SyncStatusObserver.java
+@@ -0,0 +1,5 @@
++package android.content;
++
++public interface SyncStatusObserver {
++	void onStatusChanged(int which);
++}
+diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
+index 659a1c9..24687c0 100644
+--- a/src/api-impl/android/content/pm/PackageManager.java
++++ b/src/api-impl/android/content/pm/PackageManager.java
+@@ -1617,7 +1617,7 @@ public class PackageManager {
+ 	 * information about all of the known permission groups.
+ 	 */
+ 	public List<PermissionGroupInfo> getAllPermissionGroups(int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -2688,7 +2688,7 @@ public class PackageManager {
+ 	 */
+ 	public List<ResolveInfo> queryIntentContentProvidersAsUser(
+ 	    Intent intent, int flags, int userId) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -2704,7 +2704,7 @@ public class PackageManager {
+ 	 * @see #GET_RESOLVED_FILTER
+ 	 */
+ 	public List<ResolveInfo> queryIntentContentProviders(Intent intent, int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+@@ -3579,7 +3579,7 @@ public class PackageManager {
+ 	 * @see #GET_SIGNATURES
+ 	 */
+ 	public List<PackageInfo> getPreferredPackages(int flags) {
+-		return null;
++		return new ArrayList<>(); // never null on Android
+ 	}
+ 
+ 	/**
+diff --git a/src/api-impl/android/os/Process.java b/src/api-impl/android/os/Process.java
+index 375711f..ef5687d 100644
+--- a/src/api-impl/android/os/Process.java
++++ b/src/api-impl/android/os/Process.java
+@@ -674,6 +674,33 @@ public class Process {
+ 	 */
+ 	public static final native void setArgV0(String text);
+ 
++	/**
++	 * Set when the app opens the activity of ProcessPhoenix, the library with
++	 * which apps restart themselves. Here every activity is in one process, so
++	 * that activity ends the app it was about to start.
++	 * @hide
++	 */
++	public static volatile boolean restart = false;
++
++	/** The same command again, once this process is gone. @hide */
++	public static void startAgain() {
++		restart = false;
++		try {
++			java.util.ArrayList<String> command = new java.util.ArrayList<>();
++			command.add("/bin/sh");
++			command.add("-c");
++			command.add("sleep 1; exec \"$@\"");
++			command.add("sh");
++			command.add(new java.io.File("/proc/self/exe").getCanonicalPath());
++			for (String argument : String.valueOf(System.getenv("ATL_COMMAND")).split("\u001f"))
++				command.add(argument);
++			new ProcessBuilder(command).inheritIO().start();
++			System.out.println("starting the app again");
++		} catch (java.io.IOException e) {
++			System.out.println("the app could not be started again: " + e);
++		}
++	}
++
+ 	/**
+ 	 * Kill the process with the given PID.
+ 	 * Note that, though this API allows us to request to
+@@ -688,6 +715,8 @@ public class Process {
+ 	public static final void killProcess(int pid) {
+ 		if (pid == Process.myPid()) {
+ 			System.out.println("the app called killProcess on itself");
++			if (restart)
++				startAgain();
+ 			System.exit(0);
+ 		}
+ 
+diff --git a/src/api-impl/android/provider/DocumentsProvider.java b/src/api-impl/android/provider/DocumentsProvider.java
+new file mode 100644
+index 0000000..bffaffa
+--- /dev/null
++++ b/src/api-impl/android/provider/DocumentsProvider.java
+@@ -0,0 +1,63 @@
++package android.provider;
++
++import android.content.ContentProvider;
++import android.content.ContentValues;
++import android.content.res.AssetFileDescriptor;
++import android.database.Cursor;
++import android.graphics.Point;
++import android.net.Uri;
++import android.os.CancellationSignal;
++import android.os.ParcelFileDescriptor;
++import java.io.FileNotFoundException;
++
++/* an app's own files offered to other apps: the class is there so that the
++ * app starts, nobody asks it for anything */
++public abstract class DocumentsProvider extends ContentProvider {
++	public String createDocument(String parentDocumentId, String mimeType, String displayName) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Create not supported");
++	}
++	public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Rename not supported");
++	}
++	public void deleteDocument(String documentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Delete not supported");
++	}
++	public String copyDocument(String sourceDocumentId, String targetParentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Copy not supported");
++	}
++	public String moveDocument(String sourceDocumentId, String sourceParentDocumentId, String targetParentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Move not supported");
++	}
++	public void removeDocument(String documentId, String parentDocumentId) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Remove not supported");
++	}
++	public boolean isChildDocument(String parentDocumentId, String documentId) { return false; }
++	public void revokeDocumentPermission(String documentId) {}
++	public String getDocumentType(String documentId) throws FileNotFoundException { return null; }
++
++	public abstract Cursor queryRoots(String[] projection) throws FileNotFoundException;
++	public abstract Cursor queryDocument(String documentId, String[] projection) throws FileNotFoundException;
++	public abstract Cursor queryChildDocuments(String parentDocumentId, String[] projection, String sortOrder) throws FileNotFoundException;
++	public abstract ParcelFileDescriptor openDocument(String documentId, String mode, CancellationSignal signal) throws FileNotFoundException;
++
++	public Cursor queryRecentDocuments(String rootId, String[] projection) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Recent not supported");
++	}
++	public Cursor querySearchDocuments(String rootId, String query, String[] projection) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Search not supported");
++	}
++	public AssetFileDescriptor openDocumentThumbnail(String documentId, Point sizeHint, CancellationSignal signal) throws FileNotFoundException {
++		throw new UnsupportedOperationException("Thumbnails not supported");
++	}
++
++	@Override
++	public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) { return null; }
++	@Override
++	public String getType(Uri uri) { return null; }
++	@Override
++	public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException("Insert not supported"); }
++	@Override
++	public int delete(Uri uri, String selection, String[] selectionArgs) { throw new UnsupportedOperationException("Delete not supported"); }
++	@Override
++	public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) { throw new UnsupportedOperationException("Update not supported"); }
++}
+diff --git a/src/api-impl/android/security/KeyPairGeneratorSpec.java b/src/api-impl/android/security/KeyPairGeneratorSpec.java
+new file mode 100644
+index 0000000..8a07007
+--- /dev/null
++++ b/src/api-impl/android/security/KeyPairGeneratorSpec.java
+@@ -0,0 +1,89 @@
++package android.security;
++
++import android.content.Context;
++import android.security.keystore.KeyGenParameterSpec;
++import android.security.keystore.KeyProperties;
++import java.math.BigInteger;
++import java.security.NoSuchAlgorithmException;
++import java.security.spec.AlgorithmParameterSpec;
++import java.util.Date;
++import javax.security.auth.x500.X500Principal;
++
++/* before API 23; its keys may do everything a key of their kind can */
++@Deprecated
++public final class KeyPairGeneratorSpec implements AlgorithmParameterSpec {
++	private final Builder b;
++
++	private KeyPairGeneratorSpec(Builder b) {
++		this.b = b;
++	}
++
++	public Context getContext() { return b.context; }
++	public String getKeystoreAlias() { return b.alias; }
++	public String getKeyType() { return b.type; }
++	public int getKeySize() { return b.size; }
++	public AlgorithmParameterSpec getAlgorithmParameterSpec() { return b.params; }
++	public X500Principal getSubjectDN() { return b.subject; }
++	public BigInteger getSerialNumber() { return b.serial; }
++	public Date getStartDate() { return b.start; }
++	public Date getEndDate() { return b.end; }
++	public boolean isEncryptionRequired() { return b.encryption; }
++
++	/** What AndroidKeyStoreKeyPairGenerator works with */
++	public KeyGenParameterSpec toKeyGenParameterSpec() {
++		KeyGenParameterSpec.Builder k = new KeyGenParameterSpec.Builder(b.alias,
++		    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT | KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY)
++			.setDigests("NONE", "MD5", "SHA-1", "SHA-224", "SHA-256", "SHA-384", "SHA-512")
++			.setEncryptionPaddings("NoPadding", "PKCS1Padding", "OAEPPadding")
++			.setSignaturePaddings("PKCS1", "PSS")
++			.setBlockModes("ECB")
++			.setRandomizedEncryptionRequired(false);
++		if (b.size > 0)
++			k.setKeySize(b.size);
++		if (b.params != null)
++			k.setAlgorithmParameterSpec(b.params);
++		if (b.subject != null)
++			k.setCertificateSubject(b.subject);
++		if (b.serial != null)
++			k.setCertificateSerialNumber(b.serial);
++		if (b.start != null)
++			k.setCertificateNotBefore(b.start);
++		if (b.end != null)
++			k.setCertificateNotAfter(b.end);
++		return k.build();
++	}
++
++	@Deprecated
++	public static final class Builder {
++		private final Context context;
++		private String alias;
++		private String type;
++		private int size = -1;
++		private AlgorithmParameterSpec params;
++		private X500Principal subject;
++		private BigInteger serial;
++		private Date start;
++		private Date end;
++		private boolean encryption;
++
++		public Builder(Context context) {
++			if (context == null)
++				throw new NullPointerException("context == null");
++			this.context = context;
++		}
++
++		public Builder setAlias(String alias) { this.alias = alias; return this; }
++		public Builder setKeyType(String type) throws NoSuchAlgorithmException { this.type = type; return this; }
++		public Builder setKeySize(int size) { this.size = size; return this; }
++		public Builder setAlgorithmParameterSpec(AlgorithmParameterSpec params) { this.params = params; return this; }
++		public Builder setSubject(X500Principal subject) { this.subject = subject; return this; }
++		public Builder setSerialNumber(BigInteger serial) { this.serial = serial; return this; }
++		public Builder setStartDate(Date start) { this.start = start; return this; }
++		public Builder setEndDate(Date end) { this.end = end; return this; }
++		public Builder setEncryptionRequired() { encryption = true; return this; }
++
++		public KeyPairGeneratorSpec build() {
++			return new KeyPairGeneratorSpec(this);
++		}
++	}
++}
+diff --git a/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java b/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
+index e927bbb..eebb58a 100644
+--- a/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
++++ b/src/api-impl/android/security/keystore/AndroidKeyStoreKeyPairGenerator.java
+@@ -37,6 +37,8 @@ public class AndroidKeyStoreKeyPairGenerator extends KeyPairGeneratorSpi {
+ 
+ 	@Override
+ 	public void initialize(AlgorithmParameterSpec params, SecureRandom random) throws InvalidAlgorithmParameterException {
++		if (params instanceof android.security.KeyPairGeneratorSpec)
++			params = ((android.security.KeyPairGeneratorSpec)params).toKeyGenParameterSpec();
+ 		if (!(params instanceof KeyGenParameterSpec))
+ 			throw new InvalidAlgorithmParameterException("KeyGenParameterSpec required");
+ 		this.spec = (KeyGenParameterSpec)params;
+diff --git a/src/api-impl/android/view/WindowManager.java b/src/api-impl/android/view/WindowManager.java
+index 6380240..183cb10 100644
+--- a/src/api-impl/android/view/WindowManager.java
++++ b/src/api-impl/android/view/WindowManager.java
+@@ -46,6 +46,8 @@ public interface WindowManager {
+ 		public float verticalMargin;
+ 		public float buttonBrightness = -1;
+ 		public int screenOrientation = -1;
++		public int preferredDisplayModeId;
++		public float preferredRefreshRate;
+ 		public int systemUiVisibility;
+ 		private CharSequence mTitle = "";
+ 
+diff --git a/src/api-impl/android/widget/RemoteViewsService.java b/src/api-impl/android/widget/RemoteViewsService.java
+new file mode 100644
+index 0000000..c9b3f47
+--- /dev/null
++++ b/src/api-impl/android/widget/RemoteViewsService.java
+@@ -0,0 +1,28 @@
++package android.widget;
++
++import android.app.Service;
++import android.content.Intent;
++import android.os.IBinder;
++
++/* the lists in the widgets of a home screen; nothing here shows those */
++public abstract class RemoteViewsService extends Service {
++
++	public interface RemoteViewsFactory {
++		void onCreate();
++		void onDataSetChanged();
++		void onDestroy();
++		int getCount();
++		RemoteViews getViewAt(int position);
++		RemoteViews getLoadingView();
++		int getViewTypeCount();
++		long getItemId(int position);
++		boolean hasStableIds();
++	}
++
++	@Override
++	public IBinder onBind(Intent intent) {
++		return null;
++	}
++
++	public abstract RemoteViewsFactory onGetViewFactory(Intent intent);
++}
+diff --git a/src/api-impl/meson.build b/src/api-impl/meson.build
+index 4c3b997..5b4eb5d 100644
+--- a/src/api-impl/meson.build
++++ b/src/api-impl/meson.build
+@@ -64,6 +64,7 @@ srcs = [
+ 	'android/app/FragmentManager.java',
+ 	'android/app/FragmentTransaction.java',
+ 	'android/app/Instrumentation.java',
++	'android/app/LoaderManager.java',
+ 	'android/app/IntentService.java',
+ 	'android/app/KeyguardManager.java',
+ 	'android/app/ListActivity.java',
+@@ -197,6 +198,7 @@ srcs = [
+ 	'android/content/SharedPreferences.java',
+ 	'android/content/SyncResult.java',
+ 	'android/content/SyncStats.java',
++	'android/content/SyncStatusObserver.java',
+ 	'android/content/UriMatcher.java',
+ 	'android/content/pm/ActivityInfo.java',
+ 	'android/content/pm/ApplicationInfo.java',
+@@ -643,11 +645,13 @@ srcs = [
+ 	'android/provider/Contacts.java',
+ 	'android/provider/ContactsContract.java',
+ 	'android/provider/DocumentsContract.java',
++	'android/provider/DocumentsProvider.java',
+ 	'android/provider/MediaStore.java',
+ 	'android/provider/Settings.java',
+ 	'android/provider/Telephony.java',
+ 	'android/provider/UserDictionary.java',
+ 	'android/security/KeyChainAliasCallback.java',
++	'android/security/KeyPairGeneratorSpec.java',
+ 	'android/security/KeyStoreException.java',
+ 	'android/security/NetworkSecurityPolicy.java',
+ 	'android/security/keystore/AndroidKeyStore.java',
+@@ -1060,6 +1064,7 @@ srcs = [
+ 	'android/widget/RatingBar.java',
+ 	'android/widget/RelativeLayout.java',
+ 	'android/widget/RemoteViews.java',
++	'android/widget/RemoteViewsService.java',
+ 	'android/widget/Scroller.java',
+ 	'android/widget/ScrollView.java',
+ 	'android/widget/SectionIndexer.java',
+diff --git a/src/libandroid/asset_manager.c b/src/libandroid/asset_manager.c
+index 40910e9..f5b740b 100644
+--- a/src/libandroid/asset_manager.c
++++ b/src/libandroid/asset_manager.c
+@@ -14,6 +14,9 @@
+ #include "../api-impl-jni/defines.h"
+ #include "../api-impl-jni/util.h"
+ 
++/* off_t of Android: 32 bits on 32-bit machines, where the one of musl has 64 */
++typedef long bionic_off_t;
++
+ struct AAssetDir {
+ 	struct AssetDir *asset_dir;
+ 	size_t curr_index;
+@@ -21,9 +24,22 @@ struct AAssetDir {
+ 
+ #define ASSET_DIR "assets/"
+ 
+-int AAsset_openFileDescriptor(struct Asset *asset, off_t *out_start, off_t *out_length)
++int AAsset_openFileDescriptor(struct Asset *asset, bionic_off_t *out_start, bionic_off_t *out_length)
++{
++	off_t start = 0, length = 0;
++	int fd = Asset_openFileDescriptor(asset, &start, &length);
++	*out_start = start;
++	*out_length = length;
++	return fd;
++}
++
++int AAsset_openFileDescriptor64(struct Asset *asset, off64_t *out_start, off64_t *out_length)
+ {
+-	return Asset_openFileDescriptor(asset, out_start, out_length);
++	off_t start = 0, length = 0;
++	int fd = Asset_openFileDescriptor(asset, &start, &length);
++	*out_start = start;
++	*out_length = length;
++	return fd;
+ }
+ 
+ struct Asset *AAssetManager_open(struct AssetManager *asset_manager, const char *file_name, int mode)
+@@ -49,7 +65,7 @@ off64_t AAsset_getLength64(struct Asset *asset)
+ 	return Asset_getLength(asset);
+ }
+ 
+-off_t AAsset_getLength(struct Asset *asset)
++bionic_off_t AAsset_getLength(struct Asset *asset)
+ {
+ 	return Asset_getLength(asset);
+ }
+@@ -59,7 +75,7 @@ int AAsset_read(struct Asset *asset, void *buf, size_t count)
+ 	return Asset_read(asset, buf, count);
+ }
+ 
+-off_t AAsset_seek(struct Asset *asset, off_t offset, int whence)
++bionic_off_t AAsset_seek(struct Asset *asset, bionic_off_t offset, int whence)
+ {
+ 	return Asset_seek(asset, offset, whence);
+ }
+@@ -69,7 +85,7 @@ off64_t AAsset_seek64(struct Asset *asset, off64_t offset, int whence)
+ 	return Asset_seek(asset, offset, whence);
+ }
+ 
+-off_t AAsset_getRemainingLength(struct Asset *asset)
++bionic_off_t AAsset_getRemainingLength(struct Asset *asset)
+ {
+ 	return Asset_getRemainingLength(asset);
+ }
+diff --git a/src/libandroid/egl.c b/src/libandroid/egl.c
+index a4a9055..0d22e70 100644
+--- a/src/libandroid/egl.c
++++ b/src/libandroid/egl.c
+@@ -1,3 +1,5 @@
++#include <dlfcn.h>
++#include <stdio.h>
+ #include <gdk/wayland/gdkwayland.h>
+ #include <gdk/x11/gdkx.h>
+ #include <gtk/gtk.h>
+@@ -112,6 +114,15 @@ void (*bionic_eglGetProcAddress(char const *procname))(void)
+ 	if (__unlikely__(!strcmp(procname, "glBindFramebuffer")))
+ 		return (void (*)(void))bionic_glBindFramebuffer;
+ 
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++	/* the ones with float arguments, for a caller that has them in the core registers */
++	char wrapped[128];
++	if (snprintf(wrapped, sizeof(wrapped), "bionic_%s", procname) < (int)sizeof(wrapped)) {
++		void *function = dlsym(RTLD_DEFAULT, wrapped);
++		if (function)
++			return (void (*)(void))function;
++	}
++#endif
+ 	return eglGetProcAddress(procname);
+ }
+ 
+@@ -1119,3 +1130,13 @@ void bionic_glBindFramebuffer(GLenum target, GLuint framebuffer)
+ 	}
+ 	return glBindFramebuffer(target, atl_surface->back_buffer->gl_framebuffer);
+ }
++
++/* an extension: some libraries are linked to it, Android's libGLESv2 has it under its own name */
++void bionic_glEGLImageTargetTexture2DOES(GLenum target, void *image)
++{
++	static void (*function)(GLenum, void *);
++	if (!function)
++		function = (void (*)(GLenum, void *))eglGetProcAddress("glEGLImageTargetTexture2DOES");
++	if (function)
++		function(target, image);
++}
+diff --git a/src/libandroid/input.c b/src/libandroid/input.c
+index 5d26815..a6ce4a1 100644
+--- a/src/libandroid/input.c
++++ b/src/libandroid/input.c
+@@ -8,6 +8,13 @@
+ 
+ #include "looper.h"
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ enum {
+ 	AINPUT_EVENT_TYPE_KEY = 1,
+ 	AINPUT_EVENT_TYPE_MOTION = 2,
+@@ -78,7 +85,7 @@ typedef void AInputQueue;
+ struct ALooper;
+ typedef int (*Looper_callbackFunc)(int fd, int events, void *data);
+ 
+-float AMotionEvent_getAxisValue(const struct AInputEvent *motion_event, int32_t axis, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getAxisValue(const struct AInputEvent *motion_event, int32_t axis, size_t pointer_index)
+ {
+ 	return -1; // no clue what to do here
+ }
+@@ -124,7 +131,7 @@ int32_t AMotionEvent_getPointerId(const struct AInputEvent *motion_event, size_t
+ 	}
+ }
+ 
+-float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_index)
+ {
+ 	if (motion_event) {
+ 		return motion_event->x;
+@@ -133,7 +140,7 @@ float AMotionEvent_getX(const struct AInputEvent *motion_event, size_t pointer_i
+ 	}
+ }
+ 
+-float AMotionEvent_getY(const struct AInputEvent *motion_event, size_t pointer_index)
++ANDROID_SOFTFP float AMotionEvent_getY(const struct AInputEvent *motion_event, size_t pointer_index)
+ {
+ 	if (motion_event) {
+ 		return motion_event->y;
+diff --git a/src/libandroid/media.c b/src/libandroid/media.c
+index 477ddc3..176c595 100644
+--- a/src/libandroid/media.c
++++ b/src/libandroid/media.c
+@@ -4,6 +4,13 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ /*
+  * Copyright (C) 2014 The Android Open Source Project
+  *
+@@ -117,7 +124,7 @@ bool AMediaFormat_getString(AMediaFormat *, const char *name, const char **out)
+ 
+ void AMediaFormat_setInt32(AMediaFormat *, const char *name, int32_t value) {}
+ void AMediaFormat_setInt64(AMediaFormat *, const char *name, int64_t value) {}
+-void AMediaFormat_setFloat(AMediaFormat *, const char *name, float value) {}
++ANDROID_SOFTFP void AMediaFormat_setFloat(AMediaFormat *, const char *name, float value) {}
+ /**
+  * The provided string is copied into the format.
+  */
+@@ -315,7 +322,7 @@ ssize_t AMediaCodec_dequeueInputBuffer(AMediaCodec *x, int64_t timeoutUs)
+  * Send the specified buffer to the codec for processing.
+  */
+ media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *,
+-                                            size_t idx, off_t offset, size_t size, uint64_t time, uint32_t flags)
++                                            size_t idx, long offset /* off_t of Android */, size_t size, uint64_t time, uint32_t flags)
+ {
+ 	return -1;
+ }
+@@ -324,7 +331,7 @@ media_status_t AMediaCodec_queueInputBuffer(AMediaCodec *,
+  * Send the specified buffer to the codec for processing.
+  */
+ media_status_t AMediaCodec_queueSecureInputBuffer(AMediaCodec *,
+-                                                  size_t idx, off_t offset, AMediaCodecCryptoInfo *, uint64_t time, uint32_t flags)
++                                                  size_t idx, long offset /* off_t of Android */, AMediaCodecCryptoInfo *, uint64_t time, uint32_t flags)
+ {
+ 	return -1;
+ }
+diff --git a/src/libandroid/native_window.c b/src/libandroid/native_window.c
+index 43b8058..ea84d05 100644
+--- a/src/libandroid/native_window.c
++++ b/src/libandroid/native_window.c
+@@ -37,6 +37,13 @@
+ #include <gdk/x11/gdkx.h>
+ #include <gtk/gtk.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ // FIXME: move this together with the other stuff that doesn't belong in this file
+ #include <openxr/openxr.h>
+ #define XR_USE_PLATFORM_EGL
+@@ -211,7 +218,7 @@ int32_t ANativeWindow_unlockAndPost(ANativeWindow *window)
+ 	return -1;
+ }
+ 
+-int32_t ANativeWindow_setFrameRate(ANativeWindow *window, float frameRate, int8_t compatibility)
++ANDROID_SOFTFP int32_t ANativeWindow_setFrameRate(ANativeWindow *window, float frameRate, int8_t compatibility)
+ {
+ 	return 0; // success
+ }
+@@ -454,7 +461,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+ 	if (ret == VK_SUCCESS) {
+ 		if (!vk_surface_native_windows)
+ 			vk_surface_native_windows = g_hash_table_new(NULL, NULL);
+-		g_hash_table_insert(vk_surface_native_windows, *pSurface, pCreateInfo->window);
++		g_hash_table_insert(vk_surface_native_windows, (gpointer)(uintptr_t)*pSurface, pCreateInfo->window);
+ 	}
+ 	return ret;
+ }
+@@ -462,7 +469,7 @@ VkResult bionic_vkCreateAndroidSurfaceKHR(VkInstance instance, const VkAndroidSu
+ void bionic_vkDestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface, const VkAllocationCallbacks *pAllocator)
+ {
+ 	if (vk_surface_native_windows)
+-		g_hash_table_remove(vk_surface_native_windows, surface);
++		g_hash_table_remove(vk_surface_native_windows, (gpointer)(uintptr_t)surface);
+ 	vkDestroySurfaceKHR(instance, surface, pAllocator);
+ }
+ 
+@@ -485,7 +492,7 @@ VkResult bionic_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(VkPhysicalDevice physi
+ {
+ 	VkResult res = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, pSurfaceCapabilities);
+ 	if (res == VK_SUCCESS && pSurfaceCapabilities && vk_surface_native_windows) {
+-		struct ANativeWindow *native_window = g_hash_table_lookup(vk_surface_native_windows, surface);
++		struct ANativeWindow *native_window = g_hash_table_lookup(vk_surface_native_windows, (gpointer)(uintptr_t)surface);
+ 		if (native_window) {
+ 			pSurfaceCapabilities->currentExtent.width = ANativeWindow_getWidth(native_window);
+ 			pSurfaceCapabilities->currentExtent.height = ANativeWindow_getHeight(native_window);
+diff --git a/src/libandroid/sensor.c b/src/libandroid/sensor.c
+index 509e1cd..61ff30a 100644
+--- a/src/libandroid/sensor.c
++++ b/src/libandroid/sensor.c
+@@ -3,6 +3,13 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
++/* 32-bit ARM: libraries made for Android pass float in the core registers */
++#if defined(__arm__) && defined(__ARM_PCS_VFP)
++#define ANDROID_SOFTFP __attribute__((pcs("aapcs")))
++#else
++#define ANDROID_SOFTFP
++#endif
++
+ struct ASensorManager {
+ 	int dummy;
+ };
+@@ -118,7 +125,7 @@ int ASensor_getType(struct ASensor const *sensor)
+ {
+ 	return 0;
+ }
+-float ASensor_getResolution(struct ASensor const *sensor)
++ANDROID_SOFTFP float ASensor_getResolution(struct ASensor const *sensor)
+ {
+ 	return 1;
+ }
+diff --git a/src/libandroid/unsupported.c b/src/libandroid/unsupported.c
+new file mode 100644
+index 0000000..87a0d8f
+--- /dev/null
++++ b/src/libandroid/unsupported.c
+@@ -0,0 +1,75 @@
++/* Parts of the NDK that have nothing behind them here. They answer "not
++ * supported", as a phone without the hardware does, so that libraries which
++ * only ask (Firefox's libxul.so) can be linked. */
++#include <errno.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <sys/types.h>
++
++#define AMEDIA_ERROR_UNSUPPORTED -10002
++#define NOTHING(name) int name(void) { return AMEDIA_ERROR_UNSUPPORTED; }
++
++/* camera and video frames in hardware buffers */
++int AImageReader_new(int32_t width, int32_t height, int32_t format, int32_t images, void **reader)
++{
++	*reader = NULL;
++	return AMEDIA_ERROR_UNSUPPORTED;
++}
++
++int AImageReader_newWithUsage(int32_t width, int32_t height, int32_t format, uint64_t usage, int32_t images, void **reader)
++{
++	*reader = NULL;
++	return AMEDIA_ERROR_UNSUPPORTED;
++}
++
++void AImageReader_delete(void *reader) {}
++NOTHING(AImageReader_acquireLatestImage)
++NOTHING(AImageReader_acquireLatestImageAsync)
++NOTHING(AImageReader_acquireNextImage)
++NOTHING(AImageReader_acquireNextImageAsync)
++NOTHING(AImageReader_getWindow)
++NOTHING(AImageReader_setBufferRemovedListener)
++NOTHING(AImageReader_setImageListener)
++void AImage_delete(void *image) {}
++void AImage_deleteAsync(void *image, int fence) {}
++NOTHING(AImage_getHardwareBuffer)
++NOTHING(AImage_getTimestamp)
++NOTHING(AImage_getWidth)
++NOTHING(AImage_getHeight)
++NOTHING(AImage_getPlaneData)
++NOTHING(AImage_getPlaneRowStride)
++NOTHING(AImage_getPlanePixelStride)
++
++/* films with copy protection */
++bool AMediaDrm_isCryptoSchemeSupported(const uint8_t *uuid, const char *mime) { return false; }
++void *AMediaDrm_createByUUID(const uint8_t *uuid) { return NULL; }
++void AMediaDrm_release(void *drm) {}
++NOTHING(AMediaDrm_closeSession)
++NOTHING(AMediaDrm_getKeyRequest)
++NOTHING(AMediaDrm_getProvisionRequest)
++NOTHING(AMediaDrm_openSession)
++NOTHING(AMediaDrm_provideKeyResponse)
++NOTHING(AMediaDrm_provideProvisionResponse)
++NOTHING(AMediaDrm_setOnEventListener)
++NOTHING(AMediaDrm_setPropertyByteArray)
++NOTHING(AMediaDrm_setPropertyString)
++bool AMediaCrypto_isCryptoSchemeSupported(const uint8_t *uuid) { return false; }
++void *AMediaCrypto_new(const uint8_t *uuid, const void *data, size_t size) { return NULL; }
++void AMediaCrypto_delete(void *crypto) {}
++
++/* windows and buffers handed to another process */
++void *ANativeWindow_toSurface(void *env, void *window) { return NULL; }
++int AHardwareBuffer_sendHandleToUnixSocket(const void *buffer, int socket) { return -ENOSYS; }
++int AHardwareBuffer_recvHandleFromUnixSocket(int socket, void **buffer)
++{
++	*buffer = NULL;
++	return -ENOSYS;
++}
++
++/* libsync */
++int sync_merge(const char *name, int fd1, int fd2)
++{
++	errno = ENOTTY;
++	return -1;
++}
+diff --git a/src/main-executable/main.c b/src/main-executable/main.c
+index b2cc786..b2ff3ec 100644
+--- a/src/main-executable/main.c
++++ b/src/main-executable/main.c
+@@ -2148,6 +2148,19 @@ static void open(GtkApplication *app, GFile **files, gint nfiles, const gchar *h
+ 
+ 	/* this method is private, but it seems we get away with calling it from C */
+ 	J__Runtime__loadLibrary(env, java_runtime, _JSTRING("translation_layer_main"), class_loader);
++	if (!d->sdk_int) {
++		/* (after our library: reading the app's minimum needs it) the level Java has from the app's own minimum, for native code too: WhatsApp ends itself
++		 * when ro.build.version.sdk is lower */
++		jclass version_class = (*env)->FindClass(env, "android/os/Build$VERSION");
++		if (version_class) {
++			char level[12];
++			snprintf(level, sizeof(level), "%d", (*env)->GetStaticIntField(env, version_class, (*env)->GetStaticFieldID(env, version_class, "SDK_INT", "I")));
++			setenv("BIONIC_SDK_INT", level, 1);
++		} else {
++			(*env)->ExceptionClear(env);
++		}
++	}
++
+ 
+ 	// some apps need the apk path since they directly read their apk
+ 	apk_path = strdup(apk_classpath);
+@@ -2760,6 +2773,12 @@ int main(int argc, char **argv)
+ 	callback_data->install_ask = FALSE;
+ 	/* a copy: set_argv0 overwrites the command line once the app is known */
+ 	callback_data->prgname = g_strdup(argv[0]);
++	/* the same for an app that starts itself again (android.os.Process.startAgain) */
++	GString *command = g_string_new(NULL);
++	for (int i = 1; i < argc; i++)
++		g_string_append_printf(command, "%s%s", i > 1 ? "\x1f" : "", argv[i]);
++	setenv("ATL_COMMAND", command->str, 1);
++	g_string_free(command, TRUE);
+ 	remember_argv_area(argc, argv);
+ 	callback_data->extra_jvm_options = NULL;
+ 	callback_data->extra_string_keys = NULL;

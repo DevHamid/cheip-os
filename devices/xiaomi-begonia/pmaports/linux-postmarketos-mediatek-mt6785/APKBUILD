@@ -1,0 +1,385 @@
+# Kernel config based on: arch/arm64/configs/defconfig
+maintainer="Dinolek <git@dinolek.me>"
+_flavor="postmarketos-mediatek-mt6785"
+pkgname=linux-$_flavor
+pkgver=6.16.4
+pkgrel=127
+pkgdesc="Mainline kernel fork for MT6785"
+arch="aarch64"
+_carch="arm64"
+
+url="https://gitlab.postmarketos.org/mt6785-mainline/linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+	pmb:kconfigcheck-community
+"
+makedepends="
+	bash
+	bison
+	findutils
+	flex
+	kmod
+	openssl-dev
+	perl
+	postmarketos-installkernel
+"
+
+# Source
+_tag="$pkgver-r0"
+_config="config-$_flavor.$arch"
+# Out-of-tree modules (Wi-Fi/BT connectivity, CCCI modem, TFA98xx amplifier,
+# MediaTek video decoder for the stock vpud),
+# made by ~/src/begonia-extmod/assemble.sh
+# Not stored in this folder: abuild downloads it from Artur's repo at tag
+# v0.126.145 (commit fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1) and checks the
+# sha512 below.
+_extmod="begonia-extmod-20261229"
+_extmod_commit="fd0c19caad0591fd4d8d2be1d78dfb3d99cac0c1"
+_extmod_url="https://raw.githubusercontent.com/darkonline/nura-xiaomi-begonia/$_extmod_commit/sources/extmod"
+source="
+	$url/-/archive/$_tag/linux-$_tag.tar.gz
+	$_config
+	0001-iio-adc-mt6359-auxadc-Apply-realbits-mask-to-all.patch
+	0002-iio-adc-mt6359-auxadc-Switch-to-IIO_CHAN_INFO_PROCES.patch
+	0003-power-supply-mtk-battery-Import-from-downstream.patch
+	0004-power-supply-mt6359p-gauge-Import-from-downstream.patch
+	0005-Revert-genirq-Restrict-export-of-irq_to_desc.patch
+	0006-ANDROID-fix-export-made-in-Revert-genirq-Restrict-ex.patch
+	0007-power-supply-mtk_battery-Make-it-compile.patch
+	0008-power-supply-mt6359p-gauge-Make-it-compile-and-renam.patch
+	0009-power-supply-mt6359-gauge-Zero-ptim_r-value.patch
+	0010-power-supply-mtk_battery-Always-use-kernel-mode.patch
+	0011-power-supply-mtk_battery-Implement-voltage-profile-s.patch
+	0012-power-supply-mtk_battery_manager-Defer-probe-until-g.patch
+	0013-power-supply-mtk_battery_manager-Use-charger-as-supp.patch
+	0014-power-supply-mt6360_charger-Provide-state-updates-fo.patch
+	0015-mfd-mt6397-core-Add-support-for-gauge-on-MT6359-PMIC.patch
+	0016-rtc-mt6397-Implement-nvmem.patch
+	0017-arm64-dts-mt6359-Add-fuel-gauge.patch
+	0018-arm64-dts-mediatek-mt6785-Add-AUXADC-support.patch
+	0019-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enable-pmic.patch
+	0020-arm64-dts-mediatek-mt6785-Add-efuse-LVTS-thermal-sen.patch
+	0021-power-supply-mtk_battery-Use-LK-swocv-for-initial-SO.patch
+	0022-rtc-mt6397-Add-MT6359-power-off-via-PWRHOLD.patch
+	0023-arm64-dts-mediatek-mt6785-Add-CPU-idle-state.patch
+	0024-rtc-mt6397-Set-MediaTek-LK-reboot-mode-flags-on-MT63.patch
+	0025-power-supply-mtk_battery-report-design-capacity-from.patch
+	0026-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-connect.patch
+	0027-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enlarge-Wi-.patch
+	0028-power-supply-mtk_battery-show-100-at-end-of-charge.patch
+	0029-power-supply-begonia-charging-policy-current-by-sour.patch
+	0030-power-supply-begonia-charge-non-standard-Type-C-PD-s.patch
+	0031-ASoC-mediatek-Add-MT6785-AFE-and-MT6785-MT6359-machi.patch
+	0032-arm64-dts-mediatek-mt6785-Add-AFE-begonia-Enable-sou.patch
+	0033-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-IR-tran.patch
+	0034-watchdog-mtk_wdt-Ping-within-the-bark-window-and-sto.patch
+	0035-power-supply-mtk_battery_manager-Reconcile-battery-s.patch
+	0036-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-light-s.patch
+	0037-ASoC-mt6359-Fix-inverted-DL-PGA-volume-controls.patch
+	0038-ASoC-mediatek-mt6785-mt6359-Merge-BE-constraints-int.patch
+	0039-power-supply-mtk_battery-Use-the-stock-battery-ID-vo.patch
+	0040-ASoC-mediatek-mt6785-mt6359-Add-headset-jack-detecti.patch
+	0041-ASoC-mt6359-accdet-Add-OF-and-platform-device-match-.patch
+	0042-arm64-dts-mediatek-mt6785-xiaomi-begonia-Set-the-sto.patch
+	0043-ASoC-mediatek-mt6785-mt6359-Add-the-I2S3-speaker-amp.patch
+	0044-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-the-spe.patch
+	0045-arm64-dts-mediatek-mt6785-xiaomi-begonia-Switch-I2S3.patch
+	0046-arm64-dts-mediatek-mt6785-xiaomi-begonia-Use-DC-coup.patch
+	0047-arm64-dts-mediatek-mt6785-xiaomi-begonia-Raise-the-p.patch
+	0048-arm64-dts-mediatek-mt6785-xiaomi-begonia-Describe-th.patch
+	0049-soc-mediatek-pwrap-MT6785-Turn-the-CRC-check-off-aft.patch
+	0050-arm64-dts-mediatek-mt6785-xiaomi-begonia-Keep-the-mo.patch
+	0051-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-DPMAIF-.patch
+	0052-iio-light-tsl2591-Optional-board-calibration-of-lux-.patch
+	0053-arm64-dts-mediatek-mt6785-xiaomi-begonia-Calibrate-t.patch
+	0054-ASoC-mediatek-mt6785-mt6359-Add-the-CONNSYS-I2S-back.patch
+	0055-arm64-dts-mediatek-mt6785-Add-the-subsys-clocks-of-t.patch
+	0056-clk-mediatek-mt6785-infra-Keep-the-DVFSRC-gate-on.patch
+	0057-soc-mediatek-Add-MT6785-system-suspend-through-the-S.patch
+	0058-pmdomain-mediatek-mt6785-Keep-CONN-and-MD-on-for-wak.patch
+	0059-arm64-dts-mediatek-mt6785-xiaomi-begonia-USB-device-.patch
+	0060-usb-mtu3-Stop-the-device-controller-without-a-cable.patch
+	0061-usb-mtu3-Set-the-device-IP-up-again-after-a-system-s.patch
+	0062-usb-mtu3-Report-the-disconnect-when-the-cable-goes.patch
+	0063-ASoC-mediatek-mt6785-mt6359-Cap-the-headphone-volume.patch
+	0064-power-supply-mtk_battery-Restart-a-lagging-ui_soc-fr.patch
+	0065-usb-mtu3-Stop-the-device-controller-for-a-system-sus.patch
+	0066-arm64-dts-mediatek-begonia-Cap-the-GPU-at-806-MHz.patch
+	0067-nfc-number-targets-only-when-nfc_targets_found-takes.patch
+	0068-leds-core-make-the-brightness-workqueue-freezable.patch
+	0069-power-supply-mt6360-turn-the-BC1.2-detector-off-when.patch
+	0070-arm64-dts-mediatek-begonia-GPS-LNA-pin-states.patch
+	0071-arm64-dts-mediatek-begonia-ultra-wide-camera-OV8856-.patch
+	0072-arm64-dts-mediatek-begonia-drop-slew-rate-from-the-G.patch
+	0073-i2c-mt65xx-support-the-AP-channel-of-a-multi-channel.patch
+	0074-arm64-dts-mediatek-begonia-I2C7-is-the-AP-channel-at.patch
+	0075-media-i2c-ov8856-24-MHz-clock-mode-rotation-and-orie.patch
+	0076-media-mediatek-add-MT6785-SENINF-CAMSV-raw-capture-d.patch
+	0077-arm64-dts-mediatek-mt6785-CAMSV0-begonia-OV8856-on-C.patch
+	0078-ASoC-mediatek-mt6785-mix-both-DL1-channels-into-I2S3.patch
+	0079-arm64-dts-mediatek-begonia-name-the-first-flash-LED-.patch
+	0080-i2c-mt65xx-restore-a-multi-channel-controller-after-.patch
+	0081-media-i2c-add-Samsung-S5K3T1-sensor-driver.patch
+	0082-media-mediatek-camsv-two-sensors-behind-the-MIPI-swi.patch
+	0083-arm64-dts-mediatek-begonia-front-camera-S5K3T1-on-I2.patch
+	0084-media-i2c-add-GalaxyCore-GC2375-sensor-driver.patch
+	0085-media-mediatek-camsv-support-CSI-port-1B-one-or-two-.patch
+	0086-arm64-dts-mt6785-begonia-add-GC2375-macro-camera.patch
+	0087-arm64-dts-mt6785-begonia-enable-the-main-camera-I2C2.patch
+	0088-media-i2c-add-Samsung-S5KGW1-sensor-driver.patch
+	0089-media-mediatek-camsv-CSI-port-0-with-C-PHY-two-pixel.patch
+	0090-arm64-dts-mt6785-begonia-add-S5KGW1-main-camera.patch
+	0091-media-i2c-dw9719-support-the-DW9800-and-device-tree-.patch
+	0092-arm64-dts-mt6785-begonia-add-the-main-camera-focus-m.patch
+	0093-media-i2c-s5kgw1-power-the-focus-lens-with-the-senso.patch
+	0094-ASoC-mediatek-mt6785-no-true-32-bit-memif-mode.patch
+	0095-media-i2c-dw9719-move-the-lens-at-a-limited-speed.patch
+	0096-media-mediatek-camsv-support-CSI-port-1A.patch
+	0097-media-i2c-add-GalaxyCore-GC5035-sensor-driver.patch
+	0098-arm64-dts-mt6785-begonia-add-the-GC5035-depth-camera.patch
+	0099-media-i2c-dw9719-rest-the-DW9800-lens-at-code-512.patch
+	0100-arm64-dts-mediatek-mt6785-xiaomi-begonia-add-the-VCU.patch
+	0101-arm64-dts-mediatek-mt6785-xiaomi-begonia-add-the-vid.patch
+	0102-arm64-dts-mediatek-mt6785-add-the-subsys-clock-of-th.patch
+	0103-usb-mtu3-Set-the-IP-up-again-whenever-it-lost-power.patch
+	0104-usb-xhci-mtk-Reinitialise-the-xHC-after-a-power-loss.patch
+	0105-usb-mtu3-Let-the-host-devices-go-before-giving-the-p.patch
+	0106-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enable-I2C8.patch
+	0107-power-supply-Add-SMB1351-parallel-charger-driver-for.patch
+	0108-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-the-SMB.patch
+	0109-power-supply-begonia-PD-9-V-charging-with-the-SMB135.patch
+	0110-arm64-dts-mediatek-mt6785-xiaomi-begonia-Sink-9-V-fr.patch
+	0111-power-supply-begonia-End-parallel-charging-on-batter.patch
+	0112-arm64-dts-mediatek-mt6785-xiaomi-begonia-Sensor-moun.patch
+	0113-power-supply-mtk_battery_algo-check-the-RTC-SOC-agai.patch
+	0114-media-mediatek-camsv-offer-16-bit-output-only-at-one.patch
+	0115-arm64-dts-mediatek-mt6785-xiaomi-begonia-enable-SPI0.patch
+	0116-media-mediatek-camsv-optional-second-CAMSV-block-wit.patch
+	0117-arm64-dts-mediatek-mt6785-CAMSV1-block-for-the-camsv.patch
+	0118-media-mediatek-camsv-list-the-16-bit-formats-wheneve.patch
+	0119-arm64-dts-mediatek-mt6785-VPU-node-begonia-VPU-suppl.patch
+	0120-power-supply-mt6360_charger-IR-compensation-own-char.patch
+	0121-arm64-dts-mediatek-mt6785-xiaomi-begonia-MT6360-IR-c.patch
+	0122-power-supply-smb1351_charger-identify-on-start-float.patch
+	0123-power-supply-begonia-CV-4.33-V-stock-end-of-parallel.patch
+	0124-media-i2c-dw9719-one-motor-step-per-ringing-control-.patch
+	0125-media-mediatek-camsv-packed-10-bit-output-MTISP-form.patch
+	0126-media-mediatek-camsv-cacheable-buffers-64-byte-strid.patch
+	0127-media-mediatek-camsv-4640x3472-frames-error-storm-gu.patch
+	0128-media-i2c-s5kgw1-4640x3472-mode-vendor-preview-2x2-b.patch
+	0129-arm64-dts-mediatek-mt6785-xiaomi-begonia-BT-SCO-thro.patch
+	0130-ASoC-mediatek-mt6785-mt6359-BTCVSD-front-end.patch
+	0131-power-supply-mtk_battery-show-the-real-SOC-again-aft.patch
+	0132-power-supply-mt6359-lbat-throttle-low-battery-voltag.patch
+	0133-soc-mediatek-mt6785-spm-suspend-log-the-PCM-watchdog.patch
+	0134-media-i2c-ov8856-full-resolution-3264x2448-at-24-MHz.patch
+	0135-media-i2c-ov8856-keep-the-active-Bayer-order.patch
+	0136-thermal-drivers-mediatek-lvts-re-initialize-the-controllers-on-resume.patch
+	0137-Input-novatek-nvt-ts-pick-the-firmware-of-the-panel.patch
+	0138-arm64-dts-mediatek-begonia-touch-firmware-per-panel.patch
+	0139-drm-panel-nt36672a-Tianma-panel-of-the-Redmi-Note-8-Pro.patch
+	0140-power-supply-mtk_battery-discharge-the-UI-SOC-at-the-rate-of-the-charge.patch
+	0141-media-i2c-s5kgw1-full-resolution-9280x6944-mode.patch
+	0142-media-mediatek-camsv-pixels-per-clock-from-the-senso.patch
+	0143-media-mediatek-camsv-links-to-the-second-node-start-.patch
+	0144-iio-magnetometer-ak8975-AK09918-has-no-fuse-ROM.patch
+	0145-usb-typec-tcpm-register-the-source-caps-of-a-sink-partner-after-the-negotiation.patch
+	0146-input-touchscreen-novatek-nvt-ts-offset0-range-retry.patch
+	0147-input-touchscreen-novatek-nvt-ts-clamp-coords.patch
+	0148-rtc-mt6397-stop-sys-off-chain-after-PWRHOLD.patch
+	0149-rtc-mt6397-TMA-unlock-and-clear-SDN-DLY-before-PWRHOLD.patch
+	0150-rtc-mt6397-run-the-MT6359-power-off-sequence-in-the-prepare-handler.patch
+	$_extmod.tar.xz::$_extmod_url/$_extmod.tar.xz
+"
+builddir="$srcdir/linux-$_tag"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/config-$_flavor.$arch" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" CC="${CC:-gcc}" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor"
+
+	make -C "$srcdir/$_extmod" KDIR="$builddir" \
+		ARCH="$_carch" CC="${CC:-gcc}"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" \
+		INSTALL_PATH="$pkgdir"/boot/ \
+		INSTALL_MOD_PATH="$pkgdir" \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir/boot/dtbs"
+	rm -f "$pkgdir"/lib/modules/*/build "$pkgdir"/lib/modules/*/source
+
+	make -C "$srcdir/$_extmod" KDIR="$builddir" \
+		ARCH="$_carch" CC="${CC:-gcc}" \
+		INSTALL_MOD_PATH="$pkgdir" install
+	depmod -b "$pkgdir" "$(cat "$builddir"/include/config/kernel.release)"
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+}
+
+sha512sums="
+d65e1b9fb3950b6535bbe8b901809f2ff790f52adadb3f0a6e1bb48c0b39949ef49e08bd9e5ba9f5f632a0ad1cd18abba5d8316d33ad1ebc887fce59a0a94489  linux-6.16.4-r0.tar.gz
+808db0ed2d3f60ebc886787b3c0f821baf2c287d51024e345164be7fdf5f0a6e0bc2db13477302c4606551d5d14e39ae6c4f28ab1428f25f5eb044fa7ac31449  config-postmarketos-mediatek-mt6785.aarch64
+220ea9ce49e3ac063801fdad5733825bccc36c092993efbe07da4bbfd6ce74f54a94488b3718c1a0273e4ca677a6056f61759a419e9a5e0f6cd2db21ed2b2634  0001-iio-adc-mt6359-auxadc-Apply-realbits-mask-to-all.patch
+1cc17ea9303d2e7af54919976c54fe7147cfd9aac561560ce0d35ca19621c75365eef90e7dd558cb5d107016a4bf5450abc5c9fb7e78db2371ee0535e212ecaf  0002-iio-adc-mt6359-auxadc-Switch-to-IIO_CHAN_INFO_PROCES.patch
+ad24ddf829c3e5056e02e37be904a6d45c50720a2d2a796b9e7b093d8a525a9126c105edc8e2056929bcec09048a080aff7884483043ba1052f6090bb6fb86b7  0003-power-supply-mtk-battery-Import-from-downstream.patch
+9203cab1c64cab0c2343d6e9dab0ad4e9d6ce34ffc030c0f44431816217f517824ef201ea4a990402e5f8380034a55c3a6dcc055e3f5fba697123d6542e68430  0004-power-supply-mt6359p-gauge-Import-from-downstream.patch
+7597c48f86ab09298b24fc762d426fde5f16b9e40737f0146165c13ba14f5b2062920129288cec8350f47b5a1ea089a4c8c8d902eeb34deb4b7be62c5a7af931  0005-Revert-genirq-Restrict-export-of-irq_to_desc.patch
+392b2046c3ca119b913f18d83234cff0684a328894e41f0f710e4a511420462749e6bf7e7d2b44ed8b41bc5728e69d5829a2d113f641c90e6e77a55853ac3e55  0006-ANDROID-fix-export-made-in-Revert-genirq-Restrict-ex.patch
+1c313e68ab1494fc56ce6980aa9b62fef132c3bd33e11317701bfa74dee900dafe4dd47ab9015542c17e836559b2027f5c59a20ba154b677fe71f2614fd26c55  0007-power-supply-mtk_battery-Make-it-compile.patch
+c2553432a144143f256adecf8fdc187798fccd7001582c4707cabefb4027004a341a483ff4bb63c45609648f226dd83756ec3afd5b0f6e1bc33d2073c5df50e8  0008-power-supply-mt6359p-gauge-Make-it-compile-and-renam.patch
+298dbb26b1327ca75b50bda4ed4f06d3d74ef463b8c1f47f71e6fddff4ff628a1b14c9443dab3e7b9fa1918bd59f837b4a8d8949f13d48c6dfeba6f77b3e3d4e  0009-power-supply-mt6359-gauge-Zero-ptim_r-value.patch
+06530423244b41284dd45d212ae16005e0f24df3cb63d349c6d7b8b07d04604a892319e931849f3a105389c361f915485526d88d8b44678114cd77e393ada8e8  0010-power-supply-mtk_battery-Always-use-kernel-mode.patch
+5deb5be530d1d6644f49174b19d4f93cbe9d4e34c049e9802e2a86ee5e50572b94086318f0ad390ad3bc9a404bf8a1a4e3879d99c721030ccfc29bd14081e9b1  0011-power-supply-mtk_battery-Implement-voltage-profile-s.patch
+6fd2980f372d0c8b575d491bb4c31d8ddc1d61bb36c16f69e64c2861c7a51849c33b70807c5bdc444b31d2da44a1d64047f2fc9b3f3ab284065c188acc179d8a  0012-power-supply-mtk_battery_manager-Defer-probe-until-g.patch
+03a1cc891403b447ba7cfe61a782aa4ab79b947b205962be8ef73ad464bf2131c096c6ceed2696c93a322d53b6b9c85b3e9adccd8f036a065395bc37210c8233  0013-power-supply-mtk_battery_manager-Use-charger-as-supp.patch
+3e94c24c63f44f06756a9009d8a91bfa3a8356661e807a61a11bc7024a58034b24cc77c6ff4662e4670251cf3332d70d50885cee54109e553665c795c6926c7e  0014-power-supply-mt6360_charger-Provide-state-updates-fo.patch
+e4504d243d16f3d76c6a4d9ba90749231a224583f12edf6277e99b539b233797ea9f4ad10b27da34f9e0b56803d804275aeec2173763f78c8c67a1f4b58ddd47  0015-mfd-mt6397-core-Add-support-for-gauge-on-MT6359-PMIC.patch
+0317386729e0f64327e7b10bdabe66efc4efb665d533fae607f7bd56064c43a9418969d44ed9bcacf343593feb0c981348233c8a509b33d6aab383b9b65010aa  0016-rtc-mt6397-Implement-nvmem.patch
+69ebb6b894f7cd2195296f730aa2ae149a2d84f75ec56ed62301b1d1252bc2424f17ccd7410df4bfbae096c28c30a97acab349277f4d806015688b1ca85d4466  0017-arm64-dts-mt6359-Add-fuel-gauge.patch
+474c5dc79c91ecd9df433da19d94da1425179409630ab756d426438da355840e047943dc84afc4c21d4a8469dd5fcda48c857cdc2c90adc1ed4d0ad9f5570abf  0018-arm64-dts-mediatek-mt6785-Add-AUXADC-support.patch
+4d26d2a77800a0eb07e78860c0704fd0302a3262f1c83a4fab0511a90ad7b8b2bd591581dd532cae637d66894dca0b4f6e2e90825ba44b4160d365d6cf5c0864  0019-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enable-pmic.patch
+77c327e7070d4c3183fa96c30f7840614735f559e859b16bc7cd39ef51a358bb47dc9f39ce977de40792f1f88ed33e7eb2ce00bd716331e059ccedb01bb2d7dc  0020-arm64-dts-mediatek-mt6785-Add-efuse-LVTS-thermal-sen.patch
+a8e8985210244c48552882dff025c432eafa771035debde5ddcce4583500aa29c51b4e4e81ae1ccc6d1fb41ec370b250799bb63494b80c942d2804dffb84c5e7  0021-power-supply-mtk_battery-Use-LK-swocv-for-initial-SO.patch
+6f118bfc06979ac8e2c54cd08e91d429585a73463c91a05b4a012ee38e5f41abb3cd98fe0b56c39ae00fc5cc92a49cf7c919930ef989c9a08ca90f7e635057d9  0022-rtc-mt6397-Add-MT6359-power-off-via-PWRHOLD.patch
+50a386d1614ea209b3ce475ef970b11dd4d83e21422ce21f2e65b6f3afaa319f502be783556d911ce0d624dc17b680f0a5dc5b490509f43676c5cd59192ca39a  0023-arm64-dts-mediatek-mt6785-Add-CPU-idle-state.patch
+d9a316ab79af568ac347c6ec47ed6e478a6c202962dfde3a1e0cdff80e9217d4783c1c0943c0ccfbef9772f48e00e96ed42557903dc33322065c9c107e510061  0024-rtc-mt6397-Set-MediaTek-LK-reboot-mode-flags-on-MT63.patch
+6ce7133851de5ae52f1d75757a9c3340f014820d41371b8efd2ef60c5fab7dac214d36015b33d2a9e20f4df8b8464d42e99909d7aef1def00c12a1f76ae41ce3  0025-power-supply-mtk_battery-report-design-capacity-from.patch
+91ff6455cf598d598e0cb6e50e160e701933c1590ee7843bdf1c0fae1caccdcfc826a5fe6a7c920bde1a8e7dddb9b3a0fe734018263ef4c1a17047ab9c402538  0026-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-connect.patch
+8b66de101050af7780099486b690a42dd0b296290125c535353a84714bef7b4a0c5da9d7d632e97f4b122b58c6b08d9f2c726121feb9df24c6e5271e15c04721  0027-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enlarge-Wi-.patch
+c224a612222c2ce9d2ae857f69e5800a46374addd11f37063f6444e54c58c1c192f813cbaf22ecab70091e987247d089a7868663182fecf63f9c1237b7e08804  0028-power-supply-mtk_battery-show-100-at-end-of-charge.patch
+7cbe9231c0f209786c4b09b5cab7bf9ed1080452f43e7aa81fd8b24c70e4af014465bc9d651cf347817d2cde23b4424f10598de041c4b4d5bdd8f9c7aa687452  0029-power-supply-begonia-charging-policy-current-by-sour.patch
+1cc167f3283c8fff8758bb56a9b8845db336b521c7fea0912b4bc28351fa5e7d768f403a0741c77afb73e662a8864f97f7153e6761e9e48d8cdbf1bb47074dc8  0030-power-supply-begonia-charge-non-standard-Type-C-PD-s.patch
+1ae000d0e9863cdf87177ded1b98b0d2f0757ed71ffd5b36c1e8927425f51cf392547bda193c8a4bef159f8e091309eb239fe4343e0f584fefe4d59a055da4c0  0031-ASoC-mediatek-Add-MT6785-AFE-and-MT6785-MT6359-machi.patch
+210ed178a6da1bf4a0ed196c3a631fd5e82f7bb86eb448fe811d34d558104e14ebcb5f509048300a2ceaeb9e6069de658d23d7ee089f159e55feda781a8fd325  0032-arm64-dts-mediatek-mt6785-Add-AFE-begonia-Enable-sou.patch
+e2c742ef843980e157e839a5281e2bd725f22392fa41f7b1892fe4c7a6ba30d579862598ddfbb9e4640b76bebd0bd67d3e04c74f1bfdc1fb39edb9428fec6098  0033-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-IR-tran.patch
+a67b63e37ba62f31c1797ce7950cf10096bf2ff8bd6adeabef95e28e321a86593a433069b2abfe4975563727da1669cd4fd147cd5bcb238ec9dc6090898c38be  0034-watchdog-mtk_wdt-Ping-within-the-bark-window-and-sto.patch
+3d4c3db56861167411b1cc4021e4f998e98b6a729e96939697a01eb25a680084c90b05909013c8a6bb94d623e481649a9db1b656de637b2b62bc46b04fff9d77  0035-power-supply-mtk_battery_manager-Reconcile-battery-s.patch
+9c6245f04cb0a390d1275405f02cb3cdda6cb8c1eeb5286ff2104776c230dcc3e8bb4330d320e6316199d923c3ea8d3ddb832991bb994a37f861dd36df999d40  0036-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-light-s.patch
+dd11f15579b5e04bfd24793eeba08dbf80e78c0b51efe2cbe777292c9b12d8c2afff703f3a0e51ea61d24da7d5bf41767bf22c76d46606a412eaba4fe16919ea  0037-ASoC-mt6359-Fix-inverted-DL-PGA-volume-controls.patch
+ab64ef6c6ac3be61415d50ee20402b364f95c3008543bd491cda8e3c9053ac3abc0e0addcc47222894a6b783f4c2ea87715320a01153cf4d8949df5103f88e17  0038-ASoC-mediatek-mt6785-mt6359-Merge-BE-constraints-int.patch
+f3d27789d16e6e106722f82f129d0b5bd2c16cf681934185b624d63cd9561939448f8a4843972abab95728f350087c43e41cedade018cdc12d3e68b7bd6fa940  0039-power-supply-mtk_battery-Use-the-stock-battery-ID-vo.patch
+85a2c79badbede46c8786e7615948b8987961286c0d22212855e043df6cd427a948dff68c1b3c8c23850d6630f99b03fb17e383eb35cc841bbe0d8c210ddde93  0040-ASoC-mediatek-mt6785-mt6359-Add-headset-jack-detecti.patch
+8b46f5340840ee467942d404a08d503483113d127f67b030bbad030c2565238ab5a57b19ae0bb00c4a14c4a8c3d87d5f0b09c5e96cdb38582f5e43b7889b4479  0041-ASoC-mt6359-accdet-Add-OF-and-platform-device-match-.patch
+4f656273dbaf94cbb621febc2e83d5e1de33ee126c8886725af2e52f5f12c9d75d51a3ae216ffab2badbd845fc72fde814086a804f9b041cb563c753e22ec0f3  0042-arm64-dts-mediatek-mt6785-xiaomi-begonia-Set-the-sto.patch
+054d74a80e1392e06167c67b37a4c162c23224ad82f1eb33412f7c2fa553f2cca2144f93effac1b228b2f1e24cba7a37d988a226498c5abfd2149e11d77eb33b  0043-ASoC-mediatek-mt6785-mt6359-Add-the-I2S3-speaker-amp.patch
+57dbb113839dc71ab683a641478d234fd4fef31b1ad4753ba79c3b00fde2938885e5c9336a8dd6cf633c707f3fc95b67d1ab4c127e114a9efb87d3e093ef4ef4  0044-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-the-spe.patch
+398072e200ccccf9975af9bc53f7a62de389f2522d1294213a3d7afa5adf0560cf307492114c7ebe77dd7695eb6feff3e38577128d126129243c0e03dd581279  0045-arm64-dts-mediatek-mt6785-xiaomi-begonia-Switch-I2S3.patch
+8f7954ca2f48cbcfde299be4c0368d02e590a620a37c04656a248b14cdb055924a87f594f12c346f3906a96c0470fa065e1605fffb4e078e41a0787d7f59d46c  0046-arm64-dts-mediatek-mt6785-xiaomi-begonia-Use-DC-coup.patch
+a28778f5c5c91fcce40a847dcc84be0851b693497d4c6100c48cd6b1acb690a9de3a193a83cd3e5fb637e950b25ad655d7a3dac702e84ecb4f16d63804b111b1  0047-arm64-dts-mediatek-mt6785-xiaomi-begonia-Raise-the-p.patch
+d94a85967abc4258c7aa3687d108bf78df68aefcd1c820c22e54f346f78529e15e91cfff188cdec43791f9b1c6bcf3ffdbf67b8f159306ae4700b84df549a8f4  0048-arm64-dts-mediatek-mt6785-xiaomi-begonia-Describe-th.patch
+b919dc9bc1adf92b862fc70d0217466fcfec1fee277b6be7e8ddf0b7485d7840f5bebdb7d095ae7a8cb6b1026ce5d196bdabdf46c6f7bfadc13a4b7c9e2cbae1  0049-soc-mediatek-pwrap-MT6785-Turn-the-CRC-check-off-aft.patch
+1b3a95606f9eb46d3c9b1399ef15de6a742981bb97412f2c32f9a08e5a89543321135dff9e01ea0d09188748defcb8fbdf00b1f925c04ae60e529dec1850ad0c  0050-arm64-dts-mediatek-mt6785-xiaomi-begonia-Keep-the-mo.patch
+0bfe8b239c1753048b488ed9c7aa42a863a37a1ccc95d0000673fa2529eeae51cbd7717da60bfccf0d87c270515f95dea14a1f5d39b8a186c2a2b52970656bb0  0051-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-DPMAIF-.patch
+f9490e12264c7b3bed6180479f91b4d17b481204cbc47ff8cad9eaf72303d3ee07ffc6314411b68497d0161b901844bf56ddd822b945bff7569531dfe2c5d11e  0052-iio-light-tsl2591-Optional-board-calibration-of-lux-.patch
+31bfbd507873ae275572a5894e054c039aefdf6b6ed9cf8cbe4c7e8b7a7fb0ce7ca1a46c330abf942dc9c034269b2ae0269b88a0c1ac834d3366a05a0f7ec404  0053-arm64-dts-mediatek-mt6785-xiaomi-begonia-Calibrate-t.patch
+b2d622dccfe73b9d8f80231c718d2e4fd128b15ba1556812167cb2596b077b5eb9e1e1d29267ec0cd5294a4e56c957b6a7d6733d4d9919df53ecd97bbedad59e  0054-ASoC-mediatek-mt6785-mt6359-Add-the-CONNSYS-I2S-back.patch
+b877393566dba79ec79aa439ffeb814202db5498ac5f7b30103b80b81f24ddd7e270d88d3696e2ae26e49ddac916c70e00f65319a4f22df547d2f7f36146d40f  0055-arm64-dts-mediatek-mt6785-Add-the-subsys-clocks-of-t.patch
+da8923fc15bb5506f7f7fcb0e0b5b3fd216ccf0f2bf98e9e55902b906bddfcd5285f1cfcbf0772ef33e16ca6c0c5ea9173458df4d55657bb9e94472f1c15af52  0056-clk-mediatek-mt6785-infra-Keep-the-DVFSRC-gate-on.patch
+eabe48dd1c1a07d8d569c93c370c9eb7f7e5ed42137640a4dc9187dd7f12746bd733956002428adf7f81cfd119c65d55bfa844fb75f66ecfdd37bb1f63bdda57  0057-soc-mediatek-Add-MT6785-system-suspend-through-the-S.patch
+9e83649647177a0cf48b9a2e805e89fa114f812ee20c1d21d4575e2322c12c7cadb4db5b01f881f1efad96b2282e7e8e3fbe0f04455e97600abc3e02b6f78b24  0058-pmdomain-mediatek-mt6785-Keep-CONN-and-MD-on-for-wak.patch
+4760f05d3a78f04dca673d33528e1c004492991bc379290601122367fd7891f31dbe4424169ca3652c6cb5379b0fd1336065ebf9058b4627de079a4bb05213fd  0059-arm64-dts-mediatek-mt6785-xiaomi-begonia-USB-device-.patch
+ae20bab287c846a25bcc9bb0e3e9a71174c414877a25e55b11e7d790f9291ef33cc7ed71d4a0ad1f6762d5557fce3729b898b99b34e0eacb282036c964325ae5  0060-usb-mtu3-Stop-the-device-controller-without-a-cable.patch
+cb63d8972f99d1b461b0bfd21296a38bbef43df34ddf31f19e324a8ea6f6170749de395cbb39e5cd74cb507eecd7890b650bdb35f528e9792ccd12206a81f5fd  0061-usb-mtu3-Set-the-device-IP-up-again-after-a-system-s.patch
+30da8d9ae2473bc8ec053d6d86c5249ea968293403f7dd4c4f6a287c407db703068486483b843d106e9c128e528d2978349dc2416d552a62e14be3e893e7aafa  0062-usb-mtu3-Report-the-disconnect-when-the-cable-goes.patch
+fb526f58483a9c67225b048b9dbb34136cd89aee42e2a6fffe19a330ddd286ebcd7ec81f7d4ed5b69461f1d6d4cee1a31f20307437e20596ff3dedeb70952a08  0063-ASoC-mediatek-mt6785-mt6359-Cap-the-headphone-volume.patch
+dc2ac5d6c8086c851f545af5bc7f4d288c8922265b48ab0a0d89acc92457537b43cbf4d16b60cdd76a80f89017aa6aad0f53b907f0e50199fe93c4410c5e8d68  0064-power-supply-mtk_battery-Restart-a-lagging-ui_soc-fr.patch
+617ca12c6a80edde7181bb8b3a85f8bcff6aae5664cd871419fdd9be18fd4d0b6f9bf065aa7a1d94f07d40107d6eda4db68e09ae72ff5ec3549d0dc4f74b2bb9  0065-usb-mtu3-Stop-the-device-controller-for-a-system-sus.patch
+bfb3df41d2190abea8eb1fb1488d372b6615e64bb7078aee45d161ced3c141317182297be14adec6460e0102dcb430a91925c3e758dc1ff1cad37214f509127a  0066-arm64-dts-mediatek-begonia-Cap-the-GPU-at-806-MHz.patch
+95dae74227661ddd38e181ab203023c70a43fb4411ee298e1871d33b5f76138d8248c135c4e812f6456896f10012505271ad5fc5d6033162d7aaf6c7afb7cc82  0067-nfc-number-targets-only-when-nfc_targets_found-takes.patch
+9fceaf67de500cc8b8f7498fe5443f495c9898f2448069c58bc63ee5c70c11ecc26b0e861e809e3cde254957558187b1f336cb7fa623d1fb752442a9958cf785  0068-leds-core-make-the-brightness-workqueue-freezable.patch
+52499b4889fe1e33e8a56cd2160579ddf84e383ea0ed99b2674d1d33525e0f89526de6d38fc25b7912734a62580e16bd92c5080649574585770e86dc04af1e44  0069-power-supply-mt6360-turn-the-BC1.2-detector-off-when.patch
+7f669bd6aacbcb262e260a5eb3ed935a8242689886fb28a50358ce796e8809b16f37a2ef107b757ab417aa2dc194fc4a64e4e9663d510c3562f96800fbf22ecc  0070-arm64-dts-mediatek-begonia-GPS-LNA-pin-states.patch
+2131699ef863842dedf61279e736ddd75ed05b90f8734e81c4964041af6571ced3b04094709393d82c9566c785c89bf98c1c8c0757f9fbf72d73b2a41ac207d4  0071-arm64-dts-mediatek-begonia-ultra-wide-camera-OV8856-.patch
+13ba7a3034ce795cae13371e52f568f1572d7da968c0655bb10a7c3a291459d112bf8a6fe72c6b294cf2805836e9d5cdc71742fc2d8f13b872c4fb3854b67b0b  0072-arm64-dts-mediatek-begonia-drop-slew-rate-from-the-G.patch
+1dd4bacfaca05ae22da5281bea414874ddfd413cef9a55e7b950f7292d2ca1cfa3bef474f72b64668b897462e6bb9beffa251cf0d1355a210deabdf7140da5a6  0073-i2c-mt65xx-support-the-AP-channel-of-a-multi-channel.patch
+a9790263425fa3198a8c5008599490ddc8d9e8e6be6342fc966038d60065523877eb8b8395729adcd6aa7f8d58f5b0503fcec2d82d50a0fb1f36d1cb0cbec63a  0074-arm64-dts-mediatek-begonia-I2C7-is-the-AP-channel-at.patch
+2a62552e281349208158666abff5ebb76d604ce6e4cd8d620ff5ad40d21fcf1f34f84c0eceaa4cb8200bec6dc2cd675129fd2e1aed7bff877a9afbdf34c84f4b  0075-media-i2c-ov8856-24-MHz-clock-mode-rotation-and-orie.patch
+659d9dca0bc5a0483aaa9daae8fa602f3a5f8b2dc67843bafd9eca90ffa6621c5f3f57c015e0782fb981944999af064aa61bbd6a74d25fdbd4b9c81b9fc111db  0076-media-mediatek-add-MT6785-SENINF-CAMSV-raw-capture-d.patch
+bce8892bbfcd8552380cc527b573a08c09949662465688428e7eb2049d09ba1579867b67511811c1a59f5ca7051628069365803f2a05306ad09fec948882546a  0077-arm64-dts-mediatek-mt6785-CAMSV0-begonia-OV8856-on-C.patch
+fe9177ebc1c9f83c922bd9c4fb80552c4c983d742498b3fcd99f90bc9954e7dabc5a5435000369073e88e227a8bbb2d3a78c865d0dfda4333b601bd25ced577e  0078-ASoC-mediatek-mt6785-mix-both-DL1-channels-into-I2S3.patch
+7eef86072cdee0b69335613aed76fa102bb621eb8e6e31603c3120808e185dcff22c9e958c96cb3571264f8e640fe2fc9a4aebfdfec606eda3345da69f706317  0079-arm64-dts-mediatek-begonia-name-the-first-flash-LED-.patch
+67938be756afe59db0ef267c37796649689e0dda6800b400b4598829ad796683b35e251e3dcc5c3dc43956d36b75abe28adc35991cf846b66628225aa7280fc4  0080-i2c-mt65xx-restore-a-multi-channel-controller-after-.patch
+d30485b03045c0dc8af03a2e4b5c92ea2529118965e7d78b9761dec12a82880e048d52ca662132c619b22fa67c39e78c37416e3b1fe892ca7b2b136628e2f1c8  0081-media-i2c-add-Samsung-S5K3T1-sensor-driver.patch
+48fe499318871350da6e52e882eb583fe6c659bdd447aaf7f60e8dd3cc60c3a8377a8653a594ef58c15fcb2eb31e8058032cc58a92ca9627d73db49544a38cf6  0082-media-mediatek-camsv-two-sensors-behind-the-MIPI-swi.patch
+2acd89db99e1138b16c0a8b27e7851e89f04214d7dfa902795b1d95b290085645c4eb3be804e4d60c73a80b2383194a4de4c636b75423b814efb24ba30f4312a  0083-arm64-dts-mediatek-begonia-front-camera-S5K3T1-on-I2.patch
+d26bfffe5b5d0b236dd8bcb610bd76d294f2d309e8da4d0537eac4e53310473fc0eb04651c58d19f17067a2e3ec14834234c710ffe2c104fa959485381087cae  0084-media-i2c-add-GalaxyCore-GC2375-sensor-driver.patch
+ff44dac6d7b1e25c7a32175fd8c3c80f4c49dbcffe4c0be42201ef4a12f48f4e6ec0565c76d4c16b59a21e84bb49866ba3f8483310dd3c1261b6c00ed9df558a  0085-media-mediatek-camsv-support-CSI-port-1B-one-or-two-.patch
+ac17962663c4e0f525dbc9dc80265a74a34e7db7828cefa21367babd1a0e289785f238e62fdfdf700a2d1699c261055486763e7a1f9a59d0b630c155555b9b94  0086-arm64-dts-mt6785-begonia-add-GC2375-macro-camera.patch
+de8d7bc4e1b8395156a99dcf5a9c6bec70192c0c87d6e5485e5bfa6a23d694e3921d66e08a2a122b9b7ddd4b63cd1afc934328bb6198afcd7ba17a3b7e7ae8ac  0087-arm64-dts-mt6785-begonia-enable-the-main-camera-I2C2.patch
+877772c0e55f9d32ee300a9323282aba54f958abd7e15a87da4fed88a837ab1d603b71dc10d4d703c8132c8092c0bbe3d39554fde917b56c8680a5833e54a13d  0088-media-i2c-add-Samsung-S5KGW1-sensor-driver.patch
+4ad1d67aab007bfeb01c42ca383e04160b077c1938a36c7e0cc9d2df6943a996117c8033530fb41175ca8fd999aa916c618a744e1a57820d7f2716626c5fe512  0089-media-mediatek-camsv-CSI-port-0-with-C-PHY-two-pixel.patch
+7a364c3936a8bfa11d3f4188239aec07cb4941dd145ca12d06ac1b89b7b0cd02478b5690d97455f2a338c8d017807332e6644b0a630f61cb503a11012b44cc0b  0090-arm64-dts-mt6785-begonia-add-S5KGW1-main-camera.patch
+c55607d6ef75d8f69f189682f26f784456b58d05102260273e7ffcf15034e881b157539a6f88eedf187acb214b0f8375c90217261e8cd655168d7a020febd3c3  0091-media-i2c-dw9719-support-the-DW9800-and-device-tree-.patch
+8147391a747bcb0cd91c21ad41d0e62b6353e22f7fe11377dc341c0fc44f84dab6b9be55d889e876995784ebe1eff3c24a0067370e57ee9b9ea3a728e65ba50f  0092-arm64-dts-mt6785-begonia-add-the-main-camera-focus-m.patch
+43f30e76c58405f6fde83619f0044170646e42c77b750f2de36ee92556bd6802094fb9f11cecc0f54176c7fe9aff2498b3cb4d7d35c6f2dd0a95ba4cedd3ac16  0093-media-i2c-s5kgw1-power-the-focus-lens-with-the-senso.patch
+a7913466e2ffb55e8336180b163d56df48e0acf9c12b282dc486e68a8dd8481435bb36934213a9a4e67ab0e6ff8b8ccbc9b82bccfa15715a828a31a8bac4ab3c  0094-ASoC-mediatek-mt6785-no-true-32-bit-memif-mode.patch
+48b052e533d7c328edb9d15f84b9df6357cdd260583f23c0bee947a4803b21fff1d148e2ba00a1c77e38ca0c35cd39060289ad263d70073411b8e7dde27e990e  0095-media-i2c-dw9719-move-the-lens-at-a-limited-speed.patch
+decd58841a2b2604b591e8594025f57ca0615b9230af8a4e15e5e898aa9b39c13ceab7e6cdc82563c68548f9eeb3ee01eb17fb5cae044d8de0a87331a6a44e80  0096-media-mediatek-camsv-support-CSI-port-1A.patch
+04b48e4f6165ea029a675430d7afff6669366e44af74526253de7029e9a0164e29e0e51981abbd4506e1ee152d33b5425fea3b1feb68897d4e34b7b4e23e346d  0097-media-i2c-add-GalaxyCore-GC5035-sensor-driver.patch
+c3c2ca9885a6262482b6fd298f31d1e2943560917b4486ea7836f1782ea039f52b54d1fa6518a75f107ccc96445c6877de53845e3a99e824116349b980174838  0098-arm64-dts-mt6785-begonia-add-the-GC5035-depth-camera.patch
+8cce9b5963a43c19d97b960ee81b0e95b9612ed334a4a7f2534efa53ee36aab70dbcca262586e22e2a9b64a6e56cef63d7b9eb568b166918b78a632cb6646e78  0099-media-i2c-dw9719-rest-the-DW9800-lens-at-code-512.patch
+fc3537239988e1bd3377c5eb9f7dabc59d2c6817374fb327351156092fb0bf6b4c5b61e5b2a9febfb3ea0c3af7004461d6bb98c146f9a56f3b532f89f4be8e8a  0100-arm64-dts-mediatek-mt6785-xiaomi-begonia-add-the-VCU.patch
+f6e71a03370aca8766d0a36a2d8dbb97d95dbd9df15edb554f85b1d9c47f3731a393de13110c2fa0a31e63fe5ce7600f1bd4ec28125af98316b1661f1cf9baab  0101-arm64-dts-mediatek-mt6785-xiaomi-begonia-add-the-vid.patch
+33b6d7375b163345a8c515c135229d1ea43d7b1c4da98614d4a734df0e367ce8831485826f90de21de84fd11cabdc0ff6fb8adfb7a37bdcd40b9dd57ff5aa702  0102-arm64-dts-mediatek-mt6785-add-the-subsys-clock-of-th.patch
+3487d4d986d43392e92e58f9ef968e603896820d4fa709ec0b0781e7df04928ef22fef2e86ff6df8929f06a6ee138a3338f6c3830bd44ce93ed32aa7170e305a  0103-usb-mtu3-Set-the-IP-up-again-whenever-it-lost-power.patch
+fc1639b25c252b80ea209513a3c5064ea0d3a3fbcf82ef8666dcbd8d16a16fabdf45a10d283a12a7412e0b05df780fe7afe19268514eb80487946d46668edb2e  0104-usb-xhci-mtk-Reinitialise-the-xHC-after-a-power-loss.patch
+b390f679d8876d779795e79bc86f77040451d83a9ffb7150f1174ce8629331e13cd87e79d1596c1690e90e8d9b5c191fd8cda2926718cfcfa81c2da047af3821  0105-usb-mtu3-Let-the-host-devices-go-before-giving-the-p.patch
+7bc3eabebe3eee829f0793ef679feaebc397d5483e2e1860dc914de555eb33407d57d5448f28b587c7195e509f31494e1ce2772400c09da9de9b2bc99838f592  0106-arm64-dts-mediatek-mt6785-xiaomi-begonia-Enable-I2C8.patch
+db13cf5a055110435bd600a587fa1e4eefe6bd6c9191092f763d4bf908da2aad44a73275ee9e657de44c643c2b8c12f8503669e64c75bc16af4524998a32e104  0107-power-supply-Add-SMB1351-parallel-charger-driver-for.patch
+26df2af48547d814437f6953cac837b1f3717aebdaf82bdadbc11bd7de6757aa980b27976bd35592d6a8fca4f40f213500aa5bab8fb0961403511ec4fc668d10  0108-arm64-dts-mediatek-mt6785-xiaomi-begonia-Add-the-SMB.patch
+e7e1094c79f88ea7d190f41564c14b8b8029dc541f3b1219405765bb5073d1e6c38ae7dffb0fa226e77998da97760cca243ce2b6e6a9b95f6935dd68a26329b2  0109-power-supply-begonia-PD-9-V-charging-with-the-SMB135.patch
+34ba138edcf2050e5f21e9580b1471a67c7c76e887a5055da327e2b752ac696ea6565bde5c6f3a271ef3d8d5fec138a29fb4675ed57d8fd62af6d1fb4a234a36  0110-arm64-dts-mediatek-mt6785-xiaomi-begonia-Sink-9-V-fr.patch
+fe58a611ba8214f17a8fed35b30131d464c655a4514cbe89e40cb8de9551293075c27eba3d9ce449d1d1787fcfee930e77328d1bdc2a552c750ddf8fbbfe7010  0111-power-supply-begonia-End-parallel-charging-on-batter.patch
+ba0c495db485e4f31da1c8ea99d7ebfa84c33b2098110c588f571f859716d76591b4f07ff5ebb7a7373e53ecd21d7cdf3ed0ece07bfe1484446640036b09452c  0112-arm64-dts-mediatek-mt6785-xiaomi-begonia-Sensor-moun.patch
+e8c9f1642ae217946c1742b43c57e9a79822c319d720a55117c251b7d10b0c6cd1e490f5663ee3d0b6431e21a84d15c0382342626df53cec1f4016b64fd63408  0113-power-supply-mtk_battery_algo-check-the-RTC-SOC-agai.patch
+d21cf2c6f65ba0d2a29ad51323800da2a6ac635daf2306d50de9b5b912b22028af22398e217111118210078e88d39c94d21561f75c05212ddd2543dba63a7aba  0114-media-mediatek-camsv-offer-16-bit-output-only-at-one.patch
+fec7a5d340e9788bde6c35badb0867798efcd88292d8c44d3c8fd5e9156c6f811b5d78c2fe05d7751accee5c37850a072fd59da52ab14dbd2259fc884735a93c  0115-arm64-dts-mediatek-mt6785-xiaomi-begonia-enable-SPI0.patch
+64f60a12f780a4032938a1f6ece2c2fbc71d45dd61a5d5af3ad29f68012a39c38166c72dc1ce68aa95517287304e1cf1322148b8beb6030bf4c8d393f6ef1b35  0116-media-mediatek-camsv-optional-second-CAMSV-block-wit.patch
+45aaebc2cf96139189e00d77c4a86ce25aec552fd344c7196085bfff0fde15468a65ee7c06c3817bc7bc8ef1abac0e5d3a5ec48931c4709173f4d80bb153ade1  0117-arm64-dts-mediatek-mt6785-CAMSV1-block-for-the-camsv.patch
+d71b0aa3a3710df524df6a9bd5e92628445135c237b90a44ff1400dca4e7b864085c60743f7c501aee472be996afe8b51d565d07bafe524ef5c9a6add7276b0b  0118-media-mediatek-camsv-list-the-16-bit-formats-wheneve.patch
+40e3d1df4700eb120f4e94e6dcd2e627e0252be9e70528fb8918188d2593d75304e28a28cac03702d9162b58663d14e27ae6a6b540fd17f4f7aa839c38c76526  0119-arm64-dts-mediatek-mt6785-VPU-node-begonia-VPU-suppl.patch
+154528dda4f4a898944b8d747fd3b35c5dd1e12ddd7d753effe0e7c0077da5f083cafaf8c78bb317f711e1d7be5d2577da3c7ffc82303f33659ebeffe19733a3  0120-power-supply-mt6360_charger-IR-compensation-own-char.patch
+6d18c5bb88e772f8f17ace45964b6587231b6e89d393ff3d2db9ce3c495bae7c025d360799aab803cdee342c8a695d93b0e7cf945080226cb68b8ae8359d0a81  0121-arm64-dts-mediatek-mt6785-xiaomi-begonia-MT6360-IR-c.patch
+645ec2d0b22d15d3653fa8b484cd75b8b561b8c83e58ed918e6bda25cf2240c8f0525a06922b6edc015c6ac78c3a07c1ec7e769bb9141447e75f51577934c072  0122-power-supply-smb1351_charger-identify-on-start-float.patch
+4900c97ee4249f360134301166c2e5148379d63db444dc77a6d0c91dffdfd953a194b1291221ec6b20bd2f063d763a53401cc3198f2fc300a9994b96cd263cb9  0123-power-supply-begonia-CV-4.33-V-stock-end-of-parallel.patch
+cb55ded8e4796991c93359413eda4184003240abf483b75dc2d763638aafceedce305eb23725d489a74beed6809d77d41873fa8b969aacf915d365729b6f219c  0124-media-i2c-dw9719-one-motor-step-per-ringing-control-.patch
+b3f932892719e5dfc4e30715f8c38063015ad65b027ff1a31a172167864ff565fa70a8612c41e3b28e71da35dc84ab9961cf030997c393fdeb6fdc708fae86b8  0125-media-mediatek-camsv-packed-10-bit-output-MTISP-form.patch
+a1f4ef5398e99dd9303c1e62848d380543fd399ddec2a7c621fb05848774b16fb8eb0aeb2ad4d7f26b5bc094661bcac04fc5efa20f99cd87e150961c4d40349d  0126-media-mediatek-camsv-cacheable-buffers-64-byte-strid.patch
+5975141d83d2b9bf262b30851dba0433a2dac2f540457418f09d0c5d3d0cbab2042848b4ba7dd8863efdc3ff704ebab7781757a7b63b4a1a9ecf10e49d431176  0127-media-mediatek-camsv-4640x3472-frames-error-storm-gu.patch
+77c52bec3863795d58f8779840615af558206bd041caaf87a6e9744c3253b0671a8a29d267da9bee7c986c90418e674e789b0c8c7f87a5d71b6035c38838297c  0128-media-i2c-s5kgw1-4640x3472-mode-vendor-preview-2x2-b.patch
+6606655592dbcabc1c48515ebd4533ff82b1aaa27a07f488a4cc31fac6e6c05bcc1554865d3ca6aa4f71feccf8b6af581fea082ff7104eee11d9735a8561537d  0129-arm64-dts-mediatek-mt6785-xiaomi-begonia-BT-SCO-thro.patch
+d9f5d853f6fbf9be83e57d5986c1d8c3614f9f9e414fe388e1af6379ffc07f12de524a23ffa564beb0a3def838c6d12bb778f8f0569a8433f5995cfdde05bbbf  0130-ASoC-mediatek-mt6785-mt6359-BTCVSD-front-end.patch
+900c18d75591e88caf294edb277d676af4bb8628fdc4b92880c13b674ec99c375c4737abc332a4646e4a37a10bf6ff003a8e91849bd2382d08c971f3e1072220  0131-power-supply-mtk_battery-show-the-real-SOC-again-aft.patch
+17969f7a2fc6ac6f6655c9005f61b769a4a81c8de6746846be768e34ca0610a30143fbc7bd8cdec689dd398028b34d813fca42be12d3ed10eed80cefa70d68b6  0132-power-supply-mt6359-lbat-throttle-low-battery-voltag.patch
+ea318e86728f2f00d6b02ce559d97458c9f76b0363c30086e93aa1c6cf46789cae3e636612f0c1738813700cb7310e257fd769dc47f24952e99bc0584ff0f1fd  0133-soc-mediatek-mt6785-spm-suspend-log-the-PCM-watchdog.patch
+761f27324ae72eaddec76785fd6b96211139f07e15be49baa785134776cd7bfb2c192d4189f8106b72a247f6c8e6bdc250d1c553f198d92d61cb276ea83a6219  0134-media-i2c-ov8856-full-resolution-3264x2448-at-24-MHz.patch
+416ea9ce188f02c431970780138f0decc542813f30f8c414ca17d85ad89d3101265af638cc8e872c775d3aa21b49928166c2b627c11ad6b8f6fc876530f9addc  0135-media-i2c-ov8856-keep-the-active-Bayer-order.patch
+9b40cfd039a0d8917b2c3d35c5d4425fb6c138898befe5359de9ca75624a98a383278a62b7f6b747096344b145128ea79c34fc7e6851e03ac1e0ac1568773a65  0136-thermal-drivers-mediatek-lvts-re-initialize-the-controllers-on-resume.patch
+45d93341846d239d895fc790e0a8f9c9d1cac71cc33be2cebd9e49006fc23e251af6c17645a1b07507497cb6bfbcc2c2c56b121e20e136507610e7718b6ecb08  0137-Input-novatek-nvt-ts-pick-the-firmware-of-the-panel.patch
+6807cc7d8a8e381ba010133a27c9c2bb14af33356e0c8060ab37ce3e4ce07826223c0d960010cdfa32ddabbad58c432e1c946d42405d7fbccef53e9227a214fd  0138-arm64-dts-mediatek-begonia-touch-firmware-per-panel.patch
+1124a85101419e940d85b934eba54547d82f2987f8f3d18f2eae89bddade9b4b19e234e449d90409c4bb68d2128df8ee96883dfef06b9c6b0fe1c69df872fb1a  0139-drm-panel-nt36672a-Tianma-panel-of-the-Redmi-Note-8-Pro.patch
+f9c5ed98298e3407f59a4c3635667df61ff77c829d84c01fb2e430a85175a98561707d8cb84b2ec8f91aac0ae6a3d22731ed3f45dabbe5bd5729c6e0aff263d4  0140-power-supply-mtk_battery-discharge-the-UI-SOC-at-the-rate-of-the-charge.patch
+5a98e852c3ff62a54f687d3bd8ffa470c17c77ac98ad27138dcbc1e08e7275fe384fabb305313ac12ac1e71d2be1a72be3c5193a55c2cc810f3540a13ce568db  0141-media-i2c-s5kgw1-full-resolution-9280x6944-mode.patch
+6549f7c9b59184bf4b8d2fe0f371c3cbe8b51ca886c4f8fb4ad0d14651cb4ecfcf2439f39ac38e93ec1d8e8131ba3f36feeed54c6538847af5eef560bf304db1  0142-media-mediatek-camsv-pixels-per-clock-from-the-senso.patch
+172b6274a37085d0d03a991321daac2e3a4411e30bb73dce9da6d19c0ae86c12b082a10fafb9422c8d7ad678781b71539ba694b8e807bb7310a89f7aefa3079d  0143-media-mediatek-camsv-links-to-the-second-node-start-.patch
+13c6c963e96dd0bef2952c19e538ffa08bb7003a2098963d5131656668ad7bb6ba22aa0a72f700d714412df876586e87f845fb6820d348612d7d1e568e589a30  0144-iio-magnetometer-ak8975-AK09918-has-no-fuse-ROM.patch
+9d5814d74ebe915badc2ec5bb32eaa1aa6388237261e20437a038e5087cf5fbebb1bd7f7cda900a031784b354ce7c2b6aa0e68f0c90c1bb1893a421953db1113  0145-usb-typec-tcpm-register-the-source-caps-of-a-sink-partner-after-the-negotiation.patch
+602a8de63d7287608e4ba08c1e20bd2a777d26ab74bf5bee2c96fe431fda88d33d60837dc419437fbf1e2f8e4d84bc10b858f5d6c8211cefd19a7e0b2b7d5294  0146-input-touchscreen-novatek-nvt-ts-offset0-range-retry.patch
+aaa6a55e7deedd51b65bdaecbf52a371dec05d1b006339ad2495b4729c5df78c0e914ece61129c72b52ded17ac2a91a001ae34b1d0c6302cdcec2fcbd2e8e11c  0147-input-touchscreen-novatek-nvt-ts-clamp-coords.patch
+332c85bf70b558a9607281e5e07734807332fdc70f77e157f2c8ec10e39143703f17a36ec94df84cf5699e4dd8f6836dd07a4aa593f79f47afc8920213d070a2  0148-rtc-mt6397-stop-sys-off-chain-after-PWRHOLD.patch
+26aee6173d1ca426725cffe80b4c4beac88672f52502a1daee96b982edf2fc86b6b9fa56cd7f79bb16ba98d5135b947fa1cbc5951407bba1fccac206da5c861d  0149-rtc-mt6397-TMA-unlock-and-clear-SDN-DLY-before-PWRHOLD.patch
+bb6ebf1d817ac608a4ff57a88a94d71ea67a0c5294433bed951f339abcfbd99401a1bb3e4e90a980db48a009d3a5fb7602e194d9f5eca4ed117273264cde452b  0150-rtc-mt6397-run-the-MT6359-power-off-sequence-in-the-prepare-handler.patch
+aad090f012ec0c411b38cc204be58e2b97d111fffd82a1cb3233610db9e857cc587f2ab8cc897ce6b2360a8258a1e77d3aab49b2c03c15c3f0a70522e452892b  begonia-extmod-20261229.tar.xz
+"

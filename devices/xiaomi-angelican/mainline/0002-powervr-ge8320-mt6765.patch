@@ -1,0 +1,272 @@
+diff --git a/drivers/gpu/drm/imagination/pvr_device.c b/drivers/gpu/drm/imagination/pvr_device.c
+--- a/drivers/gpu/drm/imagination/pvr_device.c
++++ b/drivers/gpu/drm/imagination/pvr_device.c
+@@ -25,6 +25,7 @@
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
++#include <linux/regulator/consumer.h>
+ #include <linux/reset.h>
+ #include <linux/slab.h>
+ #include <linux/stddef.h>
+@@ -94,6 +95,14 @@
+  *  * Any error returned by devm_clk_get(), or
+  *  * Any error returned by devm_clk_get_optional().
+  */
++static unsigned int pvr_core_clk_mhz;
++module_param_named(core_clk_mhz, pvr_core_clk_mhz, uint, 0444);
++MODULE_PARM_DESC(core_clk_mhz, "Override GPU core PLL frequency in MHz at init (0 = keep DT rate).");
++
++static unsigned int pvr_core_mv;
++module_param_named(core_mv, pvr_core_mv, uint, 0444);
++MODULE_PARM_DESC(core_mv, "Optional GPU vcore voltage in mV before raising clock (clamped to 650..900 mV, 0 = unchanged).");
++
+ static int pvr_device_clk_init(struct pvr_device *pvr_dev)
+ {
+ 	struct drm_device *drm_dev = from_pvr_device(pvr_dev);
+@@ -106,6 +115,40 @@
+ 		return dev_err_probe(drm_dev->dev, PTR_ERR(core_clk),
+ 				     "failed to get core clock\n");
+ 
++	if (pvr_core_mv) {
++		unsigned int mv = clamp(pvr_core_mv, 650U, 900U);
++		struct regulator *vcore = devm_regulator_get_optional(drm_dev->dev, "vcore");
++
++		if (!IS_ERR_OR_NULL(vcore)) {
++			int rerr = regulator_set_voltage(vcore, mv * 1000, 900000);
++
++			if (rerr)
++				drm_warn(drm_dev, "failed to set GPU vcore to %u mV: %d\n", mv, rerr);
++			else
++				drm_info(drm_dev, "GPU vcore set to %d uV (requested %u mV)\n",
++					 regulator_get_voltage(vcore), mv);
++		}
++	}
++
++	if (pvr_core_clk_mhz) {
++		unsigned long target = (unsigned long)pvr_core_clk_mhz * 1000000UL;
++		struct clk *target_clk = core_clk;
++		int depth;
++
++		/* Walk up non-rate-propagating mux/fixed-factor parents (mfg_sel -> mfgpll_ck -> mfgpll) */
++		for (depth = 0; depth < 3 && target_clk; depth++) {
++			unsigned long cur;
++
++			clk_set_rate(target_clk, target);
++			cur = clk_get_rate(core_clk);
++			if (cur >= target - 20000000UL && cur <= target + 20000000UL)
++				break;
++			target_clk = clk_get_parent(target_clk);
++		}
++		drm_info(drm_dev, "GPU core clock rate: %lu MHz (requested %u MHz)\n",
++			 clk_get_rate(core_clk) / 1000000UL, pvr_core_clk_mhz);
++	}
++
+ 	sys_clk = devm_clk_get_optional(drm_dev->dev, "sys");
+ 	if (IS_ERR(sys_clk))
+ 		return dev_err_probe(drm_dev->dev, PTR_ERR(sys_clk),
+diff --git a/drivers/gpu/drm/imagination/pvr_drv.c b/drivers/gpu/drm/imagination/pvr_drv.c
+--- a/drivers/gpu/drm/imagination/pvr_drv.c
++++ b/drivers/gpu/drm/imagination/pvr_drv.c
+@@ -1486,7 +1486,7 @@
+ 	devm_pm_runtime_enable(&plat_dev->dev);
+ 	pm_runtime_mark_last_busy(&plat_dev->dev);
+ 
+-	pm_runtime_set_autosuspend_delay(&plat_dev->dev, 50);
++	pm_runtime_set_autosuspend_delay(&plat_dev->dev, 500);
+ 	pm_runtime_use_autosuspend(&plat_dev->dev);
+ 	pvr_watchdog_init(pvr_dev);
+ 
+diff --git a/drivers/gpu/drm/imagination/pvr_fw.c b/drivers/gpu/drm/imagination/pvr_fw.c
+--- a/drivers/gpu/drm/imagination/pvr_fw.c
++++ b/drivers/gpu/drm/imagination/pvr_fw.c
+@@ -22,8 +22,18 @@
+ #include <linux/firmware.h>
+ #include <linux/math.h>
+ #include <linux/minmax.h>
++#include <linux/moduleparam.h>
+ #include <linux/sizes.h>
+ 
++static int pvr_active_pm_ms = -1;
++module_param_named(active_pm_ms, pvr_active_pm_ms, int, 0444);
++
++static bool pvr_fw_disable_clkgating;
++module_param_named(fw_disable_clkgating, pvr_fw_disable_clkgating, bool, 0444);
++
++static bool pvr_fw_dm_overlap_disable;
++module_param_named(fw_dm_overlap_disable, pvr_fw_dm_overlap_disable, bool, 0444);
++
+ #define FW_MAX_SUPPORTED_MAJOR_VERSION 1
+ 
+ #define FW_BOOT_TIMEOUT_USEC 5000000
+@@ -387,9 +397,13 @@
+ 
+ 	WARN_ON(PVR_FEATURE_VALUE(pvr_dev, slc_size_in_kilobytes, &slc_size_in_kilobytes));
+ 
+-	if (slc_size_in_kilobytes < ROGUE_FWIF_SLC_MIN_SIZE_FOR_DM_OVERLAP_KB)
++	if (slc_size_in_kilobytes < ROGUE_FWIF_SLC_MIN_SIZE_FOR_DM_OVERLAP_KB ||
++	    pvr_fw_dm_overlap_disable)
+ 		config_flags |= ROGUE_FWIF_INICFG_DISABLE_DM_OVERLAP;
+ 
++	if (pvr_fw_disable_clkgating)
++		config_flags |= ROGUE_FWIF_INICFG_DISABLE_CLKGATING_EN;
++
+ 	fwif_sysdata->config_flags = config_flags;
+ }
+ 
+@@ -403,8 +417,13 @@
+ 	WARN_ON(!clock_speed_hz);
+ 
+ 	runtime_cfg->core_clock_speed = clock_speed_hz;
+-	runtime_cfg->active_pm_latency_ms = 0;
+-	runtime_cfg->active_pm_latency_persistant = true;
++	if (pvr_active_pm_ms >= 0) {
++		runtime_cfg->active_pm_latency_ms = pvr_active_pm_ms;
++		runtime_cfg->active_pm_latency_persistant = (pvr_active_pm_ms > 0);
++	} else {
++		runtime_cfg->active_pm_latency_ms = 50;
++		runtime_cfg->active_pm_latency_persistant = true;
++	}
+ 	WARN_ON(PVR_FEATURE_VALUE(pvr_dev, num_clusters,
+ 				  &runtime_cfg->default_dusts_num_init) != 0);
+ 
+diff --git a/drivers/gpu/drm/imagination/pvr_fw_startstop.c b/drivers/gpu/drm/imagination/pvr_fw_startstop.c
+--- a/drivers/gpu/drm/imagination/pvr_fw_startstop.c
++++ b/drivers/gpu/drm/imagination/pvr_fw_startstop.c
+@@ -9,18 +9,48 @@
+ #include "pvr_rogue_meta.h"
+ #include "pvr_vm.h"
+ 
++#include <drm/drm_print.h>
+ #include <linux/compiler.h>
+ #include <linux/delay.h>
+ #include <linux/ktime.h>
++#include <linux/moduleparam.h>
++#include <linux/of.h>
+ #include <linux/types.h>
+ 
+ #define POLL_TIMEOUT_USEC 1000000
+ 
++static int pvr_slc_bypass = -1;
++module_param_named(slc_bypass, pvr_slc_bypass, int, 0444);
++
++static int pvr_axi_ace_mode;
++module_param_named(axi_ace_mode, pvr_axi_ace_mode, int, 0444);
++
+ static void
+ rogue_axi_ace_list_init(struct pvr_device *pvr_dev)
+ {
++	u64 reg_val;
++
++	if (pvr_axi_ace_mode == 1)
++		return;
++
++	if (pvr_axi_ace_mode == 2) {
++		reg_val =
++			ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_DISABLE_COHERENT_WRITELINEUNIQUE_EN |
++			ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_DISABLE_COHERENT_WRITE_EN |
++			ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_DISABLE_COHERENT_READ_EN |
++			(3U << ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_AWDOMAIN_NON_SNOOPING_SHIFT) |
++			(3U << ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_ARDOMAIN_NON_SNOOPING_SHIFT);
++		pvr_cr_write64(pvr_dev, ROGUE_CR_AXI_ACE_LITE_CONFIGURATION, reg_val);
++		return;
++	}
++
++	if (pvr_axi_ace_mode == 3) {
++		pvr_cr_write64(pvr_dev, ROGUE_CR_AXI_ACE_LITE_CONFIGURATION, 0);
++		return;
++	}
++
+ 	/* Setup AXI-ACE config. Set everything to outer cache. */
+-	u64 reg_val =
++	reg_val =
+ 		(3U << ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_AWDOMAIN_NON_SNOOPING_SHIFT) |
+ 		(3U << ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_ARDOMAIN_NON_SNOOPING_SHIFT) |
+ 		(2U << ROGUE_CR_AXI_ACE_LITE_CONFIGURATION_ARDOMAIN_CACHE_MAINTENANCE_SHIFT) |
+@@ -94,8 +124,19 @@
+ 	if (PVR_HAS_QUIRK(pvr_dev, 71242) && !PVR_HAS_FEATURE(pvr_dev, gpu_multicore_support))
+ 		reg_val |= ROGUE_CR_SLC_CTRL_MISC_LAZYWB_OVERRIDE_EN;
+ 
++	bool bypass = pvr_slc_bypass > 0 ||
++		      (pvr_slc_bypass < 0 &&
++		       of_device_is_compatible(from_pvr_device(pvr_dev)->dev->of_node,
++					       "mediatek,mt6765-gpu"));
++
+ 	pvr_cr_write32(pvr_dev, ROGUE_CR_SLC_CTRL_MISC, reg_val);
+ 
++	if (bypass) {
++		pvr_cr_write64(pvr_dev, ROGUE_CR_SLC_CTRL_BYPASS,
++			       ROGUE_CR_SLC_CTRL_BYPASS_ALL_EN);
++		drm_info_once(from_pvr_device(pvr_dev), "SLC bypass enabled\n");
++	}
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/gpu/drm/imagination/pvr_job.c b/drivers/gpu/drm/imagination/pvr_job.c
+--- a/drivers/gpu/drm/imagination/pvr_job.c
++++ b/drivers/gpu/drm/imagination/pvr_job.c
+@@ -767,7 +767,7 @@
+ 	 * Flush MMU if needed - this has been deferred until now to avoid
+ 	 * overuse of this expensive operation.
+ 	 */
+-	err = pvr_mmu_flush_exec(pvr_dev, false);
++	err = pvr_mmu_flush_exec(pvr_dev, true);
+ 	if (err)
+ 		goto out_job_data_cleanup;
+ 
+diff --git a/drivers/gpu/drm/imagination/pvr_mmu.c b/drivers/gpu/drm/imagination/pvr_mmu.c
+--- a/drivers/gpu/drm/imagination/pvr_mmu.c
++++ b/drivers/gpu/drm/imagination/pvr_mmu.c
+@@ -18,9 +18,14 @@
+ #include <linux/dma-mapping.h>
+ #include <linux/kmemleak.h>
+ #include <linux/minmax.h>
++#include <linux/moduleparam.h>
++#include <linux/of.h>
+ #include <linux/property.h>
+ #include <linux/sizes.h>
+ 
++static int pvr_mmu_slc_bypass = -1;
++module_param_named(mmu_slc_bypass, pvr_mmu_slc_bypass, int, 0444);
++
+ #define PVR_SHIFT_FROM_SIZE(size_) (__builtin_ctzll(size_))
+ #define PVR_MASK_FROM_SIZE(size_) (~((size_) - U64_C(1)))
+ 
+@@ -138,12 +143,15 @@
+ 	if (!READ_ONCE(pvr_dev->fw_dev.initialised))
+ 		goto err_drm_dev_exit;
+ 
++	/* Flush all MMU cache levels synchronously so newly mapped tables are visible before job kick. */
+ 	cmd_mmu_cache_data->cache_flags =
+ 		atomic_xchg(&pvr_dev->mmu_flush_cache_flags, 0);
+ 
+ 	if (!cmd_mmu_cache_data->cache_flags)
+ 		goto err_drm_dev_exit;
+ 
++	cmd_mmu_cache_data->cache_flags |= PVR_MMU_SYNC_LEVEL_2_FLAGS;
++
+ 	cmd_mmu_cache.cmd_type = ROGUE_FWIF_KCCB_CMD_MMUCACHE;
+ 
+ 	pvr_fw_object_get_fw_addr(pvr_dev->fw_dev.mem.mmucache_sync_obj,
+@@ -2598,8 +2606,19 @@
+ 
+ 	memcpy(&ptr_copy, &op_ctx->curr_page, sizeof(ptr_copy));
+ 
++	bool force_slc_bypass =
++		pvr_mmu_slc_bypass > 0 ||
++		(pvr_mmu_slc_bypass < 0 &&
++		 of_device_is_compatible(from_pvr_device(op_ctx->mmu_ctx->pvr_dev)->dev->of_node,
++					 "mediatek,mt6765-gpu"));
++
++	if (force_slc_bypass)
++		drm_info_once(from_pvr_device(op_ctx->mmu_ctx->pvr_dev),
++			      "MMU page SLC bypass enabled\n");
++
+ 	flags_raw = pvr_page_flags_raw_create(false, false,
+-					      flags & DRM_PVR_BO_BYPASS_DEVICE_CACHE,
++					      (flags & DRM_PVR_BO_BYPASS_DEVICE_CACHE) ||
++						      force_slc_bypass,
+ 					      flags & DRM_PVR_BO_PM_FW_PROTECT);
+ 
+ 	/* Map scatter gather table */

@@ -1,0 +1,44 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+pkgname=firmware-oneplus-msm8998
+pkgver=10.0.1
+pkgrel=5
+_commit="a1a0dfd9be6fe250559c01678569e5295a4c335d"
+pkgdesc="Firmware for OnePlus 5/5T"
+url="https://github.com/JamiKettunen/firmware-mainline-oneplus5"
+replaces="linux-firmware-ath10k"
+arch="aarch64"
+depends="firmware-qcom-adreno-a530 linux-firmware-qca soc-qcom-msm8998-nonfree-firmware"
+license="proprietary"
+options="!check !archcheck !strip !tracedeps"
+source="
+	$pkgname-$_commit.tar.gz::https://github.com/JamiKettunen/firmware-mainline-oneplus5/archive/$_commit.tar.gz
+	30-gpu-firmware.files
+	firmware.files
+"
+subpackages="
+	$pkgname-initramfs:firmware_initramfs
+	$pkgname-openrc
+"
+builddir="$srcdir/firmware-mainline-oneplus5-$_commit"
+
+package() {
+	while IFS="" read -r fw; do
+		install -Dm644 "$fw" "$pkgdir/lib/firmware/$fw"
+	done < "$srcdir"/firmware.files
+}
+
+firmware_initramfs() {
+	pkgdesc="Files to be included in the initramfs"
+
+	install -Dm644 "$srcdir"/30-gpu-firmware.files \
+		"$subpkgdir"/usr/share/mkinitfs/files/30-gpu-firmware.files
+}
+
+openrc() {
+	install_if="$pkgname=$pkgver-r$pkgrel openrc"
+	install="$subpkgname.post-install"
+
+	mkdir -p "$subpkgdir"
+}
+
+sha512sums="SKIP"

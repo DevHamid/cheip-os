@@ -509,7 +509,7 @@ def index(p):
       <h2>{t('Android and Linux apps, from one Store.', 'App Android e Linux, da un solo Store.')}</h2>
       <ul class="facts">
         <li><b>{t('Its own apps', 'Le sue app')}</b><span>{t('Phone, messages, files, music, weather, notes and the rest, written in Rust. They open at once.', 'Telefono, messaggi, file, musica, meteo, note e le altre, scritte in Rust. Si aprono subito.')}</span></li>
-        <li><b>{t('Android apps', 'App Android')}</b><span>{t('Aurora Store, F-Droid, NewPipe, K-9 Mail and more, through Waydroid.', 'Aurora Store, F-Droid, NewPipe, K-9 Mail e altre, tramite Waydroid.')}</span></li>
+        <li><b>{t('Android apps', 'App Android')}</b><span>{t('From F-Droid or from an APK, each one opened by itself with Cheip Bridge. Not every app works yet.', 'Da F-Droid o da un APK, ognuna aperta da sola con Cheip Bridge. Non tutte funzionano ancora.')}</span></li>
         <li><b>{t('Linux apps', 'App Linux')}</b><span>{t('Real desktop apps made for phones: Tuba, Dialect, Console, Chess.', 'Vere app desktop fatte per telefono: Tuba, Dialect, Console, Scacchi.')}</span></li>
       </ul>
     </div>

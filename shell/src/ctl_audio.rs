@@ -21,12 +21,22 @@ struct Track {
     cover: Option<PathBuf>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Station {
     name: String,
     sub: String,
     url: String,
+    /// the logo on the network
+    logo: String,
+    /// the logo on the card, once fetched
     icon: String,
+}
+
+/// The same station, whatever has been fetched of it since
+impl PartialEq for Station {
+    fn eq(&self, o: &Self) -> bool {
+        self.url == o.url && self.name == o.name
+    }
 }
 
 #[derive(Clone)]
@@ -39,7 +49,7 @@ struct Episode {
 #[derive(Clone, PartialEq)]
 enum Now {
     Track(usize),
-    Station(usize),
+    Station(Station),
     Episode(usize),
 }
 
@@ -47,9 +57,17 @@ thread_local! {
     static PLAYER: RefCell<Option<Player>> = const { RefCell::new(None) };
     static TRACKS: RefCell<Vec<Track>> = const { RefCell::new(Vec::new()) };
     static STATIONS: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
+    /// the starred stations, as saved
+    static FAVORITES: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
+    /// what a search found, shown in place of the list while there is one
+    static FOUND: RefCell<Option<Vec<Station>>> = const { RefCell::new(None) };
+    /// counts searches: an answer that comes after a newer one is dropped
+    static ASKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static PODS: RefCell<Vec<Station>> = const { RefCell::new(Vec::new()) };
     static EPISODES: RefCell<Vec<Episode>> = const { RefCell::new(Vec::new()) };
     static NOW: RefCell<Option<Now>> = const { RefCell::new(None) };
+    /// seconds to go back to after the output changed; 0 none
+    static RESUME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static ORDER: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -88,16 +106,42 @@ fn get_text(_url: &str) -> Option<String> {
     None
 }
 
+/// Where the picture of `url` is kept
+fn image_path(url: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut h);
+    cache().join(format!("{:x}.png", h.finish()))
+}
+
+/// The rows of the Radio list: the favourites first, then the other
+/// stations; a search shows only what it found
+fn station_rows() -> Vec<Station> {
+    if let Some(found) = FOUND.with(|f| f.borrow().clone()) {
+        return found;
+    }
+    let found = STATIONS.with(|s| s.borrow().clone());
+    let mut rows = FAVORITES.with(|f| f.borrow().clone());
+    let others: Vec<Station> = found.into_iter().filter(|x| !rows.contains(x)).collect();
+    rows.extend(others);
+    rows
+}
+
+fn set_favorites(saved: &[crate::store::RadioStation]) {
+    let list = saved
+        .iter()
+        .map(|x| Station { name: x.name.clone(), sub: x.sub.clone(), url: x.url.clone(), logo: x.logo.clone(), icon: if x.logo.is_empty() { String::new() } else { image_path(&x.logo).to_string_lossy().to_string() } })
+        .collect();
+    FAVORITES.with(|f| *f.borrow_mut() = list);
+}
+
 /// a picture from the network, kept on the card
 #[cfg(feature = "native")]
 fn fetch_image(url: &str) -> Option<PathBuf> {
     if url.is_empty() {
         return None;
     }
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    url.hash(&mut h);
-    let dst = cache().join(format!("{:x}.png", h.finish()));
+    let dst = image_path(url);
     if dst.exists() {
         return Some(dst);
     }
@@ -125,7 +169,7 @@ fn play_uri(ui: &AppWindow, what: Now, uri: &str, local: Option<&Path>) {
     let ok = PLAYER.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_none() {
-            *p = Player::new(64, |_, _, _| {}).ok();
+            *p = Player::new(64, |_| {}).ok();
         }
         let Some(pl) = p.as_mut() else { return false };
         match local {
@@ -138,6 +182,7 @@ fn play_uri(ui: &AppWindow, what: Now, uri: &str, local: Option<&Path>) {
         return;
     }
     NOW.with(|n| *n.borrow_mut() = Some(what));
+    RESUME.set(0);
     crate::ctl_mpris::own_started();
     let a = ui.global::<Audio>();
     a.set_active(true);
@@ -209,12 +254,12 @@ fn push_now(ui: &AppWindow) {
                 None => (String::new(), String::new(), None, false, "Music".to_string()),
             }
         }),
-        Now::Station(i) => STATIONS.with(|s| {
-            let s = s.borrow();
-            let x = s.get(i).cloned().unwrap_or(Station { name: String::new(), sub: String::new(), url: String::new(), icon: String::new() });
+        Now::Station(x) => {
+            // the logo may have arrived after the station started
+            let x = station_rows().into_iter().find(|y| *y == x && !y.icon.is_empty()).unwrap_or(x);
             let icon = if x.icon.is_empty() { None } else { Some(PathBuf::from(&x.icon)) };
             (x.name, x.sub, icon, true, "Radio".to_string())
-        }),
+        }
         Now::Episode(i) => EPISODES.with(|e| {
             let e = e.borrow();
             let x = e.get(i).cloned().unwrap_or(Episode { title: String::new(), sub: String::new(), url: String::new() });
@@ -230,6 +275,22 @@ fn push_now(ui: &AppWindow) {
     a.set_can_seek(!live);
     a.set_app(if source == "Music" { "music" } else { "radio" }.into());
     a.set_source(source.into());
+}
+
+/// Bluetooth headphones just connected: what this player has moves to them.
+/// A pipeline keeps the output it opened, so it is closed and opened again,
+/// and a song or an episode goes back where it was (see `tick`)
+pub(crate) fn follow_headphones() {
+    let Some(on) = playing() else { return };
+    PLAYER.with(|p| {
+        if let Some(p) = p.borrow_mut().as_mut() {
+            let at = if p.duration() > 0 { p.position() } else { 0 };
+            p.stop();
+            p.set_playing(true);
+            p.set_playing(on);
+            RESUME.set(at);
+        }
+    });
 }
 
 fn tick(ui: &AppWindow) {
@@ -251,6 +312,17 @@ fn tick(ui: &AppWindow) {
     a.set_pos(mmss(pos).into());
     a.set_dur(if dur > 0 { mmss(dur).into() } else { "".into() });
     a.set_secs(dur as i32);
+    // the length is known again once the stream is open: now it can seek
+    if dur > 0 {
+        let at = RESUME.take();
+        if at > 0 {
+            PLAYER.with(|p| {
+                if let Some(p) = p.borrow().as_ref() {
+                    p.seek_fraction(at as f32 / dur as f32);
+                }
+            });
+        }
+    }
     match ev {
         Event::Eos => next(ui, 1),
         Event::Error(e) => {
@@ -261,7 +333,7 @@ fn tick(ui: &AppWindow) {
             });
             a.set_playing(false);
             a.set_buffering(false);
-            controller::toast(ui, &format!("Playback stopped: {}", e.chars().take(60).collect::<String>()));
+            controller::toast(ui, &crate::i18n::trf("Playback stopped: %1", &[&e.chars().take(60).collect::<String>()]));
         }
         Event::None => {}
     }
@@ -321,18 +393,22 @@ fn push_lists(ui: &AppWindow) {
         m.set_tracks(ModelRc::new(VecModel::from(rows)));
     });
     let r = ui.global::<Radio>();
-    let st = |list: &[Station], kind: fn(usize) -> Now| -> Vec<MediaRow> {
+    let st = |list: &[Station], playing: &dyn Fn(&Station) -> bool| -> Vec<MediaRow> {
         list.iter()
             .enumerate()
             .map(|(i, x)| {
                 let p = if x.icon.is_empty() { None } else { Some(PathBuf::from(&x.icon)) };
                 let (art, has) = img(&p);
-                MediaRow { id: i.to_string().into(), title: x.name.clone().into(), sub: x.sub.clone().into(), art, has_art: has, letter: letter(&x.name), playing: now == Some(kind(i)) }
+                MediaRow { id: i.to_string().into(), title: x.name.clone().into(), sub: x.sub.clone().into(), art, has_art: has, letter: letter(&x.name), playing: playing(x) }
             })
             .collect()
     };
-    STATIONS.with(|s| r.set_stations(ModelRc::new(VecModel::from(st(&s.borrow(), Now::Station)))));
-    PODS.with(|s| r.set_pods(ModelRc::new(VecModel::from(st(&s.borrow(), |_| Now::Track(usize::MAX))))));
+    let rows = station_rows();
+    let stars: Vec<bool> = FAVORITES.with(|f| rows.iter().map(|x| f.borrow().contains(x)).collect());
+    r.set_favorites(ModelRc::new(VecModel::from(stars)));
+    r.set_searching(FOUND.with(|f| f.borrow().is_some()));
+    r.set_stations(ModelRc::new(VecModel::from(st(&rows, &|x| matches!(&now, Some(Now::Station(s)) if s == x)))));
+    PODS.with(|s| r.set_pods(ModelRc::new(VecModel::from(st(&s.borrow(), &|_| false)))));
     EPISODES.with(|e| {
         let rows: Vec<MediaRow> = e
             .borrow()
@@ -411,6 +487,9 @@ fn load_stations(query: Option<String>) {
     if let Some(ui) = controller::ui_handle() {
         r(&ui);
     }
+    let asked = ASKED.get() + 1;
+    ASKED.set(asked);
+    let starred: Vec<String> = FAVORITES.with(|f| f.borrow().iter().map(|x| x.logo.clone()).collect());
     crate::bg(move || {
         let url = match &query {
             Some(q) => format!("https://de1.api.radio-browser.info/json/stations/search?name={}&limit=40&hidebroken=true&order=votes&reverse=true", enc(q)),
@@ -423,31 +502,47 @@ fn load_stations(query: Option<String>) {
             .filter_map(|x| {
                 let u = x["url_resolved"].as_str().or_else(|| x["url"].as_str())?.to_string();
                 let tags = x["tags"].as_str().unwrap_or("").split(',').take(3).collect::<Vec<_>>().join(", ");
-                Some(Station { name: x["name"].as_str().unwrap_or("").trim().to_string(), sub: if tags.is_empty() { x["country"].as_str().unwrap_or("").to_string() } else { tags }, url: u, icon: x["favicon"].as_str().unwrap_or("").to_string() })
+                let logo = x["favicon"].as_str().unwrap_or("").to_string();
+                Some(Station { name: x["name"].as_str().unwrap_or("").trim().to_string(), sub: if tags.is_empty() { x["country"].as_str().unwrap_or("").to_string() } else { tags }, url: u, icon: logo.clone(), logo })
             })
             .collect();
         let ok = !list.is_empty();
         let shown = list.clone();
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = controller::ui_handle() else { return };
+            if asked != ASKED.get() {
+                return;
+            }
             let g = ui.global::<Radio>();
             g.set_loading(false);
             if !ok {
                 g.set_error(crate::i18n::tr("No stations found. Check the connection").into());
             }
-            STATIONS.with(|s| *s.borrow_mut() = shown.iter().map(|x| Station { icon: String::new(), ..x.clone() }).collect());
+            let list = shown.iter().map(|x| Station { icon: String::new(), ..x.clone() }).collect();
+            if query.is_some() {
+                FOUND.with(|f| *f.borrow_mut() = Some(list));
+            } else {
+                STATIONS.with(|s| *s.borrow_mut() = list);
+                FOUND.with(|f| *f.borrow_mut() = None);
+            }
             push_lists(&ui);
         });
+        // the favourites' logos again, if the cache lost them
+        if ok {
+            for u in &starred {
+                let _ = fetch_image(u);
+            }
+        }
         // their logos, one by one
         for (i, s) in list.iter().enumerate() {
             if let Some(p) = fetch_image(&s.icon) {
                 let p = p.to_string_lossy().to_string();
+                let url = s.url.clone();
                 let _ = slint::invoke_from_event_loop(move || {
-                    STATIONS.with(|st| {
-                        if let Some(x) = st.borrow_mut().get_mut(i) {
-                            x.icon = p;
-                        }
-                    });
+                    // in the list or in what a search found
+                    let set = |list: &mut Vec<Station>| list.iter_mut().filter(|x| x.url == url).for_each(|x| x.icon = p.clone());
+                    STATIONS.with(|st| set(&mut st.borrow_mut()));
+                    FOUND.with(|f| f.borrow_mut().iter_mut().for_each(set));
                     if i % 6 == 5 {
                         if let Some(ui) = controller::ui_handle() {
                             push_lists(&ui);
@@ -488,6 +583,7 @@ fn load_pods(query: Option<String>) {
                     name: x["collectionName"].as_str()?.to_string(),
                     sub: x["artistName"].as_str().unwrap_or("").to_string(),
                     url: x["feedUrl"].as_str()?.to_string(),
+                    logo: String::new(),
                     icon: fetch_image(x["artworkUrl100"].as_str().unwrap_or("")).map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
                 })
             })
@@ -647,12 +743,27 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         }
     });
     let r = ui.global::<Radio>();
+    set_favorites(&st.borrow().store.data.radio_favorites);
+    let shared = st.clone();
+    r.on_toggle_favorite(move |i| {
+        let Some(ui) = controller::ui_handle() else { return };
+        let Some(x) = station_rows().get(i as usize).cloned() else { return };
+        {
+            let mut s = shared.borrow_mut();
+            s.store.toggle_radio_favorite(crate::store::RadioStation { name: x.name, sub: x.sub, url: x.url, logo: x.logo });
+            s.store.save();
+            set_favorites(&s.store.data.radio_favorites);
+        }
+        push_lists(&ui);
+    });
     r.on_load(|| {
         let Some(ui) = controller::ui_handle() else { return };
         let tab = ui.global::<Radio>().get_tab();
         // an error belongs to the tab it came from
         ui.global::<Radio>().set_error("".into());
         if tab == 0 && STATIONS.with(|s| s.borrow().is_empty()) {
+            // the favourites are there before the list comes, or without it
+            push_lists(&ui);
             load_stations(None);
         }
         if tab == 1 && PODS.with(|s| s.borrow().is_empty()) {
@@ -664,6 +775,16 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let q = q.trim().to_string();
         let q = (!q.is_empty()).then_some(q);
         if ui.global::<Radio>().get_tab() == 0 {
+            // an empty search: back to the list already there
+            if q.is_none() && STATIONS.with(|s| !s.borrow().is_empty()) {
+                ASKED.set(ASKED.get() + 1);
+                FOUND.with(|f| *f.borrow_mut() = None);
+                let g = ui.global::<Radio>();
+                g.set_loading(false);
+                g.set_error("".into());
+                push_lists(&ui);
+                return;
+            }
             load_stations(q);
         } else {
             load_pods(q);
@@ -671,8 +792,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     });
     r.on_play_station(|i| {
         let Some(ui) = controller::ui_handle() else { return };
-        let Some(s) = STATIONS.with(|s| s.borrow().get(i as usize).cloned()) else { return };
-        play_uri(&ui, Now::Station(i as usize), &s.url, None);
+        let Some(s) = station_rows().get(i as usize).cloned() else { return };
+        play_uri(&ui, Now::Station(s.clone()), &s.url, None);
     });
     r.on_open_pod(|i| open_pod(i as usize));
     r.on_play_episode(|i| {
@@ -696,7 +817,7 @@ pub fn preview(ui: &AppWindow) {
     let t = |a: &str, b: &str, s: u64| Track { path: PathBuf::from(a), title: a.into(), artist: b.into(), secs: s, cover: None };
     TRACKS.with(|x| *x.borrow_mut() = vec![t("Blue Hour", "Lena Moro", 214), t("Lago Maggiore", "Ticino Sound", 187), t("Nightstand", "Cheip Trio", 241), t("Seven Thirty-Five", "Lumia Beats", 198), t("Old Phones, New Tricks", "Second Dream", 222)]);
     ORDER.with(|o| *o.borrow_mut() = (0..5).collect());
-    let s = |n: &str, d: &str| Station { name: n.into(), sub: d.into(), url: String::new(), icon: String::new() };
+    let s = |n: &str, d: &str| Station { name: n.into(), sub: d.into(), ..Default::default() };
     STATIONS.with(|x| *x.borrow_mut() = vec![s("BBC World Service", "news, talk"), s("Radio Paradise", "eclectic, rock"), s("FIP", "jazz, groove"), s("KEXP", "indie, alternative"), s("SomaFM Groove Salad", "ambient, chill")]);
     NOW.with(|n| *n.borrow_mut() = Some(Now::Track(2)));
     crate::ctl_mpris::own_started();

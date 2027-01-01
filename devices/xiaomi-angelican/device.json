@@ -1,0 +1,38 @@
+{
+  "name": "Xiaomi Redmi 9C NFC (M2006C3MNG)",
+  "codename": "xiaomi-angelican",
+  "arch": "aarch64",
+  "chip": "MediaTek Helio G35 (MT6765G)",
+  "ram": "2/3/4 GB",
+  "pmos_device": "xiaomi-angelican",
+  "status": "port",
+  "maintainer": "vicentolabs",
+  "works": [
+    "display",
+    "touch",
+    "usb",
+    "wifi",
+    "bluetooth"
+  ],
+  "missing": [
+    "gpu",
+    "storage",
+    "modem",
+    "calls",
+    "sms",
+    "mobile-data",
+    "camera",
+    "microphone",
+    "audio",
+    "sensors",
+    "rotation",
+    "suspend",
+    "charging",
+    "battery",
+    "fingerprint",
+    "waydroid"
+  ],
+  "install": "fastboot",
+  "soc": "MediaTek Helio G35 (MT6765G)",
+  "notes": "Cheip OS boots on the phone since v35 (2026-12-31); v37 (2026-12-31, kernel 7.4.0-rc7-mt6765 #1-postmarketOS built 13:04:09 UTC) is the current image: boot-cheip.img 67 108 864 B, sha256 967f8fbab9f22d8564c05a343bde4eff0215df0600cfb489e03a229b7cb74f56, flashed to boot; rootfs xiaomi-angelican.img 2 014 314 496 B, sha256 84b286b3e0f7449fee669aa3b61ed3e3b087f8f2cbbfb1690065c5e353ede402, flashed to userdata (boot.img repacked by build.sh with the stock AVB tail and os_version, watchdog.handle_boot_enabled=1 appended, padded to 64 MiB). It reaches the Cheip UI menu on the mainline 7.4 kernel. Display: Chipone ICNL9911C panel via mediatek-drm (720x1600). Touch: Chipone TDDI on SPI3, /dev/input/event2, IRQ 15; the stock firmware chipone-tddi-truly.bin (62 012 B, sha256 d0452b9b15dce423dc7b557d396d68848b7726ce9ecd802f13deb057f94ec86c) is embedded in vmlinuz as chipone_firmware.bin through CONFIG_EXTRA_FIRMWARE, so the initramfs probe loads firmware 0231 and prints Start device successfully at 5.84 s before rootfs mount (rootfs at 6.65 s); touch works at cold boot with no rebind service. USB: composite gadget (1d6b:0104, ACM serial + NCM), SSH at 172.16.42.1; ping answered 16 s and SSH 20 s after the v37 reboot (uptime 19.0 s). Wi-Fi and Bluetooth were tested on the phone and work. Shell: Slint software renderer (SLINT_BACKEND=linuxkms-software, CHEIP_RENDERER=software, scale 2.0); the kernel powervr driver loads rogue_22.87.104.18_v1.fw and exposes renderD129, but Mesa pvr (26.3.3 and current main) has no entry for BVNC 22.87.104.18 (pvr_device_info_init returns -ENODEV), so the GPU is unsupported upstream. CPU governor: angelican-cpu-governor runs in the default runlevel and sets performance on cpu0-7. zram: CONFIG_ZSMALLOC=y and CONFIG_ZRAM=y are built in; cheip-shell sets up /dev/zram0 (1 048 572 KiB, priority 100, lzo-rle) at boot and /proc/swaps lists it (postmarketos-zram-swap was stopped because its zramstart asks for zstd, which the built-in zram does not offer; 0.1-r3 removes it from the default runlevel). Services: modemmanager and polkit are D-Bus activated on demand and no longer start from the OpenRC default runlevel; rc-status --all shows no failed service. user.cheip shows stopped after an SSH login (XDG_RUNTIME_DIR unset; SSH-session artifact). pkg/cheip-device-xiaomi-angelican 0.1-r3 removes postmarketos-zram-swap from the default runlevel (0.1-r2 added a .post-upgrade script because apk-tools 3 does not run .post-install on upgrades). Earlier image v36: boot-cheip.img sha256 91abe0d6abab638ce2b9b8dfc3f8ddbae8eb12ac806f84c2ffbd021f2080973f, rootfs sha256 0a3b2e8535d87517a6e14bf488b981d1ca33daa9fdf234ae7e8836c5e66c0604. Earlier image v35: rootfs sha256 f2119f897db0bf90f52e2b3359dde0e809706c2edf479e153bce588ac5f7d035, boot-cheip-normal2.img sha256 7042bc4ace2ae02be8261fe98373e54e5aafc2b68b9402f50cfadb672420b19e. Earlier mainline test image bring-up v15 to v34 (kernel, panel, touch, Wi-Fi/BT, sensors, camera registration) is recorded in PROGRESS.md and mainline/README.md. Pending: GPU userspace, boot time/performance and the missing subsystems (gpu, storage, modem, calls, sms, mobile-data, camera, microphone, audio, sensors, rotation, suspend, charging, battery, fingerprint, waydroid)."
+}

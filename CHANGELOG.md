@@ -2,6 +2,29 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.49
+- Android apps the new way: Cheip Bridge opens each one by itself, on the whole screen, with the phone's own Back. Install from the Store or from an APK in Files, remove from the home like any other app
+- What Android apps need is downloaded with the first one. Apps made for Google's services may not work, and the first start of each app takes about half a minute
+- F-Droid and Aurora Store put the apps they install on the home. Instagram Lite (from Google Play, through Aurora Store) is in the Store, and on 64-bit phones WhatsApp (from its own site)
+- Waydroid, the second Android system, is gone. Its apps and their data do not move over: what it left on the phone can be removed in Settings > Android apps
+- Lumia 830: Wi-Fi, microphones, sound in calls, light and distance sensor, and a modem that starts by itself with SIM and LTE. The cameras work with the build in its own folder
+- Lumia 735 and its family: two switches to try, SIM, calls and mobile data (Settings > Network) and Deep sleep (Settings > System). Both off until you turn them on
+- Lumias: the brightness slider sets the whole backlight, and the battery current is the real one
+- The screen comes on for a call, for new messages and for missed calls
+- Phone: the call screen closes in time. Messages: a received text is stored once. The signal comes back after flight mode
+- An app that starts to play pauses the one that was playing, and music moves to headphones that connect
+- A video goes on in a small window when you leave its app
+- Files: send and receive with Bluetooth, and a video uses the phone's video chip where there is one
+- Reduce animations (Settings > Accessibility) makes every movement take half the time. Before it took some of them away
+- Battery: stop charging at 80, 85, 90 or 95 percent, on phones whose charger can (Settings > Battery)
+- A tablet turns upside down too. Maps no longer closes when a new way is found while driving
+- Bluetooth: headphones pair and connect sooner, half the slider is half their volume, and the Browser plays on them too
+- A black style with the wallpaper's colours (Settings > Wallpaper & home)
+- Maps: labels in the phone's language, and the position no longer gets lost between two apps. Radio: favourite stations
+- Mouse: the right button goes back, a click wakes the screen
+- Notifications and pop-ups in the phone's language. New: Indonesian
+- New ports in testing: Lumia 950 XL, Lumia 640 XL, Redmi 5A, Redmi Note 8 Pro, Redmi 9C NFC, OnePlus 5T. Redmi 4A: Wi-Fi and GPS. Galaxy S8: a third of the power with the screen off
+
 ## 0.6.48
 - Quick settings grow down from under the status bar, which stays in its place: no second bar, no black panel, a round lower edge and the wallpaper's own colours
 - Apps open out of their icon and close back into it, slower and smoother; pages and sheets move at the same pace

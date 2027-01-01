@@ -311,13 +311,14 @@ mod imp {
         }
     }
 
-    /// Screen rotation (0, 90, 270, clockwise like the display's) from the
-    /// proxy's orientation; upside down stays upright, like Android. Right
+    /// Screen rotation (0, 90, 180, 270, clockwise like the display's) from the
+    /// proxy's orientation; upside down stays upright on a phone, like Android. Right
     /// side up is the phone turned counter-clockwise: the picture turns
     /// clockwise to stay upright.
-    pub fn rotation(o: &str) -> Option<u32> {
+    pub fn rotation(o: &str, tablet: bool) -> Option<u32> {
         match o {
-            "normal" | "bottom-up" => Some(0),
+            "normal" => Some(0),
+            "bottom-up" => Some(if tablet { 180 } else { 0 }),
             "right-up" => Some(90),
             "left-up" => Some(270),
             _ => None,

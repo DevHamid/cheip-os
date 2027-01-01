@@ -7,7 +7,9 @@ grep -qaE 'qcom,msm8(2|9)26' /proc/device-tree/compatible 2>/dev/null || exit 0
 FW=/lib/firmware/qcom/msm8926/microsoft/superman
 NV=/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
 LOG=/var/log/cheip-firmware.txt
-exec >"$LOG" 2>&1
+# appending, or lines written with >> "$LOG" from the background are lost
+: > "$LOG"
+exec >>"$LOG" 2>&1
 # Temporary files in a private directory: fixed names in /tmp could be
 # planted as symlinks by any user and root would write through them
 # (security report, 11/12)
@@ -17,7 +19,7 @@ trap 'rm -rf "$TMPD"' EXIT
 # Parts switched off on purpose, to test the others on a phone where
 # something fails (#144): words in cheip-off.txt on the boot partition, in
 # /var/lib/cheip/off, or cheip.off=wifi,sound on the kernel command line.
-# Words: wifi, sound, modem
+# Words: wifi, sound, modem, radio (the modem starts in flight mode, for its GPS)
 OFF=" $(cat /boot/cheip-off.txt /var/lib/cheip/off 2>/dev/null | tr ',\n' '  ') $(tr ' ' '\n' < /proc/cmdline | sed -n 's/^cheip\.off=//p' | tr ',' ' ') "
 off() { case "$OFF" in *" $1 "*) return 0 ;; esac; return 1; }
 # One line per part at the end of the log: what started, what not and why
@@ -225,51 +227,68 @@ elf_u32() { od -A n -t u4 -j "$2" -N 4 "$1" | tr -d ' '; }
 elf_u16() { od -A n -t u2 -j "$2" -N 2 "$1" | tr -d ' '; }
 # Modem (MSS): only once switched on (/var/lib/cheip/modem-on, still being
 # brought up). Windows keeps the MBA as qcdsp1v28926.mbn and the modem as
-# qcdsp28926.mbn (one ELF, 50 MB) in MainOS\Windows\System32
-if ! off modem && [ -e /var/lib/cheip/modem-on ] && { [ ! -s "$FW/mba.b00" ] || [ ! -s "$FW/modem.mbn" ]; }; then
+# qcdsp28926.mbn in MainOS\Windows\System32, encrypted for this phone:
+# cheip-modem-firmware makes them ready, one encrypted file per start
+modem_files() {
+	/usr/libexec/cheip/cheip-modem-firmware "" "$FW" >/dev/null 2>&1 && return 0
 	modprobe ntfs3 2>/dev/null
-	mkdir -p /mnt/wp
+	mkdir -p /mnt/wp "$FW"
 	DEV=$(partdev MainOS)
-	if [ -n "$DEV" ] && { mount -o ro "$DEV" /mnt/wp 2>/dev/null || mount -t ntfs3 -o ro "$DEV" /mnt/wp; }; then
-		mba=$(find /mnt/wp/Windows -maxdepth 2 -iname 'qcdsp1v28926.mbn' 2>/dev/null | head -n 1)
-		mpss=$(find /mnt/wp/Windows -maxdepth 2 -iname 'qcdsp28926.mbn' 2>/dev/null | head -n 1)
-		# the kernel wants the MBA code alone (mba.b00), loaded where it is
-		# linked (0x0fe00000): Windows' file is an ELF with one segment
-		if [ -n "$mba" ]; then
-			phoff=$(elf_u32 "$mba" 28); off=$(elf_u32 "$mba" $((phoff + 4))); fs=$(elf_u32 "$mba" $((phoff + 16)))
-			tail -c +$((off + 1)) "$mba" | head -c "$fs" > "$FW/mba.b00"
-			echo "modem: MBA extracted ($(stat -c %s "$FW/mba.b00") of $fs bytes)" >> "$LOG"
-		fi
-		[ -n "$mpss" ] && cp "$mpss" "$FW/modem.mbn" && echo "modem: firmware copied ($(stat -c %s "$FW/modem.mbn") bytes)" >> "$LOG"
-		umount /mnt/wp
-	fi
-fi
-# The modem keeps its settings (IMEI, calibration, network) in MODEM_FS1/2,
-# FSG and FSC, served by rmtfs: copied once before Linux ever writes them
-if ! off modem && [ -e /var/lib/cheip/modem-on ] && [ -s "$FW/mba.b00" ] && [ -s "$FW/modem.mbn" ]; then
+	[ -n "$DEV" ] && { mount -o ro "$DEV" /mnt/wp 2>/dev/null || mount -t ntfs3 -o ro "$DEV" /mnt/wp; } || { echo "modem: MainOS not mounted"; part modem "not started: no Windows partition"; return 1; }
+	out=$(/usr/libexec/cheip/cheip-modem-firmware /mnt/wp/Windows "$FW" 2>&1); r=$?
+	umount /mnt/wp
+	echo "$out" | sed 's/^/modem firmware: /'
+	case $r in
+		0) return 0 ;;
+		3) part modem "restart the phone once more: its firmware is decrypted one file per start" ;;
+		*) part modem "not started: $(echo "$out" | tail -n 1)" ;;
+	esac
+	return 1
+}
+if ! off modem && [ -e /var/lib/cheip/modem-on ] && modem_files; then
+	# The modem keeps its settings (IMEI, calibration, network) in MODEM_FS1/2,
+	# FSG and FSC, served by rmtfs: copied once before Linux ever writes them
 	B=/var/lib/cheip/modem-backup
 	if [ ! -s "$B/MODEM_FSG.img" ]; then
-		mkdir -p "$B"
+		mkdir -p "$B"; chmod 700 "$B"
 		for p in MODEM_FS1 MODEM_FS2 MODEM_FSG MODEM_FSC; do
 			d=$(partdev "$p"); [ -n "$d" ] && dd if="$d" of="$B/$p.img" bs=64k 2>/dev/null
 		done
 		echo "modem: EFS partitions backed up in $B ($(du -sh "$B" | cut -f1))" >> "$LOG"
 	fi
-	# rmtfs serves the partitions and starts the modem itself (-r) once it
+	# A phone that went down twice while its modem started leaves it off
+	T=/var/lib/cheip/modem-starting
+	n=$(cat "$T" 2>/dev/null); n=${n:-0}
+	# rmtfs serves the partitions and starts the modem itself (-s) once it
 	# answers; ModemManager then finds it on the QMI port (rpmsg)
-	if command -v rmtfs >/dev/null 2>&1; then
+	if [ "$n" -ge 2 ]; then
+		part modem "off: the phone went down twice while it started (remove $T to try again)"
+	elif command -v rmtfs >/dev/null 2>&1; then
+		echo $((n + 1)) > "$T"; sync
 		modprobe qrtr-smd 2>/dev/null; modprobe qcom_bam_dmux 2>/dev/null; modprobe rpmsg_wwan_ctrl 2>/dev/null
 		udevadm trigger --subsystem-match=block --action=add 2>/dev/null; udevadm settle -t 5 2>/dev/null
 		ls -l /dev/disk/by-partlabel/ | grep -E "modemst|fsg|fsc" >> "$LOG"
 		rc-service rmtfs start >> "$LOG" 2>&1 || { rmtfs -r -P -s >> /var/log/rmtfs.txt 2>&1 & }
-		( sleep 30
+		( # The SIM: Nokia's firmware waits for the phone to use it. With
+		  # "radio" switched off (no SIM, the modem only for its GPS) the
+		  # modem stays in flight mode
+		  timeout 90 /usr/libexec/cheip/cheip-sim-start $(off radio && echo --radio-off)
+		  # ModemManager looked before the SIM was ready and gave up on it:
+		  # ended, it comes back by itself (D-Bus) and looks again
+		  if mmcli -m any 2>/dev/null | grep -q sim-missing; then
+			pkill -x ModemManager; sleep 1; rc-service -q modemmanager start; mmcli -L >/dev/null
+		  fi
+		  sleep 30
+		  rm -f "$T"
 		  echo "== modem"
 		  for r in /sys/class/remoteproc/remoteproc*; do echo "remoteproc $(cat "$r/name"): $(cat "$r/state")"; done
 		  dmesg | grep -iE "fc880000|mss|modem|q6v5|rmtfs|bam-dmux|bam_dmux|wwan|qrtr" | tail -n 30
 		  ls /dev/wwan* 2>/dev/null; ip -o link | cut -d: -f2 | tr '\n' ' '; echo
-		  mmcli -L 2>&1 ) >> "$LOG" 2>&1 &
+		  mmcli -L 2>&1
+		  if [ -c /dev/wwan0qmi0 ]; then part modem "runs$(off radio && echo ", radio off on purpose")"; else part modem "did not start (see modem above)"; fi ) >> "$LOG" 2>&1 &
 	else
 		echo "modem: rmtfs not installed" >> "$LOG"
+		part modem "not started: rmtfs not installed"
 	fi
 fi
 sleep 15

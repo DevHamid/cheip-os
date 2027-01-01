@@ -8,7 +8,7 @@ pkgdesc="Shell di Cheip OS: home, controlli, app di sistema, OTA"
 url="https://cheipstudio.org"
 arch="armv7 aarch64 x86 x86_64"
 license="GPL-3.0-or-later"
-depends="dtc python3 postmarketos-bootsplash libstdc++ umtprd cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli iw gnome-keyring util-linux-misc modemmanager rmtfs rmtfs-openrc mobile-broadband-provider-info bluez alsa-utils bluez-alsa bluez-alsa-openrc bluez-alsa-utils alsa-ucm-conf
+depends="dtc python3 postmarketos-bootsplash libstdc++ umtprd cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli iw gnome-keyring util-linux-misc modemmanager rmtfs rmtfs-openrc mobile-broadband-provider-info bluez bluez-obexd alsa-utils bluez-alsa bluez-alsa-openrc bluez-alsa-utils alsa-ucm-conf
 	gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav mupdf-tools yt-dlp nodejs espeak-ng qmi-utils"
 makedepends="linux-firmware-qcom gcc musl-dev cargo eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev libseat-dev
 	gstreamer-dev gst-plugins-base-dev"
@@ -82,10 +82,12 @@ package() {
 	install -Dm644 system/portal/cheip.portal "$pkgdir"/usr/share/xdg-desktop-portal/portals/cheip.portal
 	install -Dm644 system/portal/cheip-portals.conf "$pkgdir"/usr/share/xdg-desktop-portal/cheip-portals.conf
 	install -Dm644 system/portal/org.freedesktop.impl.portal.desktop.cheip.service "$pkgdir"/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.cheip.service
-	install -Dm755 system/cheip-preinstall "$pkgdir"/usr/libexec/cheip/cheip-preinstall
+	for l in system/bridge/*.list; do [ -f "$l" ] && install -Dm644 "$l" "$pkgdir"/usr/share/cheip/bridge/"$(basename "$l")"; done
 	install -Dm755 system/cheip-shell.initd "$pkgdir"/etc/init.d/cheip-shell
 	install -Dm755 system/cheip-bootcheck "$pkgdir"/etc/init.d/cheip-bootcheck
 	install -Dm755 system/cheip-firmware "$pkgdir"/usr/libexec/cheip/cheip-firmware
+	install -Dm755 system/cheip-modem-firmware "$pkgdir"/usr/libexec/cheip/cheip-modem-firmware
+	install -Dm755 system/cheip-sim-start "$pkgdir"/usr/libexec/cheip/cheip-sim-start
 	# WCN3620 WLAN NV (linux-firmware qcom/apq8016/WCNSS_qcom_wlan_nv_sbc.bin)
 	install -Dm644 firmware/WCNSS_qcom_wlan_nv_wcn3620.bin "$pkgdir"/usr/share/cheip/wlan/WCNSS_qcom_wlan_nv.bin
 	install -Dm755 system/cheip-firmware.initd "$pkgdir"/etc/init.d/cheip-firmware

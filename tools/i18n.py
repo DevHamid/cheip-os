@@ -117,7 +117,7 @@ def rust_strings(seen):
                     continue
                 seen.setdefault(t, []).append("%s:%d" % (os.path.relpath(f, ROOT), line))
         # toasts, quick setting tiles, system app names, device-word titles
-        for rx in (r'toast(?:_any)?\([^,()]*,?\s*"((?:[^"\\]|\\.)*)"', r'label: "((?:[^"\\]|\\.)*)", on:', r'^\s*\("[a-z0-9]+", "([A-Z][^"]*)", (?:true|false)\),', r'dev_text\("((?:[^"\\]|\\.)*)"\)'):
+        for rx in (r'toast(?:_any)?\([^,()"]*,?\s*"((?:[^"\\]|\\.)*)"', r'label: "((?:[^"\\]|\\.)*)", on:', r'^\s*\("[a-z0-9]+", "([A-Z][^"]*)", (?:true|false)\),', r'dev_text\("((?:[^"\\]|\\.)*)"\)'):
             for m in re.finditer(rx, src, re.M):
                 t = m.group(1)
                 if visible(t) and "{" not in t and "\n" not in t and ");" not in t:
@@ -130,12 +130,11 @@ def rust_strings(seen):
 # Words the Rust code picks from tables (dates, the weather): always in the template
 FIXED = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
          "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
-         # Settings: storage kinds, choices, states of Android and readings
-         "Android apps", "Linux apps", "Photos and videos", "Music", "Documents", "Downloads", "Android system", "System", "All apps", "Erase all data",
+         # Settings: storage kinds, choices and readings
+         "Android apps", "Linux apps", "Photos and videos", "Music", "Documents", "Downloads", "System", "All apps", "Erase all data",
          "Show all notifications", "Don't show notifications", "None", "Off", "On", "4 columns, rows that fit", "4 x 4 (columns x rows)", "2 columns, big icons",
          "As many columns as fit", "7 columns", "6 columns", "5 columns", "4 columns", "3 columns", "Sunset to sunrise",
-         "Waydroid not installed", "About 600 MB over Wi-Fi, downloaded once", "About 1.1 GB over Wi-Fi, downloaded once", "Running. It suspends after 2 minutes with no Android apps",
-         "Suspended. It starts by itself when you open an Android app", "Setting up Android…", "Not reported", "Not reported by the driver",
+         "Not reported", "Not reported by the driver",
          "System and updates", "Updates of Cheip OS, Android", "App updates",
          "In", "nothing", "Once", "Every day", "Weekdays", "Weekends", "Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Fog", "Drizzle", "Rain", "Heavy rain", "Snow", "Showers", "Heavy showers", "Snow showers", "Thunderstorm"]
 

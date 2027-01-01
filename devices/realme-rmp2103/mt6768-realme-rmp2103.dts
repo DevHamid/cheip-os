@@ -235,15 +235,48 @@
 	};
 };
 
-/* Speaker amplifiers: four addresses each for the aw881xx and aw883xx families.
- * Only one pair is fitted on any given unit. TODO: find out which. */
+/* E121c: amplificadores de altavoz. Android enlaza aw881xx_smartpa en
+ * i2c6 0x34..0x37 (4 amps, TDM de 4 canales, reset compartido GPIO13).
+ * Se prueban con el driver mainline aw88166; el probe lee el chip ID y
+ * dice si el chip real es aw88166 (0x2066) u otro. */
 &i2c6 {
 	status = "okay";
 
-	speaker-amp@34 {
-		compatible = "awinic,aw881xx";		/* TODO: map to aw88261/aw88399 */
+	amp0: speaker-amp@34 {
+		compatible = "awinic,aw88166";
 		reg = <0x34>;
-		status = "disabled";
+		status = "okay";
+		reset-gpios = <&pio 13 GPIO_ACTIVE_LOW>;
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <0>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	amp1: speaker-amp@35 {
+		compatible = "awinic,aw88166";
+		reg = <0x35>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <1>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	amp2: speaker-amp@36 {
+		compatible = "awinic,aw88166";
+		reg = <0x36>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <2>;
+		firmware-name = "aw881xx_acf.bin";
+	};
+
+	amp3: speaker-amp@37 {
+		compatible = "awinic,aw88166";
+		reg = <0x37>;
+		status = "okay";
+		#sound-dai-cells = <0>;
+		awinic,audio-channel = <3>;
+		firmware-name = "aw881xx_acf.bin";
 	};
 };
 
@@ -278,6 +311,7 @@
 
 		port {
 			hi846_out: endpoint {
+				remote-endpoint = <&seninf_in0_ep>;
 				clock-lanes = <0>;
 				data-lanes = <1 2 3 4>;
 				link-frequencies = /bits/ 64 <80000000 200000000>;
@@ -308,12 +342,49 @@
 
 		port {
 			gc08a3_out: endpoint {
+				remote-endpoint = <&seninf_in1_ep>;
 				clock-lanes = <0>;
 				data-lanes = <1 2 3 4>;
 				link-frequencies = /bits/ 64 <336000000 207000000>;
 			};
 		};
 	};
+};
+
+/* E120: seninf inputs. cam0 -> CSI0 (port 0), cam1 -> CSI1 (port 1).
+ * The seninf side describes the MediaTek physical lane map (clock on
+ * lane 2, data on 1/3/0/4 -> MIPI_RX_CON24 = 0xc9); the sensors keep
+ * their own logical lanes.
+ */
+&seninf_in0_ep {
+	remote-endpoint = <&hi846_out>;
+	clock-lanes = <2>;
+	data-lanes = <1 3 0 4>;
+};
+
+&seninf_in1_ep {
+	remote-endpoint = <&gc08a3_out>;
+	clock-lanes = <2>;
+	data-lanes = <1 3 0 4>;
+};
+
+/* E120c: seninf outputs. port@4 (MUX0) -> CAM2 -> camsv0 and
+ * port@5 (MUX1) -> CAM3 -> camsv1; the routing is in TOP_CAM_MUX_CTRL.
+ */
+&seninf_out0_ep {
+	remote-endpoint = <&camsv0_in_ep>;
+};
+
+&seninf_out1_ep {
+	remote-endpoint = <&camsv1_in_ep>;
+};
+
+&camsv0_in_ep {
+	remote-endpoint = <&seninf_out0_ep>;
+};
+
+&camsv1_in_ep {
+	remote-endpoint = <&seninf_out1_ep>;
 };
 
 /* eMMC, taken from the realme C3 board with the same SoC and PMIC. */
@@ -343,6 +414,126 @@
  * ("Cannot find pinctrl"). El DTB de fabrica usa los mismos grupos
  * msdc0@default / msdc0@hs400 / msdc0@hs200. */
 &pio {
+	aud_clk_miso_off: aud-clk-miso-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_GPIO140>,
+				 <PINMUX_GPIO141__FUNC_GPIO141>;
+		};
+	};
+
+	aud_clk_miso_on: aud-clk-miso-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_AUD_CLK_MISO>,
+				 <PINMUX_GPIO141__FUNC_AUD_SYNC_MISO>;
+			input-schmitt-enable;
+		};
+	};
+
+	aud_clk_mosi_off: aud-clk-mosi-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_GPIO136>,
+				 <PINMUX_GPIO137__FUNC_GPIO137>;
+		};
+	};
+
+	aud_clk_mosi_on: aud-clk-mosi-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_AUD_CLK_MOSI>,
+				 <PINMUX_GPIO137__FUNC_AUD_SYNC_MOSI>;
+			input-schmitt-enable;
+		};
+	};
+
+	aud_dat_miso_off: aud-dat-miso-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_GPIO140>,
+				 <PINMUX_GPIO141__FUNC_GPIO141>,
+				 <PINMUX_GPIO142__FUNC_GPIO142>,
+				 <PINMUX_GPIO143__FUNC_GPIO143>;
+			input-enable;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	aud_dat_miso_on: aud-dat-miso-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO140__FUNC_AUD_CLK_MISO>,
+				 <PINMUX_GPIO141__FUNC_AUD_SYNC_MISO>,
+				 <PINMUX_GPIO142__FUNC_AUD_DAT_MISO0>,
+				 <PINMUX_GPIO143__FUNC_AUD_DAT_MISO1>;
+			input-schmitt-enable;
+		};
+	};
+
+	aud_dat_mosi_off: aud-dat-mosi-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_GPIO136>,
+				 <PINMUX_GPIO137__FUNC_GPIO137>,
+				 <PINMUX_GPIO138__FUNC_GPIO138>;
+			input-enable;
+			slew-rate = <0>;
+			bias-disable;
+		};
+
+		pins-cmd3-dat {
+			pinmux = <PINMUX_GPIO139__FUNC_GPIO139>;
+			input-enable;
+			slew-rate = <0>;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_mosi_on: aud-dat-mosi-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO136__FUNC_AUD_CLK_MOSI>,
+				 <PINMUX_GPIO137__FUNC_AUD_SYNC_MOSI>,
+				 <PINMUX_GPIO138__FUNC_AUD_DAT_MOSI0>,
+				 <PINMUX_GPIO139__FUNC_AUD_DAT_MOSI1>;
+			input-schmitt-enable;
+		};
+	};
+
+	aud_gpio_i2s0_off: aud-gpio-i2s0-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO40__FUNC_GPIO40>;
+		};
+	};
+
+	aud_gpio_i2s0_on: aud-gpio-i2s0-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO40__FUNC_I2S0_DI>;
+		};
+	};
+
+	aud_gpio_i2s1_off: aud-gpio-i2s1-off-pins {
+	};
+
+	aud_gpio_i2s1_on: aud-gpio-i2s1-on-pins {
+	};
+
+	aud_gpio_i2s2_off: aud-gpio-i2s2-off-pins {
+	};
+
+	aud_gpio_i2s2_on: aud-gpio-i2s2-on-pins {
+	};
+
+	aud_gpio_i2s3_off: aud-gpio-i2s3-off-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO36__FUNC_GPIO36>,
+				 <PINMUX_GPIO37__FUNC_GPIO37>,
+				 <PINMUX_GPIO38__FUNC_GPIO38>;
+		};
+	};
+
+	aud_gpio_i2s3_on: aud-gpio-i2s3-on-pins {
+		pins-bus {
+			pinmux = <PINMUX_GPIO36__FUNC_I2S3_BCK>,
+				 <PINMUX_GPIO37__FUNC_I2S3_LRCK>,
+				 <PINMUX_GPIO38__FUNC_I2S3_DO>;
+		};
+	};
+
 	mmc0_default_pins: mmc0-default-pins {
 		pins-clk {
 			pinmux = <PINMUX_GPIO124__FUNC_MSDC0_CLK>;
@@ -628,9 +819,59 @@
 	interrupts-extended = <&pio 144 IRQ_TYPE_LEVEL_HIGH>;
 };
 
-/* Codec de audio mt6358: no se usa aun, desactivado. */
+/* E121b: audio basico. AFE de MT6768 + codec mt6358, soundcard del
+ * machine driver mt6768-mt6358. Los cuatro amplificadores aw881xx de
+ * i2c6 0x34..0x37 van en el enlace I2S3 (playback) con el DAI
+ * aw88166-aif. Los pines de audio son los del SoC: I2S3 en GPIO36
+ * (BCK), 37 (LRCK) y 38 (DO); aud_clk/dat mosi en GPIO136..139. */
+&afe {
+	pinctrl-0 = <&aud_clk_mosi_off>;
+	pinctrl-1 = <&aud_clk_mosi_on>;
+	pinctrl-2 = <&aud_clk_miso_off>;
+	pinctrl-3 = <&aud_clk_miso_on>;
+	pinctrl-4 = <&aud_dat_mosi_off>;
+	pinctrl-5 = <&aud_dat_mosi_on>;
+	pinctrl-6 = <&aud_dat_miso_off>;
+	pinctrl-7 = <&aud_dat_miso_on>;
+	pinctrl-8 = <&aud_gpio_i2s0_off>;
+	pinctrl-9 = <&aud_gpio_i2s0_on>;
+	pinctrl-10 = <&aud_gpio_i2s1_off>;
+	pinctrl-11 = <&aud_gpio_i2s1_on>;
+	pinctrl-12 = <&aud_gpio_i2s2_off>;
+	pinctrl-13 = <&aud_gpio_i2s2_on>;
+	pinctrl-14 = <&aud_gpio_i2s3_off>;
+	pinctrl-15 = <&aud_gpio_i2s3_on>;
+	pinctrl-names = "aud_clk_mosi_off",
+			"aud_clk_mosi_on",
+			"aud_clk_miso_off",
+			"aud_clk_miso_on",
+			"aud_dat_mosi_off",
+			"aud_dat_mosi_on",
+			"aud_dat_miso_off",
+			"aud_dat_miso_on",
+			"aud_gpio_i2s0_off",
+			"aud_gpio_i2s0_on",
+			"aud_gpio_i2s1_off",
+			"aud_gpio_i2s1_on",
+			"aud_gpio_i2s2_off",
+			"aud_gpio_i2s2_on",
+			"aud_gpio_i2s3_off",
+			"aud_gpio_i2s3_on";
+	status = "okay";
+};
+
 &mt6358codec {
-	status = "disabled";
+	Avdd-supply = <&mt6358_vaud28_reg>;
+	status = "okay";
+};
+
+/ {
+	sound {
+		compatible = "mediatek,mt6768-sound";
+		mediatek,platform = <&afe>;
+		mediatek,audio-codec = <&mt6358codec>;
+		mediatek,speaker-codec = <&amp0 &amp1 &amp2 &amp3>;
+	};
 };
 
 

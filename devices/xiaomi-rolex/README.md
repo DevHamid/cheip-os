@@ -6,9 +6,9 @@ Snapdragon 425 (MSM8917), 2 GB RAM, Adreno 308, 720×1280 panel. 64-bit
 [lk2nd](https://github.com/msm8916-mainline/lk2nd) from the boot
 partition. Cheip OS lives on `userdata`.
 
-Status: `port`. It boots to the Cheip OS shell; touch and Bluetooth work.
-Wi-Fi works on a kernel with two wcn36xx settings changed, which the
-kernel package does not have yet (see below).
+Status: `port`. It boots to the Cheip OS shell; touch, Wi-Fi and Bluetooth
+work. Wi-Fi and sound need the patches in [`kernel/`](kernel), which the
+kernel package of postmarketOS does not have yet (see below).
 
 ## Install
 
@@ -100,14 +100,26 @@ Back to MIUI: flash a stock MIUI fastboot ROM with Mi Flash.
   - `rolex-touchkeys` with `/etc/init.d/rolex-touchkeys`: the three
     capacitive keys below the screen as Recents, Home and Back (see
     Status).
+  - `cheip-gps`: this phone's part of `cheip-helper modem gps-on`, the
+    position for Maps and Weather (see Status).
 
 ## Status
 
-Works: display, touch (FT5306-class panel), USB network, Bluetooth
+Works: display, touch (FT5306-class panel), USB network, Wi-Fi, Bluetooth
 (pairing, audio; sending files needs a shell feature, see below),
 speaker and headphones, auto-rotate, charging and battery level,
 flashlight, notification LED, vibration, front camera, GPU rendering,
-suspend, the capacitive keys.
+GPS, suspend, the capacitive keys.
+
+GPS: it is inside the modem, and works without a SIM and with the cellular
+radio off. `cheip-gps` asks its LOC service directly (QMI over QRTR), gives
+it the time and the orbits of the satellites from the internet (about
+30 kB, good for a week) and wants high accuracy. Under a free sky: 23
+satellites, a position after 8 to 30 seconds, good to 3 to 9 metres. The
+antenna is weak (30 to 36 dB-Hz at best on the porter's unit): it wants the
+whole sky, with something in the way it hears no satellite, and indoors
+there is no position. Not tried with a SIM: ModemManager then runs the
+modem and its GPS.
 
 Keys: the FocalTech firmware reports a touch on one of the three keys
 below the screen as a contact at y 2000 (the screen ends at 1279), x 120
@@ -173,6 +185,10 @@ the right channel. The speaker is an AW8738 amplifier fed from HPHR (RX2).
 The card also says it takes 24 bit (S24_LE) and seems to play it, but
 nothing is heard. ALSA picks that for apps that hand over floating point
 samples, so `rolex-asound.conf` sends everything as 16 bit.
+Sound that had stopped once, after a seek or when an app was late, did not
+come back until that app closed the card (`Error queuing playback buffer
+-11` in `dmesg`). The second patch in [`kernel/`](kernel) is the fix of
+Linux 7.3; 7.1 and 7.2 never got it.
 Cheip's volume slider ends at -4 dB on the codec, for the Lumia's
 amplifiers. This phone is loud and clean up to 0 dB (+10 dB already
 distorts), so `shell.env` ends it there, with `CHEIP_HP_TOP_DB=0`.
@@ -211,7 +227,7 @@ LED are reported for the kernel package too:
 
 Missing:
 
-- **Wi-Fi with the stock kernel** (wcn36xx, WCN3620, firmware
+- **Wi-Fi with postmarketOS's own kernel package** (wcn36xx, WCN3620, firmware
   `CNSS-PR-4-0-412-128484-1`). The phone associates and gets an address,
   but most incoming unicast packets are lost: 60–100% ping loss, DNS
   fails often, TCP connections stall. `dmesg` repeats
@@ -231,8 +247,10 @@ Missing:
   Bluetooth is busy a few percent are lost (the radios share the antenna).
   `linux-postmarketos-qcom-msm89x7` does not have the change yet:
   reported in [nura/pmaports#5127](https://gitlab.nura.eco/nura/pmaports/-/work_items/5127).
-  Cheip OS images use the packaged kernel, so Wi-Fi stays on this list
-  until the kernel package has it.
+  Until then Cheip's image for this phone is made with a kernel of its own:
+  [`build/prepare-aports.sh`](build/prepare-aports.sh) adds the patches in
+  [`kernel/`](kernel) to that package. Do not run `apk upgrade --available`
+  or `--prune` on it: they put the package's kernel back.
 
   Ruled out before the fix: access points (two, and an open network),
   power save, MAC randomization, background scans, the chip in the DTB
@@ -253,8 +271,9 @@ Missing:
 - **Rear camera**: not in the device tree yet (the second CCI bus is
   empty) and its 13 MP sensor has no mainline driver, so only the front
   camera works.
-- Modem (mobile data, calls, SMS): cannot be tested on the porter's unit,
-  its radio hardware is broken. Neither in "works" nor in "missing".
+- Modem (mobile data, calls, SMS): it starts and finds the networks around
+  it, but the SIM slot of the porter's unit is broken, so nobody has tried
+  it with a SIM. Neither in "works" nor in "missing".
 
 ## Notes for the image build
 

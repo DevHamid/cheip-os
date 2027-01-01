@@ -9,14 +9,12 @@ pkgdesc="Cheip OS: interfaccia leggera per telefoni con 1 GB di RAM"
 url="https://cheipstudio.org"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid xclip webkit2gtk-6.0 py3-gobject3 gtk4.0 adwaita-icon-theme xdg-desktop-portal"
-# xclip: asked for by name since 23/12, when the other package offering the xclip
-# command to Waydroid (wl-clipboard-x11) could not be installed any more
+depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant webkit2gtk-6.0 py3-gobject3 gtk4.0 adwaita-icon-theme xdg-desktop-portal"
 # The browser is Cheip Web (WebKit 6, GTK 4): light, mobile pages, one process
 install="$pkgname.post-install"
 # Repository OTA firmato e chiave pubblica per verificarlo
 source="cheip-os.rsa.pub"
-options="!check"
+options="!check pmb:support-systemd"
 
 package() {
 	install -Dm644 "$srcdir"/cheip-os.rsa.pub "$pkgdir"/etc/apk/keys/cheip-os.rsa.pub
@@ -24,11 +22,6 @@ package() {
 	# must be in the initramfs so the boot splash and the console show up
 	mkdir -p "$pkgdir"/usr/share/mkinitfs/modules
 	echo simpledrm > "$pkgdir"/usr/share/mkinitfs/modules/10-cheip-display.modules
-	# App Android preinstallate, aggiunte dalla CI se disponibili
-	for apk in "$srcdir"/*.apk; do
-		[ -f "$apk" ] && install -Dm644 "$apk" "$pkgdir"/usr/share/cheip/preinstall/"$(basename "$apk")"
-	done
-	return 0
 }
 
 sha512sums="SKIP"

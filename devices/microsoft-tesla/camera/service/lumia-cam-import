@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lumia 830 cameras: take the parts that belong to Nokia from the Windows on this very phone.
+They are not part of this project and are never sent anywhere. The partition is only read.
+
+  lens program   (rear)   the lens chip has no memory of its own for it: without it no focus
+  steady setting (rear)   how the lens chip holds the picture still
+  start values   (front)  analogue settings of the sensor
+  colour tables  (both)   without them a plain table of our own is used
+
+lumia-cam-import            find the Windows partition and import
+lumia-cam-import FOLDER     import from a folder with the two .dcc files
+"""
+import hashlib, os, struct, subprocess, sys, tempfile
+
+OUT = os.environ.get("LUMIA_CAM_DATA", "/var/lib/lumia-cam")
+FRONT_FW = os.environ.get("LUMIA_CAM_FIRMWARE", "/lib/firmware/lumia830")
+REAR = ("10464105.dcc", "10464104.dcc", "10464103.dcc")	# same camera, same lens program
+FRONT = ("0FF00F01.dcc",)
+LENS_SHA = "eb7340bcf79d084ef7909dbb3b49e4a2e0657301edba37326ea101296d29f9bf"
+
+
+class Bad(Exception):
+    pass
+
+
+def blocks(d):
+    """A .dcc file: a list of (number, size), then the blocks one after another."""
+    try:
+        n = struct.unpack_from(">H", d, 0x33)[0]
+        sizes = [struct.unpack_from(">HI", d, 0x38 + 6 * i) for i in range(n)]
+    except struct.error:
+        raise Bad("not a camera file")
+    p, out = 0x38 + 6 * n, {}
+    if not 0 < n < 100 or p + sum(s for _, s in sizes) > len(d):
+        raise Bad("not a camera file")
+    for k, s in sizes:
+        out.setdefault(k, d[p:p + s])
+        p += s
+    return out
+
+
+def lens(b):
+    x = b.get(0x11, b"")
+    try:
+        o = 4
+        for _ in range(x[3]):
+            if x[o] == 2:	# a program for a chip next to the sensor
+                size = struct.unpack_from("<H", x, o + 20)[0]
+                fw = x[o + 22:o + 22 + size]
+                if hashlib.sha256(fw).hexdigest() == LENS_SHA:
+                    return fw
+            o += x[o + 1] | x[o + 2] << 8
+    except (IndexError, struct.error):
+        pass
+    raise Bad("no lens program that is known to work")
+
+
+def steady(b):
+    """The settings for the lens chip that come with a picture size: up to its mode 2."""
+    x = b.get(0x15, b"")
+    out = b""
+    for o in range(0, min(len(x) - 2, 90), 3):
+        if x[o] != 5 or not 0x20 <= x[o + 1] <= 0x57:
+            break
+        out += x[o:o + 3]
+        if out.endswith(bytes.fromhex("052002")):
+            return out + bytes.fromhex("052401")	# wait until the chip has done it
+    raise Bad("no setting for the lens chip")
+
+
+def colours(b):
+    """The first run of 3x3 tables whose rows each add up to 1: grey stays grey. The first is
+    for lamps, the next two for 5000 and 6500 K; the service wants what red - green and
+    blue - green add, which are the first and the last column."""
+    x = b.get(6, b"")
+
+    def table(o):
+        v = [a / 65536 for a in struct.unpack_from("<9i", x, o)]
+        good = all(abs(sum(v[i:i + 3]) - 1) < 0.01 for i in (0, 3, 6)) and all(0.9 < v[i] < 5 for i in (0, 4, 8)) and all(-3 < a < 5 for a in v)
+        return v if good else None
+
+    for o in range(0, min(len(x), 4096) - 108):
+        t = [table(o + 36 * i) for i in range(3)]
+        if all(t):
+            pick = lambda v: [v[i] for i in (0, 2, 3, 5, 6, 8)]
+            return pick(t[0]), pick([(a + c) / 2 for a, c in zip(t[1], t[2])])
+    raise Bad("no colour tables")
+
+
+def start_values(b):
+    x = b.get(0, b"")
+    out = b""
+    for o in range(0, len(x) - 2, 3):
+        if x[o:o + 3] == b"\0\0\0":
+            break
+        if not x[o] in (0x0b, 0x31, 0x39, 0x3a, 0x57):
+            raise Bad("unexpected start values")
+        out += x[o:o + 3]
+    if not 3 <= len(out) <= 300:
+        raise Bad("no start values")
+    return out
+
+
+def put(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(path + ".new", 0o644)
+    os.rename(path + ".new", path)
+
+
+def inside(folder, name):
+    """Windows does not care about upper and lower case, Linux does: system32 or System32."""
+    try:
+        for n in sorted(os.listdir(folder)):
+            if n.lower() == name.lower():
+                return os.path.join(folder, n)
+    except OSError:
+        pass
+    return os.path.join(folder, name)
+
+
+def first(folder, names):
+    for n in names:
+        p = inside(folder, n)
+        if os.path.isfile(p):
+            with open(p, "rb") as f:
+                yield n, f.read(4 << 20)
+
+
+def take(folder):
+    text, missing = [], []
+
+    def part(what, names, job):
+        why = "file not there"
+        for n, d in first(folder, names):
+            try:
+                job(blocks(d))
+                print("%s: from %s" % (what, n))
+                return
+            except Bad as e:
+                why = "%s: %s" % (n, e)
+        missing.append(what)
+        print("%s: not found (%s)" % (what, why))
+
+    def colour(side):
+        def job(b):
+            for light, v in zip(("lamp", "day"), colours(b)):
+                text.append("%s %s %s\n" % (side, light, " ".join("%.4f" % a for a in v)))
+        return job
+
+    part("lens program", REAR, lambda b: put(OUT + "/lens.bin", lens(b)))
+    part("steady setting", REAR, lambda b: put(OUT + "/steady", steady(b).hex().encode()))
+    part("start values", FRONT, lambda b: put(FRONT_FW + "/front.bin", start_values(b)))
+    part("rear colours", REAR, colour("rear"))
+    part("front colours", FRONT, colour("front"))
+    if text:
+        put(OUT + "/colours", "".join(text).encode())
+    return missing
+
+
+def windows():
+    top = os.environ.get("SYS", "/sys") + "/class/block"
+    for u in sorted(os.listdir(top)) if os.path.isdir(top) else ():
+        try:
+            with open("%s/%s/uevent" % (top, u)) as f:
+                if "PARTNAME=MainOS\n" in f.read():
+                    return "/dev/" + u
+        except OSError:
+            pass
+    return None
+
+
+def main():
+    if len(sys.argv) > 1:
+        return 1 if take(sys.argv[1]) else 0
+    dev = windows()
+    if not dev:
+        print("no Windows partition on this phone")
+        return 2
+    m = tempfile.mkdtemp(prefix="lumia-cam.", dir="/run")
+    subprocess.call(["modprobe", "ntfs3"], stderr=subprocess.DEVNULL)
+    try:
+        if subprocess.call(["mount", "-t", "ntfs3", "-o", "ro,nosuid,nodev,noexec", dev, m]):
+            print("the Windows partition cannot be read")
+            return 2
+        try:
+            return 1 if take(inside(inside(m, "Windows"), "System32")) else 0
+        finally:
+            subprocess.call(["umount", m])
+    finally:
+        os.rmdir(m)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

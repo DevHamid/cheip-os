@@ -46,7 +46,7 @@ component ActionButton inherits Rectangle {
             x: 0; height: parent.height;
             width: parent.width * max(0.06, root.item.progress);
             background: Theme.primary-container;
-            animate width { duration: 300ms; easing: Theme.ease; }
+            animate width { duration: 300ms * Theme.pace; easing: Theme.ease; }
         }
         HorizontalLayout {
             alignment: center; spacing: 6px;
@@ -220,7 +220,7 @@ export component StoreApp inherits Rectangle {
     if !root.wide: Rectangle {
         x: root.width - 112px; y: 38px; width: 44px; height: 44px; border-radius: ub.pressed ? 13px : 22px;
         background: ub.pressed ? Theme.state-pressed : transparent;
-        animate border-radius { duration: 300ms; easing: spring(0.3); }
+        animate border-radius { duration: 300ms * Theme.pace; easing: spring(0.3); }
         Icon { d: Icons.update; size: 24px; tint: Theme.on-surface-variant; }
         if StoreG.updates.length > 0: Rectangle {
             x: 26px; y: 4px; width: max(18px, ut.preferred-width + 8px); height: 18px; border-radius: 9px; background: Theme.primary;
@@ -298,7 +298,7 @@ export component StoreApp inherits Rectangle {
     x: root.lx; y: 0; width: root.cw; height: root.height; clip: true;
     if !root.searching && StoreG.apps.length > 0: Flickable {
         x: (0 - StoreG.tab) * root.cw; width: root.cw;
-        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+        animate x { duration: 340ms * Theme.pace; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
         visible: StoreG.tab <= 1;
         y: root.top; height: root.height - root.top;
         viewport-height: lay.preferred-height + 24px;
@@ -340,7 +340,7 @@ export component StoreApp inherits Rectangle {
     // Linux: light GTK apps from the system's own repositories
     if !root.searching: Flickable {
         x: (1 - StoreG.tab) * root.cw; width: root.cw;
-        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+        animate x { duration: 340ms * Theme.pace; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
         y: root.top; height: root.height - root.top;
         viewport-height: 8px + StoreG.linux.length * 96px + 24px;
         for it[i] in StoreG.linux: AppRow { y: 8px + i * 96px; width: parent.width; item: it; }
@@ -348,7 +348,7 @@ export component StoreApp inherits Rectangle {
     // System apps: made for this phone, updated with Cheip OS
     if !root.searching: Flickable {
         x: (2 - StoreG.tab) * root.cw; width: root.cw;
-        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+        animate x { duration: 340ms * Theme.pace; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
         visible: StoreG.tab >= 1;
         y: root.top; height: root.height - root.top;
         viewport-height: 8px + StoreG.system.length * 96px + 24px;

@@ -93,7 +93,7 @@ esac
 # Lo que aun no tiene driver en mainline tiene que estar apagado.
 estado /soc/i2c@11016000/charger@6b disabled
 estado /soc/i2c@11004000/usb-pd@37 disabled
-estado /soc/i2c@1100d000/speaker-amp@34 disabled
+estado /soc/i2c@1100d000/speaker-amp@34 okay
 estado /soc/mmc@11240000 disabled
 
 # Lo que sabemos de verdad tiene que estar encendido.

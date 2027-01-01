@@ -1900,3 +1900,146 @@ estan en `datos/`, fuera de git). Resumen:
   reportes/2026-12-30-camaras-probe-e119.md; datos en
   datos/2026-12-30-e119-camaras-probe/. Boot E119e sha256 b4b10f05...,
   flasheado; tablet en Cheip OS E119e.
+
+- E120a: primer tramo de E120, PHY CSI-2 de MT6768. Parche 0010 anade el
+  compatible "mediatek,mt6768-csi-rx" a phy-mtk-mipi-csi-0-5; el parche
+  0007 anade tres nodos PHY en mt6768.dtsi (0x11c10000, 0x11c12000 y
+  0x11c14000, reg 0x2000, 4 lanes, phy-type DPHY) y la config activa
+  CONFIG_PHY_MTK_MIPI_CSI_0_5=y. Kernel E120 (boot work-e120/
+  boot-rmp2103-e120.img, sha256 b124ecd2...): /sys/class/phy tiene
+  phy-11c10000.phy.0, phy-11c12000.phy.1 y phy-11c14000.phy.2, los tres
+  enlazados al driver mtk-mipi-csi-0-5; los syscon 11c10000..11c15000
+  siguen en clk-mt6768-mipi. dmesg sin errores de PHY/CSI (solo el aviso
+  de clock 24/25 MHz de hi846 y los errores previos de ext4). Sin
+  /dev/v4l-subdev todavia: faltan seninf, CAMSV y libcamera. Reporte
+  reportes/2026-12-30-camaras-phy-e120a.md; datos en
+  datos/2026-12-30-e120a-phy-probe/. Tablet en Cheip OS E120.
+
+- E120b: segundo tramo de E120, seninf de MT6768. Parche 0011 con el
+  driver mtk-seninf adaptado (compatible mediatek,mt6768-seninf, 4
+  entradas SENINF1..4, 4 MUX, 8 CAM mux, mapa de puertos CSI0->SENINF1,
+  CSI1->SENINF3, CSI2->SENINF4, CSI0B->SENINF2; CSI2 en reg 0x24; API
+  7.4: v4l2_get_link_freq(pad,...) y set_fmt(client_info)) y parche 0007
+  con seninf@1a040000 en mt6768.dtsi y endpoints cam0->CSI0, cam1->CSI1
+  (lado seninf clock-lanes=2, data-lanes=<1 3 0 4>). Config
+  CONFIG_MTK_SENINF30=y. Kernel E120b (boot work-e120b/
+  boot-rmp2103-e120b.img, sha256 7b7a88c5..., Image 01ef4dae..., dtb
+  72ef91d0...): 1a040000.seninf enlazado a mtk-seninf; /dev/media0 y
+  /dev/v4l-subdev0..2 = 1a040000.seninf, hi846 2-0020, gc08a3 4-0031;
+  dmesg sin errores de probe (solo ciclos de dependencia resueltos y el
+  aviso de clock 24/25 MHz de hi846). Sin /dev/video* ni media-ctl/
+  v4l2-ctl/yavta: faltan CAMSV y libcamera. Reporte
+  reportes/2026-12-30-camaras-seninf-e120b.md; datos en
+  datos/2026-12-30-e120b-seninf-probe/. Tablet en Cheip OS E120b.
+
+- E120c: tercer tramo de E120, CAMSV de MT6768. Parche 0012 con el
+  driver mtk-camsv (mtk_camsv.h, mtk_camsv_hw.c/.h, mtk_camsv_reg.h,
+  mtk_camsv_video.c; compatible "mediatek,mt6768-camsv"; CONFIG_MTK_CAMSV
+  en isp/Kconfig y mtk-camsv en isp/Makefile) y parche 0007 con camsv0
+  (0x1a050000, IRQ 258) y camsv1 (0x1a051000, IRQ 259) en mt6768.dtsi y
+  los enlaces seninf port 4/5 (MUX0/MUX1) -> camsv0/camsv1 en el DTS de
+  la placa. Config CONFIG_MTK_CAMSV=y (VIDEOBUF2_*=y). Kernel E120c
+  (boot work-e120c/boot-rmp2103-e120c.img, sha256 93403a70..., Image
+  a749e271..., dtb 9977a664..., kernel 7.4.0-rc6-next #39) flasheado en
+  la tablet: 1a050510.camsv y 1a051510.camsv enlazados a mtk-camsv-isp
+  (IRQ 260/261, scratch buffer, out_mode 0); /dev/video0 y /dev/video1
+  (streams de camsv0 y camsv1), /dev/media0 y /dev/v4l-subdev0..4
+  (1a040000.seninf, hi846 2-0020, gc08a3 4-0031, 1a050510.camsv,
+  1a051510.camsv); seninf e hi846 siguen bien. dmesg sin errores de
+  probe de camara. Sin captura: la tablet no tiene media-ctl/v4l2-ctl/
+  yavta y falta libcamera. Reporte
+  reportes/2026-12-30-camaras-camsv-e120c.md; datos en
+  datos/2026-12-30-e120c-camsv-probe/. Tablet en Cheip OS E120c.
+
+- E121: audio (AFE de MT6768, codec mt6358 y amplificadores aw881xx).
+  Config SND_SOC_MEDIATEK=y, SND_SOC_MT6768=y, SND_SOC_MT6768_MT6358=y,
+  SND_SOC_AW88166=y. Parche 0013: el machine driver mt6768-mt6358 solo
+  anade la ruta Speaker -> SPK si el DTS tiene mediatek,speaker-codec;
+  sin ella la tarjeta fallaba con "Failed to add route SPK(*) ->
+  Speaker". Parche 0007: &afe en okay, &mt6358codec en okay con
+  Avdd-supply = mt6358_vaud28_reg, nodo sound (mediatek,mt6768-sound) y
+  4 nodos speaker-amp@34..37 en i2c6 con awinic,aw88166, reset GPIO13
+  y canal 0..3. E121a (sha256 e2ae5c02...) fallo la ruta; E121b
+  (sha256 5a3c25ff...) registro card 0 [mt6768sound]: mt6768-sound con
+  3 playback y 4 capture, sin firmware de tactil; E121c (sha256 1e04fb1f...)
+  recupero el tactil y leyo chip ID 0x0000 en los 4 amps (reset en alto);
+  E121d (sha256 aadb71d2..., actual en la tablet) con reset GPIO_ACTIVE_LOW
+  lee chip ID 0x1806 en los 4. El driver aw88166 espera 0x2066, asi que
+  no enlaza ningun amp; los I2S siguen con dummy y sin aplay no se probo
+  reproduccion. WARN de regcache_sync en mt6768_afe_runtime_resume y aviso
+  de falta de aud_pinctrl en dmesg, sin bloquear el probe. Reporte
+  reportes/2026-12-30-audio-e121.md; datos en datos/2026-12-30-e121-audio/.
+
+- E121f..E121j: adapte el driver aw88166 al chip antiguo 0x1806 (parche
+  0014) y el machine driver a 4 amps con prefijos amp0..amp3 (parche 0015).
+  El chip 0x1806 usa el mapa antiguo del vendor aw881xx: SYSCTRL2 0x11 bit12
+  memclk, PWMCTRL 0x08 mute, I2SCFG1 0x06 TXEN, PLLCTRL1 0x65, DSP FW 0x8C00,
+  DSP CFG 0x8600 y WDT 0x42. El parser aw88395_lib.c acepta las secciones
+  antiguas REG, DSP_CFG y DSP_FW del ACF. E121f cargo el firmware en los 4
+  amps; E121g/121h fallaron por controles duplicados; E121i enlazo los 4 y
+  probo la herramienta tools/alsa-tono.c pero el DSP fallaba (WDT 0) por los
+  bytes de 16 bits invertidos en FW/CFG y las mascaras invertidas de
+  regmap_update_bits. E121j lo corrige: los 4 amps arrancan sin errores en
+  dmesg, WDT distinto de cero y el usuario oye el tono de 440 Hz en los
+  altavoces. Boot actual work-e121/boot-rmp2103-e121j.img
+  (sha256 9fd296a8...). Reporte en reportes/2026-12-30-audio-e121.md.
+
+- E122a: pinctrl de audio igual al del DTS de fabrica (parche 0016:
+  `aud_dat_mosi_on/off` y `aud_dat_miso_on/off` con clk y dat juntos,
+  `input-schmitt-enable`, sin drive-strength, y estados off completos con
+  GPIO139 en pull-down) y revision del MTKAIF del mt6358. Boot
+  work-e122/boot-rmp2103-e122a.img (sha256 ea12b2aa...), kernel E121j y
+  DTB nuevo de 69208 B, flasheado en la tablet. Durante la captura los
+  pines 140..143 quedan en func1 con schmitt y el debugfs pwrap lee en el
+  codec GPIO_MODE3=0x0249, AUD_PAD_TOP=0x3100, UL_SRC_CON0_L=1 y los
+  monitores MTKAIF cambiando: el enlace MTKAIF ya iba. La causa del fallo
+  era el programa de prueba, que dejaba `sw_params.stop_threshold=0`; ALSA
+  marcaba XRUN en el primer periodo (avail=1024, hw_ptr=1024,
+  buffer_size=4096). Con `stop_threshold=period*periods`, UL1
+  (pcmC0D3c) lee 48000 de 48000 frames en 1 s (rms 430-552, peak hasta
+  19929) y `asys-isr` pasa de 4 a 50; AIN0, AIN1 y AIN2 dan senal. Queda
+  pendiente escuchar el auricular con un tono y probar el volumen.
+  Reporte reportes/2026-12-31-audio-e122.md. Tambien se recupero la
+  interfaz: la raiz cache estaba al 100% y cheip-shell fallaba con mktemp;
+  borre /tmp/cheip.*, /.cache/mesa_shader_cache y logs viejos y reinicie
+  start-cheip.sh. La raiz sigue casi llena y hay errores ext4 en dmesg.
+
+- E123: fundido a negro al apagar la pantalla en cheip-shell. En
+  `system.rs`, `set_screen(false)` baja el brillo en 12 pasos de 10 ms
+  (unos 120 ms) antes de poner `bl_power=4`, y al encender guarda y
+  restaura el brillo elegido. Binario
+  `work-e123/cheip-shell-e123a-apagado` (sha256 993dd747...); el
+  `work-e123/cheip-shell` (sha256 da252e80...) queda como copia previa.
+  No hay reporte aparte; se probo en la tablet junto con E124/E125.
+
+- E124: arranque mas rapido y animacion de encendido. Scripts de la cache
+  `work-e124/start-desktop.sh`, `work-e124/start-cheip.sh` y
+  `work-e124/inittab`: udev hace trigger y settle antes del shell, seatd
+  arranca en segundo plano y Wi-Fi/wpa_supplicant esperan detras de la
+  animacion; la cache de shaders y los temporales van a `/dev/mesa-cache`;
+  se quita el `sleep` largo de espera del tactil. En la shell, la
+  animacion de arranque (`BootSplash`) no empieza hasta el primer frame
+  real (`splash-go` desde el notifier de render), la rotacion se fija sin
+  animacion al arrancar y al despertar (`ctl_rotate::initial` y `on_wake`),
+  y el apagado/reinicio muestra la animacion de marca en vez del loader
+  (el reinicio espera 1,6 s antes de llamar al helper). Boot flasheado
+  `work-e124/boot-rmp2103-e124.img` (sha256 2ed5908e...). La animacion
+  visible tras reiniciar no quedo confirmada por el usuario en el chat;
+  falta comprobarlo.
+
+- E125: destello al bloquear/desbloquear y primer intento de brillo. La
+  pantalla de bloqueo solo es visible con `Shell.screen == ScreenId.lock`
+  (ya no se desliza ni se deja ver sobre el escritorio al desbloquear) y
+  al apagar se limpian `Shell.controls-open` y `Shell.controls-drag`. Para
+  el deslizador de brillo, `sys_set_brightness` escribe el backlight en un
+  worker de fondo que conserva solo el ultimo valor (como ya se hacia con
+  el volumen), y `ctl_bright::iio_dir` cachea la ruta IIO con `OnceLock`
+  para no releer `/sys/bus/iio/devices` en cada paso. Binario
+  `work-e125/cheip-shell` (sha256 df779ca0...) instalado en la cache
+  `work-e115/cache-e115.img`, que se flasheo y se reinicio. El usuario
+  confirma que el destello al bloquear/desbloquear ya esta arreglado
+  ("como un tiro, fabuloso"). El deslizador de brillo sigue bastante
+  lageado, solo un poco mejor que antes; hay que medir donde se va el
+  tiempo (escritura DCS por paso, repintado del deslizador o cola de
+  eventos) y probar a limitar o agrupar las escrituras. Reporte
+  reportes/2026-12-31-interfaz-e123-e125.md.

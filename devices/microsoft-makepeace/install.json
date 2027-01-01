@@ -1,0 +1,42 @@
+{
+  "methods": {
+    "lumia-sd": {
+      "name": {"en": "Test Lumia 640 XL from microSD", "zh": "Lumia 640 XL 存储卡测试"},
+      "summary": {
+        "en": "Stage two Makepeace device trees and the boot entry on a spare card with the shared Lumia image. Keep the phone's existing SD bootloader.",
+        "zh": "使用公共 Lumia 镜像，在备用卡上更新两份 Makepeace 设备树和启动配置。保留手机现有的 SD 引导。"
+      },
+      "requirements": {
+        "en": ["Lumia 640 XL with working SD boot and confirmed BMA250E at 0x18 (observed on RM-1096)", "Backups, a spare microSD and a card reader", "Linux with device-tree-compiler, the Cheip OS sources and a compatible dist-qcom-msm8226.img.xz release"],
+        "zh": ["已有 SD 引导且确认使用 0x18 BMA250E 的 Lumia 640 XL（实机依据来自 RM-1096）", "已备份数据、备用 microSD 卡和读卡器", "Linux、device-tree-compiler、Cheip OS 源码及兼容的 dist-qcom-msm8226.img.xz 镜像"]
+      },
+      "steps": [
+        {
+          "title": {"en": "Prepare the spare card", "zh": "准备备用卡"},
+          "body": {
+            "en": "Verify the image checksum for your release. Use Etcher to write it to the spare card. This erases the selected disk. Mount the first partition on Linux before booting.",
+            "zh": "按下载版本核对镜像摘要，用 Etcher 写入备用卡。所选磁盘会被清空。首次开机前，在 Linux 挂载卡的第一分区。"
+          }
+        },
+        {
+          "title": {"en": "Stage the board files", "zh": "生成设备启动文件"},
+          "body": {
+            "en": "From the repository root run `sh devices/microsoft-makepeace/build.sh BOOT OUT`. For a confirmed MSM8926 LTE phone such as RM-1096, insert `--msm8926` before BOOT. The modem stays off. Replace BOOT with the card's boot mount and OUT with a new directory on the computer. Stop on any error.",
+            "zh": "从仓库根目录执行 `sh devices/microsoft-makepeace/build.sh BOOT OUT`。已确认使用 MSM8926 的 LTE 机型（如 RM-1096）在 BOOT 前加 `--msm8926`。基带保持关闭。BOOT 换成卡的启动分区挂载点，OUT 换成电脑上尚不存在的目录。出错时停止。"
+          }
+        },
+        {
+          "title": {"en": "Copy and boot", "zh": "复制并启动"},
+          "body": {
+            "en": "Copy both Makepeace DTBs from OUT to the matching paths on the card, then copy extlinux/extlinux.conf. Verify the files and eject. Insert the card with the phone off and boot with debug mode off.",
+            "zh": "把 OUT 下根目录和 xl 目录的两份 Makepeace DTB 复制到卡上对应位置，最后复制 extlinux/extlinux.conf。核对后安全弹出。关机插卡，退出调试模式并启动。"
+          }
+        }
+      ],
+      "revert": {
+        "en": "Power off and put the original working card back. Leave internal storage and the bootloader untouched.",
+        "zh": "关机换回原先可启动的卡。无需修改内部存储或引导。"
+      }
+    }
+  }
+}

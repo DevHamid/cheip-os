@@ -15,7 +15,7 @@ on:
         options: [superman-lte, tesla]
         default: superman-lte
       patches:
-        description: "tesla only: apply the Lumia 830 test patches (0003 Wi-Fi start answer, 0012 RMI4 F1A keys, 0013 iris 3660 at 19.2 MHz)"
+        description: "tesla only: apply the Lumia 830 test patches (0003 Wi-Fi start answer, 0012 RMI4 F1A keys, 0016 Wi-Fi radio WCN3660A)"
         type: boolean
         default: false
       boot_uuid:
@@ -48,13 +48,13 @@ jobs:
         if: inputs.device == 'tesla' && inputs.patches
         run: |
           set -e
-          for p in kernel/0003-*.patch kernel/0012-*.patch kernel/0013-*.patch; do
+          for p in kernel/0003-*.patch kernel/0012-*.patch kernel/0016-*.patch; do
             echo "== $p"
             patch -N -p1 -d linux --dry-run < "$p"
             patch -N -p1 -d linux < "$p"
           done
           test -f linux/drivers/input/rmi4/rmi_f1a.c
-          grep -q wcn3660_xo19p2_data linux/drivers/remoteproc/qcom_wcnss_iris.c
+          grep -q wcnss_wake_iris linux/drivers/remoteproc/qcom_wcnss.c
           grep -q "start rsp full" linux/drivers/net/wireless/ath/wcn36xx/smd.c
 
       - name: Config
@@ -148,8 +148,6 @@ jobs:
         if: inputs.device == 'tesla'
         env:
           GH_TOKEN: ${{ github.token }}
-          # the iris compatible for the 19.2 MHz test (0013) is only written when the patches are on
-          CHEIP_TEST_IRIS: ${{ inputs.patches && '1' || '' }}
         run: |
           set -e
           # The tesla DTB of the kernel tarball has no Pronto/Wi-Fi nodes (the release kernel adds them),
@@ -165,7 +163,7 @@ jobs:
           dtc -q -I dtb -O dts tesla-lumia.dtb > tesla-lumia.dts
           if [ "${{ inputs.patches }}" = "true" ]; then
             grep -q "rmi4-f1a@1a" tesla-lumia.dts || { echo "::error::no rmi4-f1a@1a node in the device tree"; exit 1; }
-            grep -q "qcom,wcn3660-xo19p2" tesla-lumia.dts || { echo "::error::iris is not qcom,wcn3660-xo19p2"; exit 1; }
+            grep -q "qcom,wcn3660a" tesla-lumia.dts || { echo "::error::iris is not qcom,wcn3660a"; exit 1; }
           fi
 
       - name: Boot images (Lumia 830)

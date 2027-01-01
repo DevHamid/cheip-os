@@ -1,0 +1,43 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+pkgname=soc-qcom-msm8998
+pkgdesc="Common package for Qualcomm MSM8998 devices"
+pkgver=2
+pkgrel=1
+url="https://postmarketos.org"
+license="BSD-3-Clause"
+arch="aarch64"
+options="!check !archcheck !tracedeps"
+depends="
+	soc-qcom
+"
+source="iwd-main.conf"
+subpackages="
+	$pkgname-nonfree-firmware:nonfree_firmware
+	$pkgname-nonfree-firmware-openrc:nonfree_firmware_openrc
+"
+
+package() {
+	mkdir -p "$pkgdir"
+}
+
+nonfree_firmware() {
+	pkgdesc="Modem, WiFi and GPU Firmware"
+	depends="
+		soc-qcom-modem
+		qcom-diag
+	"
+
+	mkdir "$subpkgdir"
+	install -D -m644 "$srcdir"/iwd-main.conf \
+		"$subpkgdir"/etc/iwd/main.conf
+}
+
+nonfree_firmware_openrc() {
+	install_if="$pkgname-nonfree-firmware=$pkgver-r$pkgrel openrc"
+	install="$subpkgname.post-install $subpkgname.post-upgrade"
+	depends="qcom-diag-openrc openrc"
+
+	mkdir "$subpkgdir"
+}
+
+sha512sums="SKIP"

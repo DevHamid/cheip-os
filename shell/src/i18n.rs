@@ -57,10 +57,11 @@ pub fn current() -> String {
 }
 
 /// A sentence with values in it: %1, %2... in the text (so that each
-/// language can put them where it needs them)
+/// language can put them where it needs them). The last value goes in
+/// first: a file name like a%20b.pdf, usually %1, is not taken for a %2
 pub fn trf(s: &str, values: &[&str]) -> String {
     let mut t = tr(s);
-    for (i, v) in values.iter().enumerate() {
+    for (i, v) in values.iter().enumerate().rev() {
         t = t.replace(&format!("%{}", i + 1), v);
     }
     t
@@ -73,4 +74,10 @@ pub fn tr(s: &str) -> String {
         return String::new();
     }
     CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|(_, m)| m.get(s).cloned()).unwrap_or_else(|| s.to_string())
+}
+
+#[test]
+fn percent_in_a_value() {
+    let (name, folder) = ("a%20b.pdf", "Downloads");
+    assert_eq!(trf("%1 is in %2", &[name, folder]), "a%20b.pdf is in Downloads");
 }

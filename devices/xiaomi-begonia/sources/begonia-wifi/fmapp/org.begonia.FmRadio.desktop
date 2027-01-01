@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=FM Radio
+Name[ru]=FM-радио
+GenericName=Radio
+GenericName[ru]=Радио
+Comment=Listen to FM radio (wired headphones are the antenna)
+Comment[ru]=Слушать FM-радио (антенна — проводные наушники)
+Exec=begonia-fm-radio
+Icon=org.begonia.FmRadio
+Terminal=false
+Categories=Qt;KDE;AudioVideo;Audio;Player;
+Keywords=radio;fm;tuner;rds;
+Keywords[ru]=радио;fm;фм;тюнер;rds;
+StartupNotify=true
+X-KDE-FormFactor=handset;tablet;desktop;

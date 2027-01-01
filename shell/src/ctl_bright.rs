@@ -13,15 +13,18 @@ thread_local! {
     static QUICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-fn iio_dir() -> Option<std::path::PathBuf> {
-    std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).find(|p| p.join("in_illuminance_input").exists() || p.join("in_illuminance_raw").exists())
+/// The names a light sensor's value goes by: some drivers number their
+/// channels (tsl2772, the light sensor of the Lumia 830)
+const LUX_FILES: [&str; 4] = ["in_illuminance_input", "in_illuminance0_input", "in_illuminance_raw", "in_illuminance0_raw"];
+
+fn lux_file(devices: &std::path::Path) -> Option<std::path::PathBuf> {
+    std::fs::read_dir(devices).ok()?.flatten().find_map(|e| LUX_FILES.iter().map(|f| e.path().join(f)).find(|p| p.exists()))
 }
 
 /// Lux from IIO, else from iio-sensor-proxy (a DSP's light sensor)
 fn lux() -> Option<f32> {
-    let Some(dir) = iio_dir() else { return crate::sensorproxy::light_lux() };
-    let read = |f: &str| std::fs::read_to_string(dir.join(f)).ok().and_then(|v| v.trim().parse::<f32>().ok());
-    read("in_illuminance_input").or_else(|| read("in_illuminance_raw"))
+    let Some(file) = lux_file(std::path::Path::new("/sys/bus/iio/devices")) else { return crate::sensorproxy::light_lux() };
+    std::fs::read_to_string(file).ok()?.trim().parse().ok()
 }
 
 /// 0..1 from the light (lux) or the clock
@@ -130,4 +133,29 @@ pub fn screen_on() {
     adjust();
     #[cfg(feature = "native")]
     crate::ctl_wl::standby_leave();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_light_sensor() {
+        let d = std::env::temp_dir().join(format!("cheip-lux-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        // a voltage sensor alone is no light sensor
+        std::fs::create_dir_all(d.join("iio:device0")).unwrap();
+        std::fs::write(d.join("iio:device0/in_voltage0_raw"), "1").unwrap();
+        assert_eq!(lux_file(&d), None);
+        // numbered channel; what it measured goes before the bare number
+        let l = d.join("iio:device2");
+        std::fs::create_dir_all(&l).unwrap();
+        std::fs::write(l.join("in_illuminance0_raw"), "9").unwrap();
+        assert_eq!(lux_file(&d), Some(l.join("in_illuminance0_raw")));
+        std::fs::write(l.join("in_illuminance0_input"), "2").unwrap();
+        assert_eq!(lux_file(&d), Some(l.join("in_illuminance0_input")));
+        std::fs::write(l.join("in_illuminance_input"), "2").unwrap();
+        assert_eq!(lux_file(&d), Some(l.join("in_illuminance_input")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
