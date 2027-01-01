@@ -668,6 +668,9 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { &carrier }),
                 val("", "Signal", if signal.is_empty() { "No signal" } else { &signal }),
             ]);
+            if sys::lumia_400() {
+                v.push(sw("x:lumiamodem", "SIM, calls and mobile data (testing)", "Starts the phone's modem. From the next restart; the first time it may need two. With the modem on the phone does not go into deep sleep yet", std::path::Path::new("/var/lib/cheip/modem-on").exists()));
+            }
             ("Network & internet".into(), v)
         }
         "devices" => {
@@ -897,7 +900,9 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let lumia = gpu_oc_available() || !st.live;
             v.push(off("Graphics overclock", if lumia { crate::system::dev_str("Not safe on this phone yet: it could stop it from starting") } else { crate::system::dev_str("Not available on this phone yet") }));
             let deep = idle_states();
-            v.push(if lumia {
+            v.push(if sys::lumia_400() {
+                sw("x:lumiasleep", "Deep sleep (testing)", "With the screen off and no cable the phone stops almost completely: it wakes with the power key, the charger and alarms. From the next restart", std::path::Path::new("/usr/libexec/cheip/cheip-sleep").exists())
+            } else if lumia {
                 off("Deep sleep", crate::system::dev_str("Not safe on this phone yet: it could stop it from starting"))
             } else if deep.is_empty() {
                 off("Deep sleep", crate::system::dev_str("Not available on this phone yet"))
@@ -1700,6 +1705,15 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     busy_while("x:deepsleep", move || { crate::system::helper(&["deepsleep", if on { "on" } else { "off" }]); });
                 }
                 toast(&ui, &tr(if on { "Deep sleep on from the next restart" } else { "Deep sleep off from the next restart" }));
+            }
+        } else if key == "x:lumiamodem" || key == "x:lumiasleep" {
+            let what = if key == "x:lumiamodem" { "modem" } else { "sleep" };
+            if sys::lumia_400() {
+                let k = key.to_string();
+                busy_while(&k, move || {
+                    let ok = crate::system::helper(&["lumia", what, if on { "on" } else { "off" }]);
+                    crate::controller::toast_any(if ok { "Restart the phone to finish" } else { "Could not change it" });
+                });
             }
         } else if key == "x:autosleep" {
             if let Some(st) = shared() {

@@ -749,6 +749,17 @@ pub fn has_windows_boot() -> bool {
         .unwrap_or(false))
 }
 
+/// A Lumia of the 735's family (Snapdragon 400): its modem and its sleep are
+/// switched on in Settings, still being tried
+pub fn lumia_400() -> bool {
+    static IS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *IS.get_or_init(|| {
+        let c = fs::read("/proc/device-tree/compatible").unwrap_or_default();
+        let c = String::from_utf8_lossy(&c);
+        c.contains("microsoft,") && (c.contains("qcom,msm8926") || c.contains("qcom,msm8226"))
+    })
+}
+
 /// The helper's output: None when it failed
 pub fn helper_out(args: &[&str]) -> Option<String> {
     let mut full = vec!["/usr/libexec/cheip/cheip-helper"];

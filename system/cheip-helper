@@ -661,6 +661,19 @@ case "${1:-}" in
 		[ $ok = 1 ] || exit 1
 		mkdir -p /var/lib/cheip; echo "$v" > $F
 		;;
+	lumia)
+		# The Lumias of the 735's family: the modem (SIM, calls, data) and the
+		# sleep with the screen off. Both off until switched on in Settings,
+		# both from the next start
+		tr '\0' ' ' < /proc/device-tree/compatible | grep -qE 'qcom,msm8[29]26' || { echo "not a Lumia of this family" >&2; exit 2; }
+		mkdir -p /var/lib/cheip
+		case "${2:-} ${3:-}" in
+			"modem on") rm -f /var/lib/cheip/modem-starting; touch /var/lib/cheip/modem-on ;;
+			"modem off") rm -f /var/lib/cheip/modem-on ;;
+			"sleep on"|"sleep off") /usr/libexec/cheip/cheip-lumia-sleep "$3" ;;
+			*) echo "uso: lumia modem|sleep on|off" >&2; exit 2 ;;
+		esac
+		;;
 	deepsleep)
 		# CPU deep sleep (device tree, from the next start), armed for a test
 		# run like the overclock: a crash before "deepsleep ok" turns it off

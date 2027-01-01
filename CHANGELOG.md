@@ -8,6 +8,7 @@ Short notes for people, shown on the phone before an update. Technical details l
 - F-Droid and Aurora Store put the apps they install on the home. WhatsApp (from its own site) and Instagram Lite (from Google Play, through Aurora Store) are in the Store
 - Waydroid, the second Android system, is gone. Its apps and their data do not move over: what it left on the phone can be removed in Settings > Android apps
 - Lumia 830: Wi-Fi, microphones, sound in calls, light and distance sensor, and a modem that starts by itself with SIM and LTE. The cameras work with the build in its own folder
+- Lumia 735 and its family: two switches to try, SIM, calls and mobile data (Settings > Network) and Deep sleep (Settings > System). Both off until you turn them on
 - Lumias: the brightness slider sets the whole backlight, and the battery current is the real one
 - The screen comes on for a call, for new messages and for missed calls
 - Phone: the call screen closes in time. Messages: a received text is stored once. The signal comes back after flight mode
