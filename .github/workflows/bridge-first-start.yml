@@ -21,7 +21,7 @@ jobs:
           echo "on $A"
           docker run --rm --platform $P -e A=$A -v "$PWD:/src:ro" alpine:edge $W sh -euc '
             install -Dm644 /src/system/bridge/$A.list /usr/share/cheip/bridge/$A.list; mkdir -p /var/lib/cheip /var/log
-            apk add -q curl jq procps coreutils
+            apk add -q curl jq procps coreutils util-linux-misc
             sh /src/system/cheip-helper bridge add || { tail -n 30 /var/log/cheip-bridge.txt; exit 1; }
             echo "== in the package:"; apk info -qL art_standalone android-translation-layer | grep -E "\.(art|oat|vdex|odex|jar)$" | sed "s#^#/#" | xargs ls -la
             E=/usr/bin/android-translation-layer
