@@ -189,6 +189,21 @@ export component StatusBar inherits Rectangle {
                 }
             }
         }
+        // the second SIM slot (Dual SIM): a smaller, dimmer bar group beside
+        // the first one, only when that slot reports signal; single-SIM
+        // devices never set cell2-has and are unchanged
+        if Sys.cell2-has: HorizontalLayout {
+            spacing: 2px;
+            horizontal-stretch: 0;
+            if Sys.cell2-tech != "": Text { text: Sys.cell2-tech; color: root.fg; font-family: Theme.body; font-size: 9px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 0; }
+            Rectangle {
+                width: 12px; height: 28px;
+                for b in 4: Rectangle {
+                    x: b * 3px; width: 2px; height: 3px + b * 2.2px; y: 21px - self.height; border-radius: 1px;
+                    background: b < Sys.cell2-bars ? root.fg.with-alpha(0.8) : root.fg.with-alpha(0.22);
+                }
+            }
+        }
         if Sys.has-battery: HorizontalLayout {
             spacing: 0px; horizontal-stretch: 0;
             if root.pct-a > 0: Rectangle {
