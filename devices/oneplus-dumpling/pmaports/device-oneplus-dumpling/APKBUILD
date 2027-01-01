@@ -1,0 +1,41 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-oneplus-dumpling
+pkgdesc="OnePlus 5T"
+pkgver=10
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-postmarketos-qcom-msm8998
+	mkbootimg
+	postmarketos-base
+	soc-qcom-msm8998
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	modules-initfs
+"
+subpackages="
+	$pkgname-nonfree-firmware:nonfree_firmware
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+nonfree_firmware() {
+	pkgdesc="Firmware for GPU, Wi-Fi, Bluetooth etc."
+	depends="firmware-oneplus-msm8998"
+	mkdir "$subpkgdir"
+}
+
+sha512sums="SKIP"
