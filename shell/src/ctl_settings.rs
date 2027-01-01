@@ -661,11 +661,19 @@ fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRo
     let i = ui.global::<Icons>();
     let slots = sys::sim_slots().unwrap_or_default();
     if slots.len() >= 2 {
+        // exactly one slot carries the ModemManager-exposed subscription: the
+        // primary-GW slot when the helper names it, else slot 1. Do not test
+        // each slot's empty gw against slot 1: with the primary on slot 2 the
+        // helper prints no line for slot 1, and slot 1 matched the fallback
+        // too, so both rows showed mmcli's carrier/signal (owner report
+        // 2027-01-01: SIM 2 with another provider shown as IND TELKOMSEL too).
+        let primary_slot = slots.iter().find(|s| s.gw == "primary").map(|s| s.slot);
         for s in &slots {
             let title = format!("SIM {}", s.slot);
-            // the MM-exposed slot is the primary GW (or the first one when
-            // the firmware did not say); the other slots have no mmcli data
-            let exposed = s.gw == "primary" || (s.gw.is_empty() && s.slot == 1);
+            let exposed = match primary_slot {
+                Some(p) => s.slot == p,
+                None => s.slot == 1,
+            };
             let sub = if exposed {
                 let reg = reg_words(state);
                 // "No SIM card found" is only true when the modem has no
