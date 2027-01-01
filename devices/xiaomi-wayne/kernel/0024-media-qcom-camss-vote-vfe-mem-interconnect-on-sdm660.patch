@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cheip OS <noreply@cheipstudio.org>
+Date: Sat, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] media: qcom: camss: vote the vfe-mem interconnect on SDM660
+
+On SDM660 (CAMSS_660, VFE 4.8 in camss-vfe-4-8.c) the pipeline starts and
+the RDI line sees start-of-frame at the sensor rate, but the write master
+never finishes a frame: IMAGE_MASTER_0_BUS_OVERFLOW (IRQ_STATUS_1 bit 9)
+fires on every frame and no IMAGE_MASTER_n_PING_PONG ever arrives, so
+VIDIOC_STREAMON yields no buffer and the VFE eventually hits its halt
+timeout. This reproduces on both VFE instances with the IMX486 at
+4032x3016 SRGGB10 (~456 MB/s) and is not a power-domain, DTS or topology
+problem.
+
+The RDI write master reaches DRAM through VFE VBIF -> MNOC -> BIMC.  Two
+things gate that path on this SoC and neither is touched by the driver:
+
+ - the VBIF AXI clock, camss_vfe_vbif_axi_clk, is a gate on axi_clk_src
+   that mmcc-sdm660 marks "RO to linux" (owned by the RPM), so the clock
+   framework cannot raise it from camss; and
+ - sdm660_resources has no icc_res, so camss_icc_get() and the icc_set_bw()
+   vote in camss_runtime_resume() never run for CAMSS_660 and the MNOC/BIMC
+   fabric is left at its low boot default.
+
+The write master's UB FIFO therefore cannot drain to DDR and overflows on
+every frame.  The failure mode is the same one fixed on SM8150 by giving
+the camera NoC a real rate ("left at XO it caps what the write masters can
+put out"), except that on SDM660 the camera AXI clock is RPM-owned, so the
+correct lever is the interconnect bandwidth vote.
+
+Every SoC whose RDI path is known to work votes its memory path through
+icc (sm6150, sm8250, ...).  The SDM660 DTS already describes the path
+(interconnects = <&mnoc 5 &bimc 5>, interconnect-names = "vfe-mem");
+describe it to the driver too.  The peak covers the 20 MP IMX376 mode
+(5184x3880 raw10, ~754 MB/s) with headroom.
+
+Needs an on-device run (Port images + capture-frame.sh) to confirm; this
+box does not build or boot kernels.
+
+Signed-off-by: Cheip OS <noreply@cheipstudio.org>
+---
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index 2123f63..4242af0 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -465,6 +465,14 @@ static const struct resources_icc icc_res_8x53[] = {
+ 	},
+ };
+ 
++static const struct resources_icc icc_res_660[] = {
++	{
++		.name = "vfe-mem",
++		.icc_bw_tbl.avg = 1048576,
++		.icc_bw_tbl.peak = 2097152,
++	},
++};
++
+ static const struct camss_subdev_resources csiphy_res_8x96[] = {
+ 	/* CSIPHY0 */
+ 	{
+@@ -5606,6 +5614,8 @@ static const struct camss_resources sdm660_resources = {
+ 	.csiphy_num = ARRAY_SIZE(csiphy_res_660),
+ 	.csid_num = ARRAY_SIZE(csid_res_660),
+ 	.vfe_num = ARRAY_SIZE(vfe_res_660),
++	.icc_res = icc_res_660,
++	.icc_path_num = ARRAY_SIZE(icc_res_660),
+ };
+ 
+ static const struct camss_resources sdm670_resources = {

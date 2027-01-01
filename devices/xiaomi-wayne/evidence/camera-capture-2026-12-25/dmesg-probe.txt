@@ -1,0 +1,28 @@
+### i2c devices
+0-000c
+0-001a
+0-0058
+1-000e
+1-0010
+1-001a
+1-0050
+1-0051
+2-0001
+3-004c
+i2c-0
+i2c-1
+i2c-2
+i2c-3
+
+### i2c drivers bound
+imx486: 1-0010 bind uevent unbind 
+imx376: 0-001a 1-001a bind uevent unbind 
+dw9768: 
+dw9769: 
+eeprom:
+
+### dmesg (camss/cci/sensor)
+
+
+### deferral count
+0

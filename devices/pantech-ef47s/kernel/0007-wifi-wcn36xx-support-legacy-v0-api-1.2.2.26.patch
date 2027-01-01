@@ -1,0 +1,80 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] wifi: wcn36xx: treat legacy RIVA firmware API 1.2.2.26 as v0
+
+Legacy 2012 MSM8960 RIVA firmware on the Pantech Sky Vega Racer 2
+(IM-A830S / pantech-ef47s) reports firmware API 1.2.2.26, which uses
+the same v0 HAL STA/BSS config structs and lacks feature caps exchange
+and missed-beacon bss_index just like API 1.2.2.24.
+
+Without this, wcn36xx sends v1 config_bss/config_sta structs which the
+firmware rejects with status 5 (INVALID_PARAMETERS), breaking WPA2
+4-way handshake and data traffic after 802.11 association.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/net/wireless/ath/wcn36xx/main.c    | 2 +-
+ drivers/net/wireless/ath/wcn36xx/smd.c     | 6 +++---
+ drivers/net/wireless/ath/wcn36xx/wcn36xx.h | 6 ++++++
+ 3 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/net/wireless/ath/wcn36xx/main.c b/drivers/net/wireless/ath/wcn36xx/main.c
+index 1111111..2222222 100644
+--- a/drivers/net/wireless/ath/wcn36xx/main.c
++++ b/drivers/net/wireless/ath/wcn36xx/main.c
+@@ -389,7 +389,7 @@ static int wcn36xx_start(struct ieee80211_hw *hw)
+ 		goto out_free_dxe_ctl;
+ 	}
+ 
+-	if (!wcn36xx_is_fw_version(wcn, 1, 2, 2, 24)) {
++	if (!wcn36xx_is_legacy_riva_fw(wcn)) {
+ 		ret = wcn36xx_smd_feature_caps_exchange(wcn);
+ 		if (ret)
+ 			wcn36xx_warn("Exchange feature caps failed\n");
+diff --git a/drivers/net/wireless/ath/wcn36xx/smd.c b/drivers/net/wireless/ath/wcn36xx/smd.c
+index 1111111..2222222 100644
+--- a/drivers/net/wireless/ath/wcn36xx/smd.c
++++ b/drivers/net/wireless/ath/wcn36xx/smd.c
+@@ -1501,7 +1501,7 @@ int wcn36xx_smd_config_sta(struct wcn36xx *wcn, struct ieee80211_vif *vif,
+ 
+ 	mutex_lock(&wcn->hal_mutex);
+ 
+-	if (!wcn36xx_is_fw_version(wcn, 1, 2, 2, 24))
++	if (!wcn36xx_is_legacy_riva_fw(wcn))
+ 		ret = wcn36xx_smd_config_sta_v1(wcn, vif, sta);
+ 	else
+ 		ret = wcn36xx_smd_config_sta_v0(wcn, vif, sta);
+@@ -1828,7 +1828,7 @@ int wcn36xx_smd_config_bss(struct wcn36xx *wcn, struct ieee80211_vif *vif,
+ 
+ 	mutex_lock(&wcn->hal_mutex);
+ 
+-	if (!wcn36xx_is_fw_version(wcn, 1, 2, 2, 24))
++	if (!wcn36xx_is_legacy_riva_fw(wcn))
+ 		ret = wcn36xx_smd_config_bss_v1(wcn, vif, sta, bssid, update);
+ 	else
+ 		ret = wcn36xx_smd_config_bss_v0(wcn, vif, sta, bssid, update);
+@@ -2713,7 +2713,7 @@ static int wcn36xx_smd_missed_beacon_ind(struct wcn36xx *wcn,
+ 	struct wcn36xx_vif *tmp;
+ 
+ 	/* Old FW does not have bss index */
+-	if (wcn36xx_is_fw_version(wcn, 1, 2, 2, 24)) {
++	if (wcn36xx_is_legacy_riva_fw(wcn)) {
+ 		list_for_each_entry(tmp, &wcn->vif_list, list) {
+ 			wcn36xx_dbg(WCN36XX_DBG_HAL, "beacon missed bss_index %d\n",
+ 				    tmp->bss_index);
+diff --git a/drivers/net/wireless/ath/wcn36xx/wcn36xx.h b/drivers/net/wireless/ath/wcn36xx/wcn36xx.h
+index 1111111..2222222 100644
+--- a/drivers/net/wireless/ath/wcn36xx/wcn36xx.h
++++ b/drivers/net/wireless/ath/wcn36xx/wcn36xx.h
+@@ -326,6 +326,12 @@ static inline bool wcn36xx_is_fw_version(struct wcn36xx *wcn,
+ 		wcn->fw_version == version &&
+ 		wcn->fw_revision == revision);
+ }
++
++static inline bool wcn36xx_is_legacy_riva_fw(struct wcn36xx *wcn)
++{
++	return wcn36xx_is_fw_version(wcn, 1, 2, 2, 24) ||
++	       wcn36xx_is_fw_version(wcn, 1, 2, 2, 26);
++}
+ void wcn36xx_set_default_rates(struct wcn36xx_hal_supported_rates *rates);
+ void wcn36xx_set_default_rates_v1(struct wcn36xx_hal_supported_rates_v1 *rates);
+ 

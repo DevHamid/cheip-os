@@ -1,0 +1,18 @@
+#!/bin/sh
+# Initialize WCD9310 mixer defaults and start headphone jack switcher
+for i in $(seq 1 20); do
+	grep -q ef47s /proc/asound/cards 2>/dev/null && break
+	sleep 1
+done
+grep -q ef47s /proc/asound/cards 2>/dev/null || exit 0
+
+amixer -q -c 0 sset Speaker on 2>/dev/null || true
+amixer -q -c 0 sset Headphone off 2>/dev/null || true
+amixer -q -c 0 sset Earpiece off 2>/dev/null || true
+amixer -q -c 0 sset LINEOUT2 10 2>/dev/null || true
+amixer -q -c 0 sset LINEOUT4 10 2>/dev/null || true
+amixer -q -c 0 sset HPHL 9 2>/dev/null || true
+amixer -q -c 0 sset HPHR 9 2>/dev/null || true
+
+pkill -f '/usr/bin/[e]f47s-jack-watch' 2>/dev/null || true
+nohup /usr/bin/ef47s-jack-watch </dev/null >/dev/null 2>&1 &

@@ -1,0 +1,13 @@
+#!/bin/sh
+# MSM8960 (dual Krait, cpufreq-dt): use ondemand so the cores rest at 384 MHz
+# when idle instead of staying pegged at 1.51 GHz under schedutil.
+(
+	sleep 75
+	for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+		echo ondemand > "$f" 2>/dev/null
+	done
+	d=/sys/devices/system/cpu/cpufreq/ondemand
+	[ -d "$d" ] || exit 0
+	echo 70 > "$d"/up_threshold
+	echo 4 > "$d"/sampling_down_factor
+) &

@@ -372,7 +372,17 @@ case "${1:-}" in
 				sed -i '/^@cheip-bridge /d' $F
 				rm -rf $C && mkdir -p $C
 				ok=1
-				while read -r sum name; do
+				# the Android base, compiled once and shared: without it each
+				# app made its own, half a minute and 68 MB at its first start
+				bridge_base() {
+					rm -rf /usr/lib/java/dex/art/oat
+					for t in $C/*.tar.xz; do
+						[ -f "$t" ] || continue
+						mkdir -p /usr/lib/java/dex/art/oat && unxz -c "$t" 2>>$L | tar -x -C /usr/lib/java/dex/art/oat >> $L 2>&1 || { echo "no base, apps make their own" >> $L; rm -rf /usr/lib/java/dex/art/oat; }
+					done
+					return 0
+				}
+				while read -r sum name size; do
 					case "$name" in ''|*[!A-Za-z0-9._+-]*) ok=0; break ;; esac
 					for try in 1 2 3; do
 						wget -q -T 30 -O "$C/$name" "https://github.com/cheipstudio-cmyk/cheip-os/releases/download/bridge-engine/$name" 2>>$L
@@ -385,7 +395,7 @@ case "${1:-}" in
 					for try in 1 2 3; do
 						# untrusted for apk only: every file was just checked
 						# against the list this signed build brought
-						nice -n 10 apk add --allow-untrusted $C/*.apk >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && { cp "$B" /var/lib/cheip/bridge.list; rm -rf $C; exit 0; }
+						nice -n 10 apk add --allow-untrusted $C/*.apk >> $L 2>&1 && [ -x /usr/bin/android-translation-layer ] && bridge_base && { cp "$B" /var/lib/cheip/bridge.list; rm -rf $C; exit 0; }
 						apk update >> $L 2>&1
 						sleep 5
 					done
@@ -398,7 +408,7 @@ case "${1:-}" in
 			del)
 				apk del android-translation-layer art_standalone bionic_translation libopensles-standalone >> $L 2>&1
 				sed -i '/^@cheip-bridge /d' $F
-				rm -f /var/lib/cheip/bridge.list
+				rm -rf /var/lib/cheip/bridge.list /usr/lib/java/dex/art/oat
 				;;
 			*) echo "uso: bridge add|del" >&2; exit 2 ;;
 		esac
@@ -432,8 +442,9 @@ case "${1:-}" in
 		# silence and the switch went back off
 		case "${2:-}" in
 			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1
-				# the name chosen in Settings > About
-				[ -s /var/lib/cheip/devname ] && timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 ;;
+				# the name in Settings > About, chosen or not (BlueZ's own is "BlueZ 5.88")
+				n=$(head -n 1 /var/lib/cheip/devname 2>/dev/null || true)
+				timeout 6 bluetoothctl system-alias "${n:-${3:-Cheip phone}}" >/dev/null 2>&1 ;;
 			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
@@ -471,12 +482,14 @@ case "${1:-}" in
 				fi
 				Q=$(ls /dev/wwan0qmi* 2>/dev/null | head -1)
 				# Modems that expose QMI over QRTR only (sdm660/sdm670/
-				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0
-				# directly. qmicli -p spawns qmi-proxy, which is not in
-				# this image ("Couldn't spawn the qmi-proxy"): with -p
-				# the session never started and the GPS never moved.
+				# sdm845, no /dev/wwan0qmi* port): talk to qrtr://0.
+				# Over QRTR a client lives in the process that made it,
+				# so the CID of --loc-start means nothing to the next
+				# qmicli unless qmi-proxy holds it. Without qmi-proxy
+				# in the image -p cannot even start ("Couldn't spawn
+				# the qmi-proxy"): then directly
 				P=-p
-				[ -n "$Q" ] || { Q=qrtr://0; P=; }
+				[ -n "$Q" ] || { Q=qrtr://0; [ -x /usr/libexec/qmi-proxy ] || P=; }
 				command -v qmicli >/dev/null || { echo "no modem or qmicli" >&2; exit 1; }
 				(
 					if timeout 15 qmicli $P -d "$Q" --dms-get-operating-mode 2>/dev/null | grep -q "shutting-down\|offline"; then
@@ -492,6 +505,15 @@ case "${1:-}" in
 					# so GGA/RMC never arrived for the shell: turn on the
 					# sentences it reads
 					timeout 15 qmicli $P -d "$Q" --loc-set-nmea-types='gga|rmc|gsv|gsa|vtg' >/dev/null 2>&1
+					# the proxy closes QRTR, and forgets the CID, as soon as
+					# no qmicli is connected: one stays open from before
+					# --loc-start until the reading ends
+					if [ "$P$Q" = -pqrtr://0 ]; then
+						qmicli -p -d "$Q" --loc-follow-nmea >/dev/null 2>&1 &
+						HOLD=$!
+						trap 'kill $HOLD 2>/dev/null' EXIT
+						sleep 2
+					fi
 					CID=$(timeout 15 qmicli $P -d "$Q" --loc-start --client-no-release-cid 2>/dev/null | sed -n "s/.*CID: .\([0-9]*\).*/\1/p" | head -1)
 					[ -n "$CID" ] || exit 1
 					echo "$CID" > "$D/cid"

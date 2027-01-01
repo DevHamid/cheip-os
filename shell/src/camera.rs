@@ -499,6 +499,22 @@ mod real {
         gst::Caps::builder("video/x-raw").field("format", "RGBA").field("width", w as i32).field("height", h as i32).build()
     }
 
+    /// Frames may have room to spare at the end of their lines. Unless told so, libcamerasrc
+    /// copies every frame first, and never frees the three it copies into (libcamera 0.8):
+    /// each 13 MP photo kept 155 MB
+    fn takes_padding(sink: gst_app::AppSink) -> gst_app::AppSink {
+        if let Some(pad) = sink.static_pad("sink") {
+            pad.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, |_, info| match info.query_mut().map(|q| q.view_mut()) {
+                Some(gst::QueryViewMut::Allocation(q)) => {
+                    q.add_allocation_meta::<gstreamer_video::VideoMeta>(None);
+                    gst::PadProbeReturn::Handled
+                }
+                _ => gst::PadProbeReturn::Ok,
+            });
+        }
+        sink
+    }
+
     fn appsink<F>(on_frame: F) -> gst_app::AppSink
     where
         F: Fn(u32, u32, Vec<u8>) + Send + Sync + 'static,
@@ -520,7 +536,7 @@ mod real {
                 })
                 .build(),
         );
-        sink
+        takes_padding(sink)
     }
 
     /// The running camera: preview only, or preview and recording
@@ -697,7 +713,7 @@ mod real {
             let src = source(cam)?;
             let caps = make("capsfilter")?;
             caps.set_property("caps", rgba_caps(w, h));
-            let sink = gst_app::AppSink::builder().max_buffers(2).drop(true).sync(false).build();
+            let sink = takes_padding(gst_app::AppSink::builder().max_buffers(1).drop(true).sync(false).build());
             pipe.add_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             gst::Element::link_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             let stop = |p: &gst::Pipeline| {

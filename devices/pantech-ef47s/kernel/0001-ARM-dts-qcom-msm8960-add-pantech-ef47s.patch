@@ -1,0 +1,891 @@
+diff --git a/arch/arm/boot/dts/qcom/Makefile b/arch/arm/boot/dts/qcom/Makefile
+index 6f89ba4..2c98b79 100644
+--- a/arch/arm/boot/dts/qcom/Makefile
++++ b/arch/arm/boot/dts/qcom/Makefile
+@@ -41,6 +41,7 @@ dtb-$(CONFIG_ARCH_QCOM) += \
+ 	qcom-msm8926-motorola-peregrine.dtb \
+ 	qcom-msm8926-samsung-matisselte.dtb \
+ 	qcom-msm8960-cdp.dtb \
++	qcom-msm8960-pantech-ef47s.dtb \
+ 	qcom-msm8960-samsung-expressatt.dtb \
+ 	qcom-msm8960-sony-huashan.dtb \
+ 	qcom-msm8974-lge-nexus5-hammerhead.dtb \
+diff --git a/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
+new file mode 100644
+index 0000000..3b27b26
+--- /dev/null
++++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
+@@ -0,0 +1,872 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
++ * Stage 1 bring-up: CPU, RAM (via lk2nd ATAGS), PM8921 regulators & keypad,
++ * eMMC (SDCC1), GSBI5 UART, simple-framebuffer (via lk2nd), USB peripheral.
++ */
++#include <dt-bindings/clock/qcom,mmcc-msm8960.h>
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
++#include <dt-bindings/reset/qcom,gcc-msm8960.h>
++#include <dt-bindings/reset/qcom,mmcc-msm8960.h>
++
++#include "qcom-msm8960.dtsi"
++#include "pm8921.dtsi"
++
++/ {
++	model = "Pantech Sky Vega Racer 2 (IM-A830S)";
++	compatible = "pantech,ef47s", "qcom,msm8960";
++	chassis-type = "handset";
++
++	aliases {
++		serial0 = &gsbi5_serial;
++		mmc0 = &sdcc1; /* SDCC1 eMMC slot */
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++
++	reserved-memory {
++		/* Carved-out modem/Q6/TrustZone holes from stock EF47S /proc/iomem.
++		 * Leaves 0x89000000-0x892fffff free for lk2nd cont-splash and
++		 * 0x9fd80000-0x9fdfffff free for lk2nd ramoops.
++		 */
++		reserved-low@88b00000 {
++			reg = <0x88b00000 0x00500000>;
++			no-map;
++		};
++
++		reserved-mid1@89300000 {
++			reg = <0x89300000 0x05d00000>;
++			no-map;
++		};
++
++		reserved-mid2@8f700000 {
++			reg = <0x8f700000 0x00900000>;
++			no-map;
++		};
++
++		reserved-modem@9fe00000 {
++			reg = <0x9fe00000 0x03b00000>;
++			no-map;
++		};
++
++		reserved-tz@bf200000 {
++			reg = <0xbf200000 0x00e00000>;
++			no-map;
++		};
++	};
++
++	vreg_touch: regulator-touch {
++		compatible = "regulator-fixed";
++		regulator-name = "vreg_touch";
++		regulator-min-microvolt = <2850000>;
++		regulator-max-microvolt = <2850000>;
++		gpio = <&tlmm 51 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <20000>;
++		pinctrl-0 = <&touch_power_default>;
++		pinctrl-names = "default";
++	};
++
++	gfx3d_pd: power-controller-gfx3d {
++		compatible = "qcom,apq8064-gfx3d-pd";
++		#power-domain-cells = <0>;
++		qcom,mmcc = <&mmcc>;
++		resets = <&mmcc GFX3D_RESET>,
++			 <&mmcc GFX3D_AHB_RESET>;
++		clock-names = "core", "iface", "mem";
++		clocks = <&mmcc GFX3D_CLK>,
++			 <&mmcc GFX3D_AHB_CLK>,
++			 <&mmcc GFX3D_AXI_CLK>;
++		assigned-clocks = <&mmcc GFX3D_CLK>;
++		assigned-clock-rates = <27000000>;
++		status = "okay";
++	};
++
++	sound {
++		compatible = "qcom,apq8064-tabla-snd-card";
++		model = "ef47s-tabla";
++		codec = <&tabla_codec>;
++		speaker-en-gpios = <&pm8921_gpio 18 GPIO_ACTIVE_HIGH>;
++		hp-det-gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&spk_en_state>, <&hp_det_state>;
++	};
++};
++
++&gsbi1 {
++	qcom,mode = <GSBI_PROT_I2C>;
++	status = "okay";
++};
++
++&gsbi1_i2c {
++	clock-frequency = <384000>;
++	status = "okay";
++
++	tps61050@33 {
++		compatible = "ti,tps61050";
++		reg = <0x33>;
++
++		led {
++			color = <LED_COLOR_ID_WHITE>;
++			function = LED_FUNCTION_TORCH;
++		};
++	};
++};
++
++&gsbi3 {
++	qcom,mode = <GSBI_PROT_I2C>;
++	status = "okay";
++};
++
++&gsbi3_i2c {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	touchscreen@4a {
++		compatible = "atmel,maxtouch";
++		reg = <0x4a>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <11 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 50 GPIO_ACTIVE_LOW>;
++		vdda-supply = <&vreg_touch>;
++		vdd-supply = <&pm8921_lvs4>;
++		pinctrl-0 = <&touchscreen_default>;
++		pinctrl-names = "default";
++	};
++};
++
++&gsbi5 {
++	qcom,mode = <GSBI_PROT_I2C_UART>;
++	status = "okay";
++};
++
++&gsbi5_serial {
++	status = "okay";
++};
++
++&pm8921 {
++	interrupts-extended = <&tlmm 104 IRQ_TYPE_LEVEL_LOW>;
++
++	charger@204 {
++		compatible = "qcom,pm8921-charger";
++		reg = <0x204>;
++		io-channels = <&pm8921_xoadc 0x00 0x01>,
++			      <&pm8921_xoadc 0x00 0x0a>,
++			      <&pm8921_xoadc 0x00 0x08>;
++		io-channel-names = "vbat", "usbin", "batt_therm";
++		qcom,max-voltage-microvolt = <4200000>;
++		qcom,resume-voltage-microvolt = <4100000>;
++		qcom,max-bat-current-microamp = <525000>;
++		qcom,max-usb-current-microamp = <500000>;
++	};
++};
++
++&pm8921_gpio {
++	keypad_default_state: keypad-default-state {
++		keypad-sense-pins {
++			pins = "gpio1", "gpio2", "gpio3", "gpio4", "gpio5";
++			function = PMIC_GPIO_FUNC_NORMAL;
++			bias-pull-up;
++			input-enable;
++			power-source = <PM8921_GPIO_S4>;
++			qcom,drive-strength = <PMIC_GPIO_STRENGTH_NO>;
++			qcom,pull-up-strength = <PMIC_GPIO_PULL_UP_31P5>;
++		};
++
++		keypad-drive-pins {
++			pins = "gpio9";
++			function = PMIC_GPIO_FUNC_FUNC1;
++			bias-disable;
++			drive-open-drain;
++			output-low;
++			power-source = <PM8921_GPIO_S4>;
++			qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
++		};
++	};
++
++	lcd_default_state: lcd-default-state {
++		pins = "gpio15", "gpio16", "gpio43";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		bias-disable;
++		drive-push-pull;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
++	};
++
++	cdc_reset_state: cdc-reset-state {
++		pins = "gpio34";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_MED>;
++		drive-push-pull;
++		bias-disable;
++		output-low;
++	};
++
++	spk_en_state: spk-en-state {
++		pins = "gpio18";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_MED>;
++		drive-push-pull;
++		bias-disable;
++		output-low;
++	};
++};
++
++&pm8921_keypad {
++	linux,keymap = <
++		MATRIX_KEY(0, 0, KEY_VOLUMEUP)
++		MATRIX_KEY(0, 1, KEY_VOLUMEDOWN)
++	>;
++	keypad,num-rows = <2>;
++	keypad,num-columns = <5>;
++
++	pinctrl-0 = <&keypad_default_state>;
++	pinctrl-names = "default";
++
++	status = "okay";
++};
++
++&riva {
++	vddcx-supply = <&pm8921_s3>;
++	vddmx-supply = <&pm8921_l24>;
++	vddpx-supply = <&pm8921_s4>;
++	status = "okay";
++
++	iris {
++		vdddig-supply = <&pm8921_lvs2>;
++		vddpa-supply = <&pm8921_l10>;
++		vddrfa-supply = <&pm8921_s2>;
++		vddxo-supply = <&pm8921_l4>;
++	};
++
++	smd-edge {
++		wcnss {
++			qcom,smd-channels = "APPS_RIVA_CTRL";
++			qcom,legacy-riva;
++		};
++	};
++};
++
++&rpm {
++	regulators {
++		compatible = "qcom,rpm-pm8921-regulators";
++		vin_lvs1_3_6-supply = <&pm8921_s4>;
++		vin_lvs2-supply = <&pm8921_s1>;
++		vin_lvs4_5_7-supply = <&pm8921_s4>;
++		vdd_ncp-supply = <&pm8921_l6>;
++		vdd_l1_l2_l12_l18-supply = <&pm8921_s4>;
++		vdd_l21_l23_l29-supply = <&pm8921_s8>;
++		vdd_l24-supply = <&pm8921_s1>;
++		vdd_l25-supply = <&pm8921_s1>;
++		vdd_l26-supply = <&pm8921_s7>;
++		vdd_l27-supply = <&pm8921_s7>;
++		vdd_l28-supply = <&pm8921_s7>;
++
++		/* Buck SMPS */
++		pm8921_s1: s1 {
++			regulator-always-on;
++			regulator-min-microvolt = <1225000>;
++			regulator-max-microvolt = <1225000>;
++			qcom,switch-mode-frequency = <3200000>;
++			bias-pull-down;
++		};
++
++		pm8921_s2: s2 {
++			regulator-min-microvolt = <1300000>;
++			regulator-max-microvolt = <1300000>;
++			qcom,switch-mode-frequency = <1600000>;
++			bias-pull-down;
++		};
++
++		pm8921_s3: s3 {
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <1150000>;
++			qcom,switch-mode-frequency = <4800000>;
++			bias-pull-down;
++		};
++
++		pm8921_s4: s4 {
++			regulator-always-on;
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			qcom,switch-mode-frequency = <1600000>;
++			bias-pull-down;
++			qcom,force-mode = <QCOM_RPM_FORCE_MODE_AUTO>;
++		};
++
++		pm8921_s7: s7 {
++			regulator-min-microvolt = <1150000>;
++			regulator-max-microvolt = <1150000>;
++			qcom,switch-mode-frequency = <3200000>;
++			bias-pull-down;
++		};
++
++		pm8921_s8: s8 {
++			regulator-always-on;
++			regulator-min-microvolt = <2050000>;
++			regulator-max-microvolt = <2050000>;
++			qcom,switch-mode-frequency = <1600000>;
++			bias-pull-down;
++		};
++
++		/* PMOS LDO */
++		pm8921_l1: l1 {
++			regulator-always-on;
++			regulator-min-microvolt = <1050000>;
++			regulator-max-microvolt = <1050000>;
++			bias-pull-down;
++		};
++
++		pm8921_l2: l2 {
++			/* Keep MIPI DSI VDDA on for lk2nd simplefb */
++			regulator-boot-on;
++			regulator-always-on;
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			bias-pull-down;
++		};
++
++		pm8921_l3: l3 {
++			regulator-min-microvolt = <3075000>;
++			regulator-max-microvolt = <3300000>;
++			bias-pull-down;
++		};
++
++		pm8921_l4: l4 {
++			regulator-always-on;
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			bias-pull-down;
++		};
++
++		pm8921_l5: l5 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++			bias-pull-down;
++		};
++
++		pm8921_l6: l6 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++			bias-pull-down;
++		};
++
++		pm8921_l7: l7 {
++			regulator-always-on;
++			regulator-min-microvolt = <1850000>;
++			regulator-max-microvolt = <2950000>;
++			bias-pull-down;
++		};
++
++		pm8921_l8: l8 {
++			/* Keep ROHM MIPI LCD VDC on for lk2nd simplefb */
++			regulator-boot-on;
++			regulator-always-on;
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3000000>;
++			bias-pull-down;
++		};
++
++		pm8921_l9: l9 {
++			regulator-min-microvolt = <2850000>;
++			regulator-max-microvolt = <2850000>;
++			bias-pull-down;
++		};
++
++		pm8921_l10: l10 {
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3000000>;
++			bias-pull-down;
++		};
++
++		pm8921_l11: l11 {
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3300000>;
++			bias-pull-down;
++		};
++
++		pm8921_l12: l12 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			bias-pull-down;
++		};
++
++		pm8921_l14: l14 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			bias-pull-down;
++		};
++
++		pm8921_l15: l15 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2950000>;
++			bias-pull-down;
++		};
++
++		pm8921_l16: l16 {
++			regulator-min-microvolt = <2600000>;
++			regulator-max-microvolt = <3000000>;
++			bias-pull-down;
++		};
++
++		pm8921_l17: l17 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3000000>;
++			bias-pull-down;
++		};
++
++		pm8921_l18: l18 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			bias-pull-down;
++		};
++
++		pm8921_l21: l21 {
++			regulator-min-microvolt = <1900000>;
++			regulator-max-microvolt = <1900000>;
++			bias-pull-down;
++		};
++
++		pm8921_l22: l22 {
++			regulator-min-microvolt = <2750000>;
++			regulator-max-microvolt = <2750000>;
++			bias-pull-down;
++		};
++
++		pm8921_l23: l23 {
++			/* Keep ROHM MIPI LCD VDDIO on for lk2nd simplefb */
++			regulator-boot-on;
++			regulator-always-on;
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			bias-pull-down;
++		};
++
++		pm8921_l24: l24 {
++			regulator-min-microvolt = <750000>;
++			regulator-max-microvolt = <1150000>;
++			bias-pull-down;
++		};
++
++		pm8921_l25: l25 {
++			regulator-always-on;
++			regulator-min-microvolt = <1225000>;
++			regulator-max-microvolt = <1225000>;
++			bias-pull-down;
++		};
++
++		pm8921_l26: l26 {
++			regulator-min-microvolt = <375000>;
++			regulator-max-microvolt = <1050000>;
++			bias-pull-down;
++		};
++
++		pm8921_l27: l27 {
++			regulator-min-microvolt = <375000>;
++			regulator-max-microvolt = <1050000>;
++			bias-pull-down;
++		};
++
++		pm8921_l28: l28 {
++			regulator-min-microvolt = <375000>;
++			regulator-max-microvolt = <1050000>;
++			bias-pull-down;
++		};
++
++		pm8921_l29: l29 {
++			regulator-boot-on;
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			bias-pull-down;
++		};
++
++		/* Low Voltage Switch */
++		pm8921_lvs1: lvs1 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs2: lvs2 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs3: lvs3 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs4: lvs4 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs5: lvs5 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs6: lvs6 {
++			bias-pull-down;
++		};
++
++		pm8921_lvs7: lvs7 {
++			bias-pull-down;
++		};
++	};
++};
++
++&sdcc1 {
++	vmmc-supply = <&pm8921_l5>;
++	status = "okay";
++};
++
++&tlmm {
++	cam1-iovdd-en-hog {
++		gpio-hog;
++		gpios = <77 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "cam1-iovdd-en";
++	};
++
++	flash-cntl-en-hog {
++		gpio-hog;
++		gpios = <2 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "flash-cntl-en";
++	};
++
++	flash-now-hog {
++		gpio-hog;
++		gpios = <3 GPIO_ACTIVE_HIGH>;
++		output-low;
++		line-name = "flash-now";
++	};
++
++	touch_power_default: touch-power-default-state {
++		pins = "gpio51";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	touchscreen_default: touchscreen-default-state {
++		irq-pins {
++			pins = "gpio11";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++
++		reset-pins {
++			pins = "gpio50";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++	};
++
++	cdc_mclk_state: cdc-mclk-state {
++		pins = "gpio59";
++		function = "codec_spkr_i2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	slimbus_default_state: slimbus-default-state {
++		pins = "gpio60", "gpio61";
++		function = "slimbus1";
++		drive-strength = <8>;
++		bias-bus-hold;
++	};
++
++	hp_det_state: hp-det-state {
++		pins = "gpio35";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++&usb_hs1_phy {
++	v3p3-supply = <&pm8921_l3>;
++	v1p8-supply = <&pm8921_l4>;
++};
++
++&usb1 {
++	dr_mode = "peripheral";
++	status = "okay";
++};
++
++&soc {
++	mmcc: clock-controller@4000000 {
++		clocks = <&pxo_board>,
++			 <&gcc PLL3>,
++			 <&gcc PLL8_VOTE>,
++			 <&dsi0_phy 1>,
++			 <&dsi0_phy 0>,
++			 <0>,
++			 <0>,
++			 <0>;
++	};
++
++	gpu: gpu@4300000 {
++		compatible = "qcom,adreno-225.6", "qcom,adreno";
++		reg = <0x04300000 0x20000>;
++		reg-names = "kgsl_3d0_reg_memory";
++		interrupts = <GIC_SPI 80 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "kgsl_3d0_irq";
++		clock-names = "core", "iface", "mem", "mem_iface";
++		clocks = <&mmcc GFX3D_CLK>,
++			 <&mmcc GFX3D_AHB_CLK>,
++			 <&mmcc GFX3D_AXI_CLK>,
++			 <&mmcc MMSS_IMEM_AHB_CLK>;
++		power-domains = <&gfx3d_pd>;
++		operating-points-v2 = <&gpu_opp_table>;
++		status = "okay";
++
++		gpu_opp_table: opp-table {
++			compatible = "operating-points-v2";
++
++			opp-400000000 {
++				opp-hz = /bits/ 64 <400000000>;
++			};
++
++			opp-320000000 {
++				opp-hz = /bits/ 64 <320000000>;
++			};
++
++			opp-266667000 {
++				opp-hz = /bits/ 64 <266667000>;
++			};
++
++			opp-200000000 {
++				opp-hz = /bits/ 64 <200000000>;
++			};
++
++			opp-128000000 {
++				opp-hz = /bits/ 64 <128000000>;
++			};
++
++			opp-27000000 {
++				opp-hz = /bits/ 64 <27000000>;
++			};
++		};
++	};
++
++	mmss_sfpb: syscon@5700000 {
++		compatible = "qcom,apq8064-mmss-sfpb", "syscon";
++		reg = <0x05700000 0x70>;
++	};
++
++	mdp_port0: iommu@7500000 {
++		compatible = "qcom,apq8064-iommu";
++		#iommu-cells = <1>;
++		clock-names = "smmu_pclk", "iommu_clk";
++		clocks = <&mmcc SMMU_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>;
++		reg = <0x07500000 0x100000>;
++		interrupts = <GIC_SPI 63 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>;
++		qcom,ncb = <2>;
++	};
++
++	mdp_port1: iommu@7600000 {
++		compatible = "qcom,apq8064-iommu";
++		#iommu-cells = <1>;
++		clock-names = "smmu_pclk", "iommu_clk";
++		clocks = <&mmcc SMMU_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>;
++		reg = <0x07600000 0x100000>;
++		interrupts = <GIC_SPI 61 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 62 IRQ_TYPE_LEVEL_HIGH>;
++		qcom,ncb = <2>;
++	};
++
++	dsi0_phy: phy@4700200 {
++		compatible = "qcom,dsi-phy-28nm-8960";
++		#clock-cells = <1>;
++		#phy-cells = <0>;
++		reg = <0x04700200 0x100>,
++		      <0x04700300 0x200>,
++		      <0x04700500 0x5c>;
++		reg-names = "dsi_pll", "dsi_phy", "dsi_phy_regulator";
++		clock-names = "iface", "ref";
++		clocks = <&mmcc DSI_M_AHB_CLK>,
++			 <&pxo_board>;
++		vddio-supply = <&pm8921_lvs7>;
++		status = "okay";
++	};
++
++	dsi0: dsi@4700000 {
++		compatible = "qcom,apq8064-dsi-ctrl",
++			     "qcom,mdss-dsi-ctrl";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		interrupts = <GIC_SPI 82 IRQ_TYPE_LEVEL_HIGH>;
++		reg = <0x04700000 0x200>;
++		reg-names = "dsi_ctrl";
++
++		clocks = <&mmcc DSI_M_AHB_CLK>,
++			 <&mmcc DSI_S_AHB_CLK>,
++			 <&mmcc AMP_AHB_CLK>,
++			 <&mmcc DSI_CLK>,
++			 <&mmcc DSI1_BYTE_CLK>,
++			 <&mmcc DSI_PIXEL_CLK>,
++			 <&mmcc DSI1_ESC_CLK>;
++		clock-names = "iface", "bus", "core_mmss",
++			      "src", "byte", "pixel", "core";
++
++		assigned-clocks = <&mmcc DSI1_BYTE_SRC>,
++				  <&mmcc DSI1_ESC_SRC>,
++				  <&mmcc DSI_SRC>,
++				  <&mmcc DSI_PIXEL_SRC>;
++		assigned-clock-parents = <&dsi0_phy 0>,
++					 <&dsi0_phy 0>,
++					 <&dsi0_phy 1>,
++					 <&dsi0_phy 1>;
++		syscon-sfpb = <&mmss_sfpb>;
++		phys = <&dsi0_phy>;
++
++		vdda-supply = <&pm8921_l2>;
++		avdd-supply = <&pm8921_l11>;
++		vddio-supply = <&pm8921_lvs7>;
++		status = "okay";
++
++		panel@0 {
++			compatible = "pantech,ef47s-rohm-hd";
++			reg = <0>;
++			vdd-supply = <&pm8921_l8>;
++			vddio-supply = <&pm8921_l23>;
++			reset-gpios = <&pm8921_gpio 43 GPIO_ACTIVE_LOW>;
++			vci-gpios = <&pm8921_gpio 15 GPIO_ACTIVE_HIGH>;
++			backlight-gpios = <&pm8921_gpio 16 GPIO_ACTIVE_HIGH>;
++			pinctrl-0 = <&lcd_default_state>;
++			pinctrl-names = "default";
++
++			port {
++				panel_in: endpoint {
++					remote-endpoint = <&dsi0_out>;
++				};
++			};
++		};
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++				dsi0_in: endpoint {
++					remote-endpoint = <&mdp_dsi1_out>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++				dsi0_out: endpoint {
++					remote-endpoint = <&panel_in>;
++					data-lanes = <0 1 2 3>;
++				};
++			};
++		};
++	};
++
++	mdp: display-controller@5100000 {
++		compatible = "qcom,mdp4";
++		reg = <0x05100000 0xf0000>;
++		interrupts = <GIC_SPI 75 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&mmcc MDP_CLK>,
++			 <&mmcc MDP_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>,
++			 <&mmcc MDP_LUT_CLK>,
++			 <&mmcc HDMI_TV_CLK>,
++			 <&mmcc MDP_TV_CLK>,
++			 <&mmcc LVDS_CLK>,
++			 <&rpmcc RPM_PXO_CLK>;
++		clock-names = "core_clk",
++			      "iface_clk",
++			      "bus_clk",
++			      "lut_clk",
++			      "hdmi_clk",
++			      "tv_clk",
++			      "lcdc_clk",
++			      "pxo";
++		#clock-cells = <0>;
++		iommus = <&mdp_port0 0>,
++			 <&mdp_port0 2>,
++			 <&mdp_port1 0>,
++			 <&mdp_port1 2>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++				mdp_dsi1_out: endpoint {
++					remote-endpoint = <&dsi0_in>;
++				};
++			};
++		};
++	};
++
++	slimbam: dma-controller@28084000 {
++		compatible = "qcom,bam-v1.3.0";
++		reg = <0x28084000 0x2000>;
++		interrupts = <GIC_SPI 34 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&lcc SPS_SLIMBUS_CLK>;
++		clock-names = "bam_clk";
++		assigned-clocks = <&lcc SLIMBUS_SRC>;
++		assigned-clock-rates = <24576000>;
++		#dma-cells = <1>;
++		qcom,ee = <1>;
++		qcom,ee-vmid = <1>;
++		qcom,ee-pipe-mask = <0x3f000007>;
++		status = "okay";
++	};
++
++	slimbus: slim@28080000 {
++		compatible = "qcom,apq8064-slim", "qcom,slim";
++		reg = <0x28080000 0x2000>, <0x0080207c 4>;
++		reg-names = "ctrl", "slew";
++		interrupts = <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&lcc SLIMBUS_SRC>, <&lcc AUDIO_SLIMBUS_CLK>;
++		clock-names = "iface", "core";
++		dmas = <&slimbam 24>, <&slimbam 25>;
++		dma-names = "tx0", "tx1";
++		pinctrl-names = "default";
++		pinctrl-0 = <&slimbus_default_state>;
++		#address-cells = <2>;
++		#size-cells = <0>;
++		status = "okay";
++
++		tabla_ifd: codec@0,0 {
++			compatible = "slim217,60";
++			reg = <0 0>;
++		};
++
++		tabla_codec: codec@1,0 {
++			compatible = "slim217,60";
++			reg = <1 0>;
++
++			clocks = <&lcc CODEC_I2S_SPKR_OSR_CLK>;
++			clock-names = "mclk";
++			pinctrl-names = "default";
++			pinctrl-0 = <&cdc_mclk_state>, <&cdc_reset_state>;
++
++			reset-gpios = <&pm8921_gpio 34 GPIO_ACTIVE_LOW>;
++			slim-ifc-dev = <&tabla_ifd>;
++			#sound-dai-cells = <0>;
++
++			cdc-vdd-cp-supply = <&pm8921_s4>;
++			cdc-vdda-rx-supply = <&pm8921_s4>;
++			cdc-vdda-tx-supply = <&pm8921_s4>;
++			vddio-cdc-supply = <&pm8921_s4>;
++			vddd-cdc-d-supply = <&pm8921_l25>;
++			cdc-vdda-a-1p2v-supply = <&pm8921_l25>;
++		};
++	};
++};
+\ No newline at end of file

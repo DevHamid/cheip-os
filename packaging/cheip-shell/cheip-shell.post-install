@@ -1,6 +1,10 @@
 #!/bin/sh
 rc-update add cheip-shell default >/dev/null 2>&1 || true
 # Bluetooth headphones and speakers (A2DP) for every app, through ALSA
+# (only to them: Alpine's own setting makes the phone a speaker too, and a
+# phone paired with this one sent its music and videos here, into silence)
+grep -q 'p a2dp-sink' /etc/conf.d/bluealsa 2>/dev/null && sed -i 's/ -p a2dp-sink//' /etc/conf.d/bluealsa &&
+	rc-service bluealsa stop >/dev/null 2>&1
 rc-update add bluealsa default >/dev/null 2>&1 || true
 rc-service bluealsa start >/dev/null 2>&1 || true
 # Our own files in /etc are never edited by hand: when apk kept an old copy

@@ -1,0 +1,18 @@
+#!/bin/sh
+# IIO sensor access for the shell (group wheel), called from 80-wayne-iio.rules
+# with the device name, e.g. "iio:device4".
+#
+# The sensors behind the ADSP (qcom-smgr) have no in_accel_x_raw: the shell
+# reads the IIO buffer of /dev/iio:deviceN and enables the channels, the buffer
+# and the rate through these sysfs attributes. The udev rule makes the char
+# device group-writable; these files are root-owned 0644 and without the same
+# treatment the shell opens the buffer and still never gets a sample - the
+# failure is silent, because there is nothing to log and nothing to see.
+D=/sys/bus/iio/devices/$1
+[ -d "$D" ] || exit 0
+for f in "$D"/scan_elements/*_en "$D"/buffer/enable "$D"/in_*_sampling_frequency; do
+	[ -e "$f" ] || continue
+	chgrp wheel "$f" 2>/dev/null
+	chmod g+w "$f" 2>/dev/null
+done
+exit 0

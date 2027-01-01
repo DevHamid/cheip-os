@@ -1,0 +1,17 @@
+DEVICE qcom-smgr-accel in_accel n=27 axes=in_accel_x,in_accel_y,in_accel_z scale=0.000015258 mean=9.639520 median=9.634468 min=9.578647 max=9.706303
+SAMPLE {"in_accel_x": 0.172369626, "in_accel_y": 0.122094516, "in_accel_z": -9.576317508, "in_timestamp": 10199.0}
+rc=0
+DEVICE qcom-smgr-gyro in_anglvel n=14 axes=in_anglvel_x,in_anglvel_y,in_anglvel_z scale=0.000015258 mean=0.003174 median=0.002937 min=0.000564 max=0.015246
+SAMPLE {"in_anglvel_x": 0.010039764, "in_anglvel_y": -0.0073390980000000005, "in_anglvel_z": 0.008819124, "in_timestamp": 4294966955.0}
+rc=0
+DEVICE qcom-smgr-mag in_magn n=12 axes=in_magn_x,in_magn_y,in_magn_z scale=0.000015258 mean=0.510637 median=0.509786 min=0.499396 max=0.530684
+SAMPLE {"in_magn_x": -0.440010204, "in_magn_y": -0.213749322, "in_magn_z": 0.15288516, "in_timestamp": 4294951531.0}
+rc=0
+DEVICE qcom-smgr-prox in_proximity n=12 axes=in_proximity scale=-0.000000762 mean=0.050003 median=0.050003 min=0.050003 max=0.050003
+SAMPLE {"in_proximity": 0.050003051, "in_timestamp": 0.0}
+rc=0
+--- re-enable check
+dev2 enable=0
+dev3 enable=0
+dev4 enable=0
+dev5 enable=0

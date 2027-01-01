@@ -1,0 +1,82 @@
+maintainer="xDUKENUKEMx <xDUKENUKEMx@users.noreply.github.com>"
+_flavor="postmarketos-qcom-apq8064"
+pkgname=linux-postmarketos-qcom-apq8064
+pkgver=7.2
+pkgrel=108
+_commit="3faa6e7228a2cece06236a16a1999141c1df809a"
+pkgdesc="MSM8960/APQ8064 kernel for Pantech Sky Vega Racer 2 (pantech-ef47s)"
+url="https://github.com/apq8064-mainline/linux"
+arch="armv7"
+_carch="arm"
+license="GPL-2.0-only"
+options="
+	!check
+	!strip
+	!tracedeps
+	pmb:cross-native
+	pmb:kconfigcheck-community
+"
+makedepends="
+	bash
+	bison
+	clang
+	elfutils-dev
+	findutils
+	flex
+	linux-headers
+	lld
+	llvm
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	xz
+	zstd
+"
+_config="config-$_flavor.$arch"
+
+source="
+	https://github.com/apq8064-mainline/linux/archive/$_commit.tar.gz
+	$_config
+	fragment-ef47s.config
+	0001-ARM-dts-qcom-msm8960-add-pantech-ef47s.patch
+	0002-power-supply-add-qcom-pm8921-charger.patch
+	0003-qcom-legacy-msm8960-riva-mdt-and-wcnss-ctrl.patch
+	0004-drm-panel-add-pantech-ef47s-rohm-hd.patch
+	0005-mmc-mmci-do-not-steal-prepped-dma-for-sync-requests.patch
+	0006-slimbus-qcom-ctrl-accept-msm8960-pgd-product-code.patch
+	0007-wifi-wcn36xx-support-legacy-v0-api-1.2.2.26.patch
+	0008-leds-tps6105x-shutdown-when-off.patch
+"
+builddir="$srcdir/linux-$_commit"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+	bash ./scripts/kconfig/merge_config.sh -m .config "$srcdir/fragment-ef47s.config"
+	make ARCH="$_carch" LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1 ))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot/ \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/"$_flavor"/kernel.release
+}
+
+sha512sums="SKIP"

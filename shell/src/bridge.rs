@@ -21,7 +21,7 @@ pub fn on() -> bool {
 }
 
 /// This Cheip OS came with a newer engine than the one on the phone
-fn stale() -> bool {
+pub fn stale() -> bool {
     let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "armv7" };
     match std::fs::read(format!("/usr/share/cheip/bridge/{arch}.list")) {
         Ok(new) => std::fs::read("/var/lib/cheip/bridge.list").map(|old| old != new).unwrap_or(true),
@@ -223,6 +223,28 @@ pub fn sizes() -> Vec<(String, u64)> {
 }
 
 /// Not opened yet since it came: its code is compiled at that start
+/// How much of the engine is here while it is being downloaded, 0 to 1
+pub fn progress() -> f32 {
+    let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "armv7" };
+    let list = std::fs::read_to_string(format!("/usr/share/cheip/bridge/{arch}.list")).unwrap_or_default();
+    let total: u64 = list.lines().filter_map(|l| l.split_whitespace().nth(2)?.parse::<u64>().ok()).sum();
+    let got: u64 = std::fs::read_dir("/var/cache/cheip-bridge").into_iter().flatten().flatten().filter_map(|e| Some(e.metadata().ok()?.len())).sum();
+    if total == 0 { 0.0 } else { (got as f32 / total as f32).min(1.0) }
+}
+
+/// Before an app starts: the engine has one Android base for all of them, the
+/// copy an app made for itself before 0.6.51 (68 MB) goes
+pub fn tidy(own: &Path) {
+    let isa = if cfg!(target_arch = "aarch64") { "arm64" } else { "arm" };
+    if Path::new("/usr/lib/java/dex/art/oat").join(isa).join("boot.art").exists() {
+        for f in std::fs::read_dir(own.join(".cache/art").join(isa)).into_iter().flatten().flatten() {
+            if f.file_name().to_string_lossy().contains("@oat@boot") {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
+}
+
 pub fn first_start(id: &str) -> bool {
     is(id) && std::env::var_os("HOME").map(PathBuf::from).is_some_and(|h| !h.join(".local/share/cheip-apps").join(id).join(".cache").exists())
 }
@@ -248,6 +270,9 @@ pub fn command(id: &str) -> Option<Vec<String>> {
     if size > 0 {
         v.extend(["-w".to_string(), (size >> 16).to_string(), "-h".to_string(), (size & 0xffff).to_string()]);
     }
+    // its code is only prepared, not compiled whole: a start of seconds and not
+    // of a minute, and what the app uses most is compiled while it runs
+    v.extend(["-X", "-Xcompiler-option", "-X", "--compiler-filter=quicken"].map(String::from));
     v.push(apk.to_string_lossy().to_string());
     let mut parts: Vec<String> = std::fs::read_dir(d.join("splits")).into_iter().flatten().flatten().map(|e| e.path().to_string_lossy().to_string()).collect();
     parts.sort();

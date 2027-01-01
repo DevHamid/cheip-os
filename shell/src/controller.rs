@@ -1426,6 +1426,15 @@ pub fn start_hw_thread() {
         }
         std::thread::sleep(std::time::Duration::from_secs(6));
     });
+    // SIM slots on their own thread: the device helper runs qmicli, which
+    // can wait on D-Bus. Only on devices that have a helper (the others
+    // keep the single-SIM view and never pay for a reader).
+    if crate::system::has_sim_helper() {
+        let _ = std::thread::Builder::new().name("sim-slots".into()).spawn(|| loop {
+            let _ = std::panic::catch_unwind(crate::system::refresh_sim_slots);
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        });
+    }
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;
@@ -1816,6 +1825,37 @@ fn push_hw(ui: &AppWindow) {
         s.set_cell_bars(0);
         s.set_cell_tech("".into());
     }
+    // second SIM slot (Dual SIM): the slot that is not the primary/MM one,
+    // from the sim-status cache. Its own signal/tech only exist when the
+    // helper reports them; a missing helper or a second slot with no signal
+    // leaves the status bar single-SIM (cell2-has false).
+    let second = sys::sim_slots().and_then(|slots| {
+        if slots.len() < 2 {
+            return None;
+        }
+        slots
+            .into_iter()
+            .find(|sl| sl.gw != "primary" && !(sl.gw.is_empty() && sl.slot == 1))
+    });
+    match second {
+        Some(slot) if slot.card == "present" && slot.signal > 0 => {
+            s.set_cell2_has(true);
+            s.set_cell2_bars(((slot.signal.clamp(0, 100) + 12) / 25).min(4));
+            let t = slot.tech.to_lowercase();
+            s.set_cell2_tech(
+                if t.contains("lte") || t.contains("5g") { "4G" }
+                else if t.contains("hspa") || t.contains("umts") || t.contains("evdo") { "3G" }
+                else if t.contains("edge") || t.contains("gprs") || t.contains("gsm") { "2G" }
+                else { "" }
+                .into(),
+            );
+        }
+        _ => {
+            s.set_cell2_has(false);
+            s.set_cell2_bars(0);
+            s.set_cell2_tech("".into());
+        }
+    }
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
     // wlan0 shows up after the shell starts (firmware loads late): the Wi-Fi
@@ -1935,7 +1975,7 @@ pub fn push_toggles(ui: &AppWindow, st: &State) {
     s.set_torch_on(st.toggle_on("torcia"));
 }
 
-fn badge_for(st: &State, id: &str) -> i32 {
+pub(crate) fn badge_for(st: &State, id: &str) -> i32 {
     match id {
         "messages" => st.store.threads().iter().map(|t| t.2 as i32).sum(),
         "phone" => st.missed,
@@ -1954,7 +1994,7 @@ pub fn entries_for(ui: &AppWindow, ids: &[String]) -> Vec<AppEntry> {
         .collect()
 }
 
-fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: Option<PathBuf>) -> AppEntry {
+pub(crate) fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: Option<PathBuf>) -> AppEntry {
     if id.starts_with("folder.") {
         let cat = catalog();
         let f = live_folders(st, &cat).into_iter().find(|f| f.id == id).unwrap_or_default();
@@ -2122,6 +2162,7 @@ pub fn push_apps(ui: &AppWindow, st: &State) {
     g.set_dock_full(dock.len() >= crate::store::DOCK_MAX);
     g.set_apps(model(grid));
     g.set_dock(model(dock));
+    crate::ctl_tiles::push(ui, st);
 }
 
 fn remove_demo_android(id: &str) {
@@ -2286,6 +2327,7 @@ pub fn push_notifs(ui: &AppWindow, st: &State) {
     s.set_notif_latest(model(latest));
     s.set_notif_apps(model(apps.iter().map(|(a, _)| SharedString::from(a.as_str())).collect()));
     s.set_notif_icons(model(apps.into_iter().map(|(_, g)| g).collect()));
+    crate::ctl_tiles::push_live(ui, st);
 }
 
 pub fn push_calendar(ui: &AppWindow, st: &State) {
@@ -2793,7 +2835,7 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
             s.set_w_weather(v != 0);
             WEATHER_ON.store(v != 0, std::sync::atomic::Ordering::Relaxed);
         }
-        _ => {}
+        _ => crate::ctl_tiles::pref(ui, k, v),
     }
 }
 
@@ -4192,6 +4234,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_settings::wire(ui, &st);
     crate::ctl_files::wire_apk(ui, &st);
     crate::ctl_style::wire(ui, &st);
+    crate::ctl_tiles::wire(ui);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
     crate::ctl_share::wire(ui, &st);

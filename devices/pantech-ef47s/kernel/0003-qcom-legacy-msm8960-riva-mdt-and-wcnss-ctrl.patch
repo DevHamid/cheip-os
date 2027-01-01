@@ -1,0 +1,112 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] soc: qcom: support legacy MSM8960 split MDT headers and RIVA SMD channels
+
+Older 2012 MSM8960 firmware (such as Pantech Sky Vega Racer 2 / IM-A830S)
+has two legacy quirks compared to newer RIVA/Pronto firmware:
+
+1. pil-splitter left the original unsplit e_phoff in split .mdt files even
+   though the program headers immediately follow the ELF header at
+   sizeof(struct elf32_hdr). Fall back to sizeof(*ehdr) when e_phoff lies
+   past fw->size.
+2. Legacy RIVA firmware exposes WLAN_CTRL directly without a WCNSS_CTRL
+   channel (wcn36xx downloads NV over WLAN_CTRL itself). Allow DTS nodes
+   with "qcom,legacy-riva" to skip the WCNSS_CTRL version/NV handshake and
+   populate child devices (wifi/bluetooth) directly.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/soc/qcom/mdt_loader.c | 19 ++++++++++++++-----
+ drivers/soc/qcom/wcnss_ctrl.c |  6 ++++++
+ 2 files changed, 20 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/soc/qcom/mdt_loader.c b/drivers/soc/qcom/mdt_loader.c
+index 1111111..2222222 100644
+--- a/drivers/soc/qcom/mdt_loader.c
++++ b/drivers/soc/qcom/mdt_loader.c
+@@ -18,6 +18,15 @@
+ #include <linux/slab.h>
+ #include <linux/soc/qcom/mdt_loader.h>
+ 
++static size_t mdt_phoff(const struct firmware *fw, const struct elf32_hdr *ehdr)
++{
++	/* Legacy MSM8960 pil-splitter leaves unsplit e_phoff in split .mdt files */
++	if (ehdr->e_phoff >= fw->size)
++		return sizeof(*ehdr);
++
++	return ehdr->e_phoff;
++}
++
+ static bool mdt_header_valid(const struct firmware *fw)
+ {
+ 	const struct elf32_hdr *ehdr;
+@@ -35,7 +44,7 @@ static bool mdt_header_valid(const struct firmware *fw)
+ 	if (ehdr->e_phentsize != sizeof(struct elf32_phdr))
+ 		return false;
+ 
+-	phend = size_add(size_mul(sizeof(struct elf32_phdr), ehdr->e_phnum), ehdr->e_phoff);
++	phend = size_add(size_mul(sizeof(struct elf32_phdr), ehdr->e_phnum), mdt_phoff(fw, ehdr));
+ 	if (phend > fw->size)
+ 		return false;
+ 
+@@ -119,7 +128,7 @@ ssize_t qcom_mdt_get_size(const struct firmware *fw)
+ 		return -EINVAL;
+ 
+ 	ehdr = (struct elf32_hdr *)fw->data;
+-	phdrs = (struct elf32_phdr *)(fw->data + ehdr->e_phoff);
++	phdrs = (struct elf32_phdr *)(fw->data + mdt_phoff(fw, ehdr));
+ 
+ 	for (i = 0; i < ehdr->e_phnum; i++) {
+ 		phdr = &phdrs[i];
+@@ -174,7 +183,7 @@ void *qcom_mdt_read_metadata(const struct firmware *fw, size_t *data_len,
+ 		return ERR_PTR(-EINVAL);
+ 
+ 	ehdr = (struct elf32_hdr *)fw->data;
+-	phdrs = (struct elf32_phdr *)(fw->data + ehdr->e_phoff);
++	phdrs = (struct elf32_phdr *)(fw->data + mdt_phoff(fw, ehdr));
+ 
+ 	if (ehdr->e_phnum < 2)
+ 		return ERR_PTR(-EINVAL);
+@@ -246,7 +255,7 @@ static int __qcom_mdt_pas_init(struct device *dev, const struct firmware *fw,
+ 		return -EINVAL;
+ 
+ 	ehdr = (struct elf32_hdr *)fw->data;
+-	phdrs = (struct elf32_phdr *)(fw->data + ehdr->e_phoff);
++	phdrs = (struct elf32_phdr *)(fw->data + mdt_phoff(fw, ehdr));
+ 
+ 	for (i = 0; i < ehdr->e_phnum; i++) {
+ 		phdr = &phdrs[i];
+@@ -300,7 +309,7 @@ static bool qcom_mdt_bins_are_split(const struct firmware *fw)
+ 	int i;
+ 
+ 	ehdr = (struct elf32_hdr *)fw->data;
+-	phdrs = (struct elf32_phdr *)(fw->data + ehdr->e_phoff);
++	phdrs = (struct elf32_phdr *)(fw->data + mdt_phoff(fw, ehdr));
+ 
+ 	for (i = 0; i < ehdr->e_phnum; i++) {
+ 		/*
+@@ -357,7 +366,7 @@ int qcom_mdt_load_no_init(struct device *dev, const struct firmware *fw,
+ 
+ 	is_split = qcom_mdt_bins_are_split(fw);
+ 	ehdr = (struct elf32_hdr *)fw->data;
+-	phdrs = (struct elf32_phdr *)(fw->data + ehdr->e_phoff);
++	phdrs = (struct elf32_phdr *)(fw->data + mdt_phoff(fw, ehdr));
+ 
+ 	for (i = 0; i < ehdr->e_phnum; i++) {
+ 		phdr = &phdrs[i];
+diff --git a/drivers/soc/qcom/wcnss_ctrl.c b/drivers/soc/qcom/wcnss_ctrl.c
+index 1111111..2222222 100644
+--- a/drivers/soc/qcom/wcnss_ctrl.c
++++ b/drivers/soc/qcom/wcnss_ctrl.c
+@@ -298,6 +298,12 @@ static void wcnss_async_probe(struct work_struct *work)
+ 	bool expect_cbc;
+ 	int ret;
+ 
++	if (of_property_read_bool(wcnss->dev->of_node, "qcom,legacy-riva")) {
++		dev_info(wcnss->dev, "Legacy RIVA firmware: skipping WCNSS_CTRL handshake\n");
++		of_platform_populate(wcnss->dev->of_node, NULL, NULL, wcnss->dev);
++		return;
++	}
++
+ 	ret = wcnss_request_version(wcnss);
+ 	if (ret < 0)
+ 		return;

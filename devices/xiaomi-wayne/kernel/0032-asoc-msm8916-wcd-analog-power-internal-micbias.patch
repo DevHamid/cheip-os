@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: DevHamid <devhamid@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 00:00:00 +0000
+Subject: [PATCH] ASoC: codecs: msm8916-wcd-analog: power the internal mic-bias resistors on wayne
+
+ASoC: codecs: msm8916-wcd-analog: power the internal mic-bias resistors on wayne
+
+The Xiaomi Mi 6X (wayne) built-in microphone never records: the capture
+route (MultiMedia2 Mixer LPI_MI2S_TX_3, Digital CIC1 MUX AMIC,
+Digital DEC1 MUX ADC1) is applied and the ADC converts, but the samples
+are a low noise floor (peak 6..189 of 32768 measured on the phone
+2026-12-26) instead of audio.
+
+Root cause: this codec's DAPM graph connects the AMIC inputs to no bias
+supply. MIC BIAS Internal1/2/3 (0xf143 bits 7/4/1) have no consumer
+route, so DAPM never powers them and the mic element is left
+biased-but-open. The bias rail (MIC_BIAS1) and vdd-micbias are on, but
+no current flows through the mic. Boards that work upstream carry an
+external bias resistor network and never need the internal resistor;
+wayne does not, so it must use the internal one.
+
+Add the three missing DAPM routes so that powering an AMIC input (a
+capture stream) powers its internal bias resistor. This only affects
+the TX/ADC capture domain, so playback (speaker/earpiece/headphones)
+is untouched, and it covers whichever AMIC is actually wired.
+
+Measured on the phone (read-only): MIC BIAS Internal1/2/3 = Off with
+the capture stream running, all three AMIC->ADC inputs silent.
+Not live-verified for signal yet: this is a kernel change and needs a
+build + flash (owner-gated); the acceptance test is arecord producing
+a non-silent file, see devices/xiaomi-wayne/research/MIC-SILENCE-
+ANALOG-PATH.md section 8.
+
+Signed-off-by: DevHamid <devhamid@users.noreply.github.com>
+
+---
+ sound/soc/codecs/msm8916-wcd-analog.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/sound/soc/codecs/msm8916-wcd-analog.c b/sound/soc/codecs/msm8916-wcd-analog.c
+index 87f8a47..d0515d4 100644
+--- a/sound/soc/codecs/msm8916-wcd-analog.c
++++ b/sound/soc/codecs/msm8916-wcd-analog.c
+@@ -982,6 +982,20 @@ static const struct snd_soc_dapm_route pm8916_wcd_analog_audio_map[] = {
+ 	{"MIC BIAS External2", NULL, "MIC_BIAS2"},
+ 	{"MIC BIAS Internal2", NULL, "MIC_BIAS2"},
+ 	{"MIC BIAS Internal3", NULL, "MIC_BIAS1"},
++	/* wayne (Xiaomi Mi 6X): the built-in microphone draws its bias current
++	 * from the codec's internal bias resistor. Upstream connects the AMIC
++	 * inputs to no bias supply at all - MIC BIAS Internal1/2/3 have no
++	 * consumer route, so DAPM never powers them and the mic element is left
++	 * biased-but-open: the ADC converts a low noise floor instead of audio.
++	 * Measured on the phone 2026-12-26 (capture stream on): 0xf143 bits
++	 * 7/4/1 = 0, and AMIC1/2/3 -> ADC all read peak 6..189 of 32768.
++	 * Boards that work upstream carry an external bias resistor network and
++	 * are unaffected; wayne does not. Power all three so whichever AMIC is
++	 * actually wired is biased. See devices/xiaomi-wayne/research/
++	 * MIC-SILENCE-ANALOG-PATH.md (H1, section 7). */
++	{"AMIC1", NULL, "MIC BIAS Internal1"},
++	{"AMIC2", NULL, "MIC BIAS Internal2"},
++	{"AMIC3", NULL, "MIC BIAS Internal3"},
+ };
+ 
+ static const struct snd_soc_dapm_widget pm8916_wcd_analog_dapm_widgets[] = {

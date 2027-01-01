@@ -1,0 +1,71 @@
+--- a/src/mm-bearer-qmi.c
++++ b/src/mm-bearer-qmi.c
+@@ -2438,13 +2438,22 @@
+     if (!max_multiplexed_bearers)
+         multiplex_supported = FALSE;
+ 
+-    /* If no multiplex setting given by the user, assume none; unless in IPA */
++    /* If no multiplex setting given by the user, assume none.
++     *
++     * wayne (Xiaomi Mi 6X, SDM660, IPA v2.6L driver ipa2_lite): the net port
++     * driver is "ipa", and upstream would force multiplexing REQUIRED for it.
++     * The SDM660 modem (MPSS.AT.3.1) refuses a QMAP-muxed WDS data call at CM
++     * with call end reason (cm,2001) no-service (WDS_START_NETWORK ->
++     * CallFailed), while the non-muxed RAW_IP path (WDS_BIND_DATA_PORT +
++     * WDS_START_NETWORK) connects fine - exactly what the vendor 4.19 kernel
++     * does with its "rmnet_ipa" driver, which MM maps to the generic RAW_IP
++     * mode. Keep the muxed path for the IPA drivers that need it by never
++     * forcing it here; the modem's support is queried elsewhere.
++     */
+     ctx->multiplex = mm_bearer_properties_get_multiplex (properties);
+     if (ctx->multiplex == MM_BEARER_MULTIPLEX_SUPPORT_UNKNOWN) {
+         if (mm_context_get_test_multiplex_requested ())
+             ctx->multiplex = MM_BEARER_MULTIPLEX_SUPPORT_REQUESTED;
+-        else if (!g_strcmp0 (data_port_driver, "ipa"))
+-            ctx->multiplex = MM_BEARER_MULTIPLEX_SUPPORT_REQUIRED;
+         else
+             ctx->multiplex = MM_BEARER_MULTIPLEX_SUPPORT_NONE;
+     }
+
+--- a/src/mm-port-qmi.c
++++ b/src/mm-port-qmi.c
+@@ -1178,9 +1178,17 @@
+     if (g_strcmp0 (self->priv->net_driver, "bam-dmux") == 0)
+         return MM_PORT_QMI_KERNEL_DATA_MODE_RAW_IP;
+ 
+-    /* For IPA based setups, always rmnet multiplexing */
++    /* For IPA based setups, use the plain RAW_IP data mode.
++     *
++     * wayne (SDM660, ipa2_lite): the modem refuses QMAP-muxed WDS calls
++     * (CM 2001 no-service), so the data port must be used non-multiplexed,
++     * like the vendor 4.19 "rmnet_ipa" driver (generic RAW_IP path). IPA
++     * drivers on newer SoCs that do use muxing are unaffected here: the
++     * choice is made per data port by the mode below, and the multiplex
++     * default is NONE for them too (see mm-bearer-qmi.c).
++     */
+     if (g_strcmp0 (self->priv->net_driver, "ipa") == 0)
+-        return MM_PORT_QMI_KERNEL_DATA_MODE_MUX_RMNET;
++        return MM_PORT_QMI_KERNEL_DATA_MODE_RAW_IP;
+ 
+     /* For USB based setups, query kernel */
+     if (g_strcmp0 (self->priv->net_driver, "qmi_wwan") == 0) {
+@@ -1217,9 +1225,17 @@
+     if (g_strcmp0 (self->priv->net_driver, "bam-dmux") == 0)
+         return MM_PORT_QMI_KERNEL_DATA_MODE_RAW_IP;
+ 
+-    /* For IPA based setups, always rmnet multiplexing */
++    /* For IPA based setups, use the plain RAW_IP data mode.
++     *
++     * wayne (SDM660, ipa2_lite): the modem refuses QMAP-muxed WDS calls
++     * (CM 2001 no-service), so the data port must be used non-multiplexed,
++     * like the vendor 4.19 "rmnet_ipa" driver (generic RAW_IP path). IPA
++     * drivers on newer SoCs that do use muxing are unaffected here: the
++     * choice is made per data port by the mode below, and the multiplex
++     * default is NONE for them too (see mm-bearer-qmi.c).
++     */
+     if (g_strcmp0 (self->priv->net_driver, "ipa") == 0)
+-        return MM_PORT_QMI_KERNEL_DATA_MODE_MUX_RMNET;
++        return MM_PORT_QMI_KERNEL_DATA_MODE_RAW_IP;
+ 
+     /* For USB based setups, we may have all supported */
+     if (g_strcmp0 (self->priv->net_driver, "qmi_wwan") == 0) {

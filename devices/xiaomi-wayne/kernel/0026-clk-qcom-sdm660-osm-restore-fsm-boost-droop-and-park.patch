@@ -1,0 +1,171 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hermes osm-fsm <hermes@lkgeek.local>
+Date: Sun, 27 Dec 2026 23:30:00 +0000
+Subject: [PATCH] clk: qcom: sdm660 osm: restore FSM boost/droop setup and park
+ before enable
+
+The sdm660 OSM driver on the no-TZ path dropped two pieces of downstream
+bring-up that the lavender port still has, so the OSM sequencer is enabled
+without its boost/droop configuration and without parking the cluster on
+index 0 first.
+
+Port clk_osm_setup_fsms() verbatim from
+devices/xiaomi-lavender/kernel/0010-clk-qcom-sdm660-cpu-osm-cprh.patch:
+enable the PDN_FSM_CTRL boost/droop bits, program the CC/DCVS/PS boost
+timers and droop timers, and set OSM_PLL_SW_OVERRIDE_EN. Register offsets
+match that reference (PDN_FSM_CTRL_REG 0x1070, ... OSM_PLL_SW_OVERRIDE_EN
+0x10C0), and the counter helper uses the 200 MHz osm_clk_src rate.
+
+Also write DCVS_PERF_STATE_DESIRED_REG = 0 (aux_clk) and barrier before
+clk_osm_enable(), as downstream does, then set the initial rate.
+
+Signed-off-by: Hermes osm-fsm <hermes@lkgeek.local>
+---
+diff --git a/drivers/clk/qcom/clk-cpu-osm-sdm660.c b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+index 270a86d..f65e44c 100644
+--- a/drivers/clk/qcom/clk-cpu-osm-sdm660.c
++++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
+@@ -30,6 +30,7 @@
+ #include <linux/delay.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
++#include <linux/math64.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+@@ -57,6 +58,38 @@
+ #define OSM_REG_SIZE			32
+ 
+ #define DCVS_PERF_STATE_DESIRED_REG	0x1F10
++#define PDN_FSM_CTRL_REG		0x1070
++#define CC_BOOST_TIMER_REG0		0x1074
++#define CC_BOOST_TIMER_REG1		0x1078
++#define CC_BOOST_TIMER_REG2		0x107C
++#define DCVS_BOOST_TIMER_REG0		0x1084
++#define DCVS_BOOST_TIMER_REG1		0x1088
++#define DCVS_BOOST_TIMER_REG2		0x108C
++#define PS_BOOST_TIMER_REG0		0x1094
++#define PS_BOOST_TIMER_REG1		0x1098
++#define PS_BOOST_TIMER_REG2		0x109C
++#define BOOST_PROG_SYNC_DELAY_REG	0x10A0
++#define DROOP_CTRL_REG			0x10A4
++#define DROOP_RELEASE_TIMER_CTRL	0x10A8
++#define DROOP_UNSTALL_TIMER_CTRL_REG	0x10AC
++#define DROOP_WAIT_TO_RELEASE_TIMER_CTRL0_REG	0x10B0
++#define DCVS_DROOP_TIMER_CTRL		0x10B8
++#define DROOP_PROG_SYNC_DELAY_REG	0x10BC
++#define OSM_PLL_SW_OVERRIDE_EN		0x10C0
++
++#define CC_BOOST_EN_MASK		BIT(0)
++#define PS_BOOST_EN_MASK		BIT(1)
++#define DCVS_BOOST_EN_MASK		BIT(2)
++#define PC_RET_EXIT_DROOP_EN_MASK	BIT(3)
++#define WFX_DROOP_EN_MASK		BIT(4)
++#define DCVS_DROOP_EN_MASK		BIT(5)
++#define PLL_SW_OVERRIDE_DROOP_EN	BIT(0)
++
++#define OSM_CLK_RATE_HZ			200000000ULL
++#define PLL_WAIT_LOCK_TIME_NS		10000ULL
++#define SAFE_FREQ_WAIT_NS		5000ULL
++#define DEXT_DECREMENT_WAIT_NS		1000ULL
++
+ /* Hardware's own view of the perf state the FSM has actually reached. */
+ #define DCVS_PERF_STATE_CURRENT_REG	0x1F14
+ /* Budget for one FSM transition (PLL relock + RCG update + APM). */
+@@ -242,6 +275,11 @@ static inline u32 osm_read(struct clk_osm *c, u32 offset)
+ 	return readl_relaxed(c->base + offset);
+ }
+ 
++static inline u32 clk_osm_count_ns(u64 nsec)
++{
++	return (u32)div_u64(OSM_CLK_RATE_HZ * nsec, NSEC_PER_SEC);
++}
++
+ 
+ #define ACD_HW_VERSION		0x0
+ #define ACDCR			0x4
+@@ -962,6 +1000,60 @@ static int clk_osm_read_acd_params(struct device *dev, struct clk_osm *c,
+ 	return ret;
+ }
+ 
++static void clk_osm_setup_fsms(struct clk_osm *c)
++{
++	u32 pll_lock = clk_osm_count_ns(PLL_WAIT_LOCK_TIME_NS);
++	u32 safe_wait = clk_osm_count_ns(SAFE_FREQ_WAIT_NS);
++	u32 dext_wait = clk_osm_count_ns(DEXT_DECREMENT_WAIT_NS);
++	u32 val;
++
++	val = osm_read(c, PDN_FSM_CTRL_REG);
++	val |= CC_BOOST_EN_MASK | PS_BOOST_EN_MASK | DCVS_BOOST_EN_MASK |
++	       PC_RET_EXIT_DROOP_EN_MASK | WFX_DROOP_EN_MASK | DCVS_DROOP_EN_MASK;
++	osm_write(c, val, PDN_FSM_CTRL_REG);
++
++	osm_write(c, BVAL(31, 16, safe_wait) | BVAL(15, 0, pll_lock),
++		  CC_BOOST_TIMER_REG0);
++	osm_write(c, BVAL(31, 16, pll_lock) | BVAL(15, 0, pll_lock),
++		  CC_BOOST_TIMER_REG1);
++	osm_write(c, BVAL(15, 0, dext_wait), CC_BOOST_TIMER_REG2);
++
++	osm_write(c, BVAL(31, 16, safe_wait) | BVAL(15, 0, pll_lock),
++		  DCVS_BOOST_TIMER_REG0);
++	osm_write(c, BVAL(31, 16, pll_lock) | BVAL(15, 0, pll_lock),
++		  DCVS_BOOST_TIMER_REG1);
++	osm_write(c, BVAL(15, 0, dext_wait), DCVS_BOOST_TIMER_REG2);
++
++	osm_write(c, BVAL(31, 16, safe_wait) | BVAL(15, 0, pll_lock),
++		  PS_BOOST_TIMER_REG0);
++	osm_write(c, BVAL(31, 16, pll_lock) | BVAL(15, 0, pll_lock),
++		  PS_BOOST_TIMER_REG1);
++	osm_write(c, BVAL(15, 0, dext_wait), PS_BOOST_TIMER_REG2);
++
++	osm_write(c, 0x5, BOOST_PROG_SYNC_DELAY_REG);
++
++	osm_write(c, BVAL(31, 16, clk_osm_count_ns(500)) |
++		     BVAL(15, 0, clk_osm_count_ns(500)),
++		  DROOP_UNSTALL_TIMER_CTRL_REG);
++	osm_write(c, BVAL(31, 16, clk_osm_count_ns(250)) |
++		     BVAL(15, 0, clk_osm_count_ns(250)),
++		  DROOP_WAIT_TO_RELEASE_TIMER_CTRL0_REG);
++
++	osm_write(c, 0x1, DROOP_PROG_SYNC_DELAY_REG);
++	osm_write(c, clk_osm_count_ns(5), DROOP_RELEASE_TIMER_CTRL);
++	osm_write(c, clk_osm_count_ns(500), DCVS_DROOP_TIMER_CTRL);
++
++	val = osm_read(c, DROOP_CTRL_REG);
++	val |= BIT(31) | BVAL(22, 16, 0x2) | BVAL(6, 0, 0x8);
++	osm_write(c, val, DROOP_CTRL_REG);
++
++	val = osm_read(c, OSM_PLL_SW_OVERRIDE_EN);
++	val |= PLL_SW_OVERRIDE_DROOP_EN;
++	osm_write(c, val, OSM_PLL_SW_OVERRIDE_EN);
++
++	osm_mb(c);
++}
++
+ static int clk_osm_setup_cluster(struct platform_device *pdev,
+ 				  struct clk_osm *c, void __iomem *osm_base,
+ 				  const char *name, unsigned int cell_idx,
+@@ -1088,10 +1180,11 @@ static int clk_osm_setup_cluster(struct platform_device *pdev,
+ 	 * register addresses); then the ITM handoff and the sequencer microcode
+ 	 * (see clk_osm_probe()); only then, per cluster, MEM-ACC -> APM crossover
+ 	 * -> ACD -> enable (see clk_osm_register_cluster()). cc/llm policy tuning
+-	 * and setup_fsms are not ported.
++	 * is not ported.
+ 	 */
+ 	clk_osm_setup_hw_table(c);
+ 	clk_osm_do_additional_setup(c);
++	clk_osm_setup_fsms(c);
+ 
+ 	return 0;
+ }
+@@ -1125,6 +1218,10 @@ static int clk_osm_register_cluster(struct platform_device *pdev,
+ 	 * core calls recalc_rate() once at registration and caches the result.
+ 	 */
+ 	if (c->num_entries) {
++		/* Park on index 0 (aux_clk) before enabling the FSM. */
++		osm_write(c, 0, DCVS_PERF_STATE_DESIRED_REG);
++		osm_mb(c);
++
+ 		clk_osm_enable(&c->hw);
+ 		ret = clk_osm_set_rate(&c->hw, c->osm_table[0].frequency, 0);
+ 		if (ret)

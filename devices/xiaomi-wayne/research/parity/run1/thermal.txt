@@ -1,0 +1,12 @@
+aoss-thermal 47200
+cpuss0-thermal 45300
+pm660l-thermal 37000
+pm660-thermal 42077
+cpuss1-thermal 46200
+cpu0-thermal 45300
+cpu1-thermal 47200
+cpu2-thermal 47200
+cpu3-thermal 48500
+pwr-cluster-thermal 47900
+gpu-thermal 48800
+qcom-battery 38800

@@ -188,12 +188,12 @@ pub fn video_branch(width: Option<u32>) -> Result<(gst::Bin, gst_app::AppSink), 
 #[cfg(feature = "native")]
 /// Copia un fotogramma RGBA togliendo l'eventuale padding delle righe
 pub fn sample_rgba(sample: &gst::Sample) -> Option<(u32, u32, Vec<u8>)> {
-    let caps = sample.caps()?;
-    let info = gstreamer_video::VideoInfo::from_caps(caps).ok()?;
-    let buf = sample.buffer()?;
-    let map = buf.map_readable().ok()?;
+    use gstreamer_video::VideoFrameExt;
+    let info = gstreamer_video::VideoInfo::from_caps(sample.caps()?).ok()?;
+    // how long a line is, the buffer says: a camera pads them
+    let frame = gstreamer_video::VideoFrameRef::from_buffer_ref_readable(sample.buffer()?, &info).ok()?;
     let (w, h) = (info.width(), info.height());
-    let stride = info.stride()[0] as usize;
+    let (map, stride) = (frame.plane_data(0).ok()?, frame.plane_stride()[0] as usize);
     let row = w as usize * 4;
     let mut out = Vec::with_capacity(row * h as usize);
     for y in 0..h as usize {

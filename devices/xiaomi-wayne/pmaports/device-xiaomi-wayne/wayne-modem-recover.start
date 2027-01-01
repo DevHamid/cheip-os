@@ -1,0 +1,9 @@
+#!/bin/sh
+# /etc/local.d/wayne-modem-recover.start
+# One-shot modem/UIM self-heal at boot (wayne-modem-recover). The hook itself
+# waits for the modem remoteproc and QRTR/QMI to answer (up to BOOT_WAIT s)
+# before acting, so detach it and return immediately — this keeps the rest of
+# /etc/local.d/*.start unblocked. It logs to /var/log/wayne-modem-recover.log
+# and is guarded by a /run flag (one run per boot).
+setsid /usr/libexec/cheip/wayne-modem-recover \
+	>>/var/log/wayne-modem-recover.log 2>&1 &

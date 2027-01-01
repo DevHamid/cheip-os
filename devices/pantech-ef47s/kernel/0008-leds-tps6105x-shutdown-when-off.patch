@@ -1,0 +1,52 @@
+From: Cheip OS Port <port@cheip.local>
+Subject: [PATCH] leds: tps6105x: enter shutdown mode on zero brightness
+
+When the torch LED brightness is set to 0 (and at probe time), put the
+TPS61050/TPS61052 into MODE_SHUTDOWN instead of leaving the boost
+converter switching in MODE_TORCH with 0 mA current, preventing idle
+battery drain. Also cap max_brightness at 5 (200 mA) to match Pantech's
+continuous torch current limit (0x55) on EF47S.
+
+Signed-off-by: Cheip OS Port <port@cheip.local>
+---
+ drivers/leds/leds-tps6105x.c | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/leds/leds-tps6105x.c b/drivers/leds/leds-tps6105x.c
+index 1111111..2222222 100644
+--- a/drivers/leds/leds-tps6105x.c
++++ b/drivers/leds/leds-tps6105x.c
+@@ -27,10 +27,13 @@ static int tps6105x_brightness_set(struct led_classdev *cdev,
+ {
+ 	struct tps6105x_priv *priv = container_of(cdev, struct tps6105x_priv,
+ 							cdev);
++	unsigned int mode = brightness ? TPS6105X_REG0_MODE_TORCH
++				       : TPS6105X_REG0_MODE_SHUTDOWN;
+ 
+ 	return regmap_update_bits(priv->regmap, TPS6105X_REG_0,
+-				  TPS6105X_REG0_TORCHC_MASK,
+-				  brightness << TPS6105X_REG0_TORCHC_SHIFT);
++				  TPS6105X_REG0_MODE_MASK | TPS6105X_REG0_TORCHC_MASK,
++				  (mode << TPS6105X_REG0_MODE_SHIFT) |
++				  (brightness << TPS6105X_REG0_TORCHC_SHIFT));
+ }
+ 
+ static int tps6105x_led_probe(struct platform_device *pdev)
+@@ -56,15 +59,15 @@ static int tps6105x_led_probe(struct platform_device *pdev)
+ 		return ret;
+ 	priv->regmap = tps6105x->regmap;
+ 	priv->cdev.brightness_set_blocking = tps6105x_brightness_set;
+-	priv->cdev.max_brightness = 7;
++	priv->cdev.max_brightness = 5;
+ 	init_data.devicename = "tps6105x";
+ 	init_data.default_label = ":torch";
+ 	init_data.fwnode = priv->fwnode;
+ 
+ 	ret = regmap_update_bits(tps6105x->regmap, TPS6105X_REG_0,
+ 				 TPS6105X_REG0_MODE_MASK |
+ 					TPS6105X_REG0_TORCHC_MASK,
+-				 TPS6105X_REG0_MODE_TORCH <<
++				 TPS6105X_REG0_MODE_SHUTDOWN <<
+ 					TPS6105X_REG0_MODE_SHIFT);
+ 	if (ret)
+ 		return ret;
