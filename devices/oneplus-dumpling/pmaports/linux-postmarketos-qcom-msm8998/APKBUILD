@@ -1,0 +1,78 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+# Mainline Linux 6.1 fork for MSM8998 devices (OnePlus 5T)
+_flavor="postmarketos-qcom-msm8998"
+pkgname=linux-$_flavor
+pkgver=6.1.0
+pkgrel=1
+_commit="b9550ca03daff5fd7664d10a045bd4ab073f81d4"
+pkgdesc="Mainline 6.1 kernel fork for MSM8998 devices"
+arch="aarch64"
+_carch="arm64"
+_config="config-$_flavor.$arch"
+url="https://gitlab.com/msm8998-mainline/linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+"
+makedepends="
+	bash
+	bison
+	findutils
+	flex
+	linux-headers
+	openssl-dev
+	perl
+	postmarketos-installkernel
+	xz
+"
+
+source="
+	https://gitlab.com/msm8998-mainline/linux/-/archive/$_commit/linux-$_commit.tar.gz
+	$_config
+	0001-pinctrl-aw9523-fix-remove-signature.patch
+	0002-drm-msm-a5xx-use-single-ring.patch
+"
+builddir="$srcdir/linux-$_commit"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+	./scripts/config --file .config \
+		--disable CONFIG_WATCHDOG \
+		--disable CONFIG_QCOM_WDT \
+		--disable CONFIG_QCOM_CPR3 \
+		--disable CONFIG_ARM_QCOM_CPUFREQ_HW \
+		--enable CONFIG_PSTORE \
+		--enable CONFIG_PSTORE_RAM \
+		--enable CONFIG_PSTORE_CONSOLE \
+		--enable CONFIG_DRM_SIMPLEDRM \
+		--enable CONFIG_DRM_MSM_MDP5 \
+		--enable CONFIG_NVMEM_QCOM_QFPROM \
+		--enable CONFIG_RD_ZSTD \
+		--enable CONFIG_USB_CONFIGFS_ACM \
+		--enable CONFIG_USB_CONFIGFS_NCM
+	make ARCH="$_carch" olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" CC="${CC:-gcc}" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" V=1
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir" \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/lib/modules/*/build "$pkgdir"/lib/modules/*/source
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+}
+
+sha512sums="SKIP"

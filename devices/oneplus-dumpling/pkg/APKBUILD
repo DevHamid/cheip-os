@@ -1,0 +1,20 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+pkgname=cheip-device-oneplus-dumpling
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Cheip OS on the OnePlus 5T: screen backend, permissions, service tweaks"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="shell.env cheip-shell.confd 91-cheip-dumpling.rules"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
+	install -Dm644 "$srcdir"/91-cheip-dumpling.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-dumpling.rules
+}
+
+sha512sums="SKIP"
