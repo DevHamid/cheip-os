@@ -378,8 +378,9 @@ case "${1:-}" in
 					rm -rf /usr/lib/java/dex/art/oat
 					for t in $C/*.tar.xz; do
 						[ -f "$t" ] || continue
-						mkdir -p /usr/lib/java/dex/art/oat && xz -dc "$t" | tar -x -C /usr/lib/java/dex/art/oat >> $L 2>&1 || { rm -rf /usr/lib/java/dex/art/oat; return 1; }
+						mkdir -p /usr/lib/java/dex/art/oat && unxz -c "$t" 2>>$L | tar -x -C /usr/lib/java/dex/art/oat >> $L 2>&1 || { echo "no base, apps make their own" >> $L; rm -rf /usr/lib/java/dex/art/oat; }
 					done
+					return 0
 				}
 				while read -r sum name size; do
 					case "$name" in ''|*[!A-Za-z0-9._+-]*) ok=0; break ;; esac

@@ -34,6 +34,7 @@ jobs:
             mkdir -p /var/lib/cheip /var/log
             sh /src/system/cheip-helper bridge add || { tail -n 40 /var/log/cheip-bridge.txt; exit 1; }
             test -x /usr/bin/android-translation-layer
+            test -s /usr/lib/java/dex/art/oat/arm64/boot.art
             cmp /src/system/bridge/aarch64.list /var/lib/cheip/bridge.list
             ! ldd /usr/bin/android-translation-layer 2>&1 | grep -i "not found\|Error loading"
             sh /src/system/cheip-helper bridge del
