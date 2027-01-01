@@ -4,6 +4,48 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-01 — camera stills: software debayer 28 ms/frame, grey-world AWB without gains curve, measured stills
+
+Log and still pull on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648).
+The shell log `/var/log/cheip-shell.log` has the camera pipeline output:
+
+```
+INFO Camera camera_manager.cpp:340 libcamera v0.8.0
+INFO IPAProxy ipa_proxy.cpp:184 Using tuning file /usr/share/libcamera/ipa/softisp/imx486.yaml
+INFO Awb awb.cpp:213 No AWB algorithm specified, using grey world
+WARN Awb awb_grey.cpp:49 Failed to parse 'colourGains' parameter from tuning file; manual colour temperature will not work
+WARN Ccm ccm.cpp:82 Failed to parse 'offsets' parameter from tuning file; falling back to zero offsets
+INFO Camera camera.cpp:1216 configuring streams: (0) 1280x960-ABGR8888/sRGB
+INFO SimplePipeline simple.cpp:1617 Input buffer stride ignored by the driver. Requested 2560, got 2520
+INFO Awb awb_grey.cpp:107 No gains curve defined, unable to interpolate gains to colour temperature
+INFO SoftwareIsp software_isp.cpp:314 Input 2016x1508-RGGB-10-CSI2P stride 2520
+INFO Debayer debayer_egl.cpp:552 Importing input DMABuf failed, falling back to upload
+INFO Benchmark benchmark.cpp:89 Debayer processed 30 frames in 852737us, 28424 us/frame
+INFO Benchmark benchmark.cpp:89 CPU stats processed 30 frames in 126190us, 4206 us/frame
+```
+
+- **Pipeline that ran:** libcamera 0.8.0 `simple` pipeline handler + software ISP
+  (DebayerEGL, DMABuf import fails so it falls back to upload), 4 cameras added
+  (imx486 `1-0010`, three imx376). The device package's `imx486.yaml` and the
+  image's `imx376.yaml` are picked up (not `uncalibrated.yaml`). No
+  `camera_sensor_legacy` helper line beyond the "no sensor delays" warning; the
+  `imx486` driver is bound at `1-0010`, `imx376` at `1-001a`/`0-001a`.
+- **Why stills look grainy/BW:** the software debayer path costs 28.4 ms per
+  1280x960 frame (and 4.2 ms for CPU stats) — the same ~28 ms as the frame
+  complaint. AWB is grey-world with **no gains curve** and the tuning files in
+  the image carry no `Awb` `colourGains` and no `Ccm` `offsets`, so libcamera
+  warns and uses zero offsets; colour is not neutral/converged.
+- **Stills measured (pulled from `/home/cheip/Pictures`, mean RGB):**
+  - `IMG_19700104_173545.jpg` 1940x2588: mean 104.0 / 104.0 / 97.6 — essentially
+    B/W (no chroma);
+  - `IMG_19700104_173608.jpg` 1508x2012: mean 75.2 / 126.8 / 75.5 — strong green
+    cast (~1.7x R/B), std ~35-40; saved from input 2016x1508 RGGB (DebayerCpu
+    max = input-4);
+  - `IMG_19700103_172132.jpg` 1508x2012: mean 73.9 / 105.2 / 83.1.
+- **Next:** fix the tuning/ISP side (AWB gains curve + CCM offsets; check why
+  grey-world gains do not reach the still), not the JPEG save path (RGBA->RGB
+  only). This is separate from the 28 ms frame budget work.
+
 ## 2027-01-01 — modem self-heal: the parser read "session doesn't exist" as slot "t exist", so the heal never ran
 
 Live on serial `884402d` (kernel 7.2.15-sdm660, integ/all-0648, uptime 7:20).
