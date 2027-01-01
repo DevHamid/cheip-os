@@ -17,45 +17,62 @@ permissions:
 concurrency:
   group: bridge-engine-${{ github.ref }}
   cancel-in-progress: true
+# Not every ARM machine GitHub gives can run 32-bit programs, and nobody can ask
+# for one that does: the 32-bit build goes round up to eight machines, and the
+# first that can does the work. "armv7 done" says whether one did.
 jobs:
   engine:
     if: github.repository == 'cheipstudio-cmyk/cheip-os'
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - { arch: aarch64, os: ubuntu-24.04-arm, platform: linux/arm64 }
-          - { arch: armv7, os: ubuntu-24.04-arm, platform: linux/arm/v7 }
-    runs-on: ${{ matrix.os }}
+          - { arch: aarch64, platform: linux/arm64, try: 1 }
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 340
-    steps:
+    permissions: { contents: write, actions: read }
+    steps: &steps
+      - name: Can this machine do it?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go=yes
+          if [ ${{ matrix.arch }} = armv7 ]; then
+            taken=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=armv7-taken-$GITHUB_RUN_ATTEMPT" --jq .total_count)
+            if [ "$taken" != 0 ]; then go=no; echo "::notice::another machine has it"
+            elif ! docker run --rm --platform ${{ matrix.platform }} alpine:edge apk --print-arch; then go=no; echo "::notice::no 32-bit programs on this machine"; fi
+          fi
+          echo "GO=$go" >> "$GITHUB_ENV"; date > taken
+      - uses: actions/upload-artifact@v4
+        if: env.GO == 'yes'
+        with:
+          name: ${{ matrix.arch }}-taken-${{ github.run_attempt }}
+          path: taken
       - uses: actions/checkout@v4
+        if: env.GO == 'yes'
       - uses: actions/cache/restore@v4
+        if: env.GO == 'yes'
         with:
           path: cache
           key: bridge-${{ matrix.arch }}-${{ github.run_id }}
           restore-keys: bridge-${{ matrix.arch }}-
-      - name: Can this machine run it?
-        run: |
-          docker run --rm --platform ${{ matrix.platform }} alpine:edge apk --print-arch || {
-            echo "::notice::${{ matrix.arch }} through emulation"
-            docker run --privileged --rm tonistiigi/binfmt --install arm; }
       # linux32: on a 64-bit machine ART would take itself for a 64-bit build
       - name: Build
+        if: env.GO == 'yes'
         run: |
           mkdir -p out cache
           docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" -v "$PWD/cache:/cache" alpine:edge ${{ matrix.arch == 'armv7' && 'linux32' || '' }} sh /src/tools/bridge_build.sh
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && env.GO == 'yes'
         with:
           path: cache
           key: bridge-${{ matrix.arch }}-${{ github.run_id }}
       - name: Open the apps
+        if: env.GO == 'yes'
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           docker run --rm --privileged --platform ${{ matrix.platform }} -v "$PWD:/src:ro" -v "$PWD/out:/out" alpine:edge sh /src/tools/bridge_engine_test.sh
       - name: To the release
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/round-')
+        if: env.GO == 'yes' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/round-'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -70,3 +87,24 @@ jobs:
             cp "$f" "/tmp/$n"; gh release upload $T "/tmp/$n" --clobber
             echo "LIST $h $n"
           done
+  engine32:
+    if: github.repository == 'cheipstudio-cmyk/cheip-os'
+    strategy:
+      max-parallel: 1
+      matrix:
+        arch: [armv7]
+        platform: [linux/arm/v7]
+        try: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 340
+    permissions: { contents: write, actions: read }
+    steps: *steps
+  armv7-done:
+    name: armv7 done
+    needs: engine32
+    runs-on: ubuntu-24.04
+    permissions: { actions: read }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: '[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=armv7-taken-$GITHUB_RUN_ATTEMPT" --jq .total_count)" != 0 ] || { echo "::error::no machine for 32 bits today, run it again"; exit 1; }'

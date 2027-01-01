@@ -1,3 +1,219 @@
+diff --git a/src/api-impl-jni/accounts/android_accounts_AccountManager.c b/src/api-impl-jni/accounts/android_accounts_AccountManager.c
+index fccdb5c..84120d9 100644
+--- a/src/api-impl-jni/accounts/android_accounts_AccountManager.c
++++ b/src/api-impl-jni/accounts/android_accounts_AccountManager.c
+@@ -1,91 +1,155 @@
+-#include <libsecret/secret.h>
++#include <glib.h>
++#include <string.h>
+ 
+ #include "../defines.h"
+ 
+ #include "../generated_headers/android_accounts_AccountManager.h"
+ 
+-static const SecretSchema account_schema = {
+-	"android.accounts.Account",
+-	SECRET_SCHEMA_NONE,
+-	{{"type", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {"name", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {"key", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-          {NULL, 0}}
+-};
+-
+-/* returns true on success, otherwise logs the error (e.g. no Secret Service running) */
+-static gboolean check_error(const char *action, GError *error)
++/*
++ * <data of the app>/accounts, for its user only: one group for each account,
++ * its key and values in base64. Not in a keyring: see
++ * android_security_keystore_AndroidKeyStore.c
++ */
++
++char *get_app_data_dir();
++
++static char *path(void)
+ {
+-	if (!error)
+-		return TRUE;
+-	g_printerr("AccountManager: failed to %s account data in the keyring: %s\n", action, error->message);
+-	g_error_free(error);
+-	return FALSE;
++	return g_build_filename(get_app_data_dir(), "accounts", NULL);
+ }
+ 
+-JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeGet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr)
++static GKeyFile *load(void)
++{
++	GKeyFile *file = g_key_file_new();
++	char *p = path();
++	g_key_file_load_from_file(file, p, G_KEY_FILE_NONE, NULL); // none yet: empty
++	g_free(p);
++	return file;
++}
++
++/* frees file */
++static gboolean save(GKeyFile *file)
+ {
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	const char *key = (*env)->GetStringUTFChars(env, key_jstr, NULL);
++	gsize length;
+ 	GError *error = NULL;
+-	gchar *value = secret_password_lookup_sync(&account_schema, NULL, &error, "type", type, "name", name, "key", key, NULL);
+-	check_error("read", error);
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	(*env)->ReleaseStringUTFChars(env, key_jstr, key);
++	char *p = path(), *data = g_key_file_to_data(file, &length, NULL);
++	gboolean ok = g_file_set_contents_full(p, data, length, G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, &error);
++	if (!ok) {
++		g_printerr("AccountManager: %s\n", error->message);
++		g_error_free(error);
++	}
++	g_free(data);
++	g_free(p);
++	g_key_file_free(file);
++	return ok;
++}
++
++static char *hex(const char *text)
++{
++	GString *s = g_string_new("x");
++	for (; *text; text++)
++		g_string_append_printf(s, "%02x", (unsigned char)*text);
++	return g_string_free(s, FALSE);
++}
++
++static char *hex_jstring(JNIEnv *env, jstring jstr)
++{
++	const char *text = (*env)->GetStringUTFChars(env, jstr, NULL);
++	char *h = hex(text);
++	(*env)->ReleaseStringUTFChars(env, jstr, text);
++	return h;
++}
++
++static char *group_of(JNIEnv *env, jstring type_jstr, jstring name_jstr)
++{
++	char *type = hex_jstring(env, type_jstr), *name = hex_jstring(env, name_jstr);
++	char *group = g_strconcat(type, "-", name, NULL);
++	g_free(type);
++	g_free(name);
++	return group;
++}
++
++static char *value_of(GKeyFile *file, const char *group, const char *key)
++{
++	char *coded = g_key_file_get_string(file, group, key, NULL);
++	if (!coded)
++		return NULL;
++	gsize length;
++	guchar *bytes = g_base64_decode(coded, &length);
++	char *value = g_strndup((char *)bytes, length);
++	g_free(bytes);
++	g_free(coded);
++	return value;
++}
++
++static void set_value(GKeyFile *file, const char *group, const char *key, const char *value)
++{
++	char *coded = g_base64_encode((const guchar *)value, strlen(value));
++	g_key_file_set_string(file, group, key, coded);
++	g_free(coded);
++}
++
++JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeGet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr)
++{
++	char *group = group_of(env, type_jstr, name_jstr), *key = hex_jstring(env, key_jstr);
++	GKeyFile *file = load();
++	char *value = value_of(file, group, key);
++	g_key_file_free(file);
++	g_free(group);
++	g_free(key);
+ 
+ 	jstring ret = value ? _JSTRING(value) : NULL;
+-	secret_password_free(value);
++	g_free(value);
+ 	return ret;
+ }
+ 
+ JNIEXPORT jboolean JNICALL Java_android_accounts_AccountManager_nativeSet(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr, jstring key_jstr, jstring value_jstr)
+ {
+-	GError *error = NULL;
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	const char *key = (*env)->GetStringUTFChars(env, key_jstr, NULL);
++	char *group = group_of(env, type_jstr, name_jstr), *key = hex_jstring(env, key_jstr);
++	GKeyFile *file = load();
+ 	if (value_jstr) {
+ 		const char *value = (*env)->GetStringUTFChars(env, value_jstr, NULL);
+-		gchar *label = g_strdup_printf("Android account %s (%s): %s", name, type, key);
+-		secret_password_store_sync(&account_schema, SECRET_COLLECTION_DEFAULT, label, value, NULL, &error, "type", type, "name", name, "key", key, NULL);
+-		g_free(label);
++		const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
++		const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
++		set_value(file, group, key, value);
++		set_value(file, group, "type", type);
++		set_value(file, group, "name", name);
+ 		(*env)->ReleaseStringUTFChars(env, value_jstr, value);
++		(*env)->ReleaseStringUTFChars(env, type_jstr, type);
++		(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+ 	} else {
+-		secret_password_clear_sync(&account_schema, NULL, &error, "type", type, "name", name, "key", key, NULL);
++		g_key_file_remove_key(file, group, key, NULL);
+ 	}
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	(*env)->ReleaseStringUTFChars(env, key_jstr, key);
+-	return check_error("store", error);
++	g_free(group);
++	g_free(key);
++	return save(file);
+ }
+ 
+ JNIEXPORT jboolean JNICALL Java_android_accounts_AccountManager_nativeRemove(JNIEnv *env, jclass clazz, jstring type_jstr, jstring name_jstr)
+ {
+-	const char *type = (*env)->GetStringUTFChars(env, type_jstr, NULL);
+-	const char *name = (*env)->GetStringUTFChars(env, name_jstr, NULL);
+-	// clears every entry (password, auth tokens, user data) belonging to the account
+-	GError *error = NULL;
+-	gboolean removed = secret_password_clear_sync(&account_schema, NULL, &error, "type", type, "name", name, NULL);
+-	(*env)->ReleaseStringUTFChars(env, type_jstr, type);
+-	(*env)->ReleaseStringUTFChars(env, name_jstr, name);
+-	// secret_password_clear_sync returns FALSE if nothing matched, i.e. the account didn't exist
+-	return check_error("remove", error) && removed;
++	char *group = group_of(env, type_jstr, name_jstr);
++	GKeyFile *file = load();
++	gboolean removed = g_key_file_remove_group(file, group, NULL);
++	g_free(group);
++	return save(file) && removed;
+ }
+ 
+ JNIEXPORT jstring JNICALL Java_android_accounts_AccountManager_nativeListAccounts(JNIEnv *env, jclass clazz)
+ {
+ 	GString *list = g_string_new(NULL);
+-	GError *error = NULL;
+-	GList *items = secret_password_search_sync(&account_schema, SECRET_SEARCH_ALL, NULL, &error, "key", "account", NULL);
+-	check_error("list", error);
+-	for (GList *l = items; l; l = l->next) {
+-		GHashTable *attributes = secret_retrievable_get_attributes(l->data);
+-		g_string_append_printf(list, "%s\n%s\n", (char *)g_hash_table_lookup(attributes, "type"), (char *)g_hash_table_lookup(attributes, "name"));
+-		g_hash_table_unref(attributes);
++	GKeyFile *file = load();
++	char **groups = g_key_file_get_groups(file, NULL);
++	char *account = hex("account");
++	for (char **g = groups; *g; g++) {
++		char *type = value_of(file, *g, "type"), *name = value_of(file, *g, "name");
++		if (type && name && g_key_file_has_key(file, *g, account, NULL))
++			g_string_append_printf(list, "%s\n%s\n", type, name);
++		g_free(type);
++		g_free(name);
+ 	}
+-	g_list_free_full(items, g_object_unref);
++	g_free(account);
++	g_strfreev(groups);
++	g_key_file_free(file);
+ 
+ 	jstring ret = _JSTRING(list->str);
+ 	g_string_free(list, TRUE);
 diff --git a/src/api-impl-jni/media/android_media_MediaDrm.c b/src/api-impl-jni/media/android_media_MediaDrm.c
 index 06c02c4..5e71594 100644
 --- a/src/api-impl-jni/media/android_media_MediaDrm.c
@@ -20,6 +236,232 @@ index 06c02c4..5e71594 100644
  
  enum { STREAM_TYPE_VIDEO = 1 };
  enum { PROFILE_NOT_NEEDED = 1, FORMAT_YV12 = 1, FORMAT_I420 = 2 };
+diff --git a/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c b/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
+index 3f5a9bb..6b6a307 100644
+--- a/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
++++ b/src/api-impl-jni/security/android_security_keystore_AndroidKeyStore.c
+@@ -1,131 +1,117 @@
+-#include <gtk/gtk.h>
+-#include <libsecret/secret.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include <glib.h>
+ 
+ #include "../generated_headers/android_security_keystore_AndroidKeyStore.h"
+ 
+-extern GtkWindow *window;
++/*
++ * The keys are files of the app, only its user can read them:
++ * <data of the app>/keystore/<alias in hexadecimal>. A phone without a keyring
++ * service (org.freedesktop.secrets) has nowhere else to put them: with
++ * libsecret every key was lost without a word, and WhatsApp, Element and other
++ * apps close when the key they have just made is not there.
++ */
+ 
+-JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeSetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr, jbyteArray key_jobj)
+-{
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
+-	jbyte *key = (*env)->GetByteArrayElements(env, key_jobj, NULL);
+-	jsize key_len = (*env)->GetArrayLength(env, key_jobj);
++char *get_app_data_dir();
+ 
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	SecretValue *value = secret_value_new((gchar *)key, key_len, "encoded");
+-	secret_password_store_binary_sync(&schema, NULL, alias, value, NULL, NULL, "alias", alias, NULL);
+-	secret_value_unref(value);
++static char *keystore_dir(void)
++{
++	char *dir = g_build_filename(get_app_data_dir(), "keystore", NULL);
++	if (g_mkdir_with_parents(dir, 0700))
++		fprintf(stderr, "AndroidKeyStore: %s: %s\n", dir, strerror(errno));
++	return dir;
++}
+ 
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
++static char *key_path(JNIEnv *env, jstring alias_jstr)
++{
++	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
++	char *name;
++	if (strlen(alias) <= 110) {
++		GString *hex = g_string_new("k");
++		for (const char *c = alias; *c; c++)
++			g_string_append_printf(hex, "%02x", (unsigned char)*c);
++		name = g_string_free(hex, FALSE);
++	} else { /* longer than a file name may be: found, not listed */
++		char *sum = g_compute_checksum_for_string(G_CHECKSUM_SHA256, alias, -1);
++		name = g_strconcat("s", sum, NULL);
++		g_free(sum);
++	}
+ 	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
+-	(*env)->ReleaseByteArrayElements(env, key_jobj, key, 0);
++	char *dir = keystore_dir();
++	char *path = g_build_filename(dir, name, NULL);
++	g_free(dir);
++	g_free(name);
++	return path;
+ }
+ 
+-JNIEXPORT jbyteArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeGetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
++JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeSetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr, jbyteArray key_jobj)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
++	char *path = key_path(env, alias_jstr);
++	jsize length = (*env)->GetArrayLength(env, key_jobj);
++	jbyte *key = (*env)->GetByteArrayElements(env, key_jobj, NULL);
++	GError *err = NULL;
++	if (!g_file_set_contents_full(path, (const gchar *)key, length, G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, &err)) {
++		fprintf(stderr, "AndroidKeyStore: %s\n", err->message);
++		g_error_free(err);
+ 	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
++	(*env)->ReleaseByteArrayElements(env, key_jobj, key, JNI_ABORT);
++	g_free(path);
++}
+ 
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	SecretValue *value = secret_password_lookup_binary_sync(&schema, NULL, NULL, "alias", alias, NULL);
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
+-	if (value) {
+-		gsize length;
+-		const gchar *encoded = secret_value_get(value, &length);
+-		jbyteArray key_jobj = (*env)->NewByteArray(env, length);
+-		(*env)->SetByteArrayRegion(env, key_jobj, 0, length, (jbyte *)encoded);
+-		secret_value_unref(value);
+-		return key_jobj;
+-	} else {
++JNIEXPORT jbyteArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeGetKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
++{
++	if (!alias_jstr)
+ 		return NULL;
++	char *path = key_path(env, alias_jstr);
++	gchar *key = NULL;
++	gsize length = 0;
++	jbyteArray key_jobj = NULL;
++	if (g_file_get_contents(path, &key, &length, NULL)) {
++		key_jobj = (*env)->NewByteArray(env, length);
++		(*env)->SetByteArrayRegion(env, key_jobj, 0, length, (jbyte *)key);
++		g_free(key);
+ 	}
++	g_free(path);
++	return key_jobj;
+ }
+ 
+ JNIEXPORT void JNICALL Java_android_security_keystore_AndroidKeyStore_nativeDeleteKey(JNIEnv *env, jclass clazz, jstring package_name_jstr, jstring alias_jstr)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-	const char *alias = (*env)->GetStringUTFChars(env, alias_jstr, NULL);
+-
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	secret_password_clear_sync(&schema, NULL, NULL, "alias", alias, NULL);
+-
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	(*env)->ReleaseStringUTFChars(env, alias_jstr, alias);
++	char *path = key_path(env, alias_jstr);
++	unlink(path);
++	g_free(path);
+ }
+ 
+-/* the aliases of the app's keys; libsecret 0.19+ searches by schema without attributes */
+ JNIEXPORT jobjectArray JNICALL Java_android_security_keystore_AndroidKeyStore_nativeAliases(JNIEnv *env, jclass clazz, jstring package_name_jstr)
+ {
+-	const char *package_name = NULL;
+-	const char *app_id = g_application_get_application_id(G_APPLICATION(gtk_window_get_application(window)));
+-	if ((app_id == NULL || !strcmp(app_id, "com.example.demo_application")) && package_name_jstr) {
+-		// fall back to package name
+-		app_id = package_name = (*env)->GetStringUTFChars(env, package_name_jstr, NULL);
+-	}
+-
+-	SecretSchema schema = {
+-		app_id,
+-		SECRET_SCHEMA_NONE,
+-		{{"alias", SECRET_SCHEMA_ATTRIBUTE_STRING},
+-	          {NULL, 0}}
+-	};
+-	GError *err = NULL;
+-	GList *items = secret_password_search_sync(&schema, SECRET_SEARCH_ALL, NULL, &err, NULL);
+-	if (package_name)
+-		(*env)->ReleaseStringUTFChars(env, package_name_jstr, package_name);
+-	if (err) {
+-		fprintf(stderr, "AndroidKeyStore: listing keys: %s\n", err->message);
+-		g_error_free(err);
+-		return NULL;
++	char *path = keystore_dir();
++	GDir *dir = g_dir_open(path, 0, NULL);
++	g_free(path);
++	GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
++	const char *name;
++	while (dir && (name = g_dir_read_name(dir))) {
++		size_t digits = strlen(name + 1);
++		if (name[0] != 'k' || digits % 2 || strspn(name + 1, "0123456789abcdef") != digits)
++			continue;
++		char *alias = g_malloc0(digits / 2 + 1);
++		for (size_t i = 0; i < digits / 2; i++)
++			alias[i] = g_ascii_xdigit_value(name[1 + 2 * i]) * 16 + g_ascii_xdigit_value(name[2 + 2 * i]);
++		g_ptr_array_add(names, alias);
+ 	}
++	if (dir)
++		g_dir_close(dir);
+ 	jclass string_class = (*env)->FindClass(env, "java/lang/String");
+-	jobjectArray aliases = (*env)->NewObjectArray(env, g_list_length(items), string_class, NULL);
+-	int i = 0;
+-	for (GList *l = items; l; l = l->next) {
+-		GHashTable *attributes = secret_retrievable_get_attributes(SECRET_RETRIEVABLE(l->data));
+-		const char *alias = g_hash_table_lookup(attributes, "alias");
+-		if (alias) {
+-			jstring alias_jstr = (*env)->NewStringUTF(env, alias);
+-			(*env)->SetObjectArrayElement(env, aliases, i++, alias_jstr);
+-			(*env)->DeleteLocalRef(env, alias_jstr);
+-		}
+-		g_hash_table_unref(attributes);
++	jobjectArray aliases = (*env)->NewObjectArray(env, names->len, string_class, NULL);
++	for (guint i = 0; i < names->len; i++) {
++		jstring alias_jstr = (*env)->NewStringUTF(env, names->pdata[i]);
++		(*env)->SetObjectArrayElement(env, aliases, i, alias_jstr);
++		(*env)->DeleteLocalRef(env, alias_jstr);
+ 	}
+-	g_list_free_full(items, g_object_unref);
++	g_ptr_array_unref(names);
+ 	return aliases;
+ }
 diff --git a/src/api-impl/android/accounts/AccountManager.java b/src/api-impl/android/accounts/AccountManager.java
 index 98b4bad..c023d55 100644
 --- a/src/api-impl/android/accounts/AccountManager.java
@@ -35,6 +477,88 @@ index 98b4bad..c023d55 100644
  	public void removeOnAccountsUpdatedListener(OnAccountsUpdateListener listener) {
  	}
  
+diff --git a/src/api-impl/android/app/ContextImpl.java b/src/api-impl/android/app/ContextImpl.java
+index 9f450c0..7ce7f79 100644
+--- a/src/api-impl/android/app/ContextImpl.java
++++ b/src/api-impl/android/app/ContextImpl.java
+@@ -480,6 +480,8 @@ public final class ContextImpl extends Context {
+ 	@Override
+ 	public void startActivity(Intent intent) {
+ 		Slog.i(TAG, "startActivity(" + intent + ") called");
++		if (intent.getComponent() != null && "com.jakewharton.processphoenix.PhoenixActivity".equals(intent.getComponent().getClassName()))
++			android.os.Process.restart = true; // ProcessPhoenix: see there
+ 		if (intent.getAction() != null && intent.getAction().equals("android.intent.action.CHOOSER")) {
+ 			intent = (Intent)intent.getExtras().get("android.intent.extra.INTENT");
+ 		}
+diff --git a/src/api-impl/android/app/LoaderManager.java b/src/api-impl/android/app/LoaderManager.java
+new file mode 100644
+index 0000000..04819de
+--- /dev/null
++++ b/src/api-impl/android/app/LoaderManager.java
+@@ -0,0 +1,19 @@
++package android.app;
++
++import android.content.Loader;
++import android.os.Bundle;
++
++@Deprecated
++public abstract class LoaderManager {
++
++	public interface LoaderCallbacks<D> {
++		Loader<D> onCreateLoader(int id, Bundle args);
++		void onLoadFinished(Loader<D> loader, D data);
++		void onLoaderReset(Loader<D> loader);
++	}
++
++	public abstract <D> Loader<D> initLoader(int id, Bundle args, LoaderCallbacks<D> callback);
++	public abstract <D> Loader<D> restartLoader(int id, Bundle args, LoaderCallbacks<D> callback);
++	public abstract void destroyLoader(int id);
++	public abstract <D> Loader<D> getLoader(int id);
++}
+diff --git a/src/api-impl/android/app/Notification.java b/src/api-impl/android/app/Notification.java
+index c09aa49..956d99a 100644
+--- a/src/api-impl/android/app/Notification.java
++++ b/src/api-impl/android/app/Notification.java
+@@ -229,6 +229,11 @@ public class Notification implements Parcelable, Cloneable {
+ 
+ 		public Builder setSound(Uri sound, AudioAttributes audioAttributes) { return this; }
+ 
++		@Deprecated
++		public Builder addAction(int icon, CharSequence title, PendingIntent intent) {
++			return addAction(new Action.Builder(icon, title, intent).build());
++		}
++
+ 		public Builder addAction(Action action) {
+ 			notification.actions.add(action);
+ 			return this;
+diff --git a/src/api-impl/android/content/ContentResolver.java b/src/api-impl/android/content/ContentResolver.java
+index 0dd78a3..fdf7068 100644
+--- a/src/api-impl/android/content/ContentResolver.java
++++ b/src/api-impl/android/content/ContentResolver.java
+@@ -26,6 +26,10 @@ public class ContentResolver {
+ 
+ 	public void releasePersistableUriPermission(Uri uri, int modeFlags) {}
+ 
++	public static final int SYNC_OBSERVER_TYPE_SETTINGS = 1;
++	public static final int SYNC_OBSERVER_TYPE_PENDING = 2;
++	public static final int SYNC_OBSERVER_TYPE_ACTIVE = 4;
++
+ 	public static final String SCHEME_CONTENT = "content";
+ 
+ 	public static final String SYNC_EXTRAS_IGNORE_SETTINGS = "ignore_settings";
+@@ -239,6 +243,12 @@ public class ContentResolver {
+ 			Log.w("ContentResolver", "requestSync: no sync adapter service found in " + app.pkg.packageName);
+ 	}
+ 
++	public static Object addStatusChangeListener(int mask, SyncStatusObserver callback) {
++		return new Object();
++	}
++
++	public static void removeStatusChangeListener(Object handle) {}
++
+ 	public static void cancelSync(Account account, String authority) {
+ 	}
+ 
 diff --git a/src/api-impl/android/content/Context.java b/src/api-impl/android/content/Context.java
 index a720904..ce551bd 100644
 --- a/src/api-impl/android/content/Context.java
@@ -48,6 +572,17 @@ index a720904..ce551bd 100644
  		return db;
  	}
  
+diff --git a/src/api-impl/android/content/SyncStatusObserver.java b/src/api-impl/android/content/SyncStatusObserver.java
+new file mode 100644
+index 0000000..50ecac9
+--- /dev/null
++++ b/src/api-impl/android/content/SyncStatusObserver.java
+@@ -0,0 +1,5 @@
++package android.content;
++
++public interface SyncStatusObserver {
++	void onStatusChanged(int which);
++}
 diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
 index 659a1c9..24687c0 100644
 --- a/src/api-impl/android/content/pm/PackageManager.java
@@ -88,6 +623,56 @@ index 659a1c9..24687c0 100644
  	}
  
  	/**
+diff --git a/src/api-impl/android/os/Process.java b/src/api-impl/android/os/Process.java
+index 375711f..8a088cf 100644
+--- a/src/api-impl/android/os/Process.java
++++ b/src/api-impl/android/os/Process.java
+@@ -674,6 +674,36 @@ public class Process {
+ 	 */
+ 	public static final native void setArgV0(String text);
+ 
++	/**
++	 * Set when the app opens the activity of ProcessPhoenix, the library with
++	 * which apps restart themselves. Here every activity is in one process, so
++	 * that activity ends the app it was about to start.
++	 * @hide
++	 */
++	public static volatile boolean restart = false;
++
++	/** The same command again, once this process is gone. @hide */
++	public static void startAgain() {
++		restart = false;
++		try (java.io.FileInputStream in = new java.io.FileInputStream("/proc/self/cmdline")) {
++			java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
++			byte[] buffer = new byte[4096];
++			for (int n; (n = in.read(buffer)) > 0;)
++				all.write(buffer, 0, n);
++			java.util.ArrayList<String> command = new java.util.ArrayList<>();
++			command.add("/bin/sh");
++			command.add("-c");
++			command.add("sleep 1; exec \"$@\"");
++			command.add("sh");
++			for (String argument : all.toString("UTF-8").split("\0"))
++				command.add(argument);
++			new ProcessBuilder(command).inheritIO().start();
++			System.out.println("starting the app again");
++		} catch (java.io.IOException e) {
++			System.out.println("the app could not be started again: " + e);
++		}
++	}
++
+ 	/**
+ 	 * Kill the process with the given PID.
+ 	 * Note that, though this API allows us to request to
+@@ -688,6 +718,8 @@ public class Process {
+ 	public static final void killProcess(int pid) {
+ 		if (pid == Process.myPid()) {
+ 			System.out.println("the app called killProcess on itself");
++			if (restart)
++				startAgain();
+ 			System.exit(0);
+ 		}
+ 
 diff --git a/src/api-impl/android/provider/DocumentsProvider.java b/src/api-impl/android/provider/DocumentsProvider.java
 new file mode 100644
 index 0000000..bffaffa
@@ -278,11 +863,61 @@ index 6380240..183cb10 100644
  		public int systemUiVisibility;
  		private CharSequence mTitle = "";
  
+diff --git a/src/api-impl/android/widget/RemoteViewsService.java b/src/api-impl/android/widget/RemoteViewsService.java
+new file mode 100644
+index 0000000..c9b3f47
+--- /dev/null
++++ b/src/api-impl/android/widget/RemoteViewsService.java
+@@ -0,0 +1,28 @@
++package android.widget;
++
++import android.app.Service;
++import android.content.Intent;
++import android.os.IBinder;
++
++/* the lists in the widgets of a home screen; nothing here shows those */
++public abstract class RemoteViewsService extends Service {
++
++	public interface RemoteViewsFactory {
++		void onCreate();
++		void onDataSetChanged();
++		void onDestroy();
++		int getCount();
++		RemoteViews getViewAt(int position);
++		RemoteViews getLoadingView();
++		int getViewTypeCount();
++		long getItemId(int position);
++		boolean hasStableIds();
++	}
++
++	@Override
++	public IBinder onBind(Intent intent) {
++		return null;
++	}
++
++	public abstract RemoteViewsFactory onGetViewFactory(Intent intent);
++}
 diff --git a/src/api-impl/meson.build b/src/api-impl/meson.build
-index 4c3b997..4502bce 100644
+index 4c3b997..5b4eb5d 100644
 --- a/src/api-impl/meson.build
 +++ b/src/api-impl/meson.build
-@@ -643,11 +643,13 @@ srcs = [
+@@ -64,6 +64,7 @@ srcs = [
+ 	'android/app/FragmentManager.java',
+ 	'android/app/FragmentTransaction.java',
+ 	'android/app/Instrumentation.java',
++	'android/app/LoaderManager.java',
+ 	'android/app/IntentService.java',
+ 	'android/app/KeyguardManager.java',
+ 	'android/app/ListActivity.java',
+@@ -197,6 +198,7 @@ srcs = [
+ 	'android/content/SharedPreferences.java',
+ 	'android/content/SyncResult.java',
+ 	'android/content/SyncStats.java',
++	'android/content/SyncStatusObserver.java',
+ 	'android/content/UriMatcher.java',
+ 	'android/content/pm/ActivityInfo.java',
+ 	'android/content/pm/ApplicationInfo.java',
+@@ -643,11 +645,13 @@ srcs = [
  	'android/provider/Contacts.java',
  	'android/provider/ContactsContract.java',
  	'android/provider/DocumentsContract.java',
@@ -296,6 +931,14 @@ index 4c3b997..4502bce 100644
  	'android/security/KeyStoreException.java',
  	'android/security/NetworkSecurityPolicy.java',
  	'android/security/keystore/AndroidKeyStore.java',
+@@ -1060,6 +1064,7 @@ srcs = [
+ 	'android/widget/RatingBar.java',
+ 	'android/widget/RelativeLayout.java',
+ 	'android/widget/RemoteViews.java',
++	'android/widget/RemoteViewsService.java',
+ 	'android/widget/Scroller.java',
+ 	'android/widget/ScrollView.java',
+ 	'android/widget/SectionIndexer.java',
 diff --git a/src/libandroid/egl.c b/src/libandroid/egl.c
 index a4a9055..fae1919 100644
 --- a/src/libandroid/egl.c

@@ -68,11 +68,13 @@ export GDK_BACKEND=wayland GTK_A11Y=none NO_AT_BRIDGE=1 ATL_DISABLE_WINDOW_DECOR
 ids() { swaymsg -t get_tree | jq -r '.. | .app_id? // empty'; }
 now() { cut -d' ' -f1 /proc/uptime | tr -d .; }
 box() { local pkg=$1; shift; exec bwrap --die-with-parent --dev-bind / / --bind ~/own/$pkg ~ --ro-bind ~/bridge/$pkg ~/bridge/$pkg -- "$@"; }
+# a window may be between two screens, and some apps start themselves again
+alive() { for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do [ -n "$(ids)" ] && return 0; sleep 0.5; done; return 1; }
 for d in ~/bridge/*/; do
 	pkg=$(basename $d); s=$(now)
 	(box $pkg timeout 400 $E --compile-only ~/bridge/$pkg/app.apk) > /tmp/$pkg.compile.log 2>&1
 	c=$(( ($(now) - s) / 100 )); s=$(now)
-	(box $pkg $E ~/bridge/$pkg/app.apk -w 360 -h 640) > /tmp/$pkg.log 2>&1 &
+	(set +e; (box $pkg $E ~/bridge/$pkg/app.apk -w 360 -h 640); echo "ended with code $?") > /tmp/$pkg.log 2>&1 &
 	p=$!; t=-
 	for i in $(seq 360); do
 		[ -n "$(ids)" ] && { t=$(( ($(now) - s) / 10 )); break; }
@@ -91,9 +93,9 @@ for d in ~/bridge/*/; do
 		for xy in "180 600" "180 560" "300 600" "180 480" "330 70" "30 70" "180 320" "90 320" "270 320" "180 200" "330 600" "60 600"; do
 			set -- $xy
 			wl-pointer -s 360x640 tap $1 $2 wait 900
-			[ -n "$(ids)" ] && kill -0 $p 2>/dev/null || { at="$xy"; break; }
+			alive || { at="$xy"; break; }
 		done
-		[ -n "$at" ] || { grim /tmp/$pkg-after.png; wl-pointer -s 360x640 swipe 180 500 180 200 300 wait 500; kill -0 $p 2>/dev/null || at="a swipe"; wl-pointer -s 360x640 key Escape wait 1000 2>/dev/null; kill -0 $p 2>/dev/null && back= || back=", Back leaves it"; }
+		[ -n "$at" ] || { grim /tmp/$pkg-after.png; wl-pointer -s 360x640 swipe 180 500 180 200 300 wait 500; alive || at="a swipe"; wl-pointer -s 360x640 key Escape wait 1000 2>/dev/null; [ -n "$(ids)" ] && back= || back=", Back leaves it"; }
 		if [ -n "$at" ]; then echo "TAP  $pkg: '$id' in $t/10 s, $((${pss:-0} / 1024)) MB, closed at $at; $(why)"
 		else echo "OPEN $pkg: '$id' in $t/10 s (prepared in $c s), $((${pss:-0} / 1024)) MB$back"; fi
 	fi
