@@ -1319,6 +1319,7 @@ pub struct Hw {
     pub power: sys::PowerInfo,
     pub clocks: sys::ClockInfo,
     pub disk: (String, f32),
+    pub charge_limit: i32,
 }
 
 static HW: std::sync::Mutex<Option<Hw>> = std::sync::Mutex::new(None);
@@ -1382,6 +1383,7 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32) -> Hw {
     let modem = SLOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
     Hw {
         battery: smooth_battery(sys::battery()),
+        charge_limit: sys::charge_limit(),
         has_wifi: sys::has_wifi(),
         wifi_connected: sys::wifi_connected(),
         wifi_level: if sys::wifi_connected() { sys::wifi_level() } else { 0 },
@@ -1691,6 +1693,7 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
     let level = hw.battery.map(|b| b.0).unwrap_or(-1);
     let ch = hw.battery.map(|b| b.1).unwrap_or(false);
     let time = match (p.mah, p.ma) {
+        _ if s.get_charge_held() => "Charging paused to protect the battery".to_string(),
         (Some(mah), Some(ma)) if ch && ma < -30.0 => {
             let left = (p.capacity_mah - mah).max(0.0);
             if level >= 100 { "Charged".to_string() } else { format!("Full in about {}", dur_text(left / -ma * 1.1)) }
@@ -1751,10 +1754,13 @@ pub fn refresh_hw(ui: &AppWindow) {
 fn push_hw(ui: &AppWindow) {
     let Some(mut hw) = hw_snapshot() else { return };
     let s = ui.global::<Sys>();
+    // the battery's own "Charging", before the cable watcher overrides it
+    let taking = hw.battery.is_some_and(|b| b.1);
     // The fast cable watcher wins over the slower battery reading
     if let (Some(b), Some(fast)) = (hw.battery.as_mut(), plugged_now()) {
         b.1 = fast;
     }
+    s.set_charge_held(hw.battery.is_some_and(|(level, plugged)| sys::charge_held(plugged, taking, level, hw.charge_limit)));
     if let Some((_, ch)) = hw.battery {
         plug_changed(ui, ch);
     }
