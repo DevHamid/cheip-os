@@ -1,3 +1,10 @@
+## 2 January 2027 — the 0.6.51 image is built
+
+The image with all of today's fixes finished building (run 53274715338, 4 h 41
+m). It is in the "ports" release: `xiaomi-wayne-boot.img` and
+`xiaomi-wayne.img.xz` (plus their sha256 file). It has not been flashed to the
+phone yet — that is the next step.
+
 ## 2 January 2027 — the camera package download was blocked, not broken
 
 After the signing fix the build got further and stopped on the camera library:

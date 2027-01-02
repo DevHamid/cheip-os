@@ -4,6 +4,26 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — image 0.6.51 built: run 53274715338 (4h41m, e43ff528)
+
+The re-run after the signing-key and libcamera fixes is green: `matrix` ✓,
+`shell-aarch64` ✓, `image (xiaomi-wayne)` ✓ (08:52:16Z → 13:33:28Z). All three
+fixes held: the libcamera prefetch step verified the mirrored tarball
+(`sha512 21ada092…`), `Cheip OS packages` passed with the fork key, and
+`Device kernel and image` built libcamera, the sdm660 kernel and the image
+without the checksum being re-pinned.
+
+Release `ports` (updated 13:31–13:32Z), version 0.6.51:
+- `xiaomi-wayne-boot.img` 22 622 208 B, sha256 `6e0f5b82…`
+- `xiaomi-wayne.img.xz` 360 333 984 B, sha256 `32d03bc7…`
+- `xiaomi-wayne.sha256` (both lines above)
+
+Carries everything since 0.6.48: camera Awb/Ccm tuning (`08cc6a44`),
+draw/present frame split + `cheip-frames.txt` age/repaint (`8d73ea58`),
+home layer cache under the quick-settings sheet (`2a651b82`), BT boot hook
+follows the saved toggle, and the camera sensor-helper libcamera overlay
+(pkgrel 101). Not flashed yet.
+
 ## 2027-01-02 — signing key fixed; libcamera tarball was an Anubis HTML page
 
 Run `53264707813` (integ/all-0651, `ddea4b2c`) got past "Cheip OS packages" (the
