@@ -21,6 +21,23 @@ so every freshly signed package was rejected. Fix: restored the fork's
 `keys/cheip-os.rsa.pub` on the branch (`ddea4b2c`) and re-dispatched —
 run `53264707813`.
 
+## 2027-01-02 — second image build failed on mesa signing; workflow ported from integ/all-0701
+
+Run `53254367196` got past the chroot check (shell job green, image job ran
+`pmbootstrap build cheip-shell` which pulls mesa) and died in the same step:
+
+    ERROR: ./mesa-26.3.3-r103.apk: BAD signature   (every mesa subpackage)
+    ERROR: Couldn't build aarch64/mesa-26.3.3-r103.apk!
+
+The branch's `port-images.yml` was the older single-arch copy: it lacks the
+package-cache ownership fix (`sudo chown -R 12345:12345 "$WORK/packages"`),
+the key-fingerprint guard, the ccache cache, `--force` on the build and the
+native `ubuntu-24.04-arm` runner input - all of which `integ/all-0701` has and
+which that branch's green run `53199952754` used. Fix: took
+`integ/all-0701`'s `port-images.yml` verbatim (same workflow, newer) and
+dispatched with `runner=ubuntu-24.04-arm` so mesa is built natively instead of
+through crossdirect.
+
 ## 2027-01-02 — image build failed on a stale chroot channel; workflow fixed
 
 Run `53251792130` (integ/all-0651, `4ec3e35c`) built the shell job green (the new
