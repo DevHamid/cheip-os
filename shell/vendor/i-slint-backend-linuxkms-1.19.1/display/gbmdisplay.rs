@@ -9,6 +9,7 @@ use crate::drmoutput::{DrmOutput, OwnedFramebufferHandle, SharedFd};
 
 /// EGL fence entry points, resolved once on the render thread (the only
 /// thread that creates and waits on the fence in deferred present).
+#[derive(Clone, Copy)]
 struct EglSync {
     display: usize,
     create: usize,
