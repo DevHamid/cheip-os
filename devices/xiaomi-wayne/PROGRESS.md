@@ -4,6 +4,19 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — recovery zip 0.6.51 (run 53308098651)
+
+Packed from the 0.6.51 ports images by the "Recovery zip (rom.zip)" workflow
+(dispatched on integ/0.6.49, the branch that carries rom-zip.yml; the workflow
+is not on the fork's main, so dispatching there is refused). Output in the
+wayne-rom release (14:09Z):
+
+    cheip-os-xiaomi-wayne-0.6.51.zip          516 783 735 B
+    sha256 5caef7ab376cd97645ff3d8fe63a4b68c261822261d0f8df9059af3126ec92bb
+
+Writes boot + system only (userdata untouched); flash with adb sideload from
+TWRP. Not flashed yet.
+
 ## 2027-01-02 — image 0.6.51 built: run 53274715338 (4h41m, e43ff528)
 
 The re-run after the signing-key and libcamera fixes is green: `matrix` ✓,

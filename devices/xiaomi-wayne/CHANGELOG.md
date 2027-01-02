@@ -1,3 +1,10 @@
+## 2 January 2027 — the flashable zip of 0.6.51 is ready
+
+`cheip-os-xiaomi-wayne-0.6.51.zip` is in the "wayne-rom" release (516 MB, sha256
+5caef7ab…). It is the same build as the image announced earlier, packed for
+flashing from recovery with `adb sideload`; it writes boot and system and leaves
+the phone's data alone.
+
 ## 2 January 2027 — the 0.6.51 image is built
 
 The image with all of today's fixes finished building (run 53274715338, 4 h 41
