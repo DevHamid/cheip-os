@@ -4,6 +4,36 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — signing key fixed; libcamera tarball was an Anubis HTML page
+
+Run `53264707813` (integ/all-0651, `ddea4b2c`) got past "Cheip OS packages" (the
+fork pub key fixed the BAD signature) and died in "Device kernel and image":
+
+    >>> libcamera: Unpacking /var/cache/distfiles/libcamera-v0.8.0.tar.gz...
+    unpigz: skipping: /var/cache/distfiles/libcamera-v0.8.0.tar.gz unrecognized format
+    >>> ERROR: libcamera: unpack failed
+
+Root cause: gitlab.freedesktop.org answers behind Anubis ("Making sure you're
+not a bot!") — a browser-like request gets HTTP 200 with a 7.5 kB HTML page
+instead of the 2 229 864 B tarball (verified from the dev box: curl UA -> real
+tarball, browser UA -> HTML). `build.sh` ran `pmbootstrap checksum ... libcamera`,
+which re-hashed that HTML page and OVERWROTE the pinned sha512 in the APKBUILD,
+so the build's own sha512 check printed "OK" on the HTML and the unpack died.
+Same failure in the ported-workflow run `53265370387` (07:19Z).
+
+Fixes:
+- `build.sh`: libcamera is no longer in the `pmbootstrap checksum` list; its
+  APKBUILD in the repo already pins every source (local files verified, remote
+  sha512 = `21ada092…` = the real tarball). A bad download now fails the
+  sha512sum check instead of replacing it.
+- Mirror: `libcamera-v0.8.0.tar.gz` uploaded to the `distfiles` release
+  (2 229 864 B, sha512 `21ada092…`), next to the kernel tarball.
+- Workflow: new step "Make sure the libcamera source tarball is in the distfile
+  cache" — downloads from the mirror with retries, checks the sha512 against the
+  APKBUILD pin, drops a mismatching cached file.
+- `tools/show-build-error.sh` added: the ported workflow already called it but
+  the file did not exist on this branch (printed "cannot open").
+
 ## 2027-01-02 — image build failed on the signing key pair; branch key fixed
 
 Run `53254367196` (integ/all-0651, `1752a7be`, the re-run after the chroot fix)

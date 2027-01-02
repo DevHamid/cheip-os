@@ -1,3 +1,13 @@
+## 2 January 2027 — the camera package download was blocked, not broken
+
+After the signing fix the build got further and stopped on the camera library:
+its source download from the camera project's site came back as a "not a robot"
+web page instead of the archive, and the build had been trusting it because it
+re-calculated the checksum itself. The branch no longer re-calculates that
+package's checksums (the correct ones are pinned in the repo), the archive is
+now mirrored next to the kernel archive in our own release, and the build
+checks it against the pinned checksum before using it.
+
 ## 2 January 2027 — image build blocked by a wrong signing key
 
 The image build on the 0.6.51 branch failed after the packages compiled: the

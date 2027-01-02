@@ -228,6 +228,40 @@ jobs:
             done
           fi
           ls -l "$F" || { echo "::error::no kernel tarball"; exit 1; }
+      # gitlab.freedesktop.org (libcamera) sits behind Anubis ("Making sure
+      # you're not a bot!") and answers a runner's download with a 200 and an
+      # HTML challenge page instead of the tarball. That page then reached
+      # `pmbootstrap checksum libcamera`, which re-hashed it and replaced the
+      # pinned sha512, so the build verified the HTML and died at unpack:
+      # "unpigz: skipping ... unrecognized format" (runs 53264707813 and
+      # 53265370387). Fetch the tarball from the distfiles mirror release,
+      # check it against the pin in the APKBUILD, and drop anything else.
+      - name: Make sure the libcamera source tarball is in the distfile cache
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          F="$WORK/cache_distfiles/libcamera-v0.8.0.tar.gz"
+          WANT=$(sed -n 's/^\([0-9a-f]\{128\}\)  libcamera-v0\.8\.0\.tar\.gz$/\1/p' devices/xiaomi-wayne/pmaports/libcamera/APKBUILD)
+          [ -n "$WANT" ] || { echo "::error::no pinned sha512 for the libcamera tarball"; exit 1; }
+          mkdir -p "$WORK/cache_distfiles"
+          if [ -f "$F" ] && [ "$(sha512sum "$F" | awk '{print $1}')" != "$WANT" ]; then
+            echo "::warning::cached libcamera tarball does not match the pinned sha512: dropping it"
+            rm -f "$F"
+          fi
+          for i in 1 2 3 4 5 6; do
+            [ -s "$F" ] && break
+            rm -f "$F.part"
+            curl -fsSL --retry 3 --connect-timeout 30 -H "Authorization: Bearer $GH_TOKEN" \
+              -o "$F.part" "https://github.com/DevHamid/cheip-os/releases/download/distfiles/libcamera-v0.8.0.tar.gz" || true
+            if [ -s "$F.part" ] && [ "$(sha512sum "$F.part" | awk '{print $1}')" = "$WANT" ]; then
+              mv "$F.part" "$F"
+              break
+            fi
+            echo "libcamera tarball fetch failed or wrong content ($i), retrying"
+            sleep $((i * 10))
+          done
+          [ -s "$F" ] || { echo "::error::could not fetch a valid libcamera tarball"; exit 1; }
+          echo "libcamera tarball OK: $(sha512sum "$F" | cut -c1-16)..."
       # A cached package index is only usable if it was signed with the key this
       # run trusts. Without CHEIP_APK_KEY every run invents a throwaway key, so
       # the cache poisons itself: apk then refuses the local repository with

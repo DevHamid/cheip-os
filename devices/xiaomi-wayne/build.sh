@@ -6,7 +6,15 @@
 set -eu
 sh "$2/devices/xiaomi-wayne/build/prepare-aports.sh" "$1" "$2"
 pmbootstrap config device xiaomi-wayne
-pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa modemmanager libcamera
+# libcamera is deliberately NOT in the checksum list. Its APKBUILD in this repo
+# already pins the sha512 of every source (the remote libcamera-v0.8.0.tar.gz
+# included). `pmbootstrap checksum` re-hashes the files it finds in the
+# distfile cache and overwrites that pin: a rate-limited download (gitlab.
+# freedesktop.org answers with an HTML page) then becomes the expected hash,
+# the fetch check prints OK, and the build dies at unpack with
+# "unpigz: skipping ... unrecognized format" (run 53264707813). Keeping the pin
+# makes a bad download fail the sha512sum check instead of replacing it.
+pmbootstrap checksum linux-xiaomi-wayne device-xiaomi-wayne mesa modemmanager
 # --force, and why it is not optional here.
 #
 # pmbootstrap skips a package when its pkgver-pkgrel is unchanged. Editing
