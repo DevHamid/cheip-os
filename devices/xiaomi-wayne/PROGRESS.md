@@ -4,6 +4,19 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — integ/all-0701 image built and published to the ports release
+
+`Port images` run 53199952754 (`DevHamid/cheip-os`, branch `integ/all-0701`)
+completed success 2027-01-02T00:07:35Z (shell-aarch64, matrix, image all
+green). Release `ports` assets refreshed at 00:05Z:
+`xiaomi-wayne-boot.img` sha256 `21ceb2daee2205185b5e7995de06ca5d803f9a123492b0f7f9a69d7ac4d0f7b8`,
+`xiaomi-wayne.img.xz` sha256 `03c06a409231073d728a920b3906188eb6f920c707c0217470f6cd198b89f7c6`,
+`xiaomi-wayne.version` = 0.6.48, plus 138 split chunks and the manifest.
+Contents on top of r36: wayne-modem-recover parse fix (#172), SIM row fix
+(#602), `wayne-wifi-mac.sh`/`.start` hook. pkgrel bumped to 37 after the build
+so the next image reports `device-xiaomi-wayne-0.1-r37`. Phone verification of
+this image is still pending.
+
 ## 2027-01-01 — fork sync: PR #407 merged upstream; wifi-mac hook pulled into the fork
 
 Upstream merged the wayne port (PR #407, 2027-01-01T17:49Z). Fork main synced
