@@ -1,3 +1,26 @@
+## 2 January 2027 — the waiting for the screen is fixed; now the drawing itself
+
+Measured on the phone: the pause while the new picture waits for the screen
+takes 0.4 ms per frame — basically nothing. The 18-23 ms that keeps the
+quick-settings sheet around 40 fps is the drawing of the picture itself.
+
+Two things were wrong in the code that draws it, both now fixed and waiting
+for the next image:
+
+- The home screen was redrawn from scratch on every frame while the
+  quick-settings sheet slid over it. Its "remember this picture" setting was
+  written so that it could never switch on. It now switches on when the
+  sheet is moving, so the home is drawn once and reused.
+- The camera's tuning files were missing two settings the camera software
+  asks for, which is why the log kept complaining about colour gains and
+  colour correction. Those settings are now in the files. This stops the
+  complaints; whether the photos come out with proper colour still has to be
+  checked on the phone.
+
+The new build also reports, in the frame statistics, how much of the screen
+was redrawn each frame and which EGL features this phone's driver offers, so
+the next round can target the real cost instead of guessing.
+
 ## 2 January 2027 — measured: the frame loop is faster, not yet steady 60
 
 The new shell from the 0.6.51 branch was installed on the phone without

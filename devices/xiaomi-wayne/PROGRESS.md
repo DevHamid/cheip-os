@@ -4,6 +4,51 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — draw/present split measured: the draw is the frame; camera tuning and the home layer cache on integ/all-0651
+
+**Shell deployed.** `cheip-shell-aarch64` from shell-dev run `53240882794`
+(commit `0eb81046`, 105041000 B, md5 `2e83c183886ef679a1768c0f85ce6c00`)
+downloaded on the PC, scp'd to the phone, md5 compared on both ends, installed
+over `/usr/bin/cheip-shell` (backup `.bak-0651b`), gpu-ui counters reset,
+`rc-service cheip-shell restart`. Fresh log: `Using Skia OpenGL renderer` +
+`backend linuxkms-skia-opengl, renderer GPU`, `CHEIP_DRM_DEFERRED_PRESENT=1`.
+
+**Measurement** (`perf-frames.sh`, quick-settings sheet, 2 cycles, root):
+`n=129  p50=16.7 ms  p95=50.0 ms  p99=133.5 ms  max=183.5 ms  mean=24.2 ms
+over16.7=64 (50 %)  missed_vblank=24 (18.6 %)  fps_mean=41.4`.
+Frame stat during the run: `skia frames: cpu 18.7 ms, interval 26.7 ms,
+draw 18.2 ms, present 0.4 ms` (before the run: cpu 24.0, interval 28.8,
+draw 23.4, present 0.5).
+
+- So the present path is ~0.4 ms of CPU: the remaining frame time is
+  `render_transformed()` (18-23 ms), not the swap/fence wait.
+- Two tooling traps cost a round each and are worth keeping: (1)
+  `perf-frames.sh` only sends the `power` gesture when `bl_power != 0`, so a
+  panel woken by an external write leaves the shell in its own screen-off
+  state and nothing is drawn (empty vblank trace, "nothing was drawn") - send
+  `power` to `/tmp/gestures.cmd` first; (2) the uinput driver's devices must
+  exist BEFORE the shell starts, or the shell never opens them.
+
+**Merged on integ/all-0651** (all committed, none flashed yet):
+
+- `08cc6a44` camera tuning: `Awb.colourGains` (list of `{ct, gains:[r,b]}`)
+  and `Ccm.ccms[*].offsets` (`[0,0,0]`) added to `imx486.yaml` and
+  `imx376.yaml`; sha512 updated in both APKBUILDs, pkgrel 40 / 101. Schema
+  read from libcamera v0.8.0 (`awb_grey.cpp:47`, `ccm.cpp:80`). Caveat that
+  must not be lost: the software ISP never applies Ccm offsets and auto AWB
+  is grey-world and ignores the curve, so this silences the two WARN lines and
+  populates manual colour temperature - it does NOT prove stills get colour.
+- `8d73ea58` shell: `cheip-frames.txt` appends `, age N, repaint P%` and the
+  shell logs one startup line with the EGL display extensions.
+- `2a651b82` shell: the home screen's layer cache was never on -
+  `cache-rendering-hint: root.controls-moving && !host.moving` is false by
+  construction on the home (`host.moving` is `dragging || t < 0.999 || dp >
+  0.001` and `t` is 0 with no app open), so the whole home was redrawn under
+  the sheet on every frame. Rebound to a new `app-animating` property.
+- `7ca8a5bc` `shell/FRAME-BUDGET.md`: the draw decomposition and the ranked
+  levers (the sheet's `clip: true` container makes the dirty region the full
+  window whatever the buffer age, so the next win is upstream in i-slint-core).
+
 ## 2027-01-02 — Bluetooth boot hook follows the saved toggle (pkgrel 39)
 
 The shell stores the Bluetooth toggle in prefs as `t_bt` and at startup calls
