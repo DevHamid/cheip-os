@@ -4,6 +4,20 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — image build failed on a stale chroot channel; workflow fixed
+
+Run `53251792130` (integ/all-0651, `4ec3e35c`) built the shell job green (the new
+`age`/`repaint` probe and the home layer cache compile), then the image job died
+in "Cheip OS packages" with
+
+    ERROR: Chroot 'native' is for the 'systemd-edge' channel, but you are on the 'edge' channel.
+
+The workflow on this branch never set `auto_zap_misconfigured_chroots`, which the
+`integ/all-0701` workflow has (it was added there after the same failure). This
+branch's `port-images.yml` is the older single-arch copy (it also builds the shell
+from source instead of downloading `shell-dev`). Fix: add the same
+`pmbootstrap config auto_zap_misconfigured_chroots yes` after `config hostname`.
+
 ## 2027-01-02 — draw/present split measured: the draw is the frame; camera tuning and the home layer cache on integ/all-0651
 
 **Shell deployed.** `cheip-shell-aarch64` from shell-dev run `53240882794`

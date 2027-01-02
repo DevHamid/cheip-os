@@ -139,6 +139,10 @@ jobs:
           yes "" | pmbootstrap init || true
           pmbootstrap config user cheip
           pmbootstrap config hostname cheip-os
+          # The chroot cache outlives a channel change: a 'native' chroot built for
+          # systemd-edge (pmbootstrap's default service manager) is rejected on the
+          # edge channel. Let pmbootstrap zap and rebuild a mismatched chroot.
+          pmbootstrap config auto_zap_misconfigured_chroots yes
           echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
           echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
       - name: Signing key
