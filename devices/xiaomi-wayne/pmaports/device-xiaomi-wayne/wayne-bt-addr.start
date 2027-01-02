@@ -11,12 +11,23 @@ while [ ! -e /sys/class/bluetooth/hci0 ] && [ "$i" -lt 15 ]; do
 	sleep 1
 done
 
-# The wcn3990 can come up soft-blocked at boot (the shell restores the last
-# Bluetooth toggle state through rfkill, and nothing else clears it). While
-# rfkill blocks the adapter the applier's `btmgmt power on` is a silent no-op
-# and hci0 stays DOWN. Unblock before the applier runs so it can power the
-# controller on with the derived address.
-rfkill unblock bluetooth 2>/dev/null || true
+# The wcn3990 can come up soft-blocked at boot. While rfkill blocks the
+# adapter the applier's `btmgmt power on` is a silent no-op and hci0 stays
+# DOWN. The shell keeps the last Bluetooth toggle state in its prefs
+# (t_bt) and re-applies "off" through rfkill at startup, so unblocking here
+# when the owner left Bluetooth off only fights that. Unblock only when the
+# saved state is on or the toggle was never touched; otherwise leave the
+# block in place so the shell and the radio agree.
+bt_wanted=1
+for f in /home/*/.local/share/cheip/data.json; do
+	[ -r "$f" ] || continue
+	if grep -q '"t_bt"[[:space:]]*:[[:space:]]*"0"' "$f"; then
+		bt_wanted=0
+	fi
+done
+if [ "$bt_wanted" = 1 ]; then
+	rfkill unblock bluetooth 2>/dev/null || true
+fi
 
 if [ -x /usr/libexec/wayne-bt-addr.sh ]; then
 	/usr/libexec/wayne-bt-addr.sh hci0

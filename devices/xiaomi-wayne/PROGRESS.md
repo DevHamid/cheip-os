@@ -4,6 +4,17 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — Bluetooth boot hook follows the saved toggle (pkgrel 39)
+
+The shell stores the Bluetooth toggle in prefs as `t_bt` and at startup calls
+`cheip-helper bt off` when it is `"0"` (rfkill block). `wayne-bt-addr.start`
+unblocked unconditionally first, so the two fought every boot and the phone
+ended up soft-blocked with hci0 DOWN. Now the boot hook reads `t_bt` from the
+shell prefs (`/home/*/.local/share/cheip/data.json`): it unblocks only when
+the saved state is on or the toggle was never touched, and
+`wayne-bt-addr.sh` no longer unblocks on its own. The address is still
+applied while the adapter is down, so nothing changes for the address path.
+
 ## 2027-01-02 — frame budget: 28.5 ms = cpu 12.5 ms + GPU fence wait ~16 ms; deferred present on integ/all-0651
 
 Branch `integ/all-0651` starts from `origin/main` (= upstream v0.6.51, round-0650)

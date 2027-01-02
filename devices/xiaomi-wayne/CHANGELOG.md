@@ -1,3 +1,11 @@
+## 2 January 2027 — Bluetooth boot and saved toggle agree
+
+The boot hook used to unblock Bluetooth and then the shell re-applied "off"
+from the saved toggle a moment later, leaving the adapter soft-blocked. The
+hook now reads the saved toggle and only unblocks when Bluetooth was left on
+(or never toggled). Turning Bluetooth on once in the quick settings keeps it
+on across reboots.
+
 ## 2 January 2027 — next test image: 0.6.51 base and a faster frame loop
 
 The integration branch now sits on ChiepOS 0.6.51 (upstream round-0650) and

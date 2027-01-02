@@ -24,12 +24,10 @@ set -u
 HCI="${1:-hci0}"
 IDX="${HCI#hci}"
 
-# The wcn3990 can be soft-blocked (the shell re-applies the saved Bluetooth
-# state through rfkill), which makes `btmgmt power on` a silent no-op and
-# leaves hci0 DOWN after the address is applied. Unblock first so the
-# power-on below actually takes effect. No-op (and harmless) if rfkill is
-# already clear or the tool is absent.
-rfkill unblock bluetooth 2>/dev/null || true
+# No rfkill unblock here: wayne-bt-addr.start decides that from the saved
+# Bluetooth toggle (t_bt in the shell prefs) so the boot hook and the shell
+# do not fight over the block. With the adapter blocked, `btmgmt power on`
+# is a silent no-op and the address is simply set while it is down.
 
 if ! command -v btmgmt >/dev/null 2>&1; then
 	echo "wayne-bt-addr: btmgmt not installed, leaving the address alone" >&2
