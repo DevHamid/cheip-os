@@ -9,7 +9,7 @@ a mainline Linux kernel, the Slint shell, and whatever the hardware gives us.
 | SoC | Snapdragon 660 (SDM660), 4× Kryo 260 gold + 4× Kryo 260 silver, Adreno 512 |
 | Memory | 4 or 6 GB RAM, 5.99" 1080×2160 LCD, eMMC |
 | Kernel | `sdm660-mainline` 7.2.15 plus the patches in `kernel/`, built by CI |
-| Status | **port** — Cheip OS shell runs on mainline `7.2.15-sdm660` with the Skia renderer on Adreno 512 (freedreno FD512); hardware verified on 2026-12-24: display/touch, GPU, CPU/GPU DVFS, battery + charging, Bluetooth controller (hci0), speaker playback, Waydroid Android on freedreno. Audio: ALSA card `X6X` (sdm660-sndcard via `sm8250.c`, built `CONFIG_SND_SOC_SM8250=m`) proven present on mainline 2026-12-17/20; capture, earpiece, headphones and headset jack routes derived from the driver sources and upstream UCM profiles but not proven on this phone — the handset currently boots ImmortalWrt 25.12.1 with no mainline partition, so live audio verification is blocked until an image is built and flashed. Open: Wi-Fi/BT data path, audio capture, camera capture, cellular (IPA v2.6L), suspend, sandboxed-Play image — see `PROGRESS.md`. |
+| Status | **port** — Cheip OS shell runs on mainline `7.2.15-sdm660` with the Skia renderer on Adreno 512 (freedreno FD512). Verified on the phone (serial 884402d): display/touch, GPU, CPU/GPU DVFS, battery + charging, Wi-Fi association, Bluetooth controller, speaker playback, camera capture (libcamera software ISP), H.264 decode on Venus, vibration, LED flash, modem registered with SIM read and calls/SMS paths. Open: mobile data (IPA 2.6L), modem long-uptime stability, microphone capture, camera colour, suspend, ambient light, GPS, fingerprint, Waydroid. See `PROGRESS.md`. |
 
 ## What to expect
 
@@ -18,16 +18,21 @@ same SoC, same panel, same touch controller. postmarketOS already runs on the
 Mi A2, so this phone inherits its state of the art — which is honest and
 limited.
 
-**Verified working on this phone (2026-12-24, kernel 7.2.15-sdm660 #3)**: screen
-(1080x2160 at 60 Hz, shell on Skia OpenGL), touch, 3D acceleration (Mesa
+**Verified working on this phone (kernel 7.2.15-sdm660 #3, most recent check 2027-01-02)**:
+screen (1080x2160 at 60 Hz, shell on Skia OpenGL), touch, 3D acceleration (Mesa
 freedreno FD512), CPU frequency scaling (300 MHz-1.82/2.34 GHz) and GPU devfreq
-(up to 588 MHz), battery gauge + charging, Bluetooth controller (`hci0` up),
-speaker playback, and the Waydroid Android container rendering on freedreno.
+(up to 588 MHz), battery gauge + charging, Bluetooth controller (`hci0` up with a
+stable derived address), Wi-Fi association (`wlan0` connected), speaker playback,
+camera capture through libcamera's software ISP (three sensors), H.264 decode on
+Venus (gst-play 27.9 fps), vibration, LED flash, and the modem control plane:
+registered on the network, SIM read, calls/SMS paths present.
 
-**Still open**: Wi-Fi and Bluetooth data paths, audio microphone capture, camera
-capture, the whole cellular side (calls, SMS, mobile data — the sdm660 modem
-firmware asserts), suspend/deep sleep, GPS, fingerprint, rotation, and the
-sandboxed-Play Waydroid image. See `PROGRESS.md` for the dated evidence.
+**Still open**: mobile data (`rmnet_ipa0` stays down, IPA 2.6L), modem stability
+over a long uptime (firmware assert), microphone capture (kernel patch staged,
+not built), camera colour (tuning added, unverified; 28 ms/frame debayer),
+suspend/deep sleep (only `s2idle`, never completed a cycle), ambient light
+sensor, GPS position, fingerprint, and the Waydroid Android container (not
+initialised on this handset). See `PROGRESS.md` for the dated evidence.
 
 Those are not all the same kind of "not working", and the difference decides how
 expensive each one is:
