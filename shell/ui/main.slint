@@ -151,6 +151,13 @@ export component AppWindow inherits Window {
     // or under it changes while it slides, so each is drawn once into a
     // texture and moved, not walked and drawn again on every frame
     property <bool> controls-moving: controls-slide.visible && !root.under-controls;
+    // The app window is flying between its icon and full screen: the home
+    // reads host.t (app-closing) and must not sit in a cached layer while it
+    // changes. At rest on the home host.t is 0 and host.moving is still true
+    // by construction (t < 0.999), so binding the home's cache to
+    // `!host.moving` kept it off exactly while the quick-settings sheet slid
+    // over it and the whole home was drawn again on every frame
+    property <bool> app-animating: (host.t > 0.001 && host.t < 0.999) || root.dragging;
     // On-screen keyboard: open while a text field has focus, apps shrink above it
     property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open) || (Shell.app-open && Shell.app-id == "code" && CodeG.typing);
     property <length> kb-h: root.kb-open ? kb.height : 0px;
@@ -195,13 +202,13 @@ export component AppWindow inherits Window {
         shown: Shell.screen == ScreenId.home && !Shell.app-open;
         app-closing: host.t > 0.02;
         visible: rotwrap.home-seen;
-        cache-rendering-hint: root.controls-moving && !host.moving;
+        cache-rendering-hint: root.controls-moving && !root.app-animating;
     }
     if Tiles.on: TilesHome {
         width: root.width; height: root.height; inset: root.bottom-h; inset-r: root.side-w;
         shown: Shell.screen == ScreenId.home && !Shell.app-open;
         visible: rotwrap.home-seen;
-        cache-rendering-hint: root.controls-moving && !host.moving;
+        cache-rendering-hint: root.controls-moving && !root.app-animating;
     }
     // Detox on: the quiet home takes the home's place (apps still open over it)
     if DetoxG.active: DetoxHome {
