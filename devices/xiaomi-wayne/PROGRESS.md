@@ -15,6 +15,39 @@ the saved state is on or the toggle was never touched, and
 `wayne-bt-addr.sh` no longer unblocks on its own. The address is still
 applied while the adapter is down, so nothing changes for the address path.
 
+## 2027-01-02 — deferred present measured on the phone (shell from integ/all-0651)
+
+Setup: the r36 image (shell 0.6.48 rootfs) with the `integ/all-0651` shell
+installed as `/usr/bin/cheip-shell` (105040224 bytes, md5
+`b1e0740718ba36ff52bbe4483f5187f4` = `cheip-shell-aarch64` from run
+`53228280223`) and the wayne `shell.env` (Skia OpenGL + `CHEIP_DRM_DEFERRED_PRESENT=1`).
+A/B on the same binary: the export removed from `shell.env` for the sync run,
+restored for the deferred runs. `perf-frames.sh` quick-settings sheet animation
+(2 cycles), DRM vblank trace + shell frame stats:
+
+- sync (0.6.51 + #604, no deferred): n=107, p50 33.1 ms, p95 33.6, p99 66.8,
+  mean 27.9 ms (35.9 fps), over 16.7 ms 76 %, missed vblank 59 (55.1 %);
+  shell stat cpu 22.5 ms / interval 40.2 ms.
+- deferred: run 1 n=151, p50 16.7 ms, p95 33.5, p99 150.3, mean 22.5 ms
+  (44.4 fps), over 16.7 ms 47 %, missed vblank 21 (13.9 %); run 2 n=138,
+  p50 16.7 ms, mean 26.4 ms (37.8 fps), missed 28 (20.3 %); run 3 n=149,
+  p50 16.7 ms, mean 23.4 ms (42.8 fps), missed 24 (16.1 %).
+- So the median frame moved from 33.1 ms (two vsyncs) to 16.7 ms (60 Hz) and
+  missed vblanks fell from 55 % to 14-20 %, but about half the frames in the
+  sheet animation still skip a vsync: mean 38-44 fps, not a steady 60.
+- GPU `simple_ondemand` ramps 19.2 MHz idle -> 588 MHz during the animation;
+  CPU clusters 1.0-1.8 / 1.65-2.2 GHz. Clocks are not the limit.
+- Caveat for reading the shell stat: `present()` runs inside `Frame::start`,
+  so `cpu` in `cheip-frames.txt` includes the present wait (fence + flip) in
+  both paths; compare the vblank trace or `interval`, not `cpu`, across paths.
+- `SLINT_SKIA_PARTIAL_RENDERING=log` prints nothing in this release build
+  (`debug_log!` is compiled out), so the repaint % cannot be read from the
+  log; `EGL_EXT_buffer_age` is not in the logged EGL_EXTENSIONS string either.
+
+Phone left on: Skia OpenGL, `CHEIP_DRM_DEFERRED_PRESENT=1` in
+`/var/lib/cheip/shell.env` (backup `/var/lib/cheip/shell.env.defbak`), shell
+restarted, `gpu-ui-fails` 0.
+
 ## 2027-01-02 — frame budget: 28.5 ms = cpu 12.5 ms + GPU fence wait ~16 ms; deferred present on integ/all-0651
 
 Branch `integ/all-0651` starts from `origin/main` (= upstream v0.6.51, round-0650)

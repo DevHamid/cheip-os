@@ -1,3 +1,12 @@
+## 2 January 2027 — measured: the frame loop is faster, not yet steady 60
+
+The new shell from the 0.6.51 branch was installed on the phone without
+flashing the image and measured against the old path on the same phone, same
+animation. The median frame went from 33.1 ms (two screen refreshes) to
+16.7 ms (one), and the share of frames that missed a refresh fell from 55 %
+to 14-20 %. Average rate in the quick-settings animation is 38-44 fps: about
+half the frames still skip one refresh, so the graphics work is next.
+
 ## 2 January 2027 — Bluetooth boot and saved toggle agree
 
 The boot hook used to unblock Bluetooth and then the shell re-applied "off"
