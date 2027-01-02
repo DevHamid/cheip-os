@@ -1,3 +1,11 @@
+## 2 January 2027 — image build blocked by a wrong signing key
+
+The image build on the 0.6.51 branch failed after the packages compiled: the
+branch was signing new packages with one key while telling the phone software
+to trust a different one, so every package was rejected and the build stopped.
+The branch now carries the same key the phone already trusts (the same fix as
+on the 0.6.48 branch); the build is running again.
+
 ## 2 January 2027 — the waiting for the screen is fixed; now the drawing itself
 
 Measured on the phone: the pause while the new picture waits for the screen

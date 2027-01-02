@@ -4,6 +4,23 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — image build failed on the signing key pair; branch key fixed
+
+Run `53254367196` (integ/all-0651, `1752a7be`, the re-run after the chroot fix)
+got past the chroot and the shell job, built `edge/mesa` (21 min), then died in
+abuild's own index step:
+
+    ERROR: ./mesa-26.3.3-r103.apk: BAD signature
+    >>> ERROR: mesa: Failed to create index
+
+Cause: `integ/all-0651` carried upstream main's `keys/cheip-os.rsa.pub`
+(md5 `791bf4a0…`), but the `CHEIP_APK_KEY` secret signs with the fork pair
+(`65a4a624…`, already on `integ/all-0648` and `integ/all-0701` via `2b432ef1`).
+`apk index` verifies each built .apk against `/etc/apk/keys` (the repo pub key)
+so every freshly signed package was rejected. Fix: restored the fork's
+`keys/cheip-os.rsa.pub` on the branch (`ddea4b2c`) and re-dispatched —
+run `53264707813`.
+
 ## 2027-01-02 — image build failed on a stale chroot channel; workflow fixed
 
 Run `53251792130` (integ/all-0651, `4ec3e35c`) built the shell job green (the new
