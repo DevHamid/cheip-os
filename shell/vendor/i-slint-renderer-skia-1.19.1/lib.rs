@@ -448,6 +448,10 @@ pub struct SkiaRenderer {
     dirty_region_debug_mode: DirtyRegionDebugMode,
     /// Tracking dirty regions indexed by buffer age - 1. More than 3 back buffers aren't supported, but also unlikely to happen.
     dirty_region_history: RefCell<[DirtyRegion; 3]>,
+    /// Cheip OS: what the partial renderer saw on the last frame: the back
+    /// buffer age it was given (0 = none, the whole window is repainted) and
+    /// the share of the window it repaints. Reported by `last_frame_info`.
+    last_frame_info: Cell<(u8, f32)>,
     shared_context: SkiaSharedContext,
 }
 
@@ -497,6 +501,7 @@ impl SkiaRenderer {
             partial_rendering_state,
             dirty_region_debug_mode: Default::default(),
             dirty_region_history: Default::default(),
+            last_frame_info: Cell::new((0, 1.0)),
             shared_context: context.clone(),
         }
     }
@@ -890,6 +895,21 @@ impl SkiaRenderer {
 
                 dirty_region = partial_renderer.dirty_region.clone().into();
 
+                // Cheip OS: release builds compile the debug_log! above out, so
+                // the frame stats line carries the same numbers: the buffer age
+                // the surface reported and how much of the window is repainted.
+                let area_to_repaint: f32 =
+                    partial_renderer.dirty_region.iter().map(|b| b.area()).sum();
+                let window_area = logical_window_size.area();
+                self.last_frame_info.set((
+                    back_buffer_age,
+                    if window_area > 0. {
+                        (area_to_repaint / window_area).min(1.)
+                    } else {
+                        1.
+                    },
+                ));
+
                 dirty_region_history.rotate_right(1);
                 dirty_region_history[0] = dirty_region_for_this_frame;
 
@@ -1263,6 +1283,12 @@ pub trait SkiaRendererExt {
         translation: (f32, f32),
         surface_size: PhysicalWindowSize,
     ) -> Result<DrawOutcome, i_slint_core::platform::PlatformError>;
+
+    /// Cheip OS: back buffer age and repainted share of the window of the last
+    /// frame, for the frame stats line. `(0, 1.0)` when partial rendering is off.
+    fn last_frame_info(&self) -> (u8, f32) {
+        (0, 1.0)
+    }
 }
 
 impl SkiaRendererExt for SkiaRenderer {
@@ -1273,5 +1299,9 @@ impl SkiaRendererExt for SkiaRenderer {
         surface_size: PhysicalWindowSize,
     ) -> Result<DrawOutcome, i_slint_core::platform::PlatformError> {
         self.internal_render_transformed(rotation_angle_degrees, translation, surface_size)
+    }
+
+    fn last_frame_info(&self) -> (u8, f32) {
+        self.last_frame_info.get()
     }
 }

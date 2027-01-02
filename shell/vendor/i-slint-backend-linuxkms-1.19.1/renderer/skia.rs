@@ -290,10 +290,13 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
             self.size,
         )?;
         let cpu1 = super::frame_stats::cpu_ms();
+        // Cheip OS: the buffer age and repainted share the draw saw
+        let (age, repaint) = self.renderer.last_frame_info();
         if matches!(outcome, DrawOutcome::Success) {
             self.presenter.present()?;
         }
         frame.set_split(cpu1 - cpu0, super::frame_stats::cpu_ms() - cpu1);
+        frame.set_frame_info(age, repaint);
         Ok(outcome)
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {

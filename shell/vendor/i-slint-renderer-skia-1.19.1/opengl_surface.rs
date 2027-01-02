@@ -398,6 +398,29 @@ impl OpenGLSurface {
                 )
             })?;
 
+        // Cheip OS: one line at startup with the EGL display extensions. glutin's
+        // buffer_age() returns 0 unless the display advertises EGL_EXT_buffer_age
+        // (glutin 0.32 egl/surface.rs), and an age of 0 makes Slint repaint the
+        // whole window every frame. The client extension string does not list
+        // the extension, only the display one does.
+        {
+            let display = current_glutin_context.display();
+            let query_proc = display.get_proc_address(c"eglQueryString");
+            let current_proc = display.get_proc_address(c"eglGetCurrentDisplay");
+            if !query_proc.is_null() && !current_proc.is_null() {
+                type QueryString = unsafe extern "C" fn(*mut std::ffi::c_void, i32) -> *const std::ffi::c_char;
+                type GetCurrentDisplay = unsafe extern "C" fn() -> *mut std::ffi::c_void;
+                let query: QueryString = unsafe { std::mem::transmute(query_proc) };
+                let current: GetCurrentDisplay = unsafe { std::mem::transmute(current_proc) };
+                // EGL_EXTENSIONS
+                let exts = unsafe { query(current(), 0x3055) };
+                if !exts.is_null() {
+                    let exts = unsafe { std::ffi::CStr::from_ptr(exts) };
+                    eprintln!("Skia OpenGL: EGL display extensions: {}", exts.to_string_lossy());
+                }
+            }
+        }
+
         let surface = Self::create_internal_surface(
             fb_info,
             &current_glutin_context,
