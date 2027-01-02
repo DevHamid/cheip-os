@@ -1,3 +1,17 @@
+## 2 January 2027 — next test image: 0.6.51 base and a faster frame loop
+
+The integration branch now sits on ChiepOS 0.6.51 (upstream round-0650) and
+adds the split-out fixes: the data-up path with an APN guard (the shell only
+replaces the mobile-data APN on a profile it created and nobody edited since),
+the Skia partial-rendering change, and the wayne Wi-Fi MAC hook.
+
+The graphics complaint (about 35 fps, frame every 28.5 ms) was traced by
+arithmetic to the order of the waits: the shell waited for the GPU to finish
+each frame before letting the CPU start the next one (12.5 ms CPU + ~16 ms
+GPU wait). A new deferred-present path lets the CPU draw the next frame while
+the GPU finishes the current one; it is enabled only for wayne and still needs
+a build and a phone measurement before it counts as fixed.
+
 # What's new — Cheip OS on the Xiaomi Mi 6X
 
 Plain language, newest first. The technical record with run numbers and

@@ -4,6 +4,28 @@ One entry per real step, with the evidence that makes it real. Run numbers are
 GitHub Actions runs in `DevHamid/cheip-os`; "phone" means a Mi 6X on a USB
 cable. Nothing moves from "built" to "works" without a phone observation.
 
+## 2027-01-02 — frame budget: 28.5 ms = cpu 12.5 ms + GPU fence wait ~16 ms; deferred present on integ/all-0651
+
+Branch `integ/all-0651` starts from `origin/main` (= upstream v0.6.51, round-0650)
+and carries: SIM slots + SIM row fix (#602, merged upstream), data-up with the
+APN ownership guard (#603, cherry-pick `179de18c`), Skia partial rendering +
+GL fence + DontWait swap (#604), the wayne wifi-mac hook (upstream #407) and
+pkgrel 38.
+
+Frame budget on the r36 image (`skia frames: cpu 12.5 ms, interval 28.5 ms`):
+the generic Skia OpenGL path (`linuxkms-skia-opengl`) waits for the frame's
+GPU fence in `opengl_surface.rs` before `swap_buffers`, then posts the page
+flip. With R = 12.5 ms CPU and g = GPU time, the loop's steady state is
+T = R + g (the fence wait runs after the CPU draw, not in parallel with the
+next frame), so 28.5 ms implies g ≈ 16 ms and the GPU is idle ~44% of the
+time. Fix: `CHEIP_DRM_DEFERRED_PRESENT=1` (wayne shell.env) makes
+`GbmDisplay` keep the frame it just swapped and put the previous frame on
+screen one present later: the previous frame's GPU work runs while the CPU
+draws the next frame, the EGL fence (set in the pre-present callback) is
+waited for then, and `flush_pending_frame()` pushes the last frame when no
+frame follows. Expected T = max(R, g) ≈ 16 ms if g ≤ 16.6 ms. Not yet
+measured on the phone (phone was unplugged from the PC at the time).
+
 ## 2027-01-02 — integ/all-0701 image built and published to the ports release
 
 `Port images` run 53199952754 (`DevHamid/cheip-os`, branch `integ/all-0701`)

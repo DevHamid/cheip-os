@@ -18,6 +18,10 @@ pub struct SkiaRendererAdapter {
     renderer: i_slint_renderer_skia::SkiaRenderer,
     presenter: Arc<dyn crate::display::Presenter>,
     size: PhysicalWindowSize,
+    /// Cheip OS: the GBM display when the OpenGL renderer runs on it, so a
+    /// frame left pending by deferred present can be flushed
+    #[cfg(feature = "renderer-skia-opengl")]
+    gbm_display: Option<Arc<crate::display::gbmdisplay::GbmDisplay>>,
     /// Keep the DRM output alive for the Vulkan renderer. The fd passed to
     /// vkAcquireDrmDisplayEXT must remain open for display ownership.
     _drm_output: Option<DrmOutput>,
@@ -108,6 +112,8 @@ impl SkiaRendererAdapter {
             // TODO: For wgpu we don't have a page flip event handling mechanism yet, so drive it with a timer.
             presenter: crate::display::noop_presenter::NoopPresenter::new(),
             size,
+            #[cfg(feature = "renderer-skia-opengl")]
+            gbm_display: None,
             _drm_output: Some(drm_output),
         });
 
@@ -173,14 +179,22 @@ impl SkiaRendererAdapter {
             ),
             presenter: display.clone(),
             size,
+            #[cfg(feature = "renderer-skia-opengl")]
+            gbm_display: Some(display.clone()),
             _drm_output: None,
         });
 
         renderer.renderer.set_pre_present_callback(Some(Box::new({
             move || {
-                // Make sure the in-flight font-buffer from the previous swap_buffers call has been
-                // posted to the screen.
-                display.drm_output.wait_for_page_flip();
+                if display.deferred_present() {
+                    // Cheip OS: fence this frame; present() waits for the fence
+                    // when the frame goes on screen one present later
+                    display.fence_frame();
+                } else {
+                    // Make sure the in-flight font-buffer from the previous swap_buffers call has been
+                    // posted to the screen.
+                    display.drm_output.wait_for_page_flip();
+                }
             }
         })));
 
@@ -224,6 +238,8 @@ impl SkiaRendererAdapter {
             ),
             presenter: display.as_presenter(),
             size,
+            #[cfg(feature = "renderer-skia-opengl")]
+            gbm_display: None,
             _drm_output: None,
         });
 
@@ -279,6 +295,15 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {
         self.size
+    }
+    fn flush_pending_frame(&self) -> Result<(), PlatformError> {
+        // Cheip OS: a frame left pending by deferred present goes on screen
+        // when no frame follows right away
+        #[cfg(feature = "renderer-skia-opengl")]
+        if let Some(d) = self.gbm_display.as_ref() {
+            d.finish_pending()?;
+        }
+        Ok(())
     }
 }
 struct DrmDumbBufferAccess {
