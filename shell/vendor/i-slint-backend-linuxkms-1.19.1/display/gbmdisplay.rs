@@ -73,7 +73,9 @@ impl GbmDisplay {
 
         let display_takes_modifiers = drm_output.takes_modifiers();
 
-        let deferred = std::env::var_os("CHEIP_DRM_DEFERRED_PRESENT").is_some();
+        // 0 / empty means off, so shell.env can A/B it without editing the block
+        let deferred = std::env::var_os("CHEIP_DRM_DEFERRED_PRESENT")
+            .is_some_and(|v| !v.is_empty() && v != "0");
 
         Ok(GbmDisplay {
             drm_output,

@@ -155,9 +155,9 @@ impl super::Surface for OpenGLSurface {
         // With deferred present (CHEIP_DRM_DEFERRED_PRESENT) the renderer's
         // pre-present callback fences the frame instead and the presenter
         // waits for it one frame later, so nothing is waited for here.
-        if std::env::var_os("CHEIP_DRM_DEFERRED_PRESENT").is_none()
-            && std::env::var_os("CHEIP_SKIA_NO_GLFINISH").is_none()
-        {
+        let deferred_present = std::env::var_os("CHEIP_DRM_DEFERRED_PRESENT")
+            .is_some_and(|v| !v.is_empty() && v != "0");
+        if !deferred_present && std::env::var_os("CHEIP_SKIA_NO_GLFINISH").is_none() {
             const GL_SYNC_GPU_COMMANDS_COMPLETE: u32 = 0x9117;
             const GL_SYNC_FLUSH_COMMANDS_BIT: u32 = 0x0001;
             const GL_TIMEOUT_50MS_NS: u64 = 50_000_000;

@@ -282,15 +282,18 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
         &self,
         rotation: RenderingRotation,
     ) -> Result<DrawOutcome, PlatformError> {
-        let _frame = super::frame_stats::Frame::start("skia");
+        let mut frame = super::frame_stats::Frame::start("skia");
+        let cpu0 = super::frame_stats::cpu_ms();
         let outcome = self.renderer.render_transformed(
             rotation.degrees(),
             rotation.translation_after_rotation(self.size),
             self.size,
         )?;
+        let cpu1 = super::frame_stats::cpu_ms();
         if matches!(outcome, DrawOutcome::Success) {
             self.presenter.present()?;
         }
+        frame.set_split(cpu1 - cpu0, super::frame_stats::cpu_ms() - cpu1);
         Ok(outcome)
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {
